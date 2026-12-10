@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -114,6 +115,26 @@ void main() {
       expect(find.byKey(const Key('settings_colors')), findsOneWidget);
       // Logout tile is visible
       expect(find.byKey(const Key('settings_logout')), findsOneWidget);
+    });
+
+    testWidgets('usage statistics switch: on by default, saved off (TAS-683)',
+        (tester) async {
+      AnalyticsService.debugReset();
+      addTearDown(AnalyticsService.debugReset);
+      await tester.pumpWidget(buildSettingsScreen(who: tDelegate));
+      await tester.pumpAndSettle();
+      final tile = find.byKey(const Key('settings_usage_analytics'));
+      await tester.ensureVisible(tile);
+      expect(find.text('Share usage statistics'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+      expect(AnalyticsService.userOptIn.value, isFalse);
+      expect(
+        sl<SharedPreferences>().getBool(AnalyticsService.prefsKey),
+        isFalse,
+      );
     });
 
     testWidgets('renders AppBar with back button by default', (

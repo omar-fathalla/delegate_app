@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/money.dart';
@@ -51,6 +53,7 @@ class _DelegateMySalaryScreenState extends State<DelegateMySalaryScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logEvent(AnalyticsEvents.salaryViewed); // TAS-683
     _load();
   }
 

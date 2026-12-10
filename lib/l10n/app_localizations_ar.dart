@@ -9375,4 +9375,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get branchReportFailed => 'البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get usageAnalyticsTitle => 'مشاركة إحصائيات الاستخدام';
+
+  @override
+  String get usageAnalyticsSubtitle =>
+      'إحصائيات مجهولة عن استعمال التطبيق تساعدنا نحسّنه، من غير اسمك أو رقمك أو موقعك.';
+
+  @override
+  String get privacyUsageAnalytics => 'إحصائيات الاستخدام';
+
+  @override
+  String get privacyUsageAnalyticsDesc =>
+      'نسخة المتجر من التطبيق ترسل إحصائيات استخدام مجهولة عن طريق Google Analytics for Firebase: الشاشات التي تُفتح، ونجاح أو فشل الدخول والحضور والانصراف والمزامنة. لا ترسل اسمك أو رقم هاتفك أو الرقم القومي أو موقعك أو فرعك، ولا أي معرّف إعلاني. يمكنك إيقافها في أي وقت من الإعدادات، «مشاركة إحصائيات الاستخدام».';
 }

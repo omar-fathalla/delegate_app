@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
@@ -204,6 +206,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logEvent(AnalyticsEvents.taskOpened); // TAS-683
     _task = widget.task;
     _titleController = TextEditingController(text: _task.title);
     _descriptionController = TextEditingController(text: _task.description);

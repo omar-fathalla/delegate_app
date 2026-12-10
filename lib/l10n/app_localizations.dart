@@ -15952,6 +15952,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The report wasn\'t sent. Check your internet connection and try again.'**
   String get branchReportFailed;
+
+  /// TAS-683 settings switch: share usage statistics (Firebase Analytics)
+  ///
+  /// In en, this message translates to:
+  /// **'Share usage statistics'**
+  String get usageAnalyticsTitle;
+
+  /// TAS-683 settings switch hint
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous statistics about how the app is used, to help us improve it. Never your name, phone number or location.'**
+  String get usageAnalyticsSubtitle;
+
+  /// TAS-683 privacy policy section title: usage statistics
+  ///
+  /// In en, this message translates to:
+  /// **'Usage statistics'**
+  String get privacyUsageAnalytics;
+
+  /// TAS-683 privacy policy section: what Firebase Analytics collects
+  ///
+  /// In en, this message translates to:
+  /// **'The store version of the app sends anonymous usage statistics with Google Analytics for Firebase: which screens are opened, and whether sign-in, check-in, check-out and syncing succeeded. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».'**
+  String get privacyUsageAnalyticsDesc;
 }
 
 class _AppLocalizationsDelegate

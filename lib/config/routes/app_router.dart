@@ -40,6 +40,7 @@ import 'package:delegate_app/features/feedback/presentation/bloc/admin_feedback_
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:delegate_app/core/services/analytics_trackers.dart';
 
 // Photo Permission Feature Imports
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
@@ -52,6 +53,9 @@ import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_
 
 final appRouter = GoRouter(
   initialLocation: '/',
+  // TAS-683: named pageless routes only; router pages are reported by
+  // attachAnalyticsRouteTracking (main.dart). No-op outside store builds.
+  observers: [AnalyticsNavigatorObserver()],
   // Forced update (TAS-66): while the gate blocks, every location (deep links,
   // notification taps, the logout redirect in main.dart) lands on the update
   // page. Re-evaluated whenever the gate decision changes.

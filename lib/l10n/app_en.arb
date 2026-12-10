@@ -8447,5 +8447,21 @@
   "branchReportFailed": "The report wasn't sent. Check your internet connection and try again.",
   "@branchReportFailed": {
     "description": "TAS-769 branch location report sheet"
+  },
+  "usageAnalyticsTitle": "Share usage statistics",
+  "@usageAnalyticsTitle": {
+    "description": "TAS-683 settings switch: share usage statistics (Firebase Analytics)"
+  },
+  "usageAnalyticsSubtitle": "Anonymous statistics about how the app is used, to help us improve it. Never your name, phone number or location.",
+  "@usageAnalyticsSubtitle": {
+    "description": "TAS-683 settings switch hint"
+  },
+  "privacyUsageAnalytics": "Usage statistics",
+  "@privacyUsageAnalytics": {
+    "description": "TAS-683 privacy policy section title: usage statistics"
+  },
+  "privacyUsageAnalyticsDesc": "The store version of the app sends anonymous usage statistics with Google Analytics for Firebase: which screens are opened, and whether sign-in, check-in, check-out and syncing succeeded. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».",
+  "@privacyUsageAnalyticsDesc": {
+    "description": "TAS-683 privacy policy section: what Firebase Analytics collects"
   }
 }

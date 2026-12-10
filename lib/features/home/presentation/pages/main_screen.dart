@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
@@ -291,6 +293,7 @@ class _MainScreenState extends State<MainScreen> {
           if (value == 'profile') {
             context.push('/user-profile', extra: delegate);
           } else if (value == 'penalties') {
+            AnalyticsService.logEvent(AnalyticsEvents.penaltyViewed); // TAS-683
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => BlocProvider(
