@@ -86,8 +86,10 @@ void main() {
   final sl = GetIt.instance;
   late _MockDeleteTask deleteTask;
 
-  setUp(() {
-    sl.reset();
+  setUp(() async {
+    // Awaited: an unawaited reset can finish after the registrations below
+    // and drop them.
+    await sl.reset();
     sl.registerFactory<AdminTasksBloc>(() {
       final b = _MockAdminBloc();
       when(() => b.state).thenReturn(AdminTasksInitial());
