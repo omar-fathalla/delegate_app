@@ -157,10 +157,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Failure _failureForDelegateLogin(DelegateLoginException error) {
     switch (error.reason) {
       case 'not_found':
-      case 'bad_credentials':
         return const DelegateCredentialsFailure(
           'رقم الهاتف أو الرقم القومي غير صحيح',
         );
+      case 'bad_credentials':
+        // TAS-682: details.field says which one is wrong.
+        return delegateCredentialsFailureFor(error.details['field']);
       case 'account_inactive':
         // TAS-450: the server says why (details.inactiveReason); older
         // servers send no reason and the generic message stays.
@@ -527,8 +529,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       return [model];
     } on StaffPhoneLookupException catch (error) {
       // TAS-655: which call failed (before or after the password).
-      debugPrint('staff lookup failed: ${error.reason} '
-          '(signed in: ${firebaseAuth.currentUser != null})');
+      debugPrint(
+        'staff lookup failed: ${error.reason} '
+        '(signed in: ${firebaseAuth.currentUser != null})',
+      );
       // TAS-655: no users-query fallback; it is denied by the rules and
       // turned every lookup failure into «ضعف الاتصال».
       if (error.reason == 'no_network') {

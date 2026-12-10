@@ -1,0 +1,33 @@
+import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/features/auth/presentation/auth_error_message.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  // TAS-682: the two field codes have their own words, not the default.
+  for (final locale in const [Locale('ar'), Locale('en')]) {
+    test(
+      'localizedAuthError knows the TAS-682 codes (${locale.languageCode})',
+      () async {
+        final l = await AppLocalizations.delegate.load(locale);
+        String text(String code) =>
+            localizedAuthError(l, message: 'fallback', code: code);
+        expect(
+          text('delegate_wrong_phone'),
+          delegateMessageLine(l, DelegateMessage.wrongPhone),
+        );
+        expect(
+          text('delegate_wrong_national_id'),
+          delegateMessageLine(l, DelegateMessage.wrongNationalId),
+        );
+        expect(text('delegate_wrong_phone'), isNot('fallback'));
+        expect(
+          text('delegate_wrong_phone'),
+          isNot(text('delegate_wrong_national_id')),
+        );
+        expect(text('delegate_wrong_phone'), isNot(l.invalidLoginCredentials));
+      },
+    );
+  }
+}

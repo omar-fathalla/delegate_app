@@ -106,6 +106,31 @@ class DeviceMismatchFailure extends AuthFailure {
 class DelegateCredentialsFailure extends AuthFailure {
   const DelegateCredentialsFailure([String message = ''])
     : super(message, 'invalid_credentials');
+
+  /// TAS-682: the server said which field is wrong (`details.field`).
+  /// [code] is `delegate_wrong_phone` or `delegate_wrong_national_id`.
+  const DelegateCredentialsFailure.field(super.message, super.code);
+}
+
+/// TAS-682: `details.field` of a `bad_credentials` answer to a failure.
+/// A missing or unknown field keeps the generic [DelegateCredentialsFailure].
+DelegateCredentialsFailure delegateCredentialsFailureFor(Object? field) {
+  switch (field) {
+    case 'phone':
+      return const DelegateCredentialsFailure.field(
+        'رقم الموبايل ده مش متسجل عليك. كلّم المشرف بتاعك يتأكد من رقمك.',
+        'delegate_wrong_phone',
+      );
+    case 'national_id':
+      return const DelegateCredentialsFailure.field(
+        'رقم البطاقة اللي كتبته غلط. كلّم المشرف بتاعك يتأكد منه.',
+        'delegate_wrong_national_id',
+      );
+    default:
+      return const DelegateCredentialsFailure(
+        'رقم الهاتف أو الرقم القومي غير صحيح',
+      );
+  }
 }
 
 /// The delegate exists but is pending, blocked, suspended, or rejected.
