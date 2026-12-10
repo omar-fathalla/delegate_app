@@ -17,7 +17,7 @@ module.exports = {
     },
   ],
   rules: {
-    // Existing code: find_nan.js has an unused local (one-off script) -> warn, not error.
+    // Unused locals stay a warning, not an error (lenient config).
     "no-unused-vars": "warn",
     // Intentional: delegate_login_logic.ts rejects deviceIds containing control characters (\u0000-\u001f).
     "no-control-regex": "warn",
