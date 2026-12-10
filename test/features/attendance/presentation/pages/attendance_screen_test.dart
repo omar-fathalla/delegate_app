@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -174,8 +175,10 @@ class MockAttendanceRepository implements AttendanceRepository {
   }
 
   @override
-  Future<Either<Failure, void>> syncPendingAttendance({String? userId}) async {
-    return const Right(null);
+  Future<Either<Failure, AttendanceSyncOutcome>> syncPendingAttendance({
+    String? userId,
+  }) async {
+    return const Right(AttendanceSyncOutcome.nothing);
   }
 
   @override

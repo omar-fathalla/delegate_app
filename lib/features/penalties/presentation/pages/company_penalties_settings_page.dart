@@ -8,6 +8,8 @@ import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -2165,56 +2167,38 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         color: colorScheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 4),
-                      Flexible(
+                      // TAS-622: the name takes the free space (no Spacer
+                      // sharing it), so it is cut only when it really does
+                      // not fit.
+                      Expanded(
                         child: Text(
                           AppLocalizations.of(
                             context,
                           )!.editorName(widget.penalty.createdByName),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      InkWell(
-                        onTap: () => _callCreator(context, widget.penalty),
-                        borderRadius: BorderRadius.circular(TashilRadius.small),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                      const SizedBox(width: TashilSpacing.xs),
+                      // TAS-622 / TAS-384: icon button on a card is
+                      // IconButton.filled (primary + onPrimary), 48dp target.
+                      tashilMaestroDevSemantics(
+                        identifier: 'penalty_call_${widget.penalty.penaltyId}',
+                        label: AppLocalizations.of(context)!.callAction,
+                        button: true,
+                        child: IconButton.filled(
+                          key: ValueKey(
+                            'penalty_call_${widget.penalty.penaltyId}',
                           ),
-                          decoration: BoxDecoration(
-                            color: _kSuccessContainer(context),
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.small,
-                            ),
-                            border: Border.all(
-                              color: _kSuccessContainer(context),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.phone_in_talk_rounded,
-                                size: 11,
-                                color: _kOnSuccessContainer(context),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                AppLocalizations.of(context)!.callAction,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: _kOnSuccessContainer(context),
-                                    ),
-                              ),
-                            ],
-                          ),
+                          onPressed: () =>
+                              _callCreator(context, widget.penalty),
+                          icon: const Icon(Symbols.phone_rounded),
+                          tooltip: AppLocalizations.of(context)!.callAction,
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: TashilSpacing.sm),
                     ],
                     Icon(
                       Icons.calendar_today_rounded,

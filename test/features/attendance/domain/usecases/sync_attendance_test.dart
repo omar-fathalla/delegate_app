@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
@@ -20,13 +21,13 @@ void main() {
     // arrange
     when(
       () => mockRepository.syncPendingAttendance(userId: 'u1'),
-    ).thenAnswer((_) async => const Right(null));
+    ).thenAnswer((_) async => const Right(AttendanceSyncOutcome(sent: 1)));
 
     // act
     final result = await usecase(const SyncAttendanceParams(userId: 'u1'));
 
     // assert
-    expect(result, const Right(null));
+    expect(result, const Right(AttendanceSyncOutcome(sent: 1)));
     verify(() => mockRepository.syncPendingAttendance(userId: 'u1')).called(1);
   });
 

@@ -78,7 +78,9 @@ enum AttendanceSyncNotice { none, done, failed }
 /// to refresh or the network came back): the quiet sync when the tab opens
 /// has nothing to report, and a snackbar now stays until closed (TAS-593).
 /// A failure is always said. A refusal ([SyncStatus.rejected]) is said by
-/// the delegate shell, not here.
+/// the delegate shell, not here. TAS-841: nothing queued and no network
+/// ([AttendanceSyncResult.offline]) says nothing: the «أنت غير متصل» banner
+/// is already on screen, and «تمت المزامنة» there would be wrong.
 @visibleForTesting
 AttendanceSyncNotice attendanceSyncNotice({
   required int lastSeenId,
@@ -86,7 +88,7 @@ AttendanceSyncNotice attendanceSyncNotice({
 }) {
   if (sync == null || sync.id <= lastSeenId) return AttendanceSyncNotice.none;
   if (sync.status == SyncStatus.failure) return AttendanceSyncNotice.failed;
-  if (sync.status == SyncStatus.success && sync.announce) {
+  if (sync.status == SyncStatus.success && sync.announce && !sync.offline) {
     return AttendanceSyncNotice.done;
   }
   return AttendanceSyncNotice.none;
