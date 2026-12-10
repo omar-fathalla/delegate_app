@@ -89,6 +89,20 @@ describe("the supervisor asks, it does not delete", () => {
     test(`DENY ${w} deletes the nested delegate directly`, () =>
       assertFails(deleteDoc(doc(as(w), `organizations/${O1}/companies/${CO}/delegates/d1`))));
   }
+  // Cancelling its own registration (web admin, delegate-request.service.ts):
+  // a copy still 'pending' was never a working delegate.
+  test("ALLOW supervisor deletes a copy still pending (cancelled registration)", async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(),
+      `organizations/${O1}/companies/${CO}/delegates/p1`),
+    {uid: "p1", organizationUID: O1, companyUID: CO, status: "pending", fake: true}));
+    await assertSucceeds(deleteDoc(doc(as("sup"), `organizations/${O1}/companies/${CO}/delegates/p1`)));
+  });
+  test("DENY supervisor deletes a pending copy in another company", async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(),
+      `organizations/${O3}/companies/${CO2}/delegates/p2`),
+    {uid: "p2", organizationUID: O3, companyUID: CO2, status: "pending", fake: true}));
+    await assertFails(deleteDoc(doc(as("sup"), `organizations/${O3}/companies/${CO2}/delegates/p2`)));
+  });
   for (const w of ["sup", "ca"]) {
     test(`DENY ${w} deletes the delegate's users doc`, () => assertFails(deleteDoc(doc(as(w), "users/d1"))));
     test(`DENY ${w} deletes a copy outside the nested path`, () => assertFails(deleteDoc(doc(as(w), "delegates/dz"))));

@@ -878,7 +878,9 @@ let org = u.get('organizationUID', '');
 let co = u.get('companyUID', '');
 return r in staffRoleListGlobal()
 || (org is string && org != '' && org == orgId && r in staffRoleListOrg()
-&& (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId));
+&& (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
+|| (co == compId && r in companyAdminHrRoles()
+&& resource.data.get('status', '') == 'pending');
 }
 function nestedDelegateStaffReadOk(orgId, compId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
