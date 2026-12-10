@@ -15,11 +15,14 @@
 # Before / after (TAS-542), the way to measure a rules change:
 #   bash scripts/rules_compile_probe.sh --compare <base file> <candidate file> [runs] [project]
 #   e.g. --compare origin/dev:firestore.deploy.rules firestore.deploy.rules 10
-#   Each round posts a tiny ruleset, the base file and the candidate file one
-#   after the other, so Google's load (which moves the time by +-1.5 s within
-#   an hour) hits the three alike. Then prints p50 / p90 / max of the 200
-#   runs of each file, the non-200 count, and candidate - base. A file
-#   argument may be <git ref>:<path> (read with git show).
+#   Each round posts a tiny ruleset, then the base and the candidate file
+#   (their order swaps every round), so Google's load (which moves the time
+#   by +-1.5 s within an hour) hits the three alike. Then prints p50 / p90 /
+#   max per file and candidate - base. A run that is not HTTP 200 (503 = the
+#   compile went over the limit) or has compile errors counts as "fail", an
+#   infinite time, so it raises the percentiles instead of being dropped.
+#   A file argument may be <git ref>:<path> (read with git show; run
+#   `git fetch` first, the resolved commit is printed).
 #
 # Needs `gcloud auth login` (an account that can read the project's rules).
 # The access token stays in a variable and is never printed.
@@ -34,6 +37,7 @@ fetch() {
     cp "$1" "$2"
   elif git cat-file -e "$1" 2>/dev/null; then
     git show "$1" > "$2"
+    echo "  ($1 = $(git rev-parse --short "${1%%:*}"))"
   else
     echo "no such file or git object: $1" >&2
     exit 2
@@ -105,17 +109,19 @@ service cloud.firestore {
   }
 }
 EOF
+echo "project: $PROJECT, $RUNS rounds of tiny, base and candidate"
 fetch "$BASE" "$TMP/base.rules"
 fetch "$CAND" "$TMP/cand.rules"
 for f in tiny base cand; do body "$TMP/$f.rules" "$TMP/$f.json"; done
 
-echo "project: $PROJECT, $RUNS rounds of tiny -> base -> candidate"
 echo "base:      $BASE ($(wc -c < "$TMP/base.rules" | tr -d ' ') bytes)"
 echo "candidate: $CAND ($(wc -c < "$TMP/cand.rules" | tr -d ' ') bytes)"
 : > "$TMP/results"
 for i in $(seq 1 "$RUNS"); do
   line="round $i:"
-  for f in tiny base cand; do
+  order="tiny base cand"
+  (( i % 2 == 0 )) && order="tiny cand base"
+  for f in $order; do
     read -r code secs errors <<< "$(post "$TMP/$f.json")"
     echo "$f $code $secs $errors" >> "$TMP/results"
     line+=" $f $code ${secs}s"
@@ -126,27 +132,24 @@ done
 
 node -e '
 const rows = require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n").map((l) => l.split(" "));
-// Nearest-rank percentile over the HTTP 200 runs.
-const pct = (a, p) => a.length ? a[Math.max(0, Math.ceil(p * a.length) - 1)] : NaN;
+// Nearest-rank percentile; a run that is not 200 + "ok" is a fail (Infinity).
+const pct = (a, p) => a[Math.max(0, Math.ceil(p * a.length) - 1)];
 const s = {};
 for (const f of ["tiny", "base", "cand"]) {
-  const ok = rows.filter((r) => r[0] === f && r[1] === "200").map((r) => +r[2]).sort((x, y) => x - y);
-  s[f] = {
-    n: ok.length,
-    other: rows.filter((r) => r[0] === f && r[1] !== "200").length,
-    errs: rows.filter((r) => r[0] === f && r[1] === "200" && r[3] !== "ok").length,
-    p50: pct(ok, 0.5), p90: pct(ok, 0.9), max: ok.length ? ok[ok.length - 1] : NaN,
-  };
+  const mine = rows.filter((r) => r[0] === f);
+  const t = mine.map((r) => (r[1] === "200" && r[3] === "ok" ? +r[2] : Infinity)).sort((x, y) => x - y);
+  s[f] = {ok: t.filter(Number.isFinite).length, fail: t.filter((x) => !Number.isFinite(x)).length,
+    p50: pct(t, 0.5), p90: pct(t, 0.9), max: t[t.length - 1]};
 }
-const fx = (x) => Number.isNaN(x) ? "  n/a" : x.toFixed(2).padStart(5);
+const fx = (x) => (Number.isFinite(x) ? x.toFixed(2) : "fail").padStart(5);
 const name = {tiny: "tiny     ", base: "base     ", cand: "candidate"};
-console.log("\nfile        200s  non-200  p50    p90    max");
+console.log("\nfile         ok  fail    p50    p90    max");
 for (const f of ["tiny", "base", "cand"]) {
   const x = s[f];
-  console.log(`${name[f]}   ${String(x.n).padStart(3)}  ${String(x.other).padStart(6)}  ${fx(x.p50)}  ${fx(x.p90)}  ${fx(x.max)}` +
-    (x.errs ? `  (${x.errs} runs with compile errors)` : ""));
+  console.log(`${name[f]}  ${String(x.ok).padStart(3)}  ${String(x.fail).padStart(4)}  ${fx(x.p50)}  ${fx(x.p90)}  ${fx(x.max)}`);
 }
-const d = (k) => fx(s.cand[k] - s.base[k]);
+const d = (k) => (Number.isFinite(s.cand[k]) && Number.isFinite(s.base[k]) ? fx(s.cand[k] - s.base[k]) : "  n/a");
 console.log(`\ncandidate - base: p50 ${d("p50")} s, p90 ${d("p90")} s, max ${d("max")} s`);
 console.log(`over tiny:        base p50 ${fx(s.base.p50 - s.tiny.p50)} s, candidate p50 ${fx(s.cand.p50 - s.tiny.p50)} s`);
+if (s.cand.fail) console.log(`candidate had ${s.cand.fail} failed runs (non-200 or compile errors): do not raise the budget on these numbers`);
 ' "$TMP/results"

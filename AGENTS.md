@@ -29,7 +29,7 @@
 - Whenever upload paths are created or updated, ensure `storage.rules` and `firestore.rules` are synchronized and deployed to Firebase.
 
 ## Firestore Rules Compile Budget (TAS-542)
-- Google rejects a ruleset whose compile takes more than about 6 s (`503 UNAVAILABLE`, the deploy fails); `firestore.deploy.rules` compiles in about 4-5 s on tashil-dev. `test/rules/deploy-rules-build.test.js` holds it to `test/rules/deploy-rules-budget.json` (token count, top-scope function count).
+- Google rejects a ruleset whose compile takes more than about 6 s (`503 UNAVAILABLE`, the deploy fails); `firestore.deploy.rules` compiles in about 4-5.5 s on tashil-dev (December 2026). `test/rules/deploy-rules-build.test.js` holds it to `test/rules/deploy-rules-budget.json` (token count, top-scope function count).
 - Declare a new rules helper inside the `match` block that uses it, not in the top scope. Keep `/{path=**}/delegates/{delegateId}` and the helpers it shares with `/organizations/{orgId}` flat; never copy a helper into two blocks (TAS-339 measured copies slower).
 - **Raising the budget** is allowed only in the same PR that grows the file, with probe numbers in the PR description: `bash scripts/rules_compile_probe.sh --compare origin/dev:firestore.deploy.rules firestore.deploy.rules 10` (`:test` on tashil-dev only, no deploy; prints tiny / base / candidate p50, p90 and the difference). A PR that shrinks the file lowers the budget in the same commit.
 
