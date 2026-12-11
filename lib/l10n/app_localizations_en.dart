@@ -538,28 +538,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPolicyDesc =>
-      'This Privacy Policy describes how we collect, use, and disclose your personal information when you use our delegate services. We are committed to protecting your privacy and ensuring your data is handled securely.';
+      'Tashil Employee is a workforce and field-team management app operated by Switch Point (https://www.sw-point.com). Your employer is the controller of your work data, while Switch Point operates the app and hosts data securely. For privacy or data requests, contact support@sw-point.com.';
 
   @override
   String get locationData => 'LOCATION DATA';
 
   @override
   String get locationDataDesc =>
-      'Our app collects location data to enable real-time tracking of deliveries and to match delegates with nearby orders even when the app is closed or not in use. This data is essential for the core functionality of our service.';
+      'The app reads your GPS location at check-in and check-out to verify branch attendance. If enabled by your company, live location tracking runs only during an active shift until check-out, logout, or supervisor disable. Location is never collected when you are checked out or logged out.';
 
   @override
   String get cameraAccess => 'CAMERA ACCESS';
 
   @override
   String get cameraAccessDesc =>
-      'We require camera access to allow you to take photos of bills, packages, or delivery proofs. Photos are only captured when you explicitly use the camera feature within the app.';
+      'Camera and photo access are used only when you take or upload field work photos (such as shelf, offer, and merchandising photos) or your profile picture.';
 
   @override
   String get dataSecurity => 'DATA SECURITY';
 
   @override
   String get dataSecurityDesc =>
-      'We implement industry-standard security measures to protect your data. We do not sell your personal data. Your information is shared only with authorized partners for service processing.';
+      'Data is encrypted in transit and at rest and hosted on Firebase / Google Cloud (Cloud Firestore US multi-region nam5). When mock or fake GPS is detected, the app checks your device\'s public IP via ipapi.co (with ipify.org as backup) for anti-fraud verification. We do not sell your personal data. Send access, correction, or deletion requests to support@sw-point.com.';
+
+  @override
+  String get fullPrivacyPolicy => 'Full Privacy Policy';
+
+  @override
+  String get swPointPrivacyUrl => 'https://www.sw-point.com/privacy';
 
   @override
   String get contactUs => 'Contact Us';
@@ -577,7 +583,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uaeOffice => 'UAE Office';
 
   @override
-  String get swPointWebsite => 'https://sw-point.com/';
+  String get swPointWebsite => 'https://www.sw-point.com';
 
   @override
   String get swPointEmail => 'support@sw-point.com';

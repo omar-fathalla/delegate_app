@@ -93,6 +93,17 @@ class PrivacyPolicyScreen extends StatelessWidget {
             section(Icons.camera_alt, l10n.cameraAccess, l10n.cameraAccessDesc),
             const SizedBox(height: TashilSpacing.lg),
             section(Icons.security, l10n.dataSecurity, l10n.dataSecurityDesc),
+            const SizedBox(height: TashilSpacing.lg),
+            Card.filled(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: contact(
+                Icons.policy_rounded,
+                l10n.fullPrivacyPolicy,
+                l10n.swPointPrivacyUrl,
+                onTap: () => _launchURL(l10n.swPointPrivacyUrl),
+              ),
+            ),
             const SizedBox(height: TashilSpacing.xl),
             Text(l10n.contactUs, style: tt.titleMedium),
             const SizedBox(height: TashilSpacing.md),
@@ -129,6 +140,6 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
   Future<void> _launchURL(String urlString) async {
     final Uri url = Uri.parse(urlString);
-    await launchUrl(url);
+    await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 }

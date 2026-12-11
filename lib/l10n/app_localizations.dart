@@ -1067,7 +1067,7 @@ abstract class AppLocalizations {
   /// Main privacy policy description
   ///
   /// In en, this message translates to:
-  /// **'This Privacy Policy describes how we collect, use, and disclose your personal information when you use our delegate services. We are committed to protecting your privacy and ensuring your data is handled securely.'**
+  /// **'Tashil Employee is a workforce and field-team management app operated by Switch Point (https://www.sw-point.com). Your employer is the controller of your work data, while Switch Point operates the app and hosts data securely. For privacy or data requests, contact support@sw-point.com.'**
   String get privacyPolicyDesc;
 
   /// Location data section title
@@ -1079,7 +1079,7 @@ abstract class AppLocalizations {
   /// Location data section description
   ///
   /// In en, this message translates to:
-  /// **'Our app collects location data to enable real-time tracking of deliveries and to match delegates with nearby orders even when the app is closed or not in use. This data is essential for the core functionality of our service.'**
+  /// **'The app reads your GPS location at check-in and check-out to verify branch attendance. If enabled by your company, live location tracking runs only during an active shift until check-out, logout, or supervisor disable. Location is never collected when you are checked out or logged out.'**
   String get locationDataDesc;
 
   /// Camera access section title
@@ -1091,7 +1091,7 @@ abstract class AppLocalizations {
   /// Camera access section description
   ///
   /// In en, this message translates to:
-  /// **'We require camera access to allow you to take photos of bills, packages, or delivery proofs. Photos are only captured when you explicitly use the camera feature within the app.'**
+  /// **'Camera and photo access are used only when you take or upload field work photos (such as shelf, offer, and merchandising photos) or your profile picture.'**
   String get cameraAccessDesc;
 
   /// Data security section title
@@ -1103,8 +1103,20 @@ abstract class AppLocalizations {
   /// Data security section description
   ///
   /// In en, this message translates to:
-  /// **'We implement industry-standard security measures to protect your data. We do not sell your personal data. Your information is shared only with authorized partners for service processing.'**
+  /// **'Data is encrypted in transit and at rest and hosted on Firebase / Google Cloud (Cloud Firestore US multi-region nam5). When mock or fake GPS is detected, the app checks your device\'s public IP via ipapi.co (with ipify.org as backup) for anti-fraud verification. We do not sell your personal data. Send access, correction, or deletion requests to support@sw-point.com.'**
   String get dataSecurityDesc;
+
+  /// Label for the clickable link to the full online privacy policy
+  ///
+  /// In en, this message translates to:
+  /// **'Full Privacy Policy'**
+  String get fullPrivacyPolicy;
+
+  /// Full online privacy policy URL
+  ///
+  /// In en, this message translates to:
+  /// **'https://www.sw-point.com/privacy'**
+  String get swPointPrivacyUrl;
 
   /// Contact Us section title
   ///
@@ -1139,7 +1151,7 @@ abstract class AppLocalizations {
   /// SwitchPoint website value
   ///
   /// In en, this message translates to:
-  /// **'https://sw-point.com/'**
+  /// **'https://www.sw-point.com'**
   String get swPointWebsite;
 
   /// SwitchPoint support email value

@@ -534,28 +534,34 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get privacyPolicyDesc =>
-      'توضح سياسة الخصوصية هذه كيف نقوم بجمع، استخدام، والإفصاح عن معلوماتك الشخصية عند استخدامك لخدمات المندوب. نحن ملتزمون بحماية خصوصيتك وضمان التعامل مع بياناتك بشكل آمن.';
+      'تطبيق تسهيل للموظفين هو تطبيق لإدارة القوى العاملة والفرق الميدانية تشغّله شركة Switch Point (https://www.sw-point.com). جهة عملك هي المتحكّمة في بيانات عملك، بينما تشغّل Switch Point التطبيق وتستضيف البيانات بأمان. لطلبات الخصوصية أو البيانات تواصل عبر support@sw-point.com.';
 
   @override
   String get locationData => 'بيانات الموقع';
 
   @override
   String get locationDataDesc =>
-      'يجمع تطبيقنا بيانات الموقع لتمكين تتبع الطلبات في الوقت الفعلي ومطابقة المناديب مع الطلبات القريبة حتى عندما يكون التطبيق مغلقاً أو غير مستخدم. هذه البيانات أساسية للوظيفة الأساسية لخدمتنا.';
+      'يقرأ التطبيق موقعك عبر GPS عند تسجيل الحضور والانصراف للتحقق من وجودك في الفرع. وإذا فعّلته شركتك، يعمل التتبع المباشر فقط أثناء الشيفت النشط حتى الانصراف أو تسجيل الخروج أو إيقافه من المشرف. لا يتم جمع الموقع أبداً عند الانصراف أو تسجيل الخروج.';
 
   @override
   String get cameraAccess => 'الوصول للكاميرا';
 
   @override
   String get cameraAccessDesc =>
-      'نطلب الوصول إلى الكاميرا للسماح لك بالتقاط صور الفواتير، الطرود أو إثباتات التوصيل. يتم التقاط الصور فقط عندما تستخدم ميزة الكاميرا بوضوح داخل التطبيق.';
+      'يُستخدم الوصول إلى الكاميرا والصور فقط عندما تلتقط أو ترفع صور العمل الميداني (مثل صور الأرفف والعروض والميرتشنديزنج) أو صورة ملفك الشخصي.';
 
   @override
   String get dataSecurity => 'أمن البيانات';
 
   @override
   String get dataSecurityDesc =>
-      'نطبّق معايير الأمان المعتمدة في الصناعة لحماية بياناتك. نحن لا نبيع بياناتك الشخصية. تتم مشاركة معلوماتك فقط مع الشركاء المعتمدين لمعالجة الخدمات.';
+      'تُشفَّر البيانات أثناء النقل والتخزين وتُستضاف على Firebase وGoogle Cloud (قاعدة بيانات Cloud Firestore في المنطقة المتعددة بالولايات المتحدة nam5). وعند اكتشاف موقع GPS وهمي أو مزيف، يتحقق التطبيق من عنوان IP العام للجهاز عبر ipapi.co (وipify.org كبديل احتياطي) لمكافحة التلاعب. لا نبيع بياناتك الشخصية، ويمكنك إرسال طلبات الاطلاع أو التصحيح أو الحذف إلى support@sw-point.com.';
+
+  @override
+  String get fullPrivacyPolicy => 'سياسة الخصوصية الكاملة';
+
+  @override
+  String get swPointPrivacyUrl => 'https://www.sw-point.com/privacy';
 
   @override
   String get contactUs => 'تواصل معنا';
@@ -573,7 +579,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get uaeOffice => 'مكتب الإمارات';
 
   @override
-  String get swPointWebsite => 'https://sw-point.com/';
+  String get swPointWebsite => 'https://www.sw-point.com';
 
   @override
   String get swPointEmail => 'support@sw-point.com';
