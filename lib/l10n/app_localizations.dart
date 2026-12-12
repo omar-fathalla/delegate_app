@@ -16138,6 +16138,989 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancelled'**
   String get penaltyStatusLabelCancelled;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate approvals and requests'**
+  String get dsrTitleAdmin;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate registration and subscription requests'**
+  String get dsrTitleStaff;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Financial and inventory report'**
+  String get dsrFinancialReportTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company dues'**
+  String get dsrCompanyBillingTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the requests. Try again.'**
+  String get dsrLoadError;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'All {count}'**
+  String dsrFilterAll(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending {count}'**
+  String dsrFilterPending(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved {count}'**
+  String dsrFilterApproved(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected {count}'**
+  String dsrFilterRejected(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate, company, or phone...'**
+  String get dsrSearchHint;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {count}'**
+  String dsrTotal(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No matching results'**
+  String get dsrEmptySearchTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Try another name or phone number'**
+  String get dsrEmptySearchSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No pending subscription requests'**
+  String get dsrEmptyPendingTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'All registered delegate requests have been reviewed'**
+  String get dsrEmptyPendingSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No approved requests'**
+  String get dsrEmptyApprovedTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No requests have been approved in this cycle yet'**
+  String get dsrEmptyApprovedSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No rejected requests'**
+  String get dsrEmptyRejectedTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The rejected requests list is empty'**
+  String get dsrEmptyRejectedSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription requests'**
+  String get dsrEmptyAllTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No registration requests have been submitted yet'**
+  String get dsrEmptyAllSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Show all requests'**
+  String get dsrShowAll;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve national ID change'**
+  String get dsrApproveNid;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject national ID change'**
+  String get dsrRejectNid;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Change the national ID of delegate \"{name}\" from {from} to {to}? All company records will be updated after a duplicate check.'**
+  String dsrNidApproveBody(String name, String from, String to);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the national ID change request of delegate \"{name}\" (proposed: {proposed}).'**
+  String dsrNidRejectBody(String name, String proposed);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Write the rejection reason here...'**
+  String get dsrRejectReasonHint;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason'**
+  String get dsrRejectReasonLabel;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the rejection reason'**
+  String get dsrRejectReasonRequired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get dsrCancel;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve change'**
+  String get dsrApproveChange;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm rejection'**
+  String get dsrConfirmReject;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve documents'**
+  String get dsrApproveDocs;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject documents'**
+  String get dsrRejectDocs;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {docs} of delegate \"{name}\". If the ID card changed, the delegate can sign in again.'**
+  String dsrDocsApproveBody(String docs, String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject {docs} of delegate \"{name}\". The supervisor can upload others.'**
+  String dsrDocsRejectBody(String docs, String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Documents approved.'**
+  String get dsrDocsApproved;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Documents rejected.'**
+  String get dsrDocsRejected;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the review. Try again.'**
+  String get dsrReviewFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The new national ID was approved and updated in all chains.'**
+  String get dsrNidApproved;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The national ID change request was rejected.'**
+  String get dsrNidRejected;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm permanent delegate deletion'**
+  String get dsrDeleteConfirmTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm approval'**
+  String get dsrApproveConfirmTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve the delete request for delegate \"{name}\" sent by supervisor {supervisor}?\n\n⚠️ Warning: the delegate and all their data and records will be permanently deleted from the database and the system. This cannot be undone.\n\n'**
+  String dsrDeleteConfirmBody(String name, String supervisor);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete reason: {reason}'**
+  String dsrDeleteReason(String reason);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'the renewal of {name}'**
+  String dsrSubjectRenewal(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'delegate \"{name}\"'**
+  String dsrSubjectDelegate(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {subject} by deducting from the account of company {company}?\n\nThe approximate amount is {amount} for cycle {cycle}; the server calculates the final prorated amount and adds it to the company dues. The delegate is activated right after the approval.'**
+  String dsrCompanyDeductionConfirmBody(
+    String subject,
+    String company,
+    String amount,
+    String cycle,
+  );
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve adding delegate \"{name}\" to chain \"{org}\"? (No fee: one subscription covers every chain)\n\n'**
+  String dsrAddOrgConfirmBody(String name, String org);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve delegate \"{name}\" and activate the subscription of {amount} ({months}, {payment}) until the end of cycle {cycle}?\n\n'**
+  String dsrApproveConfirmBody(
+    String name,
+    String amount,
+    String months,
+    String payment,
+    String cycle,
+  );
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method: {method}'**
+  String dsrPaymentMethodLine(String method);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **' (code: {code})'**
+  String dsrReceiptCodeSuffix(String code);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm permanent deletion'**
+  String get dsrConfirmDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve company deduction'**
+  String get dsrApproveCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and activate'**
+  String get dsrApproveActivate;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate {name} was permanently deleted from the system.'**
+  String dsrDeletedSuccess(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate {name} was approved and the account activated!'**
+  String dsrApprovedSuccess(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the delegate approval'**
+  String get dsrFollowUpTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get dsrClose;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get dsrRetry;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate account details were completed.'**
+  String get dsrFollowUpDone;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the delegate delete request'**
+  String get dsrRejectDeleteTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the delegate request'**
+  String get dsrRejectRequestTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Please explain why the delete request for delegate \"{name}\" is rejected:'**
+  String dsrRejectDeleteBody(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Please explain why the request of delegate \"{name}\" is rejected:'**
+  String dsrRejectRequestBody(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delete request for delegate {name} was rejected.'**
+  String dsrDeleteRejectedSuccess(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The request was rejected and the supervisor was told the reason.'**
+  String get dsrRejectedSuccess;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the image'**
+  String get dsrImageLoadFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Request to permanently delete a delegate from the system'**
+  String get dsrDeleteBanner;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The supervisor replaced {docs}; awaiting review'**
+  String dsrDocReuploadBanner(String docs);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'National ID change request: {from} to {to}'**
+  String dsrNidBanner(String from, String to);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Request to join another chain: {from} ➔ {to}'**
+  String dsrAddOrgBanner(String from, String to);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Current organization'**
+  String get dsrCurrentOrg;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete request from the supervisor with no extra reason'**
+  String get dsrDeleteNoReason;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'ID card front'**
+  String get dsrIdFront;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'ID card back'**
+  String get dsrIdBack;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo'**
+  String get dsrProfilePhoto;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt'**
+  String get dsrPaymentReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (front) - {name}'**
+  String dsrIdFrontOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (back) - {name}'**
+  String dsrIdBackOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo - {name}'**
+  String dsrProfilePhotoOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt - {name}'**
+  String dsrPaymentReceiptOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Edit request details'**
+  String get dsrEditRequest;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate was permanently deleted{by}!'**
+  String dsrStatusDeleteDone(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'New national ID approved{by}'**
+  String dsrStatusNidApproved(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Documents approved{by}'**
+  String dsrStatusDocsApproved(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate was approved and activated{by}!'**
+  String dsrStatusActivated(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete request rejected: {reason}{by}'**
+  String dsrStatusDeleteRejected(String reason, String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected: {reason}{by}'**
+  String dsrStatusRejected(String reason, String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No reason'**
+  String get dsrNoReason;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the payment page. Try again.'**
+  String get dsrPaymentStartFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (2026 record)'**
+  String get dsrChipFreePromo;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction'**
+  String get dsrChipCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay'**
+  String get dsrChipInstaPay;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'View the InstaPay transfer notice'**
+  String get dsrInstaPayReceiptTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay transfer notice - {name}'**
+  String dsrInstaPayReceiptOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Online payment via Paymob'**
+  String get dsrChipPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'EGP {amount}'**
+  String dsrAmountEgp(String amount);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
+  String dsrMonthsCount(int count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count} mo'**
+  String dsrMonthsShort(int count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'E-receipt'**
+  String get dsrChipBranchReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Code: {code}'**
+  String dsrReceiptCode(String code);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'View the e-receipt'**
+  String get dsrViewReceiptTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'E-receipt - code {code}'**
+  String dsrReceiptOf(String code);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending deletion'**
+  String get dsrBadgePendingDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get dsrBadgeDeleted;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get dsrBadgeRejected;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get dsrBadgeCancelled;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get dsrBadgeExpired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting online payment'**
+  String get dsrBadgeAwaitingPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed'**
+  String get dsrBadgePaymentFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid — awaiting approval'**
+  String get dsrBadgePaidAwaitingApproval;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid — needs review: {reason}'**
+  String dsrBadgePaidNeedsReview(String reason);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get dsrBadgePending;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get dsrBadgeApproved;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting online payment. It cannot be approved before the payment is confirmed.'**
+  String get dsrWaitPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction: awaiting the super admin approval; the amount is added to the company account after the approval.'**
+  String get dsrWaitCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The renewal request is approved automatically after the online payment is confirmed.'**
+  String get dsrWaitRenewal;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The request is pending, awaiting review and approval.'**
+  String get dsrWaitReview;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve permanent deletion'**
+  String get dsrApproveDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject delete request'**
+  String get dsrRejectDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject request'**
+  String get dsrRejectRequest;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pay now'**
+  String get dsrPayNow;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'A payment page is already open; you can try again after {time}'**
+  String dsrPayWait(String time);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Deduction from the company account'**
+  String get dsrPmCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay transfer'**
+  String get dsrPmInstaPay;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'E-receipt from branch marketing'**
+  String get dsrPmBranchReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (2026 record)'**
+  String get dsrPmFreePromotion;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Online payment (Paymob)'**
+  String get dsrPmPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No fee (included in the delegate subscription)'**
+  String get dsrPmNotRequired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (base chain)'**
+  String get dsrPmFreeChain;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting payment'**
+  String get dsrPsPending;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get dsrPsPaid;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed'**
+  String get dsrPsFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (2026 record)'**
+  String get dsrPsWaived;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No fee'**
+  String get dsrPsNotRequired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get dsrPsExpired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment refunded'**
+  String get dsrPsRefunded;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment voided'**
+  String get dsrPsVoided;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'ID card'**
+  String get dsrDocIdCard;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'profile photo'**
+  String get dsrDocPersonalPhoto;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'payment receipt'**
+  String get dsrDocPaymentReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'documents'**
+  String get dsrDocsGeneric;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Renewal request (1 delegate)} other{Renewal request ({count} delegates)}}'**
+  String dsrRenewalHead(int count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction • awaiting the super admin approval'**
+  String get dsrRenewalCompanyDeductionTail;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved automatically after the payment'**
+  String get dsrRenewalAutoTail;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Renewal requests are approved automatically after the online payment (Paymob) is confirmed; they need no manual approval.'**
+  String get dsrFailRenewalAuto;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate cannot be approved before the subscription payment (Paymob) is confirmed.'**
+  String get dsrFailPaymentNotSettled;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot request a chain that is not available. Refresh the page and choose another chain.'**
+  String get dsrFailChainUnavailable;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Adding another chain can be approved only for a delegate with an active subscription in the company. Coverage is one: renew the subscription once, then add the chain for free.'**
+  String get dsrFailAddOrgNeedsSubscription;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not register the company in the new chain: you do not have access to every requested chain.'**
+  String get dsrFailRegisterCompanyDenied;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve the request and nothing was saved. Make sure the request is still under review. If the delegate has many documents under review, the super admin approves it.'**
+  String get dsrFailApprovalDenied;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve adding the chain because the national ID on the request does not match the delegate\'s current ID. Try again after updating the ID, or approve it from a super admin account.'**
+  String get dsrFailAddOrgStaleId;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The request was approved and the delegate activated, but the account details could not be completed. Tap \"Retry\".'**
+  String get dsrFailFollowUp;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the delegate account details. Try again.'**
+  String get dsrFailFollowUpRetry;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve the delegate request. Try again.'**
+  String get dsrFailApprove;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reject the request. Try again.'**
+  String get dsrFailReject;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve the company deduction request.'**
+  String get dsrFailCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the delegate. Try again.'**
+  String get dsrFailDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reject the delete request. Try again.'**
+  String get dsrFailDeleteReject;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid — needs review'**
+  String get dsrBadgePaidNeedsReviewNoReason;
+
+  /// TAS-838 delegate subscription requests screen: joins two document names
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {next}'**
+  String dsrDocsJoinPair(String first, String next);
 }
 
 class _AppLocalizationsDelegate
