@@ -119,6 +119,7 @@ test("loop guard: only input changes (or a missing verdict) trigger work", () =>
 });
 
 test("server field list matches what verifyTracking writes", () => {
-  const keys = [...Object.keys(verify(at(0))), "verifiedAt"].sort();
+  // TAS-713: mockNotifiedAt is written by the mock alert path, not the verdict.
+  const keys = [...Object.keys(verify(at(0))), "verifiedAt", "mockNotifiedAt"].sort();
   assert.deepEqual(keys, [...L.TRACKING_SERVER_FIELDS].sort());
 });

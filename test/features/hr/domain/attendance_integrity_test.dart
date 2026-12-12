@@ -23,6 +23,18 @@ void main() {
     'action': 'mock_location_detected_during_tracking',
     'type': 'security_violation',
   };
+  // TAS-713: the audit log onDelegateTrackingWritten writes.
+  Map<String, dynamic> serverTrackingMock() => {
+    'action': 'mock_location_detected_during_tracking',
+    'type': 'security_violation',
+    'delegateUid': 'del_1',
+    'delegateId': 'del_1',
+    'companyUID': 'comp_1',
+    'organizationUID': 'org_1',
+    'latitude': 30.0,
+    'longitude': 31.0,
+    'createdBy': 'server',
+  };
   Map<String, dynamic> geofenceBreach() => {
     'action': 'confirmed_geofence_breach_after_grace',
     'type': 'geofence_violation',
@@ -58,6 +70,7 @@ void main() {
     test('each written shape gets its kind', () {
       expect(classifyAuditLog(fakeGpsAttempt()), AuditLogKind.fakeGps);
       expect(classifyAuditLog(trackingMock()), AuditLogKind.fakeGps);
+      expect(classifyAuditLog(serverTrackingMock()), AuditLogKind.fakeGps);
       expect(classifyAuditLog(geofenceBreach()), AuditLogKind.geofenceBreach);
       expect(
         classifyAuditLog(deviceMismatch()),

@@ -31,6 +31,8 @@ const SERVER_FIELDS = {
   verifiedStatus: "inside", verifiedDistanceMeters: 1, verifiedBranchLat: 30,
   verifiedBranchLng: 31, verifiedBranchRadius: 100, verifiedReason: "ok",
   verifiedAt: new Date("2026-11-25T08:00:00Z"), statusMismatch: false, scopeMismatch: false,
+  // TAS-713
+  mockNotifiedAt: new Date("2026-11-25T08:00:00Z"),
 };
 // What the app writes on check-in (attendance_remote_data_source.dart).
 const CHECK_IN = {

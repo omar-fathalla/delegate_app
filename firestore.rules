@@ -4190,10 +4190,12 @@ service cloud.firestore {
       // delegate's own geofence claim). No client may create or change them.
       // Update checks the changed keys only, so merge writes of old app builds
       // (which never send these fields) keep working.
+      // TAS-713: mockNotifiedAt (the detection the server alerted for) is
+      // server-only too.
       function trackingServerKeysUntouched() {
         let ks = ['verifiedStatus', 'verifiedDistanceMeters', 'verifiedBranchLat',
           'verifiedBranchLng', 'verifiedBranchRadius', 'verifiedReason', 'verifiedAt',
-          'statusMismatch', 'scopeMismatch'];
+          'statusMismatch', 'scopeMismatch', 'mockNotifiedAt'];
         return resource == null
           ? !request.resource.data.keys().hasAny(ks)
           : !changedKeys().hasAny(ks);

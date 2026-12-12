@@ -78,6 +78,8 @@
     "test:rules:tas48": "bash scripts/emulators_exec.sh --only firestore --project demo-tas48 \"node --test test/rules/tas48-tracking-verified.test.js\"",
     "test:rules:tas732": "bash scripts/emulators_exec.sh --only firestore --project demo-tas732 \"node --test test/rules/tas732-org-admin-tracking-toggle.test.js\"",
     "test:rules:tas803": "bash scripts/emulators_exec.sh --only firestore --project demo-tas803 \"node --test test/rules/tas803-audit-day-range.test.js\"",
+    "test:rules:tas713": "bash scripts/emulators_exec.sh --only firestore --project demo-tas713-rules \"node --test test/rules/tas713-mock-notified.test.js\"",
+    "test:e2e:tas713-mock-alert": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas713 \"node --test functions/test/delegate_tracking_mock.emulator.test.js\"",
     "test:rules:tas529": "bash scripts/emulators_exec.sh --only firestore --project demo-tas529 \"node --test test/rules/tas529-tracking-owner-fields.test.js\"",
     "test:rules:tas784": "bash scripts/emulators_exec.sh --only firestore --project demo-tas784 \"node --test test/rules/tas784-keeper-repair.test.js\"",
     "test:scripts:tas540": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas540 \"node --test --test-concurrency=1 functions/test/backfill_delegate_uid.test.js\"",

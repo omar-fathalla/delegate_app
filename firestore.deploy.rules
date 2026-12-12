@@ -2662,7 +2662,7 @@ match /delegate_tracking/{delegateId} {
 function trackingServerKeysUntouched() {
 let ks = ['verifiedStatus', 'verifiedDistanceMeters', 'verifiedBranchLat',
 'verifiedBranchLng', 'verifiedBranchRadius', 'verifiedReason', 'verifiedAt',
-'statusMismatch', 'scopeMismatch'];
+'statusMismatch', 'scopeMismatch', 'mockNotifiedAt'];
 return resource == null
 ? !request.resource.data.keys().hasAny(ks)
 : !changedKeys().hasAny(ks);
