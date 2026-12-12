@@ -344,6 +344,46 @@ void main() {
         expect(submit(tester).onPressed, isNotNull);
         expect(find.text('Terminal 3 branches (1)'), findsOneWidget);
       });
+
+      testWidgets('$who: partial load → no request, retry shown (TAS-758)', (
+        tester,
+      ) async {
+        // One of the two reads failed: the list may miss chain branches,
+        // so it must not be sent as the whole chain.
+        var calls = 0;
+        await pumpSheet(
+          tester,
+          hr: hr,
+          load: (_) async {
+            calls++;
+            return calls == 1
+                ? ChainBranches([_b('z1', 'T3 Arrivals Hall')], partial: true)
+                : ChainBranches([
+                    _b('z1', 'T3 Arrivals Hall'),
+                    _b('z2', 'T3 Departures'),
+                  ]);
+          },
+        );
+        expect(submit(tester).onPressed, isNull);
+        expect(
+          find.byKey(const ValueKey('photo_request_branches_problem')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('photo_request_branches_retry')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('photo_request_branches_retry')),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(calls, 2);
+        expect(submit(tester).onPressed, isNotNull);
+        expect(find.text('Terminal 3 branches (2)'), findsOneWidget);
+        verifyNever(() => bloc.add(any()));
+      });
     }
 
     testWidgets('a person with no chain id never sends «all branches»', (
