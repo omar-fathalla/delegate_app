@@ -5,9 +5,12 @@
  * the super admin signs a delegate out of every chain. The role is read from
  * users/{callerUid}.role (super admin only, decision 2026-12-12). The doc the
  * admin sees must exist; its phone AND national ID find every doc of the same
- * person with the matching delegateLoginV2 uses (matchDelegatePerson). When
- * the doc has no usable national ID, or the match does not return that doc,
- * only that doc is stamped (matched: false). Each doc gets requireReLogin:
+ * person by matching only (matchDelegatePersonDocs: same phone + national ID,
+ * not deleted, minus staff and TAS-541 collisions), whatever their status, so
+ * a person whose sign-in is refused (suspended, pending) is still signed out
+ * everywhere (TAS-857 Grok note 1). When the doc has no usable national ID,
+ * or the match does not return that doc, only that doc is stamped
+ * (matched: false). Each doc gets requireReLogin:
  * true + forceLogoutAt (server time) through update(), so a doc deleted
  * meanwhile is skipped, never re-created. Safe to call again. The audit entry
  * in security_audit_logs has no phone and no national ID.
@@ -22,7 +25,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {DelegateCandidate, validateLoginInput, extractNationalId, extractPhone} from "./delegate_login_logic";
-import {PersonMatchDeps, matchDelegatePerson} from "./delegate_person_match";
+import {PersonMatchDeps, matchDelegatePersonDocs} from "./delegate_person_match";
 import {
   FORCE_LOGOUT_AUDIT_ACTION,
   canForceLogoutPerson,
@@ -89,8 +92,10 @@ export async function handleForceLogoutDelegatePerson(
   const login = validateLoginInput(extractPhone(target), extractNationalId(target));
   if (login.ok) {
     try {
-      const match = await matchDelegatePerson({phone: login.phone, nationalId: login.nationalId}, {}, deps);
-      if (match.outcome === "ok") profiles = match.profiles;
+      // Match only (TAS-857 Grok note 1): a refused sign-in (suspended,
+      // pending, ID under review) still has copies with open sessions.
+      const match = await matchDelegatePersonDocs({phone: login.phone, nationalId: login.nationalId}, deps);
+      profiles = match.profiles;
     } catch (error) {
       // TAS-486: a failed lookup fails the call (the admin retries); it never
       // falls back to one doc silently. Code only, no phone / ID.

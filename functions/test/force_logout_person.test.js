@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const {MemoryFirestore} = require("./helpers/memory_firestore");
-const {matchDelegatePerson} = require("../lib/delegate_person_match");
+const {matchDelegatePerson, matchDelegatePersonDocs} = require("../lib/delegate_person_match");
 const {clearReLoginFlags, handleForceLogoutDelegatePerson} = require("../lib/force_logout_person");
 const L = require("../lib/force_logout_logic");
 
@@ -287,13 +287,49 @@ test("callable: no national ID on the admin's doc: that doc only, matched false"
   assert.equal(db._store.get(pathOf("oB", "c1", "d1")).requireReLogin, undefined);
 });
 
-test("callable: the match does not return the admin's doc (refused person): that doc only", async () => {
+test("callable: a person whose sign-in is refused (suspended) is still signed out of every copy (TAS-857 note 1)", async () => {
   const {db, deps} = world({
     [pathOf("oA", "c1", "d1")]: person({uid: "d1", status: "suspended", statusReason: "admin_suspend"}),
     [pathOf("oB", "c1", "d1")]: person({uid: "d1"}),
   }, superUser);
-  assert.deepEqual(await call(deps, target), {updated: 1, skipped: 0, matched: false});
+  assert.deepEqual(await call(deps, target), {updated: 2, skipped: 0, matched: true});
+  assert.equal(db._store.get(pathOf("oB", "c1", "d1")).requireReLogin, true);
+});
+
+test("callable: a deleted copy of the person is not stamped", async () => {
+  const {db, deps} = world({
+    [pathOf("oA", "c1", "d1")]: person({uid: "d1"}),
+    [pathOf("oB", "c1", "d1")]: person({uid: "d1", status: "deleted"}),
+  }, superUser);
+  assert.deepEqual(await call(deps, target), {updated: 1, skipped: 0, matched: true});
   assert.equal(db._store.get(pathOf("oB", "c1", "d1")).requireReLogin, undefined);
+});
+
+// ─── Match only (TAS-857 Grok note 1) ───────────────────────────────────
+
+test("matchDelegatePersonDocs: ID under review + active autoLink copy: both, whatever the sign-in decision", async () => {
+  const {deps} = world({
+    [pathOf("oA", "c1", "d1")]: person({uid: "d1", status: "pending", statusReason: "supervisor_id_reupload"}),
+    [pathOf("oB", "c2", "d1")]: person({uid: "d1"}),
+    [pathOf("oC", "c9", "x1")]: person({uid: "x1", nationalityID: OTHER_NID, fullName: "شخص تاني"}),
+  });
+  assert.equal((await matchDelegatePerson({phone: PHONE, nationalId: NID}, {}, deps)).outcome, "refused");
+  const m = await matchDelegatePersonDocs({phone: PHONE, nationalId: NID}, deps);
+  assert.deepEqual(m.profiles.map((p) => p.path).sort(), [pathOf("oA", "c1", "d1"), pathOf("oB", "c2", "d1")]);
+});
+
+test("matchDelegatePersonDocs: staff ids and ids another person holds are dropped", async () => {
+  const {deps} = world({
+    [pathOf("oA", "c1", "d1")]: person({uid: "d1"}),
+    [pathOf("oB", "c1", "s1")]: person({uid: "s1"}),
+    [pathOf("oC", "c1", "q1")]: person({uid: "q1"}),
+    [pathOf("oQ", "cQ", "q1")]: {uid: "q1", phoneNumber: "01099990807", nationalityID: OTHER_NID,
+      fullName: "شخص تاني", status: "active"},
+  }, {s1: {role: "hr"}});
+  const m = await matchDelegatePersonDocs({phone: PHONE, nationalId: NID}, deps);
+  assert.deepEqual(m.profiles.map((p) => p.path), [pathOf("oA", "c1", "d1")]);
+  assert.deepEqual(m.staffIds, ["s1"]);
+  assert.deepEqual(m.colliding, ["q1"]);
 });
 
 test("callable: a copy deleted meanwhile is skipped, not re-created", async () => {

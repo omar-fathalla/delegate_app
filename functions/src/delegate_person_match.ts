@@ -27,6 +27,7 @@ import {
   phoneQueryVariants,
   runDelegateLookups,
 } from "./delegate_login_logic";
+import {isDeletedDelegateStatus} from "./delegate_identity";
 
 type Db = admin.firestore.Firestore;
 type Auth = admin.auth.Auth;
@@ -111,6 +112,49 @@ export async function matchDelegatePerson(
   );
   const profiles = candidates.filter((candidate) => ids.indexOf(candidate.id) !== -1);
   return {outcome: "ok", candidates, decision, staffIds, colliding, ids, profiles};
+}
+
+export interface PersonDocsMatch {
+  /** The person's docs (match only, any status). */
+  profiles: DelegateCandidate[];
+  /** Ids dropped because they are staff uids (TAS-22). */
+  staffIds: string[];
+  /** Ids dropped because another person holds them (TAS-541). */
+  colliding: string[];
+}
+
+/**
+ * TAS-857 (Grok note 1) / TAS-807: every doc of the person with this phone
+ * and national ID, by matching only, never by the sign-in decision. A
+ * forced sign-out must reach every copy even when sign-in is refused
+ * (suspended, pending, ID card under review after TAS-772 (a)), where
+ * evaluateCandidates returns no ids.
+ *
+ * A doc counts when: the national ID matches, it is on the login phone (a
+ * copy found by national ID on another phone is not this login), it has an
+ * identity (no ghost doc) and it is not deleted. Ids that are staff accounts
+ * or that another person's live doc holds are dropped, as in sign-in.
+ * Lookup failures throw (TAS-486, fail closed).
+ */
+export async function matchDelegatePersonDocs(
+  login: PersonLogin,
+  deps: PersonMatchDeps = defaultDeps(),
+): Promise<PersonDocsMatch> {
+  const candidates = await findCandidates(login.phone, login.nationalId, deps.db);
+  const mine = candidates.filter((candidate) =>
+    candidate.nationalIdMatches &&
+    candidate.phoneMatchesLogin !== false &&
+    candidate.hasIdentity !== false &&
+    !isDeletedDelegateStatus(candidate.status));
+  const ids = Array.from(new Set(mine.map((candidate) => candidate.id))).sort();
+  const staffIds: string[] = [];
+  for (const id of ids) {
+    if (await isStaffAccount(stableDelegateAuthUid(id), deps)) staffIds.push(id);
+  }
+  const colliding = await collidingIdsFor(ids, candidates, login, deps.db);
+  const profiles = mine.filter((candidate) =>
+    staffIds.indexOf(candidate.id) === -1 && colliding.indexOf(candidate.id) === -1);
+  return {profiles, staffIds, colliding};
 }
 
 export async function findCandidates(
