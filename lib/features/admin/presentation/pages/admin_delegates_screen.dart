@@ -1121,21 +1121,21 @@ class _CompactDelegateTile extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      final success = await SessionManagementService.forceLogoutDelegate(
+      // TAS-807: the server signs the person out of every chain.
+      final result = await SessionManagementService.forceLogoutDelegatePerson(
         delegateUid: delegate.uid,
         organizationUID: delegate.organizationUID,
         companyUID: delegate.companyUID,
-        delegateName: delegate.fullName,
-        delegatePhone: delegate.phoneNumber,
         reason: 'إعادة التحقق من الشركة عبر الإدارة',
-        adminUid: adminDelegate?.uid,
       );
 
       if (context.mounted) {
-        if (success) {
+        if (result != null) {
           showTashilSnackBar(
             context,
-            l10n.supDelForceLogoutDone(delegate.fullName),
+            result.singleCopyOnly
+                ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
+                : l10n.supDelForceLogoutDone(delegate.fullName),
           );
           onRefresh?.call();
         } else {

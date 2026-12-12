@@ -14399,6 +14399,12 @@ abstract class AppLocalizations {
   /// **'Force sign-out failed'**
   String get supDelForceLogoutFailed;
 
+  /// TAS-807: the forced sign-out reached only the admin's copy (the person match did not run)
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" was signed out of this copy only: the national ID is missing or does not match.'**
+  String supDelForceLogoutSingleCopy(String name);
+
   /// TAS-754 supervisor Delegates tab
   ///
   /// In en, this message translates to:

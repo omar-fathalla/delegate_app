@@ -305,6 +305,8 @@ export const onNotificationCreated = functions.firestore
   });
 
 export {delegateLoginV2} from "./delegate_login";
+// TAS-807: the super admin signs a delegate out of every chain.
+export {forceLogoutDelegatePerson} from "./force_logout_person";
 export {onDelegateLinkDeleted} from "./delegate_link_deleted";
 export {confirmDelegateOtp} from "./confirm_delegate_otp";
 export {staffPhoneLookup} from "./staff_phone_lookup";

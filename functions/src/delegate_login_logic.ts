@@ -79,6 +79,11 @@ export interface DelegateCandidate {
   supervisorPhone?: string;
   /** False for a ghost doc (no name, national ID or phone). Missing = true. */
   hasIdentity?: boolean;
+  /**
+   * TAS-807 (Grok note 1): the doc carries requireReLogin == true (a forced
+   * sign-out). delegateLoginV2 clears the flag only on these docs.
+   */
+  requireReLogin?: boolean;
 }
 
 /**
@@ -1335,6 +1340,7 @@ export function candidateFromDelegateDoc(
     supervisorName: readString(data, ["supervisorName"]),
     supervisorPhone: readString(data, ["supervisorPhone"]),
     hasIdentity: hasDelegateIdentity(data),
+    requireReLogin: data.requireReLogin === true,
     createdAtMillis: createdAtMillis(data.createdAt ?? data.hiredAt ?? data.startDate),
     nationalIdMatches,
     phoneMatchesLogin: storedPhone === login.phone,

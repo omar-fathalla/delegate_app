@@ -3821,6 +3821,7 @@
   "supDelForceLogoutConfirm": "تأكيد الخروج الإجباري",
   "supDelForceLogoutDone": "تم تسجيل خروج المندوب \"{name}\" بنجاح.",
   "supDelForceLogoutFailed": "فشل تنفيذ تسجيل الخروج الإجباري",
+  "supDelForceLogoutSingleCopy": "اتعمل خروج للمندوب \"{name}\" من النسخة دي بس، الرقم القومي ناقص أو مش مطابق",
   "supDelLinkedChainsCount": "السلاسل والمنظمات التابع لها ({count})",
   "supDelPrimaryChip": "الأساسية",
   "supDelMenuEdit": "تعديل البيانات",
