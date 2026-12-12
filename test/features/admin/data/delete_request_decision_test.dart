@@ -3,6 +3,8 @@
 // technical support or the delegate's chain admin. The app never deletes the
 // delegate itself, and the chain admin sees the delete requests of its chain
 // through deleteApproverOrgUids. Fake data only.
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -45,6 +47,9 @@ Map<String, dynamic> _deleteReq({String type = 'delete_delegate'}) => {
 };
 
 Widget _app(Widget child) => MaterialApp(
+  locale: const Locale('ar'),
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   theme: AppTheme.lightTheme(),
   home: Directionality(
     textDirection: TextDirection.rtl,

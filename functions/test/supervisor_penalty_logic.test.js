@@ -13,6 +13,12 @@ describe("parsePenaltyInput", () => {
     assert.equal(r.category, "PROTOCOL_BREACH");
     assert.equal(r.fineAmount, 50);
   });
+  // TAS-827: late arrival is a category, any spelling case.
+  test("accepts LATE_ARRIVAL and late_arrival", () => {
+    assert.equal(parsePenaltyInput({...good, category: "LATE_ARRIVAL"}).category, "LATE_ARRIVAL");
+    assert.equal(parsePenaltyInput({...good, category: "late_arrival"}).category, "LATE_ARRIVAL");
+    assert.ok("error" in parsePenaltyInput({...good, category: "LATE"}));
+  });
   test("defaults the category to OTHER", () => {
     assert.equal(parsePenaltyInput({...good, category: ""}).category, "OTHER");
   });

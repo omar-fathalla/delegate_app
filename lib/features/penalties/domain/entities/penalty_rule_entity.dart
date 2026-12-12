@@ -8,6 +8,11 @@ class PenaltyRuleEntity extends Equatable {
   final double? repeatedFine;
   final bool isConfidential;
   final ViolationCategory category;
+
+  /// TAS-827: the `category` value as stored (see
+  /// [ViolationCategory.storedValue]). Null on new rules. Not part of
+  /// equality: it only matters when saving.
+  final String? categoryRaw;
   final DateTime createdAt;
   final DateTime updatedAt;
   final String? createdBy;
@@ -19,6 +24,7 @@ class PenaltyRuleEntity extends Equatable {
     this.repeatedFine,
     this.isConfidential = false,
     this.category = ViolationCategory.protocolBreach,
+    this.categoryRaw,
     required this.createdAt,
     required this.updatedAt,
     this.createdBy,
@@ -31,6 +37,7 @@ class PenaltyRuleEntity extends Equatable {
     double? repeatedFine,
     bool? isConfidential,
     ViolationCategory? category,
+    String? categoryRaw,
     DateTime? createdAt,
     DateTime? updatedAt,
     String? createdBy,
@@ -42,6 +49,7 @@ class PenaltyRuleEntity extends Equatable {
       repeatedFine: repeatedFine ?? this.repeatedFine,
       isConfidential: isConfidential ?? this.isConfidential,
       category: category ?? this.category,
+      categoryRaw: categoryRaw ?? this.categoryRaw,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       createdBy: createdBy ?? this.createdBy,
