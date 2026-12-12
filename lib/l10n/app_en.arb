@@ -8464,5 +8464,92 @@
   "branchReportFailed": "The report wasn't sent. Check your internet connection and try again.",
   "@branchReportFailed": {
     "description": "TAS-769 branch location report sheet"
+  },
+  "adminHomeChainsRequested": "{count, plural, =1{Request sent to add 1 chain to the company.} other{Request sent to add {count} chains to the company.}} Once approved, their branches show for every active delegate with a paid subscription.",
+  "@adminHomeChainsRequested": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetTitle": "Today's check-in and check-out log",
+  "@adminAttSheetTitle": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetCheckedIn": "Present today ({count})",
+  "@adminAttSheetCheckedIn": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetAbsent": "Absent today ({count})",
+  "@adminAttSheetAbsent": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetTotal": "All delegates ({count})",
+  "@adminAttSheetTotal": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetSearchHint": "Search by delegate name or phone number...",
+  "@adminAttSheetSearchHint": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetEmpty": "No delegates match this search",
+  "@adminAttSheetEmpty": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetPhone": "Phone: {phone}",
+  "@adminAttSheetPhone": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAttSheetPresent": "Present",
+  "@adminAttSheetPresent": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetCheckIn": "Check-in: {time}",
+  "@adminAttSheetCheckIn": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAttSheetCheckOut": "Check-out: {time}",
+  "@adminAttSheetCheckOut": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAttSheetNoCheckOut": "No check-out yet",
+  "@adminAttSheetNoCheckOut": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetBranchPrefix": "Branch: ",
+  "@adminAttSheetBranchPrefix": {
+    "description": "TAS-840 supervisor home attendance sheet"
   }
 }
