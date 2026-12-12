@@ -27,7 +27,7 @@ import {
   phoneQueryVariants,
   runDelegateLookups,
 } from "./delegate_login_logic";
-import {isDeletedDelegateStatus} from "./delegate_identity";
+import {personCopies} from "./force_logout_logic";
 
 type Db = admin.firestore.Firestore;
 type Auth = admin.auth.Auth;
@@ -141,11 +141,7 @@ export async function matchDelegatePersonDocs(
   deps: PersonMatchDeps = defaultDeps(),
 ): Promise<PersonDocsMatch> {
   const candidates = await findCandidates(login.phone, login.nationalId, deps.db);
-  const mine = candidates.filter((candidate) =>
-    candidate.nationalIdMatches &&
-    candidate.phoneMatchesLogin !== false &&
-    candidate.hasIdentity !== false &&
-    !isDeletedDelegateStatus(candidate.status));
+  const mine = personCopies(candidates);
   const ids = Array.from(new Set(mine.map((candidate) => candidate.id))).sort();
   const staffIds: string[] = [];
   for (const id of ids) {
