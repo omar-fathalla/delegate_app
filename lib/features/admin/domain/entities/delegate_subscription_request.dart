@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:equatable/equatable.dart';
 
 List<String> _stringList(dynamic raw) {
@@ -19,6 +20,16 @@ String docReuploadDocLabel(String key) => switch (key) {
       'nationalityId' => 'البطاقة',
       'personalPhoto' => 'الصورة الشخصية',
       'paymentReceipt' => 'إيصال الدفع',
+      _ => key,
+    };
+
+/// TAS-838: [docReuploadDocLabel] in the app language. The Arabic texts are
+/// the same as [docReuploadDocLabel] (kept for the web and older code).
+String localizedDocReuploadDocLabel(AppLocalizations l10n, String key) =>
+    switch (key) {
+      'nationalityId' => l10n.dsrDocIdCard,
+      'personalPhoto' => l10n.dsrDocPersonalPhoto,
+      'paymentReceipt' => l10n.dsrDocPaymentReceipt,
       _ => key,
     };
 
@@ -82,6 +93,20 @@ extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
   }
 }
 
+/// TAS-838: [SubscriptionPaymentMethodX.displayName] in the app language.
+/// The Arabic getters stay as they are for the web and the notifications.
+extension SubscriptionPaymentMethodL10n on SubscriptionPaymentMethod {
+  String localizedName(AppLocalizations l10n) => switch (this) {
+        SubscriptionPaymentMethod.companyDeduction => l10n.dsrPmCompanyDeduction,
+        SubscriptionPaymentMethod.instaPay => l10n.dsrPmInstaPay,
+        SubscriptionPaymentMethod.branchReceipt => l10n.dsrPmBranchReceipt,
+        SubscriptionPaymentMethod.freePromotion => l10n.dsrPmFreePromotion,
+        SubscriptionPaymentMethod.paymob => l10n.dsrPmPaymob,
+        SubscriptionPaymentMethod.notRequired => l10n.dsrPmNotRequired,
+        SubscriptionPaymentMethod.freeChain => l10n.dsrPmFreeChain,
+      };
+}
+
 enum SubscriptionRequestStatus { pending, approved, rejected, cancelled, expired }
 
 /// Payment state of a request. Only the server (verified Paymob webhook)
@@ -112,6 +137,18 @@ extension SubscriptionPaymentStatusX on SubscriptionPaymentStatus {
         SubscriptionPaymentStatus.expired => 'منتهية',
         SubscriptionPaymentStatus.refunded => 'تم استرداد الدفع',
         SubscriptionPaymentStatus.voided => 'تم إلغاء الدفع',
+      };
+
+  /// TAS-838: [arabicLabel] in the app language (same Arabic text).
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+        SubscriptionPaymentStatus.pending => l10n.dsrPsPending,
+        SubscriptionPaymentStatus.paid => l10n.dsrPsPaid,
+        SubscriptionPaymentStatus.failed => l10n.dsrPsFailed,
+        SubscriptionPaymentStatus.waived => l10n.dsrPsWaived,
+        SubscriptionPaymentStatus.notRequired => l10n.dsrPsNotRequired,
+        SubscriptionPaymentStatus.expired => l10n.dsrPsExpired,
+        SubscriptionPaymentStatus.refunded => l10n.dsrPsRefunded,
+        SubscriptionPaymentStatus.voided => l10n.dsrPsVoided,
       };
 
   static SubscriptionPaymentStatus parse(dynamic v, {SubscriptionPaymentStatus fallback = SubscriptionPaymentStatus.pending}) {
@@ -612,6 +649,33 @@ class DelegateSubscriptionRequest extends Equatable {
       return '$head • $paymentStatusLabel • يُعتمد تلقائياً بعد الدفع';
     }
     return '$head • $paymentStatusLabel';
+  }
+
+  /// TAS-838: [docReuploadLabel] in the app language.
+  String localizedDocReuploadLabel(AppLocalizations l10n) => docKeys.isEmpty
+      ? l10n.dsrDocsGeneric
+      : docKeys
+          .map((k) => localizedDocReuploadDocLabel(l10n, k))
+          .reduce(l10n.dsrDocsJoinPair);
+
+  /// TAS-838: [paymentStatusLabel] in the app language.
+  String localizedPaymentStatusLabel(AppLocalizations l10n) =>
+      paymentStatus == SubscriptionPaymentStatus.waived &&
+              paymentMethod == SubscriptionPaymentMethod.freeChain
+          ? SubscriptionPaymentMethod.freeChain.localizedName(l10n)
+          : paymentStatus.localizedLabel(l10n);
+
+  /// TAS-838: [renewalCardHeadline] in the app language (same Arabic text).
+  String localizedRenewalHeadline(AppLocalizations l10n) {
+    final head = l10n.dsrRenewalHead(items.length);
+    if (isAwaitingCompanyDeductionApproval) {
+      return '$head • ${l10n.dsrRenewalCompanyDeductionTail}';
+    }
+    final payment = localizedPaymentStatusLabel(l10n);
+    if (isAwaitingPaymobPayment && status == SubscriptionRequestStatus.pending) {
+      return '$head • $payment • ${l10n.dsrRenewalAutoTail}';
+    }
+    return '$head • $payment';
   }
 
   /// Staff may activate a new delegate only when the subscription is settled.

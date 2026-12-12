@@ -2168,7 +2168,9 @@ let keys = request.resource.data.diff(resource.data).affectedKeys();
 let disputed = string(resource.data.get('status', '')).upper() == 'DISPUTED';
 return !keys.hasAny(penaltyServerKeys())
 && (!disputed || !keys.hasAny(['status', 'fineAmount', 'targetDelegateId', 'delegateUid']))
-&& (!keys.hasAny(['status']) || !penaltyServerStatus(request.resource.data.get('status', '')));
+&& (!keys.hasAny(['status']) || !penaltyServerStatus(request.resource.data.get('status', '')))
+&& (resource.data.get('category', '') != 'LATE_ARRIVAL'
+|| request.resource.data.get('category', '') != 'OTHER');
 }
 allow list: if signedIn() && (
 claimString('role') == 'delegate' ? delegatePenaltyListOk() : penaltyStaffListOk()
@@ -2182,7 +2184,10 @@ allow delete: if isGlobalStaff() || (isCompanyAdmin() && companyScoped()) || (is
 }
 match /penalty_rules/{ruleId} {
 allow read: if knownIdentity();
-allow create, update, delete: if staffToken() && isSuperAdmin();
+allow create, delete: if staffToken() && isSuperAdmin();
+allow update: if staffToken() && isSuperAdmin()
+&& (resource.data.get('category', '') != 'LATE_ARRIVAL'
+|| request.resource.data.get('category', '') != 'OTHER');
 }
 match /task_image_grants/{grantId} {
 allow read, write: if false;

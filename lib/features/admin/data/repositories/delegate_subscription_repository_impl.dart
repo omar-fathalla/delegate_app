@@ -802,11 +802,21 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       return const Right(null);
     } on FirebaseFunctionsException catch (e) {
       final message = (e.message ?? '').trim();
-      return Left(ServerFailure(
-        message.isNotEmpty ? message : 'تعذر اعتماد طلب الخصم من الشركة.',
-      ));
+      return Left(message.isNotEmpty
+          ? SubscriptionDecisionFailure(
+              message,
+              SubscriptionDecisionReason.serverMessage,
+            )
+          : const SubscriptionDecisionFailure(
+              'تعذر اعتماد طلب الخصم من الشركة.',
+              SubscriptionDecisionReason.companyDeductionFailed,
+            ));
     } catch (e) {
-      return Left(ServerFailure('تعذر اعتماد طلب الخصم من الشركة: $e'));
+      debugPrint('approveCompanyDeduction failed: $e');
+      return const Left(SubscriptionDecisionFailure(
+        'تعذر اعتماد طلب الخصم من الشركة.',
+        SubscriptionDecisionReason.companyDeductionFailed,
+      ));
     }
   }
 
@@ -842,14 +852,16 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
 
       // Renewals are approved by the server when Paymob confirms payment.
       if (request.isRenewalRequest) {
-        return const Left(ServerFailure(
+        return const Left(SubscriptionDecisionFailure(
           'طلبات التجديد تُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني (Paymob)، ولا تحتاج اعتماداً يدوياً.',
+          SubscriptionDecisionReason.renewalAutoApproved,
         ));
       }
       // From 2027 a new delegate can be activated only after a verified payment.
       if (request.isNewDelegateRequest && !request.isPaymentSettled) {
-        return const Left(ServerFailure(
+        return const Left(SubscriptionDecisionFailure(
           'لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).',
+          SubscriptionDecisionReason.paymentNotSettled,
         ));
       }
 
@@ -862,7 +874,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         final live = await _firestore.collection('delegate_requests').doc(request.id).get();
         final blocked = approvalStampBlocks(live.data());
         if (blocked) {
-          return const Left(ServerFailure(kRequestChainUnavailableMessage));
+          return const Left(SubscriptionDecisionFailure(
+            kRequestChainUnavailableMessage,
+            SubscriptionDecisionReason.chainUnavailable,
+          ));
         }
         final badOrg = await firstInvalidRequestChain(
           firestore: _firestore,
@@ -870,7 +885,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           orgIds: request.resolvedOrganizationUIDs,
         );
         if (badOrg != null) {
-          return const Left(ServerFailure(kRequestChainUnavailableMessage));
+          return const Left(SubscriptionDecisionFailure(
+            kRequestChainUnavailableMessage,
+            SubscriptionDecisionReason.chainUnavailable,
+          ));
         }
       }
 
@@ -920,9 +938,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           companyUID: request.companyUID,
         );
         if (source == null) {
-          return const Left(ServerFailure(
+          return const Left(SubscriptionDecisionFailure(
             'لا يمكن اعتماد ربط سلسلة إضافية إلا لمندوب له اشتراك نشط في الشركة. '
             'التغطية واحدة: جدّد الاشتراك مرة واحدة ثم أضف السلسلة بدون رسوم.',
+            SubscriptionDecisionReason.addOrgNeedsSubscription,
           ));
         }
         final sub = source['subscription'];
@@ -1092,7 +1111,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           );
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied') {
-            return const Left(ServerFailure(kRegisterCompanyInChainDeniedMessage));
+            return const Left(SubscriptionDecisionFailure(
+              kRegisterCompanyInChainDeniedMessage,
+              SubscriptionDecisionReason.registerCompanyDenied,
+            ));
           }
           rethrow;
         }
@@ -1188,7 +1210,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           existing: [for (final s in snaps) s.exists ? s.data() : null],
           reviewerUid: reviewerUid,
         );
-        if (blocked != null) return Left(ServerFailure(blocked));
+        if (blocked != null) {
+          return Left(SubscriptionDecisionFailure(
+            blocked,
+            SubscriptionDecisionReason.serverMessage,
+          ));
+        }
         // TAS-491 (Grok review 3): an add_organization target already
         // active by the server's autoLink only gets the request binding
         // stamped by the callable; the profile merge below must skip it
@@ -1224,13 +1251,19 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
                   await ref.set(data);
                 } on FirebaseException catch (e2) {
                   if (e2.code == 'permission-denied') {
-                    return const Left(ServerFailure(approvalBatchDeniedMessage));
+                    return const Left(SubscriptionDecisionFailure(
+                      approvalBatchDeniedMessage,
+                      SubscriptionDecisionReason.approvalDenied,
+                    ));
                   }
                   rethrow;
                 }
               } else if (!techPlaceholderUsable(again.data(), request.id,
                   addOrganization: request.isAddOrganizationRequest)) {
-                return const Left(ServerFailure(approvalBatchDeniedMessage));
+                return const Left(SubscriptionDecisionFailure(
+                  approvalBatchDeniedMessage,
+                  SubscriptionDecisionReason.approvalDenied,
+                ));
               } else if (isAutoLinkedStampTarget(again.data(), request.id,
                   addOrganization: request.isAddOrganizationRequest)) {
                 stampOnly.add(ref.path);
@@ -1249,7 +1282,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
             'reviewerName': reviewerName,
           });
         } on FirebaseFunctionsException catch (e) {
-          return Left(ServerFailure(approveDocumentsCallableMessage(e)));
+          return Left(SubscriptionDecisionFailure(
+            approveDocumentsCallableMessage(e),
+            SubscriptionDecisionReason.serverMessage,
+          ));
         }
         for (final a in activations) {
           if (stampOnly.contains(a.$1.path)) continue;
@@ -1268,7 +1304,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           await b.commit();
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied') {
-            return const Left(ServerFailure(approvalBatchDeniedMessage));
+            return const Left(SubscriptionDecisionFailure(
+              approvalBatchDeniedMessage,
+              SubscriptionDecisionReason.approvalDenied,
+            ));
           }
           rethrow;
         }
@@ -1291,10 +1330,15 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               && requestId.isNotEmpty
               && liveId.isNotEmpty
               && requestId != liveId;
-          final message = staleAddOrgId
-              ? addOrgStaleIdDeniedMessage
-              : approvalBatchDeniedMessage;
-          return Left(ServerFailure(message));
+          return Left(staleAddOrgId
+              ? const SubscriptionDecisionFailure(
+                  addOrgStaleIdDeniedMessage,
+                  SubscriptionDecisionReason.addOrgStaleId,
+                )
+              : const SubscriptionDecisionFailure(
+                  approvalBatchDeniedMessage,
+                  SubscriptionDecisionReason.approvalDenied,
+                ));
         }
         rethrow;
       }
@@ -1360,7 +1404,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               return const Right(null);
             } catch (e) {
               debugPrint('approveSubscriptionRequest follow-up retry failed: $e');
-              return const Left(ServerFailure('تعذّر إكمال بيانات حساب المندوب، حاول مرة أخرى.'));
+              return const Left(SubscriptionDecisionFailure(
+                'تعذّر إكمال بيانات حساب المندوب، حاول مرة أخرى.',
+                SubscriptionDecisionReason.followUpRetryFailed,
+              ));
             }
           },
         );
@@ -1436,7 +1483,11 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       if (followUpFailure != null) return Left(followUpFailure);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure('فشل اعتماد طلب المندوب: $e'));
+      debugPrint('approveSubscriptionRequest failed: $e');
+      return const Left(SubscriptionDecisionFailure(
+        'فشل اعتماد طلب المندوب. حاول مرة أخرى.',
+        SubscriptionDecisionReason.approveFailed,
+      ));
     }
   }
 
@@ -1504,7 +1555,11 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
 
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure('فشل رفض الطلب: $e'));
+      debugPrint('rejectSubscriptionRequest failed: $e');
+      return const Left(SubscriptionDecisionFailure(
+        'فشل رفض الطلب. حاول مرة أخرى.',
+        SubscriptionDecisionReason.rejectFailed,
+      ));
     }
   }
 
@@ -1529,11 +1584,21 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       if (approve) AdminDelegatesBloc.clearCache();
       return const Right(null);
     } on FirebaseFunctionsException catch (e) {
-      return Left(ServerFailure(deleteDecisionCallableMessage(e, approve: approve)));
-    } catch (e) {
-      return Left(ServerFailure(
-        approve ? 'فشل حذف المندوب: $e' : 'فشل رفض طلب الحذف: $e',
+      return Left(SubscriptionDecisionFailure(
+        deleteDecisionCallableMessage(e, approve: approve),
+        SubscriptionDecisionReason.serverMessage,
       ));
+    } catch (e) {
+      debugPrint('decideDeleteRequest failed: $e');
+      return Left(approve
+          ? const SubscriptionDecisionFailure(
+              'فشل حذف المندوب. حاول مرة أخرى.',
+              SubscriptionDecisionReason.deleteFailed,
+            )
+          : const SubscriptionDecisionFailure(
+              'فشل رفض طلب الحذف. حاول مرة أخرى.',
+              SubscriptionDecisionReason.deleteRejectFailed,
+            ));
     }
   }
 
