@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('task_loader_missing')), findsOneWidget);
-    expect(find.text('المهمة دي مش موجودة أو اتمسحت.'), findsOneWidget);
+    expect(find.text('المهمة دي مش موجودة أو مابقتش متاحة ليك.'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
   });
 

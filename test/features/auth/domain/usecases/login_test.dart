@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
@@ -43,10 +44,10 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, List<Delegate>>> refreshDelegateProfiles(
+  Future<Either<Failure, DelegateProfilesRefresh>> refreshDelegateProfiles(
     String phoneNumber,
   ) async =>
-      const Right([]);
+      const Right(DelegateProfilesRefresh(delegates: [], fromServer: true));
 
   @override
   Future<Either<Failure, List<Delegate>>> getDelegatesByPhone(

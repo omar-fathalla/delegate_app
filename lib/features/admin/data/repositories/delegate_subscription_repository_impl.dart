@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
+import 'dart:async';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -733,10 +734,23 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // TAS-254: requests on the base (free) chain come from every company and
       // only super admins / tech support review them. The rules deny that
       // chain's org admin, so show an empty list instead of an error.
+      // TAS-666: plus the delete requests this chain reviews
+      // (deleteApproverOrgUids, written by the server; the base chain is
+      // never in it). No orderBy, so no composite index.
+      Query deletes = _firestore
+          .collection('delegate_requests')
+          .where('deleteApproverOrgUids', arrayContains: org);
+      if (statusFilter != null) {
+        deletes = deletes.where('status', isEqualTo: statusFilter.name);
+      }
+      if (limit != null && limit > 0) deletes = deletes.limit(limit);
       return Stream.fromFuture(_isBaseChainOrg(org)).asyncExpand(
         (isBase) => isBase
             ? Stream.value(const <DelegateSubscriptionRequest>[])
-            : _requestsFromQuery(query, tenantCompany),
+            : mergeRequestStreams(
+                _requestsFromQuery(query, tenantCompany),
+                _requestsFromQuery(deletes, tenantCompany),
+              ),
       );
     }
     return _requestsFromQuery(query, tenantCompany);
@@ -811,6 +825,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         (request.isRenewalRequest || request.isNewDelegateRequest)) {
       return approveCompanyDeduction(request.id);
     }
+    // TAS-666: a delete request is decided on the server for every role (super
+    // admin, technical support, the delegate's chain admin): it checks the
+    // delegate is in the request's company, deletes every copy, users/{uid}
+    // and the tracking, and alerts the supervisor.
+    if (request.requestType == 'delete_delegate') {
+      return _decideDeleteRequest(
+        request,
+        approve: true,
+        reviewerName: reviewerName,
+      );
+    }
     try {
       final now = DateTime.now();
 
@@ -862,80 +887,6 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               request.existingDelegateUid!.trim().isNotEmpty)
           ? request.existingDelegateUid!.trim()
           : request.id;
-
-      // Special handling for delete_delegate request
-      if (request.requestType == 'delete_delegate') {
-        // A+B. Find every copy first. Old requests can have an empty
-        // companyUID (the 7 Nov stubs): resolve it from users/{uid} or the
-        // chain's companies. Nothing found -> fail visibly, request stays
-        // pending (it used to be approved with nothing deleted).
-        final targets = await resolveDelegateDeleteTargets(
-          firestore: _firestore,
-          delegateUid: targetDelegateUid,
-          companyUID: request.companyUID,
-          organizationUID: request.organizationUID,
-        );
-        if (targets.isEmpty) {
-          return Left(ServerFailure(kDeleteDelegateNotFoundMessage));
-        }
-        // Deletes and the approval land together (<= 450 per batch; the
-        // approval goes in the last batch).
-        for (var i = 0; i < targets.length; i += 450) {
-          final batch = _firestore.batch();
-          final end = i + 450 < targets.length ? i + 450 : targets.length;
-          for (final ref in targets.sublist(i, end)) {
-            batch.delete(ref);
-          }
-          if (end == targets.length) batch.update(requestRef, requestApproval);
-          await batch.commit();
-        }
-
-        // C. Delete from users collection if role is delegate/promoter
-        try {
-          final userDoc = _firestore.collection('users').doc(targetDelegateUid);
-          final uSnap = await userDoc.get();
-          if (uSnap.exists) {
-            final role = uSnap.data()?['role']?.toString().toLowerCase();
-            if (role == 'delegate' || role == 'promoter' || role == null) {
-              await userDoc.delete();
-            }
-          }
-        } catch (_) {}
-
-        // D. Delete active tracking session if any
-        try {
-          final trackingDoc =
-              _firestore.collection('delegate_tracking').doc(targetDelegateUid);
-          final tSnap = await trackingDoc.get();
-          if (tSnap.exists) {
-            final crumbs = await trackingDoc.collection('breadcrumbs').get();
-            for (final c in crumbs.docs) {
-              await c.reference.delete();
-            }
-            await trackingDoc.delete();
-          }
-        } catch (_) {}
-
-        // E. Send notification to supervisor that the delete request was approved
-        try {
-          await _firestore.collection('notifications').add({
-            'delegateUid': request.supervisorUid,
-            'title': 'تمت الموافقة على حذف المندوب',
-            'body':
-                'تمت الموافقة على طلب حذف المندوب ${request.fullName} وحذفه نهائياً من المنظومة.',
-            'type': 'delegate_deleted',
-            'senderName': reviewerName,
-            'senderRole': _senderRoleForReviewer(reviewerRole),
-            'createdAt': FieldValue.serverTimestamp(),
-            'isRead': false,
-          });
-        } catch (_) {}
-
-        // F. Clear delegates cache
-        AdminDelegatesBloc.clearCache();
-
-        return const Right(null);
-      }
 
       // N-9: add_organization must use the live national ID, not a stale
       // copy left on the request after a later NID approval.
@@ -1495,6 +1446,16 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     required String reviewerUid,
     required String reviewerName,
   }) async {
+    // TAS-666: the chain admin cannot change a request's status from the
+    // client, so every delete request is rejected through the callable.
+    if (request.requestType == 'delete_delegate') {
+      return _decideDeleteRequest(
+        request,
+        approve: false,
+        reason: reason,
+        reviewerName: reviewerName,
+      );
+    }
     try {
       final now = DateTime.now();
 
@@ -1509,23 +1470,18 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // 2. Update delegate doc status if exists (only for new delegate requests)
       // update(), never set(merge): a missing doc must stay missing. A merge
       // set here created the 3-field «rejected» stubs seen on prod (7 Nov).
-      if (request.requestType != 'delete_delegate') {
-        await markRejectedDelegateDocIfExists(
-          firestore: _firestore,
-          organizationUID: request.organizationUID,
-          companyUID: request.companyUID,
-          docId: request.id,
-          reason: reason,
-        );
-      }
+      // (delete requests never reach here: _decideDeleteRequest above.)
+      await markRejectedDelegateDocIfExists(
+        firestore: _firestore,
+        organizationUID: request.organizationUID,
+        companyUID: request.companyUID,
+        docId: request.id,
+        reason: reason,
+      );
 
       // 3. Send notification to supervisor
-      final notifTitle = request.requestType == 'delete_delegate'
-          ? 'تم رفض طلب حذف المندوب'
-          : 'تم رفض طلب اشتراك المندوب';
-      final notifBody = request.requestType == 'delete_delegate'
-          ? 'تم رفض طلب حذف المندوب ${request.fullName}. السبب: $reason'
-          : 'تم رفض طلب المندوب ${request.fullName}. السبب: $reason';
+      const notifTitle = 'تم رفض طلب اشتراك المندوب';
+      final notifBody = 'تم رفض طلب المندوب ${request.fullName}. السبب: $reason';
 
       await _firestore.collection('notifications').add({
         'delegateUid': request.supervisorUid,
@@ -1548,6 +1504,35 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       return const Right(null);
     } catch (e) {
       return Left(ServerFailure('فشل رفض الطلب: $e'));
+    }
+  }
+
+  /// TAS-666: approveDelegateDeleteRequest decides a delete_delegate request
+  /// (approve or reject) on the server. A retry of an approval that stopped
+  /// half way finishes the cleanup there.
+  Future<Either<Failure, void>> _decideDeleteRequest(
+    DelegateSubscriptionRequest request, {
+    required bool approve,
+    required String reviewerName,
+    String reason = '',
+  }) async {
+    try {
+      await _functions
+          .httpsCallable(CloudCallableNames.approveDelegateDeleteRequest)
+          .call<dynamic>({
+        'requestId': request.id,
+        'approve': approve,
+        'reason': reason.trim(),
+        'reviewerName': reviewerName,
+      });
+      if (approve) AdminDelegatesBloc.clearCache();
+      return const Right(null);
+    } on FirebaseFunctionsException catch (e) {
+      return Left(ServerFailure(deleteDecisionCallableMessage(e, approve: approve)));
+    } catch (e) {
+      return Left(ServerFailure(
+        approve ? 'فشل حذف المندوب: $e' : 'فشل رفض طلب الحذف: $e',
+      ));
     }
   }
 
@@ -1856,6 +1841,91 @@ String approveDocumentsCallableMessage(FirebaseFunctionsException e) {
   return 'تعذّر اعتماد الطلب ولم يُحفظ أي تغيير. حاول مرة أخرى.';
 }
 
+/// TAS-666: the chain admin's requests: its chain's [main] list plus the
+/// delete requests it reviews ([extra]), one entry per id, newest first.
+/// Emits once both have answered. An error on [extra] (rules not deployed
+/// yet) counts as an empty answer, so the main list still shows.
+@visibleForTesting
+Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
+  Stream<List<DelegateSubscriptionRequest>> main,
+  Stream<List<DelegateSubscriptionRequest>> extra,
+) {
+  late StreamController<List<DelegateSubscriptionRequest>> controller;
+  StreamSubscription<List<DelegateSubscriptionRequest>>? subMain;
+  StreamSubscription<List<DelegateSubscriptionRequest>>? subExtra;
+  List<DelegateSubscriptionRequest>? latestMain;
+  var latestExtra = const <DelegateSubscriptionRequest>[];
+  var extraAnswered = false;
+  var mainDone = false;
+
+  void emit() {
+    final m = latestMain;
+    if (m == null || !extraAnswered) return;
+    final byId = <String, DelegateSubscriptionRequest>{
+      for (final r in latestExtra) r.id: r,
+      for (final r in m) r.id: r,
+    };
+    final list = byId.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    controller.add(list);
+  }
+
+  controller = StreamController<List<DelegateSubscriptionRequest>>(
+    onListen: () {
+      subMain = main.listen(
+        (v) {
+          latestMain = v;
+          emit();
+        },
+        onError: controller.addError,
+        onDone: () {
+          mainDone = true;
+          controller.close();
+        },
+      );
+      subExtra = extra.listen(
+        (v) {
+          latestExtra = v;
+          extraAnswered = true;
+          emit();
+        },
+        onError: (Object e) {
+          debugPrint('TAS-666 delete requests stream failed: $e');
+          if (extraAnswered) return;
+          extraAnswered = true;
+          emit();
+        },
+      );
+    },
+    onCancel: () async {
+      await subExtra?.cancel();
+      if (!mainDone) await subMain?.cancel();
+    },
+  );
+  return controller.stream;
+}
+
+/// TAS-666: approveDelegateDeleteRequest failed. The server sends an Arabic
+/// message with a `reason` in details (not an approver, not in the company,
+/// already decided). Without one (function not deployed, network) a generic
+/// text. An approval that stopped after the claim is finished by a retry.
+String deleteDecisionCallableMessage(
+  FirebaseFunctionsException e, {
+  required bool approve,
+}) {
+  final details = e.details;
+  final msg = e.message?.trim() ?? '';
+  if (details is Map && details['reason'] != null && msg.isNotEmpty) {
+    return msg;
+  }
+  if (e.code == 'not-found' || e.code == 'unimplemented') {
+    return 'خدمة طلبات الحذف غير متاحة حالياً. حاول لاحقاً.';
+  }
+  return approve
+      ? 'تعذّر إكمال حذف المندوب. أعد المحاولة لإكمال الحذف.'
+      : 'تعذّر رفض طلب الحذف. حاول مرة أخرى.';
+}
+
 /// True for the technical-support role name the page passes
 /// (`UserRole.technicalSupport.name`) and its other spellings.
 bool isTechSupportReviewer(String? role) {
@@ -2080,9 +2150,6 @@ List<(int, int)> approvalWriteChunks(int count, {int size = kApprovalDocsPerBatc
 }
 
 
-const String kDeleteDelegateNotFoundMessage =
-    'لم يتم العثور على سجل المندوب لحذفه. لم تتم الموافقة على الطلب.';
-
 /// Marks the pending delegate doc of a rejected request, only if it exists.
 /// Returns true when a doc was updated.
 Future<bool> markRejectedDelegateDocIfExists({
@@ -2115,64 +2182,6 @@ Future<bool> markRejectedDelegateDocIfExists({
     return false;
   }
 }
-
-/// Every delegate doc to delete for a delete_delegate request.
-/// Company: the request's companyUID, else users/{uid}.companyUID, else the
-/// company under [organizationUID] that holds delegates/{uid}. Then every
-/// chain's copy for that company, plus any doc found by uid.
-Future<List<DocumentReference<Map<String, dynamic>>>> resolveDelegateDeleteTargets({
-  required FirebaseFirestore firestore,
-  required String delegateUid,
-  required String companyUID,
-  required String organizationUID,
-}) async {
-  final uid = delegateUid.trim();
-  if (uid.isEmpty) return const [];
-  final companies = <String>{};
-  if (companyUID.trim().isNotEmpty) companies.add(companyUID.trim());
-  if (companies.isEmpty) {
-    try {
-      final u = await firestore.collection('users').doc(uid).get();
-      final co = (u.data()?['companyUID'] ?? '').toString().trim();
-      if (co.isNotEmpty) companies.add(co);
-    } catch (_) {}
-  }
-  final org = organizationUID.trim();
-  if (companies.isEmpty && org.isNotEmpty) {
-    final cos = await firestore.collection('organizations').doc(org).collection('companies').get();
-    final hits = await Future.wait(cos.docs.map((c) async {
-      final d = await c.reference.collection('delegates').doc(uid).get();
-      return d.exists ? c.id : null;
-    }));
-    companies.addAll(hits.whereType<String>());
-  }
-  final found = <String, DocumentReference<Map<String, dynamic>>>{};
-  if (companies.isNotEmpty) {
-    final orgs = await firestore.collection('organizations').get();
-    final refs = [
-      for (final o in orgs.docs)
-        for (final co in companies)
-          firestore.collection('organizations').doc(o.id)
-              .collection('companies').doc(co)
-              .collection('delegates').doc(uid),
-    ];
-    final snaps = await Future.wait(refs.map((r) => r.get()));
-    for (final s in snaps) {
-      if (s.exists) found[s.reference.path] = s.reference;
-    }
-  }
-  try {
-    final byUid = await firestore.collectionGroup('delegates').where('uid', isEqualTo: uid).get();
-    for (final d in byUid.docs) {
-      found[d.reference.path] = d.reference;
-    }
-  } catch (_) {
-    // Needs a collection-group index on uid (missing on prod); the path
-    // lookups above already cover the company's copies.
-  }
-  return found.values.toList();
-}
-
 
 /// TAS-331: top-level Storage path fields copied from a request (only the
 /// ones it has, so an approval of an older request writes no path keys).

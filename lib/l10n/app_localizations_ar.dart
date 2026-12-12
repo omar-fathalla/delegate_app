@@ -1033,7 +1033,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backToHome => 'الرجوع للرئيسية';
 
   @override
-  String get taskNotFound => 'المهمة دي مش موجودة أو اتمسحت.';
+  String get taskNotFound => 'المهمة دي مش موجودة أو مابقتش متاحة ليك.';
 
   @override
   String get prescribedActionLabel => 'الإجراء في اللائحة';
@@ -3419,6 +3419,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get profileIdentityEditViaSupervisor =>
       'لتغيير الاسم أو البريد الإلكتروني، يرجى التواصل مع المشرف.';
+
+  @override
+  String attOutsideChainBranches(String chain) {
+    return 'أنت خارج نطاق فروع $chain';
+  }
+
+  @override
+  String attMoveCloserInChain(String chain) {
+    return 'اقترب من فرع في $chain لتسجيل الحضور';
+  }
+
+  @override
+  String get attSwitchChain => 'غيّر السلسلة';
 
   @override
   String attYouAreAtChainBranch(String chain, String branch) {
