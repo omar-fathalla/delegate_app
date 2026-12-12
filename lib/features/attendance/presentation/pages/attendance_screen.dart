@@ -494,6 +494,16 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     widget.delegate.organizationName,
   );
 
+  /// TAS-855: the zone card, «Check again» and the refresh-time location
+  /// check describe the phone holder's own position. In [viewOnly] the
+  /// viewer is not the delegate and no location is read, so none of them
+  /// show.
+  bool get _showZoneStatus => _isGeofenceMode && !widget.viewOnly;
+
+  /// TAS-855: the «scan the branch QR» hint is an instruction to the
+  /// delegate, not to someone viewing their log.
+  bool get _showQrInstruction => !_isGeofenceMode && !widget.viewOnly;
+
   // --- Automatic chain + branch detection (TAS-245) ---
   /// Branches of the delegate's OTHER chains (null until loaded).
   List<Branch>? _otherChainBranches;
@@ -1523,7 +1533,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             ),
 
             // 3. Geofence zone status
-            if (_isGeofenceMode) ...[
+            if (_showZoneStatus) ...[
               const SizedBox(height: TashilSpacing.md),
               AnimatedContainer(
                 duration: AppMotionDurations.medium3,
@@ -1848,7 +1858,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (_dayKeys.isEmpty && !_monthLoading) {
         return M3Refresh(
           onRefresh: () async {
-            if (_isGeofenceMode) {
+            if (_showZoneStatus) {
               _detectNearestBranch(showSnackBar: false);
             }
             _attendanceBloc.add(
@@ -1926,7 +1936,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   ),
                 ],
                 const SizedBox(height: TashilSpacing.md),
-                if (!_isGeofenceMode)
+                if (_showQrInstruction)
                   Padding(
                     padding: const EdgeInsetsDirectional.symmetric(
                       horizontal: TashilSpacing.xl,
@@ -1960,7 +1970,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
       return M3Refresh(
         onRefresh: () async {
-          if (_isGeofenceMode) {
+          if (_showZoneStatus) {
             _detectNearestBranch(showSnackBar: false);
           }
           _attendanceBloc.add(
@@ -2285,6 +2295,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     bool allowChainSwitch = false,
   }) async {
     if (!mounted || _isCheckingLocation) return;
+    // TAS-855: never read the viewer's GPS against the delegate's branches.
+    if (widget.viewOnly) return;
     if (_orgBranches.isEmpty) {
       setState(() {
         _isCheckingLocation = false;

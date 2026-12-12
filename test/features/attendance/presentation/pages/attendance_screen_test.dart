@@ -7,6 +7,7 @@ import 'package:delegate_app/features/attendance/domain/entities/attendance_sync
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/domain/geofence_helpers.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_in.dart';
@@ -923,6 +924,116 @@ void main() {
 
   // TAS-681: outside the zone, a delegate in several chains can pick
   // another chain from the status card.
+  // TAS-855: someone viewing a delegate's log (marketing, admin, supervisor)
+  // must not see the zone card, «Check again» or the QR hint. Those describe
+  // the phone holder's own position, and in viewOnly no location is read, so
+  // the card showed the default «outside» state for every geofence chain.
+  group('viewOnly hides the delegate-only status (TAS-855)', () {
+    Future<void> pumpAs(
+      WidgetTester tester, {
+      required String chainName,
+      required bool viewOnly,
+      Locale locale = const Locale('en'),
+    }) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AttendanceScreen(
+            delegate: _viewedDelegate(organizationName: chainName),
+            viewOnly: viewOnly,
+            tracking: FakeAttendanceTracking(),
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    // The names must stay a geofence chain (no «فتح الله/fathalla», no
+    // attendanceMode) and a QR chain, or the tests below prove nothing.
+    const geofenceChain = 'Org Name';
+    const qrChain = 'fathalla market';
+    setUp(() {
+      expect(isGeofenceAttendanceMode(null, geofenceChain), isTrue);
+      expect(isGeofenceAttendanceMode(null, qrChain), isFalse);
+    });
+
+    testWidgets('viewOnly + geofence chain + a check-in: no zone card', (
+      tester,
+    ) async {
+      final day = _todayAtNoon();
+      mockAttendanceRepository.mockPaginatedItems = [
+        Attendance(
+          id: 'att-tas855',
+          userId: '1',
+          organizationId: 'org1',
+          branchName: 'Fake Branch Alpha',
+          checkInTime: day.subtract(const Duration(hours: 2)),
+        ),
+      ];
+      await pumpAs(tester, chainName: geofenceChain, viewOnly: true);
+
+      expect(find.text('Fake Branch Alpha'), findsWidgets);
+      expect(find.text("You're outside the work zone"), findsNothing);
+      expect(find.text("You're not at an approved branch"), findsNothing);
+      expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
+      expect(find.byKey(const Key('attendance_locating')), findsNothing);
+    });
+
+    testWidgets('viewOnly + geofence chain + empty log (Arabic): no zone card', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(
+        tester,
+        chainName: geofenceChain,
+        viewOnly: true,
+        locale: const Locale('ar'),
+      );
+
+      expect(find.text('أنت خارج نطاق العمل'), findsNothing);
+      expect(find.text('أنت خارج نطاق الفروع المعتمدة'), findsNothing);
+      expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
+    });
+
+    testWidgets('the delegate himself still sees the zone section', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(tester, chainName: geofenceChain, viewOnly: false);
+
+      expect(find.byKey(const Key('attendance_recheck_button')), findsOneWidget);
+    });
+
+    testWidgets('viewOnly + QR chain + empty log: no «scan the QR» hint', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(tester, chainName: qrChain, viewOnly: true);
+
+      expect(
+        find.text('Scan the QR code in the marketing office.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the delegate himself still sees the «scan the QR» hint', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(tester, chainName: qrChain, viewOnly: false);
+
+      expect(
+        find.text('Scan the QR code in the marketing office.'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('change chain next to the zone status (TAS-681)', () {
     Delegate inChain(String org, String name) => Delegate(
           uid: 'd-$org',
@@ -1025,7 +1136,7 @@ void main() {
   });
 }
 
-Delegate _viewedDelegate() => Delegate(
+Delegate _viewedDelegate({String organizationName = 'Org Name'}) => Delegate(
   uid: '1',
   firstName: 'Test',
   middleName: 'User',
@@ -1039,7 +1150,7 @@ Delegate _viewedDelegate() => Delegate(
   position: DelegatePosition.promoter,
   birthDate: DateTime(1990, 1, 1),
   organizationUID: 'org1',
-  organizationName: 'Org Name',
+  organizationName: organizationName,
   companyUID: 'comp1',
   companyName: 'Comp Name',
   status: DelegateStatus.active,
