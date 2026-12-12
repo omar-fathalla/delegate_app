@@ -70,7 +70,8 @@ void _setScreen(WidgetTester tester, double width, {double height = 800}) {
 /// Collects every RenderFlex overflow reported while it listens.
 ///
 /// Call [stop] before any `expect`: a failing expect with a replaced
-/// [FlutterError.onError] makes flutter_test hang instead of failing.
+/// [FlutterError.onError] makes flutter_test hang instead of failing. A
+/// tear-down puts the handler back too, in case the test throws earlier.
 class _OverflowCatcher {
   _OverflowCatcher() {
     _original = FlutterError.onError;
@@ -82,13 +83,18 @@ class _OverflowCatcher {
       }
       _original?.call(details);
     };
+    addTearDown(stop);
   }
 
   final overflows = <String>[];
   FlutterExceptionHandler? _original;
+  bool _stopped = false;
 
   List<String> stop() {
-    FlutterError.onError = _original;
+    if (!_stopped) {
+      _stopped = true;
+      FlutterError.onError = _original;
+    }
     return overflows;
   }
 }
@@ -98,17 +104,13 @@ List<Map<String, dynamic>> _records(int count, {String branch = 'فرع'}) => [
     {'delegateId': 'd$i', 'fullName': 'مندوب تجريبي $i', 'branchName': branch},
 ];
 
-/// Number of lines [text] takes in its laid-out paragraph.
+/// Number of lines [text] takes on screen, from its laid-out paragraph.
 int _lineCount(WidgetTester tester, String text) {
   final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
-  final painter = TextPainter(
-    text: paragraph.text,
-    textDirection: paragraph.textDirection,
-    textScaler: paragraph.textScaler,
-  )..layout(maxWidth: paragraph.constraints.maxWidth);
-  final lines = painter.computeLineMetrics().length;
-  painter.dispose();
-  return lines;
+  final boxes = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: 0, extentOffset: text.length),
+  );
+  return boxes.map((box) => box.top.round()).toSet().length;
 }
 
 void main() {

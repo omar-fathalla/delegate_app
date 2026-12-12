@@ -991,7 +991,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: TashilSpacing.sm),
                     InkWell(
                       borderRadius: BorderRadius.circular(TashilRadius.small),
                       onTap: () {
@@ -2387,7 +2387,7 @@ class _BranchSectionSkeleton extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: TashilSpacing.sm),
               SizedBox(
                 width: 16,
                 height: 16,
@@ -3425,7 +3425,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                     ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: TashilSpacing.sm),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -3530,7 +3530,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                     ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: TashilSpacing.sm),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
