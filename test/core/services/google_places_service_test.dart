@@ -22,6 +22,7 @@ void main() {
   late GooglePlacesService service;
 
   setUp(() async {
+    GooglePlacesService.resetReported();
     requests = [];
     reports = [];
     httpStatus = 200;
@@ -117,5 +118,12 @@ void main() {
     final list = await service.searchPlaces('x');
     expect(list.single.placeId, 'p1');
     expect(reports, isEmpty);
+  });
+
+  test('a repeated failure is reported once per session', () async {
+    await service.searchPlaces('a');
+    await service.searchPlaces('ab');
+    await service.searchPlaces('abc');
+    expect(reports, [('autocomplete', 'REQUEST_DENIED')]);
   });
 }

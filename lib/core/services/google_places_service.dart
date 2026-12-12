@@ -28,8 +28,6 @@ class PlaceSuggestion {
   String toString() => description;
 }
 
-/// Service providing live Google Places Autocomplete, Geocoding, and Nearby Place details
-/// using the project's authorized Google Maps API key and Android package headers.
 /// Reports a Places reply that is not a result (TAS-705). Gets only the
 /// endpoint name and the Google status: never the query, key or location.
 typedef PlacesFailureReporter = void Function(String endpoint, String status);
@@ -55,6 +53,8 @@ class PlacesApiStatusError implements Exception {
   String toString() => 'PlacesApiStatusError($endpoint, $status)';
 }
 
+/// Service providing live Google Places Autocomplete, Geocoding, and Nearby Place details
+/// using the project's authorized Google Maps API key and Android package headers.
 class GooglePlacesService {
   /// [client], [reporter], [host] and [secure] are test seams; production
   /// calls `https://maps.googleapis.com` and reports to Crashlytics (prod
@@ -83,16 +83,31 @@ class GooglePlacesService {
   Uri _uri(String path, Map<String, String> query) =>
       secure ? Uri.https(host, path, query) : Uri.http(host, path, query);
 
+  /// Endpoint/status pairs already reported in this app session. A wrong
+  /// key fails every keystroke and map move; one non-fatal per pair is
+  /// enough and keeps Crashlytics from flooding.
+  static final Set<String> _reported = <String>{};
+
+  /// Test hook: forget what was reported.
+  @visibleForTesting
+  static void resetReported() => _reported.clear();
+
+  void _report(String endpoint, String status) {
+    if (_reported.add('$endpoint/$status')) _reporter(endpoint, status);
+  }
+
   /// `OK` and `ZERO_RESULTS` are normal replies. Anything else (above all
   /// `REQUEST_DENIED`, which Google sends with HTTP 200) means the key or
   /// its app restriction is wrong, and the search silently falls back.
-  void _checkStatus(String endpoint, int httpStatus, String? status) {
-    if (httpStatus != 200) {
-      _reporter(endpoint, 'HTTP_$httpStatus');
-      return;
-    }
+  void _checkStatus(String endpoint, String? status) {
     if (status == 'OK' || status == 'ZERO_RESULTS') return;
-    _reporter(endpoint, status ?? 'NO_STATUS');
+    _report(endpoint, status ?? 'NO_STATUS');
+  }
+
+  /// Reports a non-200 reply and releases its connection.
+  Future<void> _rejectHttp(String endpoint, HttpClientResponse response) async {
+    _report(endpoint, 'HTTP_${response.statusCode}');
+    await response.drain<void>();
   }
 
   /// Default predefined hubs and major Egyptian cities for instant 0ms offline navigation
@@ -193,13 +208,12 @@ class GooglePlacesService {
         const Duration(seconds: 4),
       );
       if (response.statusCode != 200) {
-        _checkStatus('autocomplete', response.statusCode, null);
-      }
-      if (response.statusCode == 200) {
+        await _rejectHttp('autocomplete', response);
+      } else {
         final responseBody = await response.transform(utf8.decoder).join();
         final data = json.decode(responseBody) as Map<String, dynamic>;
         final status = data['status'] as String?;
-        _checkStatus('autocomplete', response.statusCode, status);
+        _checkStatus('autocomplete', status);
 
         if (status == 'OK' && data['predictions'] is List) {
           final list = (data['predictions'] as List).map((p) {
@@ -261,13 +275,12 @@ class GooglePlacesService {
         const Duration(seconds: 4),
       );
       if (response.statusCode != 200) {
-        _checkStatus('details', response.statusCode, null);
-      }
-      if (response.statusCode == 200) {
+        await _rejectHttp('details', response);
+      } else {
         final responseBody = await response.transform(utf8.decoder).join();
         final data = json.decode(responseBody) as Map<String, dynamic>;
         final status = data['status'] as String?;
-        _checkStatus('details', response.statusCode, status);
+        _checkStatus('details', status);
 
         if (status == 'OK' && data['result'] != null) {
           final result = data['result'] as Map<String, dynamic>;
@@ -308,13 +321,12 @@ class GooglePlacesService {
         const Duration(seconds: 4),
       );
       if (response.statusCode != 200) {
-        _checkStatus('nearbysearch', response.statusCode, null);
-      }
-      if (response.statusCode == 200) {
+        await _rejectHttp('nearbysearch', response);
+      } else {
         final responseBody = await response.transform(utf8.decoder).join();
         final data = json.decode(responseBody) as Map<String, dynamic>;
         final status = data['status'] as String?;
-        _checkStatus('nearbysearch', response.statusCode, status);
+        _checkStatus('nearbysearch', status);
 
         if (status == 'OK' &&
             data['results'] is List &&
