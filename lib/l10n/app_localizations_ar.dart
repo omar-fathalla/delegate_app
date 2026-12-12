@@ -288,6 +288,69 @@ class AppLocalizationsAr extends AppLocalizations {
   String get personalPhoto => 'الصورة الشخصية';
 
   @override
+  String get profileDocReplaceBlockedDuringIdReview =>
+      'المندوب مستني مراجعة البطاقة الجديدة. تقدر تغيّر الصورة أو الإيصال بعد ما الإدارة توافق.';
+
+  @override
+  String profileDocEditSheetTitle(String title) {
+    return 'تحديث $title';
+  }
+
+  @override
+  String get profileDocEditTakePhoto => 'التقاط صورة بالكاميرا';
+
+  @override
+  String get profileDocEditPickFromGallery => 'اختيار صورة من المعرض';
+
+  @override
+  String get profileDocEditUploading => 'جاري رفع وتحديث المستند...';
+
+  @override
+  String profileDocEditSupervisorIdSent(String title) {
+    return 'تم تحديث $title. المندوب هيقف لحد ما الإدارة تراجع البطاقة.';
+  }
+
+  @override
+  String profileDocEditSupervisorDocSent(String title) {
+    return 'تم تحديث $title وهيتراجع من الإدارة، والمندوب يفضل شغال.';
+  }
+
+  @override
+  String profileDocEditUpdated(String title) {
+    return 'تم تحديث $title بنجاح!';
+  }
+
+  @override
+  String profileDocEditSentForReview(String title) {
+    return 'اترفع $title، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع';
+  }
+
+  @override
+  String get profileDocNationalIdFront => 'بطاقة الرقم القومي (الوجه)';
+
+  @override
+  String get profileDocNationalIdBack => 'بطاقة الرقم القومي (الظهر)';
+
+  @override
+  String get profileDocEditReplace => 'تعديل / استبدال';
+
+  @override
+  String get profileDocApprove => 'اعتماد';
+
+  @override
+  String get profileDocReject => 'رفض';
+
+  @override
+  String profileDocApproved(String title) {
+    return 'تم اعتماد $title';
+  }
+
+  @override
+  String profileDocRejected(String title) {
+    return 'تم رفض $title';
+  }
+
+  @override
   String get nationalId => 'رقم الهوية الوطنية';
 
   @override
@@ -3218,6 +3281,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get catOther => 'أخرى';
+
+  @override
+  String get catLateArrival => 'تأخير عن الحضور';
 
   @override
   String get themeModeTitle => 'المظهر';
@@ -9495,6 +9561,622 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get penaltyStatusLabelCancelled => 'ملغاة';
+
+  @override
+  String get dsrTitleAdmin => 'متابعة اعتمادات وطلبات المناديب';
+
+  @override
+  String get dsrTitleStaff => 'طلبات تسجيل واشتراك المناديب';
+
+  @override
+  String get dsrFinancialReportTooltip => 'التقرير المالي والجرد';
+
+  @override
+  String get dsrCompanyBillingTooltip => 'مستحقات الشركات';
+
+  @override
+  String get dsrLoadError => 'حدث خطأ أثناء تحميل الطلبات. حاول مرة أخرى.';
+
+  @override
+  String dsrFilterAll(String count) {
+    return 'الكل $count';
+  }
+
+  @override
+  String dsrFilterPending(String count) {
+    return 'قيد الانتظار $count';
+  }
+
+  @override
+  String dsrFilterApproved(String count) {
+    return 'المعتمدة $count';
+  }
+
+  @override
+  String dsrFilterRejected(String count) {
+    return 'المرفوضة $count';
+  }
+
+  @override
+  String get dsrSearchHint => 'البحث باسم المندوب، الشركة، أو الهاتف...';
+
+  @override
+  String dsrTotal(String count) {
+    return 'الإجمالي: $count';
+  }
+
+  @override
+  String get dsrEmptySearchTitle => 'لا توجد نتائج مطابقة للبحث';
+
+  @override
+  String get dsrEmptySearchSubtitle => 'جرب البحث باسم آخر أو رقم هاتف مختلف';
+
+  @override
+  String get dsrEmptyPendingTitle => 'لا توجد طلبات اشتراك معلقة حالياً';
+
+  @override
+  String get dsrEmptyPendingSubtitle =>
+      'تمت مراجعة واعتماد كافة طلبات المناديب المسجلة بنجاح';
+
+  @override
+  String get dsrEmptyApprovedTitle => 'لا توجد طلبات معتمدة';
+
+  @override
+  String get dsrEmptyApprovedSubtitle =>
+      'لم يتم اعتماد أي طلبات في هذه الدورة حتى الآن';
+
+  @override
+  String get dsrEmptyRejectedTitle => 'لا توجد طلبات مرفوضة';
+
+  @override
+  String get dsrEmptyRejectedSubtitle => 'سجل الطلبات المرفوضة فارغ تماماً';
+
+  @override
+  String get dsrEmptyAllTitle => 'لا توجد طلبات اشتراك';
+
+  @override
+  String get dsrEmptyAllSubtitle => 'لم يتم تقديم أي طلبات تسجيل حتى الآن';
+
+  @override
+  String get dsrShowAll => 'عرض جميع الطلبات';
+
+  @override
+  String get dsrApproveNid => 'اعتماد تعديل الرقم القومي';
+
+  @override
+  String get dsrRejectNid => 'رفض تعديل الرقم القومي';
+
+  @override
+  String dsrNidApproveBody(String name, String from, String to) {
+    return 'اعتماد تغيير الرقم القومي للمندوب \"$name\" من $from إلى $to؟ سيتم التحديث في كل سجلات الشركة بعد التحقق من عدم التكرار.';
+  }
+
+  @override
+  String dsrNidRejectBody(String name, String proposed) {
+    return 'رفض طلب تعديل الرقم القومي للمندوب \"$name\" (المقترح: $proposed).';
+  }
+
+  @override
+  String get dsrRejectReasonHint => 'اكتب سبب الرفض هنا...';
+
+  @override
+  String get dsrRejectReasonLabel => 'سبب الرفض';
+
+  @override
+  String get dsrRejectReasonRequired => 'يرجى إدخال سبب الرفض';
+
+  @override
+  String get dsrCancel => 'إلغاء';
+
+  @override
+  String get dsrApproveChange => 'اعتماد التعديل';
+
+  @override
+  String get dsrConfirmReject => 'تأكيد الرفض';
+
+  @override
+  String get dsrApproveDocs => 'اعتماد المستندات';
+
+  @override
+  String get dsrRejectDocs => 'رفض المستندات';
+
+  @override
+  String dsrDocsApproveBody(String docs, String name) {
+    return 'اعتماد $docs للمندوب \"$name\". لو البطاقة اتغيرت، المندوب هيقدر يدخل تاني.';
+  }
+
+  @override
+  String dsrDocsRejectBody(String docs, String name) {
+    return 'رفض $docs للمندوب \"$name\". المشرف يقدر يرفع غيرها.';
+  }
+
+  @override
+  String get dsrDocsApproved => 'تم اعتماد المستندات.';
+
+  @override
+  String get dsrDocsRejected => 'تم رفض المستندات.';
+
+  @override
+  String get dsrReviewFailed => 'تعذر إتمام المراجعة. حاول مرة أخرى.';
+
+  @override
+  String get dsrNidApproved =>
+      'تم اعتماد الرقم القومي الجديد وتحديثه في كل السلاسل.';
+
+  @override
+  String get dsrNidRejected => 'تم رفض طلب تعديل الرقم القومي.';
+
+  @override
+  String get dsrDeleteConfirmTitle => 'تأكيد حذف المندوب نهائياً';
+
+  @override
+  String get dsrApproveConfirmTitle => 'تأكيد الاعتماد';
+
+  @override
+  String dsrDeleteConfirmBody(String name, String supervisor) {
+    return 'هل أنت متأكد من الموافقة على طلب الحذف للمندوب \"$name\" المقدم من المشرف $supervisor؟\n\n⚠️ تحذير: سيتم حذف المندوب وكافة بياناته وسجلاته نهائياً من قاعدة البيانات والمنظومة، ولا يمكن التراجع عن هذا الإجراء.\n\n';
+  }
+
+  @override
+  String dsrDeleteReason(String reason) {
+    return 'سبب طلب الحذف: $reason';
+  }
+
+  @override
+  String dsrSubjectRenewal(String name) {
+    return 'تجديد $name';
+  }
+
+  @override
+  String dsrSubjectDelegate(String name) {
+    return 'المندوب \"$name\"';
+  }
+
+  @override
+  String dsrCompanyDeductionConfirmBody(
+    String subject,
+    String company,
+    String amount,
+    String cycle,
+  ) {
+    return 'اعتماد $subject بالخصم من حساب الشركة $company؟\n\nالمبلغ التقريبي $amount لدورة $cycle، والخادم بيحسب المبلغ النهائي بالتناسب ويضيفه على مستحقات الشركة. المندوب بيتفعّل بعد الاعتماد على طول.';
+  }
+
+  @override
+  String dsrAddOrgConfirmBody(String name, String org) {
+    return 'هل أنت متأكد من الموافقة على ربط المندوب \"$name\" بسلسلة \"$org\"؟ (بدون رسوم: الاشتراك الواحد يغطي كل السلاسل)\n\n';
+  }
+
+  @override
+  String dsrApproveConfirmBody(
+    String name,
+    String amount,
+    String months,
+    String payment,
+    String cycle,
+  ) {
+    return 'هل أنت متأكد من اعتماد المندوب \"$name\" وتفعيل اشتراكه بقيمة $amount ($months، $payment) حتى نهاية دورة $cycle؟\n\n';
+  }
+
+  @override
+  String dsrPaymentMethodLine(String method) {
+    return 'طريقة الدفع: $method';
+  }
+
+  @override
+  String dsrReceiptCodeSuffix(String code) {
+    return ' (كود: $code)';
+  }
+
+  @override
+  String get dsrConfirmDelete => 'تأكيد الحذف النهائي';
+
+  @override
+  String get dsrApproveCompanyDeduction => 'اعتماد الخصم من الشركة';
+
+  @override
+  String get dsrApproveActivate => 'اعتماد وتفعيل';
+
+  @override
+  String dsrDeletedSuccess(String name) {
+    return 'تم حذف المندوب $name نهائياً من المنظومة بنجاح.';
+  }
+
+  @override
+  String dsrApprovedSuccess(String name) {
+    return 'تم اعتماد المندوب $name بنجاح وتفعيل حسابه!';
+  }
+
+  @override
+  String get dsrFollowUpTitle => 'إكمال اعتماد المندوب';
+
+  @override
+  String get dsrClose => 'إغلاق';
+
+  @override
+  String get dsrRetry => 'إعادة المحاولة';
+
+  @override
+  String get dsrFollowUpDone => 'تم إكمال بيانات حساب المندوب بنجاح.';
+
+  @override
+  String get dsrRejectDeleteTitle => 'رفض طلب حذف المندوب';
+
+  @override
+  String get dsrRejectRequestTitle => 'رفض طلب المندوب';
+
+  @override
+  String dsrRejectDeleteBody(String name) {
+    return 'يرجى توضيح سبب رفض طلب حذف المندوب \"$name\":';
+  }
+
+  @override
+  String dsrRejectRequestBody(String name) {
+    return 'يرجى توضيح سبب رفض طلب المندوب \"$name\":';
+  }
+
+  @override
+  String dsrDeleteRejectedSuccess(String name) {
+    return 'تم رفض طلب حذف المندوب $name.';
+  }
+
+  @override
+  String get dsrRejectedSuccess => 'تم رفض الطلب وإشعار المشرف بالسبب.';
+
+  @override
+  String get dsrImageLoadFailed => 'فشل تحميل الصورة';
+
+  @override
+  String get dsrDeleteBanner => 'طلب حذف مندوب نهائياً من المنظومة';
+
+  @override
+  String dsrDocReuploadBanner(String docs) {
+    return 'المشرف غيّر $docs، ومستنية المراجعة';
+  }
+
+  @override
+  String dsrNidBanner(String from, String to) {
+    return 'طلب تعديل الرقم القومي: $from إلى $to';
+  }
+
+  @override
+  String dsrAddOrgBanner(String from, String to) {
+    return 'طلب ربط بسلسلة إضافية: $from ➔ $to';
+  }
+
+  @override
+  String get dsrCurrentOrg => 'المنظمة الحالية';
+
+  @override
+  String get dsrDeleteNoReason => 'طلب حذف مقدم من المشرف بدون سبب إضافي';
+
+  @override
+  String get dsrIdFront => 'وجه البطاقة';
+
+  @override
+  String get dsrIdBack => 'ظهر البطاقة';
+
+  @override
+  String get dsrProfilePhoto => 'الصورة الشخصية';
+
+  @override
+  String get dsrPaymentReceipt => 'إيصال الدفع';
+
+  @override
+  String dsrIdFrontOf(String name) {
+    return 'بطاقة الرقم القومي (الوجه) - $name';
+  }
+
+  @override
+  String dsrIdBackOf(String name) {
+    return 'بطاقة الرقم القومي (الظهر) - $name';
+  }
+
+  @override
+  String dsrProfilePhotoOf(String name) {
+    return 'الصورة الشخصية - $name';
+  }
+
+  @override
+  String dsrPaymentReceiptOf(String name) {
+    return 'إيصال الدفع - $name';
+  }
+
+  @override
+  String get dsrEditRequest => 'تعديل بيانات الطلب';
+
+  @override
+  String dsrStatusDeleteDone(String by) {
+    return 'تم تنفيذ الحذف النهائي للمندوب بنجاح$by!';
+  }
+
+  @override
+  String dsrStatusNidApproved(String by) {
+    return 'تم اعتماد الرقم القومي الجديد$by';
+  }
+
+  @override
+  String dsrStatusDocsApproved(String by) {
+    return 'تم اعتماد المستندات$by';
+  }
+
+  @override
+  String dsrStatusActivated(String by) {
+    return 'تم اعتماد وتفعيل المندوب بنجاح$by!';
+  }
+
+  @override
+  String dsrStatusDeleteRejected(String reason, String by) {
+    return 'تم رفض طلب الحذف: $reason$by';
+  }
+
+  @override
+  String dsrStatusRejected(String reason, String by) {
+    return 'تم رفض الطلب: $reason$by';
+  }
+
+  @override
+  String get dsrNoReason => 'بدون سبب';
+
+  @override
+  String get dsrPaymentStartFailed => 'تعذر فتح صفحة الدفع. حاول مرة أخرى.';
+
+  @override
+  String get dsrChipFreePromo => 'مجاني (سجل 2026)';
+
+  @override
+  String get dsrChipCompanyDeduction => 'خصم شركة';
+
+  @override
+  String get dsrChipInstaPay => 'انستاباي';
+
+  @override
+  String get dsrInstaPayReceiptTooltip => 'عرض إشعار تحويل انستاباي';
+
+  @override
+  String dsrInstaPayReceiptOf(String name) {
+    return 'إشعار تحويل انستاباي - $name';
+  }
+
+  @override
+  String get dsrChipPaymob => 'دفع إلكتروني عبر Paymob';
+
+  @override
+  String dsrAmountEgp(String amount) {
+    return '$amount ج.م';
+  }
+
+  @override
+  String dsrMonthsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count أشهر',
+      one: '$count شهر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dsrMonthsShort(int count) {
+    return '$count ش';
+  }
+
+  @override
+  String get dsrChipBranchReceipt => 'إيصال إلكتروني';
+
+  @override
+  String dsrReceiptCode(String code) {
+    return 'كود: $code';
+  }
+
+  @override
+  String get dsrViewReceiptTooltip => 'عرض الإيصال الإلكتروني';
+
+  @override
+  String dsrReceiptOf(String code) {
+    return 'إيصال إلكتروني - كود $code';
+  }
+
+  @override
+  String get dsrBadgePendingDelete => 'معلق للحذف';
+
+  @override
+  String get dsrBadgeDeleted => 'تم الحذف';
+
+  @override
+  String get dsrBadgeRejected => 'مرفوض';
+
+  @override
+  String get dsrBadgeCancelled => 'ملغى';
+
+  @override
+  String get dsrBadgeExpired => 'منتهٍ';
+
+  @override
+  String get dsrBadgeAwaitingPaymob => 'بانتظار الدفع الإلكتروني';
+
+  @override
+  String get dsrBadgePaymentFailed => 'فشل الدفع';
+
+  @override
+  String get dsrBadgePaidAwaitingApproval => 'مدفوع — بانتظار الاعتماد';
+
+  @override
+  String dsrBadgePaidNeedsReview(String reason) {
+    return 'مدفوع — يحتاج مراجعة: $reason';
+  }
+
+  @override
+  String get dsrBadgePending => 'قيد الانتظار';
+
+  @override
+  String get dsrBadgeApproved => 'معتمد';
+
+  @override
+  String get dsrWaitPaymob =>
+      'بانتظار الدفع الإلكتروني. لا يمكن الاعتماد قبل تأكيد الدفع.';
+
+  @override
+  String get dsrWaitCompanyDeduction =>
+      'يخصم من الشركة: بانتظار موافقة السوبر أدمن، والمبلغ يتضاف على حساب الشركة بعد الموافقة.';
+
+  @override
+  String get dsrWaitRenewal =>
+      'طلب التجديد يُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني.';
+
+  @override
+  String get dsrWaitReview => 'الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.';
+
+  @override
+  String get dsrApproveDelete => 'اعتماد الحذف النهائي';
+
+  @override
+  String get dsrRejectDelete => 'رفض طلب الحذف';
+
+  @override
+  String get dsrRejectRequest => 'رفض الطلب';
+
+  @override
+  String get dsrPayNow => 'ادفع الآن';
+
+  @override
+  String dsrPayWait(String time) {
+    return 'فيه صفحة دفع مفتوحة، تقدر تحاول بعد $time';
+  }
+
+  @override
+  String get dsrPmCompanyDeduction => 'خصم من حساب الشركة';
+
+  @override
+  String get dsrPmInstaPay => 'تحويل عبر انستاباي (InstaPay)';
+
+  @override
+  String get dsrPmBranchReceipt => 'إيصال إلكتروني من تسويق الفرع';
+
+  @override
+  String get dsrPmFreePromotion => 'مجاني (سجل 2026)';
+
+  @override
+  String get dsrPmPaymob => 'دفع إلكتروني (Paymob)';
+
+  @override
+  String get dsrPmNotRequired => 'بدون رسوم (مشمول في اشتراك المندوب)';
+
+  @override
+  String get dsrPmFreeChain => 'مجاني (السلسلة الأساسية)';
+
+  @override
+  String get dsrPsPending => 'بانتظار الدفع';
+
+  @override
+  String get dsrPsPaid => 'مدفوع';
+
+  @override
+  String get dsrPsFailed => 'فشل الدفع';
+
+  @override
+  String get dsrPsWaived => 'مجاني (سجل 2026)';
+
+  @override
+  String get dsrPsNotRequired => 'بدون رسوم';
+
+  @override
+  String get dsrPsExpired => 'منتهية';
+
+  @override
+  String get dsrPsRefunded => 'تم استرداد الدفع';
+
+  @override
+  String get dsrPsVoided => 'تم إلغاء الدفع';
+
+  @override
+  String get dsrDocIdCard => 'البطاقة';
+
+  @override
+  String get dsrDocPersonalPhoto => 'الصورة الشخصية';
+
+  @override
+  String get dsrDocPaymentReceipt => 'إيصال الدفع';
+
+  @override
+  String get dsrDocsGeneric => 'مستندات';
+
+  @override
+  String dsrRenewalHead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'طلب تجديد ($count مندوب)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dsrRenewalCompanyDeductionTail =>
+      'يخصم من الشركة • بانتظار موافقة السوبر أدمن';
+
+  @override
+  String get dsrRenewalAutoTail => 'يُعتمد تلقائياً بعد الدفع';
+
+  @override
+  String get dsrFailRenewalAuto =>
+      'طلبات التجديد تُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني (Paymob)، ولا تحتاج اعتماداً يدوياً.';
+
+  @override
+  String get dsrFailPaymentNotSettled =>
+      'لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).';
+
+  @override
+  String get dsrFailChainUnavailable =>
+      'لا يمكن الطلب على سلسلة غير متاحة. حدّث الصفحة واختر سلسلة أخرى.';
+
+  @override
+  String get dsrFailAddOrgNeedsSubscription =>
+      'لا يمكن اعتماد ربط سلسلة إضافية إلا لمندوب له اشتراك نشط في الشركة. التغطية واحدة: جدّد الاشتراك مرة واحدة ثم أضف السلسلة بدون رسوم.';
+
+  @override
+  String get dsrFailRegisterCompanyDenied =>
+      'تعذر تسجيل الشركة في السلسلة الجديدة: ليس لديك صلاحية على كل السلاسل المطلوبة.';
+
+  @override
+  String get dsrFailApprovalDenied =>
+      'تعذّر اعتماد الطلب ولم يُحفظ أي تغيير. تأكد أن الطلب ما زال قيد المراجعة. إذا كان على المندوب مستندات كثيرة قيد المراجعة فيعتمده السوبر أدمن.';
+
+  @override
+  String get dsrFailAddOrgStaleId =>
+      'تعذّر اعتماد طلب إضافة السلسلة لأن الرقم القومي على الطلب لا يطابق الرقم الحالي للمندوب. أعد المحاولة بعد تحديث الرقم، أو اعتمده من حساب سوبر أدمن.';
+
+  @override
+  String get dsrFailFollowUp =>
+      'تم اعتماد الطلب وتفعيل المندوب، لكن تعذّر إكمال بيانات حسابه. اضغط \"إعادة المحاولة\".';
+
+  @override
+  String get dsrFailFollowUpRetry =>
+      'تعذّر إكمال بيانات حساب المندوب، حاول مرة أخرى.';
+
+  @override
+  String get dsrFailApprove => 'فشل اعتماد طلب المندوب. حاول مرة أخرى.';
+
+  @override
+  String get dsrFailReject => 'فشل رفض الطلب. حاول مرة أخرى.';
+
+  @override
+  String get dsrFailCompanyDeduction => 'تعذر اعتماد طلب الخصم من الشركة.';
+
+  @override
+  String get dsrFailDelete => 'فشل حذف المندوب. حاول مرة أخرى.';
+
+  @override
+  String get dsrFailDeleteReject => 'فشل رفض طلب الحذف. حاول مرة أخرى.';
+
+  @override
+  String get dsrBadgePaidNeedsReviewNoReason => 'مدفوع — يحتاج مراجعة';
+
+  @override
+  String dsrDocsJoinPair(String first, String next) {
+    return '$first و$next';
+  }
 
   @override
   String get marketingPhotoPermissionsTab => 'أذونات التصوير';

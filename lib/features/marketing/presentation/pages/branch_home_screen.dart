@@ -983,14 +983,19 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       color: colorScheme.primary,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      _l10n.mktFollowedBranches(state.favoriteBranches.length),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
+                    // TAS-848: the label gives way to the expand button.
+                    Expanded(
+                      child: Text(
+                        _l10n.mktFollowedBranches(state.favoriteBranches.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: TashilSpacing.sm),
                     InkWell(
                       borderRadius: BorderRadius.circular(TashilRadius.small),
                       onTap: () {
@@ -1475,13 +1480,18 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 children: [
                   Row(
                     children: [
-                      Text(
-                        _l10n.mktFloorRounds,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                      // TAS-848: the title gives way, the counter keeps
+                      // its width.
+                      Expanded(
+                        child: Text(
+                          _l10n.mktFloorRounds,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: TashilSpacing.sm),
                       Text(
                         _l10n.mktCheckedOfTotal(
                           verifiedCount,
@@ -2402,14 +2412,20 @@ class _BranchSectionSkeleton extends StatelessWidget {
                 size: 20,
               ),
               const SizedBox(width: 10),
-              Text(
-                branchName,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onPrimaryContainer,
+              // TAS-848: a long branch name ends with an ellipsis instead of
+              // pushing the spinner off the header.
+              Expanded(
+                child: Text(
+                  branchName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: TashilSpacing.sm),
               SizedBox(
                 width: 16,
                 height: 16,
@@ -3438,12 +3454,18 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              'المناديب الذين لم ينصرفوا فقط',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            // TAS-848: the title shrinks (2 lines, then
+                            // ellipsis) and the count chip keeps its width.
+                            Expanded(
+                              child: Text(
+                                'المناديب الذين لم ينصرفوا فقط',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: TashilSpacing.sm),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -3537,12 +3559,18 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              'كشف الحضور الكامل (الكل)',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            // TAS-848: the title shrinks (2 lines, then
+                            // ellipsis) and the count chip keeps its width.
+                            Expanded(
+                              child: Text(
+                                'كشف الحضور الكامل (الكل)',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: TashilSpacing.sm),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
@@ -3689,3 +3717,27 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     );
   }
 }
+
+/// Builds the Excel export sheet on its own, for layout tests (TAS-848).
+@visibleForTesting
+Widget exportExcelSheetForTest({
+  required DateTime selectedDate,
+  required Map<String, List<Map<String, dynamic>>> branchRecords,
+  String? preselectedBranch,
+  bool onlyNotCheckedOut = false,
+}) => _ExportExcelBottomSheet(
+  selectedDate: selectedDate,
+  branches: branchRecords.keys.toList(),
+  branchRecords: branchRecords,
+  preselectedBranch: preselectedBranch,
+  initialOnlyNotCheckedOut: onlyNotCheckedOut,
+  floorVerifications: const {},
+  isDesktop: false,
+);
+
+/// Builds the loading skeleton of one branch, for layout tests (TAS-848).
+@visibleForTesting
+Widget branchSectionSkeletonForTest({
+  required String branchName,
+  required ColorScheme colorScheme,
+}) => _BranchSectionSkeleton(branchName: branchName, colorScheme: colorScheme);
