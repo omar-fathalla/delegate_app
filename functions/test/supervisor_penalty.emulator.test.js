@@ -109,3 +109,31 @@ test("same requestId writes one penalty", {skip: !live}, async () => {
   assert.ok(!legacy.penaltyId.startsWith("sp_"));
   assert.equal(await count(), 4);
 });
+
+// TAS-827: a late-arrival penalty is written with LATE_ARRIVAL, and a retry
+// with the same requestId returns the same penalty.
+test("LATE_ARRIVAL penalty, retry returns the same doc", {skip: !live}, async () => {
+  const admin = require("firebase-admin");
+  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas424"});
+  const {createSupervisorPenalty} = require("../lib/supervisor_penalty");
+  const db = admin.firestore();
+  const ORG = "tas827-o1";
+  const CO = "tas827-c1";
+  const co = db.doc(`organizations/${ORG}/companies/${CO}`);
+  await co.set({name: "شركة TAS-827"});
+  await co.collection("delegates").doc("tas827-d1").set({fullName: "مندوب 827", status: "active", position: "Promoter"});
+  await db.doc("users/tas827-boss").set({role: "supervisor", companyUID: CO, organizationUID: ORG, name: "tas827-boss"});
+  const body = {organizationUID: ORG, companyUID: CO, targetDelegateId: "tas827-d1",
+    title: "تأخير عن الحضور", category: "late_arrival", fineAmount: 75, requestId: "tas827-req-0001"};
+  const call = () =>
+    createSupervisorPenalty.run(body, {auth: {uid: "tas827-boss", token: {role: "supervisor"}}});
+
+  const first = await call();
+  const retry = await call();
+  assert.equal(first.penaltyId, "sp_tas827-req-0001");
+  assert.equal(retry.penaltyId, first.penaltyId);
+  assert.equal(retry.already, true);
+  const doc = (await db.doc(`penalties/${first.penaltyId}`).get()).data();
+  assert.equal(doc.category, "LATE_ARRIVAL");
+  assert.equal(doc.status, "ISSUED");
+});

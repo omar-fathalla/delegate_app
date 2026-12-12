@@ -1,4 +1,6 @@
 // TAS-586: a paid Paymob new_delegate the server left for review shows why.
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/subscription_request_status_widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +17,7 @@ DelegateSubscriptionRequest _req(Map<String, dynamic> over) => DelegateSubscript
     }, 'r1');
 
 Future<void> _pump(WidgetTester tester, DelegateSubscriptionRequest r) => tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: SubscriptionRequestStatusBadge(request: r))),
+      MaterialApp(locale: const Locale('ar'), localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: Scaffold(body: SubscriptionRequestStatusBadge(request: r))),
     );
 
 void main() {
@@ -71,7 +73,7 @@ void main() {
   for (final role in UserRole.values) {
     testWidgets('pay-now button for ${role.name}', (tester) async {
       var calls = 0;
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequestPayNowButton(
+      await tester.pumpWidget(MaterialApp(locale: const Locale('ar'), localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: Scaffold(body: RequestPayNowButton(
         request: _req({'paymentStatus': 'refunded'}),
         role: role,
         onPay: () async {
@@ -104,7 +106,7 @@ void main() {
     final opened = DateTime.now().subtract(const Duration(minutes: 10));
     final until = opened.add(const Duration(minutes: 60));
     var calls = 0;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequestPayNowButton(
+    await tester.pumpWidget(MaterialApp(locale: const Locale('ar'), localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: Scaffold(body: RequestPayNowButton(
       request: _req({'paymentStatus': 'pending', 'paymobCheckout': {'createdAt': opened.toIso8601String()}}),
       role: UserRole.admin,
       onPay: () async => calls++,
@@ -121,7 +123,7 @@ void main() {
     var now = DateTime(2027, 2, 10, 13, 0);
     final opened = now.subtract(const Duration(minutes: 55));
     var calls = 0;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RequestPayNowButton(
+    await tester.pumpWidget(MaterialApp(locale: const Locale('ar'), localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: Scaffold(body: RequestPayNowButton(
       request: _req({'paymentStatus': 'pending', 'paymobCheckout': {'createdAt': opened.toIso8601String()}}),
       role: UserRole.admin,
       onPay: () async => calls++,
