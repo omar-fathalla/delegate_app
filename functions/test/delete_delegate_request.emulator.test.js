@@ -90,6 +90,15 @@ test("delete requests: approver chains, decision, cleanup and resume", {skip: !l
     assert.equal(await exists("notifications/delete_request_r1_oa2"), true);
     assert.equal(await exists("notifications/delete_request_r1_oabase"), false);
     assert.equal(await exists("notifications/delete_request_r1_oa2list"), false);
+    // TAS-851: the alert must match the app's org-admin queries (the list,
+    // and markAllAsRead adds isRead == false), or the admin never sees it.
+    for (const [uid, org] of [["oa1", O1], ["oa2", O2]]) {
+      const q = await db.collection("notifications")
+        .where("delegateUid", "==", uid).where("organizationId", "==", org)
+        .where("isRead", "==", false).get();
+      assert.deepEqual(q.docs.map((d) => d.id), [`delete_request_r1_${uid}`]);
+      assert.equal(q.docs[0].get("organizationUID"), org);
+    }
   });
 
   await t.test("a delegate outside the request's company: no approvers, no alert, refused for everyone", async () => {

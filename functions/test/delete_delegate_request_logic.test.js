@@ -89,6 +89,9 @@ test("notifications have fixed ids", () => {
   assert.equal(n[0].id, "delete_request_r1_oa1");
   assert.equal(n[0].doc.delegateUid, "oa1");
   assert.equal(n[0].doc.type, "delegate_delete_request");
+  // TAS-851: the app's org-admin notifications query filters on organizationId.
+  assert.equal(n[0].doc.organizationId, "o1");
+  assert.equal(n[0].doc.organizationUID, "o1");
   const d = L.supervisorDecisionNotification("r1", req, true, "", "SA");
   assert.equal(d.id, "delete_request_decision_r1");
   assert.equal(d.doc.delegateUid, "sup");

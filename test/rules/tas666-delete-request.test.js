@@ -66,6 +66,14 @@ before(async () => {
       organizationUIDs: [BASE, O3], deleteApproverOrgUids: [O1], deleteCheck: "ok",
     }));
     await setDoc(doc(db, "delegate_requests/del2"), deleteRequest({deleteApproverOrgUids: [], deleteCheck: "not_in_company"}));
+    // TAS-851: the trigger's chain-admin alerts (chainAdminNotifications):
+    // del1 for O1's admin, and one for O3's admin on another request (del3).
+    for (const [req, uid, org] of [["del1", "oa1", O1], ["del3", "oa3", O3]]) {
+      await setDoc(doc(db, `notifications/delete_request_${req}_${uid}`), {
+        delegateUid: uid, title: "طلب حذف مندوب", body: "Fake", type: "delegate_delete_request",
+        requestId: req, organizationUID: org, organizationId: org, companyUID: CO, isRead: false, fake: true,
+      });
+    }
   });
 });
 
@@ -185,6 +193,22 @@ describe("chain admin reads through deleteApproverOrgUids only", () => {
   test("DENY the chain admin approves from the client", () =>
     assertFails(updateDoc(doc(as("oa1"), "delegate_requests/del1"),
       {status: "approved", reviewedBy: "oa1", reviewedAt: "2026-12-10T00:00:00.000Z"})));
+});
+
+describe("chain admin sees its delete-request alert (TAS-851)", () => {
+  // The app's org-admin notifications query (notification_remote_data_source.dart).
+  const appQuery = (uid, org) => query(collection(as(uid), "notifications"),
+    where("delegateUid", "==", uid), where("organizationId", "==", org));
+  test("ALLOW the chain admin runs the app's query and gets its own alert only", async () => {
+    const snap = await assertSucceeds(getDocs(appQuery("oa1", O1)));
+    const ids = snap.docs.map((d) => d.id);
+    if (ids.join() !== "delete_request_del1_oa1") throw new Error(`got ${ids.join()}`);
+  });
+  test("another chain's admin gets its own alert, not oa1's", async () => {
+    const snap = await assertSucceeds(getDocs(appQuery("oa3", O3)));
+    const ids = snap.docs.map((d) => d.id);
+    if (ids.join() !== "delete_request_del3_oa3") throw new Error(`got ${ids.join()}`);
+  });
 });
 
 describe("global roles keep their paths", () => {

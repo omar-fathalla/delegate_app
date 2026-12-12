@@ -196,7 +196,9 @@ export function chainAdminNotifications(
       body: `${sup} طالب حذف المندوب ${name}${company ? ` (${company})` : ""}. راجع الطلب من «طلبات المناديب».`,
       type: "delegate_delete_request",
       requestId,
+      // The app's org-admin query filters on organizationId (TAS-851).
       organizationUID: a.org,
+      organizationId: a.org,
       companyUID: requestCompanyUid(req),
       isRead: false,
     },
