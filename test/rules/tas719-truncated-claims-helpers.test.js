@@ -57,6 +57,9 @@ const TOKENS = {
     ...CUSTOM, role: "delegate", delegateId: "dF", delegateIds: ["dF"],
     orgId: "o5", companyId: "c5", orgIds: ["o5"], companyIds: ["c5"],
   }},
+  // A delegate token with no orgId claim (buildCustomClaims sets it only
+  // when the primary profile has one).
+  NOORG: {uid: "dN", claims: {...CUSTOM, role: "delegate", delegateId: "dN", delegateIds: ["dN"], companyId: "c9"}},
   ADMIN: {uid: "admin-c9-tas719", claims: {}},
   SUPER: {uid: "super-tas719", claims: {}},
 };
@@ -138,6 +141,7 @@ describe("TAS-719: delegate whose claim lists were dropped (non-primary chain)",
 
       await put("notifications/n-dA5", {delegateUid: "dA5", companyUID: "c5", title: "Fake", isRead: false});
       await put("notifications/n-user-dA5", {userId: "dA5", companyUID: "c5", title: "Fake", isRead: false});
+      await put("notifications/n-all", {delegateUid: "all", companyUID: "c5", title: "Fake", isRead: false});
       await put("notifications/n-dB", {delegateUid: "dB", companyUID: "c5", title: "Fake", isRead: false});
 
       await put("penalties/p-dA5", {targetDelegateId: "dA5", companyId: "c5", companyUID: "c5",
@@ -235,6 +239,8 @@ describe("TAS-719: delegate whose claim lists were dropped (non-primary chain)",
     test("a company outside the membership list is denied", () =>
       assertFails(getDocs(query(collectionGroup(fs("TRUNC"), "photo_permissions"),
         where("companyUID", "==", "c7")))));
+    test("a token with no orgId claim cannot read another company's doc that has no organizationUID", () =>
+      assertFails(getDoc(doc(fs("NOORG"), "organizations/o5/companies/c5/photo_permissions/pp-2"))));
     test("OTP pending is denied (intended: isDelegate())", () =>
       assertFails(getDocs(query(collectionGroup(fs("TRUNC_OTP"), "photo_permissions"),
         where("companyUID", "==", "c5")))));
@@ -249,6 +255,8 @@ describe("TAS-719: delegate whose claim lists were dropped (non-primary chain)",
       await assertSucceeds(getDoc(doc(fs("TRUNC"), "notifications/n-user-dA5")));
       await assertSucceeds(updateDoc(doc(fs("TRUNC"), "notifications/n-user-dA5"), {isRead: true}));
     });
+    test("mark a shared broadcast read for itself (readBy, no notifOwnTarget)", () =>
+      assertSucceeds(updateDoc(doc(fs("TRUNC"), "notifications/n-all"), {readBy: ["dA"]})));
     test("the colleague's notification is a rule deny (read / mark read)", async () => {
       await assertDeniedByRule(getDoc(doc(fs("TRUNC"), "notifications/n-dB")));
       await assertDeniedByRule(updateDoc(doc(fs("TRUNC"), "notifications/n-dB"), {isRead: true}));

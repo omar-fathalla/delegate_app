@@ -301,13 +301,15 @@ service cloud.firestore {
         && value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
     }
 
+    // TAS-719: an empty id never matches (a token with no orgId / companyId
+    // claim made rawClaim(...) == '' true for a doc with no organizationUID).
     function delegateInOrg(orgId) {
-      return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+      return isDelegate() && orgId != '' && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
         || membershipListHas('orgIds', orgId));
     }
 
     function delegateInCompany(compId) {
-      return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+      return isDelegate() && compId != '' && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
         || membershipListHas('companyIds', compId));
     }
 
@@ -2390,8 +2392,9 @@ service cloud.firestore {
       // Own-id first so a collection-group query where delegateUID==uid
       // is provable without an organizationUID constraint. Still own data only.
       allow read: if signedIn() && (
+        // TAS-719: no delegateOwns(x) next to ownsDelegateId(x) (same ids and
+        // the same membership fallback; the copy only spent the budget).
         ownsDelegateId(resource.data.get('delegateUID', ''))
-        || delegateOwns(resource.data.get('delegateUID', ''))
         || isGlobalStaff() || orgScoped() || companyScoped() || delegateInOrg(resource.data.organizationUID)
       );
       // TAS-56: nested create only (see photo_permissions).
@@ -2595,9 +2598,7 @@ service cloud.firestore {
             && (ownsDelegateId(resource.data.delegateId)
               || ownsDelegateId(resource.data.userId))))
         : (ownsDelegateId(resource.data.delegateId)
-          || ownsDelegateId(resource.data.userId)
-          || delegateOwns(resource.data.delegateId)
-          || delegateOwns(resource.data.userId)));
+          || ownsDelegateId(resource.data.userId)));
     }
 
 
@@ -3192,18 +3193,15 @@ service cloud.firestore {
 
     match /fcm_tokens/{tokenId} {
       allow read: if signedIn() && (
-        ownsDelegateId(tokenId) || delegateOwns(tokenId) || isGlobalStaff()
+        ownsDelegateId(tokenId) || isGlobalStaff()
       );
-      allow create, update, delete: if signedIn() && (
-        ownsDelegateId(tokenId) || delegateOwns(tokenId)
-      );
+      // TAS-719: ownsDelegateId covers delegateOwns (same ids, same fallback).
+      allow create, update, delete: if signedIn() && ownsDelegateId(tokenId);
 
       // TAS-258: one doc per app install, so every device of the user gets
       // pushes. Owner only (no staff reads); functions read it via Admin SDK.
       match /devices/{deviceId} {
-        allow read, delete: if signedIn() && (
-          ownsDelegateId(tokenId) || delegateOwns(tokenId)
-        );
+        allow read, delete: if signedIn() && ownsDelegateId(tokenId);
         allow create, update: if signedIn()
           && deviceId.size() <= 128
           && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
@@ -3212,7 +3210,7 @@ service cloud.firestore {
           && request.resource.data.token.size() <= 4096
           && (!('platform' in request.resource.data)
             || request.resource.data.platform in ['android', 'ios'])
-          && (ownsDelegateId(tokenId) || delegateOwns(tokenId));
+          && ownsDelegateId(tokenId);
       }
     }
 
@@ -4328,10 +4326,8 @@ service cloud.firestore {
       allow read: if staffToken() && isGlobalStaff();
       allow read: if staffToken() && isCompanyScopedStaff() && companyScoped();
       allow read: if staffToken() && isOrgScopedStaff() && orgScoped();
-      allow read: if signedIn() && (
-        ownsDelegateId(resource.data.delegateUid)
-        || delegateOwns(resource.data.delegateUid)
-      );
+      // TAS-719: ownsDelegateId covers delegateOwns (same ids, same fallback).
+      allow read: if signedIn() && ownsDelegateId(resource.data.delegateUid);
       // TAS-46: the owner files the request as pending only, with nothing
       // already resolved; approval and rejection are staff updates. The
       // delegate app never updates its own request (create or cancel only).
@@ -4345,8 +4341,7 @@ service cloud.firestore {
         && staffTargetOk('', resource.data.get('companyUID', ''), false);
       allow delete: if isGlobalStaff()
         || (isCompanyScopedStaff() && companyScoped())
-        || (ownsDelegateId(resource.data.delegateUid) && resource.data.status == 'pending')
-        || (delegateOwns(resource.data.delegateUid) && resource.data.status == 'pending');
+        || (ownsDelegateId(resource.data.delegateUid) && resource.data.status == 'pending');
     }
 
     match /floor_checks/{checkId} {

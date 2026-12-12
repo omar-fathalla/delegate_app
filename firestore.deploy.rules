@@ -168,11 +168,11 @@ return value is string && value != ''
 && value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
 }
 function delegateInOrg(orgId) {
-return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+return isDelegate() && orgId != '' && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
 || membershipListHas('orgIds', orgId));
 }
 function delegateInCompany(compId) {
-return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+return isDelegate() && compId != '' && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
 || membershipListHas('companyIds', compId));
 }
 function delegateDocIn(orgId, compId) {
@@ -1466,7 +1466,6 @@ allow read: if signedIn()
 == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyUID', '');
 allow read: if signedIn() && (
 ownsDelegateId(resource.data.get('delegateUID', ''))
-|| delegateOwns(resource.data.get('delegateUID', ''))
 || isGlobalStaff() || orgScoped() || companyScoped() || delegateInOrg(resource.data.organizationUID)
 );
 allow create: if false;
@@ -1605,9 +1604,7 @@ return signedIn() && (staffToken()
 && (ownsDelegateId(resource.data.delegateId)
 || ownsDelegateId(resource.data.userId))))
 : (ownsDelegateId(resource.data.delegateId)
-|| ownsDelegateId(resource.data.userId)
-|| delegateOwns(resource.data.delegateId)
-|| delegateOwns(resource.data.userId)));
+|| ownsDelegateId(resource.data.userId)));
 }
 function canReadOrgAdminRequestInOwnOrg() {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
@@ -2021,15 +2018,11 @@ allow update, delete: if isSuperAdmin() || isOrgAdmin();
 }
 match /fcm_tokens/{tokenId} {
 allow read: if signedIn() && (
-ownsDelegateId(tokenId) || delegateOwns(tokenId) || isGlobalStaff()
+ownsDelegateId(tokenId) || isGlobalStaff()
 );
-allow create, update, delete: if signedIn() && (
-ownsDelegateId(tokenId) || delegateOwns(tokenId)
-);
+allow create, update, delete: if signedIn() && ownsDelegateId(tokenId);
 match /devices/{deviceId} {
-allow read, delete: if signedIn() && (
-ownsDelegateId(tokenId) || delegateOwns(tokenId)
-);
+allow read, delete: if signedIn() && ownsDelegateId(tokenId);
 allow create, update: if signedIn()
 && deviceId.size() <= 128
 && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
@@ -2038,7 +2031,7 @@ allow create, update: if signedIn()
 && request.resource.data.token.size() <= 4096
 && (!('platform' in request.resource.data)
 || request.resource.data.platform in ['android', 'ios'])
-&& (ownsDelegateId(tokenId) || delegateOwns(tokenId));
+&& ownsDelegateId(tokenId);
 }
 }
 match /feedbacks/{feedbackId} {
@@ -2736,10 +2729,7 @@ allow read: if staffToken() && canReadOrgAdminRequestInOwnOrg();
 allow read: if staffToken() && isGlobalStaff();
 allow read: if staffToken() && isCompanyScopedStaff() && companyScoped();
 allow read: if staffToken() && isOrgScopedStaff() && orgScoped();
-allow read: if signedIn() && (
-ownsDelegateId(resource.data.delegateUid)
-|| delegateOwns(resource.data.delegateUid)
-);
+allow read: if signedIn() && ownsDelegateId(resource.data.delegateUid);
 allow create: if signedIn() && (
 (ownsDelegateId(request.resource.data.get('delegateUid', '')) && leaveOwnerCreateOk())
 || (staffToken()
@@ -2750,8 +2740,7 @@ allow update: if staffToken()
 && staffTargetOk('', resource.data.get('companyUID', ''), false);
 allow delete: if isGlobalStaff()
 || (isCompanyScopedStaff() && companyScoped())
-|| (ownsDelegateId(resource.data.delegateUid) && resource.data.status == 'pending')
-|| (delegateOwns(resource.data.delegateUid) && resource.data.status == 'pending');
+|| (ownsDelegateId(resource.data.delegateUid) && resource.data.status == 'pending');
 }
 match /floor_checks/{checkId} {
 allow read: if signedIn() && (isStaffWriter() || isDelegate());
