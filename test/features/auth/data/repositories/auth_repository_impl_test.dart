@@ -15,9 +15,16 @@ class MockAuthRemoteDataSource implements AuthRemoteDataSource {
   int callCount = 0;
 
   List<DelegateModel> refreshResult = const [];
+  bool refreshFromServer = true;
+  Set<String>? refreshAllowedIds;
 
   @override
-  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber) async => refreshResult;
+  Future<DelegateProfilesRead> refreshDelegateProfiles(String phoneNumber) async =>
+      DelegateProfilesRead(
+        delegates: refreshResult,
+        fromServer: refreshFromServer,
+        allowedIds: refreshAllowedIds,
+      );
 
   @override
   Future<List<DelegateModel>> getDelegatesByPhone(String phoneNumber) {
@@ -155,7 +162,20 @@ void main() {
       final other = tDelegateModel.copyWith(uid: '4', organizationUID: 'org4');
       mockRemoteDataSource.refreshResult = [tDelegateModel, suspended, rejected, other];
       final result = await repository.refreshDelegateProfiles(tPhoneNumber);
-      result.fold((l) => fail('Should be right'), (r) => expect(r.map((d) => d.uid), ['1', '4']));
+      result.fold((l) => fail('Should be right'), (r) => expect(r.delegates.map((d) => d.uid), ['1', '4']));
+    });
+
+    // TAS-681: where the copies came from reaches the screen.
+    test('passes on fromServer and the ids sign-in allowed', () async {
+      mockRemoteDataSource
+        ..refreshResult = [tDelegateModel]
+        ..refreshFromServer = false
+        ..refreshAllowedIds = {'1', '9'};
+      final result = await repository.refreshDelegateProfiles(tPhoneNumber);
+      result.fold((l) => fail('Should be right'), (r) {
+        expect(r.fromServer, isFalse);
+        expect(r.allowedIds, {'1', '9'});
+      });
     });
 
     test('an empty refresh is a valid empty list (not a failure)', () async {

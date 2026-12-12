@@ -1334,7 +1334,7 @@
   },
   "routeNotFoundBody": "This link is old or wrong. Go back to the home page and continue from there.",
   "backToHome": "Back to home",
-  "taskNotFound": "This task does not exist or was deleted.",
+  "taskNotFound": "This task does not exist or is no longer available to you.",
   "@taskNotFound": {
     "description": "TAS-359 task opened from a notification is missing"
   },
@@ -2801,6 +2801,23 @@
   "@profileIdentityEditViaSupervisor": {
     "description": "Hint under the delegate's personal info: delegates cannot edit identity fields themselves (TAS-72)"
   },
+  "attOutsideChainBranches": "You're not at a branch of {chain}",
+  "@attOutsideChainBranches": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "attMoveCloserInChain": "Move closer to a branch of {chain} to check in",
+  "@attMoveCloserInChain": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "attSwitchChain": "Change chain",
   "attYouAreAtChainBranch": "You are at {chain} - {branch}",
   "@attYouAreAtChainBranch": {
     "placeholders": {
@@ -8463,5 +8480,92 @@
   "privacyUsageAnalyticsDesc": "The store version of the app sends usage statistics with Google Analytics for Firebase: which screens are opened, whether sign-in, check-in, check-out and syncing succeeded, and which kind of notification was opened. With them go your account type (for example delegate or HR) and a coded value of your company, used only to group the numbers. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».",
   "@privacyUsageAnalyticsDesc": {
     "description": "TAS-683 privacy policy section: what Firebase Analytics collects"
+  },
+  "adminHomeChainsRequested": "{count, plural, =1{Request sent to add 1 chain to the company.} other{Request sent to add {count} chains to the company.}} Once approved, their branches show for every active delegate with a paid subscription.",
+  "@adminHomeChainsRequested": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetTitle": "Today's check-in and check-out log",
+  "@adminAttSheetTitle": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetCheckedIn": "Present today ({count})",
+  "@adminAttSheetCheckedIn": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetAbsent": "Absent today ({count})",
+  "@adminAttSheetAbsent": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetTotal": "All delegates ({count})",
+  "@adminAttSheetTotal": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminAttSheetSearchHint": "Search by delegate name or phone number...",
+  "@adminAttSheetSearchHint": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetEmpty": "No delegates match this search",
+  "@adminAttSheetEmpty": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetPhone": "Phone: {phone}",
+  "@adminAttSheetPhone": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAttSheetPresent": "Present",
+  "@adminAttSheetPresent": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetCheckIn": "Check-in: {time}",
+  "@adminAttSheetCheckIn": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAttSheetCheckOut": "Check-out: {time}",
+  "@adminAttSheetCheckOut": {
+    "description": "TAS-840 supervisor home attendance sheet",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "adminAttSheetNoCheckOut": "No check-out yet",
+  "@adminAttSheetNoCheckOut": {
+    "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "adminAttSheetBranchPrefix": "Branch: ",
+  "@adminAttSheetBranchPrefix": {
+    "description": "TAS-840 supervisor home attendance sheet"
   }
 }

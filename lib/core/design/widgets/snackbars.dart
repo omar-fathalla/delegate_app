@@ -11,8 +11,9 @@ const kTashilSnackBarCloseId = 'tashil_snackbar_close';
 ///
 /// * Low priority, short update about something the app did ("اتبعت
 ///   للطابعة"). Anything that needs a decision is a dialog.
-/// * Text only: no icons, no links, no styled text. One line when
-///   possible, two at most on phones.
+/// * Text only: no icons, no links, no styled text. Short, one line when
+///   possible; the whole text is always shown, never cut (TAS-593 review:
+///   the snackbar stays so people can read it, errors included).
 /// * At most one text action (usually "تراجع"); never a filled button.
 /// * User decision (30 Nov 2026, TAS-593): a snackbar never disappears by
 ///   itself. It stays until the user closes it with its × button (always
@@ -78,13 +79,10 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
           final snackTheme = SnackBarTheme.of(c);
           return Row(
             children: [
-              Expanded(
-                child: Text(
-                  message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              // TAS-593 review: the whole message, never cut with an
+              // ellipsis. It stays until closed so people can read it,
+              // and long error messages were the reason for the ticket.
+              Expanded(child: Text(message)),
               if (actionLabel != null)
                 TextButton(
                   style: TextButton.styleFrom(

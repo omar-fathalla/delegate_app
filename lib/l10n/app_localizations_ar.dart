@@ -1033,7 +1033,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backToHome => 'الرجوع للرئيسية';
 
   @override
-  String get taskNotFound => 'المهمة دي مش موجودة أو اتمسحت.';
+  String get taskNotFound => 'المهمة دي مش موجودة أو مابقتش متاحة ليك.';
 
   @override
   String get prescribedActionLabel => 'الإجراء في اللائحة';
@@ -3419,6 +3419,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get profileIdentityEditViaSupervisor =>
       'لتغيير الاسم أو البريد الإلكتروني، يرجى التواصل مع المشرف.';
+
+  @override
+  String attOutsideChainBranches(String chain) {
+    return 'أنت خارج نطاق فروع $chain';
+  }
+
+  @override
+  String attMoveCloserInChain(String chain) {
+    return 'اقترب من فرع في $chain لتسجيل الحضور';
+  }
+
+  @override
+  String get attSwitchChain => 'غيّر السلسلة';
 
   @override
   String attYouAreAtChainBranch(String chain, String branch) {
@@ -9389,4 +9402,57 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get privacyUsageAnalyticsDesc =>
       'نسخة المتجر من التطبيق ترسل إحصائيات استخدام عن طريق Google Analytics for Firebase: الشاشات التي تُفتح، ونجاح أو فشل الدخول والحضور والانصراف والمزامنة، ونوع الإشعار الذي فُتح. ومعها نوع حسابك (مثل مندوب أو موارد بشرية) ورمز مُشفّر لشركتك يُستخدم لتجميع الأرقام فقط. لا ترسل اسمك أو رقم هاتفك أو الرقم القومي أو موقعك أو فرعك، ولا أي معرّف إعلاني. يمكنك إيقافها في أي وقت من الإعدادات، «مشاركة إحصائيات الاستخدام».';
+
+  @override
+  String adminHomeChainsRequested(int count) {
+    return 'تم إرسال طلب ضم $count سلسلة للشركة. بعد الموافقة تظهر فروعها لكل المناديب النشطين المدفوع اشتراكهم.';
+  }
+
+  @override
+  String get adminAttSheetTitle => 'سجل حضور وانصراف اليوم';
+
+  @override
+  String adminAttSheetCheckedIn(int count) {
+    return 'الحاضرون اليوم ($count)';
+  }
+
+  @override
+  String adminAttSheetAbsent(int count) {
+    return 'الغائبون اليوم ($count)';
+  }
+
+  @override
+  String adminAttSheetTotal(int count) {
+    return 'إجمالي المناديب ($count)';
+  }
+
+  @override
+  String get adminAttSheetSearchHint => 'ابحث باسم المندوب أو رقم الهاتف...';
+
+  @override
+  String get adminAttSheetEmpty => 'لا توجد بيانات مناديب تطابق هذا البحث';
+
+  @override
+  String adminAttSheetPhone(String phone) {
+    return 'الهاتف: $phone';
+  }
+
+  @override
+  String get adminAttSheetPresent => 'حاضر';
+
+  @override
+  String adminAttSheetCheckIn(String time) {
+    return 'الحضور: $time';
+  }
+
+  @override
+  String adminAttSheetCheckOut(String time) {
+    return 'الانصراف: $time';
+  }
+
+  @override
+  String get adminAttSheetNoCheckOut => 'لم يسجل انصراف بعد';
+
+  @override
+  String get adminAttSheetBranchPrefix => 'الفرع: ';
 }

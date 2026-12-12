@@ -1038,6 +1038,24 @@ class _ProfileBody extends StatelessWidget {
     _DisplayDocument item,
   ) async {
     final approverUid = _docApproverUid(context);
+    final viewerState = context.read<AuthBloc>().state;
+    final viewerDelegate = viewerState is AuthAuthenticated
+        ? viewerState.delegate
+        : null;
+    if (supervisorDocReplaceBlockedDuringIdReview(
+      target: delegate,
+      viewerRole: viewerDelegate?.role,
+      viewerUid: viewerDelegate?.uid ?? '',
+      viewerCompanyUID: viewerDelegate?.companyUID,
+      viewerIsDocApprover: approverUid != null,
+      docType: item.docType,
+    )) {
+      AppSnackBar.showError(
+        context,
+        'المندوب مستني مراجعة البطاقة الجديدة. تقدر تغيّر الصورة أو الإيصال بعد ما الإدارة توافق.',
+      );
+      return;
+    }
     final picker = ImagePicker();
     final ImageSource? source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -1134,6 +1152,7 @@ class _ProfileBody extends StatelessWidget {
             viewerUid: viewer?.uid ?? '',
             viewerCompanyUID: viewer?.companyUID,
             viewerIsDocApprover: approverUid != null,
+            docType: item.docType,
           );
 
       if (supervisorPendingReupload) {

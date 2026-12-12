@@ -3,7 +3,17 @@ import 'package:delegate_app/features/admin/domain/entities/company_billing.dart
 /// TAS-711: CSV files for «مستحقات الشركات» (opened in Excel, so a UTF-8
 /// BOM keeps the Arabic readable). Amounts are in pounds with piastres.
 
-String _cell(Object? v) => '"${'${v ?? ''}'.replaceAll('"', '""')}"';
+/// A text cell that a spreadsheet would read as a formula (=, +, -, @, tab,
+/// CR at the start: a delegate or company name is typed by people) gets a
+/// leading apostrophe, so Excel shows it as text (review on 43ffb862,
+/// point 3). Numbers are written as they are.
+String _cell(Object? v) {
+  var text = '${v ?? ''}';
+  if (v is String && _formulaStart.hasMatch(text)) text = "'$text";
+  return '"${text.replaceAll('"', '""')}"';
+}
+
+final _formulaStart = RegExp(r'^[=+\-@\t\r]');
 
 String _pounds(int piastres) => (piastres / 100).toStringAsFixed(2);
 

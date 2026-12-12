@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -403,7 +404,7 @@ void main() {
       build: () {
         when(
           () => mockSyncAttendance(any()),
-        ).thenAnswer((_) async => const Right(null));
+        ).thenAnswer((_) async => const Right(AttendanceSyncOutcome.nothing));
         // TAS-628: after a sync that sent, the bloc reads the history again.
         when(
           () => mockGetHistoryPaginated(any()),
@@ -514,7 +515,7 @@ void main() {
     });
 
     Future<List<AttendanceState>> pullWhileLoading(
-      Either<Failure, void> syncResult,
+      Either<Failure, AttendanceSyncOutcome> syncResult,
     ) async {
       // The first history read (tab opening) is slow; later reads answer.
       final slowHistory =
@@ -540,7 +541,9 @@ void main() {
 
     test('(a) pull to refresh while loading, sync ends before the history: '
         '«تمت المزامنة» once, after the history arrives', () async {
-      final states = await pullWhileLoading(const Right(null));
+      final states = await pullWhileLoading(
+        const Right(AttendanceSyncOutcome.nothing),
+      );
       expect(said(states), [AttendanceSyncNotice.done]);
       final last = bloc.state as AttendanceHistoryLoaded;
       expect(last.syncStatus, SyncStatus.success);
@@ -552,6 +555,27 @@ void main() {
           announce: true,
         ),
       );
+    });
+
+    test('TAS-841: pull to refresh offline with nothing queued: no «تمت '
+        'المزامنة», and the history is still read again', () async {
+      final states = await pullWhileLoading(
+        const Right(AttendanceSyncOutcome(offline: true)),
+      );
+      expect(said(states), isEmpty);
+      final last = bloc.state as AttendanceHistoryLoaded;
+      expect(last.syncStatus, SyncStatus.success);
+      expect(
+        last.lastSync,
+        const AttendanceSyncResult(
+          id: 1,
+          status: SyncStatus.success,
+          announce: true,
+          offline: true,
+        ),
+      );
+      // Tab opening + the pull's reload.
+      verify(() => mockGetHistoryPaginated(any())).called(2);
     });
 
     test('(b) same with a failed sync: «فشل المزامنة» once', () async {
@@ -567,8 +591,8 @@ void main() {
       when(
         () => mockGetHistoryPaginated(any()),
       ).thenAnswer((_) async => Right(page));
-      final quiet = Completer<Either<Failure, void>>();
-      final pulled = Completer<Either<Failure, void>>();
+      final quiet = Completer<Either<Failure, AttendanceSyncOutcome>>();
+      final pulled = Completer<Either<Failure, AttendanceSyncOutcome>>();
       var syncs = 0;
       when(() => mockSyncAttendance(any())).thenAnswer((_) {
         syncs++;
@@ -580,7 +604,7 @@ void main() {
       bloc.add(const SyncRequested(userId: 'u1'));
       bloc.add(pull);
       await settle();
-      quiet.complete(const Right(null));
+      quiet.complete(const Right(AttendanceSyncOutcome.nothing));
       await settle();
       expect(said(states), isEmpty);
       expect(
@@ -588,7 +612,7 @@ void main() {
         SyncStatus.inProgress,
         reason: 'the pull is still running',
       );
-      pulled.complete(const Right(null));
+      pulled.complete(const Right(AttendanceSyncOutcome.nothing));
       await settle();
       await sub.cancel();
       expect(said(states), [AttendanceSyncNotice.done]);
@@ -609,7 +633,7 @@ void main() {
       when(
         () => mockGetHistoryPaginated(any()),
       ).thenAnswer((_) async => Right(page));
-      final sync = Completer<Either<Failure, void>>();
+      final sync = Completer<Either<Failure, AttendanceSyncOutcome>>();
       when(() => mockSyncAttendance(any())).thenAnswer((_) => sync.future);
       bloc.emit(AttendanceHistoryLoaded(history: tHistory));
       bloc.add(pull);
@@ -621,7 +645,7 @@ void main() {
         SyncStatus.inProgress,
         reason: 'the spinner stays while the sync runs',
       );
-      sync.complete(const Right(null));
+      sync.complete(const Right(AttendanceSyncOutcome.nothing));
       await settle();
       bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
       await settle();
@@ -637,7 +661,7 @@ void main() {
       ).thenAnswer((_) async => Right(page));
       when(
         () => mockSyncAttendance(any()),
-      ).thenAnswer((_) async => const Right(null));
+      ).thenAnswer((_) async => const Right(AttendanceSyncOutcome.nothing));
       bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
       await settle();
       bloc.add(pull);
@@ -669,7 +693,7 @@ void main() {
       when(
         () => mockGetHistoryPaginated(any()),
       ).thenAnswer((_) => slowMore.future);
-      final sync = Completer<Either<Failure, void>>();
+      final sync = Completer<Either<Failure, AttendanceSyncOutcome>>();
       when(() => mockSyncAttendance(any())).thenAnswer((_) => sync.future);
       bloc.emit(AttendanceHistoryLoaded(history: tHistory));
       bloc.add(const SyncRequested(userId: 'u1'));
@@ -695,7 +719,7 @@ void main() {
       when(() => mockSyncAttendance(any())).thenAnswer((_) async {
         calls++;
         if (calls == 1) throw StateError('prefs');
-        return const Right(null);
+        return const Right(AttendanceSyncOutcome.nothing);
       });
       bloc.emit(AttendanceHistoryLoaded(history: tHistory));
       bloc.add(const SyncRequested(userId: 'u1'));
@@ -719,7 +743,7 @@ void main() {
       ).thenAnswer((_) async => Right(page));
       when(
         () => mockSyncAttendance(any()),
-      ).thenAnswer((_) async => const Right(null));
+      ).thenAnswer((_) async => const Right(AttendanceSyncOutcome.nothing));
       bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
       await settle();
       final states = <AttendanceState>[];

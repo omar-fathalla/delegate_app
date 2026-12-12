@@ -537,6 +537,12 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       getDelegates: sl(),
       remoteDataSource: sl(),
       branchPreferenceService: sl(),
+      // TAS-570: same scope as the data source, part of the cache key.
+      companyScope: () => marketingCompanyScope(
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
+      ),
     ),
   );
   sl.registerLazySingleton(() => GetMarketingCompanies(sl()));

@@ -9,6 +9,7 @@ import 'package:dartz/dartz.dart' show Either, Left;
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_in.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_out.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/get_history.dart';
@@ -338,7 +339,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     _syncStatus = SyncStatus.inProgress;
     _emitSync(emit);
 
-    Either<Failure, void> result;
+    Either<Failure, AttendanceSyncOutcome> result;
     try {
       result = await syncAttendance(SyncAttendanceParams(userId: event.userId));
     } catch (e) {
@@ -369,6 +370,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
       id: ++_syncCount,
       status: status,
       announce: event.announce,
+      offline: result.fold((_) => false, (o) => o.offline),
     );
     _emitSync(emit);
 

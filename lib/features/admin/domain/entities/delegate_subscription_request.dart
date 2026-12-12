@@ -220,6 +220,15 @@ class DelegateSubscriptionRequest extends Equatable {
   final SubscriptionPaymentStatus paymentStatus;
   final List<String> coveredDelegateUids;
   final List<RenewalItem> items;
+
+  /// TAS-666: the chains whose admin may decide this delete_delegate request.
+  /// Written by the server only (onDeleteDelegateRequestCreated /
+  /// approveDelegateDeleteRequest), so it is read here and never written.
+  final List<String> deleteApproverOrgUids;
+
+  /// True once the server trigger checked the request (deleteCheck set), so
+  /// [deleteApproverOrgUids] is meaningful. Older requests have neither.
+  final bool deleteChecked;
   final String? paymobTransactionId;
   final String? paymentError;
 
@@ -269,6 +278,8 @@ class DelegateSubscriptionRequest extends Equatable {
     this.status = SubscriptionRequestStatus.pending,
     this.requestType = 'new_delegate',
     this.existingDelegateUid,
+    this.deleteApproverOrgUids = const [],
+    this.deleteChecked = false,
     this.currentOrganizationName,
     this.rejectionReason,
     this.reviewedBy,
@@ -424,6 +435,8 @@ class DelegateSubscriptionRequest extends Equatable {
       // TAS-780: like the rules (null / a number no longer become new_delegate or throw).
       requestType: requestTypeOf(map),
       existingDelegateUid: map['existingDelegateUid'] as String?,
+      deleteApproverOrgUids: _stringList(map['deleteApproverOrgUids']),
+      deleteChecked: map['deleteCheck'] != null,
       currentOrganizationName: map['currentOrganizationName'] as String?,
       rejectionReason: map['rejectionReason'],
       reviewedBy: map['reviewedBy'],
@@ -533,6 +546,8 @@ class DelegateSubscriptionRequest extends Equatable {
       status: status ?? this.status,
       requestType: requestType ?? this.requestType,
       existingDelegateUid: existingDelegateUid ?? this.existingDelegateUid,
+      deleteApproverOrgUids: deleteApproverOrgUids,
+      deleteChecked: deleteChecked,
       currentOrganizationName: currentOrganizationName ?? this.currentOrganizationName,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       reviewedBy: reviewedBy ?? this.reviewedBy,
@@ -701,6 +716,8 @@ class DelegateSubscriptionRequest extends Equatable {
         status,
         requestType,
         existingDelegateUid,
+        deleteApproverOrgUids,
+        deleteChecked,
         currentOrganizationName,
         createdAt,
         paymentStatus,

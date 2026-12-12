@@ -134,3 +134,21 @@ test("alert texts name the real writer (Grok 10 Dec, minor 1)", () => {
     audience: "delegate"});
   assert.doesNotMatch(rejSelf.body, /يرجع يشتغل/, "an active delegate is not told it stopped working");
 });
+
+// TAS-543 (Mohamed, 12 Dec 2026, decision 6-b): production runs in `request`
+// like tashil-dev. `full` (ID card revert) stays off everywhere until decided.
+test("both projects' env files run onDelegateDirectDocWrite in request mode", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const env = (file) => {
+    const out = {};
+    for (const line of fs.readFileSync(path.join(__dirname, "..", file), "utf8").split("\n")) {
+      const m = line.match(/^([A-Z_]+)=(.*)$/);
+      if (m) out[m[1]] = m[2].trim();
+    }
+    return out;
+  };
+  assert.equal(W.directDocReviewMode(env(".env.tashil-dev")), "request");
+  assert.equal(W.directDocReviewMode(env(".env.practice-firebase-72df1")), "request");
+  assert.equal(env(".env").DIRECT_DOC_REVIEW_MODE, undefined, "shared .env must not set it for every project");
+});

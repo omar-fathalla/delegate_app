@@ -124,7 +124,11 @@ class _PhotoRequestBranchesState extends State<PhotoRequestBranches> {
               b.branchName.toLowerCase(),
             ),
           );
-      next = result.failed
+      // A partial read (one of the two places failed) may miss some of
+      // the chain's branches: treat it as failed, so a request is never
+      // saved for part of the chain without the requester knowing, and
+      // the retry button shows (TAS-758).
+      next = result.failed || result.partial
           ? const PhotoRequestBranchesState.failed()
           : PhotoRequestBranchesState.loaded(branches);
     } catch (e) {

@@ -257,6 +257,46 @@ void main() {
       expect(one.last, contains('"833.34"'));
     });
 
+    test('CSV: a name that starts like a formula is written as text', () {
+      const b = CompanyBalance(
+        companyUID: 'c1',
+        companyName: '=HYPERLINK("x")',
+        organizationName: '@Chain',
+        balancePiastres: 41667,
+        delegatesCount: 1,
+        cycle: 1,
+        totalBilledPiastres: 41667,
+        totalSettledPiastres: 0,
+      );
+      final row = companyBalancesCsv([b]).substring(1).trim().split('\n')[1];
+      expect(row, contains('"\'=HYPERLINK(""x"")"'));
+      expect(row, contains('"\'@Chain"'));
+      // Numbers and amounts stay as they are.
+      expect(row, startsWith('"1",'));
+      expect(row, contains('"416.67"'));
+      CompanyBillingEntry e(String name) => CompanyBillingEntry(
+        id: 'r1_$name',
+        uid: 'a',
+        fullName: name,
+        amountPiastres: 41667,
+        month: '2027-02',
+        periodCode: '2027_H1',
+        requestType: 'new_delegate',
+        cycle: 1,
+      );
+      final lines = companyEntriesCsv(b, [
+        e('+201000'),
+        e('-1+2'),
+        e('\tTab'),
+        e('مندوب = عادي'),
+      ]).substring(1).trim().split('\n');
+      expect(lines[1], contains('"\'+201000"'));
+      expect(lines[2], contains('"\'-1+2"'));
+      expect(lines[3], contains('"\'\tTab"'));
+      // Only the first character counts.
+      expect(lines[4], contains('"مندوب = عادي"'));
+    });
+
     testWidgets(
       'lists the companies, owing first, and opens the monthly breakdown',
       (t) async {

@@ -10,9 +10,15 @@ void main() {
     SyncStatus status, {
     int id = 1,
     bool announce = false,
+    bool offline = false,
   }) => attendanceSyncNotice(
     lastSeenId: lastSeenId,
-    sync: AttendanceSyncResult(id: id, status: status, announce: announce),
+    sync: AttendanceSyncResult(
+      id: id,
+      status: status,
+      announce: announce,
+      offline: offline,
+    ),
   );
 
   test('no sync yet says nothing', () {
@@ -36,6 +42,34 @@ void main() {
   test('a failure is always said, once', () {
     expect(n(0, SyncStatus.failure), AttendanceSyncNotice.failed);
     expect(n(1, SyncStatus.failure), AttendanceSyncNotice.none);
+  });
+
+  group('TAS-841: offline with nothing queued', () {
+    test('pull to refresh says nothing: no «تمت المزامنة» under the '
+        '«أنت غير متصل» banner', () {
+      expect(
+        n(0, SyncStatus.success, announce: true, offline: true),
+        AttendanceSyncNotice.none,
+      );
+    });
+
+    test('online with nothing queued still says «تمت المزامنة»', () {
+      expect(
+        n(0, SyncStatus.success, announce: true),
+        AttendanceSyncNotice.done,
+      );
+    });
+
+    test('offline with something queued is still a failure, once', () {
+      expect(
+        n(0, SyncStatus.failure, announce: true),
+        AttendanceSyncNotice.failed,
+      );
+      expect(
+        n(1, SyncStatus.failure, announce: true),
+        AttendanceSyncNotice.none,
+      );
+    });
   });
 
   test('TAS-790: a refusal says nothing here (the shell says why)', () {

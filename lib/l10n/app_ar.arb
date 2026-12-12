@@ -1298,7 +1298,7 @@
   "routeNotFoundTitle": "الصفحة مش موجودة",
   "routeNotFoundBody": "اللينك ده قديم أو غلط. ارجع للرئيسية وكمّل من هناك.",
   "backToHome": "الرجوع للرئيسية",
-  "taskNotFound": "المهمة دي مش موجودة أو اتمسحت.",
+  "taskNotFound": "المهمة دي مش موجودة أو مابقتش متاحة ليك.",
   "prescribedActionLabel": "الإجراء في اللائحة",
   "incidentDetailsHint": "اكتب اللي حصل. النص ده بيوصل للمندوب كسبب الجزاء.",
   "roleCompanyAdmin": "مسؤول شركة",
@@ -2319,6 +2319,9 @@
   "@profileIdentityEditViaSupervisor": {
     "description": "Hint under the delegate's personal info: delegates cannot edit identity fields themselves (TAS-72)"
   },
+  "attOutsideChainBranches": "أنت خارج نطاق فروع {chain}",
+  "attMoveCloserInChain": "اقترب من فرع في {chain} لتسجيل الحضور",
+  "attSwitchChain": "غيّر السلسلة",
   "attYouAreAtChainBranch": "أنت في {chain} - {branch}",
   "autoSwitchedToChainBranch": "أنت في {branch} — تم التبديل تلقائياً إلى {chain}",
   "autoSwitchUndo": "تراجع",
@@ -5039,5 +5042,18 @@
   "privacyUsageAnalyticsDesc": "نسخة المتجر من التطبيق ترسل إحصائيات استخدام عن طريق Google Analytics for Firebase: الشاشات التي تُفتح، ونجاح أو فشل الدخول والحضور والانصراف والمزامنة، ونوع الإشعار الذي فُتح. ومعها نوع حسابك (مثل مندوب أو موارد بشرية) ورمز مُشفّر لشركتك يُستخدم لتجميع الأرقام فقط. لا ترسل اسمك أو رقم هاتفك أو الرقم القومي أو موقعك أو فرعك، ولا أي معرّف إعلاني. يمكنك إيقافها في أي وقت من الإعدادات، «مشاركة إحصائيات الاستخدام».",
   "@privacyUsageAnalyticsDesc": {
     "description": "TAS-683 privacy policy section: what Firebase Analytics collects"
-  }
+  },
+  "adminHomeChainsRequested": "تم إرسال طلب ضم {count} سلسلة للشركة. بعد الموافقة تظهر فروعها لكل المناديب النشطين المدفوع اشتراكهم.",
+  "adminAttSheetTitle": "سجل حضور وانصراف اليوم",
+  "adminAttSheetCheckedIn": "الحاضرون اليوم ({count})",
+  "adminAttSheetAbsent": "الغائبون اليوم ({count})",
+  "adminAttSheetTotal": "إجمالي المناديب ({count})",
+  "adminAttSheetSearchHint": "ابحث باسم المندوب أو رقم الهاتف...",
+  "adminAttSheetEmpty": "لا توجد بيانات مناديب تطابق هذا البحث",
+  "adminAttSheetPhone": "الهاتف: {phone}",
+  "adminAttSheetPresent": "حاضر",
+  "adminAttSheetCheckIn": "الحضور: {time}",
+  "adminAttSheetCheckOut": "الانصراف: {time}",
+  "adminAttSheetNoCheckOut": "لم يسجل انصراف بعد",
+  "adminAttSheetBranchPrefix": "الفرع: "
 }

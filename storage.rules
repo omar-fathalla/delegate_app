@@ -811,6 +811,9 @@ service firebase.storage {
     // catch-all here would undo the tighter rule above.
     // Storage ORs overlapping matches, so tenant-scoped prefixes must be
     // excluded from this catch-all or the tighter rules above are undone.
+    // TAS-596: quarantine/ (orphan photos moved by an admin-SDK script) is
+    // closed to every client, global staff included; it comes back only
+    // through the script's --rollback.
     match /{firstSegment}/{rest=**} {
       allow read: if (isStorageStaff()
         && firstSegment != 'delegate_documents'
@@ -824,7 +827,8 @@ service firebase.storage {
         && firstSegment != 'feedback_screenshots'
         && firstSegment != 'public'
         && firstSegment != 'task_images'
-        && firstSegment != 'task_proof');
+        && firstSegment != 'task_proof'
+        && firstSegment != 'quarantine');
       // TAS-62: unknown top-level prefixes are not tenant scoped, so only
       // global staff may write them (company staff keep reading).
       allow delete: if isStorageGlobalStaff()
@@ -839,7 +843,8 @@ service firebase.storage {
         && firstSegment != 'feedback_screenshots'
         && firstSegment != 'public'
         && firstSegment != 'task_images'
-        && firstSegment != 'task_proof';
+        && firstSegment != 'task_proof'
+        && firstSegment != 'quarantine';
       allow create, update: if isStorageGlobalStaff()
         && firstSegment != 'delegate_documents'
         && firstSegment != 'delegate_subscription_receipts'
@@ -853,6 +858,7 @@ service firebase.storage {
         && firstSegment != 'public'
         && firstSegment != 'task_images'
         && firstSegment != 'task_proof'
+        && firstSegment != 'quarantine'
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
     match /{singleFile} {

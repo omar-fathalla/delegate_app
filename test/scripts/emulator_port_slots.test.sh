@@ -44,9 +44,12 @@ echo "ok: ranges"
 # 4. a busy local slot is skipped, and the report names the holder.
 emulator_pick_local_slot || fail "no free local slot at all"
 first="$EMULATOR_PORT_SLOT_USED"; held="$LOCAL_CI_FIRESTORE_HUB_PORT"
+# TAS-617: release first, so the next pick skips the slot for its busy port
+# only, not for this process's own live lease.
+emulator_release_local_slot
 python3 -c "import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', $held)); s.listen(1); time.sleep(60)" &
 holder=$!
-trap 'kill $holder 2>/dev/null || true' EXIT
+trap 'kill $holder 2>/dev/null || true; emulator_release_local_slot || true' EXIT
 for _ in 1 2 3 4 5 6 7 8 9 10; do lsof -nP -iTCP:"$held" -sTCP:LISTEN >/dev/null 2>&1 && break; sleep 0.3; done
 emulator_pick_local_slot || fail "no slot after the busy one"
 [[ "$EMULATOR_PORT_SLOT_USED" != "$first" ]] || fail "picked the busy slot $first"
@@ -89,6 +92,7 @@ wait_listen() { for _ in $(seq 1 40); do lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/
 # would turn a passing run into exit 1.
 cleanup() {
   kill "$holder" 2>/dev/null || true
+  emulator_release_local_slot || true
   if [[ -f "$SCRATCH/pid" ]]; then kill -9 "$(cat "$SCRATCH/pid")" 2>/dev/null || true; fi
   rm -rf "$SCRATCH"
   return 0

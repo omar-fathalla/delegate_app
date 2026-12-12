@@ -131,8 +131,16 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
     final l10n = AppLocalizations.of(context)!;
     final delegate = _delegate ?? _delegateFromAuth();
     final task = _task;
+    // TAS-527: opened from a push (`appRouter.go`) the stack holds only this
+    // page, so there is no back arrow and Android back closes the app. Offer
+    // «back to home» and send system back home instead, for the loaded task
+    // too. TAS-564: the role home, not `/`, so a session without «remember
+    // me» stays signed in.
+    final isRoot =
+        !(GoRouter.maybeOf(context)?.canPop() ??
+            Navigator.of(context).canPop());
     if (task != null && delegate != null) {
-      return TaskDetailsScreen(
+      final details = TaskDetailsScreen(
         task: task,
         isAdmin: taskNotificationOpensAsAdmin(delegate.role),
         organizationId: delegate.organizationUID,
@@ -140,15 +148,17 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
         currentUserRole: delegate.role.name,
         currentUserCompanyId: delegate.companyUID,
         currentUserName: delegate.fullName,
+        leading: isRoot
+            ? IconButton(
+                key: const Key('task_details_home'),
+                tooltip: l10n.backToHome,
+                onPressed: () => goRoleHome(context),
+                icon: const Icon(Symbols.home_rounded),
+              )
+            : null,
       );
+      return isRoot ? _backGoesHome(details) : details;
     }
-    // TAS-527: opened from a push (`appRouter.go`) the stack holds only this
-    // page, so there is no back arrow and Android back closes the app. Offer
-    // «back to home» and send system back home instead. TAS-564: the role
-    // home, not `/`, so a session without «remember me» stays signed in.
-    final isRoot =
-        !(GoRouter.maybeOf(context)?.canPop() ??
-            Navigator.of(context).canPop());
     final sessionLost = _error is FirebaseException && !firestoreHasAuthUser();
     final homeButton = isRoot
         ? Padding(
@@ -202,14 +212,18 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       ),
     );
     if (!isRoot) return scaffold;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) goRoleHome(context);
-      },
-      child: scaffold,
-    );
+    return _backGoesHome(scaffold);
   }
+
+  /// System back on a push-opened page (nothing under it) goes to the role
+  /// home instead of closing the app (TAS-527).
+  Widget _backGoesHome(Widget child) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) goRoleHome(context);
+    },
+    child: child,
+  );
 }
 
 /// TAS-527: whether a failed task read means the task is gone (deleted, or

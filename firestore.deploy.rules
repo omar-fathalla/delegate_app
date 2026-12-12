@@ -389,7 +389,8 @@ r in superAdminRoleList()
 || (c != '' && (c == c1 || c == c2) && r in companyAdminRoles()));
 let techSignup = r in techRoleList() && stCh
 && delegateStatusLower(st0) == 'pending' && delegateStatusLower(st1) == 'active';
-return (stCh && st1 == 'pending' && !approver) ? false
+return (stCh && st1 == 'pending'
+&& (!approver || request.resource.data.get('statusReason', '') == 'create')) ? false
 : (privGlobalStaffDocsServer ? false
 : (techSignup ? false
 : ((approver ? true : delegateDocsOk(changedKeys(), ''))
@@ -681,12 +682,7 @@ newRoleOk(nr)
 ));
 }
 function usersDeleteOk(r, org, co, old) {
-return r in superAdminRoleList() || (
-r in companyAdminRoles()
-&& co != '' && org != ''
-&& old.get('companyUID', '') == co && old.get('organizationUID', '') == org
-&& roleOf(old) in fieldRoleList()
-);
+return r in superAdminRoleList();
 }
 allow get: if signedIn() && (
 request.auth.uid == userId ||
@@ -734,14 +730,11 @@ return companyAdminHrRoles();
 }
 function staffDelegateAccountFieldsOk(r, approver) {
 let ch = changedKeys();
-let stCh = ch.hasAny(['status']);
-let actCh = ch.hasAny(['isActive']);
-let globalStaff = r in superAdminRoleList() || r in techRoleList();
-let idClientLock = !ch.hasAny(['nationalId', 'nationalityID']);
-return idClientLock
-&& ((!stCh && !actCh) || (globalStaff && (stCh || actCh))
-|| (!actCh && orgAdminStatusFlipOk(r)))
-&& (!stCh || !(r in techRoleList()) || techStatusMoveOk(
+return !ch.hasAny(['nationalId', 'nationalityID'])
+&& (r in superAdminRoleList() || r in techRoleList()
+|| !ch.hasAny(['status', 'isActive', 'statusReason'])
+|| orgAdminStatusFlipOk(r))
+&& (!ch.hasAny(['status']) || !(r in techRoleList()) || techStatusMoveOk(
 delegateStatusLower(resource.data.get('status', '')),
 delegateStatusLower(request.resource.data.get('status', ''))));
 }
@@ -884,7 +877,9 @@ let co = u.get('companyUID', '');
 return r in staffRoleListGlobal()
 || (org is string && org != '' && org == orgId && r in staffRoleListOrg()
 && (!(r in marketingRoles()) || !(co is string) || co == '' || co == compId))
-|| (co is string && co != '' && co == compId && r in companyAdminHrRoles());
+|| (co == compId && r in companyAdminHrRoles()
+&& resource.data.get('status', '') == 'pending'
+&& resource.data.get('statusReason', '') == 'create');
 }
 function nestedDelegateStaffReadOk(orgId, compId) {
 let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
@@ -1446,7 +1441,8 @@ return r in staffRoleListGlobal()
 || (r in marketingRoles() && mCo != '' && resource.data.companyUID == mCo);
 }
 function cgDelegateDeleteOk() {
-return onNestedDelegate() ? false : canManageDelegate();
+return onNestedDelegate() ? false
+: (isGlobalStaff() || (isOrgScopedStaff() && orgScoped()));
 }
 function canManageDelegate() {
 return isGlobalStaff()
@@ -2334,7 +2330,8 @@ return ['orgCompanyCheck', 'orgCompanyCheckReason',
 'autoApprovedBy', 'autoApproveFollowUps', 'autoApproveBlocked',
 'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
 'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
-'refusedAfterReversal', 'duplicatePayments', 'partialReversals'];
+'refusedAfterReversal', 'duplicatePayments', 'partialReversals',
+'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'
@@ -2429,6 +2426,8 @@ let docCo = d.get('companyUID', d.get('companyId', ''));
 return r in staffRoleListGlobal()
 || (r in orgAdminCoreRoles()
 && org != '' && docOrg == org && !isBaseChainOrg(org))
+|| (r in orgAdminCoreRoles()
+&& org != '' && org in d.get('deleteApproverOrgUids', []))
 || (r in companyAdminHrRoles()
 && co != '' && docCo == co)
 || d.get('supervisorUid', '') == request.auth.uid

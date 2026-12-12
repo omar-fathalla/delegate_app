@@ -169,12 +169,25 @@ void main() {
     expect(bar.bottom, lessThanOrEqualTo(fab.top));
   });
 
-  testWidgets('text is capped at two lines', (t) async {
-    await _app(t, (c) => showTashilSnackBar(c, 'كلام طويل ' * 40));
+  // TAS-593 review: the message stays until closed so it can be read, so a
+  // long one (an error with details) is shown in full, never cut.
+  testWidgets('long text is shown in full, not cut at two lines', (t) async {
+    var shown = 0;
+    final long = 'كلام طويل ' * 12;
+    await _app(t, (c) {
+      showTashilSnackBar(c, shown++ == 0 ? 'اتحفظ' : long);
+    });
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    final text = t.widget<Text>(find.textContaining('كلام طويل'));
-    expect(text.maxLines, 2);
+    final oneLine = t.getSize(find.text('اتحفظ')).height;
+
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    final text = t.widget<Text>(find.text(long));
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNot(TextOverflow.ellipsis));
+    expect(t.getSize(find.text(long)).height, greaterThan(oneLine * 2.5));
+    expect(t.takeException(), isNull);
   });
 
   // TAS-611: UI journeys tap the × by id; «إغلاق» is also on dialogs.
