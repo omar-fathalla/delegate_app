@@ -109,6 +109,21 @@ test("clear: every flagged copy of the person is cleared with reLoginCompletedAt
   assert.equal(plain.reLoginCompletedAt, undefined);
 });
 
+test("TAS-875 clear: the sign-in also deletes forceLogoutCode on the flagged copies", async () => {
+  const flagged = {requireReLogin: true, forceLogoutAt: new Date(2026, 11, 1), forceLogoutCode: "id_card_changed"};
+  const {db, deps} = world({
+    [pathOf("oA", "c1", "d1")]: person({uid: "d1", ...flagged}),
+    [pathOf("oB", "c1", "d1")]: person({uid: "d1", ...flagged}),
+  });
+  const match = await matchDelegatePerson({phone: PHONE, nationalId: NID}, {}, deps);
+  await clearReLoginFlags(match.profiles, db);
+  for (const org of ["oA", "oB"]) {
+    const d = db._store.get(pathOf(org, "c1", "d1"));
+    assert.equal(d.requireReLogin, false);
+    assert.equal("forceLogoutCode" in d, false, org);
+  }
+});
+
 test("clear: a normal sign-in with no flag writes nothing (Grok note 1)", async () => {
   const {db, deps} = world({
     [pathOf("oA", "c1", "d1")]: person({uid: "d1"}),
@@ -236,6 +251,20 @@ test("callable: the super admin signs the person out of every chain", async () =
     assert.ok(d.forceLogoutAt, "forceLogoutAt");
     assert.equal(d.forceLogoutReason, "سبب وهمي");
     assert.equal(d.forceLogoutBy, SUPER);
+  }
+});
+
+test("TAS-875 callable: an admin sign-out deletes an old id_card_changed code on every copy", async () => {
+  const old = {requireReLogin: true, forceLogoutCode: "id_card_changed", forceLogoutReason: "بطاقتك اتغيرت"};
+  const {db, deps} = world({
+    [pathOf("oA", "c1", "d1")]: person({uid: "d1", ...old}),
+    [pathOf("oB", "c2", "d1")]: person({uid: "d1", ...old}),
+  }, superUser);
+  await call(deps, {...target, reason: "سبب الأدمن الجديد"});
+  for (const p of [pathOf("oA", "c1", "d1"), pathOf("oB", "c2", "d1")]) {
+    const d = db._store.get(p);
+    assert.equal("forceLogoutCode" in d, false, p);
+    assert.equal(d.forceLogoutReason, "سبب الأدمن الجديد");
   }
 });
 

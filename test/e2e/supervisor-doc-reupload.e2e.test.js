@@ -201,11 +201,14 @@ test("TAS-857: ID front on an active copy signs out every copy of the person; th
   const mine = (await db.doc(delPath("o1", "c1", "p857")).get()).data();
   assert.equal(mine.requireReLogin, true);
   assert.ok(mine.forceLogoutAt, "forceLogoutAt on the uploaded copy");
-  assert.equal(mine.forceLogoutReason, "id_card_changed");
+  // TAS-875: readable text for old app builds, the code in forceLogoutCode.
+  assert.equal(mine.forceLogoutReason, "بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.");
+  assert.equal(mine.forceLogoutCode, "id_card_changed");
   assert.equal(mine.forceLogoutBy, "sup");
   const other = (await db.doc(delPath("o2", "c1", "p857")).get()).data();
   assert.equal(other.requireReLogin, true);
-  assert.equal(other.forceLogoutReason, "id_card_changed");
+  assert.equal(other.forceLogoutReason, mine.forceLogoutReason);
+  assert.equal(other.forceLogoutCode, "id_card_changed");
   assert.equal((await db.doc(delPath("o2", "c1", "x857")).get()).get("requireReLogin"), undefined);
 
   // Back side while already pending (Grok note 2): no second sign-out.

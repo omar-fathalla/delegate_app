@@ -3383,7 +3383,12 @@ service cloud.firestore {
         let disputed = string(resource.data.get('status', '')).upper() == 'DISPUTED';
         return !keys.hasAny(penaltyServerKeys())
           && (!disputed || !keys.hasAny(['status', 'fineAmount', 'targetDelegateId', 'delegateUid']))
-          && (!keys.hasAny(['status']) || !penaltyServerStatus(request.resource.data.get('status', '')));
+          && (!keys.hasAny(['status']) || !penaltyServerStatus(request.resource.data.get('status', '')))
+          // TAS-827: an app version from before LATE_ARRIVAL reads that
+          // category as "other" and saves it back as OTHER. Refuse that
+          // write instead of losing the type (no field = not affected).
+          && (resource.data.get('category', '') != 'LATE_ARRIVAL'
+            || request.resource.data.get('category', '') != 'OTHER');
       }
 
       // List/get: delegate vs staff split (1k expr cap — avoid evaluating both paths).
@@ -3407,7 +3412,12 @@ service cloud.firestore {
     // company's staff can no longer change another company's fines.
     match /penalty_rules/{ruleId} {
       allow read: if knownIdentity();
-      allow create, update, delete: if staffToken() && isSuperAdmin();
+      allow create, delete: if staffToken() && isSuperAdmin();
+      // TAS-827: same LATE_ARRIVAL -> OTHER guard as penalties (an old app
+      // version saving the rule back as OTHER is refused).
+      allow update: if staffToken() && isSuperAdmin()
+        && (resource.data.get('category', '') != 'LATE_ARRIVAL'
+          || request.resource.data.get('category', '') != 'OTHER');
     }
 
 

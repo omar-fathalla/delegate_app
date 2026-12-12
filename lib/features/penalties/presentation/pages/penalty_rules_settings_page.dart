@@ -392,7 +392,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                           'title': title,
                           'defaultFine': defaultFine,
                           'repeatedFine': repeatedFine,
-                          'category': selectedCategory.toFirestoreString(),
+                          // TAS-827: an unknown (newer) type stays as stored.
+                          'category': ViolationCategory.storedValue(
+                              selectedCategory, ruleToEdit.categoryRaw),
                           'isConfidential': isConfidential,
                           'updatedAt': Timestamp.now(),
                         });

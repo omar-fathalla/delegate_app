@@ -675,7 +675,8 @@ test("TAS-807: force logout in chain A reaches chain B; the login clears both, n
   const B = "organizations/o807b/companies/c807b/delegates/e2e-807";
   const OTHER = "organizations/o807b/companies/c807b/delegates/e2e-807-other";
   const base = {phoneNumber: phone, nationalityID: nid, uid: "e2e-807", status: "active", fullName: "E2E Fake 807"};
-  await fs.doc(A).set({...base, organizationUID: "o807a", companyUID: "c807a"});
+  // TAS-875: an old id_card_changed code on A must not survive the admin sign-out.
+  await fs.doc(A).set({...base, organizationUID: "o807a", companyUID: "c807a", forceLogoutCode: "id_card_changed"});
   await fs.doc(B).set({...base, organizationUID: "o807b", companyUID: "c807b"});
   await fs.doc(OTHER).set({phoneNumber: phone, nationalityID: "29108070000099", uid: "e2e-807-other",
     status: "active", fullName: "E2E Fake 807 other", requireReLogin: true});
@@ -692,7 +693,10 @@ test("TAS-807: force logout in chain A reaches chain B; the login clears both, n
     const d = (await fs.doc(p).get()).data();
     assert.equal(d.requireReLogin, true, p);
     assert.ok(d.forceLogoutAt && typeof d.forceLogoutAt.toMillis === "function", p);
+    assert.equal(d.forceLogoutCode, undefined, p);
   }
+  // TAS-875: a code written later (ID card change) is cleared by the sign-in.
+  await fs.doc(B).update({forceLogoutCode: "id_card_changed"});
   const audit = await fs.collection("security_audit_logs").where("delegateUid", "==", "e2e-807").get();
   assert.equal(audit.size, 1);
   assert.equal(audit.docs[0].get("delegatePhone"), undefined);
@@ -719,6 +723,7 @@ test("TAS-807: force logout in chain A reaches chain B; the login clears both, n
     assert.equal(d.requireReLogin, false, p);
     assert.ok(d.reLoginCompletedAt, p);
     assert.ok(d.forceLogoutAt, "the stamp stays: the app decides by it");
+    assert.equal(d.forceLogoutCode, undefined, p);
   }
   assert.equal((await fs.doc(OTHER).get()).get("requireReLogin"), true);
 });

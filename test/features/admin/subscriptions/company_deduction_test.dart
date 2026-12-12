@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/features/admin/data/repositories/company_billing_repository.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
@@ -52,6 +54,9 @@ DelegateSubscriptionRequest request({
 );
 
 Widget app(Widget child) => MaterialApp(
+  locale: const Locale('ar'),
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   theme: AppTheme.lightTheme(),
   home: Directionality(
     textDirection: TextDirection.rtl,

@@ -13,6 +13,52 @@ export const DEFAULT_FORCE_LOGOUT_REASON =
 /** security_audit_logs actionType, same as the app's single-delegate entry. */
 export const FORCE_LOGOUT_AUDIT_ACTION = "إنهاء جلسة مندوب (فردي)";
 
+/**
+ * TAS-875: the message a delegate reads when a supervisor's new ID card
+ * closed the session. Same words as the refused sign-in (id_under_review in
+ * the app's auth_remote_data_source.dart), so sign-out and sign-in agree.
+ * Old app builds (1.15.1 and before) show forceLogoutReason as written.
+ */
+export const ID_CARD_CHANGED_LOGOUT_MESSAGE =
+  "بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.";
+
+/** TAS-875: machine code for the same case (forceLogoutCode). */
+export const ID_CARD_CHANGED_LOGOUT_CODE = "id_card_changed";
+
+/** Firestore sentinels, passed in so this file stays free of Firestore. */
+export interface ForceLogoutSentinels {
+  serverTimestamp: () => unknown;
+  deleteField: () => unknown;
+}
+
+/**
+ * TAS-875 (Grok note 2): the one place that builds the forced sign-out
+ * fields. forceLogoutReason is always text a person can read; the code (when
+ * there is one) goes to forceLogoutCode. A sign-out without a code deletes
+ * any old forceLogoutCode, so a newer admin reason is never hidden by it.
+ */
+export function forceLogoutFields(
+  input: {reason: string; by: string; code?: string},
+  s: ForceLogoutSentinels,
+): Record<string, unknown> {
+  return {
+    requireReLogin: true,
+    forceLogoutAt: s.serverTimestamp(),
+    forceLogoutReason: input.reason,
+    forceLogoutCode: input.code ? input.code : s.deleteField(),
+    forceLogoutBy: input.by,
+  };
+}
+
+/** TAS-875: what delegateLoginV2 writes after a successful sign-in. */
+export function reLoginClearFields(s: ForceLogoutSentinels): Record<string, unknown> {
+  return {
+    requireReLogin: false,
+    reLoginCompletedAt: s.serverTimestamp(),
+    forceLogoutCode: s.deleteField(),
+  };
+}
+
 const MAX_REASON_LENGTH = 300;
 
 /** Letters only, lower case ("Super-Admin" -> "superadmin"). */
