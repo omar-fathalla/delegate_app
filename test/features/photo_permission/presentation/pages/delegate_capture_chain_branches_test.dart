@@ -168,6 +168,21 @@ void main() {
     expect(find.text('T3 Arrivals Hall'), findsNothing);
   });
 
+  testWidgets('only foreign branch ids: no branch, not the whole chain', (
+    t,
+  ) async {
+    await pump(
+      t,
+      _perm({'leak9': 'T3 Arrivals Hall'}),
+      chain: ChainBranches([
+        _b('z1', 'T3 Arrivals Hall'),
+        _b('z2', 'T3 Departures'),
+      ]),
+    );
+    expect(find.byKey(const Key('capture_no_branches')), findsOneWidget);
+    expect(find.byKey(const Key('capture_first_photo')), findsNothing);
+  });
+
   testWidgets('no branch ids: the chain\'s nested zones are offered', (
     t,
   ) async {
