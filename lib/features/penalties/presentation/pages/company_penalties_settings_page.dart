@@ -313,6 +313,9 @@ class _CompanyPenaltiesSettingsPageState
                               ),
                               suffixIcon: searchController.text.isNotEmpty
                                   ? IconButton(
+                                      tooltip: AppLocalizations.of(
+                                        context,
+                                      )!.clear,
                                       icon: const Icon(
                                         Icons.clear_rounded,
                                         size: 18,
@@ -1674,80 +1677,101 @@ class _PenaltyCardState extends State<_PenaltyCard> {
               // Header Row (Compact mode)
               Row(
                 children: [
-                  Container(
-                    // TAS-357: compact status label, no tint or border.
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: TashilSpacing.sm,
-                      vertical: TashilSpacing.xs / 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(TashilRadius.small),
-                    ),
-                    child: Text(
-                      widget.penalty.status.localizedName(AppLocalizations.of(context)!),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: statusColor,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  // TAS-874: status and badges wrap inside the free width, so a
+                  // long English status never pushes the amount out of the
+                  // card (same pattern as the super admin card,
+                  // admin_penalties_list_page.dart).
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          // TAS-357: compact status label, no tint or border.
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: TashilSpacing.sm,
+                            vertical: TashilSpacing.xs / 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surface,
+                            borderRadius:
+                                BorderRadius.circular(TashilRadius.small),
+                          ),
+                          child: Text(
+                            widget.penalty.status
+                                .localizedName(AppLocalizations.of(context)!),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                        ),
+                        if (widget.penalty.isRepeated)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.errorContainer,
+                              borderRadius: BorderRadius.circular(
+                                TashilRadius.medium,
+                              ),
+                              border: Border.all(color: colorScheme.error),
+                            ),
+                            child: Text(
+                              AppLocalizations.of(context)!.repeatedViolation,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: colorScheme.onErrorContainer,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                          ),
+                        if (widget.penalty.isConfidential)
+                          // TAS-357: compact label in the tertiary pair.
+                          Container(
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: TashilSpacing.sm,
+                              vertical: TashilSpacing.xs / 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.tertiaryContainer,
+                              borderRadius:
+                                  BorderRadius.circular(TashilRadius.small),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.lock_rounded,
+                                  size: 12,
+                                  color: colorScheme.onTertiaryContainer,
+                                ),
+                                const SizedBox(width: TashilSpacing.xs),
+                                // TAS-874: shrinks with the Wrap line on a
+                                // narrow card with large text.
+                                Flexible(
+                                  child: Text(
+                                    AppLocalizations.of(context)!.confidential,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colorScheme.onTertiaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (widget.penalty.isRepeated) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(
-                          TashilRadius.medium,
-                        ),
-                        border: Border.all(color: colorScheme.error),
-                      ),
-                      child: Text(
-                        AppLocalizations.of(context)!.repeatedViolation,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: colorScheme.onErrorContainer,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                    ),
-                  ],
-                  if (widget.penalty.isConfidential) ...[
-                    const SizedBox(width: 6),
-                    // TAS-357: compact label in the tertiary pair.
-                    Container(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                        horizontal: TashilSpacing.sm,
-                        vertical: TashilSpacing.xs / 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(TashilRadius.small),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.lock_rounded,
-                            size: 12,
-                            color: colorScheme.onTertiaryContainer,
-                          ),
-                          const SizedBox(width: TashilSpacing.xs),
-                          Text(
-                            AppLocalizations.of(context)!.confidential,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onTertiaryContainer,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
+                  const SizedBox(width: TashilSpacing.sm),
                   Text(
                     Money.formatEgp(
                       widget.penalty.fineAmount,
@@ -1845,13 +1869,19 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       color: colorScheme.primary,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      AppLocalizations.of(context)!.targetDelegate(
-                        widget.penalty.targetDelegateName ?? '',
-                      ),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.bold,
+                    // TAS-874: a long name wraps instead of overflowing at
+                    // 320dp with large text.
+                    Expanded(
+                      child: Text(
+                        AppLocalizations.of(context)!.targetDelegate(
+                          widget.penalty.targetDelegateName ?? '',
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
