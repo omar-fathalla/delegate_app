@@ -28,6 +28,12 @@ import 'package:delegate_app/injection_container.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
 
+/// TAS-683: told once per new offline-queue run that started with records
+/// waiting, with how it ended (set in `injection_container.dart` to the
+/// Analytics tracker; null = nothing). Must not throw or change the sync.
+void Function(Either<Failure, AttendanceSyncOutcome> result)?
+offlineSyncRunObserver;
+
 class AttendanceRepositoryImpl implements AttendanceRepository {
   final AttendanceRemoteDataSource remoteDataSource;
   final AttendanceLocalDataSource localDataSource;
@@ -747,11 +753,21 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       running.rerun = true;
       return running.done;
     }
+    // TAS-683: a new run (not a join) with records waiting is one offline
+    // sync for Analytics, whoever started it. Read-only.
+    final observer = offlineSyncRunObserver;
+    final hadPending = observer != null && offlineQueue.pendingCount(uid) > 0;
     final run = _SyncRun();
     _syncRuns[uid] = run;
     run.done = _runSync(uid, run);
     try {
-      return await run.done;
+      final result = await run.done;
+      if (hadPending) {
+        try {
+          observer(result);
+        } catch (_) {}
+      }
+      return result;
     } finally {
       if (identical(_syncRuns[uid], run)) _syncRuns.remove(uid);
     }

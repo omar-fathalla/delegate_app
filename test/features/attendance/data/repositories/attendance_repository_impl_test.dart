@@ -998,6 +998,62 @@ void main() {
       expect(mockQueue.pendingCount('u1'), 0);
     });
 
+    group('TAS-683: offlineSyncRunObserver (offline_sync_done)', () {
+      late List<Either<Failure, AttendanceSyncOutcome>> runs;
+      setUp(() {
+        runs = [];
+        offlineSyncRunObserver = runs.add;
+      });
+      tearDown(() => offlineSyncRunObserver = null);
+
+      test(
+        'one run with records waiting: told once, even with a join',
+        () async {
+          await checkIn();
+          online = true;
+          final gate = Completer<void>();
+          mockRemote.sendOfflineActionStub = (a) => gate.future;
+          final shell = offlineRepo.syncPendingAttendance(userId: 'u1');
+          final tab = offlineRepo.syncPendingAttendance(userId: 'u1');
+          gate.complete();
+          await shell;
+          await tab;
+          expect(runs, [const Right(AttendanceSyncOutcome(sent: 1))]);
+        },
+      );
+
+      test(
+        'empty queue (tab opened, refresh) and no user: not told',
+        () async {
+          online = true;
+          await offlineRepo.syncPendingAttendance(userId: 'u1');
+          await offlineRepo.syncPendingAttendance(userId: '');
+          expect(runs, isEmpty);
+        },
+      );
+
+      test(
+        'a failed run with records waiting is told with its failure',
+        () async {
+          await checkIn();
+          online = true;
+          mockRemote.sendOfflineActionStub = (a) async =>
+              throw const AttendanceServerUncertain();
+          final r = await offlineRepo.syncPendingAttendance(userId: 'u1');
+          expect(runs, [r]);
+          expect(r.isLeft(), isTrue);
+        },
+      );
+
+      test('an observer that throws does not change the sync', () async {
+        offlineSyncRunObserver = (_) => throw StateError('x');
+        await checkIn();
+        online = true;
+        final r = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(r, const Right(AttendanceSyncOutcome(sent: 1)));
+      });
+    });
+
     test(
       'TAS-787: a sync asked during a run sends what was queued meanwhile',
       () async {
