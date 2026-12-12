@@ -10,6 +10,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -474,65 +475,27 @@ class _DelegateSubscriptionRequestsPageState
       subtitle = 'لم يتم تقديم أي طلبات تسجيل حتى الآن';
     }
 
+    // TAS-640: the kit's EmptyState (P-06) instead of a hand-made circle
+    // with an alpha border; same texts and the same reset action.
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Icon(icon, size: 38, color: colorScheme.primary),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (_searchQuery.isNotEmpty || _statusFilter != null) ...[
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  side: BorderSide(color: colorScheme.outlineVariant),
-                ),
-                onPressed: () {
-                  setState(() {
-                    _searchController.clear();
-                    _searchQuery = '';
-                    _statusFilter = null;
-                  });
-                },
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(
-                  'عرض جميع الطلبات',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ],
-          ],
+      child: SingleChildScrollView(
+        child: EmptyState(
+          icon: icon,
+          title: title,
+          message: subtitle,
+          action: (_searchQuery.isNotEmpty || _statusFilter != null)
+              ? OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _searchController.clear();
+                      _searchQuery = '';
+                      _statusFilter = null;
+                    });
+                  },
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('عرض جميع الطلبات'),
+                )
+              : null,
         ),
       ),
     );

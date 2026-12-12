@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
@@ -54,6 +55,10 @@ class TashilTextField extends StatefulWidget {
     this.keyboardType,
     this.textDirection,
     this.onChanged,
+    this.inputFormatters,
+    this.focusNode,
+    this.textInputAction,
+    this.onSubmitted,
   });
 
   final String label;
@@ -87,6 +92,12 @@ class TashilTextField extends StatefulWidget {
   /// For values read left to right (phone numbers, barcodes).
   final TextDirection? textDirection;
   final ValueChanged<String>? onChanged;
+
+  /// Limits what can be typed (digits only, a maximum length).
+  final List<TextInputFormatter>? inputFormatters;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   State<TashilTextField> createState() => _TashilTextFieldState();
@@ -174,6 +185,10 @@ class _TashilTextFieldState extends State<TashilTextField> {
       maxLines: maxLines,
       maxLength: w.maxLength,
       onChanged: w.onChanged,
+      inputFormatters: w.inputFormatters,
+      focusNode: w.focusNode,
+      textInputAction: w.textInputAction,
+      onSubmitted: w.onSubmitted,
       decoration: InputDecoration(
         label: w.isRequired ? RequiredLabel(w.label) : Text(w.label),
         // Supporting and error text follow the page direction, also when
@@ -194,6 +209,124 @@ class _TashilTextFieldState extends State<TashilTextField> {
         prefixText: w.prefixText,
         suffixText: w.suffixText,
         alignLabelWithHint: w.lines == TextFieldLines.area,
+      ),
+    );
+  }
+}
+
+/// A [TashilTextField] that takes part in a [Form] (TAS-640): same look,
+/// plus a [validator] that runs on `FormState.validate()`. The validator's
+/// message is shown the same way as [TashilTextField.errorText] (it replaces
+/// the supporting text and brings the error icon).
+///
+/// The validator always reads the [controller]'s current text, so values
+/// set in code (a prefilled edit form) are checked too.
+class TashilTextFormField extends StatefulWidget {
+  const TashilTextFormField({
+    super.key,
+    required this.label,
+    this.controller,
+    this.validator,
+    this.autovalidateMode,
+    this.isRequired = false,
+    this.supportingText,
+    this.errorText,
+    this.leadingIcon,
+    this.trailing,
+    this.prefixText,
+    this.suffixText,
+    this.clearable = false,
+    this.maxLength,
+    this.lines = TextFieldLines.single,
+    this.maxLines = 4,
+    this.readOnly = false,
+    this.enabled = true,
+    this.keyboardType,
+    this.textDirection,
+    this.onChanged,
+    this.inputFormatters,
+    this.focusNode,
+    this.textInputAction,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController? controller;
+  final FormFieldValidator<String>? validator;
+  final AutovalidateMode? autovalidateMode;
+  final bool isRequired;
+  final String? supportingText;
+
+  /// An error from outside the form (a server answer). Wins over the
+  /// validator's message.
+  final String? errorText;
+  final IconData? leadingIcon;
+  final Widget? trailing;
+  final String? prefixText;
+  final String? suffixText;
+  final bool clearable;
+  final int? maxLength;
+  final TextFieldLines lines;
+  final int maxLines;
+  final bool readOnly;
+  final bool enabled;
+  final TextInputType? keyboardType;
+  final TextDirection? textDirection;
+  final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<TashilTextFormField> createState() => _TashilTextFormFieldState();
+}
+
+class _TashilTextFormFieldState extends State<TashilTextFormField> {
+  TextEditingController? _own;
+  TextEditingController get _c =>
+      widget.controller ?? (_own ??= TextEditingController());
+
+  @override
+  void dispose() {
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    return FormField<String>(
+      initialValue: _c.text,
+      enabled: w.enabled,
+      autovalidateMode: w.autovalidateMode ?? AutovalidateMode.disabled,
+      validator: w.validator == null ? null : (_) => w.validator!(_c.text),
+      builder: (field) => TashilTextField(
+        label: w.label,
+        controller: _c,
+        isRequired: w.isRequired,
+        supportingText: w.supportingText,
+        errorText: w.errorText ?? field.errorText,
+        leadingIcon: w.leadingIcon,
+        trailing: w.trailing,
+        prefixText: w.prefixText,
+        suffixText: w.suffixText,
+        clearable: w.clearable,
+        maxLength: w.maxLength,
+        lines: w.lines,
+        maxLines: w.maxLines,
+        readOnly: w.readOnly,
+        enabled: w.enabled,
+        keyboardType: w.keyboardType,
+        textDirection: w.textDirection,
+        inputFormatters: w.inputFormatters,
+        focusNode: w.focusNode,
+        textInputAction: w.textInputAction,
+        onSubmitted: w.onSubmitted,
+        onChanged: (v) {
+          field.didChange(v);
+          w.onChanged?.call(v);
+        },
       ),
     );
   }
@@ -223,8 +356,9 @@ class RequiredFieldsNote extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: TashilSpacing.md),
     child: Text(
       'العلامة * معناها إن الحقل مطلوب',
-      style: Theme.of(context).textTheme.bodySmall
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     ),
   );
 }

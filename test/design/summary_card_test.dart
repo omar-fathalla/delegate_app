@@ -25,11 +25,23 @@ void main() {
               trailingCaption: 'المدة',
               trailingMuted: muted,
               labels: const [
-                SummaryLabel('نشط', container: Colors.transparent, onContainer: Colors.black),
+                SummaryLabel(
+                  'نشط',
+                  container: Colors.transparent,
+                  onContainer: Colors.black,
+                ),
               ],
               facts: const [
-                SummaryFact(icon: Icons.login_rounded, label: 'الدخول', value: '09:02'),
-                SummaryFact(icon: Icons.logout_rounded, label: 'الخروج', value: '16:47'),
+                SummaryFact(
+                  icon: Icons.login_rounded,
+                  label: 'الدخول',
+                  value: '09:02',
+                ),
+                SummaryFact(
+                  icon: Icons.logout_rounded,
+                  label: 'الخروج',
+                  value: '16:47',
+                ),
               ],
             ),
           ),
@@ -38,33 +50,44 @@ void main() {
     );
   }
 
-  testWidgets('trailing value on the end side (left in RTL), facts share the width', (t) async {
-    await pump(t);
-    final card = t.getRect(find.byType(Card));
-    final value = t.getRect(find.byKey(const Key('summary_card_trailing_value')));
-    final title = t.getRect(find.text('فرع المعادي'));
-    expect(value.center.dx, lessThan(title.center.dx));
-    final inFact = t.getRect(find.text('الدخول'));
-    final outFact = t.getRect(find.text('الخروج'));
-    // First fact on the start (right) half, second on the end (left) half.
-    expect(inFact.center.dx, greaterThan(card.center.dx));
-    expect(outFact.center.dx, lessThan(card.center.dx));
-    expect(find.byType(Divider), findsOneWidget);
-    expect(find.text('نشط'), findsOneWidget);
-  });
+  testWidgets(
+    'trailing value on the end side (left in RTL), facts share the width',
+    (t) async {
+      await pump(t);
+      final card = t.getRect(find.byType(Card));
+      final value = t.getRect(
+        find.byKey(const Key('summary_card_trailing_value')),
+      );
+      final title = t.getRect(find.text('فرع المعادي'));
+      expect(value.center.dx, lessThan(title.center.dx));
+      final inFact = t.getRect(find.text('الدخول'));
+      final outFact = t.getRect(find.text('الخروج'));
+      // First fact on the start (right) half, second on the end (left) half.
+      expect(inFact.center.dx, greaterThan(card.center.dx));
+      expect(outFact.center.dx, lessThan(card.center.dx));
+      expect(find.byType(Divider), findsOneWidget);
+      expect(find.text('نشط'), findsOneWidget);
+    },
+  );
 
-  testWidgets('icon on primary / onPrimary; muted value is onSurfaceVariant', (t) async {
+  testWidgets('icon on primary / onPrimary; muted value is onSurfaceVariant', (
+    t,
+  ) async {
     await pump(t, muted: true);
     final cs = AppTheme.lightTheme().colorScheme;
     final icon = t.widget<Icon>(find.byIcon(Icons.storefront_rounded));
     expect(icon.color, cs.onPrimary);
-    final value = t.widget<Text>(find.byKey(const Key('summary_card_trailing_value')));
+    final value = t.widget<Text>(
+      find.byKey(const Key('summary_card_trailing_value')),
+    );
     expect(value.style?.color, cs.onSurfaceVariant);
   });
 
   // TAS-575: a 360dp phone with a long value and a long label: no overflow,
   // and the label stays on one line (it used to wrap one letter per line).
-  testWidgets('narrow card: long value and label do not squeeze the title', (t) async {
+  testWidgets('narrow card: long value and label do not squeeze the title', (
+    t,
+  ) async {
     t.view.physicalSize = const Size(360, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -81,7 +104,11 @@ void main() {
               trailingValue: 'انصراف مش متسجل وقت طويل جدًا',
               trailingCaption: 'المدة',
               labels: [
-                SummaryLabel('أُغلق تلقائيًا (11.5 س)', container: Colors.transparent, onContainer: Colors.black),
+                SummaryLabel(
+                  'أُغلق تلقائيًا (11.5 س)',
+                  container: Colors.transparent,
+                  onContainer: Colors.black,
+                ),
               ],
             ),
           ),
@@ -93,5 +120,35 @@ void main() {
     expect(label.height, lessThan(30)); // one line, not a column of letters
     final title = t.getSize(find.text('Fake Branch Alpha'));
     expect(title.width, greaterThan(100));
+  });
+
+  // TAS-640: the selected card of a list-detail layout.
+  testWidgets('selected fills the card with secondaryContainer', (t) async {
+    Future<Color?> cardColor({required bool selected}) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          home: Scaffold(
+            body: SummaryCard(
+              icon: Icons.person_rounded,
+              title: 'مندوب تجريبي',
+              selected: selected,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      return t.widget<Card>(find.byType(Card)).color;
+    }
+
+    final scheme = AppTheme.lightTheme().colorScheme;
+    expect(await cardColor(selected: false), isNull);
+    expect(await cardColor(selected: true), scheme.secondaryContainer);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.selected == true,
+      ),
+      findsOneWidget,
+    );
   });
 }
