@@ -5039,5 +5039,14 @@
   "adminAttSheetCheckIn": "الحضور: {time}",
   "adminAttSheetCheckOut": "الانصراف: {time}",
   "adminAttSheetNoCheckOut": "لم يسجل انصراف بعد",
-  "adminAttSheetBranchPrefix": "الفرع: "
+  "adminAttSheetBranchPrefix": "الفرع: ",
+  "penaltyStatusLabelPendingBranchesMarketing": "بانتظار موافقة مدير تسويق الفروع",
+  "penaltyStatusLabelRejectedByBranchesMarketing": "مرفوضة من مدير تسويق الفروع",
+  "penaltyStatusLabelPendingGeneralManager": "بانتظار موافقة المدير العام",
+  "penaltyStatusLabelRejectedByGeneralManager": "مرفوضة من المدير العام",
+  "penaltyStatusLabelIssued": "محررة وموافق عليها",
+  "penaltyStatusLabelAcknowledged": "تم الإشعار",
+  "penaltyStatusLabelDeducted": "تم الخصم",
+  "penaltyStatusLabelDisputed": "قيد الاعتراض",
+  "penaltyStatusLabelCancelled": "ملغاة"
 }

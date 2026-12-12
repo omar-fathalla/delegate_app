@@ -9441,4 +9441,35 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminAttSheetBranchPrefix => 'الفرع: ';
+
+  @override
+  String get penaltyStatusLabelPendingBranchesMarketing =>
+      'بانتظار موافقة مدير تسويق الفروع';
+
+  @override
+  String get penaltyStatusLabelRejectedByBranchesMarketing =>
+      'مرفوضة من مدير تسويق الفروع';
+
+  @override
+  String get penaltyStatusLabelPendingGeneralManager =>
+      'بانتظار موافقة المدير العام';
+
+  @override
+  String get penaltyStatusLabelRejectedByGeneralManager =>
+      'مرفوضة من المدير العام';
+
+  @override
+  String get penaltyStatusLabelIssued => 'محررة وموافق عليها';
+
+  @override
+  String get penaltyStatusLabelAcknowledged => 'تم الإشعار';
+
+  @override
+  String get penaltyStatusLabelDeducted => 'تم الخصم';
+
+  @override
+  String get penaltyStatusLabelDisputed => 'قيد الاعتراض';
+
+  @override
+  String get penaltyStatusLabelCancelled => 'ملغاة';
 }
