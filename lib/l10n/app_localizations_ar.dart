@@ -3220,6 +3220,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get catOther => 'أخرى';
 
   @override
+  String get catLateArrival => 'تأخير عن الحضور';
+
+  @override
   String get themeModeTitle => 'المظهر';
 
   @override

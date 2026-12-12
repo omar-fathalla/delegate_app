@@ -5664,6 +5664,12 @@ abstract class AppLocalizations {
   /// **'Other'**
   String get catOther;
 
+  /// No description provided for @catLateArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Late arrival'**
+  String get catLateArrival;
+
   /// No description provided for @themeModeTitle.
   ///
   /// In en, this message translates to:

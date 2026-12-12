@@ -3211,6 +3211,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catOther => 'Other';
 
   @override
+  String get catLateArrival => 'Late arrival';
+
+  @override
   String get themeModeTitle => 'Appearance';
 
   @override
