@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'package:delegate_app/core/config/app_env.dart';
+import 'package:delegate_app/core/config/maps_keys.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Representation of a Google Places suggestion / prediction.
@@ -28,13 +30,70 @@ class PlaceSuggestion {
 
 /// Service providing live Google Places Autocomplete, Geocoding, and Nearby Place details
 /// using the project's authorized Google Maps API key and Android package headers.
-class GooglePlacesService {
-  static String get _apiKey => AppEnv.placesApiKey;
-  static const String _androidPackage = 'com.tashil.delegate';
-  static const String _androidCert = '425213bfb15948a1cbfba42989605ebfb558a47e';
+/// Reports a Places reply that is not a result (TAS-705). Gets only the
+/// endpoint name and the Google status: never the query, key or location.
+typedef PlacesFailureReporter = void Function(String endpoint, String status);
 
-  final HttpClient _client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 6);
+void _reportToCrashlytics(String endpoint, String status) {
+  unawaited(
+    CrashlyticsService.recordError(
+      PlacesApiStatusError(endpoint, status),
+      StackTrace.current,
+      reason: 'places_${endpoint}_$status',
+    ),
+  );
+}
+
+/// Non-fatal error for a Places reply such as `REQUEST_DENIED` (HTTP 200).
+class PlacesApiStatusError implements Exception {
+  const PlacesApiStatusError(this.endpoint, this.status);
+
+  final String endpoint;
+  final String status;
+
+  @override
+  String toString() => 'PlacesApiStatusError($endpoint, $status)';
+}
+
+class GooglePlacesService {
+  /// [client], [reporter], [host] and [secure] are test seams; production
+  /// calls `https://maps.googleapis.com` and reports to Crashlytics (prod
+  /// only, see [CrashlyticsService.enabledForEnv]).
+  GooglePlacesService({
+    HttpClient? client,
+    PlacesFailureReporter? reporter,
+    this.host = 'maps.googleapis.com',
+    this.secure = true,
+  }) : _client =
+           client ??
+           (HttpClient()..connectionTimeout = const Duration(seconds: 6)),
+       _reporter = reporter ?? _reportToCrashlytics;
+
+  static String get _apiKey => AppEnv.placesApiKey;
+  static const String androidPackage = 'com.tashil.delegate';
+
+  /// Play App signing certificate (TAS-705), never the old upload key.
+  static const String androidCert = MapsKeys.prodAppSigningCertSha1;
+
+  final HttpClient _client;
+  final PlacesFailureReporter _reporter;
+  final String host;
+  final bool secure;
+
+  Uri _uri(String path, Map<String, String> query) =>
+      secure ? Uri.https(host, path, query) : Uri.http(host, path, query);
+
+  /// `OK` and `ZERO_RESULTS` are normal replies. Anything else (above all
+  /// `REQUEST_DENIED`, which Google sends with HTTP 200) means the key or
+  /// its app restriction is wrong, and the search silently falls back.
+  void _checkStatus(String endpoint, int httpStatus, String? status) {
+    if (httpStatus != 200) {
+      _reporter(endpoint, 'HTTP_$httpStatus');
+      return;
+    }
+    if (status == 'OK' || status == 'ZERO_RESULTS') return;
+    _reporter(endpoint, status ?? 'NO_STATUS');
+  }
 
   /// Default predefined hubs and major Egyptian cities for instant 0ms offline navigation
   static final List<PlaceSuggestion> egyptianCities = [
@@ -119,32 +178,35 @@ class GooglePlacesService {
     }
 
     try {
-      final uri = Uri.https(
-        'maps.googleapis.com',
-        '/maps/api/place/autocomplete/json',
-        {
-          'input': cleanQuery,
-          'language': 'ar',
-          'components': 'country:eg',
-          'key': _apiKey,
-        },
-      );
+      final uri = _uri('/maps/api/place/autocomplete/json', {
+        'input': cleanQuery,
+        'language': 'ar',
+        'components': 'country:eg',
+        'key': _apiKey,
+      });
 
       final request = await _client.getUrl(uri);
-      request.headers.set('X-Android-Package', _androidPackage);
-      request.headers.set('X-Android-Cert', _androidCert);
+      request.headers.set('X-Android-Package', androidPackage);
+      request.headers.set('X-Android-Cert', androidCert);
 
-      final response = await request.close().timeout(const Duration(seconds: 4));
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
+      if (response.statusCode != 200) {
+        _checkStatus('autocomplete', response.statusCode, null);
+      }
       if (response.statusCode == 200) {
         final responseBody = await response.transform(utf8.decoder).join();
         final data = json.decode(responseBody) as Map<String, dynamic>;
         final status = data['status'] as String?;
+        _checkStatus('autocomplete', response.statusCode, status);
 
         if (status == 'OK' && data['predictions'] is List) {
           final list = (data['predictions'] as List).map((p) {
             final placeId = p['place_id'] as String? ?? '';
             final description = p['description'] as String? ?? '';
-            final structured = p['structured_formatting'] as Map<String, dynamic>? ?? {};
+            final structured =
+                p['structured_formatting'] as Map<String, dynamic>? ?? {};
             final mainText = structured['main_text'] as String? ?? description;
             final secondaryText = structured['secondary_text'] as String? ?? '';
 
@@ -184,26 +246,28 @@ class GooglePlacesService {
     }
 
     try {
-      final uri = Uri.https(
-        'maps.googleapis.com',
-        '/maps/api/place/details/json',
-        {
-          'place_id': placeId,
-          'fields': 'geometry,name,formatted_address',
-          'language': 'ar',
-          'key': _apiKey,
-        },
-      );
+      final uri = _uri('/maps/api/place/details/json', {
+        'place_id': placeId,
+        'fields': 'geometry,name,formatted_address',
+        'language': 'ar',
+        'key': _apiKey,
+      });
 
       final request = await _client.getUrl(uri);
-      request.headers.set('X-Android-Package', _androidPackage);
-      request.headers.set('X-Android-Cert', _androidCert);
+      request.headers.set('X-Android-Package', androidPackage);
+      request.headers.set('X-Android-Cert', androidCert);
 
-      final response = await request.close().timeout(const Duration(seconds: 4));
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
+      if (response.statusCode != 200) {
+        _checkStatus('details', response.statusCode, null);
+      }
       if (response.statusCode == 200) {
         final responseBody = await response.transform(utf8.decoder).join();
         final data = json.decode(responseBody) as Map<String, dynamic>;
         final status = data['status'] as String?;
+        _checkStatus('details', response.statusCode, status);
 
         if (status == 'OK' && data['result'] != null) {
           final result = data['result'] as Map<String, dynamic>;
@@ -229,28 +293,32 @@ class GooglePlacesService {
   /// Performs reverse lookup to find nearby landmark or address name for given coordinates
   Future<String?> reverseLookup(LatLng latLng) async {
     try {
-      final uri = Uri.https(
-        'maps.googleapis.com',
-        '/maps/api/place/nearbysearch/json',
-        {
-          'location': '${latLng.latitude},${latLng.longitude}',
-          'radius': '150',
-          'language': 'ar',
-          'key': _apiKey,
-        },
-      );
+      final uri = _uri('/maps/api/place/nearbysearch/json', {
+        'location': '${latLng.latitude},${latLng.longitude}',
+        'radius': '150',
+        'language': 'ar',
+        'key': _apiKey,
+      });
 
       final request = await _client.getUrl(uri);
-      request.headers.set('X-Android-Package', _androidPackage);
-      request.headers.set('X-Android-Cert', _androidCert);
+      request.headers.set('X-Android-Package', androidPackage);
+      request.headers.set('X-Android-Cert', androidCert);
 
-      final response = await request.close().timeout(const Duration(seconds: 4));
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
+      if (response.statusCode != 200) {
+        _checkStatus('nearbysearch', response.statusCode, null);
+      }
       if (response.statusCode == 200) {
         final responseBody = await response.transform(utf8.decoder).join();
         final data = json.decode(responseBody) as Map<String, dynamic>;
         final status = data['status'] as String?;
+        _checkStatus('nearbysearch', response.statusCode, status);
 
-        if (status == 'OK' && data['results'] is List && (data['results'] as List).isNotEmpty) {
+        if (status == 'OK' &&
+            data['results'] is List &&
+            (data['results'] as List).isNotEmpty) {
           final first = (data['results'] as List).first as Map<String, dynamic>;
           final name = first['name'] as String?;
           final vicinity = first['vicinity'] as String?;
