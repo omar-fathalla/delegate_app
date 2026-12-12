@@ -58,7 +58,7 @@ Dart بيفتح الجمع (`setAnalyticsCollectionEnabled(true)`) بس لما �
 | `check_in_failure` | `AttendanceError` بعد حضور | `flow`، و`reason`: `outside_geofence` أو اسم `DelegateMessage` (snake_case) أو `other` |
 | `check_out_success` | `AttendanceCheckedOut` | — |
 | `check_out_failure` | `AttendanceError` بعد انصراف | `reason` |
-| `offline_sync_done` | مزامنة الحضور خلصت (`lastSync` جديد، TAS-628) | `result`: `success` / `failure` / `rejected` |
+| `offline_sync_done` | مزامنة حضور خلصت (`lastSync` جديد، TAS-628) **وكان فيه سجلات offline مستنية** لما المزامنة اتطلبت (`AttendanceOfflineQueue.pendingCount` > 0 وقت `SyncRequested`). فتح تاب الحضور أو الـ refresh أو رجوع النت والـ queue فاضي، وشاشة المشرف (`viewOnly`، `userId` فاضي) مابيتحسبوش | `result`: `success` / `failure` / `rejected` |
 | `notification_open` | كل دوسة على إشعار (قبل ما التطبيق يقرر يفتح صفحة ولا لأ؛ الإشعارات اللي مالهاش صفحة بتتحسب برضه) | `type`: نوع الإشعار من القايمة الثابتة أو `other` |
 | `salary_viewed` | فتح «مرتبي» (`DelegateMySalaryScreen`) | — |
 | `penalty_viewed` | فتح «المخالفات والغرامات» من قايمة المندوب | — |

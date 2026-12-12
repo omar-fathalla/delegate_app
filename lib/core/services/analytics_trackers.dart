@@ -41,16 +41,22 @@ class AnalyticsCall {
 /// [lastReportedSyncId]: the `lastSync.id` already reported for this bloc.
 /// The attendance bloc puts its last sync back on every history state
 /// (`_withSync`), so a sync counts only when its id is newer.
+///
+/// [syncHadPending]: offline records were waiting when a sync was asked for
+/// (see [trackBlocEvent]). A sync with nothing to send (opening the tab,
+/// pull to refresh, network back with an empty queue, a supervisor's
+/// view-only screen) is not an offline sync and is not counted.
 List<AnalyticsCall> analyticsCallsForTransition(
   Transition transition, {
   int? lastReportedSyncId,
+  bool syncHadPending = false,
 }) {
   final event = transition.event;
   final current = transition.currentState;
   final next = transition.nextState;
   return [
     ..._auth(event, current, next),
-    ..._attendance(event, next, lastReportedSyncId),
+    ..._attendance(event, next, lastReportedSyncId, syncHadPending),
     ..._photo(next),
   ];
 }
@@ -110,6 +116,7 @@ List<AnalyticsCall> _attendance(
   Object? event,
   Object? next,
   int? lastReportedSyncId,
+  bool syncHadPending,
 ) {
   final calls = <AnalyticsCall>[];
   final flow = switch (event) {
@@ -145,7 +152,7 @@ List<AnalyticsCall> _attendance(
     }
   }
   // TAS-628: each sync that ends carries a new, growing lastSync id.
-  if (next is AttendanceHistoryLoaded) {
+  if (syncHadPending && next is AttendanceHistoryLoaded) {
     final sync = next.lastSync;
     if (sync != null &&
         (lastReportedSyncId == null || sync.id > lastReportedSyncId)) {
@@ -192,6 +199,31 @@ List<AnalyticsCall> _photo(Object? next) {
 /// Last reported `lastSync.id` per attendance bloc.
 final Expando<int> _reportedSyncIds = Expando<int>('analyticsSyncId');
 
+/// Per attendance bloc: a sync was asked for while offline records were
+/// waiting, and its `offline_sync_done` is not sent yet.
+final Expando<bool> _syncHadPending = Expando<bool>('analyticsSyncPending');
+
+/// How many attendance actions [userId] has waiting offline. Wired in
+/// `injection_container.dart` to `AttendanceOfflineQueue.pendingCount`
+/// (read-only). Not wired: nothing is counted.
+int Function(String userId)? analyticsPendingOfflineCount;
+
+/// Called from [AppBlocObserver.onEvent], before the bloc handles the
+/// event: on a `SyncRequested` for a delegate (not the empty user id of a
+/// view-only screen), notes whether that delegate has records waiting.
+void trackBlocEvent(Object bloc, Object? event) {
+  if (!AnalyticsService.isActiveForTracking) return;
+  if (event is! SyncRequested) return;
+  final userId = event.userId.trim();
+  if (userId.isEmpty) return;
+  try {
+    final count = analyticsPendingOfflineCount?.call(userId) ?? 0;
+    if (count > 0) _syncHadPending[bloc] = true;
+  } catch (e) {
+    debugPrint('Analytics sync check skipped: $e');
+  }
+}
+
 /// Called from [AppBlocObserver.onTransition]: events, plus the user
 /// properties on sign-in and their reset on sign-out.
 void trackBlocTransition(Object bloc, Transition transition) {
@@ -200,9 +232,13 @@ void trackBlocTransition(Object bloc, Transition transition) {
     final calls = analyticsCallsForTransition(
       transition,
       lastReportedSyncId: _reportedSyncIds[bloc],
+      syncHadPending: _syncHadPending[bloc] ?? false,
     );
     for (final call in calls) {
       AnalyticsService.logEvent(call.name, call.params);
+      if (call.name == AnalyticsEvents.offlineSyncDone) {
+        _syncHadPending[bloc] = null;
+      }
     }
     final current = transition.currentState;
     final next = transition.nextState;

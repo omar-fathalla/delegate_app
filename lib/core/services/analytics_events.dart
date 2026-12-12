@@ -93,7 +93,7 @@ abstract final class AnalyticsValues {
   static const String android = 'android';
   static const String ios = 'ios';
 
-  // true / false (user property private_label, task_opened.from_push)
+  // true / false (user property private_label)
   static const String yes = 'true';
   static const String no = 'false';
 }
@@ -107,7 +107,6 @@ abstract final class AnalyticsParams {
   static const String type = 'type';
   static const String mode = 'mode';
   static const String platform = 'platform';
-  static const String fromPush = 'from_push';
 
   /// Login error codes the app knows (`AuthFailure.code`).
   static const Set<String> _authCodes = {
@@ -175,7 +174,6 @@ abstract final class AnalyticsParams {
     type: _pushTypes,
     mode: const {AnalyticsValues.online, AnalyticsValues.offline},
     platform: const {AnalyticsValues.android, AnalyticsValues.ios},
-    fromPush: const {AnalyticsValues.yes, AnalyticsValues.no},
   };
 
   /// `tooManyAttempts` → `too_many_attempts`.

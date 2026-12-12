@@ -10,8 +10,8 @@ import 'package:delegate_app/features/attendance/domain/entities/attendance.dart
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 import 'package:delegate_app/features/auth/domain/mfa_required_failure.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -298,6 +298,7 @@ void main() {
         analyticsCallsForTransition(
           _t(const SyncRequested(), before, after),
           lastReportedSyncId: 1,
+          syncHadPending: true,
         ),
         [
           const AnalyticsCall(AnalyticsEvents.offlineSyncDone, {
@@ -310,6 +311,7 @@ void main() {
         analyticsCallsForTransition(
           _t(const SyncRequested(), after, after),
           lastReportedSyncId: 2,
+          syncHadPending: true,
         ),
         isEmpty,
       );
@@ -322,9 +324,39 @@ void main() {
             before.copyWith(syncStatus: SyncStatus.inProgress),
           ),
           lastReportedSyncId: 1,
+          syncHadPending: true,
         ),
         isEmpty,
       );
+    });
+  });
+
+  group('offline sync with nothing to send (Grok review 1)', () {
+    test('a new sync result is not counted when no record was waiting', () {
+      for (final status in [
+        SyncStatus.success,
+        SyncStatus.failure,
+        SyncStatus.rejected,
+      ]) {
+        expect(
+          analyticsCallsForTransition(
+            _t(
+              const SyncRequested(userId: 'u1'),
+              const AttendanceHistoryLoaded(history: []),
+              AttendanceHistoryLoaded(
+                history: const [],
+                lastSync: AttendanceSyncResult(
+                  id: 1,
+                  status: status,
+                  announce: false,
+                ),
+              ),
+            ),
+          ),
+          isEmpty,
+          reason: '$status',
+        );
+      }
     });
   });
 
@@ -344,6 +376,7 @@ void main() {
         analyticsCallsForTransition(
           _t(_checkIn, const AttendanceError(message: 'x'), sync7),
           lastReportedSyncId: 7,
+          syncHadPending: true,
         ),
         isEmpty,
       );
@@ -351,6 +384,7 @@ void main() {
         analyticsCallsForTransition(
           _t(_checkIn, const AttendanceError(message: 'x'), sync7),
           lastReportedSyncId: 6,
+          syncHadPending: true,
         ).single.name,
         AnalyticsEvents.offlineSyncDone,
       );
@@ -434,6 +468,29 @@ void main() {
         isNull,
       );
     });
+
+    test('HR inner pages (title may be a delegate name) are never sent', () {
+      expect(
+        AnalyticsNavigatorObserver.screenNameFor(
+          MaterialPageRoute<void>(
+            builder: (_) => const SizedBox(),
+            settings: const RouteSettings(name: '${kHrInnerRoutePrefix}A B C'),
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        AnalyticsNavigatorObserver.screenNameFor(
+          MaterialPageRoute<void>(
+            builder: (_) => const SizedBox(),
+            settings: const RouteSettings(
+              name: '$kHrInnerRoutePrefix/hr/delegates',
+            ),
+          ),
+        ),
+        isNull,
+      );
+    });
   });
 
   group('wiring (store build)', () {
@@ -500,6 +557,8 @@ void main() {
         ),
       );
       final bloc = Object();
+      analyticsPendingOfflineCount = (_) => 1;
+      trackBlocEvent(bloc, const SyncRequested(userId: 'u1'));
       trackBlocTransition(
         bloc,
         _t(const SyncRequested(), AttendanceLoading(), loaded),
@@ -517,6 +576,88 @@ void main() {
         backend.calls.where((c) => c.contains('offline_sync_done')),
         hasLength(1),
       );
+    });
+
+    group('offline_sync_done only when records were waiting', () {
+      AttendanceHistoryLoaded loaded(int id, SyncStatus status) =>
+          AttendanceHistoryLoaded(
+            history: const [],
+            lastSync: AttendanceSyncResult(
+              id: id,
+              status: status,
+              announce: false,
+            ),
+          );
+      final pending = <String, int>{};
+
+      setUp(() {
+        pending.clear();
+        analyticsPendingOfflineCount = (uid) => pending[uid] ?? 0;
+      });
+      tearDown(() => analyticsPendingOfflineCount = null);
+
+      Future<List<String>> run(Object bloc, Object? event, int id) async {
+        trackBlocEvent(bloc, event);
+        trackBlocTransition(
+          bloc,
+          _t(
+            event,
+            const AttendanceHistoryLoaded(history: []),
+            loaded(id, SyncStatus.success),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        return backend.calls
+            .where((c) => c.contains('offline_sync_done'))
+            .toList();
+      }
+
+      test('empty queue (opening the tab, refresh): no event', () async {
+        expect(
+          await run(Object(), const SyncRequested(userId: 'u1'), 1),
+          isEmpty,
+        );
+      });
+
+      test('view-only screen (empty user id): no event', () async {
+        pending['u1'] = 3;
+        expect(await run(Object(), const SyncRequested(), 1), isEmpty);
+      });
+
+      test('records waiting: one event per sync, then none', () async {
+        final bloc = Object();
+        pending['u1'] = 2;
+        expect(
+          await run(bloc, const SyncRequested(userId: 'u1'), 1),
+          hasLength(1),
+        );
+        // Queue sent: the next sync (tab opened again) is not counted.
+        pending['u1'] = 0;
+        expect(
+          await run(bloc, const SyncRequested(userId: 'u1'), 2),
+          hasLength(1),
+        );
+      });
+
+      for (final status in [SyncStatus.failure, SyncStatus.rejected]) {
+        test('records waiting and the sync ends $status: sent', () async {
+          final bloc = Object();
+          pending['u1'] = 1;
+          trackBlocEvent(bloc, const SyncRequested(userId: 'u1'));
+          trackBlocTransition(
+            bloc,
+            _t(
+              const SyncRequested(userId: 'u1'),
+              const AttendanceHistoryLoaded(history: []),
+              loaded(5, status),
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+          expect(backend.calls.where((c) => c.contains('offline_sync_done')), [
+            'event:offline_sync_done:{result: ${status.name}}',
+          ]);
+        });
+      }
     });
 
     test('a later sign-in keeps the private_label the screen sent', () async {

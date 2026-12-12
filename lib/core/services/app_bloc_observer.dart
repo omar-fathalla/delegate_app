@@ -24,6 +24,13 @@ class AppBlocObserver extends BlocObserver {
   }
 
   @override
+  void onEvent(Bloc bloc, Object? event) {
+    super.onEvent(bloc, event);
+    // TAS-683: read-only; no-op outside store builds.
+    trackBlocEvent(bloc, event);
+  }
+
+  @override
   void onTransition(Bloc bloc, Transition transition) {
     super.onTransition(bloc, transition);
     // TAS-683: read-only; no-op outside store builds.
