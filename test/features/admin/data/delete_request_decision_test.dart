@@ -345,7 +345,7 @@ void main() {
     // base chain when it does not hold the delegate) gets no buttons; the
     // server would refuse it with org_not_approver.
     for (final org in ['base', '']) {
-      testWidgets('chain admin of "$org" (not a reviewing chain) only waits', (
+      testWidgets('chain admin of "$org" not in deleteApproverOrgUids only waits', (
         t,
       ) async {
         await pump(t, UserRole.organizationAdmin, viewerOrg: org);

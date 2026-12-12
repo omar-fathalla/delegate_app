@@ -7,8 +7,9 @@
  * - Approver chains and delete targets come from the delegate's copies in the
  *   request's company only (organizations/{org}/companies/{co}/delegates/{uid}),
  *   never from client-written fields (organizationUIDs, other companies).
- * - The base (free) chain's admin is left out: every delegate is linked to it
- *   (TAS-254), so its admin would review every chain's deletes.
+ * - TAS-858 (user decision 2026-12-12, 1-b): the base (free) chain counts
+ *   like any chain. Every delegate is linked to it (TAS-254), so its admin
+ *   reviews almost every company's delete requests; TAS-666 had left it out.
  * - The caller's role and chain come from the ID-token claims (TAS-23).
  */
 
