@@ -104,6 +104,34 @@ test("TAS-39: every script or doc at the top of functions/ is ignored by the dep
   assert.deepEqual(shipped, [], "add these to the codebase ignore in firebase.json, or delete them");
 });
 
+test("TAS-870: backfill report / rollback / review files are ignored, runtime files are not", () => {
+  const ignore = mobileCodebase().ignore || [];
+  // Default names the backfill scripts write to process.cwd() (functions/
+  // when run from there): backfill-delegate-uid.js, backfill-delegate-holds.js,
+  // backfill-delegate-source.js, backfill-checkin-denorm.js.
+  for (const name of [
+    "delegate-uid-report-uid-x.json",
+    "delegate-uid-rollback-uid-x.json",
+    "delegate-holds-rollback-x.json",
+    "delegate-holds-report-x.json",
+    "delegate-source-rollback-x.json",
+    "delegate-source-report-x.json",
+    "delegate-source-rule5-review-x.txt",
+    "backfill-report.json",
+  ]) {
+    assert.equal(ignored(name, ignore), true, `${name} must not ship with the deploy`);
+  }
+  // These must keep shipping: the deploy needs them. Note the report patterns
+  // have no slash, so they match a file name in any folder: never give a
+  // runtime file a name like x-report-y.json.
+  for (const name of [
+    "package.json", "package-lock.json", "tsconfig.json", "lib/index.js",
+    ".env", ".env.tashil-dev", ".env.practice-firebase-72df1",
+  ]) {
+    assert.equal(ignored(name, ignore), false, `${name} must ship with the deploy`);
+  }
+});
+
 test("TAS-39: the one-off find_*.js debug scripts are gone", () => {
   const left = fs.readdirSync(FUNCTIONS_DIR).filter((n) => /^find_.*\.js$/.test(n));
   assert.deepEqual(left, []);
