@@ -462,7 +462,8 @@ export function selectPrimaryDelegate(candidates: DelegateCandidate[]): Delegate
  * 6. national ID only on deleted profiles: deleted.
  * 6b. TAS-772: any live profile pending with supervisor_id_reupload:
  *    inactive, idReview only when that profile is on the login phone
- *    (another active profile does not let the delegate in).
+ *    (another active profile does not let the delegate in). Applies only
+ *    when some live profile is on the login phone; otherwise rows 7-8.
  * 7. national ID on a live, active profile on another phone, and no profile
  *    on the login phone may sign in: wrong_phone.
  * 8. national ID only on pending / rejected profiles on another phone:
@@ -500,14 +501,23 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   // the card is one per person, so every profile waits for the admin review,
   // even an active autoLink copy in another chain. Checked before `allowed`
   // (like globalBlocks), or an active copy would let the delegate in.
+  // When no live profile is on the login phone, nothing could sign in
+  // anyway: the TAS-682 rows below answer (wrong_phone, counted against the
+  // national ID rate limit) without revealing the review.
   const idReviews = live.filter((candidate) => isIdUnderReviewProfile(candidate));
-  if (idReviews.length > 0) {
-    // Only a profile on the login phone explains why; one found by national
-    // ID on another phone refuses without a reason (like globalBlocks).
+  if (idReviews.length > 0 && live.some(onLoginPhone)) {
     const samePhone = idReviews.filter(onLoginPhone);
-    return samePhone.length > 0 ?
-      { outcome: "inactive", idReview: true, inactiveReason: pickInactiveReason(samePhone) } :
-      { outcome: "inactive", inactiveReason: pickInactiveReason([]) };
+    if (samePhone.length > 0) {
+      return { outcome: "inactive", idReview: true, inactiveReason: pickInactiveReason(samePhone) };
+    }
+    // Found by national ID on another phone: no review notice (like
+    // globalBlocks); only a denied profile on the login phone gives a reason.
+    return {
+      outcome: "inactive",
+      inactiveReason: pickInactiveReason(
+        live.filter((candidate) => onLoginPhone(candidate) && isLoginDenied(candidate.status)),
+      ),
+    };
   }
   const allowed = live.filter(
     (candidate) => candidate.phoneMatchesLogin !== false && !isLoginDenied(candidate.status),

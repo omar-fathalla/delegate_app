@@ -48,7 +48,32 @@ test("after the admin approves the card: ok with both profiles", () => {
     cand({id: "d1", orgId: "o-hr", createdAtMillis: 2}),
   ]);
   assert.equal(decision.outcome, "ok");
-  assert.deepEqual(decision.ids, ["d1", "d1"]);
+  assert.equal(decision.primary.orgId, "o-main");
+  // Both copies sign in (ids are not de-duplicated here; out of scope).
+  assert.equal(decision.ids.length, 2);
+  assert.ok(decision.ids.every((id) => id === "d1"));
+});
+
+test("ID under review on another phone, rejected profile on the login phone: the login phone's reason", () => {
+  const decision = L.evaluateCandidates([
+    cand({id: "a", status: "rejected"}),
+    cand({id: "b", companyId: "c2", phoneMatchesLogin: false, ...REVIEW}),
+  ]);
+  assert.equal(decision.outcome, "inactive");
+  assert.equal(decision.idReview, undefined);
+  assert.equal(decision.inactiveReason, "rejected");
+});
+
+test("no live profile on the login phone: still wrong_phone (TAS-682), the review is not revealed", () => {
+  const decision = L.evaluateCandidates([
+    cand({id: "a", phoneMatchesLogin: false}),
+    cand({id: "b", companyId: "c2", phoneMatchesLogin: false, ...REVIEW}),
+  ]);
+  assert.deepEqual(decision, {outcome: "wrong_phone"});
+  const onlyReview = L.evaluateCandidates([
+    cand({id: "b", phoneMatchesLogin: false, ...REVIEW}),
+  ]);
+  assert.deepEqual(onlyReview, {outcome: "inactive", inactiveReason: "other"});
 });
 
 test("pending without the reupload reason (new registration) next to an active profile still signs in", () => {
