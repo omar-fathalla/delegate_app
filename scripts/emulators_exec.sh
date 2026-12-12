@@ -11,6 +11,24 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck disable=SC1091
 source "$ROOT/scripts/emulator_ports.env.sh"
 
+# TAS-617: one EXIT trap for everything (a second `trap ... EXIT` would replace
+# it): drop the generated config, clear our leftover emulators once firebase
+# ran, and only then release the slot lease, since a JVM can keep the ports a
+# moment after firebase exits (TAS-111). Ctrl-C goes through it too. No TERM
+# trap: bash would hold it until firebase ends; a killed run's lease has a
+# dead pid and the next pick reaps it.
+CFG=""
+FIREBASE_RAN=0
+_cleanup() {
+  if [[ -n "${CFG}" ]]; then rm -f "${CFG}"; fi
+  if (( FIREBASE_RAN )) && ! emulator_ports_free; then
+    emulator_kill_orphans_on_ports || true
+  fi
+  emulator_release_local_slot
+}
+trap _cleanup EXIT
+trap 'exit 130' INT
+
 if [[ "${EMULATOR_PORTS_EXPLICIT}" -eq 0 && "${EMULATOR_PORT_SLOT:-auto}" != "off" ]]; then
   if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
     emulator_use_slot 20000 "$(emulator_runner_slot "${RUNNER_NAME:-}")"
@@ -43,7 +61,6 @@ emulator_export_hosts
 _cfg_base="$(mktemp "${TMPDIR:-/tmp}/firebase-emulator.XXXXXX")"
 CFG="${_cfg_base}.json"
 mv "${_cfg_base}" "${CFG}"
-trap 'rm -f "$CFG"' EXIT
 node "$ROOT/scripts/generate_emulator_firebase_config.js" "$CFG"
 
 # TAS-615: the one firebase-tools pin (.cursor/cloud-agent-install.sh reads
@@ -57,13 +74,11 @@ export FIREBASE_EMULATORS_PATH="${FIREBASE_EMULATORS_PATH:-$HOME/.cache/firebase
 mkdir -p "$FIREBASE_EMULATORS_PATH"
 FB_TOOLS="${FIREBASE_TOOLS_BIN:-npx --yes firebase-tools@${FIREBASE_TOOLS_PIN}}"
 status=0
+FIREBASE_RAN=1
 # shellcheck disable=SC2086
 $FB_TOOLS emulators:exec --config "$CFG" "$@" || status=$?
 
 # TAS-111: firebase sometimes logs "Error stopping Firestore Emulator" and
 # leaves the JVM running on our ports; the next step in the same job then
-# reuses this slot. Clean up our own leftovers now instead of later.
-if ! emulator_ports_free; then
-  emulator_kill_orphans_on_ports
-fi
+# reuses this slot. _cleanup clears our own leftovers on exit.
 exit "${status}"

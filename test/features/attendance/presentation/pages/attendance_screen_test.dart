@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
@@ -182,8 +183,10 @@ class MockAttendanceRepository implements AttendanceRepository {
   }
 
   @override
-  Future<Either<Failure, void>> syncPendingAttendance({String? userId}) async {
-    return const Right(null);
+  Future<Either<Failure, AttendanceSyncOutcome>> syncPendingAttendance({
+    String? userId,
+  }) async {
+    return const Right(AttendanceSyncOutcome.nothing);
   }
 
   @override
@@ -432,6 +435,16 @@ void main() {
       // TAS-387: choose the chain from the chain DropdownMenu.
       await tester.tap(find.byKey(const Key('attendance_chain_menu')));
       await tester.pumpAndSettle();
+      // TAS-681: the count next to a chain is days, written as days
+      // («· 0» read as «not added»).
+      final allLabel = tester
+          .widgetList<Text>(find.descendant(
+            of: find.byType(MenuItemButton),
+            matching: find.textContaining('كل السلاسل · '),
+          ))
+          .first
+          .data!;
+      expect(allLabel, matches(RegExp(r'كل السلاسل · .*(يوم|أيام)')));
       await tester.tap(
         find
             .descendant(
@@ -905,6 +918,109 @@ void main() {
       final tracking = FakeAttendanceTracking(isTracking: true);
       await pumpScreen(tester, tracking);
       expect(tracking.stopCount, 0);
+    });
+  });
+
+  // TAS-681: outside the zone, a delegate in several chains can pick
+  // another chain from the status card.
+  group('change chain next to the zone status (TAS-681)', () {
+    Delegate inChain(String org, String name) => Delegate(
+          uid: 'd-$org',
+          firstName: 'Test',
+          middleName: 'User',
+          lastName: 'Name',
+          fullName: 'Test User Name',
+          nationalityID: '1234567890',
+          motherName: 'Mother Name',
+          city: 'City',
+          phoneNumber: '1234567890',
+          gender: DelegateGender.female,
+          position: DelegatePosition.promoter,
+          birthDate: DateTime(1990, 1, 1),
+          organizationUID: org,
+          organizationName: name,
+          companyUID: 'comp1',
+          companyName: 'Comp Name',
+          status: DelegateStatus.active,
+          delegatePublicId: 'DEL-123',
+          allReceiptCodes: const [],
+          createdAt: DateTime(2020, 1, 1),
+          createdBy: 'admin',
+          hasPendingUpdate: false,
+          isDeductedFromCompany: false,
+          isPrinted: false,
+          isProfileComplete: true,
+          numberOfDocuments: 0,
+          paymentAmount: 0,
+          version: 1,
+          documents: const [],
+        );
+
+    Future<void> pumpChains(WidgetTester tester,
+        {required List<Delegate> memberships,
+        VoidCallback? onSwitchChain,
+        FakeAttendanceTracking? tracking}) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AttendanceScreen(
+            delegate: memberships.first,
+            memberships: memberships,
+            onSwitchChain: onSwitchChain,
+            tracking: tracking ?? FakeAttendanceTracking(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('several chains: «غيّر السلسلة» opens the picker', (tester) async {
+      var opened = 0;
+      await pumpChains(
+        tester,
+        memberships: [inChain('orgB', 'جملة ماركت'), inChain('orgA', 'فتح الله ماركت')],
+        onSwitchChain: () => opened++,
+      );
+      final button = find.byKey(const Key('attendance_switch_chain_button'));
+      expect(button, findsOneWidget);
+      expect(find.text('غيّر السلسلة'), findsOneWidget);
+      await tester.tap(button);
+      expect(opened, 1);
+    });
+
+    testWidgets('open shift: no button (the shift would stay open)', (tester) async {
+      mockAttendanceRepository.mockPaginatedItems = [
+        Attendance(
+          id: 'open-1',
+          userId: 'd-orgB',
+          organizationId: 'orgB',
+          branchName: 'Fake Branch',
+          checkInTime: DateTime.now().subtract(const Duration(hours: 1)),
+        ),
+      ];
+      await pumpChains(
+        tester,
+        memberships: [inChain('orgB', 'جملة ماركت'), inChain('orgA', 'فتح الله ماركت')],
+        onSwitchChain: () {},
+        tracking: FakeAttendanceTracking(isTracking: true),
+      );
+      expect(find.byKey(const Key('attendance_switch_chain_button')), findsNothing);
+    });
+
+    testWidgets('one chain: no button', (tester) async {
+      await pumpChains(
+        tester,
+        memberships: [inChain('orgB', 'جملة ماركت')],
+        onSwitchChain: () {},
+      );
+      expect(find.byKey(const Key('attendance_switch_chain_button')), findsNothing);
     });
   });
 }

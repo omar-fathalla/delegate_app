@@ -164,9 +164,11 @@ describe("P0 users hardening", () => {
     await assertFails(as("sup2").doc("users/d1").update({displayName: "x"}));
   });
 
-  test("delete: super-admin, and company supervisor/admin for own-company delegates/promoters only", async () => {
-    await assertSucceeds(as("sup").doc("users/d1").delete());
-    await assertSucceeds(as("ca").doc("users/p1").delete());
+  // TAS-666 (user decision 2026-12-10): super-admin only. The company
+  // supervisor / company admin send a delete request instead.
+  test("delete: super-admin only (TAS-666: no company supervisor/admin delete)", async () => {
+    await assertFails(as("sup").doc("users/d1").delete());
+    await assertFails(as("ca").doc("users/p1").delete());
     await assertFails(as("sup").doc("users/d2").delete());
     await assertFails(as("sup").doc("users/hr").delete());
     await assertFails(as("oa").doc("users/d2").delete());

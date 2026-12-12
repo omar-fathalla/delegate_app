@@ -67,7 +67,8 @@ describe("adversarial", ()=>{
     await rec("victim self photo update with legacy password untouched","allow",updateDoc(doc(as("victim"),"users/victim"),{photoURL:"p"}));});
   test("legacy docs reLogin", async()=>{ await rec("legacy (no org/company) reLogin clear","allow",updateDoc(doc(as("legacy"),"users/legacy"),{requireReLogin:false,reLoginCompletedAt:1}));
     await rec("legacy2 (company not under org) reLogin clear","allow",updateDoc(doc(as("legacy2"),"users/legacy2"),{requireReLogin:false}));});
-  test("deletes by role", async()=>{ for(const [who,tgt,e] of [["sa","hr","allow"],["oa","d1","deny"],["ca","d1","allow"],["sup","d1","allow"],["hr","d1","deny"],["acc","d1","deny"],["bmm","d1","deny"],["mk","d1","deny"],["ts","d1","deny"],["d1","hr","deny"],["ca","hr","deny"],["sup","sa","deny"]]){
+  // TAS-666: company staff no longer delete a delegate's users doc (super admin only).
+  test("deletes by role", async()=>{ for(const [who,tgt,e] of [["sa","hr","allow"],["oa","d1","deny"],["ca","d1","deny"],["sup","d1","deny"],["hr","d1","deny"],["acc","d1","deny"],["bmm","d1","deny"],["mk","d1","deny"],["ts","d1","deny"],["d1","hr","deny"],["ca","hr","deny"],["sup","sa","deny"]]){
       await env.withSecurityRulesDisabled(async ctx=>{for(const k of ["hr","d1","sa"]) await setDoc(doc(ctx.firestore(),"users/"+k),U[k]);});
       await rec(`${who} deletes ${tgt}`,e,deleteDoc(doc(as(who),"users/"+tgt)));}
     await rec("anon deletes d1","deny",deleteDoc(doc(anon(),"users/d1")));});

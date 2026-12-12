@@ -2003,7 +2003,7 @@ abstract class AppLocalizations {
   /// TAS-359 task opened from a notification is missing
   ///
   /// In en, this message translates to:
-  /// **'This task does not exist or was deleted.'**
+  /// **'This task does not exist or is no longer available to you.'**
   String get taskNotFound;
 
   /// TAS-404 read-only action of the selected violation
@@ -6023,6 +6023,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'To change your name or email, please contact your supervisor.'**
   String get profileIdentityEditViaSupervisor;
+
+  /// No description provided for @attOutsideChainBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re not at a branch of {chain}'**
+  String attOutsideChainBranches(String chain);
+
+  /// No description provided for @attMoveCloserInChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Move closer to a branch of {chain} to check in'**
+  String attMoveCloserInChain(String chain);
+
+  /// No description provided for @attSwitchChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Change chain'**
+  String get attSwitchChain;
 
   /// No description provided for @attYouAreAtChainBranch.
   ///

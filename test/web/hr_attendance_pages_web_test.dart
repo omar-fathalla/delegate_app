@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_tab.dart';
@@ -580,7 +581,7 @@ void main() {
   });
 
   group('TAS-184: approved status colors on web', () {
-    Future<FakeFirebaseFirestore> store([DateTime? at]) async {
+    Future<FakeFirebaseFirestore> store() async {
       final fs = FakeFirebaseFirestore();
       final logs = fs.collection(kAttendanceCollection);
       Map<String, dynamic> log(String type, DateTime at) => {
@@ -590,26 +591,34 @@ void main() {
         'timestamp': Timestamp.fromDate(at),
         'branchName': 'فرع تجريبي',
       };
-      // Normal check-out on 1 Oct, a past day left open (auto) on 2 Oct,
-      // and a check-in a minute ago (present).
+      // Normal check-out on 1 Oct and a past day left open (auto) on 2 Oct.
+      // The check-in a minute ago (present) is written by [writeNow].
       await logs.doc('in-done').set(log('check_in', DateTime(2026, 10, 1, 9)));
       await logs.doc('out-done').set({
         ...log('check_out', DateTime(2026, 10, 1, 17)),
         'relatedCheckInId': 'in-done',
       });
       await logs.doc('in-auto').set(log('check_in', DateTime(2026, 10, 2, 9)));
-      // TAS-832: a minute ago, but never before today's midnight. This test
-      // loads no TAS-530 rule date, so the screen closes an open session from
-      // a past day (auto, not present): in the first minute after midnight
-      // "now - 1 min" was yesterday and the badge was not "present" (and on
-      // the 1st it was also outside the month shown).
-      final now = at ?? DateTime.now();
-      final minuteAgo = now.subtract(const Duration(minutes: 1));
-      final checkInNow = minuteAgo.day == now.day
-          ? minuteAgo
-          : DateTime(now.year, now.month, now.day);
-      await logs.doc('in-now').set(log('check_in', checkInNow));
       return fs;
+    }
+
+    // TAS-763: a check-in a minute ago, written right before the screen
+    // reads it. Its day start turns the TAS-530 rule on, so the session
+    // stays «حاضر» even if midnight passes while the test runs (it failed at
+    // 00:00:13 UTC when the minute fell on the day before). The month comes
+    // from the same time, not a second DateTime.now().
+    Future<DateTime> writeNow(FakeFirebaseFirestore fs) async {
+      final at = DateTime.now().subtract(const Duration(minutes: 1));
+      MissingCheckOutRule.debugSet(DateTime(at.year, at.month, at.day));
+      addTearDown(MissingCheckOutRule.debugReset);
+      await fs.collection(kAttendanceCollection).doc('in-now').set({
+        'delegateId': 'fake-d1',
+        'companyId': 'co-alpha',
+        'type': 'check_in',
+        'timestamp': Timestamp.fromDate(at),
+        'branchName': 'فرع تجريبي',
+      });
+      return at;
     }
 
     BoxDecoration badge(WidgetTester t, String id) {
@@ -646,9 +655,7 @@ void main() {
       t,
     ) async {
       _webDesktop(t);
-      // TAS-832: one "now" for the stored check-in and the month opened.
-      final now = DateTime.now();
-      final fs = await store(now);
+      final fs = await store();
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
       var context = await pump(t, DateTime(2026, 10));
@@ -656,7 +663,8 @@ void main() {
       expect(badge(t, 'in-done').color, status.infoContainer);
       expect(badge(t, 'in-auto').color, status.warningContainer);
 
-      context = await pump(t, DateTime(now.year, now.month));
+      final at = await writeNow(fs);
+      context = await pump(t, DateTime(at.year, at.month));
       status = HrStatusColors.of(context);
       expect(badge(t, 'in-now').color, status.successContainer);
       expect(t.takeException(), isNull);
@@ -677,6 +685,39 @@ void main() {
       expect(badge(t, 'in-done').color, HrStatusColors.of(context).successContainer);
       expect(badge(t, 'in-auto').color, cs.secondaryContainer);
     });
+  });
+
+  // TAS-763: the rule writeNow turns on (from the check-in's day) keeps a
+  // check-in running whatever the clock does next: right after midnight, a
+  // second before it, and across the last day of a month. Pure check of
+  // isRunning; the screen itself still reads the real clock.
+  group('TAS-763: «in-now» stays present across midnight', () {
+    // The old-rule case below needs the rule off, whatever ran before.
+    setUp(MissingCheckOutRule.debugReset);
+    tearDown(MissingCheckOutRule.debugReset);
+    for (final at in [
+      DateTime(2026, 12, 8, 0, 0, 13),
+      DateTime(2026, 12, 7, 23, 59, 59),
+      DateTime(2026, 11, 30, 23, 59, 59),
+    ]) {
+      test('check-in at $at', () {
+        final ruleFrom = DateTime(at.year, at.month, at.day);
+        for (final later in const [Duration.zero, Duration(seconds: 2), Duration(minutes: 5)]) {
+          expect(
+            MissingCheckOutRule.isRunning(checkIn: at, now: at.add(later), ruleFrom: ruleFrom),
+            isTrue,
+          );
+        }
+        // Without the rule (the old flake) a check-in before midnight read
+        // after it was a past day.
+        if (at.hour == 23) {
+          expect(
+            MissingCheckOutRule.isRunning(checkIn: at, now: at.add(const Duration(seconds: 2))),
+            isFalse,
+          );
+        }
+      });
+    }
   });
 
   group('TAS-163: attendance tab tokens', () {
