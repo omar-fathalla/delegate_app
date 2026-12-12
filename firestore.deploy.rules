@@ -2682,7 +2682,9 @@ allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped())
 || unbindScopeKeyOk())
 && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
 'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
-]);
+])
+&& (request.resource.data.status == resource.data.status
+|| (resource.data.status == 'pending' && request.resource.data.status in ['approved', 'rejected']));
 allow delete: if false;
 }
 match /delegate_tracking/{delegateId} {
