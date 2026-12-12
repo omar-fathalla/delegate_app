@@ -52,7 +52,8 @@ abstract interface class AnalyticsKillSwitch {
 /// **Background isolates.** The workmanager `callbackDispatcher` and the FCM
 /// background handler never call [initialize], so every method is a no-op
 /// there (statics are per isolate). `offline_sync_done` is sent from the
-/// foreground attendance bloc only.
+/// attendance repository's queue run (`offlineSyncRunObserver`), so a run
+/// in the workmanager isolate sends nothing.
 ///
 /// Every public method returns at once, never throws and is never awaited
 /// on a critical path (login, attendance, sync, notifications).
