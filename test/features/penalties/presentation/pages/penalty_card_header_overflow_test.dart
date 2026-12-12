@@ -80,6 +80,8 @@ PenaltyEntity _penalty({
   updatedAt: DateTime(2026, 11, 1),
   isRepeated: badges,
   isConfidential: badges,
+  // Long branch name on the category line (wraps since TAS-874).
+  branchName: badges ? 'Carrefour City Centre Maadi - Ring Road Branch' : null,
 );
 
 Future<void> _pump(

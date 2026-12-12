@@ -1683,8 +1683,8 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                   // admin_penalties_list_page.dart).
                   Expanded(
                     child: Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
+                      spacing: TashilSpacing.sm,
+                      runSpacing: TashilSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
@@ -1712,9 +1712,9 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         ),
                         if (widget.penalty.isRepeated)
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: TashilSpacing.sm,
+                              vertical: TashilSpacing.xs / 2,
                             ),
                             decoration: BoxDecoration(
                               color: colorScheme.errorContainer,
@@ -1813,8 +1813,12 @@ class _PenaltyCardState extends State<_PenaltyCard> {
               ),
               const SizedBox(height: 4),
 
-              // Category tag line & Branch badge
-              Row(
+              // Category tag line & Branch badge (TAS-874: Wrap, so a long
+              // branch name goes to the next line instead of overflowing).
+              Wrap(
+                spacing: TashilSpacing.sm,
+                runSpacing: TashilSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
                     widget.penalty.category.localizedName(AppLocalizations.of(context)!),
@@ -1824,8 +1828,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                     ),
                   ),
                   if (widget.penalty.branchName != null &&
-                      widget.penalty.branchName!.isNotEmpty) ...[
-                    const SizedBox(width: 8),
+                      widget.penalty.branchName!.isNotEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -1844,18 +1847,21 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                             color: colorScheme.onSecondaryContainer,
                           ),
                           const SizedBox(width: 3),
-                          Text(
-                            widget.penalty.branchName!,
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: colorScheme.onSecondaryContainer,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                          Flexible(
+                            child: Text(
+                              widget.penalty.branchName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: colorScheme.onSecondaryContainer,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
                 ],
               ),
               if (widget.penalty.targetDelegateName != null &&
