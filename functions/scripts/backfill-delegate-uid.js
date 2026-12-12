@@ -29,9 +29,10 @@
  *   node scripts/backfill-delegate-uid.js --project tashil-dev --revert --rollback=<file> [--apply]
  * Without --report / --rollback the files land in the current folder (they
  * match the functions ignore in firebase.json and .gitignore, TAS-870). For a
- * production --apply pass both to a fixed folder kept with the evidence, e.g.
- *   --report=../qa-screens/<ticket>/delegate-uid-report.json
- *   --rollback=../qa-screens/<ticket>/delegate-uid-rollback.json
+ * production --apply pass both as absolute paths to a fixed folder outside
+ * the repo, kept with the evidence, e.g.
+ *   --report=$HOME/Tashil-Employee/qa-screens/<ticket>/delegate-uid-report.json
+ *   --rollback=$HOME/Tashil-Employee/qa-screens/<ticket>/delegate-uid-rollback.json
  * Production also needs --allow-prod-project=practice-firebase-72df1,
  * --expect=<count from the dry run> and the user's written approval. Run it
  * away from the expiry job and the daily reconcile, and read the logs of

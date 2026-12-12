@@ -118,12 +118,14 @@ test("TAS-870: backfill report / rollback / review files are ignored, runtime fi
     "delegate-source-report-x.json",
     "delegate-source-rule5-review-x.txt",
     "backfill-report.json",
+    // README-delegate-holds-backfill.md passes --rollback ./delegate-holds-rollback.json
+    "delegate-holds-rollback.json",
   ]) {
     assert.equal(ignored(name, ignore), true, `${name} must not ship with the deploy`);
   }
   // These must keep shipping: the deploy needs them. Note the report patterns
   // have no slash, so they match a file name in any folder: never give a
-  // runtime file a name like x-report-y.json.
+  // runtime file a name like x-report.json or x-rollback.json.
   for (const name of [
     "package.json", "package-lock.json", "tsconfig.json", "lib/index.js",
     ".env", ".env.tashil-dev", ".env.practice-firebase-72df1",

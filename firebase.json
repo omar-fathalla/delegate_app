@@ -94,9 +94,9 @@
         "create_tech_support.js",
         "scripts/**",
         "test/**",
-        "*-report-*.json",
-        "*-rollback-*.json",
-        "*-review-*.txt",
+        "*-report*.json",
+        "*-rollback*.json",
+        "*-review*.txt",
         "backfill-report*.json"
       ]
     }
