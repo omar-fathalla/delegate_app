@@ -7,6 +7,9 @@ enum ViolationCategory {
   dataMissing,
   theft,
   protocolBreach,
+
+  /// TAS-827: late arrival. Stored as `LATE_ARRIVAL`.
+  lateArrival,
   other;
 
   String get displayName {
@@ -19,6 +22,8 @@ enum ViolationCategory {
         return 'سرقة / تلفيات';
       case ViolationCategory.protocolBreach:
         return 'مخالفة تعليمات الفرع';
+      case ViolationCategory.lateArrival:
+        return 'تأخير عن الحضور';
       case ViolationCategory.other:
         return 'أخرى';
     }
@@ -34,6 +39,8 @@ enum ViolationCategory {
         return ViolationCategory.theft;
       case 'PROTOCOL_BREACH':
         return ViolationCategory.protocolBreach;
+      case 'LATE_ARRIVAL':
+        return ViolationCategory.lateArrival;
       default:
         return ViolationCategory.other;
     }
@@ -49,9 +56,27 @@ enum ViolationCategory {
         return 'THEFT';
       case ViolationCategory.protocolBreach:
         return 'PROTOCOL_BREACH';
+      case ViolationCategory.lateArrival:
+        return 'LATE_ARRIVAL';
       case ViolationCategory.other:
         return 'OTHER';
     }
+  }
+
+  /// TAS-827: the value to write back for [category] when the document was
+  /// read with [raw]. A stored value this app version does not know (a type
+  /// added later) is read as [ViolationCategory.other]; if the category is
+  /// still `other` on save, the original value is written back unchanged
+  /// instead of overwriting it with `OTHER`.
+  static String storedValue(ViolationCategory category, String? raw) {
+    final r = raw?.trim() ?? '';
+    if (category == ViolationCategory.other &&
+        r.isNotEmpty &&
+        r.toUpperCase() != 'OTHER' &&
+        fromString(r) == ViolationCategory.other) {
+      return r;
+    }
+    return category.toFirestoreString();
   }
 }
 
@@ -207,6 +232,11 @@ class PenaltyEntity extends Equatable {
   final String? createdByPhone;
   final String title;
   final ViolationCategory category;
+
+  /// TAS-827: the `category` value as stored, so an unknown (newer) type is
+  /// written back unchanged ([ViolationCategory.storedValue]). Null on new
+  /// penalties. Not part of equality: it only matters when saving.
+  final String? categoryRaw;
   final String incidentDescription;
   final double fineAmount;
   final String currency;
@@ -252,6 +282,7 @@ class PenaltyEntity extends Equatable {
     this.createdByPhone,
     required this.title,
     required this.category,
+    this.categoryRaw,
     required this.incidentDescription,
     required this.fineAmount,
     this.currency = 'EGP',
@@ -352,6 +383,8 @@ extension ViolationCategoryL10n on ViolationCategory {
         return l10n.catTheftDamage;
       case ViolationCategory.protocolBreach:
         return l10n.catBranchRules;
+      case ViolationCategory.lateArrival:
+        return l10n.catLateArrival;
       case ViolationCategory.other:
         return l10n.catOther;
     }
