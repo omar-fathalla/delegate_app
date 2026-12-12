@@ -441,22 +441,25 @@ class _SuperAdminSessionControlScreenState
 
     if (confirmed != true) return;
 
-    final success = await SessionManagementService.forceLogoutDelegate(
+    // TAS-807: the server signs the person out of every chain.
+    final result = await SessionManagementService.forceLogoutDelegatePerson(
       delegateUid: delegateUid,
       organizationUID: _orgId,
       companyUID: compId,
-      delegateName: name,
-      delegatePhone: delegate['phoneNumber'],
-      adminUid: widget.adminDelegate.uid,
     );
 
     if (mounted) {
-      if (success) {
+      if (result != null) {
         setState(() {
           delegate['requireReLogin'] = true;
           delegate['forceLogoutAt'] = Timestamp.now();
         });
-        showTashilSnackBar(context, 'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول');
+        showTashilSnackBar(
+          context,
+          result.singleCopyOnly
+              ? 'اتعمل خروج للمندوب "$name" من النسخة دي بس، الرقم القومي ناقص أو مش مطابق'
+              : 'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول',
+        );
       } else {
         showTashilSnackBar(context, 'تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.');
       }

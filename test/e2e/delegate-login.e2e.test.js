@@ -662,3 +662,63 @@ test("TAS-545 (e): a reset cancelled after the query and before the transaction 
   assert.equal(await statusOf(reset), "cancelled");
   assert.equal((await admin.firestore().collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-545e-A");
 });
+
+// TAS-807: a forced sign-out reaches every chain of the person; the next
+// sign-in clears requireReLogin on every flagged copy, only after the token
+// exists, and leaves another person's copy alone. Fake data only.
+test("TAS-807: force logout in chain A reaches chain B; the login clears both, never before the token", async () => {
+  await resetLoginIpWindow();
+  const fs = admin.firestore();
+  const phone = "01080700001";
+  const nid = "29008070000011";
+  const A = "organizations/o807a/companies/c807a/delegates/e2e-807";
+  const B = "organizations/o807b/companies/c807b/delegates/e2e-807";
+  const OTHER = "organizations/o807b/companies/c807b/delegates/e2e-807-other";
+  const base = {phoneNumber: phone, nationalityID: nid, uid: "e2e-807", status: "active", fullName: "E2E Fake 807"};
+  await fs.doc(A).set({...base, organizationUID: "o807a", companyUID: "c807a"});
+  await fs.doc(B).set({...base, organizationUID: "o807b", companyUID: "c807b"});
+  await fs.doc(OTHER).set({phoneNumber: phone, nationalityID: "29108070000099", uid: "e2e-807-other",
+    status: "active", fullName: "E2E Fake 807 other", requireReLogin: true});
+  await fs.doc("users/e2e-807-super").set({role: "super_admin", fake: true});
+  await fs.doc("users/e2e-807-hr").set({role: "hr", fake: true});
+
+  const run = (uid) => fnExports.forceLogoutDelegatePerson.run(
+    {orgId: "o807a", compId: "c807a", delegateId: "e2e-807"},
+    {auth: {uid, token: {firebase: {sign_in_provider: "password"}}}},
+  );
+  await assert.rejects(run("e2e-807-hr"), (e) => e.code === "permission-denied");
+  assert.deepEqual(await run("e2e-807-super"), {updated: 2, skipped: 0, matched: true});
+  for (const p of [A, B]) {
+    const d = (await fs.doc(p).get()).data();
+    assert.equal(d.requireReLogin, true, p);
+    assert.ok(d.forceLogoutAt && typeof d.forceLogoutAt.toMillis === "function", p);
+  }
+  const audit = await fs.collection("security_audit_logs").where("delegateUid", "==", "e2e-807").get();
+  assert.equal(audit.size, 1);
+  assert.equal(audit.docs[0].get("delegatePhone"), undefined);
+
+  // A failed token clears nothing.
+  const auth = admin.auth();
+  const mint = auth.createCustomToken;
+  auth.createCustomToken = async () => {
+    throw Object.assign(new Error("token failed"), {code: "auth/internal-error"});
+  };
+  let failed;
+  try {
+    failed = await callLogin({phone, nationalId: nid, deviceId: "e2e-807-device", deviceModel: "E2E"});
+  } finally {
+    auth.createCustomToken = mint;
+  }
+  assert.equal(failed.status, 400);
+  for (const p of [A, B]) assert.equal((await fs.doc(p).get()).get("requireReLogin"), true, p);
+
+  const ok = await callLogin({phone, nationalId: nid, deviceId: "e2e-807-device", deviceModel: "E2E"});
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  for (const p of [A, B]) {
+    const d = (await fs.doc(p).get()).data();
+    assert.equal(d.requireReLogin, false, p);
+    assert.ok(d.reLoginCompletedAt, p);
+    assert.ok(d.forceLogoutAt, "the stamp stays: the app decides by it");
+  }
+  assert.equal((await fs.doc(OTHER).get()).get("requireReLogin"), true);
+});

@@ -21,7 +21,7 @@ test("TAS-682: credential failures count on the phone and national-ID locks; suc
   assert.match(failure, /writeFailure\(nidKey\)/);
   // The national-ID lock only replaces a failed answer with rate_limited.
   assert.match(failure, /if \(nidLock\.locked\)[\s\S]*reason: "rate_limited"/);
-  assert.ok(src.indexOf("readLock(nidKey)") < src.indexOf("findCandidates(validated.phone"));
+  assert.ok(src.indexOf("readLock(nidKey)") < src.indexOf("matchDelegatePerson(validated"));
   assert.equal((src.match(/clearFailures\(nidKey\)/g) || []).length, (src.match(/clearFailures\(phoneKey\)/g) || []).length);
 });
 

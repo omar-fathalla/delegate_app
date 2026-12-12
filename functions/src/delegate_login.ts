@@ -9,17 +9,12 @@ import {
   DELEGATE_MEMBERSHIPS_COLLECTION,
   buildCompactDelegateClaims,
   buildDelegateMembership,
-  candidateFromDelegateDoc,
   clearedRateLimit,
   createdAtMillis,
   decideDeviceBinding,
-  evaluateCandidates,
   lockStatus,
-  normalizeNationalId,
-  DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
   optionalDeviceLabel,
   parseOtpEnforcementEnabled,
-  phoneQueryVariants,
   rateLimitDocId,
   nationalIdRateLimitDocId,
   badCredentialsDetails,
@@ -29,10 +24,8 @@ import {
   DLG_UID_SCHEME,
   delegateAuthUid,
   requestedUidScheme,
-  collidingDelegateIds,
   validateDeviceId,
   validateLoginInput,
-  isStaffAccountRecord,
   deviceMismatchDetails,
   describeQueryError,
 } from "./delegate_login_logic";
@@ -40,7 +33,11 @@ import {SUPERVISOR_CONTACT_ROLE_SPELLINGS, pickSupervisorContact} from "./superv
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 // TAS-486: fail-closed delegate lookups.
-import {DelegateLookupFailedError, delegateLookupPlan, runDelegateLookups} from "./delegate_login_logic";
+import {DelegateLookupFailedError} from "./delegate_login_logic";
+// TAS-807: the person match shared with forceLogoutDelegatePerson, and the
+// requireReLogin clear after a successful token.
+import {matchDelegatePerson} from "./delegate_person_match";
+import {clearReLoginFlags} from "./force_logout_person";
 // TAS-507: one pending unbind request per (uid, device).
 import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequestsInTransaction} from "./delegate_login_logic";
 
@@ -138,8 +135,24 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   const nidKey = nationalIdRateLimitDocId(validated.nationalId);
   const nidLock = await readLock(nidKey);
 
-  const candidates = await findCandidates(validated.phone, validated.nationalId);
-  const decision = evaluateCandidates(candidates);
+  // TAS-807: the person match (lookup, decision, staff guard, id collision)
+  // is shared with forceLogoutDelegatePerson; the refusals stay here.
+  // TAS-541: dlg_ uid only for builds that ask for it (older builds compare
+  // the Auth uid to the delegate doc id).
+  const uidScheme = requestedUidScheme(payload.uidScheme);
+  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
+  // or overwrite the claims of, a staff account whose uid was planted as a
+  // delegate doc id. TAS-476: checked before the device binding, so a refused
+  // attempt writes no binding, files no unbind request, consumes no approved
+  // request and returns no supervisor details. It always counts as a failure.
+  // TAS-541 (Grok round 2, note 1): checked on the doc id (legacy uid) and on
+  // the dlg_ uid, since the claims carry the doc id whatever the scheme. Any
+  // other id that is a staff uid is dropped from the claims.
+  const match = await matchDelegatePerson(validated, {
+    primaryAuthUids: (primaryId) => [stableDelegateAuthUid(primaryId), delegateAuthUid(primaryId, uidScheme)],
+  });
+  const candidates = match.candidates;
+  const decision = match.decision;
 
   // TAS-682 (user decision 2026-12-01, replaces the single TAS-29 answer):
   // say which field is wrong. Still unauthenticated + bad_credentials, so
@@ -193,20 +206,9 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
-  // TAS-541: dlg_ uid only for builds that ask for it (older builds compare
-  // the Auth uid to the delegate doc id).
-  const uidScheme = requestedUidScheme(payload.uidScheme);
   const legacyUid = stableDelegateAuthUid(decision.primary.id);
   const uid = delegateAuthUid(decision.primary.id, uidScheme);
-  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
-  // or overwrite the claims of, a staff account whose uid was planted as a
-  // delegate doc id. TAS-476: checked before the device binding, so a refused
-  // attempt writes no binding, files no unbind request, consumes no approved
-  // request and returns no supervisor details. It always counts as a failure.
-  // TAS-541 (Grok round 2, note 1): checked on the doc id (legacy uid) and on
-  // the dlg_ uid, since the claims carry the doc id whatever the scheme. Any
-  // other id that is a staff uid is dropped from the claims.
-  if (await isStaffAccount(legacyUid) || (uid !== legacyUid && await isStaffAccount(uid))) {
+  if (match.outcome === "staff") {
     await writeFailure(phoneKey);
     console.error("delegateLoginV2 refused: delegate id collides with a staff account", decision.primary.id);
     throw new functions.https.HttpsError(
@@ -215,18 +217,9 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       { reason: "account_inactive" },
     );
   }
-  const staffIds: string[] = [];
-  for (const id of decision.ids) {
-    if (id !== decision.primary.id && await isStaffAccount(stableDelegateAuthUid(id))) staffIds.push(id);
-  }
-  if (staffIds.length > 0) {
-    console.error("delegateLoginV2 dropped ids: delegate id collides with a staff account", staffIds);
-  }
-
   // TAS-541 (Grok note 3): an id another live doc holds for someone else
   // never reaches the claims. A colliding primary refuses the login.
-  const colliding = await collidingIdsFor(decision.ids, candidates, validated);
-  if (colliding.indexOf(decision.primary.id) !== -1) {
+  if (match.outcome === "collision") {
     await writeFailure(phoneKey);
     await recordIdCollision(decision.primary.id, candidates);
     console.error("delegateLoginV2 refused: delegate_id_collision", decision.primary.id);
@@ -237,15 +230,18 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       { reason: "account_inactive", inactiveReason: "id_collision" },
     );
   }
-  if (colliding.length > 0) {
-    console.error("delegateLoginV2 dropped ids: delegate_id_collision", colliding);
+  if (match.outcome !== "ok") {
+    // Unreachable: every refused decision returned above.
+    throw new functions.https.HttpsError("internal", "Sign-in is temporarily unavailable.", { reason: "unavailable" });
   }
-  const ids = decision.ids.filter(
-    (id) => colliding.indexOf(id) === -1 && staffIds.indexOf(id) === -1,
-  );
-  const profiles = candidates.filter(
-    (candidate) => ids.indexOf(candidate.id) !== -1,
-  );
+  if (match.staffIds.length > 0) {
+    console.error("delegateLoginV2 dropped ids: delegate id collides with a staff account", match.staffIds);
+  }
+  if (match.colliding.length > 0) {
+    console.error("delegateLoginV2 dropped ids: delegate_id_collision", match.colliding);
+  }
+  const ids = match.ids;
+  const profiles = match.profiles;
   const deviceDecision = await enforceDeviceBinding({
     uid,
     legacyUid,
@@ -342,6 +338,11 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   }
 
   const token = await admin.auth().createCustomToken(uid, claims);
+  // TAS-807: only after the token exists (a failed token clears nothing).
+  // Best effort, never throws: a failed clear does not fail the sign-in.
+  // With OTP on, this runs before the OTP step; the app decides by the
+  // forceLogoutAt stamp, not by this flag (TAS-807 part 2).
+  await clearReLoginFlags(profiles);
   await clearFailures(phoneKey);
   await clearFailures(nidKey);
   console.log("delegateLoginV2 success", {
@@ -406,33 +407,6 @@ async function readOtpEnforcementEnabled(): Promise<boolean> {
 }
 
 /**
- * TAS-541: ids in this login that another live delegate doc (same doc id,
- * other path) holds for a different person. Found by the `uid` field
- * (collection-group index); a copy with no `uid` field is not seen until the
- * TAS-540 backfill.
- */
-async function collidingIdsFor(
-  ids: string[],
-  candidates: DelegateCandidate[],
-  login: { phone: string; nationalId: string },
-): Promise<string[]> {
-  if (ids.length === 0) return [];
-  // Firestore "in" takes 10 values: query every id, in chunks (fail closed).
-  const docs: admin.firestore.QueryDocumentSnapshot[] = [];
-  for (let i = 0; i < ids.length; i += 10) {
-    const part = await admin.firestore().collectionGroup("delegates")
-      .where("uid", "in", ids.slice(i, i + 10)).get();
-    docs.push(...part.docs);
-  }
-  const snap = { docs };
-  const others = snap.docs
-    .filter((doc) => ids.indexOf(doc.id) !== -1)
-    .map((doc) => ({ id: doc.id, path: doc.ref.path, data: doc.data() as Record<string, unknown> }));
-  const ownPaths = new Set(candidates.map((c) => c.path).filter((p): p is string => !!p));
-  return collidingDelegateIds(ids, others, ownPaths, login);
-}
-
-/**
  * TAS-541 (Grok round 2, note 3): what support needs to resolve a refused
  * login on an id collision: the paths holding the id. No phone, no national
  * ID. Best effort; never blocks the refusal.
@@ -452,22 +426,6 @@ async function recordIdCollision(id: string, candidates: DelegateCandidate[]): P
   } catch (error) {
     console.error("delegateLoginV2 collision record failed", id);
   }
-}
-
-async function isStaffAccount(uid: string): Promise<boolean> {
-  let record: admin.auth.UserRecord | null = null;
-  try {
-    record = await admin.auth().getUser(uid);
-  } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (code !== "auth/user-not-found") throw error;
-  }
-  const userDoc = await admin.firestore().collection("users").doc(uid).get();
-  return isStaffAccountRecord({
-    claimRole: record?.customClaims?.role,
-    hasPassword: !!record?.providerData.some((p) => p.providerId === "password"),
-    userDocRole: userDoc.exists ? userDoc.get("role") : "",
-  });
 }
 
 // TAS-29: per caller IP window on top of the per-phone lock, so the callable
@@ -810,55 +768,4 @@ async function mirrorBoundDevice(
       }
     }
   }));
-}
-
-async function findCandidates(
-  phone: string,
-  nationalId: string,
-): Promise<DelegateCandidate[]> {
-  const variants = phoneQueryVariants(phone);
-  const docs = await queryDelegates(variants, nationalId);
-  const candidates: DelegateCandidate[] = [];
-  const seen = new Set<string>();
-
-  for (const doc of docs) {
-    if (seen.has(doc.ref.path)) continue;
-    seen.add(doc.ref.path);
-    // TAS-674: shared with scripts/backfill-delegate-claims.js.
-    const candidate = candidateFromDelegateDoc(
-      doc.ref.path,
-      doc.id,
-      doc.data() as Record<string, unknown>,
-      {phone, nationalId},
-    );
-    if (candidate) candidates.push(candidate);
-  }
-
-  return candidates;
-}
-
-// TAS-486: any failed lookup throws DelegateLookupFailedError (fail closed).
-// It is thrown inside findCandidates, before writeFailure, so a server fault
-// never counts as a wrong attempt, and the catch in delegateLoginV2 answers
-// internal + reason "unavailable" ("try again"), not bad_credentials.
-async function queryDelegates(
-  variants: string[],
-  nationalId: string,
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const db = admin.firestore();
-  const docs = await runDelegateLookups<admin.firestore.QueryDocumentSnapshot>(
-    delegateLookupPlan(variants, normalizeNationalId(nationalId)),
-    async (field, value, startAfter) => {
-      let query: admin.firestore.Query = db.collectionGroup("delegates")
-        .where(field, "==", value)
-        .orderBy(admin.firestore.FieldPath.documentId())
-        .limit(DELEGATE_LOGIN_LOOKUP_PAGE_SIZE);
-      if (startAfter) query = query.startAfter(startAfter);
-      return (await query.get()).docs;
-    },
-    DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
-  );
-  const byPath = new Map<string, admin.firestore.QueryDocumentSnapshot>();
-  for (const doc of docs) byPath.set(doc.ref.path, doc);
-  return Array.from(byPath.values());
 }

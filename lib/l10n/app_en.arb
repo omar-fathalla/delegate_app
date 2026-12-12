@@ -7113,6 +7113,15 @@
   "@supDelForceLogoutFailed": {
     "description": "TAS-754 supervisor Delegates tab"
   },
+  "supDelForceLogoutSingleCopy": "\"{name}\" was signed out of this copy only: the national ID is missing or does not match.",
+  "@supDelForceLogoutSingleCopy": {
+    "description": "TAS-807: the forced sign-out reached only the admin's copy (the person match did not run)",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "supDelLinkedChainsCount": "Linked chains and organizations ({count})",
   "@supDelLinkedChainsCount": {
     "description": "TAS-754 supervisor Delegates tab",
