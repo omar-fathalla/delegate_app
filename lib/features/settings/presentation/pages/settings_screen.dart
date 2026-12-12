@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/core/services/review_service.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -198,6 +199,9 @@ class SettingsScreen extends StatelessWidget {
                   }
                 },
               ),
+              // TAS-683: usage statistics (Firebase Analytics, store
+              // builds only). The app on a phone; the web sends nothing.
+              if (!WebRuntimePolicy.isWeb) const _UsageAnalyticsTile(),
               // Store rating has no meaning in a browser (TAS-158).
               if (!WebRuntimePolicy.isWeb)
                 _buildSettingsTile(
@@ -395,5 +399,29 @@ class SettingsScreen extends StatelessWidget {
 
   void _showLogoutConfirmation(BuildContext context) {
     AppLogoutModal.show(context, delegate: delegate);
+  }
+}
+
+/// TAS-683: «مشاركة إحصائيات الاستخدام». On by default, kept on the phone;
+/// off turns Analytics collection off and resets its data
+/// ([AnalyticsService.setUserOptIn]).
+class _UsageAnalyticsTile extends StatelessWidget {
+  const _UsageAnalyticsTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<bool>(
+      valueListenable: AnalyticsService.userOptIn,
+      builder: (context, on, _) => SwitchListTile(
+        key: const Key('settings_usage_analytics'),
+        secondary: Icon(Symbols.insights_rounded, color: cs.primary),
+        title: Text(l10n.usageAnalyticsTitle),
+        subtitle: Text(l10n.usageAnalyticsSubtitle),
+        value: on,
+        onChanged: (value) => AnalyticsService.setUserOptIn(value),
+      ),
+    );
   }
 }
