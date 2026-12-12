@@ -397,6 +397,75 @@
   "@personalPhoto": {
     "description": "Personal photo document"
   },
+  "profileDocReplaceBlockedDuringIdReview": "المندوب مستني مراجعة البطاقة الجديدة. تقدر تغيّر الصورة أو الإيصال بعد ما الإدارة توافق.",
+  "@profileDocReplaceBlockedDuringIdReview": {
+    "description": "TAS-864 supervisor tries to change a pending delegate's photo or receipt while the new ID card waits for review"
+  },
+  "profileDocEditSheetTitle": "تحديث {title}",
+  "@profileDocEditSheetTitle": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditTakePhoto": "التقاط صورة بالكاميرا",
+  "@profileDocEditTakePhoto": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditPickFromGallery": "اختيار صورة من المعرض",
+  "@profileDocEditPickFromGallery": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditUploading": "جاري رفع وتحديث المستند...",
+  "@profileDocEditUploading": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditSupervisorIdSent": "تم تحديث {title}. المندوب هيقف لحد ما الإدارة تراجع البطاقة.",
+  "@profileDocEditSupervisorIdSent": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditSupervisorDocSent": "تم تحديث {title} وهيتراجع من الإدارة، والمندوب يفضل شغال.",
+  "@profileDocEditSupervisorDocSent": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditUpdated": "تم تحديث {title} بنجاح!",
+  "@profileDocEditUpdated": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditSentForReview": "اترفع {title}، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع",
+  "@profileDocEditSentForReview": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocNationalIdFront": "بطاقة الرقم القومي (الوجه)",
+  "@profileDocNationalIdFront": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocNationalIdBack": "بطاقة الرقم القومي (الظهر)",
+  "@profileDocNationalIdBack": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
   "nationalId": "رقم الهوية الوطنية",
   "@nationalId": {
     "description": "National ID document"

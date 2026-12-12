@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -287,6 +286,50 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get personalPhoto => 'الصورة الشخصية';
+
+  @override
+  String get profileDocReplaceBlockedDuringIdReview =>
+      'المندوب مستني مراجعة البطاقة الجديدة. تقدر تغيّر الصورة أو الإيصال بعد ما الإدارة توافق.';
+
+  @override
+  String profileDocEditSheetTitle(String title) {
+    return 'تحديث $title';
+  }
+
+  @override
+  String get profileDocEditTakePhoto => 'التقاط صورة بالكاميرا';
+
+  @override
+  String get profileDocEditPickFromGallery => 'اختيار صورة من المعرض';
+
+  @override
+  String get profileDocEditUploading => 'جاري رفع وتحديث المستند...';
+
+  @override
+  String profileDocEditSupervisorIdSent(String title) {
+    return 'تم تحديث $title. المندوب هيقف لحد ما الإدارة تراجع البطاقة.';
+  }
+
+  @override
+  String profileDocEditSupervisorDocSent(String title) {
+    return 'تم تحديث $title وهيتراجع من الإدارة، والمندوب يفضل شغال.';
+  }
+
+  @override
+  String profileDocEditUpdated(String title) {
+    return 'تم تحديث $title بنجاح!';
+  }
+
+  @override
+  String profileDocEditSentForReview(String title) {
+    return 'اترفع $title، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع';
+  }
+
+  @override
+  String get profileDocNationalIdFront => 'بطاقة الرقم القومي (الوجه)';
+
+  @override
+  String get profileDocNationalIdBack => 'بطاقة الرقم القومي (الظهر)';
 
   @override
   String get nationalId => 'رقم الهوية الوطنية';

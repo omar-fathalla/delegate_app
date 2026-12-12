@@ -389,6 +389,75 @@
   "@personalPhoto": {
     "description": "Personal photo document"
   },
+  "profileDocReplaceBlockedDuringIdReview": "The delegate is waiting for the new ID card to be reviewed. You can change the photo or receipt after it is approved.",
+  "@profileDocReplaceBlockedDuringIdReview": {
+    "description": "TAS-864 supervisor tries to change a pending delegate's photo or receipt while the new ID card waits for review"
+  },
+  "profileDocEditSheetTitle": "Update {title}",
+  "@profileDocEditSheetTitle": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditTakePhoto": "Take a photo with the camera",
+  "@profileDocEditTakePhoto": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditPickFromGallery": "Choose a photo from the gallery",
+  "@profileDocEditPickFromGallery": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditUploading": "Uploading and updating the document...",
+  "@profileDocEditUploading": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditSupervisorIdSent": "{title} updated. The delegate is on hold until the admin reviews the ID card.",
+  "@profileDocEditSupervisorIdSent": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditSupervisorDocSent": "{title} updated and will be reviewed by the admin. The delegate keeps working.",
+  "@profileDocEditSupervisorDocSent": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditUpdated": "{title} updated successfully!",
+  "@profileDocEditUpdated": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditSentForReview": "{title} uploaded and waiting for review. You can keep working until it is reviewed.",
+  "@profileDocEditSentForReview": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocNationalIdFront": "National ID card (front)",
+  "@profileDocNationalIdFront": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocNationalIdBack": "National ID card (back)",
+  "@profileDocNationalIdBack": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
   "nationalId": "National ID",
   "@nationalId": {
     "description": "National ID document"

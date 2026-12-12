@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -287,6 +286,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personalPhoto => 'Personal Photo';
+
+  @override
+  String get profileDocReplaceBlockedDuringIdReview =>
+      'The delegate is waiting for the new ID card to be reviewed. You can change the photo or receipt after it is approved.';
+
+  @override
+  String profileDocEditSheetTitle(String title) {
+    return 'Update $title';
+  }
+
+  @override
+  String get profileDocEditTakePhoto => 'Take a photo with the camera';
+
+  @override
+  String get profileDocEditPickFromGallery => 'Choose a photo from the gallery';
+
+  @override
+  String get profileDocEditUploading =>
+      'Uploading and updating the document...';
+
+  @override
+  String profileDocEditSupervisorIdSent(String title) {
+    return '$title updated. The delegate is on hold until the admin reviews the ID card.';
+  }
+
+  @override
+  String profileDocEditSupervisorDocSent(String title) {
+    return '$title updated and will be reviewed by the admin. The delegate keeps working.';
+  }
+
+  @override
+  String profileDocEditUpdated(String title) {
+    return '$title updated successfully!';
+  }
+
+  @override
+  String profileDocEditSentForReview(String title) {
+    return '$title uploaded and waiting for review. You can keep working until it is reviewed.';
+  }
+
+  @override
+  String get profileDocNationalIdFront => 'National ID card (front)';
+
+  @override
+  String get profileDocNationalIdBack => 'National ID card (back)';
 
   @override
   String get nationalId => 'National ID';
