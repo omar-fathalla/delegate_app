@@ -1594,6 +1594,10 @@ Widget debugAdminAttendanceSheet({
       rows,
   Map<String, String> chains = const {},
   String initialFilter = 'all',
+  // TAS-865: raw chain of a row by delegate uid (organization id and name as
+  // stored, before any formatting).
+  Map<String, ({String organizationId, String organizationName})> rowChains =
+      const {},
 }) {
   _AttendanceDetailsBottomSheetState._sheetMemoryCache[
       '${adminDelegate.companyUID}_${adminDelegate.organizationUID}'] = (
@@ -1604,6 +1608,8 @@ Widget debugAdminAttendanceSheet({
           checkInTime: r.checkInTime,
           checkOutTime: r.checkOutTime,
           branchName: r.branchName,
+          organizationId: rowChains[r.delegate.uid]?.organizationId,
+          organizationName: rowChains[r.delegate.uid]?.organizationName,
           isOnLeave: r.isOnLeave,
         ),
     ],
@@ -1686,28 +1692,62 @@ class _AttendanceDetailsBottomSheetState
     _fetchAttendanceData(silent: _allData.isNotEmpty);
   }
 
-  String _formatChainName(String raw, {String? branchName}) {
+  /// Set in [didChangeDependencies]; chain names follow the app language
+  /// (TAS-865).
+  AppLocalizations? _l10n;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _l10n = AppLocalizations.of(context);
+  }
+
+  /// Chain of a branch from its name prefix («Carrefour City Centre»,
+  /// «زهران - المعادي»), or null when the name does not start with one.
+  static ChainKey? _branchPrefixChainKey(String? branchName) {
     final bLower = (branchName ?? '').trim().toLowerCase();
+    if (bLower.isEmpty) return null;
     if (bLower.startsWith('جملة ماركت') ||
         bLower.startsWith('جمله ماركت') ||
         bLower.startsWith('gomla market') ||
         bLower.startsWith('jomla market')) {
-      return 'جملة ماركت';
+      return ChainKey.gomla;
     }
     if (bLower.startsWith('فتح الله') || bLower.startsWith('fathalla')) {
-      return 'فتح الله ماركت';
+      return ChainKey.fathalla;
     }
     if (bLower.startsWith('زهران') || bLower.startsWith('zahran')) {
-      return 'زهران ماركت';
+      return ChainKey.zahran;
     }
     if (bLower.startsWith('كارفور') || bLower.startsWith('carrefour')) {
-      return 'كارفور';
+      return ChainKey.carrefour;
     }
     if (bLower.startsWith('بيت الجملة') || bLower.startsWith('beit')) {
-      return 'بيت الجملة';
+      return ChainKey.beitElGomla;
     }
+    return null;
+  }
 
-    return chainDisplayName(raw);
+  /// Display name of a chain in the app language (TAS-865): the branch name
+  /// prefix wins over the organization name, as before; unknown names stay
+  /// as they are.
+  String _formatChainName(String raw, {String? branchName}) {
+    final key = _branchPrefixChainKey(branchName) ?? chainKeyOf(raw);
+    final l10n = _l10n;
+    if (l10n == null) return chainDisplayName(raw);
+    return localizeChainKey(key, raw, l10n);
+  }
+
+  /// Two chain names point at the same chain: equal text, or the same known
+  /// chain in any language. The sheet cache may hold names formatted in the
+  /// previous language and delegate docs hold raw names (TAS-865).
+  static bool _sameChainName(String a, String b) {
+    final ca = a.trim();
+    final cb = b.trim();
+    if (ca.isEmpty || cb.isEmpty) return false;
+    if (ca == cb) return true;
+    final key = chainKeyOf(ca);
+    return key != ChainKey.other && key == chainKeyOf(cb);
   }
 
   String _cleanBranchName(String rawBranchName) {
@@ -2103,15 +2143,14 @@ class _AttendanceDetailsBottomSheetState
       if (_selectedOrgId != 'all') {
         final targetOrgName = _availableOrgs[_selectedOrgId] ?? '';
         final matchesCheckedInOrg = item.organizationId == _selectedOrgId ||
-            (targetOrgName.isNotEmpty && item.organizationName == targetOrgName) ||
+            _sameChainName(item.organizationName ?? '', targetOrgName) ||
             item.todayVisits.any((v) =>
                 v.organizationId == _selectedOrgId ||
-                (targetOrgName.isNotEmpty && v.chainName == targetOrgName));
+                _sameChainName(v.chainName, targetOrgName));
         final matchesAssignedOrg = item.delegate.organizationUID == _selectedOrgId ||
-            (targetOrgName.isNotEmpty &&
-                item.delegate.allOrganizationNames.contains(targetOrgName)) ||
-            (targetOrgName.isNotEmpty &&
-                item.delegate.organizationName == targetOrgName);
+            item.delegate.allOrganizationNames
+                .any((n) => _sameChainName(n, targetOrgName)) ||
+            _sameChainName(item.delegate.organizationName, targetOrgName);
 
         if (!matchesCheckedInOrg && !matchesAssignedOrg) return false;
       }
@@ -2325,14 +2364,14 @@ class _AttendanceDetailsBottomSheetState
                               : _allData.where((item) {
                                   final targetName = entry.value;
                                   return item.organizationId == entry.key ||
-                                      (targetName.isNotEmpty && item.organizationName == targetName) ||
+                                      _sameChainName(item.organizationName ?? '', targetName) ||
                                       item.todayVisits.any((v) =>
                                           v.organizationId == entry.key ||
-                                          (targetName.isNotEmpty && v.chainName == targetName)) ||
+                                          _sameChainName(v.chainName, targetName)) ||
                                       item.delegate.organizationUID == entry.key ||
-                                      (targetName.isNotEmpty &&
-                                          item.delegate.allOrganizationNames.contains(targetName)) ||
-                                      (targetName.isNotEmpty && item.delegate.organizationName == targetName);
+                                      item.delegate.allOrganizationNames
+                                          .any((n) => _sameChainName(n, targetName)) ||
+                                      _sameChainName(item.delegate.organizationName, targetName);
                                 }).length;
 
                           return DropdownMenuItem<String>(
@@ -2351,7 +2390,7 @@ class _AttendanceDetailsBottomSheetState
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    '${isAll ? l10n.hrAttAllChains : entry.value} ($count)',
+                                    '${isAll ? l10n.hrAttAllChains : _formatChainName(entry.value)} ($count)',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       
                                       fontWeight: entry.key == _selectedOrgId

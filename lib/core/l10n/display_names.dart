@@ -57,7 +57,15 @@ String chainDisplayName(String raw, {bool isArabic = true}) {
 String localizeChainName(String raw, AppLocalizations? l10n) {
   final clean = raw.trim();
   if (l10n == null || clean.isEmpty) return clean;
-  switch (chainKeyOf(clean)) {
+  return localizeChainKey(chainKeyOf(clean), clean, l10n);
+}
+
+/// Localized display name of a known [key]; [ChainKey.other] returns [raw]
+/// trimmed. For callers that found the chain another way (TAS-865: the
+/// supervisor sheet reads it from the branch name prefix first).
+String localizeChainKey(ChainKey key, String raw, AppLocalizations l10n) {
+  final clean = raw.trim();
+  switch (key) {
     case ChainKey.fathalla:
       return l10n.chainFathallaMarket;
     case ChainKey.beitElGomla:

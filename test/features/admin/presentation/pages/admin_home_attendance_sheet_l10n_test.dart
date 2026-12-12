@@ -133,6 +133,10 @@ Future<void> _pumpSheet(
   WidgetTester t,
   Locale locale, {
   String initialFilter = 'all',
+  Map<String, String> chains = const {'org-carrefour': 'Carrefour'},
+  Map<String, ({String organizationId, String organizationName})> rowChains =
+      const {},
+  List<String?>? branchNames,
 }) async {
   t.view.physicalSize = const Size(800, 2400);
   t.view.devicePixelRatio = 1.0;
@@ -150,8 +154,20 @@ Future<void> _pumpSheet(
       home: Scaffold(
         body: debugAdminAttendanceSheet(
           adminDelegate: _supervisor,
-          rows: _rows,
-          chains: const {'org-carrefour': 'Carrefour'},
+          rows: branchNames == null
+              ? _rows
+              : [
+                  for (var i = 0; i < _rows.length; i++)
+                    (
+                      delegate: _rows[i].delegate,
+                      checkInTime: _rows[i].checkInTime,
+                      checkOutTime: _rows[i].checkOutTime,
+                      branchName: branchNames[i],
+                      isOnLeave: _rows[i].isOnLeave,
+                    ),
+                ],
+          chains: chains,
+          rowChains: rowChains,
           initialFilter: initialFilter,
         ),
       ),
@@ -273,5 +289,84 @@ void main() {
       ar.adminHomeChainsRequested(2),
       startsWith('تم إرسال طلب ضم 2 سلسلة للشركة.'),
     );
+  });
+
+  group('TAS-865: chain names from raw data follow the language', () {
+    // Raw names as stored: Arabic organization names and an English branch
+    // that starts with the chain name.
+    const rawChains = {
+      'org-carrefour': 'كارفور',
+      'org-zahran': 'زهران ماركت',
+      'org-fathalla': 'fathalla',
+    };
+    const rowChains = {
+      'd1': (organizationId: 'org-carrefour', organizationName: 'كارفور'),
+      'd3': (organizationId: 'org-zahran', organizationName: 'زهران ماركت'),
+    };
+    const branchNames = <String?>[
+      'Carrefour City Centre',
+      'Al Barsha',
+      null,
+      null,
+    ];
+
+    Future<void> pump(WidgetTester t, Locale locale) => _pumpSheet(
+      t,
+      locale,
+      chains: rawChains,
+      rowChains: rowChains,
+      branchNames: branchNames,
+    );
+
+    testWidgets('English: filter and badges in English, no Arabic', (t) async {
+      await pump(t, const Locale('en'));
+      await _pickStatus(t, 'Present today (2)', 'All delegates (4)');
+
+      final bad = _visibleStrings(t).where(_arabic.hasMatch).toSet();
+      expect(bad, isEmpty, reason: 'Arabic text in the English sheet: $bad');
+      // Badge of the present delegate (branch prefix) and the absent one.
+      expect(find.text('Carrefour'), findsWidgets);
+      expect(find.text('Zahran Market'), findsWidgets);
+
+      await t.tap(find.text('All chains (4)').first);
+      await t.pumpAndSettle();
+      expect(find.text('Carrefour (1)'), findsWidgets);
+      expect(find.text('Zahran Market (1)'), findsWidgets);
+      expect(find.text('Fathalla Market (0)'), findsWidgets);
+      final menuBad = _visibleStrings(t).where(_arabic.hasMatch).toSet();
+      expect(menuBad, isEmpty, reason: 'Arabic in the chain menu: $menuBad');
+
+      // The filter still filters.
+      await t.tap(find.text('Carrefour (1)').last);
+      await t.pumpAndSettle();
+      expect(find.text('Present Delegate'), findsOneWidget);
+      expect(find.text('Absent Delegate'), findsNothing);
+    });
+
+    testWidgets('Arabic: the chain names stay Arabic', (t) async {
+      await pump(t, const Locale('ar'));
+      await _pickStatus(t, 'الحاضرون اليوم (2)', 'إجمالي المناديب (4)');
+      expect(find.text('كارفور'), findsWidgets);
+      expect(find.text('زهران ماركت'), findsWidgets);
+
+      await t.tap(find.text('جميع السلاسل (4)').first);
+      await t.pumpAndSettle();
+      expect(find.text('كارفور (1)'), findsWidgets);
+      expect(find.text('زهران ماركت (1)'), findsWidgets);
+      expect(find.text('فتح الله ماركت (0)'), findsWidgets);
+      await t.tap(find.text('زهران ماركت (1)').last);
+      await t.pumpAndSettle();
+      expect(find.text('Absent Delegate'), findsOneWidget);
+      expect(find.text('Present Delegate'), findsNothing);
+    });
+
+    testWidgets('Arabic → English from the cached sheet', (t) async {
+      await pump(t, const Locale('ar'));
+      expect(find.text('كارفور'), findsWidgets);
+
+      await pump(t, const Locale('en'));
+      expect(find.text('Carrefour'), findsWidgets);
+      expect(find.text('كارفور'), findsNothing);
+    });
   });
 }
