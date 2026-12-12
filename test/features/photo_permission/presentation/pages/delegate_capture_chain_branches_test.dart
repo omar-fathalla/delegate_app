@@ -149,6 +149,25 @@ void main() {
     expect(find.text('فرع تجريبي DEV'), findsNothing);
   });
 
+  testWidgets('a foreign branch id with a chain branch\'s name is hidden', (
+    t,
+  ) async {
+    // TAS-758: with the chain list loaded, a branch is matched by id only;
+    // «leak9» belongs to another chain even though its name looks like z1.
+    await pump(
+      t,
+      _perm({'z2': 'T3 Departures', 'leak9': 't3 arrivals hall'}),
+      chain: ChainBranches([
+        _b('z1', 'T3 Arrivals Hall'),
+        _b('z2', 'T3 Departures'),
+      ]),
+    );
+    // Only z2 is left, so it is picked by itself.
+    expect(find.byKey(const Key('capture_first_photo')), findsOneWidget);
+    expect(find.text('t3 arrivals hall'), findsNothing);
+    expect(find.text('T3 Arrivals Hall'), findsNothing);
+  });
+
   testWidgets('no branch ids: the chain\'s nested zones are offered', (
     t,
   ) async {
