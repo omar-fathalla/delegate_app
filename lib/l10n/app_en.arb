@@ -3109,6 +3109,7 @@
   "delegateMsgAccountStoppedBody": "Your account is not active right now. Ask your supervisor for the reason",
   "delegateMsgSignInAgainTitle": "You need to sign in again",
   "delegateMsgSignInAgainBody": "There was a system update. Sign in with the same mobile number and national ID",
+  "delegateMsgIdCardChangedBody": "Your ID card was changed and is waiting for the administration's review. You can sign in once it is reviewed.",
   "delegateMsgDeviceUnreadableTitle": "A problem with this phone",
   "delegateMsgDeviceUnreadableBody": "Close the app completely and open it again. If it keeps happening, call support",
   "delegateMsgNotAllowedTitle": "We can't open this",

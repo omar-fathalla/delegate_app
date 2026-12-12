@@ -6552,6 +6552,12 @@ abstract class AppLocalizations {
   /// **'There was a system update. Sign in with the same mobile number and national ID'**
   String get delegateMsgSignInAgainBody;
 
+  /// No description provided for @delegateMsgIdCardChangedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your ID card was changed and is waiting for the administration\'s review. You can sign in once it is reviewed.'**
+  String get delegateMsgIdCardChangedBody;
+
   /// No description provided for @delegateMsgDeviceUnreadableTitle.
   ///
   /// In en, this message translates to:

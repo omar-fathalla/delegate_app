@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3738,6 +3737,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get delegateMsgSignInAgainBody =>
       'فيه تحديث في النظام. ادخل بنفس رقم الموبايل والرقم القومي';
+
+  @override
+  String get delegateMsgIdCardChangedBody =>
+      'بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.';
 
   @override
   String get delegateMsgDeviceUnreadableTitle => 'فيه مشكلة في الموبايل';

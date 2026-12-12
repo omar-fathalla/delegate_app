@@ -185,8 +185,8 @@ export function reuploadSetsDelegatePending(docType: string): boolean {
   return docType === "nationalIdFront" || docType === "nationalIdBack";
 }
 
-/** TAS-857: why the session was closed (forceLogoutReason). */
-export const ID_CARD_CHANGED_LOGOUT_REASON = "id_card_changed";
+// TAS-875: the sign-out code and text are in force_logout_logic.ts
+// (ID_CARD_CHANGED_LOGOUT_CODE / ID_CARD_CHANGED_LOGOUT_MESSAGE).
 
 /**
  * TAS-857 (Grok note 2): the upload really moves the delegate from `active`
