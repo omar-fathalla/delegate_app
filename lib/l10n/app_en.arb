@@ -2616,6 +2616,7 @@
   "catUnauthorizedPhoto": "Photography without permission",
   "catDataMissing": "Missing data / features not enabled",
   "catOther": "Other",
+  "catLateArrival": "Late arrival",
   "themeModeTitle": "Appearance",
   "themeModeSystem": "System default",
   "themeModeSystemHint": "Follows your phone's dark theme setting",

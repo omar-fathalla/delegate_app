@@ -12,8 +12,10 @@
 
 import {CompanyCurrency, companyCurrencyFromCode} from "./company_currency";
 
+// TAS-827: LATE_ARRIVAL added. Deploy this to production before the app
+// version that offers it, or the supervisor gets "نوع المخالفة غير صحيح.".
 export const PENALTY_CATEGORIES = [
-  "UNAUTHORIZED_PHOTOGRAPHY", "DATA_MISSING", "THEFT", "PROTOCOL_BREACH", "OTHER",
+  "UNAUTHORIZED_PHOTOGRAPHY", "DATA_MISSING", "THEFT", "PROTOCOL_BREACH", "LATE_ARRIVAL", "OTHER",
 ];
 export const MAX_FINE = 10000;
 

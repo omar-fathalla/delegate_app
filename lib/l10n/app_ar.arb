@@ -2079,6 +2079,7 @@
   "catUnauthorizedPhoto": "تصوير بدون إذن رسمي",
   "catDataMissing": "عدم تفعيل خصائص / بيانات ناقصة",
   "catOther": "أخرى",
+  "catLateArrival": "تأخير عن الحضور",
   "themeModeTitle": "المظهر",
   "themeModeSystem": "تلقائي (حسب الموبايل)",
   "themeModeSystemHint": "يتبع إعداد الوضع الداكن في جهازك",

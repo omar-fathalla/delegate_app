@@ -1022,6 +1022,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         repeatedFine: rule.repeatedFine,
         isConfidential: rule.isConfidential,
         category: rule.category,
+        categoryRaw: rule.categoryRaw,
         createdAt: rule.createdAt,
         updatedAt: DateTime.now(),
         createdBy: rule.createdBy,
