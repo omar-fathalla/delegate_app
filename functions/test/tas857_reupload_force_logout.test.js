@@ -6,13 +6,19 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {MemoryFirestore} = require("./helpers/memory_firestore");
 const L = require("../lib/supervisor_delegate_doc_reupload_logic");
-const {forceLogoutOtherCopies} = require("../lib/force_logout_person");
+const {FIRESTORE_SENTINELS, forceLogoutOtherCopies} = require("../lib/force_logout_person");
+const FL = require("../lib/force_logout_logic");
 
 const PHONE = "01055550857";
 const NID = "29001010800857";
 const OTHER_NID = "29112120900857";
 const pathOf = (org, co, id) => `organizations/${org}/companies/${co}/delegates/${id}`;
-const FIELDS = {requireReLogin: true, forceLogoutAt: "t", forceLogoutReason: "id_card_changed", forceLogoutBy: "sup"};
+// TAS-875: the same fields the callable builds (readable reason + code).
+const FIELDS = FL.forceLogoutFields({
+  reason: FL.ID_CARD_CHANGED_LOGOUT_MESSAGE,
+  code: FL.ID_CARD_CHANGED_LOGOUT_CODE,
+  by: "sup",
+}, FIRESTORE_SENTINELS);
 
 function world(docs = {}, users = {}) {
   const db = new MemoryFirestore();
@@ -64,7 +70,9 @@ test("other copies: the active autoLink copy in another chain is signed out; the
   assert.equal(wroteUploaded, false);
   const other = db._store.get(pathOf("oB", "c2", "d1"));
   assert.equal(other.requireReLogin, true);
-  assert.equal(other.forceLogoutReason, "id_card_changed");
+  // TAS-875: old app builds show forceLogoutReason as written: text, not a code.
+  assert.equal(other.forceLogoutReason, FL.ID_CARD_CHANGED_LOGOUT_MESSAGE);
+  assert.equal(other.forceLogoutCode, "id_card_changed");
   assert.equal(db._store.get(pathOf("oC", "c9", "x1")).requireReLogin, undefined);
 });
 
@@ -118,4 +126,41 @@ test("callable: the uploaded copy is stamped inside the transaction; the others 
   for (const pii of ["phone", "nationalId", "nationalityID", "fullName"]) {
     assert.ok(!logs.includes(pii), pii);
   }
+});
+
+// ─── TAS-875: readable reason + forceLogoutCode ──────────────────────────
+const fakeSentinels = {serverTimestamp: () => "ts", deleteField: () => "DEL"};
+
+test("TAS-875 forceLogoutFields: the reason is readable text and the code goes to forceLogoutCode", () => {
+  const f = FL.forceLogoutFields({
+    reason: FL.ID_CARD_CHANGED_LOGOUT_MESSAGE, code: FL.ID_CARD_CHANGED_LOGOUT_CODE, by: "sup",
+  }, fakeSentinels);
+  assert.deepEqual(f, {
+    requireReLogin: true,
+    forceLogoutAt: "ts",
+    forceLogoutReason: FL.ID_CARD_CHANGED_LOGOUT_MESSAGE,
+    forceLogoutCode: "id_card_changed",
+    forceLogoutBy: "sup",
+  });
+  // Never a code-shaped reason (what the app showed raw in TAS-875).
+  assert.doesNotMatch(f.forceLogoutReason, /^[a-z0-9]+(_[a-z0-9]+)+$/);
+  assert.match(f.forceLogoutReason, /بطاقتك اتغيرت/);
+});
+
+test("TAS-875 forceLogoutFields: a sign-out without a code deletes the old forceLogoutCode", () => {
+  const f = FL.forceLogoutFields({reason: "سبب الأدمن", by: "sa"}, fakeSentinels);
+  assert.equal(f.forceLogoutCode, "DEL");
+  assert.equal(f.forceLogoutReason, "سبب الأدمن");
+});
+
+test("TAS-875 reLoginClearFields: the sign-in clear removes forceLogoutCode too", () => {
+  assert.deepEqual(FL.reLoginClearFields(fakeSentinels), {
+    requireReLogin: false, reLoginCompletedAt: "ts", forceLogoutCode: "DEL",
+  });
+});
+
+test("TAS-875 callable source: the reupload builds its fields with the shared helper (text + code)", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../src/supervisor_delegate_doc_reupload.ts"), "utf8");
+  assert.match(src, /forceLogoutFields\(\{\s*reason: ID_CARD_CHANGED_LOGOUT_MESSAGE,\s*code: ID_CARD_CHANGED_LOGOUT_CODE,/);
+  assert.doesNotMatch(src, /forceLogoutReason:/);
 });

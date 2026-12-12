@@ -2462,6 +2462,7 @@
   "delegateMsgAccountStoppedBody": "حسابك مش شغال دلوقتي. كلّم المشرف بتاعك يعرّفك السبب",
   "delegateMsgSignInAgainTitle": "محتاج تدخل تاني",
   "delegateMsgSignInAgainBody": "فيه تحديث في النظام. ادخل بنفس رقم الموبايل والرقم القومي",
+  "delegateMsgIdCardChangedBody": "بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.",
   "delegateMsgDeviceUnreadableTitle": "فيه مشكلة في الموبايل",
   "delegateMsgDeviceUnreadableBody": "اقفل التطبيق خالص وافتحه تاني. لو فضلت، كلّم الدعم",
   "delegateMsgNotAllowedTitle": "مش قادرين نفتح ده",

@@ -31,13 +31,21 @@ import {
   canForceLogoutPerson,
   delegateDocPath,
   delegateIdOfPath,
+  forceLogoutFields,
   forceLogoutTargets,
   parseForceLogoutInput,
+  reLoginClearFields,
   reLoginClearPaths,
   writeEachIgnoringMissing,
 } from "./force_logout_logic";
 
 type Db = admin.firestore.Firestore;
+
+/** TAS-875: the real Firestore sentinels for forceLogoutFields. */
+export const FIRESTORE_SENTINELS = {
+  serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  deleteField: () => admin.firestore.FieldValue.delete(),
+};
 
 const MESSAGES: Record<string, string> = {
   sign_in_required: "يجب تسجيل الدخول أولاً.",
@@ -140,12 +148,10 @@ export async function handleForceLogoutDelegatePerson(
   }
   const {paths, matched} = forceLogoutTargets(targetPath, profiles);
 
-  const result = await writeEachIgnoringMissing(paths, (path) => db.doc(path).update({
-    requireReLogin: true,
-    forceLogoutAt: admin.firestore.FieldValue.serverTimestamp(),
-    forceLogoutReason: input.reason,
-    forceLogoutBy: callerUid,
-  }));
+  // TAS-875: no code here, so an old forceLogoutCode (id_card_changed) is
+  // deleted and the app shows this admin's reason.
+  const fields = forceLogoutFields({reason: input.reason, by: callerUid}, FIRESTORE_SENTINELS);
+  const result = await writeEachIgnoringMissing(paths, (path) => db.doc(path).update(fields));
   if (result.failed.length > 0) {
     console.error("forceLogoutDelegatePerson write failed", {
       delegateId: input.delegateId,
@@ -211,10 +217,8 @@ export async function clearReLoginFlags(
   try {
     const paths = reLoginClearPaths(profiles);
     if (paths.length === 0) return {cleared: 0, skipped: 0, failed: 0};
-    const result = await writeEachIgnoringMissing(paths, (path) => db.doc(path).update({
-      requireReLogin: false,
-      reLoginCompletedAt: admin.firestore.FieldValue.serverTimestamp(),
-    }));
+    const fields = reLoginClearFields(FIRESTORE_SENTINELS);
+    const result = await writeEachIgnoringMissing(paths, (path) => db.doc(path).update(fields));
     for (const path of result.skipped) {
       console.warn("delegateLoginV2 re-login clear skipped: link doc missing", {delegateId: delegateIdOfPath(path), path});
     }

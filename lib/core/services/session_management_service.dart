@@ -211,6 +211,37 @@ class SessionManagementService {
     return requireReLogin;
   }
 
+  /// TAS-875: the server code for a sign-out after a supervisor replaced the
+  /// ID card (`forceLogoutCode`).
+  static const idCardChangedLogoutCode = 'id_card_changed';
+
+  static final _codeShaped = RegExp(r'^[a-z0-9]+(_[a-z0-9]+)+$');
+
+  /// TAS-875: a reason that looks like a machine code (`id_card_changed`:
+  /// lower case words joined by `_`, at least one `_`) is not shown to the
+  /// delegate. A one-word admin reason such as `test` still shows.
+  static bool looksLikeCode(String? reason) =>
+      reason != null && _codeShaped.hasMatch(reason.trim());
+
+  /// TAS-875: what the delegate is told for a forced sign-out on [data] (a
+  /// delegate or company doc). `forceLogoutCode` wins: `id_card_changed` is
+  /// the app's own localized words, never the stored text. Otherwise the
+  /// admin's reason under the fixed title, unless it looks like a code
+  /// (then the default body).
+  static ({DelegateMessage kind, String? adminReason}) forcedSignOutMessage(
+    Map<String, dynamic> data,
+  ) {
+    if (data['forceLogoutCode'] == idCardChangedLogoutCode) {
+      return (kind: DelegateMessage.idCardChanged, adminReason: null);
+    }
+    final raw = data['forceLogoutReason'];
+    final reason = raw is String ? raw : null;
+    return (
+      kind: DelegateMessage.signInAgain,
+      adminReason: looksLikeCode(reason) ? null : reason,
+    );
+  }
+
   /// فحص صلاحية جلسة المندوب المسجل محلياً
   static Future<SessionVerificationResult> checkSessionStatus({
     required Delegate delegate,
@@ -286,12 +317,12 @@ class SessionManagementService {
             forceLogoutAt: stamp is Timestamp ? stamp.toDate() : null,
             authLastSignIn: lastSignIn,
           )) {
-            final reason = data['forceLogoutReason'] as String? ??
-                'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.';
+            final message = forcedSignOutMessage(data);
             return SessionVerificationResult.invalid(
-              reason: reason,
-              messageKind: DelegateMessage.signInAgain,
-              adminReason: data['forceLogoutReason'] as String?,
+              reason: message.adminReason ??
+                  'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.',
+              messageKind: message.kind,
+              adminReason: message.adminReason,
             );
           }
 
@@ -308,11 +339,12 @@ class SessionManagementService {
             final compResetAt = compData['delegatesForceLogoutAt'] as Timestamp?;
             if (compResetAt != null) {
               if (forceLogoutApplies(compResetAt.toDate(), sessionStart)) {
+                final message = forcedSignOutMessage(compData);
                 return SessionVerificationResult.invalid(
-                  reason: compData['forceLogoutReason'] as String? ??
+                  reason: message.adminReason ??
                       'تم إنهاء جلسات مناديب الشركة لتحديث البيانات. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.',
-                  messageKind: DelegateMessage.signInAgain,
-                  adminReason: compData['forceLogoutReason'] as String?,
+                  messageKind: message.kind,
+                  adminReason: message.adminReason,
                 );
               }
             }
@@ -486,6 +518,8 @@ class SessionManagementService {
             'requireReLogin': true,
             'forceLogoutAt': FieldValue.serverTimestamp(),
             'forceLogoutReason': defaultReason,
+            // TAS-875: an old id_card_changed code must not hide this reason.
+            'forceLogoutCode': FieldValue.delete(),
             'forceLogoutBy': adminUid ?? 'super-admin',
           });
         }

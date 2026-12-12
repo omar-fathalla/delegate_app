@@ -20,7 +20,6 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {FieldValue} from "firebase-admin/firestore";
 import {
-  ID_CARD_CHANGED_LOGOUT_REASON,
   SUPERVISOR_ID_REUPLOAD_REASON,
   decideSupervisorDocReupload,
   documentKeyForDocType,
@@ -29,7 +28,12 @@ import {
   reuploadClosesSessions,
   reuploadSetsDelegatePending,
 } from "./supervisor_delegate_doc_reupload_logic";
-import {forceLogoutOtherCopies} from "./force_logout_person";
+import {FIRESTORE_SENTINELS, forceLogoutOtherCopies} from "./force_logout_person";
+import {
+  ID_CARD_CHANGED_LOGOUT_CODE,
+  ID_CARD_CHANGED_LOGOUT_MESSAGE,
+  forceLogoutFields,
+} from "./force_logout_logic";
 import {validateDelegateDocumentObjectPath} from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType, requestRefFields} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
@@ -125,12 +129,13 @@ export const supervisorReuploadDelegateDocument = functions
     const toPending = reuploadSetsDelegatePending(docType);
     const reqRef = db.collection("delegate_requests").doc(delegateUid);
     // TAS-857: same fields as forceLogoutDelegatePerson (TAS-807).
-    const logoutFields = {
-      requireReLogin: true,
-      forceLogoutAt: FieldValue.serverTimestamp(),
-      forceLogoutReason: ID_CARD_CHANGED_LOGOUT_REASON,
-      forceLogoutBy: caller.uid,
-    };
+    // TAS-875: the reason is text the delegate reads (old app builds show
+    // it as written); the code is in forceLogoutCode for the new app.
+    const logoutFields = forceLogoutFields({
+      reason: ID_CARD_CHANGED_LOGOUT_MESSAGE,
+      code: ID_CARD_CHANGED_LOGOUT_CODE,
+      by: caller.uid,
+    }, FIRESTORE_SENTINELS);
 
     // TAS-534: one transaction writes the delegate, the activation request
     // and the delegate's one open doc_reupload request (created here or
