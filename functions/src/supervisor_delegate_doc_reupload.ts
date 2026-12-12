@@ -8,19 +8,28 @@
  * the ID document restores `active`. A new personal photo or payment receipt
  * keeps the delegate `active`; the document itself waits for review.
  *
+ * TAS-857: when the new ID card moves an `active` copy to `pending`, the open
+ * sessions close: requireReLogin + forceLogoutAt on this copy in the same
+ * transaction, then on every other copy of the person (match only, any
+ * status, forceLogoutOtherCopies) best-effort. Deploy with TAS-807
+ * (matchDelegatePersonDocs) on the same commit.
+ *
  * Deploy: functions:tashil-mobile-notifications:supervisorReuploadDelegateDocument
  */
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {FieldValue} from "firebase-admin/firestore";
 import {
+  ID_CARD_CHANGED_LOGOUT_REASON,
   SUPERVISOR_ID_REUPLOAD_REASON,
   decideSupervisorDocReupload,
   documentKeyForDocType,
   isKnownSupervisorReuploadDocType,
   mergeReuploadedDocument,
+  reuploadClosesSessions,
   reuploadSetsDelegatePending,
 } from "./supervisor_delegate_doc_reupload_logic";
+import {forceLogoutOtherCopies} from "./force_logout_person";
 import {validateDelegateDocumentObjectPath} from "./privileged_delegate_doc_reupload_logic";
 import {refFieldsForDocType, requestRefFields} from "./delegate_doc_ref_fields";
 import {claimBackedCaller} from "./staff_claims";
@@ -115,11 +124,18 @@ export const supervisorReuploadDelegateDocument = functions
     const refFields = refFieldsForDocType(docType, newUrl, newPath);
     const toPending = reuploadSetsDelegatePending(docType);
     const reqRef = db.collection("delegate_requests").doc(delegateUid);
+    // TAS-857: same fields as forceLogoutDelegatePerson (TAS-807).
+    const logoutFields = {
+      requireReLogin: true,
+      forceLogoutAt: FieldValue.serverTimestamp(),
+      forceLogoutReason: ID_CARD_CHANGED_LOGOUT_REASON,
+      forceLogoutBy: caller.uid,
+    };
 
     // TAS-534: one transaction writes the delegate, the activation request
     // and the delegate's one open doc_reupload request (created here or
     // extended), so two quick uploads (ID front, then back) never open two.
-    const opened = await db.runTransaction(async (tx) => {
+    const txOut = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(delegateRef);
       const cur = fresh.data() || {};
       // TAS-534 review (2): decide again on the transaction's read, so a
@@ -144,9 +160,14 @@ export const supervisorReuploadDelegateDocument = functions
       // pointer is written on the delegate copy any more.
       const state = await readOpenDocReuploadTx(tx, db, delegateUid);
       const documents = mergeReuploadedDocument(cur.documents, docType, newUrl, at, newPath);
+      // TAS-857: an active copy whose ID card changes closes the open
+      // session in the same write (Grok note 3), so this copy is always
+      // signed out even if the other copies below fail.
+      const closes = reuploadClosesSessions(cur.status, docType);
       tx.update(delegateRef, {
         ...refFields,
         ...(toPending ? {status: "pending", statusReason: SUPERVISOR_ID_REUPLOAD_REASON} : {}),
+        ...(closes ? {...logoutFields} : {}),
         documents,
         ...(cur[OPEN_DOC_REUPLOAD_FIELD] !== undefined ? {[OPEN_DOC_REUPLOAD_FIELD]: FieldValue.delete()} : {}),
         updatedAt: FieldValue.serverTimestamp(),
@@ -189,8 +210,29 @@ export const supervisorReuploadDelegateDocument = functions
             {...clearProposedIdFields(), [PROPOSED_ID_REJECTED]: FieldValue.delete()} : {}),
         },
       });
-      return upsert.created ? {id: upsert.id, data: upsert.data} : null;
+      return {
+        opened: upsert.created ? {id: upsert.id, data: upsert.data} : null,
+        closes,
+        person: closes ? cur : null,
+      };
     });
+    const opened = txOut.opened;
+
+    if (txOut.closes && txOut.person) {
+      // TAS-857: the other copies of the person (every chain, any status,
+      // match only). Best-effort: the upload is saved and this copy is
+      // already signed out; TAS-772 (a) blocks a new sign-in anyway.
+      try {
+        const out = await forceLogoutOtherCopies(txOut.person, delegateRef.path, logoutFields);
+        functions.logger.info("id card change: other copies signed out", {
+          delegateId: delegateUid, updated: out.updated, skipped: out.skipped, matched: out.matched,
+        });
+      } catch (err) {
+        functions.logger.error("id card change: signing out other copies failed", {
+          delegateId: delegateUid, code: String((err as {code?: unknown})?.code ?? ""),
+        });
+      }
+    }
 
     if (docType === "personalPhoto") {
       await db.collection("users").doc(delegateUid).set(

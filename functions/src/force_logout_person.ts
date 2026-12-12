@@ -61,6 +61,32 @@ export interface ForceLogoutContext {
   auth?: {uid: string; token?: {firebase?: {sign_in_provider?: string}}} | null;
 }
 
+/**
+ * TAS-857: signs out every other copy of the person of [target] (the doc at
+ * [targetPath], already stamped by the caller). Match only
+ * (matchDelegatePersonDocs), any status. A doc without a valid phone +
+ * national ID pair has no other copies to find: nothing is written. Throws
+ * on a failed lookup or write; the caller decides (best-effort there).
+ */
+export async function forceLogoutOtherCopies(
+  target: Record<string, unknown>,
+  targetPath: string,
+  fields: Record<string, unknown>,
+  deps: PersonMatchDeps = {db: admin.firestore(), auth: admin.auth()},
+): Promise<{updated: number; skipped: number; matched: boolean}> {
+  const login = validateLoginInput(extractPhone(target), extractNationalId(target));
+  if (!login.ok) return {updated: 0, skipped: 0, matched: false};
+  const match = await matchDelegatePersonDocs({phone: login.phone, nationalId: login.nationalId}, deps);
+  const paths = Array.from(new Set(match.profiles
+    .map((p) => p.path)
+    .filter((p): p is string => !!p && p !== targetPath))).sort();
+  const result = await writeEachIgnoringMissing(paths, (path) => deps.db.doc(path).update(fields));
+  if (result.failed.length > 0) {
+    throw new Error(`force logout write failed on ${result.failed.length} copies`);
+  }
+  return {updated: result.updated.length, skipped: result.skipped.length, matched: true};
+}
+
 /** The callable's body; deps are parameters so the unit tests use an in-memory Firestore. */
 export async function handleForceLogoutDelegatePerson(
   data: unknown,

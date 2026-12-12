@@ -185,6 +185,20 @@ export function reuploadSetsDelegatePending(docType: string): boolean {
   return docType === "nationalIdFront" || docType === "nationalIdBack";
 }
 
+/** TAS-857: why the session was closed (forceLogoutReason). */
+export const ID_CARD_CHANGED_LOGOUT_REASON = "id_card_changed";
+
+/**
+ * TAS-857 (Grok note 2): the upload really moves the delegate from `active`
+ * to `pending` (the ID card changed on an active copy). A second side of the
+ * card on a copy that is already `pending` does not sign the person out
+ * again (each write wakes the delegate triggers on every copy).
+ */
+export function reuploadClosesSessions(currentStatus: unknown, docType: string): boolean {
+  const status = typeof currentStatus === "string" ? currentStatus.trim().toLowerCase() : "";
+  return status === "active" && reuploadSetsDelegatePending(docType);
+}
+
 /**
  * After a privileged review of a document: the delegate goes back to
  * `active` when it is `pending` only because a supervisor replaced the ID

@@ -186,3 +186,43 @@ test("supervisor o1 cannot reupload delegate that exists only under o2", async (
   assert.equal(after.status, before.status);
   assert.deepEqual(after.documents, before.documents);
 });
+// ─── TAS-857: a new ID card closes the open sessions on every copy ───────
+test("TAS-857: ID front on an active copy signs out every copy of the person; the back side does not write again", async () => {
+  const person = {phoneNumber: "01055550857", nationalityID: "29001010800857", fullName: "مندوب وهمي 857"};
+  await db.doc(delPath("o1", "c1", "p857")).set({...baseActive("o1", "c1", "p857", [...DOCS_3]), ...person});
+  // autoLink copy in another chain (TAS-772): same phone + national ID, active.
+  await db.doc(delPath("o2", "c1", "p857")).set({...baseActive("o2", "c1", "p857", [...DOCS_3]), ...person});
+  // Same phone, another person's national ID (TAS-435): untouched.
+  await db.doc(delPath("o2", "c1", "x857")).set({...baseActive("o2", "c1", "x857", [...DOCS_3]),
+    ...person, nationalityID: "29112120900857", fullName: "شخص تاني"});
+
+  const r = await call({uid: "p857", docType: "nationalIdFront", newUrl: "https://cdn.example/857-f.jpg"});
+  assert.equal(r.status, "pending");
+  const mine = (await db.doc(delPath("o1", "c1", "p857")).get()).data();
+  assert.equal(mine.requireReLogin, true);
+  assert.ok(mine.forceLogoutAt, "forceLogoutAt on the uploaded copy");
+  assert.equal(mine.forceLogoutReason, "id_card_changed");
+  assert.equal(mine.forceLogoutBy, "sup");
+  const other = (await db.doc(delPath("o2", "c1", "p857")).get()).data();
+  assert.equal(other.requireReLogin, true);
+  assert.equal(other.forceLogoutReason, "id_card_changed");
+  assert.equal((await db.doc(delPath("o2", "c1", "x857")).get()).get("requireReLogin"), undefined);
+
+  // Back side while already pending (Grok note 2): no second sign-out.
+  const firstAt = other.forceLogoutAt.toMillis();
+  await db.doc(delPath("o2", "c1", "p857")).update({requireReLogin: false});
+  await db.doc(delPath("o1", "c1", "p857")).update({requireReLogin: false});
+  const r2 = await call({uid: "p857", docType: "nationalIdBack", newUrl: "https://cdn.example/857-b.jpg"});
+  assert.equal(r2.status, "pending");
+  const other2 = (await db.doc(delPath("o2", "c1", "p857")).get()).data();
+  assert.equal(other2.requireReLogin, false);
+  assert.equal(other2.forceLogoutAt.toMillis(), firstAt);
+  assert.equal((await db.doc(delPath("o1", "c1", "p857")).get()).get("requireReLogin"), false);
+});
+
+test("TAS-857: a new personal photo signs nobody out", async () => {
+  const person = {phoneNumber: "01055560857", nationalityID: "29001010900857"};
+  await db.doc(delPath("o1", "c1", "q857")).set({...baseActive("o1", "c1", "q857", [...DOCS_3]), ...person});
+  await call({uid: "q857", docType: "personalPhoto", newUrl: "https://cdn.example/857-p.jpg"});
+  assert.equal((await db.doc(delPath("o1", "c1", "q857")).get()).get("requireReLogin"), undefined);
+});
