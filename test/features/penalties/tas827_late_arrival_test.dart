@@ -5,6 +5,7 @@
 // Fake data only.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/features/penalties/data/datasources/penalty_remote_data_source.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_model.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
@@ -13,9 +14,13 @@ import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+
+class _MockStorage extends Mock implements FirebaseStorage {}
 
 class _MockDoc extends Mock implements DocumentSnapshot<Map<String, dynamic>> {}
 
@@ -149,6 +154,38 @@ void main() {
       );
     });
   });
+
+  test(
+    'a penalty marked confidential by its rule keeps the unknown category',
+    () async {
+      final fs = FakeFirebaseFirestore();
+      await fs.collection('penalty_rules').doc('seed-fake-tas827-r1').set({
+        'title': 'بند سري',
+        'defaultFine': 50,
+        'isConfidential': true,
+      });
+      await fs.collection('penalties').doc('seed-fake-tas827-p1').set({
+        'companyId': 'seed-fake-tas827-c1',
+        'companyName': 'C',
+        'createdById': 'u1',
+        'createdByName': 'U',
+        'title': 'بند سري',
+        'category': 'FUTURE_TYPE',
+        'fineAmount': 10,
+        'status': 'ISSUED',
+        'createdAt': DateTime(2026, 12, 1).toIso8601String(),
+        'updatedAt': DateTime(2026, 12, 1).toIso8601String(),
+      });
+      final ds = PenaltyRemoteDataSourceImpl(
+        firestore: fs,
+        storage: _MockStorage(),
+      );
+      final list = await ds.getCompanyPenalties('seed-fake-tas827-c1');
+      expect(list, hasLength(1));
+      expect(list.single.isConfidential, isTrue);
+      expect(list.single.toJson()['category'], 'FUTURE_TYPE');
+    },
+  );
 
   group('supervisor sheet offers and sends LATE_ARRIVAL', () {
     final sup = _d(

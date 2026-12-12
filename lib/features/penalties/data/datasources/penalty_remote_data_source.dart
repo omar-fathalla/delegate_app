@@ -499,6 +499,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           createdByPhone: p.createdByPhone,
           title: p.title,
           category: p.category,
+          categoryRaw: p.categoryRaw,
           incidentDescription: p.incidentDescription,
           fineAmount: p.fineAmount,
           currency: p.currency,
