@@ -922,8 +922,6 @@ void main() {
     });
   });
 
-  // TAS-681: outside the zone, a delegate in several chains can pick
-  // another chain from the status card.
   // TAS-855: someone viewing a delegate's log (marketing, admin, supervisor)
   // must not see the zone card, «Check again» or the QR hint. Those describe
   // the phone holder's own position, and in viewOnly no location is read, so
@@ -995,6 +993,8 @@ void main() {
         locale: const Locale('ar'),
       );
 
+      // The empty state was really built, so the checks below mean something.
+      expect(find.text('لا توجد سجلات حضور'), findsOneWidget);
       expect(find.text('أنت خارج نطاق العمل'), findsNothing);
       expect(find.text('أنت خارج نطاق الفروع المعتمدة'), findsNothing);
       expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
@@ -1004,8 +1004,17 @@ void main() {
       tester,
     ) async {
       mockAttendanceRepository.mockPaginatedItems = const [];
-      await pumpAs(tester, chainName: geofenceChain, viewOnly: false);
+      await pumpAs(
+        tester,
+        chainName: geofenceChain,
+        viewOnly: false,
+        locale: const Locale('ar'),
+      );
 
+      // Same screen state as the Arabic viewOnly test above: the card and
+      // its text are there for the delegate.
+      expect(find.text('لا توجد سجلات حضور'), findsOneWidget);
+      expect(find.text('أنت خارج نطاق العمل'), findsOneWidget);
       expect(find.byKey(const Key('attendance_recheck_button')), findsOneWidget);
     });
 
@@ -1015,6 +1024,7 @@ void main() {
       mockAttendanceRepository.mockPaginatedItems = const [];
       await pumpAs(tester, chainName: qrChain, viewOnly: true);
 
+      expect(find.text('No attendance records'), findsOneWidget);
       expect(
         find.text('Scan the QR code in the marketing office.'),
         findsNothing,
@@ -1034,6 +1044,8 @@ void main() {
     });
   });
 
+  // TAS-681: outside the zone, a delegate in several chains can pick
+  // another chain from the status card.
   group('change chain next to the zone status (TAS-681)', () {
     Delegate inChain(String org, String name) => Delegate(
           uid: 'd-$org',
