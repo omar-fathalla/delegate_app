@@ -411,7 +411,7 @@ mixin _AdminHomeHelpers {
     if (!context.mounted || names == null || names.isEmpty) return;
     AppSnackBar.showSuccess(
       context,
-      'تم إرسال طلب ضم ${names.length} سلسلة للشركة. بعد الموافقة تظهر فروعها لكل المناديب النشطين المدفوع اشتراكهم.',
+      AppLocalizations.of(context)!.adminHomeChainsRequested(names.length),
     );
   }
 
@@ -1109,7 +1109,7 @@ void openAdminHomeAddDelegate(
 }) {
   pushHrInnerPage<bool>(
     context,
-    title: 'إضافة مندوب',
+    title: AppLocalizations.of(context)!.addDelegate,
     maxWidth: HrInnerPageWidth.wide,
     builder: (_, inShell) => AddDelegateFormScreen(
       supervisor: supervisor,
@@ -1286,7 +1286,7 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
                           if (canSeeCompaniesCount)
                             fact(
                               key: const Key('admin_home_fact_companies'),
-                              label: 'عدد الشركات',
+                              label: l10n.companiesCount,
                               value: '${summary?.totalCompanies ?? 0}',
                               muted: (summary?.totalCompanies ?? 0) == 0,
                             ),
@@ -1382,7 +1382,7 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
               Navigator.pushNamed(context, '/admin/company-search');
             },
             icon: const Icon(Icons.search_rounded),
-            label: const Text('البحث عن الشركات'),
+            label: Text(AppLocalizations.of(context)!.searchCompanies),
           ),
         ],
       );
@@ -1578,13 +1578,55 @@ class _AdminHomeActionCard extends StatelessWidget {
 }
 
 
+/// TAS-840: the attendance sheet with fixed rows and no Firestore fetch, so
+/// widget tests can check its text in both languages.
+@visibleForTesting
+Widget debugAdminAttendanceSheet({
+  required Delegate adminDelegate,
+  required List<
+          ({
+            Delegate delegate,
+            DateTime? checkInTime,
+            DateTime? checkOutTime,
+            String? branchName,
+            bool isOnLeave,
+          })>
+      rows,
+  Map<String, String> chains = const {},
+  String initialFilter = 'all',
+}) {
+  _AttendanceDetailsBottomSheetState._sheetMemoryCache[
+      '${adminDelegate.companyUID}_${adminDelegate.organizationUID}'] = (
+    data: [
+      for (final r in rows)
+        _DelegateAttendanceData(
+          delegate: r.delegate,
+          checkInTime: r.checkInTime,
+          checkOutTime: r.checkOutTime,
+          branchName: r.branchName,
+          isOnLeave: r.isOnLeave,
+        ),
+    ],
+    orgs: {'all': '', ...chains},
+  );
+  return _AttendanceDetailsBottomSheet(
+    adminDelegate: adminDelegate,
+    initialFilter: initialFilter,
+    debugSkipFetch: true,
+  );
+}
+
 class _AttendanceDetailsBottomSheet extends StatefulWidget {
   final Delegate adminDelegate;
   final String initialFilter;
 
+  /// Tests only (see [debugAdminAttendanceSheet]).
+  final bool debugSkipFetch;
+
   const _AttendanceDetailsBottomSheet({
     required this.adminDelegate,
     required this.initialFilter,
+    this.debugSkipFetch = false,
   });
 
   @override
@@ -1606,7 +1648,7 @@ class _AttendanceDetailsBottomSheetState
   String _selectedOrgId = 'all';
   String _searchQuery = '';
   List<_DelegateAttendanceData> _allData = [];
-  Map<String, String> _availableOrgs = {'all': 'جميع السلاسل'};
+  Map<String, String> _availableOrgs = {'all': ''};
 
   String get _sheetCacheKey =>
       '${widget.adminDelegate.companyUID}_${widget.adminDelegate.organizationUID}';
@@ -1631,7 +1673,7 @@ class _AttendanceDetailsBottomSheetState
         _filter = 'all';
       }
       _isLoading = false;
-      _fetchAttendanceData(silent: true);
+      if (!widget.debugSkipFetch) _fetchAttendanceData(silent: true);
     } else {
       _fetchAttendanceData();
     }
@@ -1698,7 +1740,7 @@ class _AttendanceDetailsBottomSheetState
     try {
       final List<DelegateModel> delegates = [];
       final Map<String, String> orgNamesById = {};
-      final Map<String, String> discoveredOrgs = {'all': 'جميع السلاسل'};
+      final Map<String, String> discoveredOrgs = {'all': ''};
 
       // 1. Fetch delegates for the company across organizations resiliently
       // Org-admin: only the assigned organization (rules deny other chains).
@@ -2120,7 +2162,7 @@ class _AttendanceDetailsBottomSheetState
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'سجل حضور وانصراف اليوم',
+                      l10n.adminAttSheetTitle,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -2172,7 +2214,7 @@ class _AttendanceDetailsBottomSheetState
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'الحاضرون اليوم ($checkedInCount)',
+                                    l10n.adminAttSheetCheckedIn(checkedInCount),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       
                                       fontWeight: _filter == 'checked_in'
@@ -2200,7 +2242,7 @@ class _AttendanceDetailsBottomSheetState
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'الغائبون اليوم ($absentCount)',
+                                    l10n.adminAttSheetAbsent(absentCount),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       
                                       fontWeight: _filter == 'absent'
@@ -2228,7 +2270,7 @@ class _AttendanceDetailsBottomSheetState
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'إجمالي المناديب (${_allData.length})',
+                                    l10n.adminAttSheetTotal(_allData.length),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       
                                       fontWeight: _filter == 'all'
@@ -2308,7 +2350,7 @@ class _AttendanceDetailsBottomSheetState
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    '${entry.value} ($count)',
+                                    '${isAll ? l10n.hrAttAllChains : entry.value} ($count)',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       
                                       fontWeight: entry.key == _selectedOrgId
@@ -2342,7 +2384,7 @@ class _AttendanceDetailsBottomSheetState
             TextField(
               onChanged: (val) => setState(() => _searchQuery = val),
               decoration: InputDecoration(
-                hintText: 'ابحث باسم المندوب أو رقم الهاتف...',
+                hintText: l10n.adminAttSheetSearchHint,
                 prefixIcon: const Icon(Icons.search_rounded),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 border: OutlineInputBorder(
@@ -2371,7 +2413,7 @@ class _AttendanceDetailsBottomSheetState
                               ),
                               const SizedBox(height: 12),
                               Text(
-                                'لا توجد بيانات مناديب تطابق هذا البحث',
+                                l10n.adminAttSheetEmpty,
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -2444,7 +2486,7 @@ class _AttendanceDetailsBottomSheetState
                                                 Row(
                                                   children: [
                                                     Text(
-                                                      'الهاتف: ${item.delegate.phoneNumber}',
+                                                      l10n.adminAttSheetPhone(Bidi.ltr(item.delegate.phoneNumber)),
                                                       style: theme.textTheme.bodySmall?.copyWith(
                                                         color: colorScheme.onSurfaceVariant,
                                                       ),
@@ -2488,10 +2530,10 @@ class _AttendanceDetailsBottomSheetState
                                             ),
                                             child: Text(
                                               isCheckedIn
-                                                  ? 'حاضر'
+                                                  ? l10n.adminAttSheetPresent
                                                   : item.isOnLeave
                                                       ? l10n.onLeaveToday
-                                                      : 'غائب',
+                                                      : l10n.hrAttAbsent,
                                               style: theme.textTheme.labelMedium?.copyWith(
                                                 color: isCheckedIn ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
                                                 fontWeight: FontWeight.bold,
@@ -2513,7 +2555,7 @@ class _AttendanceDetailsBottomSheetState
                                             Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
                                             const SizedBox(width: 6),
                                             Text(
-                                              'الحضور: ${timeFormat.format(item.checkInTime!)}',
+                                              l10n.adminAttSheetCheckIn(timeFormat.format(item.checkInTime!)),
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                               ),
@@ -2527,8 +2569,8 @@ class _AttendanceDetailsBottomSheetState
                                             const SizedBox(width: 6),
                                             Text(
                                               item.checkOutTime != null
-                                                  ? 'الانصراف: ${timeFormat.format(item.checkOutTime!)}'
-                                                  : 'لم يسجل انصراف بعد',
+                                                  ? l10n.adminAttSheetCheckOut(timeFormat.format(item.checkOutTime!))
+                                                  : l10n.adminAttSheetNoCheckOut,
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: item.checkOutTime != null ? FontWeight.bold : FontWeight.normal,
                                                 color: item.checkOutTime != null ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
@@ -2585,7 +2627,7 @@ class _AttendanceDetailsBottomSheetState
                                                           Expanded(
                                                             child: BranchNameLabel(
                                                               branchName: visit.branchName,
-                                                              prefix: 'الفرع: ',
+                                                              prefix: l10n.adminAttSheetBranchPrefix,
                                                               transform: _cleanBranchName,
                                                               style: theme.textTheme.bodySmall?.copyWith(
                                                                 fontWeight: FontWeight.w700,
@@ -2645,7 +2687,7 @@ class _AttendanceDetailsBottomSheetState
                                                 Expanded(
                                                   child: BranchNameLabel(
                                                     branchName: item.branchName,
-                                                    prefix: 'الفرع: ',
+                                                    prefix: l10n.adminAttSheetBranchPrefix,
                                                     transform: _cleanBranchName,
                                                     style: theme.textTheme.bodySmall?.copyWith(
                                                       fontWeight: FontWeight.w700,

@@ -15970,6 +15970,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The report wasn\'t sent. Check your internet connection and try again.'**
   String get branchReportFailed;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent to add {count} chains to the company. Once approved, their branches show for every active delegate with a paid subscription.'**
+  String adminHomeChainsRequested(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s check-in and check-out log'**
+  String get adminAttSheetTitle;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Present today ({count})'**
+  String adminAttSheetCheckedIn(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Absent today ({count})'**
+  String adminAttSheetAbsent(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates ({count})'**
+  String adminAttSheetTotal(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name or phone number...'**
+  String get adminAttSheetSearchHint;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates match this search'**
+  String get adminAttSheetEmpty;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Phone: {phone}'**
+  String adminAttSheetPhone(String phone);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get adminAttSheetPresent;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in: {time}'**
+  String adminAttSheetCheckIn(String time);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out: {time}'**
+  String adminAttSheetCheckOut(String time);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'No check-out yet'**
+  String get adminAttSheetNoCheckOut;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Branch: '**
+  String get adminAttSheetBranchPrefix;
 }
 
 class _AppLocalizationsDelegate

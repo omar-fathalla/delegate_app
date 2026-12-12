@@ -5026,5 +5026,18 @@
   "branchReportFailed": "البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.",
   "@branchReportFailed": {
     "description": "TAS-769 branch location report sheet"
-  }
+  },
+  "adminHomeChainsRequested": "تم إرسال طلب ضم {count} سلسلة للشركة. بعد الموافقة تظهر فروعها لكل المناديب النشطين المدفوع اشتراكهم.",
+  "adminAttSheetTitle": "سجل حضور وانصراف اليوم",
+  "adminAttSheetCheckedIn": "الحاضرون اليوم ({count})",
+  "adminAttSheetAbsent": "الغائبون اليوم ({count})",
+  "adminAttSheetTotal": "إجمالي المناديب ({count})",
+  "adminAttSheetSearchHint": "ابحث باسم المندوب أو رقم الهاتف...",
+  "adminAttSheetEmpty": "لا توجد بيانات مناديب تطابق هذا البحث",
+  "adminAttSheetPhone": "الهاتف: {phone}",
+  "adminAttSheetPresent": "حاضر",
+  "adminAttSheetCheckIn": "الحضور: {time}",
+  "adminAttSheetCheckOut": "الانصراف: {time}",
+  "adminAttSheetNoCheckOut": "لم يسجل انصراف بعد",
+  "adminAttSheetBranchPrefix": "الفرع: "
 }
