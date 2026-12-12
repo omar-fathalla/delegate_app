@@ -4,9 +4,9 @@
  *
  * onDeleteDelegateRequestCreated (delegate_requests onCreate): for a pending
  * delete_delegate request, finds the delegate's copies in the request's
- * company, writes the server-only deleteApproverOrgUids (their chains, base
- * chain left out) and deleteCheck ('ok' / 'not_in_company'), and alerts the
- * admin of each of those chains. The rules let a chain admin read the request
+ * company, writes the server-only deleteApproverOrgUids (their chains, the
+ * base chain included since TAS-858) and deleteCheck ('ok' /
+ * 'not_in_company'), and alerts the admin of each of those chains. The rules let a chain admin read the request
  * only through deleteApproverOrgUids (organizationUIDs is client-written).
  *
  * approveDelegateDeleteRequest (callable {requestId, approve, reason}):
@@ -97,12 +97,6 @@ export async function findCompanyDelegateCopies(
   return [...found.values()];
 }
 
-async function baseChainOrgs(db: Db): Promise<string[]> {
-  const cfg = await db.doc("config/subscriptions").get();
-  const raw = cfg.get("freeChainOrgUids");
-  return Array.isArray(raw) ? raw.map((v) => String(v ?? "").trim()).filter(Boolean) : [];
-}
-
 /**
  * Org admins of a chain, by organizationUID only: the rules (users doc) and
  * the callable (orgId claim) accept that one chain, so an admin listed only
@@ -139,7 +133,7 @@ export const onDeleteDelegateRequestCreated = functions
     const db = admin.firestore();
     const uid = deleteTargetUid(req, requestId);
     const copies = await findCompanyDelegateCopies(db, uid, requestCompanyUid(req));
-    const orgs = copies.length ? approverOrgsFromCopies(copies.map((r) => r.path), await baseChainOrgs(db)) : [];
+    const orgs = copies.length ? approverOrgsFromCopies(copies.map((r) => r.path)) : [];
     await snap.ref.update({
       deleteApproverOrgUids: orgs,
       deleteCheck: copies.length ? "ok" : "not_in_company",
@@ -325,7 +319,7 @@ export const approveDelegateDeleteRequest = functions
       const stored = Array.isArray(req.deleteApproverOrgUids) ?
         (req.deleteApproverOrgUids as unknown[]).map((v) => String(v ?? "")).filter(Boolean) : [];
       const orgs = copies.length ?
-        approverOrgsFromCopies(copies.map((r) => r.path), await baseChainOrgs(db)) : stored;
+        approverOrgsFromCopies(copies.map((r) => r.path)) : stored;
       const denied = deleteCallerDenied(approver, req, callerUid, orgs);
       if (denied) fail(denied);
       targets = copies.map((r) => r.path);

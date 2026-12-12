@@ -1,7 +1,7 @@
 /**
  * Emulator test (TAS-666): delete_delegate requests are decided on the
  * server. onDeleteDelegateRequestCreated lists the chains that may review
- * (copies in the request's company, base chain left out) and alerts their
+ * (copies in the request's company, the base chain too since TAS-858) and alerts their
  * admins; approveDelegateDeleteRequest lets the super admin, technical support
  * or one of those chain admins decide, deletes every copy in the company,
  * users/{uid} and the tracking, and finishes a cleanup that stopped half way.
@@ -81,18 +81,19 @@ test("delete requests: approver chains, decision, cleanup and resume", {skip: !l
   // dx: only in CO2. A CO supervisor's request for it has no approver.
   await seedCopy(O3, CO2, "dx");
 
-  await t.test("trigger lists the request company's chains, base chain left out, and alerts their admins", async () => {
+  await t.test("trigger lists the request company's chains, base chain included, and alerts their admins", async () => {
     await request("r1", {existingDelegateUid: "d1"});
     const r1 = await fireCreate("r1");
-    assert.deepEqual(r1.deleteApproverOrgUids, [O1, O2]);
+    // TAS-858: the base chain holds d1 in CO, so its admin reviews too.
+    assert.deepEqual(r1.deleteApproverOrgUids, [BASE, O1, O2].sort());
     assert.equal(r1.deleteCheck, "ok");
     assert.equal(await exists("notifications/delete_request_r1_oa1"), true);
     assert.equal(await exists("notifications/delete_request_r1_oa2"), true);
-    assert.equal(await exists("notifications/delete_request_r1_oabase"), false);
+    assert.equal(await exists("notifications/delete_request_r1_oabase"), true);
     assert.equal(await exists("notifications/delete_request_r1_oa2list"), false);
     // TAS-851: the alert must match the app's org-admin queries (the list,
     // and markAllAsRead adds isRead == false), or the admin never sees it.
-    for (const [uid, org] of [["oa1", O1], ["oa2", O2]]) {
+    for (const [uid, org] of [["oa1", O1], ["oa2", O2], ["oabase", BASE]]) {
       const q = await db.collection("notifications")
         .where("delegateUid", "==", uid).where("organizationId", "==", org)
         .where("isRead", "==", false).get();
@@ -118,10 +119,10 @@ test("delete requests: approver chains, decision, cleanup and resume", {skip: !l
     assert.equal(rn.deleteCheck, undefined);
   });
 
-  await t.test("not approvers: supervisor, another chain's admin, the base chain's admin", async () => {
+  await t.test("not approvers: supervisor, the admin of a chain with no copy in the company", async () => {
     await rejects(call("sup", {requestId: "r1", approve: true}), "permission-denied", "not_approver");
+    // O3 holds d1 only in another company (CO2): not an approver here.
     await rejects(call("oa3", {requestId: "r1", approve: true}), "permission-denied", "org_not_approver");
-    await rejects(call("oabase", {requestId: "r1", approve: true}), "permission-denied", "org_not_approver");
     await rejects(call("sa", {requestId: "rn", approve: true}), "failed-precondition", "not_delete_request");
     assert.equal((await db.doc("delegate_requests/r1").get()).get("status"), "pending");
   });
@@ -147,6 +148,41 @@ test("delete requests: approver chains, decision, cleanup and resume", {skip: !l
     assert.equal(n.senderRole, "organizationAdmin");
     assert.equal((await call("sa", {requestId: "r1", approve: true})).alreadyDone, true);
     await rejects(call("sa", {requestId: "r1", approve: false, reason: "x"}), "failed-precondition", "not_pending");
+  });
+
+  // TAS-858 (user decision 2026-12-12): the base chain's admin approves a
+  // delegate it holds in the request's company; every company copy goes.
+  await t.test("the base chain's admin approves: every company copy goes, the other company's stays", async () => {
+    await seedCopy(BASE, CO, "d11");
+    await seedCopy(O1, CO, "d11");
+    await seedCopy(O3, CO2, "d11");
+    await db.doc("users/d11").set({role: "delegate", companyUID: CO, fake: true});
+    await request("r11", {existingDelegateUid: "d11", organizationUID: O1});
+    const r11 = await fireCreate("r11");
+    assert.deepEqual(r11.deleteApproverOrgUids, [BASE, O1].sort());
+    const n = (await db.doc("notifications/delete_request_r11_oabase").get()).data();
+    assert.equal(n.organizationId, BASE);
+    assert.equal(n.organizationUID, BASE);
+    await rejects(call("oa3", {requestId: "r11", approve: true}), "permission-denied", "org_not_approver");
+    const res = await call("oabase", {requestId: "r11", approve: true});
+    assert.equal(res.approved, true);
+    for (const o of [BASE, O1]) assert.equal(await exists(`organizations/${o}/companies/${CO}/delegates/d11`), false, o);
+    assert.equal(await exists(`organizations/${O3}/companies/${CO2}/delegates/d11`), true, "other company kept");
+    const done = (await db.doc("delegate_requests/r11").get()).data();
+    assert.equal(done.deleteReview.role, "org_admin");
+    assert.equal(done.deleteReview.orgUid, BASE);
+    assert.equal(done.deleteReview.cleanupDone, true);
+  });
+
+  // A delegate with no copy on the base chain: its admin is not an approver.
+  await t.test("the base chain's admin is not an approver when the base chain does not hold the delegate", async () => {
+    await seedCopy(O1, CO, "d12");
+    await request("r12", {existingDelegateUid: "d12", organizationUID: O1});
+    const r12 = await fireCreate("r12");
+    assert.deepEqual(r12.deleteApproverOrgUids, [O1]);
+    assert.equal(await exists("notifications/delete_request_r12_oabase"), false);
+    await rejects(call("oabase", {requestId: "r12", approve: true}), "permission-denied", "org_not_approver");
+    assert.equal((await db.doc("delegate_requests/r12").get()).get("status"), "pending");
   });
 
   await t.test("a cleanup that stopped after the claim finishes on the next call, alert sent once", async () => {

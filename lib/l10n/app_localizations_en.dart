@@ -9428,6 +9428,66 @@ class AppLocalizationsEn extends AppLocalizations {
       'The report wasn\'t sent. Check your internet connection and try again.';
 
   @override
+  String adminHomeChainsRequested(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Request sent to add $count chains to the company.',
+      one: 'Request sent to add 1 chain to the company.',
+    );
+    return '$_temp0 Once approved, their branches show for every active delegate with a paid subscription.';
+  }
+
+  @override
+  String get adminAttSheetTitle => 'Today\'s check-in and check-out log';
+
+  @override
+  String adminAttSheetCheckedIn(int count) {
+    return 'Present today ($count)';
+  }
+
+  @override
+  String adminAttSheetAbsent(int count) {
+    return 'Absent today ($count)';
+  }
+
+  @override
+  String adminAttSheetTotal(int count) {
+    return 'All delegates ($count)';
+  }
+
+  @override
+  String get adminAttSheetSearchHint =>
+      'Search by delegate name or phone number...';
+
+  @override
+  String get adminAttSheetEmpty => 'No delegates match this search';
+
+  @override
+  String adminAttSheetPhone(String phone) {
+    return 'Phone: $phone';
+  }
+
+  @override
+  String get adminAttSheetPresent => 'Present';
+
+  @override
+  String adminAttSheetCheckIn(String time) {
+    return 'Check-in: $time';
+  }
+
+  @override
+  String adminAttSheetCheckOut(String time) {
+    return 'Check-out: $time';
+  }
+
+  @override
+  String get adminAttSheetNoCheckOut => 'No check-out yet';
+
+  @override
+  String get adminAttSheetBranchPrefix => 'Branch: ';
+
+  @override
   String get penaltyStatusLabelPendingBranchesMarketing =>
       'Awaiting branches marketing manager approval';
 

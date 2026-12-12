@@ -392,7 +392,7 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
 
   /// TAS-666: the chain admin approves or rejects delete requests only, and
   /// only when its chain is one of the request's deleteApproverOrgUids (the
-  /// base chain sees the request in its list but does not decide it). A
+  /// base chain too since TAS-858, when the server listed it). A
   /// request the server trigger has not checked yet (no deleteCheck, e.g.
   /// one sent before the trigger was deployed) keeps the buttons: then
   /// approveDelegateDeleteRequest works the chains out from the copies.

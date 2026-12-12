@@ -3807,7 +3807,9 @@ service cloud.firestore {
             && org != '' && docOrg == org && !isBaseChainOrg(org))
           // TAS-666: a delete_delegate request is read by the admin of every
           // chain that holds the delegate in the request's company. The list
-          // is server-only (onDeleteDelegateRequestCreated, base chain left out).
+          // is server-only (onDeleteDelegateRequestCreated). TAS-858: the base
+          // chain is listed too when it holds the delegate in that company;
+          // the branch above still hides its other requests (TAS-254).
           || (r in orgAdminCoreRoles()
             && org != '' && org in d.get('deleteApproverOrgUids', []))
           || (r in companyAdminHrRoles()
