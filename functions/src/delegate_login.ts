@@ -38,6 +38,7 @@ import {DelegateLookupFailedError} from "./delegate_login_logic";
 // requireReLogin clear after a successful token.
 import {matchDelegatePerson} from "./delegate_person_match";
 import {clearReLoginFlags} from "./force_logout_person";
+import {personCopies} from "./force_logout_logic";
 // TAS-507: one pending unbind request per (uid, device).
 import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequestsInTransaction} from "./delegate_login_logic";
 
@@ -342,7 +343,10 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   // Best effort, never throws: a failed clear does not fail the sign-in.
   // With OTP on, this runs before the OTP step; the app decides by the
   // forceLogoutAt stamp, not by this flag (TAS-807 part 2).
-  await clearReLoginFlags(profiles);
+  // TAS-807 / Grok review 15:42: clear the flag on every copy the forced
+  // sign-out stamps (any status), not only the copies this sign-in uses, so
+  // a suspended or pending copy activated later does not sign out again.
+  await clearReLoginFlags(personCopies(candidates));
   await clearFailures(phoneKey);
   await clearFailures(nidKey);
   console.log("delegateLoginV2 success", {

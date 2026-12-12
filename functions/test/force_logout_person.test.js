@@ -180,17 +180,32 @@ test("clear: a failed write never throws (the sign-in goes on) and the log has n
   for (const line of again.lines) assert.doesNotMatch(line, new RegExp(PHONE));
 });
 
-test("delegateLoginV2: the clear runs after createCustomToken (a failed token clears nothing), on profiles", () => {
+test("delegateLoginV2: the clear runs after createCustomToken (a failed token clears nothing), on the person's copies", () => {
   const src = fs.readFileSync(path.join(__dirname, "../src/delegate_login.ts"), "utf8");
   const token = src.indexOf("await admin.auth().createCustomToken(uid, claims);");
-  const clear = src.indexOf("await clearReLoginFlags(profiles);");
+  const clear = src.indexOf("await clearReLoginFlags(personCopies(candidates));");
   assert.ok(token > 0 && clear > token, "clear after the token");
   // Called once, and nothing between the token and the clear can swallow a
   // token failure.
   assert.equal(src.split("clearReLoginFlags(").length - 1, 1);
   assert.doesNotMatch(src.slice(token, clear), /catch/);
-  // Never on candidates (TAS-807: after the staff / collision filtering).
+  // Never on raw candidates: only the person's own copies (same set as the stamp).
   assert.doesNotMatch(src, /clearReLoginFlags\(candidates/);
+});
+
+test("personCopies: the same copies the forced sign-out stamps (any status), never another person's", () => {
+  const c = (extra) => ({id: "d1", status: "active", companyId: "c", orgId: "o", createdAtMillis: null,
+    nationalIdMatches: true, ...extra});
+  const out = L.personCopies([
+    c({path: "a"}),
+    c({path: "b", status: "suspended"}),
+    c({path: "c", status: "pending"}),
+    c({path: "d", status: "deleted"}),
+    c({path: "e", nationalIdMatches: false}),
+    c({path: "f", phoneMatchesLogin: false}),
+    c({path: "g", hasIdentity: false}),
+  ]);
+  assert.deepEqual(out.map((x) => x.path), ["a", "b", "c"]);
 });
 
 // ─── forceLogoutDelegatePerson ───────────────────────────────────────────

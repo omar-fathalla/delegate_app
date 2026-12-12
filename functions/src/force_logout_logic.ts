@@ -4,6 +4,7 @@
  * delegateLoginV2. No Firestore here; the IO is in force_logout_person.ts.
  */
 import {DelegateCandidate} from "./delegate_login_logic";
+import {isDeletedDelegateStatus} from "./delegate_identity";
 
 /** Same default text the app wrote before (forceLogoutDelegate). */
 export const DEFAULT_FORCE_LOGOUT_REASON =
@@ -73,6 +74,21 @@ export function forceLogoutTargets(
     .filter((p): p is string => !!p);
   if (paths.indexOf(targetPath) === -1) return {paths: [targetPath], matched: false};
   return {paths: Array.from(new Set(paths)).sort(), matched: true};
+}
+
+/**
+ * TAS-807 / TAS-857: the person's own copies by matching only (any status):
+ * national ID matches, on the login phone (not a copy found by national ID
+ * on another phone), has an identity (no ghost doc), not deleted. Used for
+ * the forced sign-out stamp (matchDelegatePersonDocs) and for clearing it
+ * after a sign-in, so both reach the same copies (Grok review 15:42).
+ */
+export function personCopies(candidates: DelegateCandidate[]): DelegateCandidate[] {
+  return candidates.filter((candidate) =>
+    candidate.nationalIdMatches &&
+    candidate.phoneMatchesLogin !== false &&
+    candidate.hasIdentity !== false &&
+    !isDeletedDelegateStatus(candidate.status));
 }
 
 /**
