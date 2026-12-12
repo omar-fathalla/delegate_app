@@ -223,6 +223,14 @@ FAILED_FLOWS=()
 # The run id is always in the path, even with an overridden root, so a
 # passing run never removes another run's failed folder.
 DEBUG_ROOT="${TASHIL_MAESTRO_DEBUG_ROOT:-$LOG_DIR}/debug-$(date +%Y%m%d-%H%M%S)-$$"
+# A failed flow's folder keeps commands-*.json with the typed dev secret.
+# Inside the repo it must be git-ignored (maestro/.gitignore: logs/), so a
+# later `git add -A` can never commit it; refuse to run otherwise.
+if [[ "$DEBUG_ROOT" == "$ROOT"/* ]] &&
+  ! git -C "$ROOT" check-ignore -q "$DEBUG_ROOT/flow/commands-x.json"; then
+  echo "maestro: $DEBUG_ROOT is inside the repo but not git-ignored; set TASHIL_MAESTRO_DEBUG_ROOT outside it" >&2
+  exit 2
+fi
 run_one() {
   local flow="${*: -1}"
   local dir="$DEBUG_ROOT/$(basename "$flow" .yaml)"
