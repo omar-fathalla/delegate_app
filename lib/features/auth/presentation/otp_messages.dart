@@ -31,7 +31,8 @@ String localizedPhoneOtpFailure(
 
 /// Text for a TOTP check or enrollment failure, shared by [TotpCodeForm]
 /// and the profile enrollment panel. Codes come from `totpErrorCode`.
-/// Unknown codes keep the repository message (or the generic text).
+/// Unknown codes show the generic text: the repository message is Arabic
+/// only, so it would leak into the English app.
 String localizedTotpError(AppLocalizations l10n, Failure? failure) {
   if (failure == null) return l10n.totpGenericError;
   if (failure is AuthFailure) {
@@ -48,5 +49,5 @@ String localizedTotpError(AppLocalizations l10n, Failure? failure) {
         return l10n.totpGenericError;
     }
   }
-  return failure.message.isEmpty ? l10n.totpGenericError : failure.message;
+  return l10n.totpGenericError;
 }

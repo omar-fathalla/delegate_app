@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pinput/pinput.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/auth/presentation/otp_messages.dart';
@@ -304,7 +305,7 @@ class TotpLoginView extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(TashilSpacing.xl),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: DecoratedBox(
@@ -314,7 +315,12 @@ class TotpLoginView extends StatelessWidget {
                   border: Border.all(color: colorScheme.outlineVariant),
                 ),
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 20),
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    TashilSpacing.lg,
+                    TashilSpacing.xl,
+                    TashilSpacing.lg,
+                    TashilSpacing.lg,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
@@ -352,7 +358,7 @@ Future<T?> showTotpAdaptiveSheet<T>(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(TashilSpacing.xl),
             child: builder(dialogContext),
           ),
         ),
@@ -373,7 +379,12 @@ Future<T?> showTotpAdaptiveSheet<T>(
           bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
         ),
         child: SingleChildScrollView(
-          padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 24, 24),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            TashilSpacing.xl,
+            TashilSpacing.md,
+            TashilSpacing.xl,
+            TashilSpacing.xl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
