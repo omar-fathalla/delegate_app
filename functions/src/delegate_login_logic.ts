@@ -274,6 +274,15 @@ export function isGlobalLoginBlockedProfile(candidate: DelegateCandidate): boole
   return String(candidate.status ?? "").trim().toLowerCase() === "suspended";
 }
 
+/**
+ * TAS-373 / TAS-772: pending because a supervisor replaced the ID card. A
+ * pending profile without this reason (a new registration) is not one.
+ */
+export function isIdUnderReviewProfile(candidate: DelegateCandidate): boolean {
+  return String(candidate.status ?? "").trim().toLowerCase() === "pending" &&
+    candidate.statusReason === "supervisor_id_reupload";
+}
+
 export const DELEGATE_LOGIN_LOOKUP_PAGE_SIZE = 200;
 export const DELEGATE_LOGIN_IN_QUERY_MAX = 10;
 
@@ -451,6 +460,10 @@ export function selectPrimaryDelegate(candidates: DelegateCandidate[]): Delegate
  * 5. national ID on a suspended profile: inactive (no reason when on
  *    another phone).
  * 6. national ID only on deleted profiles: deleted.
+ * 6b. TAS-772: any live profile pending with supervisor_id_reupload:
+ *    inactive, idReview only when that profile is on the login phone
+ *    (another active profile does not let the delegate in). Applies only
+ *    when some live profile is on the login phone; otherwise rows 7-8.
  * 7. national ID on a live, active profile on another phone, and no profile
  *    on the login phone may sign in: wrong_phone.
  * 8. national ID only on pending / rejected profiles on another phone:
@@ -484,6 +497,28 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   }
   const live = real.filter((candidate) => !isDeletedDelegateStatus(candidate.status));
   if (live.length === 0) return { outcome: "deleted" };
+  // TAS-772: a supervisor replaced the ID card on one profile (TAS-373), and
+  // the card is one per person, so every profile waits for the admin review,
+  // even an active autoLink copy in another chain. Checked before `allowed`
+  // (like globalBlocks), or an active copy would let the delegate in.
+  // When no live profile is on the login phone, nothing could sign in
+  // anyway: the TAS-682 rows below answer (wrong_phone, counted against the
+  // national ID rate limit) without revealing the review.
+  const idReviews = live.filter((candidate) => isIdUnderReviewProfile(candidate));
+  if (idReviews.length > 0 && live.some(onLoginPhone)) {
+    const samePhone = idReviews.filter(onLoginPhone);
+    if (samePhone.length > 0) {
+      return { outcome: "inactive", idReview: true, inactiveReason: pickInactiveReason(samePhone) };
+    }
+    // Found by national ID on another phone: no review notice (like
+    // globalBlocks); only a denied profile on the login phone gives a reason.
+    return {
+      outcome: "inactive",
+      inactiveReason: pickInactiveReason(
+        live.filter((candidate) => onLoginPhone(candidate) && isLoginDenied(candidate.status)),
+      ),
+    };
+  }
   const allowed = live.filter(
     (candidate) => candidate.phoneMatchesLogin !== false && !isLoginDenied(candidate.status),
   );
@@ -498,20 +533,13 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
     ) {
       return { outcome: "wrong_phone" };
     }
-    // TAS-373: a supervisor replaced the ID card; the delegate waits for
-    // the admin review (clear message instead of the generic refusal).
-    const idReview = live.some((candidate) =>
-      String(candidate.status ?? "").trim().toLowerCase() === "pending" &&
-      candidate.statusReason === "supervisor_id_reupload");
     // Only profiles on the login phone explain the refusal; a profile found
-    // by national ID on another phone gives no reason ("other").
+    // by national ID on another phone gives no reason ("other"). (An ID
+    // under review, TAS-373, was answered above.)
     const denied = live.filter(
       (candidate) => candidate.phoneMatchesLogin !== false && isLoginDenied(candidate.status),
     );
-    const inactiveReason = pickInactiveReason(denied);
-    return idReview ?
-      { outcome: "inactive", idReview: true, inactiveReason } :
-      { outcome: "inactive", inactiveReason };
+    return { outcome: "inactive", inactiveReason: pickInactiveReason(denied) };
   }
   const primary = selectPrimaryDelegate(allowed);
   const ids = allowed.map((candidate) => candidate.id).sort();
