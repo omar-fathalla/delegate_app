@@ -733,10 +733,11 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     if (org.isNotEmpty && tenantCompany.isEmpty) {
       // TAS-254: requests on the base (free) chain come from every company and
       // only super admins / tech support review them. The rules deny that
-      // chain's org admin, so show an empty list instead of an error.
+      // chain's org admin the chain query, so it is not run for that chain.
       // TAS-666: plus the delete requests this chain reviews
-      // (deleteApproverOrgUids, written by the server; the base chain is
-      // never in it). No orderBy, so no composite index.
+      // (deleteApproverOrgUids, written by the server). TAS-858: the base
+      // chain is in that list when it holds the delegate, so its admin gets
+      // those delete requests only. No orderBy, so no composite index.
       Query deletes = _firestore
           .collection('delegate_requests')
           .where('deleteApproverOrgUids', arrayContains: org);
@@ -746,7 +747,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       if (limit != null && limit > 0) deletes = deletes.limit(limit);
       return Stream.fromFuture(_isBaseChainOrg(org)).asyncExpand(
         (isBase) => isBase
-            ? Stream.value(const <DelegateSubscriptionRequest>[])
+            ? _requestsFromQuery(deletes, tenantCompany)
             : mergeRequestStreams(
                 _requestsFromQuery(query, tenantCompany),
                 _requestsFromQuery(deletes, tenantCompany),
