@@ -85,7 +85,8 @@ Future<void> _pump(WidgetTester tester, DelegateSubscriptionRequest r) async {
   await tester.pump();
 }
 
-Finder _doc(String label) => find.byKey(ValueKey('doc_reupload_$label'));
+/// TAS-838: stable key ids (front / back / photo / receipt), not the label.
+Finder _doc(String id) => find.byKey(ValueKey('doc_reupload_$id'));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -97,9 +98,9 @@ void main() {
       (tester) async {
     await _pump(tester, _req({'receiptImageUrl': 'https://cdn.example/r.jpg'}));
     expect(tester.takeException(), isNull);
-    expect(_doc('إيصال الدفع'), findsOneWidget);
-    expect(_doc('وجه البطاقة'), findsNothing);
-    expect(_doc('ظهر البطاقة'), findsNothing);
+    expect(_doc('receipt'), findsOneWidget);
+    expect(_doc('front'), findsNothing);
+    expect(_doc('back'), findsNothing);
     expect(find.byTooltip('وجه البطاقة'), findsNothing);
     expect(find.text('اعتماد المستندات'), findsOneWidget);
   });
@@ -110,10 +111,10 @@ void main() {
       'profileImageUrl': 'https://cdn.example/p.jpg',
     }));
     expect(tester.takeException(), isNull);
-    expect(_doc('الصورة الشخصية'), findsOneWidget);
+    expect(_doc('photo'), findsOneWidget);
     expect(find.byTooltip('وجه البطاقة'), findsNothing);
     expect(find.byTooltip('ظهر البطاقة'), findsNothing);
-    expect(_doc('إيصال الدفع'), findsNothing);
+    expect(_doc('receipt'), findsNothing);
   });
 
   testWidgets('ID front and back both show', (tester) async {
@@ -122,8 +123,8 @@ void main() {
       'nationalIdFrontUrl': 'https://cdn.example/f.jpg',
       'nationalIdBackUrl': 'https://cdn.example/b.jpg',
     }));
-    expect(_doc('وجه البطاقة'), findsOneWidget);
-    expect(_doc('ظهر البطاقة'), findsOneWidget);
+    expect(_doc('front'), findsOneWidget);
+    expect(_doc('back'), findsOneWidget);
   });
 
   testWidgets('no files: approve is hidden, reject stays', (tester) async {

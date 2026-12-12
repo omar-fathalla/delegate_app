@@ -8612,5 +8612,928 @@
   "penaltyStatusLabelCancelled": "Cancelled",
   "@penaltyStatusLabelCancelled": {
     "description": "TAS-836 penalty status label on cards"
+  },
+  "dsrTitleAdmin": "Delegate approvals and requests",
+  "@dsrTitleAdmin": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrTitleStaff": "Delegate registration and subscription requests",
+  "@dsrTitleStaff": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFinancialReportTooltip": "Financial and inventory report",
+  "@dsrFinancialReportTooltip": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrCompanyBillingTooltip": "Company dues",
+  "@dsrCompanyBillingTooltip": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrLoadError": "Could not load the requests. Try again.",
+  "@dsrLoadError": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFilterAll": "All {count}",
+  "@dsrFilterAll": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrFilterPending": "Pending {count}",
+  "@dsrFilterPending": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrFilterApproved": "Approved {count}",
+  "@dsrFilterApproved": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrFilterRejected": "Rejected {count}",
+  "@dsrFilterRejected": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrSearchHint": "Search by delegate, company, or phone...",
+  "@dsrSearchHint": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrTotal": "Total: {count}",
+  "@dsrTotal": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrEmptySearchTitle": "No matching results",
+  "@dsrEmptySearchTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptySearchSubtitle": "Try another name or phone number",
+  "@dsrEmptySearchSubtitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyPendingTitle": "No pending subscription requests",
+  "@dsrEmptyPendingTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyPendingSubtitle": "All registered delegate requests have been reviewed",
+  "@dsrEmptyPendingSubtitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyApprovedTitle": "No approved requests",
+  "@dsrEmptyApprovedTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyApprovedSubtitle": "No requests have been approved in this cycle yet",
+  "@dsrEmptyApprovedSubtitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyRejectedTitle": "No rejected requests",
+  "@dsrEmptyRejectedTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyRejectedSubtitle": "The rejected requests list is empty",
+  "@dsrEmptyRejectedSubtitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyAllTitle": "No subscription requests",
+  "@dsrEmptyAllTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrEmptyAllSubtitle": "No registration requests have been submitted yet",
+  "@dsrEmptyAllSubtitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrShowAll": "Show all requests",
+  "@dsrShowAll": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrApproveNid": "Approve national ID change",
+  "@dsrApproveNid": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectNid": "Reject national ID change",
+  "@dsrRejectNid": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrNidApproveBody": "Change the national ID of delegate \"{name}\" from {from} to {to}? All company records will be updated after a duplicate check.",
+  "@dsrNidApproveBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrNidRejectBody": "Reject the national ID change request of delegate \"{name}\" (proposed: {proposed}).",
+  "@dsrNidRejectBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "proposed": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrRejectReasonHint": "Write the rejection reason here...",
+  "@dsrRejectReasonHint": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectReasonLabel": "Rejection reason",
+  "@dsrRejectReasonLabel": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectReasonRequired": "Please enter the rejection reason",
+  "@dsrRejectReasonRequired": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrCancel": "Cancel",
+  "@dsrCancel": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrApproveChange": "Approve change",
+  "@dsrApproveChange": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrConfirmReject": "Confirm rejection",
+  "@dsrConfirmReject": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrApproveDocs": "Approve documents",
+  "@dsrApproveDocs": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectDocs": "Reject documents",
+  "@dsrRejectDocs": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocsApproveBody": "Approve {docs} of delegate \"{name}\". If the ID card changed, the delegate can sign in again.",
+  "@dsrDocsApproveBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "docs": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrDocsRejectBody": "Reject {docs} of delegate \"{name}\". The supervisor can upload others.",
+  "@dsrDocsRejectBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "docs": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrDocsApproved": "Documents approved.",
+  "@dsrDocsApproved": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocsRejected": "Documents rejected.",
+  "@dsrDocsRejected": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrReviewFailed": "Could not complete the review. Try again.",
+  "@dsrReviewFailed": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrNidApproved": "The new national ID was approved and updated in all chains.",
+  "@dsrNidApproved": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrNidRejected": "The national ID change request was rejected.",
+  "@dsrNidRejected": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDeleteConfirmTitle": "Confirm permanent delegate deletion",
+  "@dsrDeleteConfirmTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrApproveConfirmTitle": "Confirm approval",
+  "@dsrApproveConfirmTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDeleteConfirmBody": "Approve the delete request for delegate \"{name}\" sent by supervisor {supervisor}?\n\n⚠️ Warning: the delegate and all their data and records will be permanently deleted from the database and the system. This cannot be undone.\n\n",
+  "@dsrDeleteConfirmBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "supervisor": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrDeleteReason": "Delete reason: {reason}",
+  "@dsrDeleteReason": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrSubjectRenewal": "the renewal of {name}",
+  "@dsrSubjectRenewal": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrSubjectDelegate": "delegate \"{name}\"",
+  "@dsrSubjectDelegate": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrCompanyDeductionConfirmBody": "Approve {subject} by deducting from the account of company {company}?\n\nThe approximate amount is {amount} for cycle {cycle}; the server calculates the final prorated amount and adds it to the company dues. The delegate is activated right after the approval.",
+  "@dsrCompanyDeductionConfirmBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "subject": {
+        "type": "String"
+      },
+      "company": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "cycle": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrAddOrgConfirmBody": "Approve adding delegate \"{name}\" to chain \"{org}\"? (No fee: one subscription covers every chain)\n\n",
+  "@dsrAddOrgConfirmBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "org": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrApproveConfirmBody": "Approve delegate \"{name}\" and activate the subscription of {amount} ({months}, {payment}) until the end of cycle {cycle}?\n\n",
+  "@dsrApproveConfirmBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "months": {
+        "type": "String"
+      },
+      "payment": {
+        "type": "String"
+      },
+      "cycle": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrPaymentMethodLine": "Payment method: {method}",
+  "@dsrPaymentMethodLine": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrReceiptCodeSuffix": " (code: {code})",
+  "@dsrReceiptCodeSuffix": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrConfirmDelete": "Confirm permanent deletion",
+  "@dsrConfirmDelete": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrApproveCompanyDeduction": "Approve company deduction",
+  "@dsrApproveCompanyDeduction": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrApproveActivate": "Approve and activate",
+  "@dsrApproveActivate": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDeletedSuccess": "Delegate {name} was permanently deleted from the system.",
+  "@dsrDeletedSuccess": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrApprovedSuccess": "Delegate {name} was approved and the account activated!",
+  "@dsrApprovedSuccess": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrFollowUpTitle": "Finish the delegate approval",
+  "@dsrFollowUpTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrClose": "Close",
+  "@dsrClose": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRetry": "Retry",
+  "@dsrRetry": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFollowUpDone": "The delegate account details were completed.",
+  "@dsrFollowUpDone": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectDeleteTitle": "Reject the delegate delete request",
+  "@dsrRejectDeleteTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectRequestTitle": "Reject the delegate request",
+  "@dsrRejectRequestTitle": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectDeleteBody": "Please explain why the delete request for delegate \"{name}\" is rejected:",
+  "@dsrRejectDeleteBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrRejectRequestBody": "Please explain why the request of delegate \"{name}\" is rejected:",
+  "@dsrRejectRequestBody": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrDeleteRejectedSuccess": "The delete request for delegate {name} was rejected.",
+  "@dsrDeleteRejectedSuccess": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrRejectedSuccess": "The request was rejected and the supervisor was told the reason.",
+  "@dsrRejectedSuccess": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrImageLoadFailed": "Could not load the image",
+  "@dsrImageLoadFailed": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDeleteBanner": "Request to permanently delete a delegate from the system",
+  "@dsrDeleteBanner": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocReuploadBanner": "The supervisor replaced {docs}; awaiting review",
+  "@dsrDocReuploadBanner": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "docs": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrNidBanner": "National ID change request: {from} to {to}",
+  "@dsrNidBanner": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrAddOrgBanner": "Request to join another chain: {from} ➔ {to}",
+  "@dsrAddOrgBanner": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrCurrentOrg": "Current organization",
+  "@dsrCurrentOrg": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDeleteNoReason": "Delete request from the supervisor with no extra reason",
+  "@dsrDeleteNoReason": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrIdFront": "ID card front",
+  "@dsrIdFront": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrIdBack": "ID card back",
+  "@dsrIdBack": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrProfilePhoto": "Profile photo",
+  "@dsrProfilePhoto": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPaymentReceipt": "Payment receipt",
+  "@dsrPaymentReceipt": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrIdFrontOf": "National ID card (front) - {name}",
+  "@dsrIdFrontOf": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrIdBackOf": "National ID card (back) - {name}",
+  "@dsrIdBackOf": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrProfilePhotoOf": "Profile photo - {name}",
+  "@dsrProfilePhotoOf": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrPaymentReceiptOf": "Payment receipt - {name}",
+  "@dsrPaymentReceiptOf": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrEditRequest": "Edit request details",
+  "@dsrEditRequest": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrStatusDeleteDone": "The delegate was permanently deleted{by}!",
+  "@dsrStatusDeleteDone": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrStatusNidApproved": "New national ID approved{by}",
+  "@dsrStatusNidApproved": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrStatusDocsApproved": "Documents approved{by}",
+  "@dsrStatusDocsApproved": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrStatusActivated": "The delegate was approved and activated{by}!",
+  "@dsrStatusActivated": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrStatusDeleteRejected": "Delete request rejected: {reason}{by}",
+  "@dsrStatusDeleteRejected": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrStatusRejected": "Request rejected: {reason}{by}",
+  "@dsrStatusRejected": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "by": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrNoReason": "No reason",
+  "@dsrNoReason": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPaymentStartFailed": "Could not open the payment page. Try again.",
+  "@dsrPaymentStartFailed": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrChipFreePromo": "Free (2026 record)",
+  "@dsrChipFreePromo": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrChipCompanyDeduction": "Company deduction",
+  "@dsrChipCompanyDeduction": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrChipInstaPay": "InstaPay",
+  "@dsrChipInstaPay": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrInstaPayReceiptTooltip": "View the InstaPay transfer notice",
+  "@dsrInstaPayReceiptTooltip": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrInstaPayReceiptOf": "InstaPay transfer notice - {name}",
+  "@dsrInstaPayReceiptOf": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrChipPaymob": "Online payment via Paymob",
+  "@dsrChipPaymob": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrAmountEgp": "EGP {amount}",
+  "@dsrAmountEgp": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrMonthsCount": "{count, plural, =1{1 month} other{{count} months}}",
+  "@dsrMonthsCount": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dsrMonthsShort": "{count} mo",
+  "@dsrMonthsShort": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dsrChipBranchReceipt": "E-receipt",
+  "@dsrChipBranchReceipt": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrReceiptCode": "Code: {code}",
+  "@dsrReceiptCode": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrViewReceiptTooltip": "View the e-receipt",
+  "@dsrViewReceiptTooltip": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrReceiptOf": "E-receipt - code {code}",
+  "@dsrReceiptOf": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrBadgePendingDelete": "Pending deletion",
+  "@dsrBadgePendingDelete": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgeDeleted": "Deleted",
+  "@dsrBadgeDeleted": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgeRejected": "Rejected",
+  "@dsrBadgeRejected": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgeCancelled": "Cancelled",
+  "@dsrBadgeCancelled": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgeExpired": "Expired",
+  "@dsrBadgeExpired": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgeAwaitingPaymob": "Awaiting online payment",
+  "@dsrBadgeAwaitingPaymob": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgePaymentFailed": "Payment failed",
+  "@dsrBadgePaymentFailed": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgePaidAwaitingApproval": "Paid — awaiting approval",
+  "@dsrBadgePaidAwaitingApproval": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgePaidNeedsReview": "Paid — needs review: {reason}",
+  "@dsrBadgePaidNeedsReview": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrBadgePending": "Pending",
+  "@dsrBadgePending": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgeApproved": "Approved",
+  "@dsrBadgeApproved": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrWaitPaymob": "Awaiting online payment. It cannot be approved before the payment is confirmed.",
+  "@dsrWaitPaymob": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrWaitCompanyDeduction": "Company deduction: awaiting the super admin approval; the amount is added to the company account after the approval.",
+  "@dsrWaitCompanyDeduction": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrWaitRenewal": "The renewal request is approved automatically after the online payment is confirmed.",
+  "@dsrWaitRenewal": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrWaitReview": "The request is pending, awaiting review and approval.",
+  "@dsrWaitReview": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrApproveDelete": "Approve permanent deletion",
+  "@dsrApproveDelete": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectDelete": "Reject delete request",
+  "@dsrRejectDelete": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRejectRequest": "Reject request",
+  "@dsrRejectRequest": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPayNow": "Pay now",
+  "@dsrPayNow": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPayWait": "A payment page is already open; you can try again after {time}",
+  "@dsrPayWait": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dsrPmCompanyDeduction": "Deduction from the company account",
+  "@dsrPmCompanyDeduction": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPmInstaPay": "InstaPay transfer",
+  "@dsrPmInstaPay": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPmBranchReceipt": "E-receipt from branch marketing",
+  "@dsrPmBranchReceipt": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPmFreePromotion": "Free (2026 record)",
+  "@dsrPmFreePromotion": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPmPaymob": "Online payment (Paymob)",
+  "@dsrPmPaymob": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPmNotRequired": "No fee (included in the delegate subscription)",
+  "@dsrPmNotRequired": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPmFreeChain": "Free (base chain)",
+  "@dsrPmFreeChain": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsPending": "Awaiting payment",
+  "@dsrPsPending": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsPaid": "Paid",
+  "@dsrPsPaid": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsFailed": "Payment failed",
+  "@dsrPsFailed": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsWaived": "Free (2026 record)",
+  "@dsrPsWaived": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsNotRequired": "No fee",
+  "@dsrPsNotRequired": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsExpired": "Expired",
+  "@dsrPsExpired": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsRefunded": "Payment refunded",
+  "@dsrPsRefunded": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrPsVoided": "Payment voided",
+  "@dsrPsVoided": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocIdCard": "ID card",
+  "@dsrDocIdCard": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocPersonalPhoto": "profile photo",
+  "@dsrDocPersonalPhoto": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocPaymentReceipt": "payment receipt",
+  "@dsrDocPaymentReceipt": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocsGeneric": "documents",
+  "@dsrDocsGeneric": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocsJoin": " and ",
+  "@dsrDocsJoin": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRenewalHead": "{count, plural, =1{Renewal request (1 delegate)} other{Renewal request ({count} delegates)}}",
+  "@dsrRenewalHead": {
+    "description": "TAS-838 delegate subscription requests screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dsrRenewalCompanyDeductionTail": "Company deduction • awaiting the super admin approval",
+  "@dsrRenewalCompanyDeductionTail": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrRenewalAutoTail": "Approved automatically after the payment",
+  "@dsrRenewalAutoTail": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailRenewalAuto": "Renewal requests are approved automatically after the online payment (Paymob) is confirmed; they need no manual approval.",
+  "@dsrFailRenewalAuto": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailPaymentNotSettled": "The delegate cannot be approved before the subscription payment (Paymob) is confirmed.",
+  "@dsrFailPaymentNotSettled": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailChainUnavailable": "You cannot request a chain that is not available. Refresh the page and choose another chain.",
+  "@dsrFailChainUnavailable": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailAddOrgNeedsSubscription": "Adding another chain can be approved only for a delegate with an active subscription in the company. Coverage is one: renew the subscription once, then add the chain for free.",
+  "@dsrFailAddOrgNeedsSubscription": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailRegisterCompanyDenied": "Could not register the company in the new chain: you do not have access to every requested chain.",
+  "@dsrFailRegisterCompanyDenied": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailApprovalDenied": "Could not approve the request and nothing was saved. Make sure the request is still under review. If the delegate has many documents under review, the super admin approves it.",
+  "@dsrFailApprovalDenied": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailAddOrgStaleId": "Could not approve adding the chain because the national ID on the request does not match the delegate's current ID. Try again after updating the ID, or approve it from a super admin account.",
+  "@dsrFailAddOrgStaleId": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailFollowUp": "The request was approved and the delegate activated, but the account details could not be completed. Tap \"Retry\".",
+  "@dsrFailFollowUp": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailFollowUpRetry": "Could not complete the delegate account details. Try again.",
+  "@dsrFailFollowUpRetry": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailApprove": "Could not approve the delegate request. Try again.",
+  "@dsrFailApprove": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailReject": "Could not reject the request. Try again.",
+  "@dsrFailReject": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailCompanyDeduction": "Could not approve the company deduction request.",
+  "@dsrFailCompanyDeduction": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailDelete": "Could not delete the delegate. Try again.",
+  "@dsrFailDelete": {
+    "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrFailDeleteReject": "Could not reject the delete request. Try again.",
+  "@dsrFailDeleteReject": {
+    "description": "TAS-838 delegate subscription requests screen"
   }
 }

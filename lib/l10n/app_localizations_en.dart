@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -9537,4 +9536,626 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get penaltyStatusLabelCancelled => 'Cancelled';
+
+  @override
+  String get dsrTitleAdmin => 'Delegate approvals and requests';
+
+  @override
+  String get dsrTitleStaff => 'Delegate registration and subscription requests';
+
+  @override
+  String get dsrFinancialReportTooltip => 'Financial and inventory report';
+
+  @override
+  String get dsrCompanyBillingTooltip => 'Company dues';
+
+  @override
+  String get dsrLoadError => 'Could not load the requests. Try again.';
+
+  @override
+  String dsrFilterAll(String count) {
+    return 'All $count';
+  }
+
+  @override
+  String dsrFilterPending(String count) {
+    return 'Pending $count';
+  }
+
+  @override
+  String dsrFilterApproved(String count) {
+    return 'Approved $count';
+  }
+
+  @override
+  String dsrFilterRejected(String count) {
+    return 'Rejected $count';
+  }
+
+  @override
+  String get dsrSearchHint => 'Search by delegate, company, or phone...';
+
+  @override
+  String dsrTotal(String count) {
+    return 'Total: $count';
+  }
+
+  @override
+  String get dsrEmptySearchTitle => 'No matching results';
+
+  @override
+  String get dsrEmptySearchSubtitle => 'Try another name or phone number';
+
+  @override
+  String get dsrEmptyPendingTitle => 'No pending subscription requests';
+
+  @override
+  String get dsrEmptyPendingSubtitle =>
+      'All registered delegate requests have been reviewed';
+
+  @override
+  String get dsrEmptyApprovedTitle => 'No approved requests';
+
+  @override
+  String get dsrEmptyApprovedSubtitle =>
+      'No requests have been approved in this cycle yet';
+
+  @override
+  String get dsrEmptyRejectedTitle => 'No rejected requests';
+
+  @override
+  String get dsrEmptyRejectedSubtitle => 'The rejected requests list is empty';
+
+  @override
+  String get dsrEmptyAllTitle => 'No subscription requests';
+
+  @override
+  String get dsrEmptyAllSubtitle =>
+      'No registration requests have been submitted yet';
+
+  @override
+  String get dsrShowAll => 'Show all requests';
+
+  @override
+  String get dsrApproveNid => 'Approve national ID change';
+
+  @override
+  String get dsrRejectNid => 'Reject national ID change';
+
+  @override
+  String dsrNidApproveBody(String name, String from, String to) {
+    return 'Change the national ID of delegate \"$name\" from $from to $to? All company records will be updated after a duplicate check.';
+  }
+
+  @override
+  String dsrNidRejectBody(String name, String proposed) {
+    return 'Reject the national ID change request of delegate \"$name\" (proposed: $proposed).';
+  }
+
+  @override
+  String get dsrRejectReasonHint => 'Write the rejection reason here...';
+
+  @override
+  String get dsrRejectReasonLabel => 'Rejection reason';
+
+  @override
+  String get dsrRejectReasonRequired => 'Please enter the rejection reason';
+
+  @override
+  String get dsrCancel => 'Cancel';
+
+  @override
+  String get dsrApproveChange => 'Approve change';
+
+  @override
+  String get dsrConfirmReject => 'Confirm rejection';
+
+  @override
+  String get dsrApproveDocs => 'Approve documents';
+
+  @override
+  String get dsrRejectDocs => 'Reject documents';
+
+  @override
+  String dsrDocsApproveBody(String docs, String name) {
+    return 'Approve $docs of delegate \"$name\". If the ID card changed, the delegate can sign in again.';
+  }
+
+  @override
+  String dsrDocsRejectBody(String docs, String name) {
+    return 'Reject $docs of delegate \"$name\". The supervisor can upload others.';
+  }
+
+  @override
+  String get dsrDocsApproved => 'Documents approved.';
+
+  @override
+  String get dsrDocsRejected => 'Documents rejected.';
+
+  @override
+  String get dsrReviewFailed => 'Could not complete the review. Try again.';
+
+  @override
+  String get dsrNidApproved =>
+      'The new national ID was approved and updated in all chains.';
+
+  @override
+  String get dsrNidRejected => 'The national ID change request was rejected.';
+
+  @override
+  String get dsrDeleteConfirmTitle => 'Confirm permanent delegate deletion';
+
+  @override
+  String get dsrApproveConfirmTitle => 'Confirm approval';
+
+  @override
+  String dsrDeleteConfirmBody(String name, String supervisor) {
+    return 'Approve the delete request for delegate \"$name\" sent by supervisor $supervisor?\n\n⚠️ Warning: the delegate and all their data and records will be permanently deleted from the database and the system. This cannot be undone.\n\n';
+  }
+
+  @override
+  String dsrDeleteReason(String reason) {
+    return 'Delete reason: $reason';
+  }
+
+  @override
+  String dsrSubjectRenewal(String name) {
+    return 'the renewal of $name';
+  }
+
+  @override
+  String dsrSubjectDelegate(String name) {
+    return 'delegate \"$name\"';
+  }
+
+  @override
+  String dsrCompanyDeductionConfirmBody(
+    String subject,
+    String company,
+    String amount,
+    String cycle,
+  ) {
+    return 'Approve $subject by deducting from the account of company $company?\n\nThe approximate amount is $amount for cycle $cycle; the server calculates the final prorated amount and adds it to the company dues. The delegate is activated right after the approval.';
+  }
+
+  @override
+  String dsrAddOrgConfirmBody(String name, String org) {
+    return 'Approve adding delegate \"$name\" to chain \"$org\"? (No fee: one subscription covers every chain)\n\n';
+  }
+
+  @override
+  String dsrApproveConfirmBody(
+    String name,
+    String amount,
+    String months,
+    String payment,
+    String cycle,
+  ) {
+    return 'Approve delegate \"$name\" and activate the subscription of $amount ($months, $payment) until the end of cycle $cycle?\n\n';
+  }
+
+  @override
+  String dsrPaymentMethodLine(String method) {
+    return 'Payment method: $method';
+  }
+
+  @override
+  String dsrReceiptCodeSuffix(String code) {
+    return ' (code: $code)';
+  }
+
+  @override
+  String get dsrConfirmDelete => 'Confirm permanent deletion';
+
+  @override
+  String get dsrApproveCompanyDeduction => 'Approve company deduction';
+
+  @override
+  String get dsrApproveActivate => 'Approve and activate';
+
+  @override
+  String dsrDeletedSuccess(String name) {
+    return 'Delegate $name was permanently deleted from the system.';
+  }
+
+  @override
+  String dsrApprovedSuccess(String name) {
+    return 'Delegate $name was approved and the account activated!';
+  }
+
+  @override
+  String get dsrFollowUpTitle => 'Finish the delegate approval';
+
+  @override
+  String get dsrClose => 'Close';
+
+  @override
+  String get dsrRetry => 'Retry';
+
+  @override
+  String get dsrFollowUpDone => 'The delegate account details were completed.';
+
+  @override
+  String get dsrRejectDeleteTitle => 'Reject the delegate delete request';
+
+  @override
+  String get dsrRejectRequestTitle => 'Reject the delegate request';
+
+  @override
+  String dsrRejectDeleteBody(String name) {
+    return 'Please explain why the delete request for delegate \"$name\" is rejected:';
+  }
+
+  @override
+  String dsrRejectRequestBody(String name) {
+    return 'Please explain why the request of delegate \"$name\" is rejected:';
+  }
+
+  @override
+  String dsrDeleteRejectedSuccess(String name) {
+    return 'The delete request for delegate $name was rejected.';
+  }
+
+  @override
+  String get dsrRejectedSuccess =>
+      'The request was rejected and the supervisor was told the reason.';
+
+  @override
+  String get dsrImageLoadFailed => 'Could not load the image';
+
+  @override
+  String get dsrDeleteBanner =>
+      'Request to permanently delete a delegate from the system';
+
+  @override
+  String dsrDocReuploadBanner(String docs) {
+    return 'The supervisor replaced $docs; awaiting review';
+  }
+
+  @override
+  String dsrNidBanner(String from, String to) {
+    return 'National ID change request: $from to $to';
+  }
+
+  @override
+  String dsrAddOrgBanner(String from, String to) {
+    return 'Request to join another chain: $from ➔ $to';
+  }
+
+  @override
+  String get dsrCurrentOrg => 'Current organization';
+
+  @override
+  String get dsrDeleteNoReason =>
+      'Delete request from the supervisor with no extra reason';
+
+  @override
+  String get dsrIdFront => 'ID card front';
+
+  @override
+  String get dsrIdBack => 'ID card back';
+
+  @override
+  String get dsrProfilePhoto => 'Profile photo';
+
+  @override
+  String get dsrPaymentReceipt => 'Payment receipt';
+
+  @override
+  String dsrIdFrontOf(String name) {
+    return 'National ID card (front) - $name';
+  }
+
+  @override
+  String dsrIdBackOf(String name) {
+    return 'National ID card (back) - $name';
+  }
+
+  @override
+  String dsrProfilePhotoOf(String name) {
+    return 'Profile photo - $name';
+  }
+
+  @override
+  String dsrPaymentReceiptOf(String name) {
+    return 'Payment receipt - $name';
+  }
+
+  @override
+  String get dsrEditRequest => 'Edit request details';
+
+  @override
+  String dsrStatusDeleteDone(String by) {
+    return 'The delegate was permanently deleted$by!';
+  }
+
+  @override
+  String dsrStatusNidApproved(String by) {
+    return 'New national ID approved$by';
+  }
+
+  @override
+  String dsrStatusDocsApproved(String by) {
+    return 'Documents approved$by';
+  }
+
+  @override
+  String dsrStatusActivated(String by) {
+    return 'The delegate was approved and activated$by!';
+  }
+
+  @override
+  String dsrStatusDeleteRejected(String reason, String by) {
+    return 'Delete request rejected: $reason$by';
+  }
+
+  @override
+  String dsrStatusRejected(String reason, String by) {
+    return 'Request rejected: $reason$by';
+  }
+
+  @override
+  String get dsrNoReason => 'No reason';
+
+  @override
+  String get dsrPaymentStartFailed =>
+      'Could not open the payment page. Try again.';
+
+  @override
+  String get dsrChipFreePromo => 'Free (2026 record)';
+
+  @override
+  String get dsrChipCompanyDeduction => 'Company deduction';
+
+  @override
+  String get dsrChipInstaPay => 'InstaPay';
+
+  @override
+  String get dsrInstaPayReceiptTooltip => 'View the InstaPay transfer notice';
+
+  @override
+  String dsrInstaPayReceiptOf(String name) {
+    return 'InstaPay transfer notice - $name';
+  }
+
+  @override
+  String get dsrChipPaymob => 'Online payment via Paymob';
+
+  @override
+  String dsrAmountEgp(String amount) {
+    return 'EGP $amount';
+  }
+
+  @override
+  String dsrMonthsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months',
+      one: '1 month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dsrMonthsShort(int count) {
+    return '$count mo';
+  }
+
+  @override
+  String get dsrChipBranchReceipt => 'E-receipt';
+
+  @override
+  String dsrReceiptCode(String code) {
+    return 'Code: $code';
+  }
+
+  @override
+  String get dsrViewReceiptTooltip => 'View the e-receipt';
+
+  @override
+  String dsrReceiptOf(String code) {
+    return 'E-receipt - code $code';
+  }
+
+  @override
+  String get dsrBadgePendingDelete => 'Pending deletion';
+
+  @override
+  String get dsrBadgeDeleted => 'Deleted';
+
+  @override
+  String get dsrBadgeRejected => 'Rejected';
+
+  @override
+  String get dsrBadgeCancelled => 'Cancelled';
+
+  @override
+  String get dsrBadgeExpired => 'Expired';
+
+  @override
+  String get dsrBadgeAwaitingPaymob => 'Awaiting online payment';
+
+  @override
+  String get dsrBadgePaymentFailed => 'Payment failed';
+
+  @override
+  String get dsrBadgePaidAwaitingApproval => 'Paid — awaiting approval';
+
+  @override
+  String dsrBadgePaidNeedsReview(String reason) {
+    return 'Paid — needs review: $reason';
+  }
+
+  @override
+  String get dsrBadgePending => 'Pending';
+
+  @override
+  String get dsrBadgeApproved => 'Approved';
+
+  @override
+  String get dsrWaitPaymob =>
+      'Awaiting online payment. It cannot be approved before the payment is confirmed.';
+
+  @override
+  String get dsrWaitCompanyDeduction =>
+      'Company deduction: awaiting the super admin approval; the amount is added to the company account after the approval.';
+
+  @override
+  String get dsrWaitRenewal =>
+      'The renewal request is approved automatically after the online payment is confirmed.';
+
+  @override
+  String get dsrWaitReview =>
+      'The request is pending, awaiting review and approval.';
+
+  @override
+  String get dsrApproveDelete => 'Approve permanent deletion';
+
+  @override
+  String get dsrRejectDelete => 'Reject delete request';
+
+  @override
+  String get dsrRejectRequest => 'Reject request';
+
+  @override
+  String get dsrPayNow => 'Pay now';
+
+  @override
+  String dsrPayWait(String time) {
+    return 'A payment page is already open; you can try again after $time';
+  }
+
+  @override
+  String get dsrPmCompanyDeduction => 'Deduction from the company account';
+
+  @override
+  String get dsrPmInstaPay => 'InstaPay transfer';
+
+  @override
+  String get dsrPmBranchReceipt => 'E-receipt from branch marketing';
+
+  @override
+  String get dsrPmFreePromotion => 'Free (2026 record)';
+
+  @override
+  String get dsrPmPaymob => 'Online payment (Paymob)';
+
+  @override
+  String get dsrPmNotRequired =>
+      'No fee (included in the delegate subscription)';
+
+  @override
+  String get dsrPmFreeChain => 'Free (base chain)';
+
+  @override
+  String get dsrPsPending => 'Awaiting payment';
+
+  @override
+  String get dsrPsPaid => 'Paid';
+
+  @override
+  String get dsrPsFailed => 'Payment failed';
+
+  @override
+  String get dsrPsWaived => 'Free (2026 record)';
+
+  @override
+  String get dsrPsNotRequired => 'No fee';
+
+  @override
+  String get dsrPsExpired => 'Expired';
+
+  @override
+  String get dsrPsRefunded => 'Payment refunded';
+
+  @override
+  String get dsrPsVoided => 'Payment voided';
+
+  @override
+  String get dsrDocIdCard => 'ID card';
+
+  @override
+  String get dsrDocPersonalPhoto => 'profile photo';
+
+  @override
+  String get dsrDocPaymentReceipt => 'payment receipt';
+
+  @override
+  String get dsrDocsGeneric => 'documents';
+
+  @override
+  String get dsrDocsJoin => ' and ';
+
+  @override
+  String dsrRenewalHead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Renewal request ($count delegates)',
+      one: 'Renewal request (1 delegate)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dsrRenewalCompanyDeductionTail =>
+      'Company deduction • awaiting the super admin approval';
+
+  @override
+  String get dsrRenewalAutoTail => 'Approved automatically after the payment';
+
+  @override
+  String get dsrFailRenewalAuto =>
+      'Renewal requests are approved automatically after the online payment (Paymob) is confirmed; they need no manual approval.';
+
+  @override
+  String get dsrFailPaymentNotSettled =>
+      'The delegate cannot be approved before the subscription payment (Paymob) is confirmed.';
+
+  @override
+  String get dsrFailChainUnavailable =>
+      'You cannot request a chain that is not available. Refresh the page and choose another chain.';
+
+  @override
+  String get dsrFailAddOrgNeedsSubscription =>
+      'Adding another chain can be approved only for a delegate with an active subscription in the company. Coverage is one: renew the subscription once, then add the chain for free.';
+
+  @override
+  String get dsrFailRegisterCompanyDenied =>
+      'Could not register the company in the new chain: you do not have access to every requested chain.';
+
+  @override
+  String get dsrFailApprovalDenied =>
+      'Could not approve the request and nothing was saved. Make sure the request is still under review. If the delegate has many documents under review, the super admin approves it.';
+
+  @override
+  String get dsrFailAddOrgStaleId =>
+      'Could not approve adding the chain because the national ID on the request does not match the delegate\'s current ID. Try again after updating the ID, or approve it from a super admin account.';
+
+  @override
+  String get dsrFailFollowUp =>
+      'The request was approved and the delegate activated, but the account details could not be completed. Tap \"Retry\".';
+
+  @override
+  String get dsrFailFollowUpRetry =>
+      'Could not complete the delegate account details. Try again.';
+
+  @override
+  String get dsrFailApprove =>
+      'Could not approve the delegate request. Try again.';
+
+  @override
+  String get dsrFailReject => 'Could not reject the request. Try again.';
+
+  @override
+  String get dsrFailCompanyDeduction =>
+      'Could not approve the company deduction request.';
+
+  @override
+  String get dsrFailDelete => 'Could not delete the delegate. Try again.';
+
+  @override
+  String get dsrFailDeleteReject =>
+      'Could not reject the delete request. Try again.';
 }
