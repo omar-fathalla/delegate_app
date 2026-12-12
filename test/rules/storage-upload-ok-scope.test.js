@@ -52,6 +52,8 @@ test("uploadOk / request.resource only in create, update rules", () => {
 // read with it). The test below checks the documents/ exclusion itself.
 const SPLIT_READ_DELETE = {
   "/organizations/{orgId}/companies/{compId}/{segment}/{rest=**}": "documents",
+  // TAS-883: the chain admin reads web ID docs of its own chain but never deletes.
+  "/organizations/{orgId}/companies/{compId}/delegates/{delegateUid}/{allPaths=**}": "chain admin read only",
 };
 
 test("every path that had a read, write + uploadOk still reads and deletes", () => {
