@@ -216,9 +216,20 @@ run_company_supervisor() {
 # TAS-410: one failed flow no longer stops the others; the run still fails
 # at the end and names every failed flow.
 FAILED_FLOWS=()
+# TAS-801: each flow writes its Maestro debug output (logs with the typed
+# dev secret, screenshots) to its own folder of this run. A passing flow's
+# folder is removed; a failing one stays for the investigation. Only this
+# run's folders are touched, never ~/.maestro/tests (other sessions share it).
+DEBUG_ROOT="${TASHIL_MAESTRO_DEBUG_ROOT:-$LOG_DIR/debug-$(date +%Y%m%d-%H%M%S)-$$}"
 run_one() {
-  if ! maestro test "$@" 2>&1 | tee -a "$LOG"; then
-    FAILED_FLOWS+=("${*: -1}")
+  local flow="${*: -1}"
+  local dir="$DEBUG_ROOT/$(basename "$flow" .yaml)"
+  mkdir -p "$dir"
+  if maestro test --debug-output "$dir" "$@" 2>&1 | tee -a "$LOG"; then
+    rm -rf -- "${dir:?}"
+  else
+    FAILED_FLOWS+=("$flow")
+    echo "maestro: debug output for $flow kept in $dir" | tee -a "$LOG"
   fi
 }
 

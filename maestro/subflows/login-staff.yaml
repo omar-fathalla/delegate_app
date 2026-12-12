@@ -1,6 +1,10 @@
 appId: com.tashil.delegate.dev
 ---
 # Staff supervisor login (**موظف إداري**). Secrets via -e TASHIL_MAESTRO_DEV_SECRET only.
+# TAS-801: hideKeyboard only right after inputText (the keyboard is surely
+# open there); with no keyboard, Android hideKeyboard is a back press and
+# leaves the screen (TAS-551, TAS-552). One submit path, by the button id,
+# so a fast server error can never cause a second login attempt (lockout).
 
 - runFlow:
     file: wait-for-login-screen.yaml
@@ -9,24 +13,48 @@ appId: com.tashil.delegate.dev
 
 - tapOn: "رقم الجوال"
 - inputText: ${TASHIL_MAESTRO_DEV_PHONE}
+# TAS-801: the keyboard moves the form; let it settle so the next tap lands
+# on the password field, not the phone field (Pixel_6a run, TAS-595).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 
 - tapOn: "كلمة المرور"
 - inputText: ${TASHIL_MAESTRO_DEV_SECRET}
-
-- pressKey: Enter
-
+# Keyboard is open right after inputText; close it so the submit button is
+# on screen (Android only: iOS secure fields have no dismiss key).
 - runFlow:
     when:
-      visible: "تسجيل الدخول"
+      platform: Android
     commands:
-      - tapOn: "تسجيل الدخول"
+      - hideKeyboard
+
+- tapOn:
+    id: "tashil_login_submit_button"
+
+# «أدخل كلمة المرور» only shows after submit, when the local validation saw
+# an empty password (enterPassword2). Retyping here never adds a server
+# attempt, because validation stopped the first one.
+- runFlow:
+    when:
+      visible: "أدخل كلمة المرور"
+    commands:
+      - tapOn: "كلمة المرور(\\n.*)?"
+      - inputText: ${TASHIL_MAESTRO_DEV_SECRET}
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - hideKeyboard
+      - tapOn:
+          id: "tashil_login_submit_button"
 
 - runFlow:
     file: ./dismiss-ios-save-password.yaml
 
 - extendedWaitUntil:
-    notVisible: "تسجيل الدخول"
+    visible:
+      id: "tashil_main_menu_button"
     timeout: 120000
-
-- assertVisible:
-    id: "tashil_main_menu_button"
