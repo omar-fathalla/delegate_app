@@ -66,6 +66,10 @@ enum PenaltyStatus {
   disputed,
   cancelled;
 
+  /// Arabic only: notification text and search use it. The card labels
+  /// come from [PenaltyStatusL10n] (`penaltyStatusLabel*` in the ARB files);
+  /// keep the Arabic ARB texts equal to these (TAS-836,
+  /// `penalty_status_l10n_test.dart`).
   String get displayName {
     switch (this) {
       case PenaltyStatus.pendingBranchesMarketing:
