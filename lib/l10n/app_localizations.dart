@@ -602,6 +602,102 @@ abstract class AppLocalizations {
   /// **'Personal Photo'**
   String get personalPhoto;
 
+  /// TAS-864 supervisor tries to change a pending delegate's photo or receipt while the new ID card waits for review
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is waiting for the new ID card to be reviewed. You can change the photo or receipt after it is approved.'**
+  String get profileDocReplaceBlockedDuringIdReview;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Update {title}'**
+  String profileDocEditSheetTitle(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo with the camera'**
+  String get profileDocEditTakePhoto;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo from the gallery'**
+  String get profileDocEditPickFromGallery;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading and updating the document...'**
+  String get profileDocEditUploading;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} updated. The delegate is on hold until the admin reviews the ID card.'**
+  String profileDocEditSupervisorIdSent(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} updated and will be reviewed by the admin. The delegate keeps working.'**
+  String profileDocEditSupervisorDocSent(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} updated successfully!'**
+  String profileDocEditUpdated(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} uploaded and waiting for review. You can keep working until it is reviewed.'**
+  String profileDocEditSentForReview(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (front)'**
+  String get profileDocNationalIdFront;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (back)'**
+  String get profileDocNationalIdBack;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Edit / Replace'**
+  String get profileDocEditReplace;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get profileDocApprove;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get profileDocReject;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} approved'**
+  String profileDocApproved(String title);
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} rejected'**
+  String profileDocRejected(String title);
+
   /// National ID document
   ///
   /// In en, this message translates to:

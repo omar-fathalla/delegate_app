@@ -914,7 +914,7 @@ class _ProfileBody extends StatelessWidget {
         list.add(
           _DisplayDocument(
             id: 'nationalIdFront',
-            title: 'بطاقة الرقم القومي (الوجه)',
+            title: l10n.profileDocNationalIdFront,
             imageUrl: doc.displayUrl,
             status: doc.documentStatus,
             docType: 'nationalIdFront',
@@ -927,7 +927,7 @@ class _ProfileBody extends StatelessWidget {
           list.add(
             _DisplayDocument(
               id: 'nationalIdBack',
-              title: 'بطاقة الرقم القومي (الظهر)',
+              title: l10n.profileDocNationalIdBack,
               imageUrl: doc.secondaryDisplayUrl,
               status: doc.documentStatus,
               docType: 'nationalIdBack',
@@ -985,7 +985,7 @@ class _ProfileBody extends StatelessWidget {
       reason = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('سبب الرفض'),
+          title: Text(AppLocalizations.of(ctx)!.rejectionReason),
           content: TextField(
             controller: controller,
             autofocus: true,
@@ -994,11 +994,11 @@ class _ProfileBody extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
+              child: Text(AppLocalizations.of(ctx)!.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('رفض'),
+              child: Text(AppLocalizations.of(ctx)!.profileDocReject),
             ),
           ],
         ),
@@ -1017,7 +1017,9 @@ class _ProfileBody extends StatelessWidget {
       if (!context.mounted) return;
       AppSnackBar.showSuccess(
         context,
-        approve ? 'تم اعتماد ${item.title}' : 'تم رفض ${item.title}',
+        approve
+            ? AppLocalizations.of(context)!.profileDocApproved(item.title)
+            : AppLocalizations.of(context)!.profileDocRejected(item.title),
       );
       context.read<ProfileBloc>().add(
         LoadProfile(
@@ -1052,7 +1054,7 @@ class _ProfileBody extends StatelessWidget {
     )) {
       AppSnackBar.showError(
         context,
-        'المندوب مستني مراجعة البطاقة الجديدة. تقدر تغيّر الصورة أو الإيصال بعد ما الإدارة توافق.',
+        AppLocalizations.of(context)!.profileDocReplaceBlockedDuringIdReview,
       );
       return;
     }
@@ -1069,7 +1071,7 @@ class _ProfileBody extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'تحديث ${item.title}',
+                AppLocalizations.of(ctx)!.profileDocEditSheetTitle(item.title),
                 style: Theme.of(
                   ctx,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -1087,7 +1089,7 @@ class _ProfileBody extends StatelessWidget {
                     color: Theme.of(ctx).colorScheme.onPrimary,
                   ),
                 ),
-                title: const Text('التقاط صورة بالكاميرا'),
+                title: Text(AppLocalizations.of(ctx)!.profileDocEditTakePhoto),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
@@ -1102,7 +1104,9 @@ class _ProfileBody extends StatelessWidget {
                     color: Theme.of(ctx).colorScheme.secondary,
                   ),
                 ),
-                title: const Text('اختيار صورة من المعرض'),
+                title: Text(
+                  AppLocalizations.of(ctx)!.profileDocEditPickFromGallery,
+                ),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
             ],
@@ -1121,16 +1125,16 @@ class _ProfileBody extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => const Center(
+      builder: (ctx) => Center(
         child: Card(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text('جاري رفع وتحديث المستند...'),
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(AppLocalizations.of(ctx)!.profileDocEditUploading),
               ],
             ),
           ),
@@ -1169,8 +1173,12 @@ class _ProfileBody extends StatelessWidget {
           AppSnackBar.showSuccess(
             context,
             supervisorReuploadSendsDelegateToReview(item.docType)
-                ? 'تم تحديث ${item.title}. المندوب هيقف لحد ما الإدارة تراجع البطاقة.'
-                : 'تم تحديث ${item.title} وهيتراجع من الإدارة، والمندوب يفضل شغال.',
+                ? AppLocalizations.of(
+                    context,
+                  )!.profileDocEditSupervisorIdSent(item.title)
+                : AppLocalizations.of(
+                    context,
+                  )!.profileDocEditSupervisorDocSent(item.title),
           );
           context.read<ProfileBloc>().add(
             LoadProfile(
@@ -1193,7 +1201,10 @@ class _ProfileBody extends StatelessWidget {
         );
         if (context.mounted) {
           Navigator.pop(context);
-          AppSnackBar.showSuccess(context, 'تم تحديث ${item.title} بنجاح!');
+          AppSnackBar.showSuccess(
+            context,
+            AppLocalizations.of(context)!.profileDocEditUpdated(item.title),
+          );
           context.read<ProfileBloc>().add(
             LoadProfile(
               uid: delegate.uid,
@@ -1307,7 +1318,7 @@ class _ProfileBody extends StatelessWidget {
         AppSnackBar.showSuccess(
           context,
           // TAS-467 (9.3).
-          'اترفع ${item.title}، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع',
+          AppLocalizations.of(context)!.profileDocEditSentForReview(item.title),
         );
         context.read<ProfileBloc>().add(
           LoadProfile(
@@ -1798,7 +1809,7 @@ class _DocumentCard extends StatelessWidget {
                               ),
                               onPressed: () => onReview!(true),
                               child: Text(
-                                'اعتماد',
+                                l10n.profileDocApprove,
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
                             ),
@@ -1817,7 +1828,7 @@ class _DocumentCard extends StatelessWidget {
                               ),
                               onPressed: () => onReview!(false),
                               child: Text(
-                                'رفض',
+                                l10n.profileDocReject,
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
                             ),
@@ -1839,7 +1850,7 @@ class _DocumentCard extends StatelessWidget {
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_rounded, size: 13),
                       label: Text(
-                        'تعديل / استبدال',
+                        l10n.profileDocEditReplace,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
