@@ -369,4 +369,32 @@ void main() {
       expect(find.text('كارفور'), findsNothing);
     });
   });
+
+  testWidgets(
+    'TAS-865: the chain filter matches the same chain written in the other '
+    'language (cached names, raw delegate names)',
+    (t) async {
+      // Menu value cached in Arabic, the row's chain stored in English under
+      // another id, so only the name can match.
+      await _pumpSheet(
+        t,
+        const Locale('en'),
+        chains: const {'org-carrefour': 'كارفور'},
+        rowChains: const {
+          'd1': (
+            organizationId: 'org-carrefour-legacy',
+            organizationName: 'Carrefour Egypt',
+          ),
+        },
+      );
+      await _pickStatus(t, 'Present today (2)', 'All delegates (4)');
+      await t.tap(find.text('All chains (4)').first);
+      await t.pumpAndSettle();
+      expect(find.text('Carrefour (1)'), findsWidgets);
+      await t.tap(find.text('Carrefour (1)').last);
+      await t.pumpAndSettle();
+      expect(find.text('Present Delegate'), findsOneWidget);
+      expect(find.text('Done Delegate'), findsNothing);
+    },
+  );
 }

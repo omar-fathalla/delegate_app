@@ -33,10 +33,43 @@ ChainKey chainKeyOf(String raw) {
   return ChainKey.other;
 }
 
+/// Chain of a branch from its name prefix («Carrefour City Centre»,
+/// «زهران - المعادي»), or null when the name does not start with a known
+/// chain. Screens let this win over the organization name (TAS-865: one copy
+/// for the supervisor sheet and the attendance screen).
+ChainKey? chainKeyOfBranchPrefix(String? branchName) {
+  final bLower = (branchName ?? '').trim().toLowerCase();
+  if (bLower.isEmpty) return null;
+  if (bLower.startsWith('جملة ماركت') ||
+      bLower.startsWith('جمله ماركت') ||
+      bLower.startsWith('gomla market') ||
+      bLower.startsWith('jomla market')) {
+    return ChainKey.gomla;
+  }
+  if (bLower.startsWith('فتح الله') || bLower.startsWith('fathalla')) {
+    return ChainKey.fathalla;
+  }
+  if (bLower.startsWith('زهران') || bLower.startsWith('zahran')) {
+    return ChainKey.zahran;
+  }
+  if (bLower.startsWith('كارفور') || bLower.startsWith('carrefour')) {
+    return ChainKey.carrefour;
+  }
+  if (bLower.startsWith('بيت الجملة') || bLower.startsWith('beit')) {
+    return ChainKey.beitElGomla;
+  }
+  return null;
+}
+
 /// Fixed Arabic/English display name for a raw chain name (no l10n needed).
 /// Unknown names are returned trimmed, unchanged.
-String chainDisplayName(String raw, {bool isArabic = true}) {
-  switch (chainKeyOf(raw)) {
+String chainDisplayName(String raw, {bool isArabic = true}) =>
+    chainDisplayNameOfKey(chainKeyOf(raw), raw, isArabic: isArabic);
+
+/// Fixed Arabic/English display name of a known [key]; [ChainKey.other]
+/// returns [raw] trimmed.
+String chainDisplayNameOfKey(ChainKey key, String raw, {bool isArabic = true}) {
+  switch (key) {
     case ChainKey.fathalla:
       return isArabic ? 'فتح الله ماركت' : 'Fathalla Market';
     case ChainKey.beitElGomla:

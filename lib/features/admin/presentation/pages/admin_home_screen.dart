@@ -1702,39 +1702,13 @@ class _AttendanceDetailsBottomSheetState
     _l10n = AppLocalizations.of(context);
   }
 
-  /// Chain of a branch from its name prefix («Carrefour City Centre»,
-  /// «زهران - المعادي»), or null when the name does not start with one.
-  static ChainKey? _branchPrefixChainKey(String? branchName) {
-    final bLower = (branchName ?? '').trim().toLowerCase();
-    if (bLower.isEmpty) return null;
-    if (bLower.startsWith('جملة ماركت') ||
-        bLower.startsWith('جمله ماركت') ||
-        bLower.startsWith('gomla market') ||
-        bLower.startsWith('jomla market')) {
-      return ChainKey.gomla;
-    }
-    if (bLower.startsWith('فتح الله') || bLower.startsWith('fathalla')) {
-      return ChainKey.fathalla;
-    }
-    if (bLower.startsWith('زهران') || bLower.startsWith('zahran')) {
-      return ChainKey.zahran;
-    }
-    if (bLower.startsWith('كارفور') || bLower.startsWith('carrefour')) {
-      return ChainKey.carrefour;
-    }
-    if (bLower.startsWith('بيت الجملة') || bLower.startsWith('beit')) {
-      return ChainKey.beitElGomla;
-    }
-    return null;
-  }
-
   /// Display name of a chain in the app language (TAS-865): the branch name
   /// prefix wins over the organization name, as before; unknown names stay
   /// as they are.
   String _formatChainName(String raw, {String? branchName}) {
-    final key = _branchPrefixChainKey(branchName) ?? chainKeyOf(raw);
+    final key = chainKeyOfBranchPrefix(branchName) ?? _chainKey(raw);
     final l10n = _l10n;
-    if (l10n == null) return chainDisplayName(raw);
+    if (l10n == null) return chainDisplayNameOfKey(key, raw);
     return localizeChainKey(key, raw, l10n);
   }
 
@@ -1746,9 +1720,14 @@ class _AttendanceDetailsBottomSheetState
     final cb = b.trim();
     if (ca.isEmpty || cb.isEmpty) return false;
     if (ca == cb) return true;
-    final key = chainKeyOf(ca);
-    return key != ChainKey.other && key == chainKeyOf(cb);
+    final key = _chainKey(ca);
+    return key != ChainKey.other && key == _chainKey(cb);
   }
+
+  /// [chainKeyOf] memo: the chain menu counts compare names on every build.
+  static final Map<String, ChainKey> _chainKeyMemo = {};
+  static ChainKey _chainKey(String raw) =>
+      _chainKeyMemo.putIfAbsent(raw, () => chainKeyOf(raw));
 
   String _cleanBranchName(String rawBranchName) {
     final trimmed = rawBranchName.trim();
