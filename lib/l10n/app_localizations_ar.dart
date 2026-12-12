@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -9388,4 +9389,35 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get branchReportFailed => 'البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get penaltyStatusLabelPendingBranchesMarketing =>
+      'بانتظار موافقة مدير تسويق الفروع';
+
+  @override
+  String get penaltyStatusLabelRejectedByBranchesMarketing =>
+      'مرفوضة من مدير تسويق الفروع';
+
+  @override
+  String get penaltyStatusLabelPendingGeneralManager =>
+      'بانتظار موافقة المدير العام';
+
+  @override
+  String get penaltyStatusLabelRejectedByGeneralManager =>
+      'مرفوضة من المدير العام';
+
+  @override
+  String get penaltyStatusLabelIssued => 'محررة وموافق عليها';
+
+  @override
+  String get penaltyStatusLabelAcknowledged => 'تم الإشعار';
+
+  @override
+  String get penaltyStatusLabelDeducted => 'تم الخصم';
+
+  @override
+  String get penaltyStatusLabelDisputed => 'قيد الاعتراض';
+
+  @override
+  String get penaltyStatusLabelCancelled => 'ملغاة';
 }

@@ -15970,6 +15970,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The report wasn\'t sent. Check your internet connection and try again.'**
   String get branchReportFailed;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting branches marketing manager approval'**
+  String get penaltyStatusLabelPendingBranchesMarketing;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected by the branches marketing manager'**
+  String get penaltyStatusLabelRejectedByBranchesMarketing;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting general manager approval'**
+  String get penaltyStatusLabelPendingGeneralManager;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected by the general manager'**
+  String get penaltyStatusLabelRejectedByGeneralManager;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Issued and approved'**
+  String get penaltyStatusLabelIssued;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Notified'**
+  String get penaltyStatusLabelAcknowledged;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Deducted'**
+  String get penaltyStatusLabelDeducted;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Under dispute'**
+  String get penaltyStatusLabelDisputed;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get penaltyStatusLabelCancelled;
 }
 
 class _AppLocalizationsDelegate

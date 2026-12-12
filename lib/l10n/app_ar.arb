@@ -5026,5 +5026,14 @@
   "branchReportFailed": "البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.",
   "@branchReportFailed": {
     "description": "TAS-769 branch location report sheet"
-  }
+  },
+  "penaltyStatusLabelPendingBranchesMarketing": "بانتظار موافقة مدير تسويق الفروع",
+  "penaltyStatusLabelRejectedByBranchesMarketing": "مرفوضة من مدير تسويق الفروع",
+  "penaltyStatusLabelPendingGeneralManager": "بانتظار موافقة المدير العام",
+  "penaltyStatusLabelRejectedByGeneralManager": "مرفوضة من المدير العام",
+  "penaltyStatusLabelIssued": "محررة وموافق عليها",
+  "penaltyStatusLabelAcknowledged": "تم الإشعار",
+  "penaltyStatusLabelDeducted": "تم الخصم",
+  "penaltyStatusLabelDisputed": "قيد الاعتراض",
+  "penaltyStatusLabelCancelled": "ملغاة"
 }

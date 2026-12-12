@@ -1685,7 +1685,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       borderRadius: BorderRadius.circular(TashilRadius.small),
                     ),
                     child: Text(
-                      widget.penalty.status.displayName,
+                      widget.penalty.status.localizedName(AppLocalizations.of(context)!),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: statusColor,
                         fontWeight: FontWeight.bold,
@@ -1793,7 +1793,7 @@ class _PenaltyCardState extends State<_PenaltyCard> {
               Row(
                 children: [
                   Text(
-                    widget.penalty.category.displayName,
+                    widget.penalty.category.localizedName(AppLocalizations.of(context)!),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w600,

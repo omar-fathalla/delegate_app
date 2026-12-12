@@ -353,3 +353,31 @@ extension ViolationCategoryL10n on ViolationCategory {
     }
   }
 }
+
+/// TAS-836: localized label for UI. [PenaltyStatus.displayName] stays Arabic
+/// because the notification text and search use it. The Arabic labels are
+/// the same text as [PenaltyStatus.displayName].
+extension PenaltyStatusL10n on PenaltyStatus {
+  String localizedName(AppLocalizations l10n) {
+    switch (this) {
+      case PenaltyStatus.pendingBranchesMarketing:
+        return l10n.penaltyStatusLabelPendingBranchesMarketing;
+      case PenaltyStatus.rejectedByBranchesMarketing:
+        return l10n.penaltyStatusLabelRejectedByBranchesMarketing;
+      case PenaltyStatus.pendingGeneralManager:
+        return l10n.penaltyStatusLabelPendingGeneralManager;
+      case PenaltyStatus.rejectedByGeneralManager:
+        return l10n.penaltyStatusLabelRejectedByGeneralManager;
+      case PenaltyStatus.issued:
+        return l10n.penaltyStatusLabelIssued;
+      case PenaltyStatus.acknowledged:
+        return l10n.penaltyStatusLabelAcknowledged;
+      case PenaltyStatus.deducted:
+        return l10n.penaltyStatusLabelDeducted;
+      case PenaltyStatus.disputed:
+        return l10n.penaltyStatusLabelDisputed;
+      case PenaltyStatus.cancelled:
+        return l10n.penaltyStatusLabelCancelled;
+    }
+  }
+}
