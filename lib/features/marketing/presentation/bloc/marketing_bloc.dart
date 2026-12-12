@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/marketing/domain/usecases/get_marketing_companies.dart';
 import 'package:delegate_app/features/marketing/domain/usecases/get_marketing_delegates.dart';
@@ -19,6 +20,10 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
   final MarketingRemoteDataSource remoteDataSource;
   final BranchPreferenceService branchPreferenceService;
 
+  /// TAS-570: [marketingCompanyScope] of the signed-in user (null = chain),
+  /// the same value the data source scopes its attendance queries with.
+  final String? Function()? companyScope;
+
   List<Delegate> _allDelegates = [];
   bool _scheduledAutoWarm = false;
   bool _metricsLoadInFlight = false;
@@ -34,6 +39,7 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
     required this.getDelegates,
     required this.remoteDataSource,
     required this.branchPreferenceService,
+    this.companyScope,
   }) : super(MarketingInitial()) {
     on<LoadCompanies>(_onLoadCompanies);
     on<LoadCompaniesPaginated>(_onLoadCompaniesPaginated);
@@ -284,8 +290,28 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
   }
 
   // ─── Per-Branch Attendance Cache (Cache-First / Incremental) ────────────────
-  // Key: "${organizationId}_${branchName}_${date.year}_${date.month}_${date.day}"
+  // Key: [attendanceCacheKey].
   static final Map<String, List<Map<String, dynamic>>> _perBranchAttendanceCache = {};
+
+  /// TAS-570: the company scope is part of the key, so a company-bound
+  /// account never paints another user's (chain-wide or other company) data
+  /// cached earlier on the same device.
+  @visibleForTesting
+  static String attendanceCacheKey({
+    required String organizationId,
+    required String? companyScope,
+    required String branch,
+    required String dateSuffix,
+  }) =>
+      '${organizationId}_${(companyScope ?? '').trim()}_${branch}_$dateSuffix';
+
+  String _cacheKey(String organizationId, String branch, String dateSuffix) =>
+      attendanceCacheKey(
+        organizationId: organizationId,
+        companyScope: companyScope?.call(),
+        branch: branch,
+        dateSuffix: dateSuffix,
+      );
   static bool _coldClearedThisProcess = false;
   static void clearCache() {
     _perBranchAttendanceCache.clear();
@@ -348,7 +374,7 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
 
     // Check persistent in-memory per-branch cache
     for (final branch in event.favoriteBranches) {
-      final key = '${event.organizationId}_${branch}_$dateSuffix';
+      final key = _cacheKey(event.organizationId, branch, dateSuffix);
       if (_perBranchAttendanceCache.containsKey(key)) {
         branchData[branch] = _perBranchAttendanceCache[key]!;
       } else if (!branchData.containsKey(branch)) {
@@ -392,7 +418,7 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
           RealTestMetrics.markT2();
           // First paint: logs (+ local profile caches). May still be enriching.
           for (final entry in partial.entries) {
-            final key = '${event.organizationId}_${entry.key}_$dateSuffix';
+            final key = _cacheKey(event.organizationId, entry.key, dateSuffix);
             _perBranchAttendanceCache[key] = entry.value;
             branchData[entry.key] = entry.value;
           }
@@ -430,7 +456,7 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
 
       // Save fully enriched result to per-branch cache & merge
       for (final entry in fetchedData.entries) {
-        final key = '${event.organizationId}_${entry.key}_$dateSuffix';
+        final key = _cacheKey(event.organizationId, entry.key, dateSuffix);
         _perBranchAttendanceCache[key] = entry.value;
         branchData[entry.key] = entry.value;
       }
