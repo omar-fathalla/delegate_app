@@ -57,9 +57,13 @@ fs.writeFileSync(process.argv[2], JSON.stringify({source: {files: [{name, conten
 # Post body $1 once; prints "<http code> <seconds> <ok|N_compile_errors|->".
 post() {
   local r errors="-"
-  r="$(curl -s -o "$TMP/out" -w '%{http_code} %{time_total}' -X POST \
+  # --max-time: a request Google leaves hanging ends as http 000 (= fail)
+  # instead of stopping the probe. The token goes in on stdin (-H @-, curl
+  # 7.55+), so it is not in curl's argv where `ps` would show it.
+  r="$(printf 'Authorization: Bearer %s\n' "$TOKEN" | curl -s --max-time 30 \
+    -o "$TMP/out" -w '%{http_code} %{time_total}' -X POST \
     "https://firebaserules.googleapis.com/v1/projects/${PROJECT}:test" \
-    -H "Authorization: Bearer ${TOKEN}" \
+    -H @- \
     -H "x-goog-user-project: ${PROJECT}" \
     -H 'Content-Type: application/json' \
     --data-binary @"$1")"
@@ -97,6 +101,11 @@ BASE="$1"
 CAND="$2"
 RUNS="${3:-10}"
 PROJECT="${4:-tashil-dev}"
+# A working-tree firestore.deploy.rules is only as new as the last build.
+if [[ "$BASE" == "firestore.deploy.rules" || "$CAND" == "firestore.deploy.rules" ]] &&
+   ! node scripts/build_firestore_rules.js --check >/dev/null 2>&1; then
+  echo "warning: firestore.deploy.rules is stale; run \`node scripts/build_firestore_rules.js\` first" >&2
+fi
 TOKEN="$(gcloud auth print-access-token)"
 
 cat > "$TMP/tiny.rules" <<'EOF'
