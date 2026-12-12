@@ -225,6 +225,8 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
         return Icons.data_usage_rounded;
       case ViolationCategory.theft:
         return Icons.warning_amber_rounded;
+      case ViolationCategory.lateArrival:
+        return Icons.schedule_rounded;
       case ViolationCategory.other:
         return Icons.assignment_late_rounded;
     }
@@ -453,6 +455,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       ViolationCategory.unauthorizedPhotography,
       ViolationCategory.dataMissing,
       ViolationCategory.theft,
+      ViolationCategory.lateArrival,
       ViolationCategory.other,
     ];
 

@@ -800,6 +800,7 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
             (widget.adminDelegate.phoneNumber.isNotEmpty ? widget.adminDelegate.phoneNumber : null),
         title: finalTitle,
         category: _selectedCategory,
+        categoryRaw: old.categoryRaw,
         incidentDescription: _descriptionController.text.trim(),
         fineAmount: fineAmount,
         currency: old.currency,

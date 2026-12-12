@@ -70,6 +70,7 @@
     "test:rules:tas112": "bash scripts/emulators_exec.sh --only firestore --project demo-tas112 \"node --test test/rules/tas112-phone-change.test.js\"",
     "test:rules:tas421-penalty-lock": "bash scripts/emulators_exec.sh --only firestore --project demo-tas421-rules \"node --test test/rules/tas421-penalty-status-lock.test.js\"",
     "test:rules:tas50": "bash scripts/emulators_exec.sh --only firestore --project demo-tas50 \"node --test test/rules/tas50-penalty-rules.test.js\"",
+    "test:rules:tas827-late-arrival": "bash scripts/emulators_exec.sh --only firestore --project demo-tas827-rules \"node --test test/rules/tas827-late-arrival-guard.test.js\"",
     "test:rules:tas67": "bash scripts/emulators_exec.sh --only firestore --project demo-tas67 \"node --test test/rules/tas67-admin-web-queries.test.js\"",
     "test:rules:tas49": "bash scripts/emulators_exec.sh --only firestore --project demo-tas49 \"node --test test/rules/tas49-staff-contact.test.js\"",
     "test:rules:tas51-rest": "bash scripts/emulators_exec.sh --only firestore --project demo-tas51-rest \"node --test test/rules/tas51-notifications-rest.test.js\"",

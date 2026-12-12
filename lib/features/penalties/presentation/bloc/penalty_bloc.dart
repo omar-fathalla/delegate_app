@@ -303,6 +303,7 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
         createdByPhone: event.penalty.createdByPhone,
         title: event.penalty.title,
         category: event.penalty.category,
+        categoryRaw: event.penalty.categoryRaw,
         incidentDescription: event.penalty.incidentDescription,
         fineAmount: event.penalty.fineAmount,
         currency: event.penalty.currency,
