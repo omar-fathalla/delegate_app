@@ -107,10 +107,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       case 'settings':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SettingsScreen(
-              delegate: widget.delegate,
-              showAppBar: true,
-            ),
+            builder: (_) =>
+                SettingsScreen(delegate: widget.delegate, showAppBar: true),
           ),
         );
         break;
@@ -305,47 +303,48 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           backgroundColor: colorScheme.surfaceContainer,
           elevation: 0,
           selectedIndex: _currentIndex,
-          onDestinationSelected: (index) => setState(() => _currentIndex = index),
+          onDestinationSelected: (index) =>
+              setState(() => _currentIndex = index),
           destinations: isPromotionOnly
-              ? const [
+              ? [
                   NavigationDestination(
-                    icon: Icon(Icons.home_rounded),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'الرئيسية',
+                    icon: const Icon(Icons.home_rounded),
+                    selectedIcon: const Icon(Icons.home_rounded),
+                    label: l10n.home,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.marketingPhotoPermissionsTab,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.task_alt_rounded),
-                    selectedIcon: Icon(Icons.task_alt_rounded),
-                    label: 'المهام',
+                    icon: const Icon(Icons.task_alt_rounded),
+                    selectedIcon: const Icon(Icons.task_alt_rounded),
+                    label: l10n.tasks,
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
                     icon: Icon(Icons.sell_outlined),
                     selectedIcon: Icon(Icons.sell_rounded),
                     label: 'Private Label',
                   ),
                 ]
-              : const [
+              : [
                   NavigationDestination(
-                    icon: Icon(Icons.home_rounded),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'الرئيسية',
+                    icon: const Icon(Icons.home_rounded),
+                    selectedIcon: const Icon(Icons.home_rounded),
+                    label: l10n.home,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.store_rounded),
-                    selectedIcon: Icon(Icons.store_rounded),
-                    label: 'الفروع',
+                    icon: const Icon(Icons.store_rounded),
+                    selectedIcon: const Icon(Icons.store_rounded),
+                    label: l10n.branches,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.marketingPhotoPermissionsTab,
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
                     icon: Icon(Icons.sell_outlined),
                     selectedIcon: Icon(Icons.sell_rounded),
                     label: 'Private Label',

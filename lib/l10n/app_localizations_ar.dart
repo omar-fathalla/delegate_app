@@ -9495,4 +9495,240 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get penaltyStatusLabelCancelled => 'ملغاة';
+
+  @override
+  String get marketingPhotoPermissionsTab => 'أذونات التصوير';
+
+  @override
+  String get marketingAddBranch => 'إضافة فرع';
+
+  @override
+  String marketingPinnedDepartments(int count) {
+    return 'أقسام مثبتة ($count)';
+  }
+
+  @override
+  String get mktFloorStatusTitle => 'تحديد حالة التواجد بالصالة';
+
+  @override
+  String get mktTheDelegate => 'المندوب';
+
+  @override
+  String get mktFloorPresentVerified => 'متواجد بالصالة (تم التحقق)';
+
+  @override
+  String get mktFloorPresentHint => 'المندوب حاضر ومتواجد في مكانه/الستاند';
+
+  @override
+  String get mktFloorMissing => 'غير متواجد بالصالة';
+
+  @override
+  String get mktFloorMissingHint =>
+      'مسجل حضور في التطبيق لكنه غير متواجد فعلياً';
+
+  @override
+  String get mktFloorReset => 'إعادة تعيين (لم يتم المرور بعد)';
+
+  @override
+  String get mktBranchAttendanceTitle => 'متابعة حضور الفروع';
+
+  @override
+  String get mktExpandAll => 'فتح الكل';
+
+  @override
+  String get mktCollapseAll => 'طي الكل';
+
+  @override
+  String get mktChangeDate => 'تغيير التاريخ';
+
+  @override
+  String get mktRefresh => 'تحديث';
+
+  @override
+  String get mktNoBranchesYet => 'لم تضف أي فرع بعد';
+
+  @override
+  String get mktAddBranchesHint => 'أضف فروعك لمتابعة الحضور اليومي';
+
+  @override
+  String get mktLoadingNamesPhotos => 'جاري استكمال الأسماء والصور…';
+
+  @override
+  String mktLastSyncAt(String time) {
+    return 'آخر مزامنة ناجحة مع السيرفر: $time';
+  }
+
+  @override
+  String get mktSearchDelegateOrCompany => 'ابحث باسم المندوب أو الشركة';
+
+  @override
+  String get mktClearSearch => 'مسح البحث';
+
+  @override
+  String mktFollowedBranches(int count) {
+    return 'الفروع المتابعة ($count)';
+  }
+
+  @override
+  String get mktNoAttendance => 'مفيش حضور';
+
+  @override
+  String mktBranchSummary(
+    int present,
+    int checkedOut,
+    int verified,
+    int total,
+  ) {
+    return '$present حاضر • $checkedOut منصرف • اتراجع $verified من $total';
+  }
+
+  @override
+  String get mktExportBranchSheet => 'تصدير كشف الفرع (Excel)';
+
+  @override
+  String get mktRemoveBranchFromList => 'إزالة الفرع من القائمة';
+
+  @override
+  String get mktBranchOptions => 'خيارات الفرع';
+
+  @override
+  String get mktLoadingBranchData => 'جاري تحميل بيانات الفرع...';
+
+  @override
+  String get mktNoDelegateMatchesSearch =>
+      'لا يوجد مندوب مطابق للبحث في هذا الفرع';
+
+  @override
+  String get mktNoAttendanceToday => 'لا يوجد حضور اليوم';
+
+  @override
+  String get mktFloorRounds => 'المرور على المناديب';
+
+  @override
+  String mktCheckedOfTotal(int verified, int total, String percent) {
+    return '$verified من $total ($percent)';
+  }
+
+  @override
+  String get mktFilterAll => 'الكل';
+
+  @override
+  String get mktFilterNotCheckedOut => 'لم ينصرف';
+
+  @override
+  String get mktFilterRemaining => 'المتبقي للمرور';
+
+  @override
+  String get mktFilterChecked => 'اتراجع';
+
+  @override
+  String get mktFilterMissing => 'غير متواجد';
+
+  @override
+  String get mktFilterCheckedOut => 'منصرف';
+
+  @override
+  String get mktPresent => 'حاضر';
+
+  @override
+  String get mktAllChecked => 'اكتمل المرور على جميع مناديب الفرع!';
+
+  @override
+  String mktCheckedDelegates(int count) {
+    return 'تم التحقق من $count مندوب';
+  }
+
+  @override
+  String mktMissingSuffix(int count) {
+    return ' ورصد $count غير متواجد';
+  }
+
+  @override
+  String get mktShowAllDelegates => 'عرض جميع المناديب';
+
+  @override
+  String get mktEmptyNoMatch => 'لا توجد عناصر مطابقة';
+
+  @override
+  String get mktEmptyAllCheckedOut =>
+      'جميع المناديب في هذا الفرع قاموا بتسجيل الانصراف';
+
+  @override
+  String get mktEmptyNoneCheckedOut => 'لم يقم أي مندوب بتسجيل الانصراف بعد';
+
+  @override
+  String get mktEmptyNoneChecked => 'لم يتم التحقق من أي مندوب بعد';
+
+  @override
+  String get mktEmptyNoneMissing => 'لا يوجد أي مندوب رُصد كغير متواجد';
+
+  @override
+  String get mktShowAll => 'عرض الكل';
+
+  @override
+  String get mktDelegateFallback => 'مندوب';
+
+  @override
+  String mktCheckedAt(String time) {
+    return 'اتراجع $time';
+  }
+
+  @override
+  String mktMissingAt(String time) {
+    return 'غير متواجد $time';
+  }
+
+  @override
+  String get mktCheckDone => 'تم المرور';
+
+  @override
+  String get mktCheck => 'فحص';
+
+  @override
+  String get mktTapToUndo => 'اضغط للإلغاء، أو ضغطة مطولة لتغيير الحالة';
+
+  @override
+  String get mktTapToConfirm =>
+      'اضغط لتأكيد التواجد بالصالة، أو ضغطة مطولة للخيارات';
+
+  @override
+  String get mktNoDelegateData => 'لا توجد بيانات للمندوب';
+
+  @override
+  String get mktCannotOpenAttendance => 'تعذّر فتح سجل الحضور';
+
+  @override
+  String get mktCannotShowImage => 'تعذّر عرض الصورة';
+
+  @override
+  String get mktRemoveBranchTitle => 'حذف الفرع';
+
+  @override
+  String mktRemoveBranchConfirm(String branch) {
+    return 'هل تريد إزالة \"$branch\" من قائمة فروعك المتابعة؟';
+  }
+
+  @override
+  String get mktNoBranchesToExport => 'لا توجد فروع لتصدير بياناتها';
+
+  @override
+  String get mktChainFallback => 'السلسلة';
+
+  @override
+  String get mktLoadBranchesFailed => 'فشل في جلب الفروع';
+
+  @override
+  String get mktChooseChain => 'اختر السلسلة / المنظمة';
+
+  @override
+  String get mktSearchBranch => 'ابحث عن فرع...';
+
+  @override
+  String get mktNoBranchesForChain => 'لا توجد فروع مطابقة لهذه السلسلة';
+
+  @override
+  String get mktBranchFallback => 'فرع';
+
+  @override
+  String get mktAdded => 'مضاف';
 }
