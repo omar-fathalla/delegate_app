@@ -510,11 +510,25 @@ class _ChainFilterMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final selection = selectedOrgUID ?? _kAllChains;
+    final entries = [
+      DropdownMenuEntry(
+        value: _kAllChains,
+        label: l10n.supDelAllChainsCount(allDelegates.length),
+      ),
+      for (final entry in orgsMap.entries)
+        DropdownMenuEntry(
+          value: entry.key,
+          label: '${entry.value} (${_countFor(entry)})',
+        ),
+    ];
+    final selectedLabel = entries
+        .firstWhere((e) => e.value == selection, orElse: () => entries.first)
+        .label;
     return DropdownMenu<String>(
       // A new key when the counts or the choice change, so the text in the
       // field follows a refresh (DropdownMenu keeps its own text).
       key: ValueKey(
-        'admin_delegates_chain_menu_${selection}_${allDelegates.length}_${orgsMap.length}',
+        'admin_delegates_chain_menu_${selection}_${selectedLabel}_${orgsMap.length}',
       ),
       initialSelection: selection,
       expandedInsets: EdgeInsets.zero,
@@ -522,17 +536,7 @@ class _ChainFilterMenu extends StatelessWidget {
       requestFocusOnTap: orgsMap.length > 6,
       leadingIcon: const Icon(Icons.storefront_rounded),
       label: Text(l10n.attChainLabel),
-      dropdownMenuEntries: [
-        DropdownMenuEntry(
-          value: _kAllChains,
-          label: l10n.supDelAllChainsCount(allDelegates.length),
-        ),
-        for (final entry in orgsMap.entries)
-          DropdownMenuEntry(
-            value: entry.key,
-            label: '${entry.value} (${_countFor(entry)})',
-          ),
-      ],
+      dropdownMenuEntries: entries,
       onSelected: (v) {
         if (v == null || v == selection) return;
         onSelected(v == _kAllChains ? null : v);
@@ -558,20 +562,24 @@ class _StatusFilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: TashilSpacing.sm,
-      runSpacing: TashilSpacing.xs,
-      children: [
-        for (final status in DelegateStatus.values)
-          FilterChip(
-            key: ValueKey('admin_delegates_status_chip_${status.name}'),
-            label: Text(
-              '${labelOf(status)} (${allDelegates.where((d) => d.status == status).length})',
+    // One scrolling row, so the header above the list does not grow with
+    // large text or in landscape (TAS-640 self review).
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: TashilSpacing.sm,
+        children: [
+          for (final status in DelegateStatus.values)
+            FilterChip(
+              key: ValueKey('admin_delegates_status_chip_${status.name}'),
+              label: Text(
+                '${labelOf(status)} (${allDelegates.where((d) => d.status == status).length})',
+              ),
+              selected: selected == status,
+              onSelected: (on) => onSelected(on ? status : null),
             ),
-            selected: selected == status,
-            onSelected: (on) => onSelected(on ? status : null),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1195,8 +1203,11 @@ class _CompactDelegateTile extends StatelessWidget {
     }
 
     if (allOrgs.length == 1) {
+      // widthFactor 1: inside SummaryCard's labels Wrap a full-width Align
+      // would push the chain to its own line (TAS-640).
       return Align(
         alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
         child: _buildOrgBadge(context, allOrgs.first, maxWidth: 170),
       );
     }
@@ -1415,15 +1426,22 @@ class _CompactDelegateTile extends StatelessWidget {
         imageUrl: photoUrl,
         fallbackText: delegate.firstName,
         radius: 20,
-        backgroundColor: theme.colorScheme.primaryContainer,
-        foregroundColor: theme.colorScheme.onPrimaryContainer,
+        // TAS-384: icon circles on a card are primary / onPrimary.
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: theme.colorScheme.onPrimary,
         badge: Container(
           width: 11,
           height: 11,
           decoration: BoxDecoration(
             color: statusColor,
             shape: BoxShape.circle,
-            border: Border.all(color: theme.colorScheme.surface, width: 2),
+            // Ring in the card's own fill, so no halo shows around the dot.
+            border: Border.all(
+              color: isSelected
+                  ? theme.colorScheme.secondaryContainer
+                  : theme.colorScheme.surfaceContainerHighest,
+              width: 2,
+            ),
           ),
         ),
       ),

@@ -170,6 +170,8 @@ void main() {
   testWidgets('status chip filters; tapping it again shows all', (t) async {
     useDelegates(three);
     await pump(t);
+    await t.ensureVisible(find.text('موقوف (1)'));
+    await t.pumpAndSettle();
     await t.tap(find.text('موقوف (1)'));
     await t.pumpAndSettle();
     expect(card('seed-fake-tas640-d2'), findsOneWidget);
@@ -182,6 +184,8 @@ void main() {
       isTrue,
     );
 
+    await t.ensureVisible(find.text('موقوف (1)'));
+    await t.pumpAndSettle();
     await t.tap(find.text('موقوف (1)'));
     await t.pumpAndSettle();
     expect(find.byType(SummaryCard), findsNWidgets(3));
@@ -269,9 +273,24 @@ void main() {
   testWidgets('no match for the filter: EmptyState «no results»', (t) async {
     useDelegates(three);
     await pump(t);
+    await t.ensureVisible(find.text('مرفوض (0)'));
+    await t.pumpAndSettle();
     await t.tap(find.text('مرفوض (0)'));
     await t.pumpAndSettle();
     expect(find.byType(EmptyState), findsOneWidget);
     expect(find.byIcon(Icons.search_off_rounded), findsOneWidget);
+  });
+
+  testWidgets('one chain: status icon and chain share one line', (t) async {
+    useDelegates(three);
+    await pump(t);
+    final c = card('seed-fake-tas640-d1');
+    final icon = find.descendant(of: c, matching: find.byType(Tooltip)).first;
+    final chain = find.descendant(
+      of: c,
+      matching: find.text(formatChainDisplayName('Fake Chain A')),
+    );
+    expect(chain, findsOneWidget);
+    expect((t.getCenter(icon).dy - t.getCenter(chain).dy).abs(), lessThan(12));
   });
 }

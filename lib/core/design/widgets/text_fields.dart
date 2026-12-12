@@ -221,6 +221,9 @@ class _TashilTextFieldState extends State<TashilTextField> {
 ///
 /// The validator always reads the [controller]'s current text, so values
 /// set in code (a prefilled edit form) are checked too.
+///
+/// `FormState.reset()` clears the error only; clear the [controller] in the
+/// same place (the add-delegate form does) to empty the text.
 class TashilTextFormField extends StatefulWidget {
   const TashilTextFormField({
     super.key,
