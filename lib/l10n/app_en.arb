@@ -458,6 +458,36 @@
   "@profileDocNationalIdBack": {
     "description": "TAS-864 document replace flow on the delegate profile"
   },
+  "profileDocEditReplace": "Edit / Replace",
+  "@profileDocEditReplace": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocApprove": "Approve",
+  "@profileDocApprove": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocReject": "Reject",
+  "@profileDocReject": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocApproved": "{title} approved",
+  "@profileDocApproved": {
+    "description": "TAS-864 document card and review on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocRejected": "{title} rejected",
+  "@profileDocRejected": {
+    "description": "TAS-864 document card and review on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "nationalId": "National ID",
   "@nationalId": {
     "description": "National ID document"

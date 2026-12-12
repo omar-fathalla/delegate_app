@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -331,6 +332,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileDocNationalIdBack => 'National ID card (back)';
+
+  @override
+  String get profileDocEditReplace => 'Edit / Replace';
+
+  @override
+  String get profileDocApprove => 'Approve';
+
+  @override
+  String get profileDocReject => 'Reject';
+
+  @override
+  String profileDocApproved(String title) {
+    return '$title approved';
+  }
+
+  @override
+  String profileDocRejected(String title) {
+    return '$title rejected';
+  }
 
   @override
   String get nationalId => 'National ID';

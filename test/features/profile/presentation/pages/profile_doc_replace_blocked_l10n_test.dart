@@ -126,6 +126,13 @@ Future<void> _pumpAndTapEdit(
 
   final edit = find.byIcon(Icons.edit_rounded);
   expect(edit, findsOneWidget);
+  // The card button that opens the flow follows the language too.
+  expect(
+    find.text(
+      locale.languageCode == 'en' ? 'Edit / Replace' : 'تعديل / استبدال',
+    ),
+    findsOneWidget,
+  );
   await tester.tap(edit);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
@@ -200,5 +207,52 @@ void main() {
         .map((t) => t.data ?? '')
         .join(' ');
     expect(arabicLetter.hasMatch(sheetTexts), isFalse, reason: sheetTexts);
+  });
+
+  test('every message of the replace and review path is English in en', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    final ar = lookupAppLocalizations(const Locale('ar'));
+    final enTexts = [
+      en.profileDocReplaceBlockedDuringIdReview,
+      en.profileDocEditSheetTitle('Personal Photo'),
+      en.profileDocEditTakePhoto,
+      en.profileDocEditPickFromGallery,
+      en.profileDocEditUploading,
+      en.profileDocEditSupervisorIdSent('Personal Photo'),
+      en.profileDocEditSupervisorDocSent('Personal Photo'),
+      en.profileDocEditUpdated('Personal Photo'),
+      en.profileDocEditSentForReview('Personal Photo'),
+      en.profileDocNationalIdFront,
+      en.profileDocNationalIdBack,
+      en.profileDocEditReplace,
+      en.profileDocApprove,
+      en.profileDocReject,
+      en.profileDocApproved('Personal Photo'),
+      en.profileDocRejected('Personal Photo'),
+    ];
+    for (final t in enTexts) {
+      expect(arabicLetter.hasMatch(t), isFalse, reason: t);
+    }
+    // The supervisor ID / other-document messages are not swapped.
+    expect(en.profileDocEditSupervisorIdSent('X'), contains('ID card'));
+    expect(en.profileDocEditSupervisorDocSent('X'), contains('keeps working'));
+    // Arabic stays exactly as it was before the keys.
+    expect(
+      ar.profileDocEditSupervisorIdSent('الصورة الشخصية'),
+      'تم تحديث الصورة الشخصية. المندوب هيقف لحد ما الإدارة تراجع البطاقة.',
+    );
+    expect(
+      ar.profileDocEditSupervisorDocSent('الصورة الشخصية'),
+      'تم تحديث الصورة الشخصية وهيتراجع من الإدارة، والمندوب يفضل شغال.',
+    );
+    expect(ar.profileDocEditUpdated('X'), 'تم تحديث X بنجاح!');
+    expect(
+      ar.profileDocEditSentForReview('X'),
+      'اترفع X، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع',
+    );
+    expect(ar.profileDocNationalIdFront, 'بطاقة الرقم القومي (الوجه)');
+    expect(ar.profileDocNationalIdBack, 'بطاقة الرقم القومي (الظهر)');
+    expect(ar.profileDocApproved('X'), 'تم اعتماد X');
+    expect(ar.profileDocRejected('X'), 'تم رفض X');
   });
 }

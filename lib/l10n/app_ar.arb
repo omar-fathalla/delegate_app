@@ -466,6 +466,36 @@
   "@profileDocNationalIdBack": {
     "description": "TAS-864 document replace flow on the delegate profile"
   },
+  "profileDocEditReplace": "تعديل / استبدال",
+  "@profileDocEditReplace": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocApprove": "اعتماد",
+  "@profileDocApprove": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocReject": "رفض",
+  "@profileDocReject": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocApproved": "تم اعتماد {title}",
+  "@profileDocApproved": {
+    "description": "TAS-864 document card and review on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocRejected": "تم رفض {title}",
+  "@profileDocRejected": {
+    "description": "TAS-864 document card and review on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "nationalId": "رقم الهوية الوطنية",
   "@nationalId": {
     "description": "National ID document"

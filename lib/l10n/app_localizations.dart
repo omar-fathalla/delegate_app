@@ -668,6 +668,36 @@ abstract class AppLocalizations {
   /// **'National ID card (back)'**
   String get profileDocNationalIdBack;
 
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Edit / Replace'**
+  String get profileDocEditReplace;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get profileDocApprove;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get profileDocReject;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} approved'**
+  String profileDocApproved(String title);
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} rejected'**
+  String profileDocRejected(String title);
+
   /// National ID document
   ///
   /// In en, this message translates to:

@@ -985,7 +985,7 @@ class _ProfileBody extends StatelessWidget {
       reason = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('سبب الرفض'),
+          title: Text(AppLocalizations.of(ctx)!.rejectionReason),
           content: TextField(
             controller: controller,
             autofocus: true,
@@ -994,11 +994,11 @@ class _ProfileBody extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
+              child: Text(AppLocalizations.of(ctx)!.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('رفض'),
+              child: Text(AppLocalizations.of(ctx)!.profileDocReject),
             ),
           ],
         ),
@@ -1017,7 +1017,9 @@ class _ProfileBody extends StatelessWidget {
       if (!context.mounted) return;
       AppSnackBar.showSuccess(
         context,
-        approve ? 'تم اعتماد ${item.title}' : 'تم رفض ${item.title}',
+        approve
+            ? AppLocalizations.of(context)!.profileDocApproved(item.title)
+            : AppLocalizations.of(context)!.profileDocRejected(item.title),
       );
       context.read<ProfileBloc>().add(
         LoadProfile(
@@ -1807,7 +1809,7 @@ class _DocumentCard extends StatelessWidget {
                               ),
                               onPressed: () => onReview!(true),
                               child: Text(
-                                'اعتماد',
+                                l10n.profileDocApprove,
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
                             ),
@@ -1826,7 +1828,7 @@ class _DocumentCard extends StatelessWidget {
                               ),
                               onPressed: () => onReview!(false),
                               child: Text(
-                                'رفض',
+                                l10n.profileDocReject,
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
                             ),
@@ -1848,7 +1850,7 @@ class _DocumentCard extends StatelessWidget {
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_rounded, size: 13),
                       label: Text(
-                        'تعديل / استبدال',
+                        l10n.profileDocEditReplace,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
