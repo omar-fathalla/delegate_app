@@ -38,11 +38,13 @@ const users = {
 
 let env;
 const as = (uid) => env.authenticatedContext(uid, STAFF).firestore();
-const dayStart = () => {
+// TAS-832: "today" is read once for the whole file. Computed per call, a run
+// that crossed midnight seeded on one day and queried the next (0 results).
+const DAY_START = (() => {
   const d = new Date();
   return Timestamp.fromDate(new Date(d.getFullYear(), d.getMonth(), d.getDate()));
-};
-const dayEnd = () => Timestamp.fromMillis(dayStart().toMillis() + 864e5);
+})();
+const DAY_END = Timestamp.fromMillis(DAY_START.toMillis() + 864e5);
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -58,7 +60,7 @@ before(async () => {
       await setDoc(doc(db, `attendance_logs/att-${tag}`), {
         organizationId: org, organizationUID: org, companyId: co, companyUID: co,
         branchName: `branch-${tag}`, delegateId: `del-${tag}`, type: "check_in",
-        timestamp: Timestamp.fromMillis(dayStart().toMillis() + 3600e3),
+        timestamp: Timestamp.fromMillis(DAY_START.toMillis() + 3600e3),
       });
       await setDoc(doc(db, `penalties/pen-${tag}`), {
         organizationId: org, organizationUID: org, companyId: co, companyUID: co,
@@ -85,8 +87,8 @@ after(async () => env && env.cleanup());
 const attendanceQuery = (db, org, branches) => query(collection(db, "attendance_logs"),
   where("organizationId", "==", org),
   where("branchName", "in", branches),
-  where("timestamp", ">=", dayStart()),
-  where("timestamp", "<", dayEnd()));
+  where("timestamp", ">=", DAY_START),
+  where("timestamp", "<", DAY_END));
 
 describe("TAS-265 attendance of the org's branches", () => {
   for (const uid of ["mk", "pr", "bmm"]) {
