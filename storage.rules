@@ -592,10 +592,15 @@ service firebase.storage {
     // The files already in documents/ stay readable, but no client uploads,
     // overwrites or deletes there any more (Storage ORs matches, so the
     // block lives in this one match, not in a second one).
+    // TAS-679: leave_attachments has its own match below (staff writes are
+    // limited to canAccessWebIdDocs there), so it is left out here too.
     match /organizations/{orgId}/companies/{compId}/{segment}/{rest=**} {
-      allow read: if (segment != 'delegates' && canAccessCompanyFiles(compId));
-      allow delete: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId));
-      allow create, update: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId))
+      allow read: if (segment != 'delegates' && segment != 'leave_attachments'
+        && canAccessCompanyFiles(compId));
+      allow delete: if (segment != 'delegates' && segment != 'documents'
+        && segment != 'leave_attachments' && canAccessCompanyFiles(compId));
+      allow create, update: if (segment != 'delegates' && segment != 'documents'
+        && segment != 'leave_attachments' && canAccessCompanyFiles(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
@@ -713,6 +718,36 @@ service firebase.storage {
         ? (storageIsSelf(uid)
           && ((delegateTokenOwnsCompany(compId) && callerDelegateMayWriteStorage())
             || delegateTokenWritesCompanyViaMembership(compId)))
+        : canAccessWebIdDocs(compId))
+        && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
+    }
+
+    // TAS-679: new app path organizations/{org}/companies/{co}/leave_attachments/{uid}/...
+    // The chain in the path lets a company outside trimmed claims be proven
+    // by that chain's delegate doc (one get(), the permission photos way),
+    // instead of delegate_memberships, which Storage could not read on
+    // tashil-dev. In a company the claims list, the path's chain must be the
+    // token's chain (no files under a made-up chain). A delegate doc in the
+    // other chain under another id than storageMyDelegateId() is refused
+    // (known, TAS-719). Staff rules are the old path's; the company match
+    // above leaves leave_attachments out.
+    function leaveChainDelegateWrite(orgId, compId, uid) {
+      return storageIsSelf(uid)
+        && ((delegateTokenOwnsCompany(compId)
+            && orgId == request.auth.token.get('orgId', '')
+            && callerDelegateMayWriteStorage())
+          || delegateTokenWritesInChainDoc(orgId, compId));
+    }
+    match /organizations/{orgId}/companies/{compId}/leave_attachments/{uid}/{allPaths=**} {
+      allow read: if isDelegateToken()
+        ? ((delegateTokenReadsCompany(compId) && storageIsSelf(uid))
+          || delegateTokenIsDelegate(uid))
+        : (canAccessCompanyFiles(compId) || leaveOrgStaffRead(compId));
+      allow delete: if isDelegateToken()
+        ? leaveChainDelegateWrite(orgId, compId, uid)
+        : canAccessWebIdDocs(compId);
+      allow create, update: if (isDelegateToken()
+        ? leaveChainDelegateWrite(orgId, compId, uid)
         : canAccessWebIdDocs(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }

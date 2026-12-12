@@ -25,6 +25,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/hr/data/leave_attachment_path.dart';
 import 'package:delegate_app/features/hr/domain/leave_overlap.dart';
 import 'package:delegate_app/features/hr/domain/services/leave_notification_target.dart';
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
@@ -1142,11 +1143,18 @@ class _DelegateLeavesAndRequestsScreenState
                 final bytes = await pickedAttachment!.readAsBytes();
                 final fileName =
                     '${DateTime.now().millisecondsSinceEpoch}_${pickedAttachment!.name}';
+                // TAS-679: the path names the chain, so a company outside
+                // trimmed claims is proven by that chain's delegate doc.
                 final storageRef = FirebaseStorage.instance.ref().child(
-                  'leave_attachments/${widget.delegate.companyUID}/${widget.delegate.uid}/$fileName',
+                  leaveAttachmentStoragePath(
+                    organizationUID: widget.delegate.organizationUID,
+                    companyUID: widget.delegate.companyUID,
+                    uid: widget.delegate.uid,
+                    fileName: fileName,
+                  ),
                 );
                 final metadata = SettableMetadata(
-                  contentType: 'image/jpeg',
+                  contentType: leaveAttachmentContentType(fileName),
                   customMetadata: {
                     'companyUID': widget.delegate.companyUID,
                     'delegateUid': widget.delegate.uid,
