@@ -4,6 +4,7 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/admin/presentation/utils/subscription_decision_failure_text.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -188,7 +189,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              l10n.dsrReceiptCode(request.receiptCode ?? '-'),
+              l10n.dsrReceiptCode(Bidi.ltr(request.receiptCode ?? '-')),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -203,7 +204,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               tooltip: l10n.dsrViewReceiptTooltip,
               icon: const Icon(Icons.receipt_long_rounded, size: 16),
               onPressed: () => onReceiptTap?.call(
-                l10n.dsrReceiptOf(request.receiptCode ?? '-'),
+                l10n.dsrReceiptOf(Bidi.ltr(request.receiptCode ?? '-')),
                 request.receiptImageDisplay,
               ),
             ),
@@ -304,11 +305,18 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
         status == SubscriptionRequestStatus.pending) {
       // TAS-586: a paid Paymob new_delegate is approved by the server; one
       // still pending here is one the server left for review, with its reason.
-      final blocked = request.autoApproveBlockedText ?? '';
+      // The server writes the block reason in Arabic: shown in Arabic only.
+      final blocked = arabicServerTextOr(
+        l10n,
+        request.autoApproveBlockedText,
+        '',
+      );
       bg = colorScheme.primaryContainer;
       fg = colorScheme.onPrimaryContainer;
       label = blocked.isEmpty
-          ? l10n.dsrBadgePaidAwaitingApproval
+          ? (request.autoApproveBlockedText?.trim().isNotEmpty == true
+                ? l10n.dsrBadgePaidNeedsReviewNoReason
+                : l10n.dsrBadgePaidAwaitingApproval)
           : l10n.dsrBadgePaidNeedsReview(blocked);
       icon = Symbols.verified_rounded;
     } else {

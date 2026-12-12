@@ -17109,6 +17109,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not reject the delete request. Try again.'**
   String get dsrFailDeleteReject;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid — needs review'**
+  String get dsrBadgePaidNeedsReviewNoReason;
 }
 
 class _AppLocalizationsDelegate

@@ -118,7 +118,9 @@ List<DelegateSubscriptionRequest> _allKinds() => [
   _req('paymob-failed', {'paymentStatus': 'failed'}),
   _req('paymob-refunded', {'paymentStatus': 'refunded'}),
   _req('paymob-voided', {'paymentStatus': 'voided'}),
-  _req('paymob-blocked', {'autoApproveBlockedText': 'Duplicate national ID'}),
+  _req('paymob-blocked', {
+    'autoApproveBlockedText': 'يوجد مندوب نشط بنفس الرقم القومي من طلب آخر.',
+  }),
   _req('company-deduction', {
     'paymentMethod': 'company_deduction',
     'paymentStatus': 'pending',
@@ -311,6 +313,8 @@ void main() {
       expect(find.textContaining('EGP 500 (6 months)'), findsWidgets);
       expect(find.textContaining('(1 mo)'), findsOneWidget);
       expect(find.textContaining('PM'), findsWidgets);
+      // The server's (Arabic) block reason is not mixed into English.
+      expect(find.text('Paid — needs review'), findsOneWidget);
       expect(
         find.textContaining('Renewal request (2 delegates)'),
         findsOneWidget,
@@ -448,7 +452,9 @@ void main() {
     );
     expect(find.text('تم رفض الطلب: Bad photo'), findsOneWidget);
     expect(
-      find.text('مدفوع — يحتاج مراجعة: Duplicate national ID'),
+      find.text(
+        'مدفوع — يحتاج مراجعة: يوجد مندوب نشط بنفس الرقم القومي من طلب آخر.',
+      ),
       findsOneWidget,
     );
   });

@@ -5226,5 +5226,6 @@
   "dsrFailReject": "فشل رفض الطلب. حاول مرة أخرى.",
   "dsrFailCompanyDeduction": "تعذر اعتماد طلب الخصم من الشركة.",
   "dsrFailDelete": "فشل حذف المندوب. حاول مرة أخرى.",
-  "dsrFailDeleteReject": "فشل رفض طلب الحذف. حاول مرة أخرى."
+  "dsrFailDeleteReject": "فشل رفض طلب الحذف. حاول مرة أخرى.",
+  "dsrBadgePaidNeedsReviewNoReason": "مدفوع — يحتاج مراجعة"
 }

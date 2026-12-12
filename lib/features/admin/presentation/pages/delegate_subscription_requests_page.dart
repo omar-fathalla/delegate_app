@@ -586,12 +586,12 @@ class _DelegateSubscriptionRequestsPageState
               approve
                   ? l10n.dsrNidApproveBody(
                       request.fullName,
-                      request.nationalId,
-                      request.proposedNationalId,
+                      Bidi.ltr(request.nationalId),
+                      Bidi.ltr(request.proposedNationalId),
                     )
                   : l10n.dsrNidRejectBody(
                       request.fullName,
-                      request.proposedNationalId,
+                      Bidi.ltr(request.proposedNationalId),
                     ),
             ),
             if (!approve) ...[
@@ -780,7 +780,7 @@ class _DelegateSubscriptionRequestsPageState
     );
     final paymentLine =
         '${l10n.dsrPaymentMethodLine(request.paymentMethod.localizedName(l10n))}'
-        '${request.receiptCode != null ? l10n.dsrReceiptCodeSuffix(request.receiptCode!) : ''}';
+        '${request.receiptCode != null ? l10n.dsrReceiptCodeSuffix(Bidi.ltr(request.receiptCode!)) : ''}';
     final deleteReason = request.rejectionReason;
 
     final confirm = await showTashilDialog<bool>(
@@ -1212,9 +1212,11 @@ class SubscriptionRequestListCard extends StatelessWidget {
     final isWide = MediaQuery.sizeOf(context).width >= 768;
     final l10n = AppLocalizations.of(context)!;
     // TAS-838: AM/PM in English, ص/م in Arabic; Western digits in both.
-    final dateStr = (DateFormat('yyyy/MM/dd • hh:mm a', l10n.localeName)
-          ..useNativeDigits = false)
-        .format(request.createdAt);
+    final dateStr = Bidi.ltr(
+      (DateFormat('yyyy/MM/dd • hh:mm a', l10n.localeName)
+            ..useNativeDigits = false)
+          .format(request.createdAt),
+    );
     final reviewedBy =
         request.reviewedBy != null ? ' (${request.reviewedBy})' : '';
 
@@ -1401,8 +1403,8 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 l10n.dsrNidBanner(
-                                  request.nationalId,
-                                  request.proposedNationalId,
+                                  Bidi.ltr(request.nationalId),
+                                  Bidi.ltr(request.proposedNationalId),
                                 ),
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
@@ -1952,12 +1954,12 @@ Future<void> startRequestPayment(BuildContext context, String requestId) async {
   if (!context.mounted) return;
   checkout.fold(
     (f) {
-      // TAS-838: the gateway text may carry a raw error; log it and show a
-      // fixed text in the app language.
-      debugPrint('startRequestPayment failed: ${f.message}');
+      // TAS-838: the gateway's own Arabic reasons (already paid, checkout in
+      // progress, expired…) in Arabic; a fixed text in other languages.
+      final l10n = AppLocalizations.of(context)!;
       AppSnackBar.showError(
         context,
-        AppLocalizations.of(context)!.dsrPaymentStartFailed,
+        arabicServerTextOr(l10n, f.message, l10n.dsrPaymentStartFailed),
       );
     },
     (c) => launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication),

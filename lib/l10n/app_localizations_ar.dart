@@ -10102,4 +10102,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dsrFailDeleteReject => 'فشل رفض طلب الحذف. حاول مرة أخرى.';
+
+  @override
+  String get dsrBadgePaidNeedsReviewNoReason => 'مدفوع — يحتاج مراجعة';
 }

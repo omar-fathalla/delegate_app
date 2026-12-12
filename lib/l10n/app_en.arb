@@ -9535,5 +9535,9 @@
   "dsrFailDeleteReject": "Could not reject the delete request. Try again.",
   "@dsrFailDeleteReject": {
     "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrBadgePaidNeedsReviewNoReason": "Paid — needs review",
+  "@dsrBadgePaidNeedsReviewNoReason": {
+    "description": "TAS-838 delegate subscription requests screen"
   }
 }

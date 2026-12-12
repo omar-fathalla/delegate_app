@@ -10158,4 +10158,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dsrFailDeleteReject =>
       'Could not reject the delete request. Try again.';
+
+  @override
+  String get dsrBadgePaidNeedsReviewNoReason => 'Paid — needs review';
 }
