@@ -256,26 +256,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     String? branchName,
     bool isArabic = true,
   }) {
-    final bLower = (branchName ?? '').trim().toLowerCase();
-    if (bLower.startsWith('جملة ماركت') ||
-        bLower.startsWith('جمله ماركت') ||
-        bLower.startsWith('gomla market') ||
-        bLower.startsWith('jomla market')) {
-      return isArabic ? 'جملة ماركت' : 'Gomla Market';
+    final prefixKey = chainKeyOfBranchPrefix(branchName);
+    if (prefixKey != null) {
+      return chainDisplayNameOfKey(prefixKey, rawOrgName, isArabic: isArabic);
     }
-    if (bLower.startsWith('فتح الله') || bLower.startsWith('fathalla')) {
-      return isArabic ? 'فتح الله ماركت' : 'Fathalla Market';
-    }
-    if (bLower.startsWith('زهران') || bLower.startsWith('zahran')) {
-      return isArabic ? 'زهران ماركت' : 'Zahran Market';
-    }
-    if (bLower.startsWith('كارفور') || bLower.startsWith('carrefour')) {
-      return isArabic ? 'كارفور' : 'Carrefour';
-    }
-    if (bLower.startsWith('بيت الجملة') || bLower.startsWith('beit')) {
-      return isArabic ? 'بيت الجملة' : 'Beit El Gomla';
-    }
-
     return chainDisplayName(rawOrgName, isArabic: isArabic);
   }
 
