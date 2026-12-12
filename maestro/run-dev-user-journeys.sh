@@ -220,7 +220,9 @@ FAILED_FLOWS=()
 # dev secret, screenshots) to its own folder of this run. A passing flow's
 # folder is removed; a failing one stays for the investigation. Only this
 # run's folders are touched, never ~/.maestro/tests (other sessions share it).
-DEBUG_ROOT="${TASHIL_MAESTRO_DEBUG_ROOT:-$LOG_DIR/debug-$(date +%Y%m%d-%H%M%S)-$$}"
+# The run id is always in the path, even with an overridden root, so a
+# passing run never removes another run's failed folder.
+DEBUG_ROOT="${TASHIL_MAESTRO_DEBUG_ROOT:-$LOG_DIR}/debug-$(date +%Y%m%d-%H%M%S)-$$"
 run_one() {
   local flow="${*: -1}"
   local dir="$DEBUG_ROOT/$(basename "$flow" .yaml)"

@@ -23,23 +23,31 @@ appId: com.tashil.delegate.dev
 
 - tapOn: "كلمة المرور"
 - inputText: ${TASHIL_MAESTRO_DEV_SECRET}
-# Keyboard is open right after inputText; close it so the submit button is
-# on screen (Android only: iOS secure fields have no dismiss key).
+# One submit path per platform. Android: the keyboard is open right after
+# inputText; close it so the button is on screen, then tap it by id.
+# iOS: secure fields have no dismiss key and the open keyboard covers the
+# button, so Return (onFieldSubmitted -> _submitLogin) is the only submit.
 - runFlow:
     when:
       platform: Android
     commands:
       - hideKeyboard
-
-- tapOn:
-    id: "tashil_login_submit_button"
-
-# «أدخل كلمة المرور» only shows after submit, when the local validation saw
-# an empty password (enterPassword2). Retyping here never adds a server
-# attempt, because validation stopped the first one.
+      - tapOn:
+          id: "tashil_login_submit_button"
 - runFlow:
     when:
-      visible: "أدخل كلمة المرور"
+      platform: iOS
+    commands:
+      - pressKey: Enter
+
+# «أدخل كلمة المرور» only shows after submit, when the local validation saw
+# an empty password (enterPassword2; the field label is «كلمة المرور» and
+# the other hint says «يرجى إدخال…», so neither matches). The error can be
+# merged into the field's semantics, hence the multi-line regex. Retyping
+# here never adds a server attempt: validation stopped the first one.
+- runFlow:
+    when:
+      visible: "[\\s\\S]*أدخل كلمة المرور[\\s\\S]*"
     commands:
       - tapOn: "كلمة المرور(\\n.*)?"
       - inputText: ${TASHIL_MAESTRO_DEV_SECRET}
@@ -48,8 +56,13 @@ appId: com.tashil.delegate.dev
             platform: Android
           commands:
             - hideKeyboard
-      - tapOn:
-          id: "tashil_login_submit_button"
+            - tapOn:
+                id: "tashil_login_submit_button"
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - pressKey: Enter
 
 - runFlow:
     file: ./dismiss-ios-save-password.yaml
