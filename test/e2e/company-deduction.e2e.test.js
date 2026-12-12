@@ -11,7 +11,9 @@
  * - a pending company_deduction renewal does not expire at the checkout TTL,
  *   only when its period can no longer be paid;
  * - the period-end suspension: approved = covered, pending = suspended;
- * - «تم التحصيل»: balance to zero, next cycle, refused when the balance changed.
+ * - «تم التحصيل»: balance to zero, next cycle, refused when the balance changed;
+ * - the 15-minute job that finishes a crashed apply: approved + paid only,
+ *   gives up after MAX_FINISH_ATTEMPTS, never re-sends a read notice.
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -296,6 +298,90 @@ test("Grok point 1: an approved renewal whose apply crashed is finished by the 1
   // Nothing is billed twice, and a second run finds nothing.
   assert.equal((await billing()).balanceCents, before);
   assert.equal(await cd.finishUnfinishedCompanyDeductions(db, later), 0);
+});
+
+test("review on 43ffb862, point 2: the job never turns a read renewal notice back into an unread one", async () => {
+  await seedOldDelegate("tas711-old6");
+  await jobs.runSubscriptionSuspension(db, AT);
+  await seedRenewal("tas711-ren6", ["tas711-old6"]);
+  await cd.approveCompanyDeduction(db, "tas711-ren6", SUPER, AT);
+  const noteRef = db.doc("notifications/company_deduction_renewal_tas711-ren6");
+  const readAt = new Date("2027-02-10T10:02:00.000Z");
+  await noteRef.update({isRead: true, createdAt: readAt});
+  // As if the apply had crashed after the notice went out.
+  await db.doc("delegate_requests/tas711-ren6").update({applyState: "pending"});
+  await cd.finishUnfinishedCompanyDeductions(db, new Date(AT.getTime() + 10 * 60 * 1000));
+  assert.equal((await db.doc("delegate_requests/tas711-ren6").get()).get("applyState"), "applied");
+  const note = (await noteRef.get()).data();
+  assert.equal(note.isRead, true);
+  assert.equal(note.createdAt.toDate().toISOString(), readAt.toISOString());
+});
+
+test("review on 43ffb862, point 1: only approved + paid are read, a request that always fails gives up", async () => {
+  // A sound one: approved, then its apply "crashed" (like tas711-ren5).
+  await seedOldDelegate("tas711-old7");
+  await seedOldDelegate("tas711-old8");
+  await jobs.runSubscriptionSuspension(db, AT);
+  await seedRenewal("tas711-ren7", ["tas711-old7"]);
+  await cd.approveCompanyDeduction(db, "tas711-ren7", SUPER, AT);
+  await db.doc("delegate_requests/tas711-ren7").update({applyState: "pending"});
+  // One that fails on every try (approved + paid, its apply throws).
+  await seedRenewal("tas711-ren8", ["tas711-old8"]);
+  await cd.approveCompanyDeduction(db, "tas711-ren8", SUPER, AT);
+  await db.doc("delegate_requests/tas711-ren8").update({applyState: "pending"});
+  // Not approved yet (a stray applyState must not make the job touch it).
+  await seedRenewal("tas711-ren9", ["tas711-old8"], {applyState: "pending"});
+  const calls = [];
+  const steps = {
+    apply: async (d, id, now) => {
+      calls.push(id);
+      if (id === "tas711-ren8") throw new Error("fake apply crash");
+      return jobs.applyPaidRequest(d, id, now);
+    },
+    followUps: async () => undefined,
+  };
+  const before = (await billing()).balanceCents;
+  let at = AT.getTime() + 10 * 60 * 1000;
+  for (let i = 1; i <= cd.MAX_FINISH_ATTEMPTS; i++) {
+    await cd.finishUnfinishedCompanyDeductions(db, new Date(at), steps);
+    at += 15 * 60 * 1000;
+    const r8 = (await db.doc("delegate_requests/tas711-ren8").get()).data();
+    assert.equal(r8.applyAttempts, i);
+    assert.match(r8.applyError, /fake apply crash/);
+    if (i < cd.MAX_FINISH_ATTEMPTS) {
+      assert.equal(r8.applyState, "pending", `try ${i}`);
+      assert.equal(r8.needsReview, undefined, `try ${i}`);
+    } else {
+      assert.equal(r8.applyState, "failed");
+      assert.equal(r8.needsReview, true);
+    }
+  }
+  // The sound one was finished on the first run, despite the failing one.
+  assert.equal(calls.filter((c) => c === "tas711-ren7").length, 1);
+  assert.equal((await db.doc("delegate_requests/tas711-ren7").get()).get("applyState"), "applied");
+  // The pending request was never read.
+  assert.equal(calls.includes("tas711-ren9"), false);
+  assert.equal((await db.doc("delegate_requests/tas711-ren9").get()).get("applyAttempts"), undefined);
+  // Given up: the next run leaves it alone. Still approved + paid, nothing billed twice.
+  calls.length = 0;
+  await cd.finishUnfinishedCompanyDeductions(db, new Date(at), steps);
+  assert.deepEqual(calls.filter((c) => c === "tas711-ren8"), []);
+  const r8 = (await db.doc("delegate_requests/tas711-ren8").get()).data();
+  assert.equal(r8.status, "approved");
+  assert.equal(r8.paymentStatus, "paid");
+  assert.equal((await billing()).balanceCents, before);
+});
+
+test("finishFailureUpdate: counts the tries and gives up at MAX_FINISH_ATTEMPTS", () => {
+  assert.deepEqual(cd.finishFailureUpdate(undefined, "boom"),
+    {applyAttempts: 1, applyError: "finish_failed: boom", gaveUp: false});
+  assert.equal(cd.finishFailureUpdate("x", "boom").applyAttempts, 1);
+  assert.equal(cd.finishFailureUpdate(cd.MAX_FINISH_ATTEMPTS - 2, "boom").gaveUp, false);
+  const last = cd.finishFailureUpdate(cd.MAX_FINISH_ATTEMPTS - 1, "boom");
+  assert.equal(last.gaveUp, true);
+  assert.equal(last.applyState, "failed");
+  assert.equal(last.needsReview, true);
+  assert.ok(cd.finishFailureUpdate(0, "e".repeat(1000)).applyError.length <= 300);
 });
 
 test("TAS-725: a supervisor on another chain, request on the base chain: approved, and Paymob quotes it", async () => {

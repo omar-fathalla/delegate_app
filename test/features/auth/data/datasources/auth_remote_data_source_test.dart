@@ -770,4 +770,61 @@ void main() {
       expect(auth.currentUser, isNull);
     });
   });
+  // TAS-681: the refresh says where its copies came from and which ids the
+  // last sign-in allowed, so the screen merges instead of overwriting.
+  group('refreshDelegateProfiles (TAS-681)', () {
+    Future<void> seed(String org, String id) => fakeFirestore
+        .collection('organizations')
+        .doc(org)
+        .collection('companies')
+        .doc('comp1')
+        .collection('delegates')
+        .doc(id)
+        .set({'firstName': 'مندوب', 'phoneNumber': '01000000000', 'status': 'active'});
+
+    AuthRemoteDataSourceImpl signedInAs(Map<String, dynamic> claims) => AuthRemoteDataSourceImpl(
+          firestore: fakeFirestore,
+          firebaseAuth: MockFirebaseAuth(
+            signedIn: true,
+            mockUser: MockUser(uid: 'd1', customClaim: claims),
+          ),
+        );
+
+    test('a server answer, allowed ids from the delegateIds claim', () async {
+      await seed('org1', 'd1');
+      await seed('org2', 'd2');
+      final read = await signedInAs({
+        'role': 'delegate',
+        'delegateId': 'd1',
+        'delegateIds': ['d1', 'd2'],
+      }).refreshDelegateProfiles('01000000000');
+      expect(read.delegates.map((d) => d.uid).toSet(), {'d1', 'd2'});
+      expect(read.fromServer, isTrue);
+      expect(read.allowedIds, {'d1', 'd2'});
+    });
+
+    test('claim list dropped for size (TAS-674): ids from delegate_memberships', () async {
+      await seed('org1', 'd1');
+      await fakeFirestore.collection('delegate_memberships').doc('d1').set({
+        'delegateIds': ['d1', 'd2', 'd3'],
+      });
+      final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
+          .refreshDelegateProfiles('01000000000');
+      expect(read.allowedIds, {'d1', 'd2', 'd3'});
+    });
+
+    test('no list anywhere: only the primary id is allowed, nothing invented', () async {
+      await seed('org1', 'd1');
+      final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
+          .refreshDelegateProfiles('01000000000');
+      expect(read.allowedIds, {'d1'});
+    });
+
+    test('nothing read: no allow list asked for', () async {
+      final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
+          .refreshDelegateProfiles('01000000000');
+      expect(read.delegates, isEmpty);
+      expect(read.allowedIds, isNull);
+    });
+  });
 }

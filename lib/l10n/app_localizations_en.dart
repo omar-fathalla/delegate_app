@@ -1033,7 +1033,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backToHome => 'Back to home';
 
   @override
-  String get taskNotFound => 'This task does not exist or was deleted.';
+  String get taskNotFound =>
+      'This task does not exist or is no longer available to you.';
 
   @override
   String get prescribedActionLabel => 'Action in the schedule';
@@ -3411,6 +3412,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get profileIdentityEditViaSupervisor =>
       'To change your name or email, please contact your supervisor.';
+
+  @override
+  String attOutsideChainBranches(String chain) {
+    return 'You\'re not at a branch of $chain';
+  }
+
+  @override
+  String attMoveCloserInChain(String chain) {
+    return 'Move closer to a branch of $chain to check in';
+  }
+
+  @override
+  String get attSwitchChain => 'Change chain';
 
   @override
   String attYouAreAtChainBranch(String chain, String branch) {

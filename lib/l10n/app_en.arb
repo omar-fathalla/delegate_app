@@ -1334,7 +1334,7 @@
   },
   "routeNotFoundBody": "This link is old or wrong. Go back to the home page and continue from there.",
   "backToHome": "Back to home",
-  "taskNotFound": "This task does not exist or was deleted.",
+  "taskNotFound": "This task does not exist or is no longer available to you.",
   "@taskNotFound": {
     "description": "TAS-359 task opened from a notification is missing"
   },
@@ -2801,6 +2801,23 @@
   "@profileIdentityEditViaSupervisor": {
     "description": "Hint under the delegate's personal info: delegates cannot edit identity fields themselves (TAS-72)"
   },
+  "attOutsideChainBranches": "You're not at a branch of {chain}",
+  "@attOutsideChainBranches": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "attMoveCloserInChain": "Move closer to a branch of {chain} to check in",
+  "@attMoveCloserInChain": {
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "attSwitchChain": "Change chain",
   "attYouAreAtChainBranch": "You are at {chain} - {branch}",
   "@attYouAreAtChainBranch": {
     "placeholders": {

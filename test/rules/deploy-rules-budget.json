@@ -1,5 +1,5 @@
 {
   "_comment": "TAS-542 ratchet on firestore.deploy.rules: Google's rules compile time grows with the token count and, more than linearly, with the number of functions in the top scope (TAS-339). These are upper bounds. Lower them in the same change that shrinks the file; raise them only with a probe measurement (scripts/rules_compile_probe.sh) written in the PR.",
-  "tokens": 32130,
+  "tokens": 32123,
   "topScopeFunctions": 119
 }
