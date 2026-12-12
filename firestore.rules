@@ -1227,9 +1227,10 @@ service cloud.firestore {
       // Global staff (super admin, technical support) write anything here.
       return !ch.hasAny(['nationalId', 'nationalityID'])
         && (r in superAdminRoleList() || r in techRoleList()
-          || !ch.hasAny(['status', 'isActive', 'statusReason'])
-          // orgAdminStatusFlipOk is hasOnly-gated: no isActive there.
-          || orgAdminStatusFlipOk(r))
+          // TAS-797: no client status flip for the chain admin any more; it
+          // suspends / re-activates only through setDelegateAccountStatus
+          // (web) and setDelegateHold (app), both Admin SDK.
+          || !ch.hasAny(['status', 'isActive', 'statusReason']))
         && (!ch.hasAny(['status']) || !(r in techRoleList()) || techStatusMoveOk(
           delegateStatusLower(resource.data.get('status', '')),
           delegateStatusLower(request.resource.data.get('status', ''))));
@@ -1247,45 +1248,6 @@ service cloud.firestore {
         : (s0 == 'rejected' ? false
           : (s1 != 'active' || s0 in ['suspended', 'inactive']));
     }
-
-    // TAS-680 (user decision 2026-12-01): the chain admin suspends and
-    // re-activates delegates of its own chain (scope: staffManagesDelegate,
-    // users.organizationUID in the path's orgId), with exactly the HR web's
-    // writes (suspendDelegateDirectly$ / activateDelegateDirectly$).
-    // active -> suspended ('suspend'), suspended -> active ('activate') only.
-    // Grok review: an allow-list of admin suspension reasons, so any money
-    // suspension (subscription_expired, billing_cycle_reset, any spelling)
-    // stays with payment / global staff (TAS-441); holds other than
-    // admin_suspend block too.
-    function orgAdminStatusFlipOk(r) {
-      let st0 = delegateStatusLower(resource.data.get('status', ''));
-      let st1 = request.resource.data.get('status', '');
-      let why1 = request.resource.data.get('statusReason', '');
-      let why0 = resource.data.get('statusReason', '');
-      let holds = resource.data.get('holds', {});
-      return r in orgAdminRoleList()
-        && changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
-          'updatedAt', 'updatedBy'])
-        && ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
-          || (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
-            && ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
-              && (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
-              // User decision 2026-12-01: the free base chain (fathalla
-              // market, config/subscriptions.freeChainOrgUids) is never paid:
-              // its admin re-activates after the web's billing-cycle reset.
-              // Never a subscription_expired suspension, in any chain.
-              || (why0 == 'billing_cycle_reset'
-                && (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
-                && freeChainOrg(resource.data.get('organizationUID', ''))))));
-    }
-
-    function freeChainOrg(org) {
-      let cfg = /databases/$(database)/documents/config/subscriptions;
-      return org is string && org != '' && exists(cfg)
-        && org in get(cfg).data.get('freeChainOrgUids', []);
-    }
-
-
 
     // ==================== SHARED: ORGANIZATIONS AND COMPANIES ====================
 
@@ -3807,7 +3769,9 @@ service cloud.firestore {
             && org != '' && docOrg == org && !isBaseChainOrg(org))
           // TAS-666: a delete_delegate request is read by the admin of every
           // chain that holds the delegate in the request's company. The list
-          // is server-only (onDeleteDelegateRequestCreated, base chain left out).
+          // is server-only (onDeleteDelegateRequestCreated). TAS-858: the base
+          // chain is listed too when it holds the delegate in that company;
+          // the branch above still hides its other requests (TAS-254).
           || (r in orgAdminCoreRoles()
             && org != '' && org in d.get('deleteApproverOrgUids', []))
           || (r in companyAdminHrRoles()

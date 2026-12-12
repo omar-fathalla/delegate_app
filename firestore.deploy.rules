@@ -732,8 +732,7 @@ function staffDelegateAccountFieldsOk(r, approver) {
 let ch = changedKeys();
 return !ch.hasAny(['nationalId', 'nationalityID'])
 && (r in superAdminRoleList() || r in techRoleList()
-|| !ch.hasAny(['status', 'isActive', 'statusReason'])
-|| orgAdminStatusFlipOk(r))
+|| !ch.hasAny(['status', 'isActive', 'statusReason']))
 && (!ch.hasAny(['status']) || !(r in techRoleList()) || techStatusMoveOk(
 delegateStatusLower(resource.data.get('status', '')),
 delegateStatusLower(request.resource.data.get('status', ''))));
@@ -742,28 +741,6 @@ function techStatusMoveOk(s0, s1) {
 return s0 == s1 ? true : s0 in ['pending', ''] ? s1 == 'rejected'
 : (s0 == 'rejected' ? false
 : (s1 != 'active' || s0 in ['suspended', 'inactive']));
-}
-function orgAdminStatusFlipOk(r) {
-let st0 = delegateStatusLower(resource.data.get('status', ''));
-let st1 = request.resource.data.get('status', '');
-let why1 = request.resource.data.get('statusReason', '');
-let why0 = resource.data.get('statusReason', '');
-let holds = resource.data.get('holds', {});
-return r in orgAdminRoleList()
-&& changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
-'updatedAt', 'updatedBy'])
-&& ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
-|| (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
-&& ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
-&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
-|| (why0 == 'billing_cycle_reset'
-&& (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
-&& freeChainOrg(resource.data.get('organizationUID', ''))))));
-}
-function freeChainOrg(org) {
-let cfg = /databases/$(database)/documents/config/subscriptions;
-return org is string && org != '' && exists(cfg)
-&& org in get(cfg).data.get('freeChainOrgUids', []);
 }
 function orgOf(u) {
 let o = u.get('organizationUID', '');

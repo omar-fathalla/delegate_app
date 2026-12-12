@@ -36,14 +36,14 @@ test("a copy counts only in the request's company", () => {
   assert.equal(L.copyInCompany("organizations/o1/companies/c1/delegates/d1", {}, ""), false);
 });
 
-test("approver chains: nested copies only, base chain left out", () => {
+test("approver chains: nested copies only, base chain included (TAS-858)", () => {
   assert.deepEqual(L.approverOrgsFromCopies([
     "organizations/o2/companies/c1/delegates/d1",
     "organizations/base/companies/c1/delegates/d1",
     "organizations/o1/companies/c1/delegates/d1",
     "organizations/o1/companies/c1/delegates/d1",
     "delegates/d1",
-  ], ["base"]), ["o1", "o2"]);
+  ]), ["base", "o1", "o2"]);
 });
 
 test("who may decide", () => {
@@ -56,6 +56,7 @@ test("who may decide", () => {
   assert.equal(L.deleteCallerDenied(oa("o1"), req, "oa1", ["o1", "o2"]), null);
   assert.equal(L.deleteCallerDenied(oa("o3"), req, "oa3", ["o1", "o2"]), "org_not_approver");
   assert.equal(L.deleteCallerDenied(oa("base"), req, "oab", ["o1"]), "org_not_approver");
+  assert.equal(L.deleteCallerDenied(oa("base"), req, "oab", ["base", "o1"]), null);
   assert.equal(L.deleteCallerDenied(ts, {supervisorUid: "ts1"}, "ts1", []), "own_request");
   assert.equal(L.deleteCallerDenied(oa("o1"), {createdBy: "oa1"}, "oa1", ["o1"]), "own_request");
 });
