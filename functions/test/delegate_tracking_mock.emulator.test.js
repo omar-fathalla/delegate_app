@@ -235,6 +235,19 @@ test("fake-GPS alert: once per company day, server-only, retried safely", {skip:
     assert.equal(r.mock, null);
   });
 
+  await t.test("ids with a slash (delegate-written) match nothing and never throw", async () => {
+    const id = "tas713-d10";
+    await member(id);
+    const before = {...base(id), isMockLocationDetected: false, verifiedAt: at("2026-12-12T05:00:00Z")};
+    const after = {...before, branchId: "a/b", companyUID: `${CO}/x`, isMockLocationDetected: true,
+      mockDetectedAt: at("2026-12-12T06:00:00Z")};
+    const r = await write(id, before, after);
+    assert.equal(r.mock, "not_member");
+    assert.equal(r.doc.verifiedReason, "branch_not_found");
+    assert.equal(r.doc.scopeMismatch, true);
+    assert.equal((await alerts(id)).length, 0);
+  });
+
   await t.test("delete: nothing", async () => {
     const r = await handleTrackingWrite(db, {delegateId: "tas713-d9", ref: db.doc("delegate_tracking/tas713-d9"),
       before: {isMockLocationDetected: true}, after: null, eventId: "del", eventAgeMs: 0});

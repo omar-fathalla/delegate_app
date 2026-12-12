@@ -45,12 +45,18 @@ import {zoneFor} from "./company_zone_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
+// The ids come from the delegate's own write. One with "/" is not a doc id
+// (.doc() would throw on every retry), so it matches nothing.
+function docId(id: string): boolean {
+  return id.length > 0 && !id.includes("/");
+}
+
 async function loadBranch(
   db: FirebaseFirestore.Firestore,
   inputs: TrackingInputs,
 ): Promise<Record<string, unknown> | null> {
-  if (!inputs.branchId) return null;
-  if (inputs.organizationUID) {
+  if (!docId(inputs.branchId)) return null;
+  if (docId(inputs.organizationUID)) {
     const nested = await db.collection("organizations").doc(inputs.organizationUID)
       .collection("branches").doc(inputs.branchId).get();
     if (nested.exists) return nested.data() || {};
@@ -66,7 +72,7 @@ async function loadMembership(
   delegateId: string,
   inputs: TrackingInputs,
 ): Promise<Record<string, unknown> | null> {
-  if (!inputs.organizationUID || !inputs.companyUID) return null;
+  if (!docId(inputs.organizationUID) || !docId(inputs.companyUID)) return null;
   const snap = await db.collection("organizations").doc(inputs.organizationUID)
     .collection("companies").doc(inputs.companyUID)
     .collection("delegates").doc(delegateId).get();
