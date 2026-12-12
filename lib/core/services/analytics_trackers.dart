@@ -236,16 +236,17 @@ void trackBlocTransition(Object bloc, Transition transition) {
     );
     for (final call in calls) {
       AnalyticsService.logEvent(call.name, call.params);
-      if (call.name == AnalyticsEvents.offlineSyncDone) {
-        _syncHadPending[bloc] = null;
-      }
     }
     final current = transition.currentState;
     final next = transition.nextState;
     if (next is AttendanceHistoryLoaded && next.lastSync != null) {
       final id = next.lastSync!.id;
       final seen = _reportedSyncIds[bloc];
-      if (seen == null || id > seen) _reportedSyncIds[bloc] = id;
+      if (seen == null || id > seen) {
+        _reportedSyncIds[bloc] = id;
+        // That sync ended (sent or not): the next one is judged again.
+        _syncHadPending[bloc] = null;
+      }
     }
     if (next is AuthAuthenticated) {
       final d = next.delegate;
