@@ -271,8 +271,8 @@ test("callable: another person with the same id in another chain is untouched (T
       fullName: "شخص تاني", status: "active"},
   }, superUser);
   const res = await call(deps, target);
-  // The primary id collides, so the match is refused and only the admin's doc is stamped.
-  assert.deepEqual(res, {updated: 1, skipped: 0, matched: false});
+  // The admin's id collides, so the match drops it and only the admin's doc is stamped.
+  assert.deepEqual(res, {updated: 1, skipped: 0, matched: false, notMatchedReason: "not_matched"});
   assert.equal(db._store.get(pathOf("oA", "c1", "d1")).requireReLogin, true);
   assert.equal(db._store.get(pathOf("oQ", "cQ", "d1")).requireReLogin, undefined);
 });
@@ -282,7 +282,8 @@ test("callable: no national ID on the admin's doc: that doc only, matched false"
     [pathOf("oA", "c1", "d1")]: person({uid: "d1", nationalityID: ""}),
     [pathOf("oB", "c1", "d1")]: person({uid: "d1"}),
   }, superUser);
-  assert.deepEqual(await call(deps, target), {updated: 1, skipped: 0, matched: false});
+  assert.deepEqual(await call(deps, target),
+    {updated: 1, skipped: 0, matched: false, notMatchedReason: "no_national_id"});
   assert.equal(db._store.get(pathOf("oA", "c1", "d1")).requireReLogin, true);
   assert.equal(db._store.get(pathOf("oB", "c1", "d1")).requireReLogin, undefined);
 });

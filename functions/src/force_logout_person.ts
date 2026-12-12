@@ -55,6 +55,12 @@ export interface ForceLogoutResult {
   updated: number;
   skipped: number;
   matched: boolean;
+  /**
+   * Why only the admin's doc was stamped (matched false, Grok review 1):
+   * `no_national_id` (no valid phone + national ID pair on that doc) or
+   * `not_matched` (the match did not return that doc).
+   */
+  notMatchedReason?: "no_national_id" | "not_matched";
 }
 
 export interface ForceLogoutContext {
@@ -175,7 +181,12 @@ export async function handleForceLogoutDelegatePerson(
     skipped: result.skipped.length,
     matched,
   });
-  return {updated: result.updated.length, skipped: result.skipped.length, matched};
+  return {
+    updated: result.updated.length,
+    skipped: result.skipped.length,
+    matched,
+    ...(matched ? {} : {notMatchedReason: login.ok ? "not_matched" as const : "no_national_id" as const}),
+  };
 }
 
 export const forceLogoutDelegatePerson = functions

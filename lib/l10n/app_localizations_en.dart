@@ -9492,4 +9492,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAttSheetBranchPrefix => 'Branch: ';
+
+  @override
+  String get penaltyStatusLabelPendingBranchesMarketing =>
+      'Awaiting branches marketing manager approval';
+
+  @override
+  String get penaltyStatusLabelRejectedByBranchesMarketing =>
+      'Rejected by the branches marketing manager';
+
+  @override
+  String get penaltyStatusLabelPendingGeneralManager =>
+      'Awaiting general manager approval';
+
+  @override
+  String get penaltyStatusLabelRejectedByGeneralManager =>
+      'Rejected by the general manager';
+
+  @override
+  String get penaltyStatusLabelIssued => 'Issued and approved';
+
+  @override
+  String get penaltyStatusLabelAcknowledged => 'Notified';
+
+  @override
+  String get penaltyStatusLabelDeducted => 'Deducted';
+
+  @override
+  String get penaltyStatusLabelDisputed => 'Under dispute';
+
+  @override
+  String get penaltyStatusLabelCancelled => 'Cancelled';
 }
