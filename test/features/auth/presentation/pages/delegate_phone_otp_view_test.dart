@@ -7,7 +7,9 @@ import 'package:delegate_app/features/auth/domain/phone_otp.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/auth/presentation/pages/delegate_phone_otp_view.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_ar.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+import 'package:delegate_app/l10n/app_localizations_en.dart';
 
 class MockAuthBloc extends Mock implements AuthBloc {}
 
@@ -39,9 +41,11 @@ class _FakeOtpClient implements DelegatePhoneOtpClient {
     this.autoVerify = false,
     this.confirmError,
     this.signalTimeout = false,
+    this.sendError,
   });
 
   final bool autoVerify;
+  final PhoneOtpLinkException? sendError;
   final bool signalTimeout;
   PhoneOtpLinkException? confirmError;
   int? lastResendToken;
@@ -61,6 +65,11 @@ class _FakeOtpClient implements DelegatePhoneOtpClient {
     lastResendToken = forceResendingToken;
     if (autoVerify) {
       onAutoVerified();
+      return;
+    }
+    final error = sendError;
+    if (error != null) {
+      onFailed(error);
       return;
     }
     onCodeSent(
@@ -113,8 +122,14 @@ void main() {
     );
   }
 
-  Future<void> expectPhoneOnItsOwnLtrLine(WidgetTester tester) async {
-    const sentence = 'أدخل رمز التحقق المرسل إلى';
+  Future<void> expectPhoneOnItsOwnLtrLine(
+    WidgetTester tester,
+    Locale locale,
+  ) async {
+    final english = locale.languageCode == 'en';
+    final sentence = english
+        ? AppLocalizationsEn().phoneOtpSentTo
+        : AppLocalizationsAr().phoneOtpSentTo;
     const phone = '+201211857725';
 
     expect(find.text(sentence), findsOneWidget);
@@ -128,15 +143,11 @@ void main() {
     );
     expect(phoneDirection.textDirection, TextDirection.ltr);
 
-    final sentenceDirection = tester.widget<Directionality>(
-      find
-          .ancestor(
-            of: find.text(sentence),
-            matching: find.byType(Directionality),
-          )
-          .first,
+    // TAS-746: the sentence follows the app language.
+    expect(
+      Directionality.of(tester.element(find.text(sentence))),
+      english ? TextDirection.ltr : TextDirection.rtl,
     );
-    expect(sentenceDirection.textDirection, TextDirection.rtl);
 
     final sentenceBox = tester.getRect(find.text(sentence));
     final phoneBox = tester.getRect(find.text(phone));
@@ -174,7 +185,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        await expectPhoneOnItsOwnLtrLine(tester);
+        await expectPhoneOnItsOwnLtrLine(tester, locale);
       }
     },
   );
@@ -196,7 +207,10 @@ void main() {
       await tester.tap(find.text('تأكيد'));
       await tester.pump();
 
-      expect(find.text(phoneOtpInvalidCodeMessage), findsOneWidget);
+      expect(
+        find.text(AppLocalizationsAr().phoneOtpInvalidCode),
+        findsOneWidget,
+      );
       verifyNever(() => bloc.add(const PhoneOtpVerified()));
     },
   );
@@ -217,7 +231,10 @@ void main() {
     await tester.tap(find.text('تأكيد'));
     await tester.pump();
 
-    expect(find.text(phoneOtpAlreadyInUseMessage), findsOneWidget);
+    expect(
+      find.text(AppLocalizationsAr().phoneOtpAlreadyInUse),
+      findsOneWidget,
+    );
     verifyNever(() => bloc.add(const PhoneOtpVerified()));
   });
 
@@ -232,7 +249,7 @@ void main() {
     expect(
       tester
           .widget<TextButton>(
-            find.widgetWithText(TextButton, 'إعادة الإرسال بعد 60 ث'),
+            find.widgetWithText(TextButton, 'إعادة الإرسال بعد 60 ثانية'),
           )
           .onPressed,
       isNull,
@@ -342,5 +359,127 @@ void main() {
 
     expect(client.confirmedCode, '112233');
     verify(() => bloc.add(const PhoneOtpVerified())).called(1);
+  });
+
+  group('TAS-746 follows the app language', () {
+    final en = AppLocalizationsEn();
+    final ar = AppLocalizationsAr();
+
+    testWidgets('English: LTR screen, English copy, no Arabic', (tester) async {
+      final client = _FakeOtpClient();
+      await tester.pumpWidget(host(client, locale: const Locale('en')));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(en.phoneOtpTitle), findsOneWidget);
+      expect(find.text('Resend in 60 seconds'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Confirm'), findsOneWidget);
+      expect(
+        Directionality.of(tester.element(find.text(en.phoneOtpTitle))),
+        TextDirection.ltr,
+      );
+      expect(find.textContaining(RegExp('[؀-ۿ]')), findsNothing);
+
+      await tester.pump(const Duration(seconds: 59));
+      expect(find.text('Resend in 1 second'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(en.phoneOtpResend), findsOneWidget);
+    });
+
+    testWidgets('Arabic: RTL screen with Arabic copy', (tester) async {
+      await tester.pumpWidget(host(_FakeOtpClient()));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        Directionality.of(tester.element(find.text(ar.phoneOtpTitle))),
+        TextDirection.rtl,
+      );
+      await tester.pump(const Duration(seconds: 58));
+      expect(find.text('إعادة الإرسال بعد ثانيتين'), findsOneWidget);
+    });
+
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets(
+        'the first digit goes in the leftmost box (${locale.languageCode})',
+        (tester) async {
+          await tester.pumpWidget(host(_FakeOtpClient(), locale: locale));
+          await tester.pump();
+          await tester.pump();
+
+          expect(
+            Directionality.of(tester.element(find.byType(EditableText))),
+            TextDirection.ltr,
+          );
+          await tester.enterText(find.byType(EditableText), '12');
+          await tester.pump();
+          final one = tester.getCenter(find.text('1'));
+          final two = tester.getCenter(find.text('2'));
+          expect(one.dx, lessThan(two.dx));
+          // The row stays centred on the card.
+          final pin = tester.getRect(find.byType(Pinput));
+          final card = tester.getRect(
+            find.text(
+              locale.languageCode == 'en' ? en.phoneOtpTitle : ar.phoneOtpTitle,
+            ),
+          );
+          expect(pin.center.dx, closeTo(card.center.dx, 1));
+        },
+      );
+
+      final l10n = locale.languageCode == 'en' ? en : ar;
+      final confirmCases = <PhoneOtpLinkFailure, String>{
+        PhoneOtpLinkFailure.invalidCode: l10n.phoneOtpInvalidCode,
+        PhoneOtpLinkFailure.expired: l10n.phoneOtpExpired,
+        PhoneOtpLinkFailure.credentialAlreadyInUse: l10n.phoneOtpAlreadyInUse,
+        PhoneOtpLinkFailure.notSignedIn: l10n.phoneOtpNotSignedIn,
+        PhoneOtpLinkFailure.other: l10n.phoneOtpGeneric,
+      };
+      confirmCases.forEach((failure, text) {
+        testWidgets('confirm ${failure.name} in ${locale.languageCode}', (
+          tester,
+        ) async {
+          final client = _FakeOtpClient(
+            confirmError: PhoneOtpLinkException(failure, 'arabic fallback'),
+          );
+          await tester.pumpWidget(host(client, locale: locale));
+          await tester.pump();
+          await tester.pump();
+          await tester.enterText(find.byType(EditableText), '000000');
+          await tester.pump();
+          expect(
+            tester
+                .widget<Text>(find.byKey(const ValueKey('phone_otp_error')))
+                .data,
+            text,
+          );
+        });
+      });
+
+      testWidgets('send failure in ${locale.languageCode}', (tester) async {
+        final client = _FakeOtpClient(
+          sendError: const PhoneOtpLinkException(
+            PhoneOtpLinkFailure.other,
+            'arabic fallback',
+          ),
+        );
+        await tester.pumpWidget(host(client, locale: locale));
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(l10n.phoneOtpSendFailed), findsOneWidget);
+      });
+
+      testWidgets('short code shows enter-code in ${locale.languageCode}', (
+        tester,
+      ) async {
+        await tester.pumpWidget(host(_FakeOtpClient(), locale: locale));
+        await tester.pump();
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), '12');
+        await tester.tap(find.text(l10n.otpConfirm));
+        await tester.pump();
+        expect(find.text(l10n.phoneOtpEnterCode), findsOneWidget);
+      });
+    }
   });
 }

@@ -9540,4 +9540,114 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get penaltyStatusLabelCancelled => 'Cancelled';
+
+  @override
+  String get phoneOtpTitle => 'Confirm your mobile number';
+
+  @override
+  String get phoneOtpSentTo => 'Enter the verification code sent to';
+
+  @override
+  String get phoneOtpEnterCode => 'Enter the verification code';
+
+  @override
+  String get phoneOtpResend => 'Resend code';
+
+  @override
+  String phoneOtpResendIn(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Resend in $seconds seconds',
+      one: 'Resend in 1 second',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get phoneOtpInvalidCode => 'The code is not correct. Try again.';
+
+  @override
+  String get phoneOtpExpired =>
+      'The code has expired. Resend it, then enter the new code.';
+
+  @override
+  String get phoneOtpAlreadyInUse =>
+      'This number is linked to another account. It can\'t be linked to this one.';
+
+  @override
+  String get phoneOtpNotSignedIn => 'Your session has ended. Sign in again.';
+
+  @override
+  String get phoneOtpGeneric => 'Couldn\'t verify the number. Try again.';
+
+  @override
+  String get phoneOtpSendFailed =>
+      'Couldn\'t send the verification code. Try again.';
+
+  @override
+  String get otpConfirm => 'Confirm';
+
+  @override
+  String get twoStepTitle => 'Two-step verification';
+
+  @override
+  String get totpCodeHint =>
+      'Enter the 6-digit code from your authenticator app (such as Google Authenticator).';
+
+  @override
+  String get totpCodeLengthError => 'Enter the 6-digit code';
+
+  @override
+  String get totpInvalidCode =>
+      'The verification code is not correct. Check the current code in your authenticator app and try again.';
+
+  @override
+  String get totpSessionExpired =>
+      'Verification timed out. Go back and enter your password again.';
+
+  @override
+  String get totpRecentLogin =>
+      'For your account\'s security, sign out and sign in again, then turn on two-step verification.';
+
+  @override
+  String get totpGenericError =>
+      'Couldn\'t verify the code right now. Check your internet connection and try again.';
+
+  @override
+  String get mfaUnsupported =>
+      'This account uses a two-step verification method the app doesn\'t support. Please contact technical support.';
+
+  @override
+  String get totpPasswordChangeSubtitle =>
+      'Required to confirm the password change.';
+
+  @override
+  String get totpEnrollDone =>
+      'Two-step verification is on. From your next sign-in you\'ll be asked for the code from your authenticator app.';
+
+  @override
+  String get totpEnrollAlreadyOn =>
+      'Two-step verification is on for your account.';
+
+  @override
+  String get totpEnrollClose => 'Close';
+
+  @override
+  String get totpEnrollScanStep =>
+      '1. Scan this code with your authenticator app (such as Google Authenticator), or copy the key and add it manually.';
+
+  @override
+  String totpEnrollCodeStep(String hint) {
+    return '2. $hint';
+  }
+
+  @override
+  String get totpCopySecret => 'Copy key';
+
+  @override
+  String get totpSecretCopied => 'Key copied';
+
+  @override
+  String get totpEnable => 'Turn on';
 }
