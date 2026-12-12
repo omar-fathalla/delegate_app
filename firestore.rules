@@ -4171,13 +4171,14 @@ service cloud.firestore {
       allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped())
           || unbindScopeKeyOk())
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
+          'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys',
+          'requestedDeviceId', 'reason', 'createdAt'
         ])
-        // TAS-824: staff decide a request only while it is pending. The server
-        // (Admin SDK) closes requests as completed / cancelled; an old HR build
-        // with a blind update must not reopen a closed request as approved.
-        && (request.resource.data.status == resource.data.status
-          || (resource.data.status == 'pending' && request.resource.data.status in ['approved', 'rejected']));
+        // TAS-824 / TAS-873: staff touch a request only while it is pending
+        // (decide it). Approved / closed requests are read-only for clients;
+        // the server (Admin SDK) consumes and closes them.
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['pending', 'approved', 'rejected'];
       allow delete: if false;
     }
 

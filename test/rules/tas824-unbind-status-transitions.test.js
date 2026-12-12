@@ -3,8 +3,8 @@
  * while it is pending. The server closes requests (completed / cancelled with
  * superseded_by_bind); an old HR / admin build that does a blind update must
  * not reopen a closed request as approved. Status is a whitelist:
- * pending -> approved | rejected, nothing else. Updates that do not touch
- * status keep working. Fake data only.
+ * pending -> approved | rejected, nothing else. Since TAS-873 a request that
+ * is not pending is read-only for clients. Fake data only.
  *
  * npm run test:rules:tas824
  */
@@ -107,11 +107,13 @@ test("staff cannot write a server status (completed / cancelled) or an unknown o
   await assertDeniedByRule(updateDoc(ref("sa", "approved"), {status: "completed"}));
 });
 
-test("an update that does not touch status keeps working on any request", async () => {
-  await assertSucceeds(updateDoc(ref("sup1", "superseded"), {adminNote: "fake note"}));
-  await assertSucceeds(updateDoc(ref("oa1", "approved"), {adminNote: "fake note"}));
-  // Writing the same status again is not a change.
-  await assertSucceeds(updateDoc(ref("oa1", "completed"), {status: "completed", adminNote: "x"}));
+// TAS-873: a decided or closed request is read-only for clients, even for an
+// update that does not touch status. A pending request still takes a plain field.
+test("an update that does not touch status works only while the request is pending", async () => {
+  await assertDeniedByRule(updateDoc(ref("sup1", "superseded"), {adminNote: "fake note"}));
+  await assertDeniedByRule(updateDoc(ref("oa1", "approved"), {adminNote: "fake note"}));
+  await assertDeniedByRule(updateDoc(ref("oa1", "completed"), {status: "completed", adminNote: "x"}));
+  await assertSucceeds(updateDoc(ref("oa1", "pending"), {adminNote: "fake note"}));
 });
 
 test("the rest of the update rule is unchanged: scope fields stay locked", async () => {

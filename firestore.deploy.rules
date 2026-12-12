@@ -2652,10 +2652,11 @@ isGlobalStaff()
 allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped())
 || unbindScopeKeyOk())
 && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
+'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys',
+'requestedDeviceId', 'reason', 'createdAt'
 ])
-&& (request.resource.data.status == resource.data.status
-|| (resource.data.status == 'pending' && request.resource.data.status in ['approved', 'rejected']));
+&& resource.data.status == 'pending'
+&& request.resource.data.status in ['pending', 'approved', 'rejected'];
 allow delete: if false;
 }
 match /delegate_tracking/{delegateId} {
