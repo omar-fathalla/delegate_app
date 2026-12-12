@@ -9426,4 +9426,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get branchReportFailed =>
       'The report wasn\'t sent. Check your internet connection and try again.';
+
+  @override
+  String get usageAnalyticsTitle => 'Share usage statistics';
+
+  @override
+  String get usageAnalyticsSubtitle =>
+      'Statistics about how the app is used, to help us improve it. Never your name, phone number or location.';
+
+  @override
+  String get privacyUsageAnalytics => 'Usage statistics';
+
+  @override
+  String get privacyUsageAnalyticsDesc =>
+      'The store version of the app sends usage statistics with Google Analytics for Firebase: which screens are opened, whether sign-in, check-in, check-out and syncing succeeded, and which kind of notification was opened. With them go your account type (for example delegate or HR) and a coded value of your company, used only to group the numbers. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».';
 }

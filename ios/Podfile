@@ -7,6 +7,9 @@ ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 # Native Firebase iOS SDK version for FlutterFire CocoaPods resolution (firebase_core 4.15.2 → 12.19.3).
 $FirebaseSDKVersion = '12.19.3'
 
+# TAS-683: Firebase Analytics without the IDFA / AdSupport variant (no advertising id).
+$FirebaseAnalyticsWithoutAdIdSupport = true
+
 project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,
