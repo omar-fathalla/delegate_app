@@ -17005,12 +17005,6 @@ abstract class AppLocalizations {
   /// TAS-838 delegate subscription requests screen
   ///
   /// In en, this message translates to:
-  /// **' and '**
-  String get dsrDocsJoin;
-
-  /// TAS-838 delegate subscription requests screen
-  ///
-  /// In en, this message translates to:
   /// **'{count, plural, =1{Renewal request (1 delegate)} other{Renewal request ({count} delegates)}}'**
   String dsrRenewalHead(int count);
 
@@ -17115,6 +17109,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paid — needs review'**
   String get dsrBadgePaidNeedsReviewNoReason;
+
+  /// TAS-838 delegate subscription requests screen: joins two document names
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {next}'**
+  String dsrDocsJoinPair(String first, String next);
 }
 
 class _AppLocalizationsDelegate

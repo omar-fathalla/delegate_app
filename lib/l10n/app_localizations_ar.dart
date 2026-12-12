@@ -10033,9 +10033,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dsrDocsGeneric => 'مستندات';
 
   @override
-  String get dsrDocsJoin => ' و';
-
-  @override
   String dsrRenewalHead(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -10105,4 +10102,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dsrBadgePaidNeedsReviewNoReason => 'مدفوع — يحتاج مراجعة';
+
+  @override
+  String dsrDocsJoinPair(String first, String next) {
+    return '$first و$next';
+  }
 }

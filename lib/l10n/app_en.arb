@@ -9459,10 +9459,6 @@
   "@dsrDocsGeneric": {
     "description": "TAS-838 delegate subscription requests screen"
   },
-  "dsrDocsJoin": " and ",
-  "@dsrDocsJoin": {
-    "description": "TAS-838 delegate subscription requests screen"
-  },
   "dsrRenewalHead": "{count, plural, =1{Renewal request (1 delegate)} other{Renewal request ({count} delegates)}}",
   "@dsrRenewalHead": {
     "description": "TAS-838 delegate subscription requests screen",
@@ -9539,5 +9535,17 @@
   "dsrBadgePaidNeedsReviewNoReason": "Paid — needs review",
   "@dsrBadgePaidNeedsReviewNoReason": {
     "description": "TAS-838 delegate subscription requests screen"
+  },
+  "dsrDocsJoinPair": "{first} and {next}",
+  "@dsrDocsJoinPair": {
+    "description": "TAS-838 delegate subscription requests screen: joins two document names",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
   }
 }

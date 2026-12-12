@@ -656,7 +656,7 @@ class DelegateSubscriptionRequest extends Equatable {
       ? l10n.dsrDocsGeneric
       : docKeys
           .map((k) => localizedDocReuploadDocLabel(l10n, k))
-          .join(l10n.dsrDocsJoin);
+          .reduce(l10n.dsrDocsJoinPair);
 
   /// TAS-838: [paymentStatusLabel] in the app language.
   String localizedPaymentStatusLabel(AppLocalizations l10n) =>

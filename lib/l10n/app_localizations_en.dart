@@ -10085,9 +10085,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dsrDocsGeneric => 'documents';
 
   @override
-  String get dsrDocsJoin => ' and ';
-
-  @override
   String dsrRenewalHead(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -10161,4 +10158,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dsrBadgePaidNeedsReviewNoReason => 'Paid — needs review';
+
+  @override
+  String dsrDocsJoinPair(String first, String next) {
+    return '$first and $next';
+  }
 }
