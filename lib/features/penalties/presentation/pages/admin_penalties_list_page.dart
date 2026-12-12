@@ -1889,7 +1889,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                           ),
                           child: Text(
-                            widget.penalty.status.displayName,
+                            widget.penalty.status.localizedName(AppLocalizations.of(context)!),
                             style: HrFont.labelSmallOf(context)?.copyWith(
                               color: statusColor,
                               fontWeight: FontWeight.bold,
@@ -2034,7 +2034,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
               Row(
                 children: [
                   Text(
-                    widget.penalty.category.displayName,
+                    widget.penalty.category.localizedName(AppLocalizations.of(context)!),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w500,
@@ -2400,7 +2400,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               .map((st) {
                             return PopupMenuItem(
                               value: st,
-                              child: Text(st.displayName, style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
+                              child: Text(st.localizedName(AppLocalizations.of(context)!), style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
                             );
                           }).toList(),
                           child: Container(
@@ -2415,7 +2415,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    widget.penalty.status.displayName,
+                                    widget.penalty.status.localizedName(AppLocalizations.of(context)!),
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 1,
                                     style: Theme.of(context).textTheme.labelMedium?.copyWith(

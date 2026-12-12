@@ -66,6 +66,10 @@ enum PenaltyStatus {
   disputed,
   cancelled;
 
+  /// Arabic only: notification text and search use it. The card labels
+  /// come from [PenaltyStatusL10n] (`penaltyStatusLabel*` in the ARB files);
+  /// keep the Arabic ARB texts equal to these (TAS-836,
+  /// `penalty_status_l10n_test.dart`).
   String get displayName {
     switch (this) {
       case PenaltyStatus.pendingBranchesMarketing:
@@ -350,6 +354,34 @@ extension ViolationCategoryL10n on ViolationCategory {
         return l10n.catBranchRules;
       case ViolationCategory.other:
         return l10n.catOther;
+    }
+  }
+}
+
+/// TAS-836: localized label for UI. [PenaltyStatus.displayName] stays Arabic
+/// because the notification text and search use it. The Arabic labels are
+/// the same text as [PenaltyStatus.displayName].
+extension PenaltyStatusL10n on PenaltyStatus {
+  String localizedName(AppLocalizations l10n) {
+    switch (this) {
+      case PenaltyStatus.pendingBranchesMarketing:
+        return l10n.penaltyStatusLabelPendingBranchesMarketing;
+      case PenaltyStatus.rejectedByBranchesMarketing:
+        return l10n.penaltyStatusLabelRejectedByBranchesMarketing;
+      case PenaltyStatus.pendingGeneralManager:
+        return l10n.penaltyStatusLabelPendingGeneralManager;
+      case PenaltyStatus.rejectedByGeneralManager:
+        return l10n.penaltyStatusLabelRejectedByGeneralManager;
+      case PenaltyStatus.issued:
+        return l10n.penaltyStatusLabelIssued;
+      case PenaltyStatus.acknowledged:
+        return l10n.penaltyStatusLabelAcknowledged;
+      case PenaltyStatus.deducted:
+        return l10n.penaltyStatusLabelDeducted;
+      case PenaltyStatus.disputed:
+        return l10n.penaltyStatusLabelDisputed;
+      case PenaltyStatus.cancelled:
+        return l10n.penaltyStatusLabelCancelled;
     }
   }
 }

@@ -8560,5 +8560,41 @@
   "adminAttSheetBranchPrefix": "Branch: ",
   "@adminAttSheetBranchPrefix": {
     "description": "TAS-840 supervisor home attendance sheet"
+  },
+  "penaltyStatusLabelPendingBranchesMarketing": "Awaiting branches marketing manager approval",
+  "@penaltyStatusLabelPendingBranchesMarketing": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelRejectedByBranchesMarketing": "Rejected by the branches marketing manager",
+  "@penaltyStatusLabelRejectedByBranchesMarketing": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelPendingGeneralManager": "Awaiting general manager approval",
+  "@penaltyStatusLabelPendingGeneralManager": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelRejectedByGeneralManager": "Rejected by the general manager",
+  "@penaltyStatusLabelRejectedByGeneralManager": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelIssued": "Issued and approved",
+  "@penaltyStatusLabelIssued": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelAcknowledged": "Notified",
+  "@penaltyStatusLabelAcknowledged": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelDeducted": "Deducted",
+  "@penaltyStatusLabelDeducted": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelDisputed": "Under dispute",
+  "@penaltyStatusLabelDisputed": {
+    "description": "TAS-836 penalty status label on cards"
+  },
+  "penaltyStatusLabelCancelled": "Cancelled",
+  "@penaltyStatusLabelCancelled": {
+    "description": "TAS-836 penalty status label on cards"
   }
 }
