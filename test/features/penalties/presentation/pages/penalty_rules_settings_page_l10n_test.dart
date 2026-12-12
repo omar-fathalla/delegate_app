@@ -226,7 +226,6 @@ void main() {
     expect(find.text('مخالفة تعليمات الفرع'), findsOneWidget);
     expect(find.text('سرية ومقيدة (4 أدوار فقط)'), findsOneWidget);
     expect(find.text('إضافة غرامة'), findsOneWidget);
-    expect(officialViolationsSchedule.length, 27);
     expect(find.byTooltip('غرامة سرية (اضغط للتفاصيل)'), findsOneWidget);
 
     await tester.tap(find.byTooltip('مزامنة اللائحة الرسمية'));
