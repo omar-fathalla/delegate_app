@@ -8465,7 +8465,7 @@
   "@branchReportFailed": {
     "description": "TAS-769 branch location report sheet"
   },
-  "adminHomeChainsRequested": "Request sent to add {count} chains to the company. Once approved, their branches show for every active delegate with a paid subscription.",
+  "adminHomeChainsRequested": "{count, plural, =1{Request sent to add 1 chain to the company.} other{Request sent to add {count} chains to the company.}} Once approved, their branches show for every active delegate with a paid subscription.",
   "@adminHomeChainsRequested": {
     "description": "TAS-840 supervisor home attendance sheet",
     "placeholders": {

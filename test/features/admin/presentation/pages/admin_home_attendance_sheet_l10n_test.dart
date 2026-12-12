@@ -257,4 +257,21 @@ void main() {
     expect(find.text('All chains (4)'), findsWidgets);
     expect(find.text('جميع السلاسل (4)'), findsNothing);
   });
+
+  test('add-chains snackbar: singular and plural in English', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(
+      en.adminHomeChainsRequested(1),
+      startsWith('Request sent to add 1 chain to'),
+    );
+    expect(
+      en.adminHomeChainsRequested(3),
+      startsWith('Request sent to add 3 chains to'),
+    );
+    final ar = lookupAppLocalizations(const Locale('ar'));
+    expect(
+      ar.adminHomeChainsRequested(2),
+      startsWith('تم إرسال طلب ضم 2 سلسلة للشركة.'),
+    );
+  });
 }

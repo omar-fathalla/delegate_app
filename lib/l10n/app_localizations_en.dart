@@ -9429,7 +9429,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String adminHomeChainsRequested(int count) {
-    return 'Request sent to add $count chains to the company. Once approved, their branches show for every active delegate with a paid subscription.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Request sent to add $count chains to the company.',
+      one: 'Request sent to add 1 chain to the company.',
+    );
+    return '$_temp0 Once approved, their branches show for every active delegate with a paid subscription.';
   }
 
   @override

@@ -15974,7 +15974,7 @@ abstract class AppLocalizations {
   /// TAS-840 supervisor home attendance sheet
   ///
   /// In en, this message translates to:
-  /// **'Request sent to add {count} chains to the company. Once approved, their branches show for every active delegate with a paid subscription.'**
+  /// **'{count, plural, =1{Request sent to add 1 chain to the company.} other{Request sent to add {count} chains to the company.}} Once approved, their branches show for every active delegate with a paid subscription.'**
   String adminHomeChainsRequested(int count);
 
   /// TAS-840 supervisor home attendance sheet

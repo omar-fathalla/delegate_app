@@ -1682,6 +1682,7 @@ class _AttendanceDetailsBottomSheetState
   @override
   void reassemble() {
     super.reassemble();
+    if (widget.debugSkipFetch) return;
     _fetchAttendanceData(silent: _allData.isNotEmpty);
   }
 
@@ -2426,7 +2427,10 @@ class _AttendanceDetailsBottomSheetState
                           itemBuilder: (context, index) {
                             final item = _filteredData[index];
                             final isCheckedIn = item.checkInTime != null;
-                            final timeFormat = DateFormat('hh:mm a');
+                            final timeFormat = DateFormat(
+                              'hh:mm a',
+                              Localizations.localeOf(context).toLanguageTag(),
+                            );
 
                             return Card(
                               margin: const EdgeInsets.only(bottom: 12),
@@ -2555,7 +2559,7 @@ class _AttendanceDetailsBottomSheetState
                                             Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
                                             const SizedBox(width: 6),
                                             Text(
-                                              l10n.adminAttSheetCheckIn(timeFormat.format(item.checkInTime!)),
+                                              l10n.adminAttSheetCheckIn(Bidi.ltr(timeFormat.format(item.checkInTime!))),
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                               ),
@@ -2569,7 +2573,7 @@ class _AttendanceDetailsBottomSheetState
                                             const SizedBox(width: 6),
                                             Text(
                                               item.checkOutTime != null
-                                                  ? l10n.adminAttSheetCheckOut(timeFormat.format(item.checkOutTime!))
+                                                  ? l10n.adminAttSheetCheckOut(Bidi.ltr(timeFormat.format(item.checkOutTime!)))
                                                   : l10n.adminAttSheetNoCheckOut,
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: item.checkOutTime != null ? FontWeight.bold : FontWeight.normal,
