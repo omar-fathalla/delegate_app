@@ -10946,4 +10946,64 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileStatusLabel => 'Profile status';
+
+  @override
+  String chainReqPanelTitle(int count) {
+    return 'Chain join requests ($count)';
+  }
+
+  @override
+  String chainReqCompanyLine(int count, String supervisor) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Request to join $count chains',
+      one: 'Request to join 1 chain',
+    );
+    return '$_temp0 · $supervisor';
+  }
+
+  @override
+  String get chainReqApproveAll => 'Approve all';
+
+  @override
+  String get chainReqApprove => 'Approve';
+
+  @override
+  String get chainReqReject => 'Reject';
+
+  @override
+  String get chainReqReasonHint => 'Write the reason (optional)';
+
+  @override
+  String chainReqApprovedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Approved $count join requests. The chain\'s branches will show for the company\'s active delegates with a paid subscription.',
+      one:
+          'Approved 1 join request. The chain\'s branches will show for the company\'s active delegates with a paid subscription.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chainReqRejectedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rejected $count join requests.',
+      one: 'Rejected 1 join request.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chainReqChainUnavailable =>
+      'The chain is not available (missing or hidden). Reject the request.';
+
+  @override
+  String get chainReqDecisionFailed =>
+      'Couldn\'t apply the decision to some requests. Try again.';
 }
