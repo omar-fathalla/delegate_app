@@ -1,15 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/company_delegate_count.dart';
 import '../../domain/entities/company.dart';
+import '../widgets/delegate_count_label.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// صفحة تفاصيل الشركة
 /// Company details screen
 class CompanyDetailsScreen extends StatelessWidget {
   final Company company;
 
-  const CompanyDetailsScreen({super.key, required this.company});
+  /// TAS-557: live «عدد المناديب» (the stored `company.delegates` counter
+  /// drifts). Tests pass a fake.
+  final CompanyDelegateCountFn countDelegates;
+
+  const CompanyDetailsScreen({
+    super.key,
+    required this.company,
+    this.countDelegates = firestoreCompanyDelegateCount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -358,13 +369,17 @@ class CompanyDetailsScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _buildStatCard(
-                    icon: Icons.people_rounded,
-                    label: isArabic ? 'المندوبين' : 'Delegates',
-                    value: company.delegates.toString(),
-                    color: colorScheme.secondary,
-                    colorScheme: colorScheme,
-                    theme: theme,
+                  child: _CountOnce(
+                    count: () =>
+                        countDelegates(company.organizationUID, company.uid),
+                    builder: (snap) => _buildStatCard(
+                      icon: Icons.people_rounded,
+                      label: isArabic ? 'المندوبين' : 'Delegates',
+                      value: delegateCountLabel(snap),
+                      color: colorScheme.secondary,
+                      colorScheme: colorScheme,
+                      theme: theme,
+                    ),
                   ),
                 ),
               ],
@@ -448,9 +463,12 @@ class CompanyDetailsScreen extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: () {
               // Navigate to edit company screen
-              showTashilSnackBar(context, isArabic
-                        ? 'تم فتح شاشة تعديل الشركة'
-                        : 'Opening Edit Company Screen');
+              showTashilSnackBar(
+                context,
+                isArabic
+                    ? 'تم فتح شاشة تعديل الشركة'
+                    : 'Opening Edit Company Screen',
+              );
               // Note: Implement edit company navigation when screen is ready
               // Navigator.push(
               //   context,
@@ -474,9 +492,10 @@ class CompanyDetailsScreen extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: () {
               // Navigate to company delegates screen
-              showTashilSnackBar(context, isArabic
-                        ? 'تم فتح شاشة المندوبين'
-                        : 'Opening Delegates Screen');
+              showTashilSnackBar(
+                context,
+                isArabic ? 'تم فتح شاشة المندوبين' : 'Opening Delegates Screen',
+              );
               // Note: Implement delegates navigation when screen is ready
               // Navigator.push(
               //   context,
@@ -608,4 +627,26 @@ class CompanyDetailsScreen extends StatelessWidget {
       _ => type,
     };
   }
+}
+
+/// TAS-557: runs [count] once (not on every rebuild) and builds from its
+/// snapshot.
+class _CountOnce extends StatefulWidget {
+  final Future<int> Function() count;
+  final Widget Function(AsyncSnapshot<int> snap) builder;
+
+  const _CountOnce({required this.count, required this.builder});
+
+  @override
+  State<_CountOnce> createState() => _CountOnceState();
+}
+
+class _CountOnceState extends State<_CountOnce> {
+  late final Future<int> _future = widget.count();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<int>(
+    future: _future,
+    builder: (context, snap) => widget.builder(snap),
+  );
 }
