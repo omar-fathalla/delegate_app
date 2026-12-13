@@ -17223,6 +17223,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{first} and {next}'**
   String dsrDocsJoinPair(String first, String next);
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your mobile number'**
+  String get phoneOtpTitle;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the verification code sent to'**
+  String get phoneOtpSentTo;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the verification code'**
+  String get phoneOtpEnterCode;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get phoneOtpResend;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds, plural, =1{Resend in 1 second} other{Resend in {seconds} seconds}}'**
+  String phoneOtpResendIn(int seconds);
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'The code is not correct. Try again.'**
+  String get phoneOtpInvalidCode;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'The code has expired. Resend it, then enter the new code.'**
+  String get phoneOtpExpired;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'This number is linked to another account. It can\'t be linked to this one.'**
+  String get phoneOtpAlreadyInUse;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has ended. Sign in again.'**
+  String get phoneOtpNotSignedIn;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify the number. Try again.'**
+  String get phoneOtpGeneric;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the verification code. Try again.'**
+  String get phoneOtpSendFailed;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get otpConfirm;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification'**
+  String get twoStepTitle;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code from your authenticator app (such as Google Authenticator).'**
+  String get totpCodeHint;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code'**
+  String get totpCodeLengthError;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'The verification code is not correct. Check the current code in your authenticator app and try again.'**
+  String get totpInvalidCode;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Verification timed out. Go back and enter your password again.'**
+  String get totpSessionExpired;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s security, sign out and sign in again, then turn on two-step verification.'**
+  String get totpRecentLogin;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify the code right now. Check your internet connection and try again.'**
+  String get totpGenericError;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'This account uses a two-step verification method the app doesn\'t support. Please contact technical support.'**
+  String get mfaUnsupported;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Required to confirm the password change.'**
+  String get totpPasswordChangeSubtitle;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification is on. From your next sign-in you\'ll be asked for the code from your authenticator app.'**
+  String get totpEnrollDone;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification is on for your account.'**
+  String get totpEnrollAlreadyOn;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get totpEnrollClose;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'1. Scan this code with your authenticator app (such as Google Authenticator), or copy the key and add it manually.'**
+  String get totpEnrollScanStep;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'2. {hint}'**
+  String totpEnrollCodeStep(String hint);
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Copy key'**
+  String get totpCopySecret;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Key copied'**
+  String get totpSecretCopied;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get totpEnable;
 }
 
 class _AppLocalizationsDelegate
