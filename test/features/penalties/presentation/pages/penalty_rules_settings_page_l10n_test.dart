@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
@@ -8,6 +9,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 
 /// TAS-866: the super admin penalty rules page follows the app language.
@@ -284,4 +286,93 @@ void main() {
     expect(docs.docs.single.data()['createdBy'], 'سوبر أدمن');
     expect(find.text(en.prsAddedSnack), findsOneWidget);
   });
+
+  // TAS-931: a long category («Missing data / features not enabled») must
+  // not push the card's buttons off the card, and the dialog's amount labels
+  // must not be cut, on phone widths with the normal and a 130% font.
+  Future<void> pumpPhone(
+    WidgetTester tester,
+    Locale locale, {
+    required double width,
+    required double textScale,
+  }) async {
+    final fs = FakeFirebaseFirestore();
+    final now = Timestamp.fromDate(DateTime(2026));
+    await fs.collection('penalty_rules').doc('r-data').set({
+      'title': 'Missing data',
+      'defaultFine': 50,
+      'isConfidential': false,
+      'category': 'DATA_MISSING',
+      'createdAt': now,
+      'updatedAt': now,
+      'createdBy': 'seed',
+    });
+    tester.view.physicalSize = Size(width, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        // The app theme, so text is measured in the real font (Cairo).
+        theme: AppTheme.lightTheme(),
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: appLocalizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: PenaltyRulesSettingsPage(
+          adminDelegate: _superAdmin(),
+          firestore: fs,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final locale in const [Locale('en'), Locale('ar')]) {
+    final l10n = locale.languageCode == 'en' ? en : ar;
+    for (final width in const [360.0, 411.0]) {
+      for (final scale in const [1.0, 1.3]) {
+        final name = '${locale.languageCode}, ${width.toInt()}dp, x$scale';
+
+        testWidgets('rule card keeps delete reachable ($name)', (
+          tester,
+        ) async {
+          await pumpPhone(tester, locale, width: width, textScale: scale);
+          expect(tester.takeException(), isNull);
+          expect(find.text(l10n.catDataMissing), findsOneWidget);
+          final delete = find.byTooltip(l10n.delete);
+          expect(delete.hitTestable(), findsOneWidget);
+          final cardBox = tester.getRect(find.byType(Card).first);
+          final deleteBox = tester.getRect(delete);
+          expect(
+            cardBox.left <= deleteBox.left && deleteBox.right <= cardBox.right,
+            isTrue,
+            reason: 'delete $deleteBox is outside the card $cardBox',
+          );
+          await tester.tap(delete);
+          await tester.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets(
+      'dialog amount labels are not cut at 360dp (${locale.languageCode})',
+      (tester) async {
+        await pumpPhone(tester, locale, width: 360, textScale: 1.0);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        for (final label in [l10n.prsFirstFineLabel, l10n.prsRepeatFineLabel]) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label).first,
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: '"$label" is cut');
+        }
+      },
+    );
+  }
 }
