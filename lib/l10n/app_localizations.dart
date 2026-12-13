@@ -17800,6 +17800,198 @@ abstract class AppLocalizations {
   /// **'Turn on'**
   String get totpEnable;
 
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions'**
+  String get marketingPhotoPermissionsTab;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Add branch'**
+  String get marketingAddBranch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned departments ({count})'**
+  String marketingPinnedDepartments(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Set floor presence'**
+  String get mktFloorStatusTitle;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate'**
+  String get mktTheDelegate;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'On the floor (verified)'**
+  String get mktFloorPresentVerified;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is present at their spot or stand'**
+  String get mktFloorPresentHint;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the floor'**
+  String get mktFloorMissing;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in on the app but not actually on the floor'**
+  String get mktFloorMissingHint;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Reset (not checked yet)'**
+  String get mktFloorReset;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch attendance'**
+  String get mktBranchAttendanceTitle;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Expand all'**
+  String get mktExpandAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse all'**
+  String get mktCollapseAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Change date'**
+  String get mktChangeDate;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get mktRefresh;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t added any branches yet'**
+  String get mktNoBranchesYet;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your branches to follow daily attendance'**
+  String get mktAddBranchesHint;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Loading names and photos…'**
+  String get mktLoadingNamesPhotos;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful sync with the server: {time}'**
+  String mktLastSyncAt(String time);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate or company name'**
+  String get mktSearchDelegateOrCompany;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get mktClearSearch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Followed branches ({count})'**
+  String mktFollowedBranches(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance'**
+  String get mktNoAttendance;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{present} present • {checkedOut} checked out • {verified} of {total} checked'**
+  String mktBranchSummary(int present, int checkedOut, int verified, int total);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export branch sheet (Excel)'**
+  String get mktExportBranchSheet;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove branch from list'**
+  String get mktRemoveBranchFromList;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch options'**
+  String get mktBranchOptions;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Loading branch data...'**
+  String get mktLoadingBranchData;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate in this branch matches the search'**
+  String get mktNoDelegateMatchesSearch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance today'**
+  String get mktNoAttendanceToday;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Floor check'**
+  String get mktFloorRounds;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{verified} of {total} ({percent})'**
+  String mktCheckedOfTotal(int verified, int total, String percent);
+
   /// TAS-882: document replace / review failure on the delegate profile (supervisor, super admin, technical support). One key per server or client reason.
   ///
   /// In en, this message translates to:
@@ -17931,6 +18123,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again, and if it keeps happening call support and give them the number {code}'**
   String docReplaceErrProblem(String code);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get mktFilterAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked out'**
+  String get mktFilterNotCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Left to check'**
+  String get mktFilterRemaining;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked'**
+  String get mktFilterChecked;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not on floor'**
+  String get mktFilterMissing;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out'**
+  String get mktFilterCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get mktPresent;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates in this branch have been checked!'**
+  String get mktAllChecked;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate checked} other{{count} delegates checked}}'**
+  String mktCheckedDelegates(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **' and {count} not on the floor'**
+  String mktMissingSuffix(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Show all delegates'**
+  String get mktShowAllDelegates;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No matching items'**
+  String get mktEmptyNoMatch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates in this branch have checked out'**
+  String get mktEmptyAllCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate has checked out yet'**
+  String get mktEmptyNoneCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate has been checked yet'**
+  String get mktEmptyNoneChecked;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate was marked as not on the floor'**
+  String get mktEmptyNoneMissing;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get mktShowAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get mktDelegateFallback;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked {time}'**
+  String mktCheckedAt(String time);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not on floor {time}'**
+  String mktMissingAt(String time);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked'**
+  String get mktCheckDone;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get mktCheck;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to undo, or long-press to change the status'**
+  String get mktTapToUndo;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to confirm floor presence, or long-press for options'**
+  String get mktTapToConfirm;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate data'**
+  String get mktNoDelegateData;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the attendance record'**
+  String get mktCannotOpenAttendance;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t show the image'**
+  String get mktCannotShowImage;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove branch'**
+  String get mktRemoveBranchTitle;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{branch}\" from your followed branches?'**
+  String mktRemoveBranchConfirm(String branch);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No branches to export'**
+  String get mktNoBranchesToExport;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load branches'**
+  String get mktLoadBranchesFailed;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Choose chain / organization'**
+  String get mktChooseChain;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a branch...'**
+  String get mktSearchBranch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No branches match this chain'**
+  String get mktNoBranchesForChain;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get mktBranchFallback;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get mktAdded;
 
   /// No description provided for @docReplaceErrServerDenied.
   ///

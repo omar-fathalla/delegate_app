@@ -10596,6 +10596,121 @@ class AppLocalizationsEn extends AppLocalizations {
   String get totpEnable => 'Turn on';
 
   @override
+  String get marketingPhotoPermissionsTab => 'Photo permissions';
+
+  @override
+  String get marketingAddBranch => 'Add branch';
+
+  @override
+  String marketingPinnedDepartments(int count) {
+    return 'Pinned departments ($count)';
+  }
+
+  @override
+  String get mktFloorStatusTitle => 'Set floor presence';
+
+  @override
+  String get mktTheDelegate => 'The delegate';
+
+  @override
+  String get mktFloorPresentVerified => 'On the floor (verified)';
+
+  @override
+  String get mktFloorPresentHint =>
+      'The delegate is present at their spot or stand';
+
+  @override
+  String get mktFloorMissing => 'Not on the floor';
+
+  @override
+  String get mktFloorMissingHint =>
+      'Checked in on the app but not actually on the floor';
+
+  @override
+  String get mktFloorReset => 'Reset (not checked yet)';
+
+  @override
+  String get mktBranchAttendanceTitle => 'Branch attendance';
+
+  @override
+  String get mktExpandAll => 'Expand all';
+
+  @override
+  String get mktCollapseAll => 'Collapse all';
+
+  @override
+  String get mktChangeDate => 'Change date';
+
+  @override
+  String get mktRefresh => 'Refresh';
+
+  @override
+  String get mktNoBranchesYet => 'You haven\'t added any branches yet';
+
+  @override
+  String get mktAddBranchesHint =>
+      'Add your branches to follow daily attendance';
+
+  @override
+  String get mktLoadingNamesPhotos => 'Loading names and photos…';
+
+  @override
+  String mktLastSyncAt(String time) {
+    return 'Last successful sync with the server: $time';
+  }
+
+  @override
+  String get mktSearchDelegateOrCompany => 'Search by delegate or company name';
+
+  @override
+  String get mktClearSearch => 'Clear search';
+
+  @override
+  String mktFollowedBranches(int count) {
+    return 'Followed branches ($count)';
+  }
+
+  @override
+  String get mktNoAttendance => 'No attendance';
+
+  @override
+  String mktBranchSummary(
+    int present,
+    int checkedOut,
+    int verified,
+    int total,
+  ) {
+    return '$present present • $checkedOut checked out • $verified of $total checked';
+  }
+
+  @override
+  String get mktExportBranchSheet => 'Export branch sheet (Excel)';
+
+  @override
+  String get mktRemoveBranchFromList => 'Remove branch from list';
+
+  @override
+  String get mktBranchOptions => 'Branch options';
+
+  @override
+  String get mktLoadingBranchData => 'Loading branch data...';
+
+  @override
+  String get mktNoDelegateMatchesSearch =>
+      'No delegate in this branch matches the search';
+
+  @override
+  String get mktNoAttendanceToday => 'No attendance today';
+
+  @override
+  String get mktFloorRounds => 'Floor check';
+
+  @override
+  String mktCheckedOfTotal(int verified, int total, String percent) {
+    return '$verified of $total ($percent)';
+  }
+
+  @override
   String get docReplaceErrNotAllowed =>
       'Your account can\'t replace delegates\' documents.';
 
@@ -10680,6 +10795,133 @@ class AppLocalizationsEn extends AppLocalizations {
   String docReplaceErrProblem(String code) {
     return 'Something went wrong. Try again, and if it keeps happening call support and give them the number $code';
   }
+
+  @override
+  String get mktFilterAll => 'All';
+
+  @override
+  String get mktFilterNotCheckedOut => 'Not checked out';
+
+  @override
+  String get mktFilterRemaining => 'Left to check';
+
+  @override
+  String get mktFilterChecked => 'Checked';
+
+  @override
+  String get mktFilterMissing => 'Not on floor';
+
+  @override
+  String get mktFilterCheckedOut => 'Checked out';
+
+  @override
+  String get mktPresent => 'Present';
+
+  @override
+  String get mktAllChecked => 'All delegates in this branch have been checked!';
+
+  @override
+  String mktCheckedDelegates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates checked',
+      one: '1 delegate checked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mktMissingSuffix(int count) {
+    return ' and $count not on the floor';
+  }
+
+  @override
+  String get mktShowAllDelegates => 'Show all delegates';
+
+  @override
+  String get mktEmptyNoMatch => 'No matching items';
+
+  @override
+  String get mktEmptyAllCheckedOut =>
+      'All delegates in this branch have checked out';
+
+  @override
+  String get mktEmptyNoneCheckedOut => 'No delegate has checked out yet';
+
+  @override
+  String get mktEmptyNoneChecked => 'No delegate has been checked yet';
+
+  @override
+  String get mktEmptyNoneMissing =>
+      'No delegate was marked as not on the floor';
+
+  @override
+  String get mktShowAll => 'Show all';
+
+  @override
+  String get mktDelegateFallback => 'Delegate';
+
+  @override
+  String mktCheckedAt(String time) {
+    return 'Checked $time';
+  }
+
+  @override
+  String mktMissingAt(String time) {
+    return 'Not on floor $time';
+  }
+
+  @override
+  String get mktCheckDone => 'Checked';
+
+  @override
+  String get mktCheck => 'Check';
+
+  @override
+  String get mktTapToUndo => 'Tap to undo, or long-press to change the status';
+
+  @override
+  String get mktTapToConfirm =>
+      'Tap to confirm floor presence, or long-press for options';
+
+  @override
+  String get mktNoDelegateData => 'No delegate data';
+
+  @override
+  String get mktCannotOpenAttendance => 'Couldn\'t open the attendance record';
+
+  @override
+  String get mktCannotShowImage => 'Couldn\'t show the image';
+
+  @override
+  String get mktRemoveBranchTitle => 'Remove branch';
+
+  @override
+  String mktRemoveBranchConfirm(String branch) {
+    return 'Remove \"$branch\" from your followed branches?';
+  }
+
+  @override
+  String get mktNoBranchesToExport => 'No branches to export';
+
+  @override
+  String get mktLoadBranchesFailed => 'Couldn\'t load branches';
+
+  @override
+  String get mktChooseChain => 'Choose chain / organization';
+
+  @override
+  String get mktSearchBranch => 'Search for a branch...';
+
+  @override
+  String get mktNoBranchesForChain => 'No branches match this chain';
+
+  @override
+  String get mktBranchFallback => 'Branch';
+
+  @override
+  String get mktAdded => 'Added';
 
   @override
   String get docReplaceErrServerDenied =>
