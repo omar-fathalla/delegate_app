@@ -148,6 +148,13 @@ abstract class AttendanceRemoteDataSource {
   });
 }
 
+/// Firestore codes that mean the server was not reached (no data was read).
+const kBranchUnreachableCodes = {
+  'unavailable',
+  'network-request-failed',
+  'deadline-exceeded',
+};
+
 class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   final FirebaseFirestore firestore;
 
@@ -1684,12 +1691,22 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
       return null;
     } on FirebaseException catch (e) {
-      throwFirestoreFailure(
-        e,
-        'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.',
-      );
+      // The server was not reached: a type the check-in can save offline.
+      try {
+        throwFirestoreFailure(
+          e,
+          'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.',
+        );
+      } on ServerFailure catch (f) {
+        if (kBranchUnreachableCodes.contains(e.code)) {
+          throw BranchUnreachableFailure(f.message);
+        }
+        rethrow;
+      }
     } on TimeoutException {
-      throwTimeoutFailure('انتهت مهلة الاتصال بالخادم أثناء جلب بيانات الفرع.');
+      throw const BranchUnreachableFailure(
+        'انتهت مهلة الاتصال بالخادم أثناء جلب بيانات الفرع.',
+      );
     } catch (_) {
       throwUnexpectedFailure('حدث خطأ غير متوقع أثناء البحث عن الفرع.');
     }
