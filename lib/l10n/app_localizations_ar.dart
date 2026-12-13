@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -10408,4 +10407,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get docReplaceErrStateChanged =>
       'المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.';
+
+  @override
+  String get adminPenaltiesTitle => 'المخالفات والغرامات';
+
+  @override
+  String get adminPenaltiesTab => 'الغرامات';
 }

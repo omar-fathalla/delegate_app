@@ -17589,6 +17589,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.'**
   String get docReplaceErrStateChanged;
+
+  /// AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get adminPenaltiesTitle;
+
+  /// NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get adminPenaltiesTab;
 }
 
 class _AppLocalizationsDelegate

@@ -5389,5 +5389,7 @@
   "docReplaceErrProblem": "حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم {code}",
   "docReplaceErrServerDenied": "مش هتقدر تعدّل مستندات المندوب ده دلوقتي.",
   "docReplaceErrNotFound": "مالقيناش المندوب أو المستند ده. حدّث الصفحة وجرّب تاني.",
-  "docReplaceErrStateChanged": "المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني."
+  "docReplaceErrStateChanged": "المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.",
+  "adminPenaltiesTitle": "المخالفات والغرامات",
+  "adminPenaltiesTab": "الغرامات"
 }
