@@ -496,15 +496,15 @@ class _ChainFilterMenu extends StatelessWidget {
   final ValueChanged<String?> onSelected;
 
   // TAS-881: compare chains by identity (chainCompareKey), not by the
-  // display text, which follows the app language.
-  int _countFor(MapEntry<String, String> entry) {
-    final entryKey = chainCompareKey(entry.value);
+  // display text, which follows the app language. TAS-922: [groupIds] are
+  // all the org docs of that chain.
+  int _countFor(String chainKey, Set<String> groupIds) {
     return allDelegates
         .where(
           (d) =>
-              d.organizationUID == entry.key ||
-              chainCompareKey(d.organizationName) == entryKey ||
-              d.allOrganizationNames.any((o) => chainCompareKey(o) == entryKey),
+              groupIds.contains(d.organizationUID) ||
+              chainCompareKey(d.organizationName) == chainKey ||
+              d.allOrganizationNames.any((o) => chainCompareKey(o) == chainKey),
         )
         .length;
   }
@@ -512,17 +512,33 @@ class _ChainFilterMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final selection = selectedOrgUID ?? _kAllChains;
+    // TAS-922: one entry per chain. Two org docs of one chain (e.g.
+    // «فتح الله (تجريبي)» and «فتح الله ماركت (تجريبي)») showed as two
+    // identical entries with the same count, although the count and the
+    // filter already treat them as one chain. The first doc is the value.
+    final firstIdOfChain = <String, String>{};
+    final idsOfChain = <String, Set<String>>{};
+    for (final entry in orgsMap.entries) {
+      final key = chainCompareKey(entry.value);
+      firstIdOfChain.putIfAbsent(key, () => entry.key);
+      idsOfChain.putIfAbsent(key, () => <String>{}).add(entry.key);
+    }
+    var selection = selectedOrgUID ?? _kAllChains;
+    final selectedRaw = orgsMap[selection];
+    if (selectedRaw != null) {
+      selection = firstIdOfChain[chainCompareKey(selectedRaw)] ?? selection;
+    }
     final entries = [
       DropdownMenuEntry(
         value: _kAllChains,
         label: l10n.supDelAllChainsCount(allDelegates.length),
       ),
-      for (final entry in orgsMap.entries)
+      for (final MapEntry(key: chainKey, value: id) in firstIdOfChain.entries)
         DropdownMenuEntry(
-          value: entry.key,
+          value: id,
           label:
-              '${localizeChainName(entry.value, l10n)} (${_countFor(entry)})',
+              '${localizeChainName(orgsMap[id]!, l10n)} '
+              '(${_countFor(chainKey, idsOfChain[chainKey]!)})',
         ),
     ];
     final selectedLabel = entries
@@ -536,8 +552,8 @@ class _ChainFilterMenu extends StatelessWidget {
       ),
       initialSelection: selection,
       expandedInsets: EdgeInsets.zero,
-      enableFilter: orgsMap.length > 6,
-      requestFocusOnTap: orgsMap.length > 6,
+      enableFilter: firstIdOfChain.length > 6,
+      requestFocusOnTap: firstIdOfChain.length > 6,
       leadingIcon: const Icon(Icons.storefront_rounded),
       label: Text(l10n.attChainLabel),
       dropdownMenuEntries: entries,
