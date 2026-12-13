@@ -153,10 +153,10 @@ void main() {
     expect(content, contains('الفرع:,"جميع الفروع المتابعة"'));
     expect(fileName, startsWith('كشف_حضور_'));
     expect(shareText, startsWith('كشف حضور '));
-    expect(find.text(en.mktExportSuccess(fileName)), findsOneWidget);
+    expect(find.text(en.mktExportSuccess('\u2068$fileName\u2069')), findsOneWidget);
   });
 
-  testWidgets('English: export error and empty selection messages', (
+  testWidgets('English: export error message', (
     tester,
   ) async {
     FileDownloadHelper.debugDownloadStringOverride =

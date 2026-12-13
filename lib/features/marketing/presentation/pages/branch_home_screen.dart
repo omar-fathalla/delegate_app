@@ -3288,7 +3288,9 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        showTashilSnackBar(context, _l10n.mktExportSuccess(fileName));
+        // The Arabic file name is isolated, so its date and `.csv` keep
+        // their order inside the English sentence.
+        showTashilSnackBar(context, _l10n.mktExportSuccess(Bidi.auto(fileName)));
       }
     } catch (e) {
       if (mounted) {
@@ -3480,7 +3482,8 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                             return Row(
                           children: [
                             // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis) and the count chip keeps its width.
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
                             Expanded(
                               child: Text(
                                 _l10n.mktExportNotCheckedOutTitle,
@@ -3599,7 +3602,8 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                             return Row(
                           children: [
                             // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis) and the count chip keeps its width.
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
                             Expanded(
                               child: Text(
                                 _l10n.mktExportFullTitle,
