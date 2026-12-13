@@ -389,16 +389,16 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                     // TAS-924: wraps instead of overflowing with a large font.
                     Flexible(
                       child: Text(
-                      'عرض خاص حتى 31 ديسمبر 2026',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: isDark
-                            ? TashilSemanticColors.of(context).success
-                            : TashilSemanticColors.of(
-                                context,
-                              ).onSuccessContainer,
+                        'عرض خاص حتى 31 ديسمبر 2026',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: isDark
+                              ? TashilSemanticColors.of(context).success
+                              : TashilSemanticColors.of(
+                                  context,
+                                ).onSuccessContainer,
+                        ),
                       ),
-                    ),
                     ),
                   ],
                 ),

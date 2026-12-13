@@ -633,6 +633,10 @@ void main() {
       expect(topOf(t, nameKeys[1]), topOf(t, nameKeys[0]));
       expect(topOf(t, nameKeys[2]), topOf(t, nameKeys[0]));
       expectLabelsWhole(t);
+      // The error icon after a failed send still leaves room for the label.
+      t.state<FormState>(find.byType(Form).first).validate();
+      await t.pumpAndSettle();
+      expectLabelsWhole(t);
     });
 
     testWidgets('web form column x2.0: names stacked, labels whole', (
@@ -645,7 +649,7 @@ void main() {
         final text = details.toString();
         if (text.contains('overflowed') &&
             (text.contains('hr_desktop_sidebar.dart') ||
-                text.contains('add_delegate_form_screen.dart:11'))) {
+                text.contains('add_delegate_form_screen.dart:1173:'))) {
           return;
         }
         original?.call(details);

@@ -834,7 +834,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   /// Name, father's name and family name side by side, then phone and ID.
   ///
   /// TAS-924: the names go one under the other when the system font is
-  /// large (over 130%) or when a third of the width cannot hold the longest
+  /// large (130% or more) or when a third of the width cannot hold the longest
   /// name label (the kit label is one line and must never be cut).
   List<Widget> _personalFields() => [
     const RequiredFieldsNote(),
@@ -859,23 +859,29 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           ),
         ];
         final scaler = MediaQuery.textScalerOf(context);
-        final style = Theme.of(context).textTheme.bodyLarge;
+        // The style the outlined field draws its resting label with.
+        final theme = Theme.of(context);
+        final style = theme.textTheme.bodyLarge?.merge(
+          theme.inputDecorationTheme.labelStyle,
+        );
         var widestLabel = 0.0;
         for (final label in labels) {
           final painter = TextPainter(
             text: TextSpan(text: '$label *', style: style),
             textDirection: Directionality.of(context),
+            locale: Localizations.localeOf(context),
             textScaler: scaler,
             maxLines: 1,
           )..layout();
           if (painter.width > widestLabel) widestLabel = painter.width;
           painter.dispose();
         }
-        // The outlined field's start and end padding around its label.
-        const fieldChrome = 2 * TashilSpacing.lg + TashilSpacing.sm;
+        // The outlined field's start and end padding around its label, plus
+        // the 48dp error icon the kit field shows after a failed validate.
+        const fieldChrome = 2 * TashilSpacing.lg + TashilSpacing.sm + 48;
         final perField = (constraints.maxWidth - 2 * TashilSpacing.sm) / 3;
         final stacked =
-            scaler.scale(1) > 1.3 || perField < widestLabel + fieldChrome;
+            scaler.scale(1) >= 1.3 || perField < widestLabel + fieldChrome;
         if (stacked) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
