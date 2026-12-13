@@ -60,7 +60,10 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
     }
     setState(() => _busy.addAll(list.map((r) => r.id)));
     var ok = 0;
-    String? error;
+    // TAS-900: the data layer's Arabic messages are never shown raw: the
+    // «chain unavailable» one maps to its own key, every other failure to
+    // the generic one.
+    _DecisionError? error;
     for (final r in list) {
       try {
         if (approve) {
@@ -70,21 +73,29 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
         }
         ok++;
       } on StateError catch (e) {
-        error = e.message;
+        error = e.message == kCompanyChainUnavailableMessage
+            ? _DecisionError.chainUnavailable
+            : _DecisionError.failed;
       } catch (_) {
-        error = 'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
+        error = _DecisionError.failed;
       }
     }
     if (!mounted) return;
     setState(() => _busy.removeAll(list.map((r) => r.id)));
+    final l10n = AppLocalizations.of(context)!;
     if (error != null) {
-      AppSnackBar.showError(context, error);
+      AppSnackBar.showError(
+        context,
+        error == _DecisionError.chainUnavailable
+            ? l10n.chainReqChainUnavailable
+            : l10n.chainReqDecisionFailed,
+      );
     } else {
       AppSnackBar.showSuccess(
         context,
         approve
-            ? 'تمت الموافقة على $ok طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.'
-            : 'تم رفض $ok طلب ضم.',
+            ? l10n.chainReqApprovedMessage(ok)
+            : l10n.chainReqRejectedMessage(ok),
       );
     }
   }
@@ -93,18 +104,24 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
     final ctrl = TextEditingController();
     return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('سبب الرفض'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'اكتب السبب (اختياري)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('رفض')),
-        ],
-      ),
+      builder: (ctx) {
+        final l10n = AppLocalizations.of(ctx)!;
+        return AlertDialog(
+          title: Text(l10n.rejectionReason),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: InputDecoration(hintText: l10n.chainReqReasonHint),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+              child: Text(l10n.chainReqReject),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -122,6 +139,7 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
   Widget _build(BuildContext context, List<CompanyChainRequest> all) {
     if (all.isEmpty) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final byCompany = <String, List<CompanyChainRequest>>{};
     for (final r in all) {
       byCompany.putIfAbsent(r.companyUID, () => []).add(r);
@@ -148,7 +166,7 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'طلبات ضم سلاسل (${all.length})',
+                      l10n.chainReqPanelTitle(all.length),
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: HrFont.body),
                     ),
                   ),
@@ -174,6 +192,7 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
   }
 
   Widget _companyGroup(ColorScheme cs, List<CompanyChainRequest> list) {
+    final l10n = AppLocalizations.of(context)!;
     final first = list.first;
     final busy = list.any((r) => _busy.contains(r.id));
     return Container(
@@ -197,7 +216,7 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
                     Text(first.companyName.isEmpty ? first.companyUID : first.companyName,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(
-                      'طلب ضم ${list.length} سلسلة · ${first.supervisorName}',
+                      l10n.chainReqCompanyLine(list.length, first.supervisorName),
                       style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
                     ),
                   ],
@@ -206,7 +225,7 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
               if (list.length > 1)
                 TextButton(
                   onPressed: busy ? null : () => _decide(list, approve: true),
-                  child: const Text('موافقة على الكل'),
+                  child: Text(l10n.chainReqApproveAll),
                 ),
             ],
           ),
@@ -220,19 +239,19 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
                   Expanded(
                     // TAS-881: the chain name follows the app language.
                     child: Text(
-                      localizeChainName(r.organizationName, AppLocalizations.of(context)),
+                      localizeChainName(r.organizationName, l10n),
                       style: const TextStyle(fontSize: HrFont.body),
                     ),
                   ),
                   IconButton(
                     key: CompanyChainRequestsPanel.rejectKey(r.id),
-                    tooltip: 'رفض',
+                    tooltip: l10n.chainReqReject,
                     onPressed: _busy.contains(r.id) ? null : () => _decide([r], approve: false),
                     icon: Icon(Symbols.close_rounded, color: cs.error),
                   ),
                   IconButton.filled(
                     key: CompanyChainRequestsPanel.approveKey(r.id),
-                    tooltip: 'موافقة',
+                    tooltip: l10n.chainReqApprove,
                     onPressed: _busy.contains(r.id) ? null : () => _decide([r], approve: true),
                     icon: _busy.contains(r.id)
                         ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -246,3 +265,5 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
     );
   }
 }
+
+enum _DecisionError { chainUnavailable, failed }

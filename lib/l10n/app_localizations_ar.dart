@@ -10551,4 +10551,60 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileStatusLabel => 'حالة الملف';
+
+  @override
+  String chainReqPanelTitle(int count) {
+    return 'طلبات ضم سلاسل ($count)';
+  }
+
+  @override
+  String chainReqCompanyLine(int count, String supervisor) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'طلب ضم $count سلسلة',
+    );
+    return '$_temp0 · $supervisor';
+  }
+
+  @override
+  String get chainReqApproveAll => 'موافقة على الكل';
+
+  @override
+  String get chainReqApprove => 'موافقة';
+
+  @override
+  String get chainReqReject => 'رفض';
+
+  @override
+  String get chainReqReasonHint => 'اكتب السبب (اختياري)';
+
+  @override
+  String chainReqApprovedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'تمت الموافقة على $count طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chainReqRejectedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم رفض $count طلب ضم.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chainReqChainUnavailable =>
+      'السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.';
+
+  @override
+  String get chainReqDecisionFailed =>
+      'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
 }

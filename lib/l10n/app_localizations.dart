@@ -17823,6 +17823,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Profile status'**
   String get profileStatusLabel;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Chain join requests ({count})'**
+  String chainReqPanelTitle(int count);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Request to join 1 chain} other{Request to join {count} chains}} · {supervisor}'**
+  String chainReqCompanyLine(int count, String supervisor);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Approve all'**
+  String get chainReqApproveAll;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get chainReqApprove;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get chainReqReject;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason (optional)'**
+  String get chainReqReasonHint;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Approved 1 join request. The chain\'s branches will show for the company\'s active delegates with a paid subscription.} other{Approved {count} join requests. The chain\'s branches will show for the company\'s active delegates with a paid subscription.}}'**
+  String chainReqApprovedMessage(int count);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Rejected 1 join request.} other{Rejected {count} join requests.}}'**
+  String chainReqRejectedMessage(int count);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'The chain is not available (missing or hidden). Reject the request.'**
+  String get chainReqChainUnavailable;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t apply the decision to some requests. Try again.'**
+  String get chainReqDecisionFailed;
 }
 
 class _AppLocalizationsDelegate

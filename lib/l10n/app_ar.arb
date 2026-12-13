@@ -5409,5 +5409,15 @@
   "marketingLockedChainFallback": "السلسلة",
   "adminPenaltiesTitle": "المخالفات والغرامات",
   "adminPenaltiesTab": "الغرامات",
-  "profileStatusLabel": "حالة الملف"
+  "profileStatusLabel": "حالة الملف",
+  "chainReqPanelTitle": "طلبات ضم سلاسل ({count})",
+  "chainReqCompanyLine": "{count, plural, other{طلب ضم {count} سلسلة}} · {supervisor}",
+  "chainReqApproveAll": "موافقة على الكل",
+  "chainReqApprove": "موافقة",
+  "chainReqReject": "رفض",
+  "chainReqReasonHint": "اكتب السبب (اختياري)",
+  "chainReqApprovedMessage": "{count, plural, other{تمت الموافقة على {count} طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.}}",
+  "chainReqRejectedMessage": "{count, plural, other{تم رفض {count} طلب ضم.}}",
+  "chainReqChainUnavailable": "السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.",
+  "chainReqDecisionFailed": "تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى."
 }
