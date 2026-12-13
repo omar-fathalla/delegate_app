@@ -793,15 +793,23 @@ class AdminHomeChainChips extends StatelessWidget with _AdminHomeHelpers {
 
   @override
   Widget build(BuildContext context) {
+    // TAS-888: [organizations] may hold names formatted in the language of
+    // the first load (memory / SharedPreferences cache). chainDisplayName
+    // reads a known chain in either language, so it is localized again here
+    // with the current language; a name that now reads the same is shown once.
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final names = <String>{
+      for (final org in organizations) chainDisplayName(org, isArabic: isArabic),
+    }..remove('');
     return Wrap(
       key: const Key('admin_home_chains'),
       spacing: TashilSpacing.lg,
       runSpacing: TashilSpacing.sm,
       children: [
-        for (final org in organizations)
+        for (final name in names)
           AdminHomeInfoLabel(
             icon: Icons.storefront_rounded,
-            text: org,
+            text: name,
             color: foreground,
           ),
       ],
