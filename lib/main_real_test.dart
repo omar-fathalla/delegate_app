@@ -123,7 +123,7 @@ Future<void> main() async {
     phoneNumber: _phone,
     gender: DelegateGender.male,
     position: DelegatePosition.supervisor,
-    birthDate: DateTime.now(),
+    birthDate: null,
     organizationUID: _org,
     organizationName: '',
     companyUID: '',

@@ -590,7 +590,7 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
                 phoneNumber: uData['phoneNumber'] as String? ?? '',
                 gender: DelegateGender.male,
                 position: DelegatePosition.supervisor,
-                birthDate: DateTime.now(),
+                birthDate: null,
                 organizationUID: uData['organizationUID'] as String? ?? '',
                 organizationName: uData['organizationName'] as String? ?? '',
                 companyUID: '',
