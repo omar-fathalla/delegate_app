@@ -102,26 +102,51 @@ void main() {
     expect((await data('shared'))['readBy'], ['someone-else']);
   });
 
-  test('a refused readBy write reaches the caller', () async {
+  test('a refused readBy write reaches the caller; isRead is not written',
+      () async {
     final refusing = NotificationRemoteDataSourceImpl(
       firestore: _RefusingFirestore(db),
       currentAuthUid: () => 'auth-1',
     );
     await expectLater(
-      refusing.markAllAsRead('del-1', 'org-1', notificationIds: ['shared']),
+      refusing.markAllAsRead('del-1', 'org-1', notificationIds: ['own', 'shared']),
       throwsA(isA<FirebaseException>()),
     );
+    expect((await data('own'))['isRead'], isFalse);
+  });
+
+  test('update and read both refused (the rules on a deleted doc): skipped',
+      () async {
+    final gone = NotificationRemoteDataSourceImpl(
+      firestore: _RefusingFirestore(db, refuseReads: true),
+      currentAuthUid: () => 'auth-1',
+    );
+    final marked = await gone.markAllAsRead(
+      'del-1',
+      'org-1',
+      notificationIds: ['shared'],
+    );
+    expect(marked, isEmpty);
+  });
+
+  test('isRead only on the own ids the user saw', () async {
+    await db.collection('notifications').doc('own-new').set(notif('del-1'));
+    await ds.markAllAsRead('del-1', 'org-1', notificationIds: ['own']);
+    expect((await data('own'))['isRead'], isTrue);
+    expect((await data('own-new'))['isRead'], isFalse);
+    expect((await data('own-new'))['readBy'], isNull);
   });
 }
 
 /// Fake Firestore whose doc updates are refused (rules), reads still work.
 class _RefusingFirestore extends Fake implements FirebaseFirestore {
-  _RefusingFirestore(this._inner);
+  _RefusingFirestore(this._inner, {this.refuseReads = false});
   final FakeFirebaseFirestore _inner;
+  final bool refuseReads;
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) =>
-      _RefusingCollection(_inner.collection(path));
+      _RefusingCollection(_inner.collection(path), refuseReads);
 
   @override
   WriteBatch batch() => _inner.batch();
@@ -129,12 +154,13 @@ class _RefusingFirestore extends Fake implements FirebaseFirestore {
 
 class _RefusingCollection extends Fake
     implements CollectionReference<Map<String, dynamic>> {
-  _RefusingCollection(this._inner);
+  _RefusingCollection(this._inner, this.refuseReads);
   final CollectionReference<Map<String, dynamic>> _inner;
+  final bool refuseReads;
 
   @override
   DocumentReference<Map<String, dynamic>> doc([String? path]) =>
-      _RefusingDoc(_inner.doc(path));
+      _RefusingDoc(_inner.doc(path), refuseReads);
 
   @override
   Query<Map<String, dynamic>> where(
@@ -169,8 +195,9 @@ class _RefusingCollection extends Fake
 
 class _RefusingDoc extends Fake
     implements DocumentReference<Map<String, dynamic>> {
-  _RefusingDoc(this._inner);
+  _RefusingDoc(this._inner, this.refuseReads);
   final DocumentReference<Map<String, dynamic>> _inner;
+  final bool refuseReads;
 
   @override
   Future<void> update(Map<Object, Object?> data) async => throw FirebaseException(
@@ -179,6 +206,13 @@ class _RefusingDoc extends Fake
       );
 
   @override
-  Future<DocumentSnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
-      _inner.get(options);
+  Future<DocumentSnapshot<Map<String, dynamic>>> get([GetOptions? options]) {
+    if (refuseReads) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      );
+    }
+    return _inner.get(options);
+  }
 }

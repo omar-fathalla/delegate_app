@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -204,6 +206,39 @@ void main() {
         NotificationLoaded(notifications: [a, b, c], unreadCount: 2),
       ],
       verify: (bloc) => expect(bloc.state, isNot(isA<NotificationError>())),
+    );
+
+    blocTest<NotificationBloc, NotificationState>(
+      'failure after a delete meanwhile: the deleted card stays deleted, '
+      'only the marked ones go back to unread',
+      build: () {
+        final gate = Completer<Either<Failure, void>>();
+        when(() => mockMarkAllNotificationsRead(any()))
+            .thenAnswer((_) => gate.future);
+        when(() => mockDeleteNotificationForUser(any()))
+            .thenAnswer((_) async {
+          gate.complete(const Left(ServerFailure('permission-denied')));
+          return const Right(null);
+        });
+        return bloc;
+      },
+      seed: () => seeded,
+      act: (bloc) async {
+        bloc.add(markAll);
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const DeleteNotificationRequested(
+          notificationId: 'b',
+          delegateUid: 'del1',
+          organizationId: 'org1',
+        ));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      },
+      verify: (bloc) {
+        final s = bloc.state as NotificationLoaded;
+        expect(s.notifications.map((n) => n.id), ['a', 'c']);
+        expect(s.notifications.first.isRead, isFalse);
+        expect(s.unreadCount, 1);
+      },
     );
 
     blocTest<NotificationBloc, NotificationState>(

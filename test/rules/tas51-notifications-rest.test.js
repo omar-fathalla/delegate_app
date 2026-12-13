@@ -15,7 +15,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
-const {doc, setDoc, updateDoc, addDoc, collection, serverTimestamp, arrayUnion} = require("firebase/firestore");
+const {doc, setDoc, getDoc, updateDoc, addDoc, collection, serverTimestamp, arrayUnion} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas51r-org";
 const CO = "seed-fake-tas51r-co";
@@ -186,6 +186,12 @@ describe("TAS-825: mark all read (the app's exact writes)", () => {
   });
   test("readBy alone on a phone_ notification is allowed for the delegate", async () => {
     await assertSucceeds(updateDoc(doc(delegate(), "notifications/tas825-phone"), {readBy: arrayUnion("del-a")}));
+  });
+  // The app skips a doc whose readBy update and re-read are both refused:
+  // that is what the rules answer for a doc deleted after the list loaded.
+  test("a deleted notification: the readBy update and the read are both refused", async () => {
+    await assertDeniedByRule(updateDoc(doc(as("hr-a"), "notifications/tas825-deleted"), {readBy: arrayUnion("hr-a")}));
+    await assertDeniedByRule(getDoc(doc(as("hr-a"), "notifications/tas825-deleted")));
   });
   test("readBy alone on a privileged staff alert is allowed; isRead is refused", async () => {
     await assertSucceeds(updateDoc(doc(delegate(), "notifications/tas825-priv"), {readBy: arrayUnion("del-a")}));

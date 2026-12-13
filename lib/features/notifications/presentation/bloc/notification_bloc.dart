@@ -232,14 +232,25 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
 
     result.fold(
       (_) {
-        _currentUnreadCount = unreadBefore;
-        final current = state is NotificationLoaded
-            ? state as NotificationLoaded
-            : const NotificationLoaded(notifications: [], unreadCount: 0);
+        // Put back only what this tap changed, on the list as it is now (a
+        // delete or a reload may have happened meanwhile).
+        final current = state;
+        if (current is! NotificationLoaded) {
+          _currentUnreadCount = unreadBefore;
+          return;
+        }
+        final original = {
+          for (final n in before?.notifications ?? const <NotificationEntity>[])
+            if (!n.isRead && ids.contains(n.id)) n.id: n,
+        };
+        final restored = current.notifications
+            .map((n) => original[n.id] ?? n)
+            .toList();
+        _currentUnreadCount = restored.where((n) => !n.isRead).length;
         emit(
           NotificationLoaded(
-            notifications: before?.notifications ?? current.notifications,
-            unreadCount: before?.unreadCount ?? current.unreadCount,
+            notifications: restored,
+            unreadCount: _currentUnreadCount,
             markAllReadFailureId: ++_deleteResultSeq,
           ),
         );

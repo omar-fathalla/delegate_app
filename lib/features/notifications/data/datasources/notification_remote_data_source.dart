@@ -595,8 +595,6 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       throw StateError('markAllAsRead: no signed-in user');
     }
 
-    final ownIsRead = _markOwnIsRead(delegateUid, organizationId);
-
     final marked = {...ids};
     Future<void> markOne(String id) async {
       final ref = _collection.doc(id);
@@ -604,11 +602,11 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         await ref.update({
           'readBy': FieldValue.arrayUnion([me]),
         });
-      } catch (_) {
+      } catch (e) {
         // A deleted doc fails the update (not-found, or permission-denied
         // since the rules need an existing doc): skip it. Anything else on a
         // doc that is still there is a real refusal.
-        if (await _isGone(ref)) {
+        if (await _isGone(ref, e)) {
           marked.remove(id);
           return;
         }
@@ -621,21 +619,36 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       grace: queuedWriteGrace,
       label: 'markAllAsRead(${ids.length})',
     );
-    await ownIsRead;
+    // Only after readBy was accepted, so a refusal above leaves the server
+    // as the screen shows it after the rollback.
+    await _markOwnIsRead(delegateUid, organizationId, ids);
     return {...marked};
   }
 
-  Future<bool> _isGone(DocumentReference ref) async {
+  /// TAS-825: whether a failed update hit a doc that no longer exists. The
+  /// rules refuse both the update and the read of a deleted doc (they read
+  /// `resource.data`), so a refused read counts as gone too: the user could
+  /// read the doc when the list loaded. Only a doc that is still readable
+  /// and still there makes the failure a real refusal.
+  Future<bool> _isGone(DocumentReference ref, Object error) async {
+    if (error is FirebaseException && error.code == 'not-found') return true;
     try {
       return !(await ref.get()).exists;
+    } on FirebaseException catch (e) {
+      return e.code == 'permission-denied' || e.code == 'not-found';
     } catch (_) {
       return false;
     }
   }
 
   /// TAS-825: the doc-wide isRead flag on the user's own unread
-  /// notifications. Never throws; a refusal is only logged.
-  Future<void> _markOwnIsRead(String delegateUid, String organizationId) async {
+  /// notifications, limited to [ids] (what the user saw). Never throws; a
+  /// refusal is only logged.
+  Future<void> _markOwnIsRead(
+    String delegateUid,
+    String organizationId,
+    Set<String> ids,
+  ) async {
     try {
       await awaitAcceptedWrite(
         () async {
@@ -645,7 +658,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
               .where('isRead', isEqualTo: false)
               .get();
           const chunkSize = 400;
-          final docs = snapshot.docs;
+          final docs =
+              snapshot.docs.where((d) => ids.contains(d.id)).toList();
           final commits = <Future<void>>[];
           for (var i = 0; i < docs.length; i += chunkSize) {
             final batch = firestore.batch();
