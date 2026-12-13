@@ -17445,6 +17445,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chain'**
   String get marketingLockedChainFallback;
+
+  /// AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get adminPenaltiesTitle;
+
+  /// NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get adminPenaltiesTab;
 }
 
 class _AppLocalizationsDelegate

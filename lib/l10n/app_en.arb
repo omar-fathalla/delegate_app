@@ -9806,5 +9806,9 @@
   "marketingLockedChainFallback": "Chain",
   "@marketingLockedChainFallback": {
     "description": "TAS-881 marketing home: shown for the locked chain when its name is empty"
-  }
+  },
+  "adminPenaltiesTitle": "Penalties",
+  "adminPenaltiesTab": "Penalties",
+  "@adminPenaltiesTitle": {"description": "AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
+  "@adminPenaltiesTab": {"description": "NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)"}
 }

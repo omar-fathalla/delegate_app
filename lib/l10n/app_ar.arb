@@ -5365,5 +5365,7 @@
   "totpCopySecret": "نسخ المفتاح",
   "totpSecretCopied": "تم نسخ المفتاح",
   "totpEnable": "تفعيل",
-  "marketingLockedChainFallback": "السلسلة"
+  "marketingLockedChainFallback": "السلسلة",
+  "adminPenaltiesTitle": "المخالفات والغرامات",
+  "adminPenaltiesTab": "الغرامات"
 }

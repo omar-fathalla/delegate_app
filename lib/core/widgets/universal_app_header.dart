@@ -300,7 +300,7 @@ class UniversalAppHeader extends StatelessWidget
               // have no popup menu, so the id stays unique on screen.
               builder: (ctx) => tashilMaestroDevSemantics(
                 identifier: 'tashil_main_menu_button',
-                label: 'القائمة الرئيسية',
+                label: AppLocalizations.of(ctx)?.mainMenu,
                 button: true,
                 child: IconButton(
                   icon: const Icon(Symbols.menu_rounded),
@@ -447,15 +447,14 @@ class UniversalAppHeader extends StatelessWidget
               ...?extraActions,
               tashilMaestroDevSemantics(
                 identifier: 'tashil_main_menu_button',
-                label: 'القائمة الرئيسية',
+                label: AppLocalizations.of(context)?.mainMenu,
                 button: true,
                 child:
                     menuButton ??
                     PopupMenuButton<String>(
                       icon: const Icon(Symbols.menu_rounded),
                       tooltip:
-                          AppLocalizations.of(context)?.mainMenu ??
-                          'القائمة الرئيسية',
+                          AppLocalizations.of(context)?.mainMenu,
                       onSelected: onMenuSelected,
                       itemBuilder: (_) => menuItems,
                     ),
