@@ -60,7 +60,11 @@ Delegate _person({
 );
 
 
-Future<void> _pump(WidgetTester tester, DateTime? birthDate) async {
+Future<void> _pump(
+  WidgetTester tester,
+  DateTime? birthDate, {
+  Locale locale = const Locale('en'),
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -89,7 +93,7 @@ Future<void> _pump(WidgetTester tester, DateTime? birthDate) async {
         BlocProvider<ProfileBloc>.value(value: profile),
       ],
       child: MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ProfileScreen(delegate: me),
@@ -118,5 +122,16 @@ void main() {
     expect(find.text('Date of Birth'), findsOneWidget);
     expect(find.byIcon(Icons.cake_outlined), findsOneWidget);
     expect(find.textContaining('1993'), findsWidgets);
+  });
+
+  // TAS-907: the profile status row label follows the app language.
+  testWidgets('profile status label is localized', (tester) async {
+    await _pump(tester, null);
+    expect(find.text('Profile status'), findsOneWidget);
+    expect(find.text('Profile Status'), findsNothing);
+
+    await _pump(tester, null, locale: const Locale('ar'));
+    expect(find.text('حالة الملف'), findsOneWidget);
+    expect(find.text('Profile Status'), findsNothing);
   });
 }

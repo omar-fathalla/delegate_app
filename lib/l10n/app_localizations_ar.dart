@@ -10319,4 +10319,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminPenaltiesTab => 'الغرامات';
+
+  @override
+  String get profileStatusLabel => 'حالة الملف';
 }

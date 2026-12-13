@@ -432,7 +432,7 @@ class _ProfileBody extends StatelessWidget {
               icon: delegate.isProfileComplete
                   ? Icons.check_circle_outline
                   : Icons.warning_amber_rounded,
-              label: 'Profile Status',
+              label: l10n.profileStatusLabel,
               value: delegate.isProfileComplete
                   ? l10n.profileComplete
                   : l10n.profileIncomplete,
