@@ -236,7 +236,9 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: SelectableText(
+                    // TAS-829: plain Text, not SelectableText: the system
+                    // «Copy» would skip the sensitive clipboard below.
+                    child: Text(
                       start.secretKey,
                       key: const ValueKey('totp_secret'),
                       textDirection: TextDirection.ltr,
@@ -252,6 +254,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
                     tooltip: l10n.totpCopySecret,
                     // Fixed text: never announce the TOTP secret (TAS-637).
                     announcement: l10n.totpSecretCopied,
+                    sensitive: true,
                   ),
                 ],
               ),
