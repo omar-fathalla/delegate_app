@@ -157,22 +157,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   }
 
   void _showCreateRequestSheet(BuildContext context) {
-    final state = _photoBloc.state;
-    if (state is PhotoPermissionsLoaded) {
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      final hasActiveOrPending = state.permissions.any((p) {
-        final isPending = p.status.toLowerCase() == 'pending';
-        final isActive = p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart);
-        return isPending || isActive;
-      });
-
-      if (hasActiveOrPending) {
-        showTashilSnackBar(context, _l10n.hrTabsPhotoPermissionExists);
-        return;
-      }
-    }
+    // TAS-932: no check on the loaded list here. The list is not live (a
+    // request refused meanwhile still shows as pending) and it covers one
+    // chain only, so requestPhotoPermission decides in its transaction; an
+    // `already-exists` answer shows the message and reloads the list.
 
     // TAS-150: the web opens the request as a dialog (a bottom sheet on a
     // narrow window). Mobile keeps its own bottom sheet below.

@@ -515,6 +515,22 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    testWidgets(
+      'TAS-932: a pending request in the loaded list does not block a new '
+      'one (the server decides)',
+      (t) async {
+        // The list holds a pending and an active approved request (it may be
+        // stale: refused meanwhile, or another chain). The sheet opens and
+        // requestPhotoPermission answers already-exists if it is real.
+        await pumpSupervisor(t, null);
+        final l10n = lookupAppLocalizations(const Locale('ar'));
+        await t.tap(find.text(l10n.sppRequestPermission));
+        await t.pumpAndSettle();
+        expect(find.byType(SupervisorPhotoRequestSheet), findsOneWidget);
+        expect(find.text(l10n.sppAlreadyActive), findsNothing);
+      },
+    );
+
     testWidgets('the pending request is first and outlined', (t) async {
       await pumpSupervisor(t, 'b');
       expect(order(t, ['Co Alpha', 'Co Beta']).first, 'Co Beta');

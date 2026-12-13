@@ -796,23 +796,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
 
   void _showCreateRequestSheet(BuildContext context) {
     if (widget.supervisorDelegate.role == UserRole.organizationAdmin) return;
-    final state = context.read<PhotoPermissionBloc>().state;
-    if (state is PhotoPermissionsLoaded) {
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      final hasActiveOrPending = state.permissions.any((p) {
-        final isPending = p.status.toLowerCase() == 'pending';
-        final isActive = p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart);
-        return isPending || isActive;
-      });
-
-      if (hasActiveOrPending) {
-        showTashilSnackBar(context, _l10n.sppAlreadyActive);
-        return;
-      }
-    }
-
+    // TAS-932: no check on the loaded list here. The list is not live (a
+    // request refused meanwhile still shows as pending) and it covers one
+    // chain only, so requestPhotoPermission decides in its transaction; an
+    // `already-exists` answer shows the message and reloads the list.
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
