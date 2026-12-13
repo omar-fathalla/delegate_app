@@ -492,8 +492,8 @@ class _MainScreenState extends State<MainScreen> {
         target.companyUID == previous.companyUID) {
       return;
     }
-    final cacheDelegate = di.sl<RefreshCachedDelegate>();
-    await cacheDelegate(target);
+    final refreshDelegate = di.sl<RefreshCachedDelegate>();
+    await refreshDelegate(target);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -529,7 +529,7 @@ class _MainScreenState extends State<MainScreen> {
                 // This MainScreen is already gone (keyed by org): use the
                 // router captured before the switch.
                 ChainAutoSwitchSession.pause(previous.uid);
-                await cacheDelegate(previous);
+                await refreshDelegate(previous);
                 ChainAutoSwitchSession.openTabAfterSwitch(1);
                 router.go(homePathForRole(previous.role), extra: previous);
               },
@@ -544,8 +544,8 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _switchToOrganization(Delegate delegate) async {
     // A chain picked by hand wins over location for this login (TAS-245).
     ChainAutoSwitchSession.pause(delegate.uid);
-    final cacheDelegate = di.sl<RefreshCachedDelegate>();
-    await cacheDelegate(delegate);
+    final refreshDelegate = di.sl<RefreshCachedDelegate>();
+    await refreshDelegate(delegate);
     if (mounted) {
       final orgLabel = delegate.companyName.isNotEmpty
           ? '${delegate.organizationName} - ${delegate.companyName}'

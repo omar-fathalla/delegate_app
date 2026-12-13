@@ -16,6 +16,7 @@ import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
 import 'package:delegate_app/features/auth/domain/usecases/check_auto_login.dart';
 import 'package:delegate_app/features/auth/domain/usecases/login.dart';
 import 'package:delegate_app/features/auth/domain/usecases/logout.dart';
+import 'package:delegate_app/features/auth/domain/usecases/refresh_cached_delegate.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/marketing/data/datasources/marketing_remote_data_source.dart';
 import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
@@ -245,6 +246,30 @@ void main() {
       await local.refreshCachedDelegateData(
           user('marketing', companyUID: coB, uid: 'u-chain-b'));
       expect(CurrentSession.delegate?.uid, 'u-chain-b');
+    });
+
+    test('the same phone in another format is the same person', () {
+      final a = user('marketing');
+      final b = DelegateModel.fromJson({
+        ...a.toLocalJson(),
+        'uid': 'u-chain-b',
+        'phoneNumber': '+201000000007',
+      }, 'u-chain-b');
+      expect(isSameSignedInPerson(a, b), isTrue);
+      expect(isSameSignedInPerson(a, DelegateModel.fromJson({
+        'uid': 'x', 'phoneNumber': '01000000099'}, 'x')), isFalse);
+    });
+
+    test('a chain switch the user picked moves a running session, and does '
+        'nothing after logout', () async {
+      final refresh = RefreshCachedDelegate(local);
+      CurrentSession.set(user('marketing', companyUID: coA));
+      await refresh(other());
+      expect(CurrentSession.delegate?.uid, 'u-someone-else');
+      expect(local.getCachedDelegateData(), isNull);
+      CurrentSession.reset();
+      await refresh(user('marketing', companyUID: coA));
+      expect(CurrentSession.delegate, isNull);
     });
 
     test('no session (after logout) or another person: does nothing',

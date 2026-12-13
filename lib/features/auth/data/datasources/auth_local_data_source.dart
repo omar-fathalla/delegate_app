@@ -17,7 +17,12 @@ abstract class AuthLocalDataSource {
   /// saved copy only if one exists, i.e. the user chose «تذكرني». Does
   /// nothing when no session is running or [delegate] is another person
   /// (a late write after logout must not bring the old user back).
-  Future<void> refreshCachedDelegateData(DelegateModel delegate);
+  /// [samePersonOnly] false (a chain switch the user picked): any running
+  /// session takes it.
+  Future<void> refreshCachedDelegateData(
+    DelegateModel delegate, {
+    bool samePersonOnly = true,
+  });
 
   /// استرجاع بيانات المندوب المحفوظة
   DelegateModel? getCachedDelegateData();
@@ -51,9 +56,13 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   }
 
   @override
-  Future<void> refreshCachedDelegateData(DelegateModel delegate) async {
+  Future<void> refreshCachedDelegateData(
+    DelegateModel delegate, {
+    bool samePersonOnly = true,
+  }) async {
     final current = CurrentSession.delegate;
-    if (current == null || !isSameSignedInPerson(current, delegate)) return;
+    if (current == null) return;
+    if (samePersonOnly && !isSameSignedInPerson(current, delegate)) return;
     CurrentSession.set(delegate);
     if (sharedPreferences.getString(cachedDelegateKey) == null) return;
     try {
