@@ -123,7 +123,8 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('جميع السلاسل (22)'), findsWidgets);
-      expect(find.text('جميع الحالات (22)'), findsWidgets);
+      // TAS-640: status chips under the chain menu, with counts.
+      expect(find.text('نشط (22)'), findsOneWidget);
       final errors = <Object>[];
       Object? e;
       while ((e = t.takeException()) != null) {

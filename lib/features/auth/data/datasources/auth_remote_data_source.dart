@@ -769,7 +769,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       phoneNumber: normalizedPhone,
       gender: DelegateGender.male,
       position: DelegatePosition.supervisor,
-      birthDate: DateTime.now(),
+      birthDate: null,
       organizationUID: _stringField(userData, const [
         'organizationUID',
         'organizationId',

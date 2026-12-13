@@ -104,4 +104,52 @@ void main() {
     expect(find.byType(Image), findsNothing); // no local preview until a pick
     expect(find.byWidgetPredicate((w) => w is Image && w.image is FileImage), findsNothing);
   });
+
+  // TAS-640: kit fields (TashilTextFormField) keep the screen's own checks:
+  // name required, phone required and at least 10 digits, digits only.
+  testWidgets('kit fields still validate name and phone (TAS-640)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder field(String key) => find.descendant(
+      of: find.byKey(Key(key)),
+      matching: find.byType(TextField),
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(EditDelegateProfileScreen)),
+    )!;
+    final form = tester.state<FormState>(find.byType(Form));
+    // Prefilled values pass.
+    expect(form.validate(), isTrue);
+
+    await tester.enterText(field('edit_delegate_name_field'), '  ');
+    await tester.enterText(field('edit_delegate_phone_field'), '');
+    expect(form.validate(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.editDlgNameRequired), findsOneWidget);
+    expect(find.text(l10n.editDlgPhoneRequired), findsOneWidget);
+    expect(find.byIcon(Icons.error), findsNWidgets(2));
+
+    await tester.enterText(field('edit_delegate_phone_field'), '01a2-34');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(field('edit_delegate_phone_field')).controller!.text,
+      '01234',
+    );
+    expect(form.validate(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.editDlgPhoneIncomplete), findsOneWidget);
+  });
 }

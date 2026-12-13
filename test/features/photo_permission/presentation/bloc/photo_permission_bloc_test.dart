@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
@@ -166,10 +167,44 @@ void main() {
       ),
       expect: () => [
         PhotoPermissionLoading(),
+        // TAS-856: no text from the bloc (no «marketing» line); the
+        // screens show their own translated photoReqSent.
         PermissionActionSuccess(
           permission: tPermission,
-          message: 'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.',
+          message: '',
           requested: true,
+        ),
+      ],
+    );
+
+    // TAS-856: an existing permission reaches the screens as a flag, not
+    // as Arabic text.
+    blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+      'an existing permission emits PhotoPermissionError with alreadyExists',
+      build: () {
+        when(() => mockRequestPhotoPermission(any())).thenAnswer(
+          (_) async => const Left(PhotoPermissionExistsFailure()),
+        );
+        return bloc;
+      },
+      act: (bloc) => bloc.add(
+        RequestPermissionRequested(
+          organizationUID: 'org123',
+          companyUID: 'comp123',
+          companyName: 'Test Company',
+          companyCode: 99,
+          branchIds: const ['b1'],
+          branchNames: const ['Branch 1'],
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 12, 31),
+          requestedBy: 'user1',
+        ),
+      ),
+      expect: () => [
+        PhotoPermissionLoading(),
+        const PhotoPermissionError(
+          message: kPhotoPermissionExistsCode,
+          alreadyExists: true,
         ),
       ],
     );

@@ -16,10 +16,43 @@ Future<String?> ensureStorageUploadIntent({
   String? taskId,
   FirebaseFunctions? functions,
 }) async {
+  final reason = await ensureStorageUploadIntentReason(
+    folderId: folderId,
+    companyUID: companyUID,
+    purpose: purpose,
+    organizationId: organizationId,
+    taskId: taskId,
+    functions: functions,
+  );
+  return reason == null ? null : storageUploadIntentArabicText(reason);
+}
+
+/// Intent failure reasons from [ensureStorageUploadIntentReason] (TAS-882).
+/// The screen turns them into the app language; [ensureStorageUploadIntent]
+/// keeps the Arabic text for its other callers.
+const kIntentFolderRequired = 'intent_folder_required';
+const kIntentCompanyRequired = 'intent_company_required';
+const kIntentOtherCompany = 'intent_other_company';
+const kIntentSignIn = 'intent_sign_in';
+const kIntentTaskNotAllowed = 'intent_task_not_allowed';
+const kIntentNoPermission = 'intent_no_permission';
+const kIntentFailed = 'intent_failed';
+
+/// Same call as [ensureStorageUploadIntent], but a failure is a reason code
+/// (one of the `kIntent*` constants), not text, so the caller can show it in
+/// the app language (TAS-882). Null when the intent is ready.
+Future<String?> ensureStorageUploadIntentReason({
+  required String folderId,
+  required String companyUID,
+  String? purpose,
+  String? organizationId,
+  String? taskId,
+  FirebaseFunctions? functions,
+}) async {
   final id = folderId.trim();
   final company = companyUID.trim();
-  if (id.isEmpty) return 'تعذر تحديد مجلد المستندات.';
-  if (company.isEmpty) return 'اختر الشركة أولاً ثم أعد المحاولة.';
+  if (id.isEmpty) return kIntentFolderRequired;
+  if (company.isEmpty) return kIntentCompanyRequired;
   try {
     final callable =
         (functions ?? FirebaseFunctions.instanceFor(region: 'us-central1'))
@@ -34,13 +67,13 @@ Future<String?> ensureStorageUploadIntent({
     await callable.call(payload);
     return null;
   } on FirebaseFunctionsException catch (e) {
-    return _intentErrorMessage(e);
+    return _intentErrorReason(e);
   } catch (_) {
-    return 'تعذر تجهيز مجلد المستندات. أعد المحاولة.';
+    return kIntentFailed;
   }
 }
 
-String _intentErrorMessage(FirebaseFunctionsException e) {
+String _intentErrorReason(FirebaseFunctionsException e) {
   final reason =
       (e.details is Map ? (e.details as Map)['reason'] : null)?.toString() ??
       e.message ??
@@ -48,27 +81,48 @@ String _intentErrorMessage(FirebaseFunctionsException e) {
   switch (reason) {
     case 'folder_other_company':
     case 'company_mismatch':
-      return 'لا يمكن رفع المستندات لمجلد يخص شركة أخرى.';
+      return kIntentOtherCompany;
     case 'sign_in_required':
     case 'unauthenticated':
-      return 'يجب تسجيل الدخول أولاً.';
+      return kIntentSignIn;
     case 'not_assigned':
     case 'task_cancelled':
     case 'org_mismatch':
     case 'task_required':
     case 'task_not_found':
-      return 'لا يمكن إرفاق إثبات لهذه المهمة.';
+      return kIntentTaskNotAllowed;
     case 'caller_not_staff':
     case 'caller_no_company':
-      return 'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
+      return kIntentNoPermission;
     case 'company_required':
-      return 'اختر الشركة أولاً ثم أعد المحاولة.';
+      return kIntentCompanyRequired;
     case 'folder_id_required':
-      return 'تعذر تحديد مجلد المستندات.';
+      return kIntentFolderRequired;
     default:
       if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
-        return 'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
+        return kIntentNoPermission;
       }
+      return kIntentFailed;
+  }
+}
+
+/// The Arabic text [ensureStorageUploadIntent] has always returned for an
+/// intent [reason] (its callers show it as is).
+String storageUploadIntentArabicText(String reason) {
+  switch (reason) {
+    case kIntentFolderRequired:
+      return 'تعذر تحديد مجلد المستندات.';
+    case kIntentCompanyRequired:
+      return 'اختر الشركة أولاً ثم أعد المحاولة.';
+    case kIntentOtherCompany:
+      return 'لا يمكن رفع المستندات لمجلد يخص شركة أخرى.';
+    case kIntentSignIn:
+      return 'يجب تسجيل الدخول أولاً.';
+    case kIntentTaskNotAllowed:
+      return 'لا يمكن إرفاق إثبات لهذه المهمة.';
+    case kIntentNoPermission:
+      return 'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
+    default:
       return 'تعذر تجهيز مجلد المستندات. أعد المحاولة.';
   }
 }

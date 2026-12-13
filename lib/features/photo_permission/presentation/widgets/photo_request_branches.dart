@@ -1,5 +1,7 @@
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Loads one chain's branches (`organizations/{org}/branches` merged with
@@ -199,6 +201,101 @@ class PhotoRequestBranchesProblem extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The branch count chip on the scope card of a photo permission request
+/// sheet (supervisor and HR, TAS-856). The count only: the chain name is in
+/// the line under it, so a long chain name never hides the count.
+class PhotoRequestBranchCountChip extends StatelessWidget {
+  const PhotoRequestBranchCountChip({
+    super.key,
+    required this.count,
+    required this.borderRadius,
+  });
+
+  final int count;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TashilSpacing.md,
+        vertical: TashilSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: cs.secondary,
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+      child: Text(
+        AppLocalizations.of(context)!.photoReqBranchesCount(count),
+        key: const ValueKey('photo_request_branch_count'),
+        maxLines: 1,
+        softWrap: false,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: cs.onSecondary,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}
+
+/// The submit button of a photo permission request sheet (supervisor and
+/// HR, TAS-856): a short label on one line, centred, with side padding, in
+/// the button's own `onPrimary` colour (no text-theme colour on top of it).
+class PhotoRequestSubmitButton extends StatelessWidget {
+  const PhotoRequestSubmitButton({
+    super.key,
+    required this.onPressed,
+    required this.borderRadius,
+    this.icon,
+  });
+
+  final VoidCallback? onPressed;
+  final double borderRadius;
+  final Widget? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    // The weight goes in the button's textStyle: its colour is ignored
+    // there, so the label keeps the button's onPrimary foreground.
+    final style = FilledButton.styleFrom(
+      textStyle: Theme.of(
+        context,
+      ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TashilSpacing.xl,
+        vertical: TashilSpacing.lg,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+    );
+    final label = Text(
+      AppLocalizations.of(context)!.photoReqSubmitForApproval,
+      textAlign: TextAlign.center,
+    );
+    const key = ValueKey('photo_request_submit');
+    final icon = this.icon;
+    if (icon == null) {
+      return FilledButton(
+        key: key,
+        onPressed: onPressed,
+        style: style,
+        child: label,
+      );
+    }
+    return FilledButton.icon(
+      key: key,
+      onPressed: onPressed,
+      style: style,
+      icon: icon,
+      label: label,
     );
   }
 }

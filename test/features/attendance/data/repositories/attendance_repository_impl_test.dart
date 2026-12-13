@@ -801,6 +801,41 @@ void main() {
         expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
       });
 
+      test(
+        'branch read did not reach the server (weak network) -> saved on the phone',
+        () async {
+          online = true;
+          mockRemote.resolveBranchStub =
+              ({
+                String? branchId,
+                String? organizationUID,
+                String? branchName,
+              }) async => throw const BranchUnreachableFailure(
+                'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+              );
+          final result = await checkIn();
+          expect(result.isRight(), isTrue, reason: '$result');
+          final a = result.getOrElse(() => throw 'left');
+          expect(a.isSynced, isFalse);
+          expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
+        },
+      );
+
+      test('any other branch read failure still refuses, not queued', () async {
+        online = true;
+        mockRemote.resolveBranchStub =
+            ({
+              String? branchId,
+              String? organizationUID,
+              String? branchName,
+            }) async => throw const ServerFailure(
+              'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+            );
+        final result = await checkIn();
+        expect(result.isLeft(), isTrue);
+        expect(mockQueue.pendingCount('u1'), 0);
+      });
+
       test('the same text as a plain ServerFailure is NOT queued', () async {
         online = true;
         mockRemote.checkInStub = (

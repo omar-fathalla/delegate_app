@@ -148,6 +148,13 @@ abstract class AttendanceRemoteDataSource {
   });
 }
 
+/// Firestore codes that mean the server was not reached (no data was read).
+const kBranchUnreachableCodes = {
+  'unavailable',
+  'network-request-failed',
+  'deadline-exceeded',
+};
+
 class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   final FirebaseFirestore firestore;
 
@@ -205,23 +212,9 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       return _viewerScopeCache!;
     }
     final doc = await firestore.collection('users').doc(user.uid).get();
-    final data = doc.data();
-    final role = (data?['role'] as String?)?.trim() ?? '';
-    if (data == null || role.isEmpty || role == 'delegate') {
-      return AttendanceViewerScope.denied;
-    }
-    String pick(String field, String claim) {
-      final v = data[field];
-      if (v is String && v.trim().isNotEmpty) return v.trim();
-      final c = claims[claim];
-      return c is String ? c.trim() : '';
-    }
-
-    final scope = resolveAttendanceViewerScope(
-      role: role,
-      companyUID: pick('companyUID', 'companyId'),
-      organizationUID: pick('organizationUID', 'orgId'),
-    );
+    final scope = staffScopeFromUserDoc(doc.data(), claims);
+    // A denied scope is not cached: a fixed users doc counts on the next read.
+    if (scope == AttendanceViewerScope.denied) return scope;
     _viewerScopeUid = user.uid;
     _viewerScopeCache = scope;
     return scope;
@@ -1684,12 +1677,22 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
       return null;
     } on FirebaseException catch (e) {
-      throwFirestoreFailure(
-        e,
-        'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.',
-      );
+      // The server was not reached: a type the check-in can save offline.
+      try {
+        throwFirestoreFailure(
+          e,
+          'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.',
+        );
+      } on ServerFailure catch (f) {
+        if (kBranchUnreachableCodes.contains(e.code)) {
+          throw BranchUnreachableFailure(f.message);
+        }
+        rethrow;
+      }
     } on TimeoutException {
-      throwTimeoutFailure('انتهت مهلة الاتصال بالخادم أثناء جلب بيانات الفرع.');
+      throw const BranchUnreachableFailure(
+        'انتهت مهلة الاتصال بالخادم أثناء جلب بيانات الفرع.',
+      );
     } catch (_) {
       throwUnexpectedFailure('حدث خطأ غير متوقع أثناء البحث عن الفرع.');
     }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -524,7 +525,16 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             showTashilSnackBar(context, state.message);
             _refreshData();
           } else if (state is PhotoPermissionError) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              photoPermissionErrorText(
+                state,
+                existsText: _l10n.hrTabsPhotoPermissionExists,
+              ),
+            );
+            // TAS-856: a refused duplicate is not a load failure: bring the
+            // list (with the existing permission) back under the snackbar.
+            if (state.alreadyExists) _refreshData();
           }
         },
         builder: (context, state) {
@@ -733,7 +743,14 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           children: [
                             Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
                             const SizedBox(height: 12),
-                            Text(state.message, style: TextStyle(color: colorScheme.error)),
+                            Text(
+                              // TAS-856: never the raw «exists» code.
+                              photoPermissionErrorText(
+                                state,
+                                existsText: _l10n.hrTabsPhotoPermissionExists,
+                              ),
+                              style: TextStyle(color: colorScheme.error),
+                            ),
                             const SizedBox(height: 16),
                             FilledButton.tonal(
                               onPressed: _refreshData,
@@ -1853,8 +1870,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
 
             // Branches
             const SizedBox(height: 8),
+            // TAS-856: a pending or rejected request lists the requested
+            // branches, not «approved» ones.
             Text(
-              _l10n.hrTabsApprovedBranches(perm.branchNames.length),
+              // Same split as the status badge: only approved says approved.
+              !isApproved
+                  ? _l10n.hrTabsRequestedBranches(perm.branchNames.length)
+                  : _l10n.hrTabsApprovedBranches(perm.branchNames.length),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.bold,
@@ -2046,12 +2068,17 @@ class _HrPhotoRequestSheetState
                 children: [
                   if (!framed) ...[
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        _l10n.hrTabsSendNewPhotoRequest,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      // TAS-856: a long title wraps instead of pushing the
+                      // close button off screen.
+                      Expanded(
+                        child: Text(
+                          _l10n.hrTabsSendNewPhotoRequest,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -2082,12 +2109,12 @@ class _HrPhotoRequestSheetState
                           children: [
                             Icon(Icons.category_rounded, color: colorScheme.primary, size: 20),
                             const SizedBox(width: 8),
-                            Text(
+                            Flexible(child: Text(
                               _l10n.hrTabsDepartmentToPhotograph,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -2134,19 +2161,19 @@ class _HrPhotoRequestSheetState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Flexible(child: Row(
                               children: [
                                 Icon(Icons.timer_rounded, color: colorScheme.primary, size: 20),
                                 const SizedBox(width: 8),
-                                Text(
+                                Flexible(child: Text(
                                   _l10n.hrTabsPermissionDuration,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
-                                ),
+                                )),
                               ],
-                            ),
-                            Container(
+                            )),
+                            Flexible(child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
                                 color: colorScheme.primary,
@@ -2159,7 +2186,7 @@ class _HrPhotoRequestSheetState
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -2167,10 +2194,10 @@ class _HrPhotoRequestSheetState
                           children: [
                             Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
-                            Text(
+                            Flexible(child: Text(
                               _l10n.hrTabsStartDate(DateFormat('yyyy-MM-dd').format(_startDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -2178,10 +2205,10 @@ class _HrPhotoRequestSheetState
                           children: [
                             Icon(Icons.event_available_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
-                            Text(
+                            Flexible(child: Text(
                               _l10n.hrTabsEndDate(DateFormat('yyyy-MM-dd').format(_endDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
+                            )),
                           ],
                         ),
                       ],
@@ -2203,45 +2230,31 @@ class _HrPhotoRequestSheetState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Flexible(child: Row(
                               children: [
                                 Icon(Icons.store_rounded, color: colorScheme.secondary, size: 20),
                                 const SizedBox(width: 8),
-                                Text(
+                                Flexible(child: Text(
                                   _l10n.hrTabsBranchScope,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
-                                ),
+                                )),
                               ],
-                            ),
+                            )),
                             if (isLoadingBranches)
                               const SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            else
-                              // A long chain name must not push the row off screen.
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.secondary,
-                                    borderRadius: BorderRadius.circular(HrRadius.button),
-                                  ),
-                                  child: Text(
-                                    chainName.isNotEmpty
-                                        ? _l10n.photoReqChainBranchesCount(chainName, branches.length)
-                                        : _l10n.hrTabsAllBranchesCount(branches.length),
-                                    key: const ValueKey('photo_request_branch_count'),
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                      color: colorScheme.onSecondary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
+                            else if (!branchesState.failed)
+                              // TAS-856: the count only, so it always shows
+                              // (same chip as the supervisor sheet); not
+                              // after a failed load.
+                              PhotoRequestBranchCountChip(
+                                count: branches.length,
+                                borderRadius: HrRadius.button,
                               ),
                           ],
                         ),
@@ -2266,13 +2279,10 @@ class _HrPhotoRequestSheetState
                   ),
                   const SizedBox(height: 24),
 
-                  // زر الإرسال
-                  FilledButton.icon(
-                    key: const ValueKey('photo_request_submit'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
-                    ),
+                  // زر الإرسال (TAS-856: same button as the supervisor sheet)
+                  PhotoRequestSubmitButton(
+                    borderRadius: HrRadius.card,
+                    icon: const Icon(Icons.send_rounded, size: 18),
                     onPressed: !branchesState.canSubmit
                         ? null
                         : () {
@@ -2292,13 +2302,6 @@ class _HrPhotoRequestSheetState
                                 );
                             Navigator.pop(context);
                           },
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: Text(
-                      chainName.isNotEmpty
-                          ? _l10n.photoReqSubmitChainBranches(chainName)
-                          : _l10n.hrTabsSubmitForApproval,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
-                    ),
                   ),
                 ],
               ),

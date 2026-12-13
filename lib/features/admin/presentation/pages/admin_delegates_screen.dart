@@ -18,6 +18,8 @@ import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -26,6 +28,7 @@ import 'package:delegate_app/features/admin/data/datasources/delegate_hold_remot
 import 'package:delegate_app/core/security/delegate_status_policy.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
 import 'package:delegate_app/features/admin/presentation/utils/delegate_hold_failure_text.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_failure_text.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
@@ -88,9 +91,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
       if (companyUID.isEmpty) {
         orgs.addAll(
           snap.docs.map((d) {
-            final name = formatChainDisplayName(
-              d.data()['name']?.toString() ?? d.id,
-            );
+            // TAS-881: keep the raw name; it is localized when drawn.
+            final name = d.data()['name']?.toString() ?? d.id;
             return {'id': d.id, 'name': name};
           }),
         );
@@ -105,9 +107,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                   .doc(companyUID)
                   .get();
               if (!cDoc.exists) return null;
-              final name = formatChainDisplayName(
-                d.data()['name']?.toString() ?? d.id,
-              );
+              final name = d.data()['name']?.toString() ?? d.id;
               return {'id': d.id, 'name': name};
             } catch (_) {
               return null;
@@ -133,9 +133,13 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
     Map<String, String> orgsMap,
   ) {
     final query = _searchController.text.toLowerCase().trim();
-    final selectedOrgName = _selectedOrgUID != null
+    // TAS-881: compare chains by identity, not by display text.
+    final selectedOrgRaw = _selectedOrgUID != null
         ? orgsMap[_selectedOrgUID]
         : null;
+    final selectedOrgKey = selectedOrgRaw == null
+        ? null
+        : chainCompareKey(selectedOrgRaw);
 
     return delegates.where((delegate) {
       final matchesName =
@@ -147,11 +151,10 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
       final matchesOrg =
           _selectedOrgUID == null ||
           delegate.organizationUID == _selectedOrgUID ||
-          (selectedOrgName != null &&
-              (formatChainDisplayName(delegate.organizationName) ==
-                      selectedOrgName ||
+          (selectedOrgKey != null &&
+              (chainCompareKey(delegate.organizationName) == selectedOrgKey ||
                   delegate.allOrganizationNames.any(
-                    (o) => formatChainDisplayName(o) == selectedOrgName,
+                    (o) => chainCompareKey(o) == selectedOrgKey,
                   )));
       return matchesName && matchesStatus && matchesOrg;
     }).toList();
@@ -208,20 +211,19 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           final allDelegates = state.delegates;
           final fetchWarning = state.warning;
 
-          // Build dynamic map of organizations from fetched orgs + loaded delegates
+          // Build dynamic map of organizations from fetched orgs + loaded
+          // delegates. TAS-881: values are raw names (localized when drawn).
           final orgsMap = <String, String>{};
           for (final org in _availableOrganizations) {
-            orgsMap[org['id']!] = formatChainDisplayName(org['name']!);
+            orgsMap[org['id']!] = org['name']!;
           }
           for (final d in allDelegates) {
             if (d.organizationUID.isNotEmpty) {
               orgsMap.putIfAbsent(
                 d.organizationUID,
-                () => formatChainDisplayName(
-                  d.organizationName.isNotEmpty
-                      ? d.organizationName
-                      : d.organizationUID,
-                ),
+                () => d.organizationName.isNotEmpty
+                    ? d.organizationName
+                    : d.organizationUID,
               );
             }
           }
@@ -314,312 +316,23 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                         onChanged: (_) => setState(() {}),
                       ),
 
-                      // ── Dropdown Menus: Organization & Request Status ──
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          // 1. Organization Drop Menu
-                          Expanded(
-                            child: Container(
-                              height: 44,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.35),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: _selectedOrgUID != null
-                                      ? theme.colorScheme.primary.withValues(
-                                          alpha: 0.7,
-                                        )
-                                      : theme.colorScheme.outlineVariant
-                                            .withValues(alpha: 0.6),
-                                  width: _selectedOrgUID != null ? 1.4 : 1.0,
-                                ),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String?>(
-                                  value: _selectedOrgUID,
-                                  isExpanded: true,
-                                  icon: Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 20,
-                                    color: _selectedOrgUID != null
-                                        ? theme.colorScheme.primary
-                                        : theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  hint: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.storefront_rounded,
-                                        size: 16,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          l10n.allChains,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.bodyMedium,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  items: [
-                                    DropdownMenuItem<String?>(
-                                      value: null,
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.storefront_rounded,
-                                            size: 16,
-                                            color: _selectedOrgUID == null
-                                                ? theme.colorScheme.primary
-                                                : theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(
-                                              // TAS-816: the selected value got 1.8px less than it needed.
-                                              l10n.supDelAllChainsCount(
-                                                allDelegates.length,
-                                              ),
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodyMedium
-                                                  ?.copyWith(
-                                                    fontWeight:
-                                                        _selectedOrgUID == null
-                                                        ? FontWeight.bold
-                                                        : FontWeight.normal,
-                                                  ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    ...orgsMap.entries.map((entry) {
-                                      final isSelected =
-                                          _selectedOrgUID == entry.key;
-                                      final (_, badgeFg, _) = getOrgBadgeColors(
-                                        context,
-                                        entry.value,
-                                      );
-                                      final count = allDelegates
-                                          .where(
-                                            (d) =>
-                                                d.organizationUID ==
-                                                    entry.key ||
-                                                formatChainDisplayName(
-                                                      d.organizationName,
-                                                    ) ==
-                                                    entry.value ||
-                                                d.allOrganizationNames.any(
-                                                  (o) =>
-                                                      formatChainDisplayName(
-                                                        o,
-                                                      ) ==
-                                                      entry.value,
-                                                ),
-                                          )
-                                          .length;
-                                      return DropdownMenuItem<String?>(
-                                        value: entry.key,
-                                        child: Row(
-                                          children: [
-                                            Container(
-                                              width: 9,
-                                              height: 9,
-                                              decoration: BoxDecoration(
-                                                color: badgeFg,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                '${entry.value} ($count)',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      fontWeight: isSelected
-                                                          ? FontWeight.bold
-                                                          : FontWeight.normal,
-                                                      color: isSelected
-                                                          ? theme
-                                                                .colorScheme
-                                                                .primary
-                                                          : null,
-                                                    ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                  onChanged: (val) {
-                                    setState(() => _selectedOrgUID = val);
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-
-                          // 2. Request / Status Drop Menu
-                          Expanded(
-                            child: Container(
-                              height: 44,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.35),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: _selectedStatus != null
-                                      ? theme.colorScheme.primary.withValues(
-                                          alpha: 0.7,
-                                        )
-                                      : theme.colorScheme.outlineVariant
-                                            .withValues(alpha: 0.6),
-                                  width: _selectedStatus != null ? 1.4 : 1.0,
-                                ),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<DelegateStatus?>(
-                                  value: _selectedStatus,
-                                  isExpanded: true,
-                                  icon: Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 20,
-                                    color: _selectedStatus != null
-                                        ? theme.colorScheme.primary
-                                        : theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  hint: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.filter_list_rounded,
-                                        size: 16,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          l10n.supDelAllStatusesHint,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.bodyMedium,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  items: [
-                                    DropdownMenuItem<DelegateStatus?>(
-                                      value: null,
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.rule_rounded,
-                                            size: 16,
-                                            color: _selectedStatus == null
-                                                ? theme.colorScheme.primary
-                                                : theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(
-                                              // TAS-816: the selected value got 1.8px less than it needed.
-                                              l10n.supDelAllStatusesCount(
-                                                allDelegates.length,
-                                              ),
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodyMedium
-                                                  ?.copyWith(
-                                                    fontWeight:
-                                                        _selectedStatus == null
-                                                        ? FontWeight.bold
-                                                        : FontWeight.normal,
-                                                  ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    ...DelegateStatus.values.map((status) {
-                                      final isSelected =
-                                          _selectedStatus == status;
-                                      final statusColor = _getStatusColor(
-                                        context,
-                                        status,
-                                      );
-                                      final count = allDelegates
-                                          .where((d) => d.status == status)
-                                          .length;
-                                      return DropdownMenuItem<DelegateStatus?>(
-                                        value: status,
-                                        child: Row(
-                                          children: [
-                                            Container(
-                                              width: 9,
-                                              height: 9,
-                                              decoration: BoxDecoration(
-                                                color: statusColor,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                '${_getStatusLabel(context, status)} ($count)',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      fontWeight: isSelected
-                                                          ? FontWeight.bold
-                                                          : FontWeight.normal,
-                                                      color: isSelected
-                                                          ? theme
-                                                                .colorScheme
-                                                                .primary
-                                                          : null,
-                                                    ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                  onChanged: (val) {
-                                    setState(() => _selectedStatus = val);
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                      // ── Filters (TAS-640): chain menu across the width,
+                      // status chips under it. Side by side they were half
+                      // wide and cut the text (TAS-388 / TAS-815 / TAS-816).
+                      const SizedBox(height: TashilSpacing.sm),
+                      _ChainFilterMenu(
+                        selectedOrgUID: _selectedOrgUID,
+                        orgsMap: orgsMap,
+                        allDelegates: allDelegates,
+                        onSelected: (uid) =>
+                            setState(() => _selectedOrgUID = uid),
+                      ),
+                      const SizedBox(height: TashilSpacing.sm),
+                      _StatusFilterChips(
+                        selected: _selectedStatus,
+                        allDelegates: allDelegates,
+                        labelOf: (s) => _getStatusLabel(context, s),
+                        onSelected: (s) => setState(() => _selectedStatus = s),
                       ),
 
                       // ── Approvals & Requests Quick Banner ──
@@ -737,10 +450,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
             ),
             floatingActionButton: shellHosted ? null : fab,
           );
-          return ShellFab(
-            fab: shellHosted ? fab : null,
-            child: scaffold,
-          );
+          return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
         }
         return const SizedBox();
       },
@@ -762,22 +472,124 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
         return l10n.pendingStatus;
     }
   }
+}
 
-  Color _getStatusColor(BuildContext context, DelegateStatus status) {
-    final colorScheme = Theme.of(context).colorScheme;
-    switch (status) {
-      case DelegateStatus.active:
-      case DelegateStatus.approved:
-        return colorScheme.primary;
-      case DelegateStatus.suspended:
-      case DelegateStatus.rejected:
-        return colorScheme.error;
-      case DelegateStatus.pending:
-        return colorScheme.secondary;
-    }
+/// Value of the «all chains» entry in [_ChainFilterMenu]. A fixed value
+/// instead of `null`, because `DropdownMenu.onSelected(null)` also comes
+/// when the typed filter text matches nothing (TAS-640, same as the
+/// attendance chain menu).
+const _kAllChains = 'all';
+
+/// Chain filter (C-10 `DropdownMenu`, TAS-640) across the full width, from
+/// the theme. Each entry shows its delegate count.
+class _ChainFilterMenu extends StatelessWidget {
+  const _ChainFilterMenu({
+    required this.selectedOrgUID,
+    required this.orgsMap,
+    required this.allDelegates,
+    required this.onSelected,
+  });
+
+  final String? selectedOrgUID;
+  final Map<String, String> orgsMap;
+  final List<Delegate> allDelegates;
+  final ValueChanged<String?> onSelected;
+
+  // TAS-881: compare chains by identity (chainCompareKey), not by the
+  // display text, which follows the app language.
+  int _countFor(MapEntry<String, String> entry) {
+    final entryKey = chainCompareKey(entry.value);
+    return allDelegates
+        .where(
+          (d) =>
+              d.organizationUID == entry.key ||
+              chainCompareKey(d.organizationName) == entryKey ||
+              d.allOrganizationNames.any((o) => chainCompareKey(o) == entryKey),
+        )
+        .length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final selection = selectedOrgUID ?? _kAllChains;
+    final entries = [
+      DropdownMenuEntry(
+        value: _kAllChains,
+        label: l10n.supDelAllChainsCount(allDelegates.length),
+      ),
+      for (final entry in orgsMap.entries)
+        DropdownMenuEntry(
+          value: entry.key,
+          label:
+              '${localizeChainName(entry.value, l10n)} (${_countFor(entry)})',
+        ),
+    ];
+    final selectedLabel = entries
+        .firstWhere((e) => e.value == selection, orElse: () => entries.first)
+        .label;
+    return DropdownMenu<String>(
+      // A new key when the counts or the choice change, so the text in the
+      // field follows a refresh (DropdownMenu keeps its own text).
+      key: ValueKey(
+        'admin_delegates_chain_menu_${selection}_${selectedLabel}_${orgsMap.length}',
+      ),
+      initialSelection: selection,
+      expandedInsets: EdgeInsets.zero,
+      enableFilter: orgsMap.length > 6,
+      requestFocusOnTap: orgsMap.length > 6,
+      leadingIcon: const Icon(Icons.storefront_rounded),
+      label: Text(l10n.attChainLabel),
+      dropdownMenuEntries: entries,
+      onSelected: (v) {
+        if (v == null || v == selection) return;
+        onSelected(v == _kAllChains ? null : v);
+      },
+    );
   }
 }
 
+/// Status filter (C-12 `FilterChip`, TAS-640): one status at a time, each
+/// chip with its count. Tapping the selected chip again shows every status.
+class _StatusFilterChips extends StatelessWidget {
+  const _StatusFilterChips({
+    required this.selected,
+    required this.allDelegates,
+    required this.labelOf,
+    required this.onSelected,
+  });
+
+  final DelegateStatus? selected;
+  final List<Delegate> allDelegates;
+  final String Function(DelegateStatus) labelOf;
+  final ValueChanged<DelegateStatus?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    // One scrolling row, so the header above the list does not grow with
+    // large text or in landscape (TAS-640 self review).
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: TashilSpacing.sm,
+        children: [
+          for (final status in DelegateStatus.values)
+            FilterChip(
+              key: ValueKey('admin_delegates_status_chip_${status.name}'),
+              label: Text(
+                '${labelOf(status)} (${allDelegates.where((d) => d.status == status).length})',
+              ),
+              selected: selected == status,
+              onSelected: (on) => onSelected(on ? status : null),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Empty list (P-06 `EmptyState`, TAS-640): no delegates at all, or none
+/// matching the search and filters.
 class _NoResultsView extends StatelessWidget {
   final bool isSearching;
   final bool allEmpty;
@@ -787,32 +599,18 @@ class _NoResultsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-
+    // EmptyState sizes to its content; Center keeps it in the middle of the
+    // half-screen box the list gives it.
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            allEmpty ? Icons.people_outline_rounded : Icons.search_off_rounded,
-            size: 64,
-            color: theme.colorScheme.outline,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            allEmpty ? l10n.noDelegatesFound : l10n.noDelegateSearchResults,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+      child: EmptyState(
+        icon: allEmpty
+            ? Icons.people_outline_rounded
+            : Icons.search_off_rounded,
+        title: allEmpty ? l10n.noDelegatesFound : l10n.noDelegateSearchResults,
       ),
     );
   }
 }
-
-/// Normalizes raw organization / retail chain names into clean Arabic display names.
-String formatChainDisplayName(String raw) => chainDisplayName(raw);
 
 /// The actions in a delegate card's ⋮ menu (TAS-601).
 enum DelegateCardAction { edit, penalty, hold, forceLogout, deleteRequest }
@@ -1122,25 +920,33 @@ class _CompactDelegateTile extends StatelessWidget {
 
     if (confirmed == true && context.mounted) {
       // TAS-807: the server signs the person out of every chain.
-      final result = await SessionManagementService.forceLogoutDelegatePerson(
-        delegateUid: delegate.uid,
-        organizationUID: delegate.organizationUID,
-        companyUID: delegate.companyUID,
-        reason: 'إعادة التحقق من الشركة عبر الإدارة',
-      );
-
-      if (context.mounted) {
-        if (result != null) {
+      final ForceLogoutPersonResult result;
+      try {
+        result = await SessionManagementService.forceLogoutDelegatePerson(
+          delegateUid: delegate.uid,
+          organizationUID: delegate.organizationUID,
+          companyUID: delegate.companyUID,
+          reason: 'إعادة التحقق من الشركة عبر الإدارة',
+        );
+      } catch (e) {
+        // TAS-871: say why it failed.
+        if (context.mounted) {
           showTashilSnackBar(
             context,
-            result.singleCopyOnly
-                ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
-                : l10n.supDelForceLogoutDone(delegate.fullName),
+            forceLogoutFailureText(l10n, forceLogoutFailureOf(e)),
           );
-          onRefresh?.call();
-        } else {
-          showTashilSnackBar(context, l10n.supDelForceLogoutFailed);
         }
+        return;
+      }
+
+      if (context.mounted) {
+        showTashilSnackBar(
+          context,
+          result.singleCopyOnly
+              ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
+              : l10n.supDelForceLogoutDone(delegate.fullName),
+        );
+        onRefresh?.call();
       }
     }
   }
@@ -1150,7 +956,8 @@ class _CompactDelegateTile extends StatelessWidget {
     String orgName, {
     double? maxWidth,
   }) {
-    final displayOrg = formatChainDisplayName(orgName);
+    // TAS-881: [orgName] is raw; localize it in the app language.
+    final displayOrg = localizeChainName(orgName, AppLocalizations.of(context));
     if (displayOrg.isEmpty) return const SizedBox.shrink();
     // TAS-601: a read-only chain is an icon + text label, not a chip.
     final cs = Theme.of(context).colorScheme;
@@ -1298,11 +1105,14 @@ class _CompactDelegateTile extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: allOrgs.asMap().entries.map((entry) {
                         final idx = entry.key;
-                        final name = formatChainDisplayName(entry.value);
+                        final name = localizeChainName(
+                          entry.value,
+                          AppLocalizations.of(context),
+                        );
                         final isPrimary =
                             (idx == 0 &&
-                            formatChainDisplayName(delegate.organizationName) ==
-                                name);
+                            chainCompareKey(delegate.organizationName) ==
+                                chainCompareKey(entry.value));
                         final (bg, fg, border) = getOrgBadgeColors(
                           context,
                           name,
@@ -1395,19 +1205,26 @@ class _CompactDelegateTile extends StatelessWidget {
         : (delegate.organizationName.isNotEmpty
               ? [delegate.organizationName]
               : <String>[]);
-    final allOrgs = rawList
-        .map(formatChainDisplayName)
-        .where((name) => name.isNotEmpty)
-        .toSet()
-        .toList();
+    // TAS-881: dedupe by chain identity («كارفور» and «Carrefour» are one
+    // chain), keep the raw name, localize when drawn.
+    final seen = <String>{};
+    final allOrgs = <String>[];
+    for (final raw in rawList) {
+      final key = chainCompareKey(raw);
+      if (key.isEmpty || !seen.add(key)) continue;
+      allOrgs.add(raw.trim());
+    }
 
     if (allOrgs.isEmpty) {
       return const SizedBox.shrink();
     }
 
     if (allOrgs.length == 1) {
+      // widthFactor 1: inside SummaryCard's labels Wrap a full-width Align
+      // would push the chain to its own line (TAS-640).
       return Align(
         alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
         child: _buildOrgBadge(context, allOrgs.first, maxWidth: 170),
       );
     }
@@ -1592,106 +1409,72 @@ class _CompactDelegateTile extends StatelessWidget {
     final selection = AdminDelegateSelectionScope.maybeOf(context);
     final isSelected =
         selection != null && selection.selectedUid == delegate.uid;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () async {
-        // Desktop list-detail: select instead of pushing the full page.
-        if (selection != null) {
-          selection.onSelect(delegate);
-          return;
-        }
-        final result = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => BlocProvider(
-              create: (_) => sl<ProfileBloc>(),
-              child: ProfileScreen(delegate: delegate, showBackButton: true),
-            ),
-          ),
-        );
-        if (result == true) {
-          onRefresh?.call();
-        }
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.colorScheme.secondaryContainer
-              : theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.35,
-                ),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+    Future<void> open() async {
+      // Desktop list-detail: select instead of pushing the full page.
+      if (selection != null) {
+        selection.onSelect(delegate);
+        return;
+      }
+      final result = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) => sl<ProfileBloc>(),
+            child: ProfileScreen(delegate: delegate, showBackButton: true),
           ),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // ── Avatar with Status Dot ──
-            AppAvatar(
-              imageUrl: photoUrl,
-              fallbackText: delegate.firstName,
-              radius: 20,
-              backgroundColor: theme.colorScheme.primaryContainer,
-              foregroundColor: theme.colorScheme.onPrimaryContainer,
-              badge: Container(
-                width: 11,
-                height: 11,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: theme.colorScheme.surface,
-                    width: 2,
-                  ),
-                ),
-              ),
+      );
+      if (result == true) {
+        onRefresh?.call();
+      }
+    }
+
+    // TAS-640: the kit's SummaryCard (P-07) instead of a hand-made
+    // Container with alpha colours; the selected card uses the card's own
+    // `selected` state (secondaryContainer).
+    return SummaryCard(
+      key: ValueKey('admin_delegate_card_${delegate.uid}'),
+      icon: Icons.person_rounded,
+      title: delegate.fullName,
+      selected: isSelected,
+      margin: EdgeInsets.zero,
+      onTap: open,
+      // ── Avatar with status dot ──
+      leading: AppAvatar(
+        imageUrl: photoUrl,
+        fallbackText: delegate.firstName,
+        radius: 20,
+        // TAS-384: icon circles on a card are primary / onPrimary.
+        backgroundColor: theme.colorScheme.primary,
+        foregroundColor: theme.colorScheme.onPrimary,
+        badge: Container(
+          width: 11,
+          height: 11,
+          decoration: BoxDecoration(
+            color: statusColor,
+            shape: BoxShape.circle,
+            // Ring in the card's own fill, so no halo shows around the dot.
+            border: Border.all(
+              color: isSelected
+                  ? theme.colorScheme.secondaryContainer
+                  : theme.colorScheme.surfaceContainerHighest,
+              width: 2,
             ),
-            const SizedBox(width: 10),
-
-            // ── Delegate Info ──
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          delegate.fullName,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Tooltip(
-                        message: _getStatusText(context, delegate.status),
-                        child: Icon(
-                          _getStatusIcon(delegate.status),
-                          size: 14,
-                          color: statusColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  _buildMarketsRow(context),
-                ],
-              ),
-            ),
-
-            const SizedBox(width: 8),
-
-            // ── Action Icons (2x2 Grid) ──
-            _buildActionButtons(context, theme, l10n),
-          ],
+          ),
         ),
       ),
+      // Status icon (a second cue besides the dot colour) and the chains row.
+      labels: [
+        Tooltip(
+          message: _getStatusText(context, delegate.status),
+          child: Icon(
+            _getStatusIcon(delegate.status),
+            size: 16,
+            color: statusColor,
+          ),
+        ),
+        _buildMarketsRow(context),
+      ],
+      action: _buildActionButtons(context, theme, l10n),
     );
   }
 }

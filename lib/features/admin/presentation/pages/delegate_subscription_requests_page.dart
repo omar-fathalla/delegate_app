@@ -10,6 +10,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -151,7 +152,9 @@ class _DelegateSubscriptionRequestsPageState
           }
 
           if (snapshot.hasError) {
-            debugPrint('subscription requests stream failed: ${snapshot.error}');
+            debugPrint(
+              'subscription requests stream failed: ${snapshot.error}',
+            );
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -184,8 +187,9 @@ class _DelegateSubscriptionRequestsPageState
           // and the technical support only.
           if (widget.currentAdmin.role != UserRole.superAdmin &&
               widget.currentAdmin.role != UserRole.technicalSupport) {
-            allRequests =
-                allRequests.where((r) => !r.isDocReuploadRequest).toList();
+            allRequests = allRequests
+                .where((r) => !r.isDocReuploadRequest)
+                .toList();
           }
 
           // Dual-layer company isolation
@@ -397,7 +401,9 @@ class _DelegateSubscriptionRequestsPageState
             switchOutCurve: AppMotionCurves.standardAccelerate,
             child: _searchQuery.isNotEmpty
                 ? IconButton(
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
                     key: const ValueKey('clear_search_btn'),
                     icon: Icon(
                       Icons.close_rounded,
@@ -480,65 +486,27 @@ class _DelegateSubscriptionRequestsPageState
       subtitle = l10n.dsrEmptyAllSubtitle;
     }
 
+    // TAS-640: the kit's EmptyState (P-06) instead of a hand-made circle
+    // with an alpha border; same texts and the same reset action.
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Icon(icon, size: 38, color: colorScheme.primary),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (_searchQuery.isNotEmpty || _statusFilter != null) ...[
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  side: BorderSide(color: colorScheme.outlineVariant),
-                ),
-                onPressed: () {
-                  setState(() {
-                    _searchController.clear();
-                    _searchQuery = '';
-                    _statusFilter = null;
-                  });
-                },
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(
-                  l10n.dsrShowAll,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ],
-          ],
+      child: SingleChildScrollView(
+        child: EmptyState(
+          icon: icon,
+          title: title,
+          message: subtitle,
+          action: (_searchQuery.isNotEmpty || _statusFilter != null)
+              ? OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _searchController.clear();
+                      _searchQuery = '';
+                      _statusFilter = null;
+                    });
+                  },
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(l10n.dsrShowAll),
+                )
+              : null,
         ),
       ),
     );
@@ -625,7 +593,9 @@ class _DelegateSubscriptionRequestsPageState
               }
               Navigator.pop(ctx, true);
             },
-            child: Text(approve ? l10n.dsrApproveChange : l10n.dsrConfirmReject),
+            child: Text(
+              approve ? l10n.dsrApproveChange : l10n.dsrConfirmReject,
+            ),
           ),
         ],
       ),
@@ -716,14 +686,16 @@ class _DelegateSubscriptionRequestsPageState
       if (!mounted) return false;
       _showDecisionFailure(
         _reviewFailureText(e),
-        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+        () =>
+            _submitDocReuploadReview(request, approve: approve, reason: reason),
       );
       return false;
     } catch (_) {
       if (!mounted) return false;
       _showDecisionFailure(
         AppLocalizations.of(context)!.dsrReviewFailed,
-        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+        () =>
+            _submitDocReuploadReview(request, approve: approve, reason: reason),
       );
       return false;
     }
@@ -798,7 +770,9 @@ class _DelegateSubscriptionRequestsPageState
             ),
             const SizedBox(width: 8),
             Text(
-              isDelete ? l10n.dsrDeleteConfirmTitle : l10n.dsrApproveConfirmTitle,
+              isDelete
+                  ? l10n.dsrDeleteConfirmTitle
+                  : l10n.dsrApproveConfirmTitle,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -1213,12 +1187,14 @@ class SubscriptionRequestListCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     // TAS-838: AM/PM in English, ص/م in Arabic; Western digits in both.
     final dateStr = Bidi.ltr(
-      (DateFormat('yyyy/MM/dd • hh:mm a', l10n.localeName)
-            ..useNativeDigits = false)
-          .format(request.createdAt),
+      (DateFormat(
+        'yyyy/MM/dd • hh:mm a',
+        l10n.localeName,
+      )..useNativeDigits = false).format(request.createdAt),
     );
-    final reviewedBy =
-        request.reviewedBy != null ? ' (${request.reviewedBy})' : '';
+    final reviewedBy = request.reviewedBy != null
+        ? ' (${request.reviewedBy})'
+        : '';
 
     final Color statusColor;
     if (request.requestType == 'delete_delegate') {
@@ -1358,10 +1334,16 @@ class SubscriptionRequestListCard extends StatelessWidget {
                       ),
                     ] else if (request.isDocReuploadRequest) ...[
                       Padding(
-                        padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
+                        padding: const EdgeInsetsDirectional.only(
+                          bottom: TashilSpacing.sm,
+                        ),
                         child: Row(
                           children: [
-                            Icon(Icons.assignment_returned_outlined, size: 16, color: colorScheme.primary),
+                            Icon(
+                              Icons.assignment_returned_outlined,
+                              size: 16,
+                              color: colorScheme.primary,
+                            ),
                             const SizedBox(width: TashilSpacing.sm),
                             Expanded(
                               child: Text(
@@ -1711,11 +1693,8 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                   key: ValueKey('doc_reupload_${doc.$1}'),
                                   tooltip: doc.$2,
                                   icon: Icon(doc.$3, size: 18),
-                                  onPressed: () => _showImageDialog(
-                                    context,
-                                    doc.$4,
-                                    doc.$5,
-                                  ),
+                                  onPressed: () =>
+                                      _showImageDialog(context, doc.$4, doc.$5),
                                 ),
                           ],
                         ),
@@ -1787,7 +1766,10 @@ class SubscriptionRequestListCard extends StatelessWidget {
                       // TAS-609: the company pays (again) from the request card:
                       // the first checkout did not start, failed, expired, or
                       // Paymob refunded it before the approval.
-                      if (RequestPayNowButton.visibleFor(request, currentAdmin.role)) ...[
+                      if (RequestPayNowButton.visibleFor(
+                        request,
+                        currentAdmin.role,
+                      )) ...[
                         const SizedBox(height: 8),
                         RequestPayNowButton(
                           request: request,
@@ -1950,18 +1932,17 @@ class SubscriptionRequestListCard extends StatelessWidget {
 /// TAS-609: starts the Paymob checkout of a pending new-delegate request (the
 /// server quotes the amount) and opens the payment page.
 Future<void> startRequestPayment(BuildContext context, String requestId) async {
-  final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(requestId: requestId);
-  if (!context.mounted) return;
-  checkout.fold(
-    (f) {
-      // TAS-838: the gateway's own Arabic reasons (already paid, checkout in
-      // progress, expired…) in Arabic; a fixed text in other languages.
-      final l10n = AppLocalizations.of(context)!;
-      AppSnackBar.showError(
-        context,
-        arabicServerTextOr(l10n, f.message, l10n.dsrPaymentStartFailed),
-      );
-    },
-    (c) => launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication),
+  final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(
+    requestId: requestId,
   );
+  if (!context.mounted) return;
+  checkout.fold((f) {
+    // TAS-838: the gateway's own Arabic reasons (already paid, checkout in
+    // progress, expired…) in Arabic; a fixed text in other languages.
+    final l10n = AppLocalizations.of(context)!;
+    AppSnackBar.showError(
+      context,
+      arabicServerTextOr(l10n, f.message, l10n.dsrPaymentStartFailed),
+    );
+  }, (c) => launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication));
 }

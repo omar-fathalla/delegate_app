@@ -1902,7 +1902,9 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       UserCredential? resolved;
       final ok = await showTotpCodeSheet(
         context,
-        subtitle: '$totpCodeHint\nمطلوب لتأكيد تغيير كلمة المرور.',
+        subtitle:
+            '${AppLocalizations.of(context)!.totpCodeHint}\n'
+            '${AppLocalizations.of(context)!.totpPasswordChangeSubtitle}',
         onSubmit: (code) async {
           resolved = await resolveTotpSignIn(resolver, code);
         },

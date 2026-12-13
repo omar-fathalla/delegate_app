@@ -715,7 +715,6 @@ class DelegateTrackingService {
       return _PointStatusWrite(
         session: session,
         trackingEnabled: false,
-        mockAlert: mockAlert,
         fields: {
           ...mockFields,
           'lastLatitude': currentLat,
@@ -759,7 +758,6 @@ class DelegateTrackingService {
 
       return _PointStatusWrite(
         session: session,
-        mockAlert: mockAlert,
         distance: distance,
         isInside: false,
         breach: shouldNotifyBreach,
@@ -787,7 +785,6 @@ class DelegateTrackingService {
       final bool hadConfirmedBreach = session.lastBreachAt != null && wasOutside;
       return _PointStatusWrite(
         session: session,
-        mockAlert: mockAlert,
         distance: distance,
         isInside: true,
         returned: hadConfirmedBreach,
@@ -810,7 +807,6 @@ class DelegateTrackingService {
     // سيناريو 3: التحديث العادي وهو داخل النطاق
     return _PointStatusWrite(
       session: session,
-      mockAlert: mockAlert,
       distance: distance,
       isInside: true,
       fields: {
@@ -834,28 +830,10 @@ class DelegateTrackingService {
     double currentLng,
   ) async {
     final session = w.session!;
-    if (w.mockAlert) {
-      await _sendGeofenceNotification(
-        title: '🚨 تحذير أمني: رصد موقع وهمي (Mock Location)',
-        body:
-            'تم رصد استخدام برنامج تزييف موقع (Fake GPS) بواسطة المندوب ${session.delegateName} في فرع (${BranchDisplayCache.instance.displayName(session.branchName)}).',
-        type: 'mock_location_alert',
-        session: session,
-        breachDistance: 0,
-      );
-
-      await _addAuditLog(session, {
-        'action': 'mock_location_detected_during_tracking',
-        'type': 'security_violation',
-        'delegateName': session.delegateName,
-        'delegatePhone': session.delegatePhone,
-        'branchName': session.branchName,
-        'latitude': currentLat,
-        'longitude': currentLng,
-        'timestamp': FieldValue.serverTimestamp(),
-        'createdAt': DateTime.now().toIso8601String(),
-      });
-    }
+    // TAS-713: the fake-GPS alert and its audit log are sent by the server
+    // (onDelegateTrackingWritten) when the flag write lands, so the flag,
+    // the alert and the audit always go together. The phone only raises
+    // the flag.
 
     // إرسال الإشعار فقط إذا استمر الخروج وتجاوز فترة السماح (3 دقائق)
     if (w.breach) {
@@ -1117,7 +1095,6 @@ class DelegateTrackingService {
     required int breachDistance,
   }) async {
     try {
-      final now = DateTime.now();
       // TAS-71: a delegate cannot list `users` under the rules, so the
       // per-supervisor fan-out is gone. One `supervisor_<companyUID>`
       // broadcast is what the supervisor inbox reads; the create rule needs
@@ -1521,7 +1498,6 @@ class _PointStatusWrite {
     required DelegateTrackingSessionModel this.session,
     required this.fields,
     this.trackingEnabled = true,
-    this.mockAlert = false,
     this.distance,
     this.isInside,
     this.breach = false,
@@ -1539,7 +1515,6 @@ class _PointStatusWrite {
     this.otherShift = false,
   })  : session = null,
         fields = const {},
-        mockAlert = false,
         distance = null,
         isInside = null,
         breach = false,
@@ -1554,7 +1529,6 @@ class _PointStatusWrite {
   final bool shiftClosed;
   final bool otherShift;
   final bool trackingEnabled;
-  final bool mockAlert;
   final double? distance;
   final bool? isInside;
   final bool breach;

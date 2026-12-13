@@ -3,6 +3,7 @@ import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
 import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:material_ui/material_ui.dart';
@@ -2464,14 +2465,16 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
     return (org.isEmpty || org == 'all') ? 'PiioBFgxaHAeuRdjlDgj' : org;
   }
 
-  /// Arabic display name of the locked organization.
+  /// Display name of the locked organization in the app language (TAS-881).
   String get _lockedOrgName {
     final found = _organizations.firstWhere(
       (o) => o['uid'] == _lockedOrgUID,
       orElse: () => {'name': _fallbackOrgName(_lockedOrgUID)},
     );
-    final name = chainDisplayName(found['name'] ?? '');
-    return name.isNotEmpty ? name : 'السلسلة';
+    final l10n = AppLocalizations.of(context);
+    final name = localizeChainName(found['name'] ?? '', l10n);
+    if (name.isNotEmpty) return name;
+    return l10n?.marketingLockedChainFallback ?? 'السلسلة';
   }
 
   static String _fallbackOrgName(String orgUID) =>
@@ -2866,7 +2869,10 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          chainDisplayName(org['name']!),
+                          localizeChainName(
+                            org['name']!,
+                            AppLocalizations.of(context),
+                          ),
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
                                 fontWeight: isSelected
