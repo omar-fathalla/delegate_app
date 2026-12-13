@@ -10970,4 +10970,189 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get chainReqDecisionFailed =>
       'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
+
+  @override
+  String get mppActiveTitle => 'أذونات التصوير النشطة';
+
+  @override
+  String get mppManageTitle => 'إدارة واعتماد أذونات التصوير';
+
+  @override
+  String get mppRefresh => 'تحديث البيانات';
+
+  @override
+  String get mppTabPending => 'طلبات معلقة';
+
+  @override
+  String get mppTabOngoing => 'الأذونات الجارية';
+
+  @override
+  String get mppFilterSheetTitle => 'تصفية وتثبيت الأقسام';
+
+  @override
+  String get mppAllDepartments => 'كل الأقسام';
+
+  @override
+  String get mppFilterSheetHint =>
+      'يمكنك اختيار أكثر من قسم معاً لعرضها وتثبيتها كفلتر افتراضي:';
+
+  @override
+  String get mppPinOn => 'تثبيت الفلتر مفعل';
+
+  @override
+  String get mppPinAsDefault => 'تثبيت الفلتر كافتراضي';
+
+  @override
+  String get mppPinAllHint => 'سيتم فتح الشاشة دائماً على كل الأقسام';
+
+  @override
+  String mppPinSaveHint(String departments) {
+    return 'سيتم حفظ $departments كافتراضي عند فتح التطبيق';
+  }
+
+  @override
+  String get mppShowAllDepartments => 'عرض كل الأقسام';
+
+  @override
+  String mppApply(String departments) {
+    return 'تطبيق ($departments)';
+  }
+
+  @override
+  String mppPinnedOne(String department) {
+    return 'تم تثبيت قسم ($department) كفلتر افتراضي';
+  }
+
+  @override
+  String mppPinnedMany(String departments) {
+    return 'تم تثبيت $departments كفلتر افتراضي';
+  }
+
+  @override
+  String mppPinnedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تثبيت ($count) قسم كفلتر افتراضي',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppUnpinned => 'تم إلغاء تثبيت الفلتر';
+
+  @override
+  String get mppPickDepartmentFirst =>
+      'يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي';
+
+  @override
+  String get mppUnpinFilter => 'إلغاء تثبيت الفلتر';
+
+  @override
+  String get mppPinFilter => 'تثبيت الفلتر';
+
+  @override
+  String get mppNoScope =>
+      'لا يمكن عرض أذونات التصوير بدون منظمة أو شركة مرتبطة بالحساب.';
+
+  @override
+  String get mppNoPendingInDepartments =>
+      'لا توجد طلبات تصوير معلقة في الأقسام المحددة';
+
+  @override
+  String get mppNoPending => 'لا توجد طلبات تصوير معلقة حالياً';
+
+  @override
+  String get mppLoadingData => 'جاري تحميل البيانات...';
+
+  @override
+  String get mppSearchHint => 'البحث بكود الشركة أو اسم الشركة';
+
+  @override
+  String get mppClearSearch => 'مسح البحث';
+
+  @override
+  String mppFilterExpiredRejected(int count) {
+    return 'المنتهية / المرفوضة ($count)';
+  }
+
+  @override
+  String mppNoSearchResults(String query) {
+    return 'لا توجد نتائج تطابق \"$query\"';
+  }
+
+  @override
+  String get mppNoPermissionsInDepartments =>
+      'لا توجد أذونات تصوير في الأقسام المحددة';
+
+  @override
+  String get mppNoActivePermissions =>
+      'لا توجد أذونات تصوير نشطة في الوقت الحالي';
+
+  @override
+  String get mppNoPermissions => 'لا توجد أذونات تصوير في الوقت الحالي';
+
+  @override
+  String get mppLoadingOngoing => 'جاري تحميل الأذونات الجارية...';
+
+  @override
+  String mppCardDates(String start, String end, String days) {
+    return '$start ← $end · $days';
+  }
+
+  @override
+  String mppDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mppBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فروع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppSupervisorEnabled => 'مفعّل للمشرف';
+
+  @override
+  String get mppReject => 'رفض';
+
+  @override
+  String get mppApproveAction => 'موافقة';
+
+  @override
+  String get mppFieldPhotos => 'الصور الميدانية';
+
+  @override
+  String get mppContactSupervisor => 'تواصل مع مشرف الشركة';
+
+  @override
+  String get mppEditDuration => 'تعديل المدة';
+
+  @override
+  String get mppDeletePermission => 'حذف الإذن';
+
+  @override
+  String get mppPermissionOptions => 'خيارات الإذن';
+
+  @override
+  String get mppStatusAwaitingApproval => 'في انتظار الاعتماد';
+
+  @override
+  String get mppStatusExpired => 'منتهي';
+
+  @override
+  String get mppStatusPaused => 'معطل مؤقتاً';
+
+  @override
+  String get mppStatusActive => 'نشط';
 }
