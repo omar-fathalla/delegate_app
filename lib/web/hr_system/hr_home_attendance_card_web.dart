@@ -661,7 +661,10 @@ class _ChainFilterChip extends StatelessWidget {
           selected == null,
         ),
         // TAS-941: the label is translated, the value stays the raw name.
-        for (final c in chains)
+        for (final c in hrChainsByLabel(
+          chains,
+          AppLocalizations.of(context),
+        ))
           _item(
             context,
             c,

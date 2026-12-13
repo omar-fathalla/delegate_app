@@ -741,6 +741,58 @@ void main() {
       });
     }
 
+    testWidgets('absent list subtitle and chip order follow the shown name', (
+      t,
+    ) async {
+      final base = data();
+      await _pumpView(
+        t,
+        const Size(1440, 2000),
+        HrHomeOverviewData(
+          delegate: base.delegate,
+          isLoading: false,
+          errorMessage: null,
+          records: [
+            ...base.records,
+            HRAttendanceRecord(
+              delegate: _person('3009', 'غائب', org: raw, code: 'TS-3009'),
+            ),
+          ],
+          chains: const ['Zeta Org', raw, 'كارفور'],
+          unreadNotifications: 0,
+          isFreePromotion: false,
+        ),
+        locale: const Locale('en'),
+      );
+      // Sorted by the shown names: Carrefour, Fathalla Market, Zeta Org.
+      final chipKeys = find
+          .byWidgetPredicate((w) {
+            final k = w.key;
+            return k is ValueKey<String> &&
+                k.value.startsWith('hr_home_chain_chip_') &&
+                !k.value.startsWith('hr_home_chain_chip_label_');
+          })
+          .evaluate()
+          .map((e) => (e.widget.key! as ValueKey<String>).value)
+          .toList();
+      expect(chipKeys, [
+        'hr_home_chain_chip_كارفور',
+        'hr_home_chain_chip_$raw',
+        'hr_home_chain_chip_Zeta Org',
+      ]);
+
+      await t.tap(find.byKey(const ValueKey('hr_home_stat_absent')));
+      await t.pumpAndSettle();
+      final list = find.byKey(const ValueKey('hr_home_absent_list'));
+      expect(
+        find.descendant(
+          of: list,
+          matching: find.text('TS-3009 · Fathalla Market'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('avatar letter follows the shown name, tint the raw name', (
       t,
     ) async {

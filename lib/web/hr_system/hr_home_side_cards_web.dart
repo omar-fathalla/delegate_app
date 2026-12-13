@@ -142,6 +142,13 @@ class HrChainTint {
   }
 }
 
+/// TAS-941: [chains] (raw names) in the order of their shown, translated
+/// names, so the list reads alphabetically in the app language.
+List<String> hrChainsByLabel(Iterable<String> chains, AppLocalizations? l10n) =>
+    chains.toList()..sort(
+      (a, b) => localizeChainName(a, l10n).compareTo(localizeChainName(b, l10n)),
+    );
+
 String hrChainLetter(String chain) {
   final t = chain.trim();
   return t.isEmpty ? '؟' : String.fromCharCode(t.runes.first);
@@ -393,7 +400,7 @@ class HrHomeChainsCard extends StatelessWidget {
                   spacing: gap,
                   runSpacing: gap,
                   children: [
-                    for (final chain in chains)
+                    for (final chain in hrChainsByLabel(chains, l10n))
                       _ChainGridChip(
                         chain: chain,
                         minWidth: itemWidth,
