@@ -310,24 +310,54 @@ class SessionManagementService {
   static bool looksLikeCode(String? reason) =>
       reason != null && _codeShaped.hasMatch(reason.trim());
 
+  /// TAS-879: the exact sentence the server writes with
+  /// [idCardChangedLogoutCode] (`ID_CARD_CHANGED_LOGOUT_MESSAGE` in
+  /// `functions/src/force_logout_logic.ts`; a test keeps the two equal).
+  static const idCardChangedLogoutMessage =
+      'بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.';
+
   /// TAS-875: what the delegate is told for a forced sign-out on [data] (a
-  /// delegate or company doc). `forceLogoutCode` wins: `id_card_changed` is
-  /// the app's own localized words, never the stored text. Otherwise the
+  /// delegate or company doc). `forceLogoutCode` `id_card_changed` gives the
+  /// app's own localized words, never the stored text. Otherwise the
   /// admin's reason under the fixed title, unless it looks like a code
-  /// (then the default body).
-  static ({DelegateMessage kind, String? adminReason}) forcedSignOutMessage(
-    Map<String, dynamic> data,
-  ) {
-    if (data['forceLogoutCode'] == idCardChangedLogoutCode) {
-      return (kind: DelegateMessage.idCardChanged, adminReason: null);
-    }
+  /// (then [defaultReason]).
+  ///
+  /// TAS-879: the code is trusted only while `forceLogoutReason` is still the
+  /// server's ID card sentence. A later sign-out that writes its own reason
+  /// without clearing the code (the 1.15.1 super-admin `forceLogoutDelegate`
+  /// / `forceLogoutCompany`, or a best-effort clear that failed) shows that
+  /// reason, not «your ID card changed». [reason] is the text for the kind,
+  /// so callers do not work it out again.
+  static ({DelegateMessage kind, String? adminReason, String reason})
+  forcedSignOutMessage(
+    Map<String, dynamic> data, {
+    String defaultReason = companyLogoutDefaultReason,
+  }) {
     final raw = data['forceLogoutReason'];
-    final reason = raw is String ? raw : null;
+    final stored = raw is String ? raw : null;
+    if (data['forceLogoutCode'] == idCardChangedLogoutCode &&
+        stored?.trim() == idCardChangedLogoutMessage) {
+      return (
+        kind: DelegateMessage.idCardChanged,
+        adminReason: null,
+        reason: idCardChangedLogoutMessage,
+      );
+    }
+    final adminReason = looksLikeCode(stored) ? null : stored;
     return (
       kind: DelegateMessage.signInAgain,
-      adminReason: looksLikeCode(reason) ? null : reason,
+      adminReason: adminReason,
+      reason: adminReason ?? defaultReason,
     );
   }
+
+  /// Default body when a delegate's own doc carries the sign-out.
+  static const companyLogoutDefaultReason =
+      'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.';
+
+  /// Default body when the company doc signs out all its delegates.
+  static const companyWideLogoutDefaultReason =
+      'تم إنهاء جلسات مناديب الشركة لتحديث البيانات. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.';
 
   /// فحص صلاحية جلسة المندوب المسجل محلياً
   static Future<SessionVerificationResult> checkSessionStatus({
@@ -406,8 +436,7 @@ class SessionManagementService {
           )) {
             final message = forcedSignOutMessage(data);
             return SessionVerificationResult.invalid(
-              reason: message.adminReason ??
-                  'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.',
+              reason: message.reason,
               messageKind: message.kind,
               adminReason: message.adminReason,
             );
@@ -426,10 +455,12 @@ class SessionManagementService {
             final compResetAt = compData['delegatesForceLogoutAt'] as Timestamp?;
             if (compResetAt != null) {
               if (forceLogoutApplies(compResetAt.toDate(), sessionStart)) {
-                final message = forcedSignOutMessage(compData);
+                final message = forcedSignOutMessage(
+                  compData,
+                  defaultReason: companyWideLogoutDefaultReason,
+                );
                 return SessionVerificationResult.invalid(
-                  reason: message.adminReason ??
-                      'تم إنهاء جلسات مناديب الشركة لتحديث البيانات. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.',
+                  reason: message.reason,
                   messageKind: message.kind,
                   adminReason: message.adminReason,
                 );
