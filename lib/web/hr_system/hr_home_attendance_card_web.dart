@@ -10,6 +10,7 @@ import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
 import 'package:delegate_app/web/hr_system/hr_home_side_cards_web.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// M3 window size classes used by the overview.
@@ -659,7 +660,15 @@ class _ChainFilterChip extends StatelessWidget {
           null,
           selected == null,
         ),
-        for (final c in chains) _item(context, c, c, c, selected == c),
+        // TAS-941: the label is translated, the value stays the raw name.
+        for (final c in chains)
+          _item(
+            context,
+            c,
+            localizeChainName(c, AppLocalizations.of(context)),
+            c,
+            selected == c,
+          ),
       ],
       child: Container(
         height: 48,
@@ -681,7 +690,9 @@ class _ChainFilterChip extends StatelessWidget {
                 Icon(Icons.storefront_outlined, size: 18, color: fg),
               const SizedBox(width: 6),
               Text(
-                selected ?? AppLocalizations.of(context)!.attChainLabel,
+                selected != null
+                    ? localizeChainName(selected!, AppLocalizations.of(context))
+                    : AppLocalizations.of(context)!.attChainLabel,
                 style: TextStyle(
                   fontSize: HrFont.body,
                   fontWeight: FontWeight.w600,
@@ -929,7 +940,9 @@ class _ChainCell extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                chain.isEmpty ? '—' : chain,
+                chain.isEmpty
+                    ? '—'
+                    : localizeChainName(chain, AppLocalizations.of(context)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
