@@ -2523,10 +2523,25 @@ return r in staffRoleListGlobal()
 && r in orgAdminRoleList());
 }
 allow read: if signedIn() && (isStaffWriter() || isDelegate());
-allow create: if staffToken() && receiptCodeStaffOk(request.resource.data);
+function receiptCodeGlobal() {
+return get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+.get('role', '') in staffRoleListGlobal();
+}
+allow create: if staffToken() && receiptCodeStaffOk(request.resource.data)
+&& (receiptCodeGlobal()
+|| (request.resource.data.get('status', '') == 'reserved'
+&& request.resource.data.get('requestId', '') is string
+&& request.resource.data.get('requestId', '') != ''));
 allow update: if staffToken() && receiptCodeStaffOk(resource.data)
-&& receiptCodeStaffOk(request.resource.data);
-allow delete: if staffToken() && receiptCodeStaffOk(resource.data);
+&& receiptCodeStaffOk(request.resource.data)
+&& (receiptCodeGlobal()
+|| (resource.data.get('requestId', '') != ''
+&& request.resource.data.get('requestId', '') == resource.data.get('requestId', '')
+&& request.resource.data.get('status', '') in ['reserved', 'approved']
+&& request.resource.data.diff(resource.data).affectedKeys()
+.hasOnly(['status', 'approvedAt', 'approvedBy', 'delegateUID', 'updatedAt'])));
+allow delete: if staffToken() && receiptCodeStaffOk(resource.data)
+&& (receiptCodeGlobal() || resource.data.get('status', '') == 'reserved');
 }
 match /monthly_collections/{periodId} {
 allow read: if isGlobalStaff() || isAccountant() || isOrgAdmin();

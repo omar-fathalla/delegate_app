@@ -24,6 +24,7 @@ import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_su
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 import 'package:url_launcher/url_launcher.dart';
+import 'package:delegate_app/core/utils/receipt_code.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/core/utils/promo_clock_binding.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -323,10 +324,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         return;
       }
       if (_isReceiptCodeValid == false) {
-        AppSnackBar.showError(
-          context,
-          'كود الإيصال الخماسي ($code) مستخدم مسبقاً في النظام، يرجى إدخال كود صالح.',
-        );
+        AppSnackBar.showError(context, kReceiptCodeUsedMessage);
         return;
       }
       if (_receiptImage == null) {
@@ -356,6 +354,13 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         code,
         companyUID: widget.supervisor.companyUID,
       );
+      // TAS-921: a failed check stops here instead of letting the code through.
+      if (checkResult.isLeft()) {
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        AppSnackBar.showError(context, kReceiptCodeCheckFailedMessage);
+        return;
+      }
       final isUsed = checkResult.fold((_) => false, (used) => used);
       if (isUsed) {
         if (!mounted) return;
@@ -363,10 +368,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           _isSubmitting = false;
           _isReceiptCodeValid = false;
         });
-        AppSnackBar.showError(
-          context,
-          'كود الإيصال الخماسي ($code) مستخدم مسبقاً في النظام ولا يمكن تكراره.',
-        );
+        AppSnackBar.showError(context, kReceiptCodeUsedMessage);
         return;
       }
     }
