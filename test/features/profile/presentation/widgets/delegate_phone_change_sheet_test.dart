@@ -1,5 +1,8 @@
 // TAS-112: the delegate phone change sheet: form -> code -> confirm.
+import 'dart:async';
+
 import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_otp_client.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,9 +15,11 @@ class _FakeOtp implements PhoneChangeOtp {
   String? confirmed;
   String? failWith;
   String? sendFailWith;
+  bool autoVerify = false;
+  bool cancelled = false;
   final sends = <bool>[];
   @override
-  Future<void> sendCode({
+  Future<PhoneChangeSendResult> sendCode({
     required String e164Phone,
     bool resend = false,
     required void Function() onAutoVerified,
@@ -22,7 +27,15 @@ class _FakeOtp implements PhoneChangeOtp {
   }) async {
     sentTo = e164Phone;
     sends.add(resend);
-    if (sendFailWith != null) onFailed(sendFailWith!);
+    if (sendFailWith != null) {
+      onFailed(sendFailWith!);
+      return PhoneChangeSendResult.failed;
+    }
+    if (autoVerify) {
+      onAutoVerified();
+      return PhoneChangeSendResult.verified;
+    }
+    return PhoneChangeSendResult.sent;
   }
 
   @override
@@ -30,7 +43,20 @@ class _FakeOtp implements PhoneChangeOtp {
     if (failWith != null) throw FirebaseAuthException(code: failWith!);
     confirmed = smsCode;
   }
+
+  @override
+  void cancel() => cancelled = true;
 }
+
+Future<void> _openAndFill(WidgetTester tester, {String phone = '01000000002'}) async {
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('phone_change_new_phone')), phone);
+  await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+}
+
+bool _primaryEnabled(WidgetTester tester) =>
+    tester.widget<InkWell>(find.byKey(const Key('phone_change_primary'))).onTap != null;
 
 Widget _host(Widget sheet, void Function(Object?) onResult) => MaterialApp(
       locale: const Locale('ar'),
@@ -124,10 +150,11 @@ void main() {
     expect(find.text('الكود غلط. اتأكد منه وجرّب تاني.'), findsOneWidget);
   });
 
-  // TAS-919: a send that fails (onFailed, then the send ends) must not leave
-  // the sheet busy: the spinner goes, the reason shows, and resend works.
-  testWidgets('a failed send ends busy, shows the reason and can resend',
-      (tester) async {
+  // TAS-919 + TAS-928: a send that fails must not leave the sheet busy, and
+  // a failed FIRST send stays on the form (the number can be fixed). Sending
+  // again with the same number + ID does not call the server again.
+  testWidgets('a failed first send stays on the form and retries without a '
+      'second server request', (tester) async {
     final calls = <String>[];
     final api = DelegatePhoneChangeApi(call: (name, data) async {
       calls.add(name);
@@ -138,24 +165,161 @@ void main() {
       DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
       (_) {},
     ));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
-    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('محاولات كتير النهارده. جرّب بكرة.'), findsOneWidget);
+    expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
+    expect(find.byKey(const Key('phone_change_code')), findsNothing);
     expect(otp.sends, [false]);
+
+    otp.sendFailWith = null;
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(otp.sends, [false, false]);
+    expect(calls, ['requestDelegatePhoneChange']);
+    expect(find.byKey(const Key('phone_change_error')), findsNothing);
+    expect(find.byKey(const Key('phone_change_code')), findsOneWidget);
+  });
+
+  testWidgets('a changed number after a failed send asks the server again',
+      (tester) async {
+    final requested = <String>[];
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      requested.add(data['newPhone'] as String);
+      return {'e164': '+2${data['newPhone']}'};
+    });
+    final otp = _FakeOtp()..sendFailWith = 'invalid-phone-number';
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
+
+    otp.sendFailWith = null;
+    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000003');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(requested, ['01000000002', '01000000003']);
+    expect(otp.sentTo, '+201000000003');
+  });
+
+  testWidgets('a failed resend stays on the code step and can resend',
+      (tester) async {
+    final calls = <String>[];
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      calls.add(name);
+      return {'e164': '+201000000002'};
+    });
+    final otp = _FakeOtp();
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+
+    otp.sendFailWith = 'too-many-requests';
+    await tester.tap(find.text('إعادة إرسال الكود'));
+    await tester.pumpAndSettle();
+    expect(find.text('محاولات كتير النهارده. جرّب بكرة.'), findsOneWidget);
+    expect(find.byKey(const Key('phone_change_code')), findsOneWidget);
 
     otp.sendFailWith = null;
     await tester.tap(find.text('إعادة إرسال الكود'));
     await tester.pumpAndSettle();
-    expect(otp.sends, [false, true]);
+    expect(otp.sends, [false, true, true]);
     expect(calls, ['requestDelegatePhoneChange']);
     expect(find.byKey(const Key('phone_change_error')), findsNothing);
+  });
+
+  // TAS-929: instant verification and a tapped «تأكيد» share one server
+  // confirm, and the buttons are off while it runs.
+  testWidgets('instant verification confirms once and blocks the buttons',
+      (tester) async {
+    final confirm = Completer<Map<String, dynamic>>();
+    var confirms = 0;
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      confirms++;
+      return confirm.future;
+    });
+    final otp = _FakeOtp()..autoVerify = true;
+    Object? result;
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (r) => result = r,
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(confirms, 1);
+    expect(_primaryEnabled(tester), isFalse);
+    await tester.tap(find.byKey(const Key('phone_change_primary')), warnIfMissed: false);
+    await tester.tap(find.text('إعادة إرسال الكود'), warnIfMissed: false);
+    await tester.pump();
+    expect(confirms, 1);
+    expect(otp.sends, [false]);
+
+    confirm.complete({'phoneNumber': '01000000002'});
+    await tester.pumpAndSettle();
+    expect(confirms, 1);
+    expect(result, '01000000002');
+  });
+
+  testWidgets('a failed confirm after instant verification shows the reason, '
+      'ends busy and «تأكيد» retries', (tester) async {
+    var confirms = 0;
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      confirms++;
+      if (confirms == 1) throw StateError('network');
+      return {'phoneNumber': '01000000002'};
+    });
+    final otp = _FakeOtp()..autoVerify = true;
+    Object? result;
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (r) => result = r,
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+
+    expect(confirms, 1);
+    expect(find.byKey(const Key('phone_change_error')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(_primaryEnabled(tester), isTrue);
+
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(confirms, 2);
+    expect(result, '01000000002');
+  });
+
+  testWidgets('closing the sheet cancels the OTP client', (tester) async {
+    final api = DelegatePhoneChangeApi(call: (name, data) async => {'e164': '+201000000002'});
+    final otp = _FakeOtp();
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(otp.cancelled, isFalse);
+
+    Navigator.of(tester.element(find.byKey(const Key('phone_change_code')))).pop();
+    await tester.pumpAndSettle();
+    expect(otp.cancelled, isTrue);
   });
 
   testWidgets('picking the UAE sends a 05 number', (tester) async {

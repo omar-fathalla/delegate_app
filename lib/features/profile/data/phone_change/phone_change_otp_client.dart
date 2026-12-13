@@ -7,25 +7,58 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+/// How one [PhoneChangeOtpClient.sendCode] ended (TAS-928).
+enum PhoneChangeSendResult {
+  /// A code is on its way (or the auto-retrieval timed out with an id).
+  sent,
+
+  /// The send failed; `onFailed` has the reason. No new code was sent.
+  failed,
+
+  /// Android verified the number instantly and the phone is on the user.
+  verified,
+}
+
 class PhoneChangeOtpClient {
   PhoneChangeOtpClient(this.auth);
 
   final FirebaseAuth auth;
+  // TAS-928: kept across sends on purpose. When a resend fails no new SMS
+  // went out, so the code the delegate has is still the one of the last
+  // send that reached codeSent.
   String? _verificationId;
   int? _resendToken;
 
-  /// Completes when the code was sent (or the number was verified
-  /// instantly, then [onAutoVerified] runs after the phone is on the user).
-  Future<void> sendCode({
+  // TAS-929: the phone goes on the user once. A later instant verification
+  // (e.g. the first send's auto-retrieval finishing after a resend) or one
+  // that races a typed code is ignored instead of linking / confirming twice.
+  bool _applying = false;
+  bool _applied = false;
+  bool _cancelled = false;
+
+  /// TAS-929: the sheet was closed. Callbacks that arrive later do nothing,
+  /// so a late auto-retrieval cannot put the number on Auth without the
+  /// server confirm.
+  void cancel() => _cancelled = true;
+
+  /// Completes when this send ends: the code was sent, the send failed
+  /// (after [onFailed]), or the number was verified instantly (after the
+  /// phone is on the user and [onAutoVerified] ran).
+  Future<PhoneChangeSendResult> sendCode({
     required String e164Phone,
     bool resend = false,
     required void Function() onAutoVerified,
     required void Function(String code) onFailed,
   }) {
-    final done = Completer<void>();
+    final done = Completer<PhoneChangeSendResult>();
     var callbackStarted = false;
-    void finish() {
-      if (!done.isCompleted) done.complete();
+    void finish(PhoneChangeSendResult result) {
+      if (!done.isCompleted) done.complete(result);
+    }
+
+    void fail(String code) {
+      if (!_cancelled) onFailed(code);
+      finish(PhoneChangeSendResult.failed);
     }
 
     final verifying = auth.verifyPhoneNumber(
@@ -33,31 +66,41 @@ class PhoneChangeOtpClient {
       forceResendingToken: resend ? _resendToken : null,
       verificationCompleted: (credential) async {
         callbackStarted = true;
-        try {
-          await _apply(credential);
-          onAutoVerified();
-        } on FirebaseAuthException catch (e) {
-          onFailed(e.code);
-        } catch (_) {
-          onFailed('unknown');
+        if (_cancelled || _applying) {
+          finish(PhoneChangeSendResult.sent);
+          return;
         }
-        finish();
+        if (_applied) {
+          // Already on the user: no second link; the sheet's single-flight
+          // confirm decides whether the server still needs a call.
+          onAutoVerified();
+          finish(PhoneChangeSendResult.verified);
+          return;
+        }
+        try {
+          await _applyOnce(credential);
+          if (!_cancelled) onAutoVerified();
+          finish(PhoneChangeSendResult.verified);
+        } on FirebaseAuthException catch (e) {
+          fail(e.code);
+        } catch (_) {
+          fail('unknown');
+        }
       },
       verificationFailed: (e) {
         callbackStarted = true;
-        onFailed(e.code);
-        finish();
+        fail(e.code);
       },
       codeSent: (verificationId, resendToken) {
         callbackStarted = true;
         _verificationId = verificationId;
         _resendToken = resendToken;
-        finish();
+        finish(PhoneChangeSendResult.sent);
       },
       codeAutoRetrievalTimeout: (verificationId) {
         callbackStarted = true;
         _verificationId ??= verificationId;
-        finish();
+        finish(PhoneChangeSendResult.sent);
       },
     );
     // TAS-919 (same guard as TAS-897 in firebase_phone_otp.dart):
@@ -68,8 +111,7 @@ class PhoneChangeOtpClient {
       verifying.catchError((Object error) {
         if (done.isCompleted || callbackStarted) return;
         debugPrint('verifyPhoneNumber failed: $error');
-        onFailed(error is FirebaseAuthException ? error.code : 'unknown');
-        finish();
+        fail(error is FirebaseAuthException ? error.code : 'unknown');
       }),
     );
     return done.future;
@@ -77,11 +119,23 @@ class PhoneChangeOtpClient {
 
   /// Throws [FirebaseAuthException] (e.g. invalid-verification-code).
   Future<void> confirmCode(String smsCode) async {
+    // TAS-929: an instant verification already put the phone on the user.
+    if (_applied) return;
     final id = _verificationId;
     if (id == null) {
       throw FirebaseAuthException(code: 'missing-verification-id');
     }
-    await _apply(PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode.trim()));
+    await _applyOnce(PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode.trim()));
+  }
+
+  Future<void> _applyOnce(PhoneAuthCredential credential) async {
+    _applying = true;
+    try {
+      await _apply(credential);
+      _applied = true;
+    } finally {
+      _applying = false;
+    }
   }
 
   Future<void> _apply(PhoneAuthCredential credential) async {

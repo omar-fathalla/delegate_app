@@ -12,13 +12,16 @@ import 'package:flutter/services.dart';
 
 /// Abstracts the OTP step so widget tests do not need Firebase Auth.
 abstract class PhoneChangeOtp {
-  Future<void> sendCode({
+  Future<PhoneChangeSendResult> sendCode({
     required String e164Phone,
     bool resend,
     required void Function() onAutoVerified,
     required void Function(String code) onFailed,
   });
   Future<void> confirmCode(String smsCode);
+
+  /// TAS-929: the sheet is gone; later callbacks must do nothing.
+  void cancel();
 }
 
 class FirebasePhoneChangeOtp implements PhoneChangeOtp {
@@ -27,7 +30,7 @@ class FirebasePhoneChangeOtp implements PhoneChangeOtp {
   final PhoneChangeOtpClient _client;
 
   @override
-  Future<void> sendCode({
+  Future<PhoneChangeSendResult> sendCode({
     required String e164Phone,
     bool resend = false,
     required void Function() onAutoVerified,
@@ -42,6 +45,9 @@ class FirebasePhoneChangeOtp implements PhoneChangeOtp {
 
   @override
   Future<void> confirmCode(String smsCode) => _client.confirmCode(smsCode);
+
+  @override
+  void cancel() => _client.cancel();
 }
 
 Future<String?> showDelegatePhoneChangeSheet(
@@ -82,11 +88,19 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   _Step _step = _Step.form;
   PhoneCountry _country = PhoneCountry.egypt;
   String _e164 = '';
+  // TAS-928: the number + ID the server accepted for [_e164]. A send that
+  // failed on the Firebase side retries with the same values without a new
+  // server request (each one counts toward the daily limit).
+  String? _requestedFor;
   bool _busy = false;
   String? _error;
+  // TAS-929: one server confirm at a time (instant verification and a typed
+  // code can both finish).
+  Future<void>? _finishing;
 
   @override
   void dispose() {
+    _otp.cancel();
     _phone.dispose();
     _nationalId.dispose();
     _code.dispose();
@@ -140,12 +154,15 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     });
     try {
       if (!resend) {
-        _e164 = await _api.request(
-          newPhone: composePhone(_country, _phone.text),
-          nationalId: _nationalId.text,
-        );
+        final newPhone = composePhone(_country, _phone.text);
+        final key = '$newPhone|${_nationalId.text}';
+        if (_e164.isEmpty || _requestedFor != key) {
+          _requestedFor = null;
+          _e164 = await _api.request(newPhone: newPhone, nationalId: _nationalId.text);
+          _requestedFor = key;
+        }
       }
-      await _otp.sendCode(
+      final result = await _otp.sendCode(
         e164Phone: _e164,
         resend: resend,
         onAutoVerified: _finish,
@@ -153,13 +170,19 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
           if (mounted) setState(() => _error = _authErrorText(l10n, code));
         },
       );
-      if (mounted) setState(() => _step = _Step.code);
+      // TAS-928: a failed first send stays on the form, so the number can be
+      // fixed. A sent code (or an instant verification, whose confirm can be
+      // retried with «تأكيد») moves to the code step.
+      if (mounted && result != PhoneChangeSendResult.failed) {
+        setState(() => _step = _Step.code);
+      }
     } on PhoneChangeException catch (e) {
       if (mounted) setState(() => _error = _failureText(l10n, e.failure));
     } catch (_) {
       if (mounted) setState(() => _error = l10n.phoneChangeErrGeneric);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      // TAS-929: an instant verification may still be confirming.
+      if (mounted) setState(() => _busy = _finishing != null);
     }
   }
 
@@ -177,12 +200,23 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     } catch (_) {
       if (mounted) setState(() => _error = l10n.phoneChangeErrGeneric);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = _finishing != null);
     }
   }
 
-  Future<void> _finish() async {
+  /// TAS-929: single flight. Instant verification and «تأكيد» share one
+  /// server confirm; after a failure the next call tries again.
+  Future<void> _finish() {
+    if (!mounted) return Future<void>.value();
+    return _finishing ??= _doFinish();
+  }
+
+  Future<void> _doFinish() async {
     final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final phone = await _api.confirm();
       try {
@@ -195,7 +229,13 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       } catch (_) {}
       if (mounted) Navigator.of(context).pop(phone);
     } on PhoneChangeException catch (e) {
+      _finishing = null;
       if (mounted) setState(() => _error = _failureText(l10n, e.failure));
+    } catch (_) {
+      _finishing = null;
+      if (mounted) setState(() => _error = l10n.phoneChangeErrGeneric);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
