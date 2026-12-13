@@ -8,7 +8,7 @@ appId: com.tashil.delegate.dev
     file: ../subflows/login-marketing.yaml
 
 # TAS-936: the bottom tab is now «التصوير» (full name in its tooltip).
-- tapOn: "(أذونات )?التصوير(\\n.*)*"
+- tapOn: "التصوير(\\n.*)*"
 - extendedWaitUntil:
     visible: ".*Fake Company Alpha.*"
     timeout: 60000

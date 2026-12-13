@@ -322,13 +322,20 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     // The promotion home body overflows at 320dp with a 130% font; that is
-    // tracked on its own ticket and is not what this test checks.
-    final originalOnError = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (details.exceptionAsString().contains('overflowed')) return;
-      originalOnError?.call(details);
-    };
-    addTearDown(() => FlutterError.onError = originalOnError);
+    // tracked on its own ticket and is not what this test checks. Only that
+    // case is ignored: an overflow inside the bottom bar still fails.
+    if (textScale > 1) {
+      final originalOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        final text = details.toString();
+        if (text.contains('overflowed') &&
+            text.contains('marketing_promotion_home_screen.dart')) {
+          return;
+        }
+        originalOnError?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = originalOnError);
+    }
     await tester.pumpWidget(
       _buildTestApp(
         MediaQuery(
