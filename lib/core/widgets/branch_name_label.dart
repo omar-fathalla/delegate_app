@@ -54,8 +54,10 @@ class BranchNameLabel extends StatelessWidget {
         fallback ??
         AppLocalizations.of(context)?.unspecifiedBranch ??
         kUnspecifiedBranchPlaceholder;
+    // The stored placeholder is always shown translated (not as [fallback]).
     final raw = branchName?.trim() == kUnspecifiedBranchPlaceholder
-        ? unspecified
+        ? (AppLocalizations.of(context)?.unspecifiedBranch ??
+              kUnspecifiedBranchPlaceholder)
         : cache.displayName(branchName, fallback: unspecified);
     final name = '$prefix${transform != null ? transform!(raw) : raw}';
     final address = showAddress ? cache.addressFor(branchName) : '';

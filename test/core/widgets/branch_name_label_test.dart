@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:delegate_app/features/admin/presentation/utils/anti_fraud_audit_display.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -99,7 +100,23 @@ void main() {
     expect(find.text('فرع المعادي'), findsOneWidget);
   });
 
+  testWidgets('the placeholder is translated even with a fallback', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const Locale('en'),
+      const BranchNameLabel(
+        branchName: kUnspecifiedBranchPlaceholder,
+        fallback: '—',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Unspecified'), findsOneWidget);
+  });
+
   test('the placeholder value itself stays Arabic (compared in code)', () {
     expect(kUnspecifiedBranchPlaceholder, 'غير محدد');
+    expect(kUnknownAuditBranch, kUnspecifiedBranchPlaceholder);
   });
 }
