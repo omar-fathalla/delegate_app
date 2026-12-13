@@ -63,6 +63,15 @@ class AttendanceOfflineFailure extends ServerFailure {
   const AttendanceOfflineFailure(super.message);
 }
 
+/// The branch read before a check-in (`resolveBranch`) could not reach the
+/// server: no network answer, or it took too long. Still a [ServerFailure]
+/// with the same message, so other callers are unchanged; check-in turns it
+/// into [AttendanceOfflineFailure] and saves on the phone instead of
+/// refusing the delegate.
+class BranchUnreachableFailure extends ServerFailure {
+  const BranchUnreachableFailure(super.message);
+}
+
 class CacheFailure extends Failure {
   const CacheFailure([super.message]);
 }

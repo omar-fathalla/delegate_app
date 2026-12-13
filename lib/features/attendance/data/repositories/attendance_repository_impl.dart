@@ -208,17 +208,24 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
       // --- Anti-Fraud Geofencing ---
       if (branchName != null) {
-        await _verifyGeofence(
-          userLat: lat,
-          userLong: long,
-          branchRef: AttendanceBranchRef(
-            branchId: branchId,
-            branchOrganizationUID: (branchOrganizationUID ?? organizationId)
-                .trim(),
-            branchName: branchName,
-          ),
-          isCheckIn: true,
-        );
+        try {
+          await _verifyGeofence(
+            userLat: lat,
+            userLong: long,
+            branchRef: AttendanceBranchRef(
+              branchId: branchId,
+              branchOrganizationUID: (branchOrganizationUID ?? organizationId)
+                  .trim(),
+              branchName: branchName,
+            ),
+            isCheckIn: true,
+          );
+        } on BranchUnreachableFailure {
+          // Weak network: the branch could not be read from the server.
+          // Save on the phone (geofence on the saved coordinates) instead of
+          // refusing the check-in; the server re-checks when it is sent.
+          throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
+        }
       }
 
       final result = await remoteDataSource.checkIn(
