@@ -386,7 +386,9 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                       color: TashilSemanticColors.of(context).success,
                     ),
                     const SizedBox(width: 6),
-                    Text(
+                    // TAS-924: wraps instead of overflowing with a large font.
+                    Flexible(
+                      child: Text(
                       'عرض خاص حتى 31 ديسمبر 2026',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
@@ -396,6 +398,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                                 context,
                               ).onSuccessContainer,
                       ),
+                    ),
                     ),
                   ],
                 ),
