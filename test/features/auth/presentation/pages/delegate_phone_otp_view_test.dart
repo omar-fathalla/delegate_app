@@ -106,6 +106,7 @@ class _ScriptedOtpClient implements DelegatePhoneOtpClient {
   final List<_SendStep> steps;
   final List<int?> resendTokens = [];
   String? confirmedCode;
+  final List<String> confirmedIds = [];
   PhoneOtpLinkException? confirmError;
 
   int get sendCount => resendTokens.length;
@@ -131,6 +132,7 @@ class _ScriptedOtpClient implements DelegatePhoneOtpClient {
     required String smsCode,
   }) async {
     confirmedCode = smsCode;
+    confirmedIds.add(verificationId);
     final error = confirmError;
     if (error != null) throw error;
   }
@@ -733,6 +735,87 @@ void main() {
       await tester.enterText(find.byType(EditableText), '0');
       await tester.pump();
       expect(shownError(tester), ar.phoneOtpSendFailed);
+    });
+
+    // TAS-920: during a resend the old verificationId is still set. A code
+    // entered before the new codeSent must be confirmed on the NEW id.
+    for (final how in const ['typed', 'submitted', 'retriever']) {
+      testWidgets('resend after codeSent: a $how code before the new codeSent '
+          'is confirmed on the new id', (tester) async {
+        final release = Completer<void>();
+        final client = _ScriptedOtpClient([
+          _codeSent,
+          ({required onCodeSent, required onFailed}) async {
+            await release.future;
+            onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
+          },
+        ]);
+        await tester.pumpWidget(host(
+          client,
+          // The second listen starts with the resend's new Pinput.
+          smsRetriever: how == 'retriever'
+              ? _ScriptedSmsRetriever(const [null, '777888'])
+              : null,
+        ));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 60));
+
+        await tester.tap(find.text(ar.phoneOtpResend));
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+        if (how != 'retriever') {
+          await tester.enterText(find.byType(EditableText), '777888');
+        }
+        if (how == 'submitted') {
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+        }
+        await tester.pump();
+        await tester.pump();
+        expect(client.confirmedIds, isEmpty);
+
+        release.complete();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+
+        expect(client.confirmedIds, ['verification-4']);
+        expect(client.confirmedCode, '777888');
+        verify(() => bloc.add(const PhoneOtpVerified())).called(1);
+      });
+    }
+
+    testWidgets('a code entered during a resend that then fails stays for '
+        '«تأكيد» on the old id', (tester) async {
+      final release = Completer<void>();
+      final client = _ScriptedOtpClient([
+        _codeSent,
+        ({required onCodeSent, required onFailed}) async {
+          await release.future;
+          onFailed(_otherFailure);
+        },
+      ]);
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 60));
+
+      await tester.tap(find.text(ar.phoneOtpResend));
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), '123456');
+      await tester.pump();
+      release.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(client.confirmedIds, isEmpty);
+      expect(shownError(tester), ar.phoneOtpSendFailed);
+
+      await tester.tap(find.text(ar.otpConfirm));
+      await tester.pump();
+      await tester.pump();
+      expect(client.confirmedIds, ['verification-2']);
+      expect(client.confirmedCode, '123456');
     });
 
     testWidgets('an expired session after codeSent opens resend at once', (

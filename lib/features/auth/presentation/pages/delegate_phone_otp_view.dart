@@ -210,6 +210,15 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
     if (client == null || verificationId == null || _finished || _confirming) {
       return;
     }
+    // TAS-920: while a resend waits for its codeSent, the old verificationId
+    // is still set. A code typed, pasted or filled now is most likely from
+    // the new SMS (the field was cleared for the resend), so it is kept and
+    // confirmed on the new id after codeSent instead of on the old one. If
+    // the resend fails, the code stays in the field for «تأكيد» on the old id.
+    if (_sending) {
+      if (code.length == _codeLength) _pendingAutoCode = code;
+      return;
+    }
     if (code.length != _codeLength) {
       setState(() => _confirmError = (l10n) => l10n.phoneOtpEnterCode);
       return;
