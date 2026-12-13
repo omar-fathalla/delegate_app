@@ -30,6 +30,11 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   DateTime? _currentAccountCreatedAt;
   int _deleteResultSeq = 0;
 
+  /// TAS-825: set by the first list from the server. After it the count
+  /// comes from the list, so a late [UnreadCountUpdated] (one fetch started
+  /// before «تعليم الكل») cannot put the old number back.
+  bool _remoteListLoaded = false;
+
   NotificationBloc({
     required this.getNotifications,
     this.getCachedNotifications,
@@ -47,6 +52,7 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     on<DeleteNotificationRequested>(_onDeleteNotification);
     on<DeleteAllNotificationsRequested>(_onDeleteAllNotifications);
     on<NotificationDeleteResultShown>(_onDeleteResultShown);
+    on<NotificationMarkAllReadFailureShown>(_onMarkAllReadFailureShown);
   }
 
   Future<void> _onLoadNotifications(
@@ -86,12 +92,12 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
               .toList();
 
           if (cachedList.isNotEmpty) {
+            // TAS-825: the count always comes from the list on screen.
+            _currentUnreadCount = cachedList.where((n) => !n.isRead).length;
             emit(
               NotificationLoaded(
                 notifications: cachedList,
-                unreadCount: _currentUnreadCount > 0
-                    ? _currentUnreadCount
-                    : cachedList.where((n) => !n.isRead).length,
+                unreadCount: _currentUnreadCount,
               ),
             );
           }
@@ -120,14 +126,16 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
           emit(NotificationError(failure.message));
         }
       },
-      (notifications) => emit(
-        NotificationLoaded(
-          notifications: notifications,
-          unreadCount: _currentUnreadCount > 0
-              ? _currentUnreadCount
-              : notifications.where((n) => !n.isRead).length,
-        ),
-      ),
+      (notifications) {
+        _remoteListLoaded = true;
+        _currentUnreadCount = notifications.where((n) => !n.isRead).length;
+        emit(
+          NotificationLoaded(
+            notifications: notifications,
+            unreadCount: _currentUnreadCount,
+          ),
+        );
+      },
     );
   }
 
@@ -160,6 +168,8 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     UnreadCountUpdated event,
     Emitter<NotificationState> emit,
   ) {
+    // TAS-825: the list is the source of truth once it came from the server.
+    if (_remoteListLoaded) return;
     _currentUnreadCount = event.count;
     if (state is NotificationLoaded) {
       emit((state as NotificationLoaded).copyWith(unreadCount: event.count));
@@ -188,27 +198,85 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     );
   }
 
+  // TAS-825: optimistic, like «حذف الكل» (TAS-661): the list turns read and
+  // the button hides at once; on failure the list goes back to what it was
+  // and the failure is a one-time field the screen shows once.
   Future<void> _onMarkAllAsRead(
     MarkAllAsRead event,
     Emitter<NotificationState> emit,
   ) async {
-    await markAllNotificationsRead(
+    final before = state is NotificationLoaded ? state as NotificationLoaded : null;
+    final unreadBefore = _currentUnreadCount;
+    final ids = event.notificationIds.toSet();
+
+    if (before != null) {
+      final optimistic = before.notifications
+          .map((n) => ids.contains(n.id) ? _readCopy(n) : n)
+          .toList();
+      _currentUnreadCount = optimistic.where((n) => !n.isRead).length;
+      emit(
+        before.copyWith(
+          notifications: optimistic,
+          unreadCount: _currentUnreadCount,
+        ),
+      );
+    }
+
+    final result = await markAllNotificationsRead(
       MarkAllNotificationsReadParams(
         delegateUid: event.delegateUid,
         organizationId: event.organizationId,
+        notificationIds: event.notificationIds,
       ),
     );
 
-    // Reload notifications
-    add(
-      LoadNotifications(
-        delegateUid: event.delegateUid,
-        organizationId: event.organizationId,
-        phoneNumber: event.phoneNumber,
-        userRole: _currentUserRole,
-        accountCreatedAt: _currentAccountCreatedAt,
-      ),
+    result.fold(
+      (_) {
+        _currentUnreadCount = unreadBefore;
+        final current = state is NotificationLoaded
+            ? state as NotificationLoaded
+            : const NotificationLoaded(notifications: [], unreadCount: 0);
+        emit(
+          NotificationLoaded(
+            notifications: before?.notifications ?? current.notifications,
+            unreadCount: before?.unreadCount ?? current.unreadCount,
+            markAllReadFailureId: ++_deleteResultSeq,
+          ),
+        );
+      },
+      (_) {},
     );
+  }
+
+  static NotificationEntity _readCopy(NotificationEntity n) => n.isRead
+      ? n
+      : NotificationEntity(
+          id: n.id,
+          delegateUid: n.delegateUid,
+          organizationId: n.organizationId,
+          companyId: n.companyId,
+          title: n.title,
+          body: n.body,
+          type: n.type,
+          taskId: n.taskId,
+          penaltyId: n.penaltyId,
+          permissionId: n.permissionId,
+          isRead: true,
+          createdAt: n.createdAt,
+          deletedBy: n.deletedBy,
+          senderName: n.senderName,
+          senderRole: n.senderRole,
+        );
+
+  void _onMarkAllReadFailureShown(
+    NotificationMarkAllReadFailureShown event,
+    Emitter<NotificationState> emit,
+  ) {
+    final current = state;
+    if (current is NotificationLoaded &&
+        current.markAllReadFailureId == event.failureId) {
+      emit(current.copyWith());
+    }
   }
 
   NotificationDeleteResult _deleteResult(

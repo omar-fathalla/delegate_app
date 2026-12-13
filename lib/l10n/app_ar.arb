@@ -1882,6 +1882,7 @@
   "notificationDeleted": "تم حذف الإشعار",
   "notificationDeleteFailed": "تعذّر حذف الإشعار. حاول مرة أخرى.",
   "allNotificationsDeleteFailed": "تعذّر حذف الإشعارات. حاول مرة أخرى.",
+  "markAllReadFailed": "تعذّر تعليم الإشعارات كمقروءة. حاول مرة أخرى.",
   "systemAdministration": "إدارة النظام",
   "senderLine": "المرسل: {name} ({role})",
   "markAsRead": "تحديد كمقروء",

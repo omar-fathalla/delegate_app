@@ -24,7 +24,14 @@ abstract class NotificationRemoteDataSource {
 
   Future<void> markAsRead(String notificationId);
 
-  Future<void> markAllAsRead(String delegateUid, String organizationId);
+  /// TAS-825: marks [notificationIds] (the unread ones the user sees) read
+  /// for this user and returns the ids it marked. Throws when the server
+  /// refuses a `readBy` write; a doc deleted meanwhile is skipped.
+  Future<Set<String>> markAllAsRead(
+    String delegateUid,
+    String organizationId, {
+    required List<String> notificationIds,
+  });
 
   Future<void> deleteNotificationForUser(String notificationId, String userUid);
 
@@ -560,24 +567,104 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
     } catch (_) {}
   }
 
+  /// TAS-825: two separate writes, like [markAsRead]:
+  ///
+  /// 1. `readBy` arrayUnion with the caller's id on every id in
+  ///    [notificationIds]. The rules take a readBy-only update on any doc
+  ///    the user can see (own or shared), and the list counts a
+  ///    notification read from `readBy` alone, so this is the part whose
+  ///    failure the user sees. One write per doc (not one atomic batch), so
+  ///    a doc deleted between loading the list and the tap is skipped instead
+  ///    of failing the rest.
+  /// 2. The doc-wide `isRead` flag on the user's own notifications (the
+  ///    existing `delegateUid == uid` query), best effort: the rules refuse
+  ///    `isRead` on shared docs, and readBy already covers the list.
+  ///
+  /// Both go through [awaitAcceptedWrite], so offline the writes count as
+  /// queued after [queuedWriteGrace] instead of waiting for the server.
   @override
-  Future<void> markAllAsRead(String delegateUid, String organizationId) async {
-    try {
-      final snapshot = await _collection
-          .where('delegateUid', isEqualTo: delegateUid)
-          .where('organizationId', isEqualTo: organizationId)
-          .where('isRead', isEqualTo: false)
-          .get();
+  Future<Set<String>> markAllAsRead(
+    String delegateUid,
+    String organizationId, {
+    required List<String> notificationIds,
+  }) async {
+    final ids = notificationIds.where((id) => id.isNotEmpty).toSet();
+    if (ids.isEmpty) return const {};
+    final me = currentAuthUid() ?? '';
+    if (me.isEmpty) {
+      throw StateError('markAllAsRead: no signed-in user');
+    }
 
-      final batch = firestore.batch();
-      for (final doc in snapshot.docs) {
-        batch.update(doc.reference, {
-          'isRead': true,
-          'readAt': FieldValue.serverTimestamp(),
+    final ownIsRead = _markOwnIsRead(delegateUid, organizationId);
+
+    final marked = {...ids};
+    Future<void> markOne(String id) async {
+      final ref = _collection.doc(id);
+      try {
+        await ref.update({
+          'readBy': FieldValue.arrayUnion([me]),
         });
+      } catch (_) {
+        // A deleted doc fails the update (not-found, or permission-denied
+        // since the rules need an existing doc): skip it. Anything else on a
+        // doc that is still there is a real refusal.
+        if (await _isGone(ref)) {
+          marked.remove(id);
+          return;
+        }
+        rethrow;
       }
-      await batch.commit();
-    } catch (_) {}
+    }
+
+    await awaitAcceptedWrite(
+      Future.wait(ids.map(markOne), eagerError: true),
+      grace: queuedWriteGrace,
+      label: 'markAllAsRead(${ids.length})',
+    );
+    await ownIsRead;
+    return {...marked};
+  }
+
+  Future<bool> _isGone(DocumentReference ref) async {
+    try {
+      return !(await ref.get()).exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// TAS-825: the doc-wide isRead flag on the user's own unread
+  /// notifications. Never throws; a refusal is only logged.
+  Future<void> _markOwnIsRead(String delegateUid, String organizationId) async {
+    try {
+      await awaitAcceptedWrite(
+        () async {
+          final snapshot = await _collection
+              .where('delegateUid', isEqualTo: delegateUid)
+              .where('organizationId', isEqualTo: organizationId)
+              .where('isRead', isEqualTo: false)
+              .get();
+          const chunkSize = 400;
+          final docs = snapshot.docs;
+          final commits = <Future<void>>[];
+          for (var i = 0; i < docs.length; i += chunkSize) {
+            final batch = firestore.batch();
+            for (final doc in docs.skip(i).take(chunkSize)) {
+              batch.update(doc.reference, {
+                'isRead': true,
+                'readAt': FieldValue.serverTimestamp(),
+              });
+            }
+            commits.add(batch.commit());
+          }
+          await Future.wait(commits);
+        }(),
+        grace: queuedWriteGrace,
+        label: 'markAllAsRead isRead',
+      );
+    } catch (e) {
+      debugPrint('TAS-825 markAllAsRead isRead refused: $e');
+    }
   }
 
   @override

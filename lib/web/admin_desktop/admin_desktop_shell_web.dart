@@ -324,28 +324,35 @@ class _AdminDesktopShellWebState extends State<AdminDesktopShellWeb> {
 
   Widget _notificationsButton(AppLocalizations l10n) {
     final d = widget.delegate;
-    Widget button(int unread) => Badge(
-          isLabelVisible: unread > 0,
-          label: Text('$unread'),
-          child: IconButton(
-            tooltip: l10n.notifications,
-            icon: const Icon(Symbols.notifications_rounded),
-            onPressed: () => context.push('/notifications', extra: d),
-          ),
-        );
-    if (!di.sl.isRegistered<NotificationBloc>()) return button(0);
-    return BlocProvider(
-      create: (_) => di.sl<NotificationBloc>()
-        ..add(SubscribeToUnreadCount(
+    SubscribeToUnreadCount subscribe() => SubscribeToUnreadCount(
           delegateUid: d.uid,
           organizationId: d.organizationUID,
           phoneNumber: d.phoneNumber,
           userRole: d.role.name,
           accountCreatedAt: d.createdAt,
-        )),
+        );
+    Widget button(int unread, {NotificationBloc? bloc}) => Badge(
+          isLabelVisible: unread > 0,
+          label: Text('$unread'),
+          child: IconButton(
+            tooltip: l10n.notifications,
+            icon: const Icon(Symbols.notifications_rounded),
+            // TAS-825: read the count again when the page closes.
+            onPressed: () async {
+              await context.push('/notifications', extra: d);
+              if (bloc == null || bloc.isClosed) return;
+              bloc.add(subscribe());
+            },
+          ),
+        );
+    if (!di.sl.isRegistered<NotificationBloc>()) return button(0);
+    return BlocProvider(
+      create: (_) => di.sl<NotificationBloc>()..add(subscribe()),
       child: BlocBuilder<NotificationBloc, NotificationState>(
-        builder: (context, state) =>
-            button(state is NotificationLoaded ? state.unreadCount : 0),
+        builder: (context, state) => button(
+          state is NotificationLoaded ? state.unreadCount : 0,
+          bloc: context.read<NotificationBloc>(),
+        ),
       ),
     );
   }

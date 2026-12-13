@@ -4224,6 +4224,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t delete the notifications. Try again.'**
   String get allNotificationsDeleteFailed;
 
+  /// No description provided for @markAllReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t mark the notifications as read. Try again.'**
+  String get markAllReadFailed;
+
   /// No description provided for @systemAdministration.
   ///
   /// In en, this message translates to:
