@@ -10314,4 +10314,86 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get totpEnable => 'تفعيل';
+
+  @override
+  String get docReplaceErrNotAllowed =>
+      'حسابك مش مسموحله يبدّل مستندات المناديب.';
+
+  @override
+  String get docReplaceErrOutOfScope =>
+      'المندوب ده مش في نطاق شركتك، فمش هتقدر تبدّل مستنداته.';
+
+  @override
+  String get docReplaceErrDelegateNotFound => 'المندوب ده مش موجود، أو اتمسح.';
+
+  @override
+  String get docReplaceErrSignInAgain => 'محتاج تسجّل دخول تاني.';
+
+  @override
+  String get docReplaceErrMissingFields =>
+      'فيه بيانات ناقصة في الطلب. اقفل الشاشة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrInvalidPath =>
+      'الصورة اترفعت في مكان غلط. صوّرها وارفعها تاني.';
+
+  @override
+  String get docReplaceErrUnknownDocType =>
+      'نوع المستند ده مش معروف. حدّث التطبيق وجرّب تاني.';
+
+  @override
+  String get docReplaceErrDelegateNotActive =>
+      'المندوب ده مش شغال دلوقتي (مستني مراجعة أو موقوف)، فمش هتقدر تبدّل مستنداته.';
+
+  @override
+  String get docReplaceErrSelf => 'مش هتقدر تبدّل مستنداتك من هنا.';
+
+  @override
+  String get docReplaceErrServerUpdate =>
+      'تعذر تحديث المستند على الخادم. حاول مرة أخرى.';
+
+  @override
+  String get docReplaceErrReviewUpdate =>
+      'تعذر تحديث حالة المستند على الخادم. حاول مرة أخرى.';
+
+  @override
+  String get docReplaceErrUploadCanceled => 'تم إلغاء رفع المستند.';
+
+  @override
+  String get docReplaceErrUploadNetwork =>
+      'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
+
+  @override
+  String get docReplaceErrFolderRequired => 'تعذر تحديد مجلد المستندات.';
+
+  @override
+  String get docReplaceErrCompanyRequired =>
+      'اختر الشركة أولاً ثم أعد المحاولة.';
+
+  @override
+  String get docReplaceErrOtherCompanyFolder =>
+      'لا يمكن رفع المستندات لمجلد يخص شركة أخرى.';
+
+  @override
+  String get docReplaceErrSignInFirst => 'يجب تسجيل الدخول أولاً.';
+
+  @override
+  String get docReplaceErrTaskNotAllowed => 'لا يمكن إرفاق إثبات لهذه المهمة.';
+
+  @override
+  String get docReplaceErrFolderNoPermission =>
+      'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
+
+  @override
+  String get docReplaceErrFolderFailed =>
+      'تعذر تجهيز مجلد المستندات. أعد المحاولة.';
+
+  @override
+  String get docReplaceErrInvalidInput =>
+      'فيه بيانات ناقصة أو مش صحيحة. راجعها وجرّب تاني.';
+
+  @override
+  String docReplaceErrProblem(String code) {
+    return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
 }

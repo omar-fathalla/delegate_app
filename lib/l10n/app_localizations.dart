@@ -17439,6 +17439,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on'**
   String get totpEnable;
+
+  /// TAS-882: document replace / review failure on the delegate profile (supervisor, super admin, technical support). One key per server or client reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account can\'t replace delegates\' documents.'**
+  String get docReplaceErrNotAllowed;
+
+  /// No description provided for @docReplaceErrOutOfScope.
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate isn\'t in your company\'s scope, so you can\'t replace their documents.'**
+  String get docReplaceErrOutOfScope;
+
+  /// No description provided for @docReplaceErrDelegateNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate doesn\'t exist, or was deleted.'**
+  String get docReplaceErrDelegateNotFound;
+
+  /// No description provided for @docReplaceErrSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to sign in again.'**
+  String get docReplaceErrSignInAgain;
+
+  /// No description provided for @docReplaceErrMissingFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Some details are missing from the request. Close the screen and try again.'**
+  String get docReplaceErrMissingFields;
+
+  /// No description provided for @docReplaceErrInvalidPath.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo was uploaded to the wrong place. Take it again and upload it.'**
+  String get docReplaceErrInvalidPath;
+
+  /// No description provided for @docReplaceErrUnknownDocType.
+  ///
+  /// In en, this message translates to:
+  /// **'This document type isn\'t known. Update the app and try again.'**
+  String get docReplaceErrUnknownDocType;
+
+  /// No description provided for @docReplaceErrDelegateNotActive.
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate isn\'t active right now (waiting for review or suspended), so you can\'t replace their documents.'**
+  String get docReplaceErrDelegateNotActive;
+
+  /// No description provided for @docReplaceErrSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t replace your own documents from here.'**
+  String get docReplaceErrSelf;
+
+  /// No description provided for @docReplaceErrServerUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the document on the server. Try again.'**
+  String get docReplaceErrServerUpdate;
+
+  /// No description provided for @docReplaceErrReviewUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the document status on the server. Try again.'**
+  String get docReplaceErrReviewUpdate;
+
+  /// No description provided for @docReplaceErrUploadCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'The document upload was canceled.'**
+  String get docReplaceErrUploadCanceled;
+
+  /// No description provided for @docReplaceErrUploadNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo wasn\'t uploaded. Check your internet and try again'**
+  String get docReplaceErrUploadNetwork;
+
+  /// No description provided for @docReplaceErrFolderRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find the documents folder.'**
+  String get docReplaceErrFolderRequired;
+
+  /// No description provided for @docReplaceErrCompanyRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the company first, then try again.'**
+  String get docReplaceErrCompanyRequired;
+
+  /// No description provided for @docReplaceErrOtherCompanyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t upload documents to a folder that belongs to another company.'**
+  String get docReplaceErrOtherCompanyFolder;
+
+  /// No description provided for @docReplaceErrSignInFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to sign in first.'**
+  String get docReplaceErrSignInFirst;
+
+  /// No description provided for @docReplaceErrTaskNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t attach proof to this task.'**
+  String get docReplaceErrTaskNotAllowed;
+
+  /// No description provided for @docReplaceErrFolderNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to upload documents to this folder.'**
+  String get docReplaceErrFolderNoPermission;
+
+  /// No description provided for @docReplaceErrFolderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t prepare the documents folder. Try again.'**
+  String get docReplaceErrFolderFailed;
+
+  /// No description provided for @docReplaceErrInvalidInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Some details are missing or not valid. Check them and try again.'**
+  String get docReplaceErrInvalidInput;
+
+  /// TAS-882: {code} is the short problem number also sent to Crashlytics, never the raw error.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again, and if it keeps happening call support and give them the number {code}'**
+  String docReplaceErrProblem(String code);
 }
 
 class _AppLocalizationsDelegate
