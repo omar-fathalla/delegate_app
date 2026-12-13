@@ -5,6 +5,7 @@ import 'package:delegate_app/features/admin/data/repositories/delegate_profile_e
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/update_national_id_request_sheet.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -98,30 +99,6 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
     _nameController.dispose();
     _phoneController.dispose();
     super.dispose();
-  }
-
-  InputDecoration _decoration({required String label, String? helper}) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return InputDecoration(
-      labelText: label,
-      helperText: helper,
-      labelStyle: Theme.of(context).textTheme.bodyMedium,
-      helperStyle: Theme.of(
-        context,
-      ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-      ),
-    );
   }
 
   Future<void> _pick({
@@ -263,25 +240,25 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
-              TextFormField(
+              // TAS-640: kit fields (C-08) that still run in `validate()`.
+              TashilTextFormField(
+                key: const Key('edit_delegate_name_field'),
                 controller: _nameController,
-                style: Theme.of(context).textTheme.bodyLarge,
+                label: l10n.fullName,
                 textInputAction: TextInputAction.next,
-                decoration: _decoration(label: l10n.fullName),
                 validator: (v) => (v == null || v.trim().isEmpty)
                     ? l10n.editDlgNameRequired
                     : null,
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              TashilTextFormField(
+                key: const Key('edit_delegate_phone_field'),
                 controller: _phoneController,
-                style: Theme.of(context).textTheme.bodyLarge,
+                label: l10n.editDlgPhoneLabel,
+                supportingText: l10n.editDlgPhoneHelper,
                 keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: _decoration(
-                  label: l10n.editDlgPhoneLabel,
-                  helper: l10n.editDlgPhoneHelper,
-                ),
                 validator: (v) {
                   final t = v?.trim() ?? '';
                   if (t.isEmpty) return l10n.editDlgPhoneRequired;

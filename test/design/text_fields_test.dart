@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/app_theme.dart';
@@ -122,5 +123,105 @@ void main() {
     final r = t.getRect(find.byType(TextField));
     expect(r.width, 560);
     expect(r.right, closeTo(1200 - 16, 0.5), reason: 'start edge in RTL');
+  });
+
+  // TAS-640: the form version takes part in Form.validate().
+  group('TashilTextFormField', () {
+    testWidgets('validate() shows the validator message and the error icon', (
+      t,
+    ) async {
+      final key = GlobalKey<FormState>();
+      final c = TextEditingController();
+      addTearDown(c.dispose);
+      await _app(
+        t,
+        Form(
+          key: key,
+          child: TashilTextFormField(
+            label: 'رقم الهاتف',
+            controller: c,
+            isRequired: true,
+            supportingText: 'مثال: 01xxxxxxxxx',
+            validator: (v) => (v == null || v.isEmpty) ? 'مطلوب' : null,
+          ),
+        ),
+      );
+      expect(find.text('مثال: 01xxxxxxxxx'), findsOneWidget);
+      expect(find.byIcon(Icons.error), findsNothing);
+
+      expect(key.currentState!.validate(), isFalse);
+      await t.pumpAndSettle();
+      expect(find.text('مطلوب'), findsOneWidget);
+      expect(find.text('مثال: 01xxxxxxxxx'), findsNothing);
+      expect(find.byIcon(Icons.error), findsOneWidget);
+
+      await t.enterText(find.byType(TextField), '0100');
+      expect(key.currentState!.validate(), isTrue);
+      await t.pumpAndSettle();
+      expect(find.byIcon(Icons.error), findsNothing);
+    });
+
+    testWidgets('the validator reads text set in code (prefilled forms)', (
+      t,
+    ) async {
+      final key = GlobalKey<FormState>();
+      final c = TextEditingController(text: 'قديم');
+      addTearDown(c.dispose);
+      String? seen;
+      await _app(
+        t,
+        Form(
+          key: key,
+          child: TashilTextFormField(
+            label: 'الاسم',
+            controller: c,
+            validator: (v) {
+              seen = v;
+              return null;
+            },
+          ),
+        ),
+      );
+      c.text = 'جديد';
+      expect(key.currentState!.validate(), isTrue);
+      expect(seen, 'جديد');
+    });
+
+    testWidgets('input formatters limit what is typed', (t) async {
+      final c = TextEditingController();
+      addTearDown(c.dispose);
+      await _app(
+        t,
+        TashilTextFormField(
+          label: 'الرقم القومي',
+          controller: c,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(5),
+          ],
+        ),
+      );
+      await t.enterText(find.byType(TextField), '12ab34567');
+      expect(c.text, '12345');
+    });
+
+    testWidgets('an outside errorText wins over the validator', (t) async {
+      final key = GlobalKey<FormState>();
+      await _app(
+        t,
+        Form(
+          key: key,
+          child: TashilTextFormField(
+            label: 'الاسم',
+            errorText: 'الرقم مستعمل',
+            validator: (_) => 'مطلوب',
+          ),
+        ),
+      );
+      key.currentState!.validate();
+      await t.pump();
+      expect(find.text('الرقم مستعمل'), findsOneWidget);
+      expect(find.text('مطلوب'), findsNothing);
+    });
   });
 }
