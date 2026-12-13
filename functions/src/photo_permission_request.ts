@@ -37,8 +37,10 @@ import {
   Doc,
   PhotoRequestInput,
   PhotoRequestRefusal,
+  actingProfileId,
   branchDocName,
   buildPermissionFields,
+  callerProfileIds,
   companyDocCode,
   companyDocName,
   decidePhotoRequestCaller,
@@ -97,27 +99,37 @@ export const requestPhotoPermission = functions
     const co = input.companyUID;
     const db = admin.firestore();
 
-    const delegateId = callerDelegateId(uid, token);
+    const tokenDelegateId = callerDelegateId(uid, token);
     const isDelegate = isDelegateRoleToken(token);
-    const [userSnap, membershipSnap, delegateSnap, nestedCompanySnap, rootCompanySnap] = await Promise.all([
+    const companyRef = db.collection("organizations").doc(org).collection("companies").doc(co);
+    const [userSnap, membershipSnap, nestedCompanySnap, rootCompanySnap] = await Promise.all([
       isDelegate ? Promise.resolve(null) : db.collection("users").doc(uid).get(),
-      isDelegate ? db.collection(DELEGATE_MEMBERSHIPS_COLLECTION).doc(delegateId).get() : Promise.resolve(null),
-      isDelegate ?
-        db.collection("organizations").doc(org).collection("companies").doc(co)
-          .collection("delegates").doc(delegateId).get() :
-        Promise.resolve(null),
-      db.collection("organizations").doc(org).collection("companies").doc(co).get(),
+      isDelegate ? db.collection(DELEGATE_MEMBERSHIPS_COLLECTION).doc(tokenDelegateId).get() : Promise.resolve(null),
+      companyRef.get(),
       db.collection("companies").doc(co).get(),
     ]);
+    const membership = membershipSnap ? dataOf(membershipSnap) : null;
+    const delegateId = isDelegate ?
+      actingProfileId(input.requestedByHint, callerProfileIds(uid, token, membership), tokenDelegateId) :
+      tokenDelegateId;
+    const delegateSnap = isDelegate ? await companyRef.collection("delegates").doc(delegateId).get() : null;
     const caller = decidePhotoRequestCaller({
       uid,
       token,
       user: userSnap ? dataOf(userSnap) : null,
-      membership: membershipSnap ? dataOf(membershipSnap) : null,
+      membership,
       delegateDoc: delegateSnap ? dataOf(delegateSnap) : null,
       delegateId,
     }, input);
     if (isPhotoRequestRefusal(caller)) fail(caller, "permission-denied");
+
+    // The company must be under the requested chain (rules do not check it):
+    // its doc there, or at least one delegate of it there.
+    if (!nestedCompanySnap.exists &&
+      !(delegateSnap && delegateSnap.exists) &&
+      (await companyRef.collection("delegates").limit(1).get()).empty) {
+      fail(refusePhotoRequest("out_of_scope"), "permission-denied");
+    }
 
     const names = await chainBranchNames(db, input);
     if (isPhotoRequestRefusal(names)) fail(names, "invalid-argument");

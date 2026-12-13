@@ -87,7 +87,55 @@ void main() {
     },
   );
 
-  test('sends dates, branches and department only; never status or requester, '
+  test('already-exists for another reason is not the exists failure', () async {
+    answer = (_) async => throw FirebaseFunctionsException(
+      code: 'already-exists',
+      message: 'x',
+      details: const {'reason': 'something_else'},
+    );
+    await expectLater(
+      request(remote()),
+      throwsA(isNot(isA<PhotoPermissionExistsFailure>())),
+    );
+  });
+
+  test('invalid-argument shows the server reason text', () async {
+    answer = (_) async => throw FirebaseFunctionsException(
+      code: 'invalid-argument',
+      message: 'فيه فرع في الطلب مش تبع السلسلة دي.',
+      details: const {
+        'reason': 'branch_not_in_chain',
+        'message': 'فيه فرع في الطلب مش تبع السلسلة دي.',
+      },
+    );
+    await expectLater(
+      request(remote()),
+      throwsA(
+        isA<ServerFailure>().having(
+          (f) => f.message,
+          'message',
+          'فيه فرع في الطلب مش تبع السلسلة دي.',
+        ),
+      ),
+    );
+  });
+
+  test('no network keeps the network message', () async {
+    answer = (_) async =>
+        throw FirebaseFunctionsException(code: 'unavailable', message: 'x');
+    await expectLater(
+      request(remote()),
+      throwsA(
+        isA<ServerFailure>().having(
+          (f) => f.message,
+          'message',
+          contains('لا يوجد اتصال بالإنترنت'),
+        ),
+      ),
+    );
+  });
+
+  test('sends dates, branches and department; never status or reviewer, '
       'and writes nothing itself', () async {
     answer = (_) async => {
       'ok': true,
@@ -126,7 +174,9 @@ void main() {
     expect(sent['branchIds'], ['z1']);
     expect(sent['startDateMs'], start.millisecondsSinceEpoch);
     expect(sent['endDateMs'], end.millisecondsSinceEpoch);
-    for (final key in ['status', 'approvedBy', 'requestedBy', 'createdAt']) {
+    // The screen's profile id goes as a hint the server checks.
+    expect(sent['requestedBy'], 'seed-fake-tas758-sup');
+    for (final key in ['status', 'approvedBy', 'createdAt', 'updatedAt']) {
       expect(sent.containsKey(key), isFalse, reason: key);
     }
     expect(model.uid, 'p-new');

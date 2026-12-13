@@ -27,6 +27,7 @@ test("requestPhotoPermission: one open permission per company, server-built doc"
     await db.doc(`organizations/${ORG_A}/branches/${co}-b1`).set({branchName: "Fake Alpha"});
     await db.doc(`branches/${co}-b2`).set({name: "Fake Root", organizationUID: ORG_B});
     await db.doc(`organizations/${ORG_A}/companies/${co}`).set({companyName: "Fake Co"});
+    await db.doc(`organizations/${ORG_B}/companies/${co}`).set({companyName: "Fake Co"});
     await db.doc(`organizations/${ORG_A}/companies/${co}/delegates/${co}-sup`).set({status: "active"});
   };
   const sup = (co, extra = {}) => ({auth: {uid: `${co}-sup`, token: {role: "delegate", delegateId: `${co}-sup`,
@@ -118,4 +119,24 @@ test("requestPhotoPermission: one open permission per company, server-built doc"
   await db.doc(`delegate_memberships/${co5}-multi`).set({orgIds: [ORG_A], companyIds: [co5]});
   const multi = {auth: {uid: `${co5}-multi`, token: {role: "delegate", delegateId: `${co5}-multi`, orgId: "org-x"}}};
   assert.equal(await outcome(requestPhotoPermission.run(req(co5), multi)), "ok");
+
+  // 7. A supervisor in several chains acts as its profile in this chain
+  // (requestedBy from the screen, kept because it is one of its ids).
+  const co6 = "seed-fake-tas905-co6";
+  await setup(co6);
+  await db.doc(`organizations/${ORG_A}/companies/${co6}/delegates/${co6}-pA`).set({status: "active"});
+  const multiSup = {auth: {uid: `${co6}-pB`, token: {role: "delegate", delegateId: `${co6}-pB`, orgId: ORG_B,
+    companyId: co6, delegateIds: [`${co6}-pB`, `${co6}-pA`]}}};
+  const acted = await requestPhotoPermission.run(req(co6, ORG_A, `${co6}-b1`, {requestedBy: `${co6}-pA`}), multiSup);
+  assert.equal(acted.permission.requestedBy, `${co6}-pA`);
+
+  // 8. A company that is not under the requested chain: refused, even for
+  // chain staff (no company doc and no delegate of it there).
+  const orgStaff = {auth: {uid: "seed-fake-tas905-orgadmin", token: {role: "organization-admin"}}};
+  await db.doc("users/seed-fake-tas905-orgadmin").set({role: "organization-admin", organizationUID: ORG_A});
+  await db.doc(`organizations/${ORG_A}/branches/stray-b1`).set({branchName: "Stray"});
+  assert.equal(await outcome(requestPhotoPermission.run(req("seed-fake-tas905-stray", ORG_A, "stray-b1"), orgStaff)),
+    "permission-denied:out_of_scope");
+  assert.equal(await outcome(requestPhotoPermission.run(req(co6, ORG_A, `${co6}-b1`), orgStaff)),
+    "already-exists:photo_permission_exists");
 });

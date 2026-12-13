@@ -104,3 +104,13 @@ test("branch and company helpers", () => {
   assert.equal(L.companyDocCode({companyCodeInOrg: "12"}), 12);
   assert.equal(L.companyDocCode({}), null);
 });
+
+test("acting profile: the screen's id only when it is one of the caller's", () => {
+  const ids = L.callerProfileIds("u1", {delegateId: "d1", delegateIds: ["d1", "d2"]}, {delegateIds: ["d3"]});
+  assert.deepEqual(ids.sort(), ["d1", "d2", "d3", "u1"]);
+  assert.equal(L.actingProfileId("d3", ids, "d1"), "d3");
+  assert.equal(L.actingProfileId("attacker", ids, "d1"), "d1");
+  assert.equal(L.actingProfileId("", ids, "d1"), "d1");
+  assert.equal(L.parsePhotoRequest(base({requestedBy: "d2"})).requestedByHint, "d2");
+  assert.equal(L.parsePhotoRequest(base({requestedBy: "../x"})).requestedByHint, "");
+});

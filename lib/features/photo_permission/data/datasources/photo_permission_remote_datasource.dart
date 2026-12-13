@@ -165,8 +165,8 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     // TAS-905: the server checks «no active or pending permission for the
     // company» and writes the new one in one transaction (two requests at
     // the same moment used to both pass). It also builds the document:
-    // status, reviewer and requester never come from here, so
-    // [requestedBy] is not sent (the server takes the caller).
+    // status and reviewer never come from here, and [requestedBy] is kept
+    // only when it names the caller.
     try {
       final data = await _requestCall({
         'organizationUID': organizationUID,
@@ -175,6 +175,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         'branchNames': branchNames,
         'startDateMs': startDate.millisecondsSinceEpoch,
         'endDateMs': endDate.millisecondsSinceEpoch,
+        // The caller's own profile id in this chain; the server keeps it
+        // only when it is one of the caller's ids, else uses the token's.
+        'requestedBy': requestedBy,
         if (department != null && department.isNotEmpty)
           'department': department,
         // Display fallbacks only, when the company doc has no name / code.
@@ -189,11 +192,21 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         Map<String, dynamic>.from(permission),
       );
     } on FirebaseFunctionsException catch (e) {
-      if (e.code == 'already-exists') {
+      final details = e.details;
+      final reason = details is Map ? details['reason'] : null;
+      if (e.code == 'already-exists' && reason == kPhotoPermissionExistsCode) {
         // TAS-856: a typed failure, not Arabic text; the screens translate.
         throw const PhotoPermissionExistsFailure();
       }
-      throw CodedServerFailure('فشل في إنشاء طلب إذن التصوير.', e.code);
+      final serverText = details is Map ? details['message'] : null;
+      if (e.code == 'invalid-argument' &&
+          serverText is String &&
+          serverText.isNotEmpty) {
+        // The server says what is wrong (a branch of another chain, dates).
+        throw CodedServerFailure(serverText, e.code);
+      }
+      // Network, deadline and lost-session messages as before.
+      throwFirestoreFailure(e, 'فشل في إنشاء طلب إذن التصوير.');
     }
   }
 

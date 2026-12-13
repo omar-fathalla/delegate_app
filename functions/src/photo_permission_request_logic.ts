@@ -76,6 +76,11 @@ export interface PhotoRequestInput {
   /** Display fallbacks when the company doc has no name / code. */
   companyName: string;
   companyCode: number | null;
+  /**
+   * The profile id the screen acts as in this chain. Kept only when it is one
+   * of the caller's own ids (callerProfileIds), never trusted as is.
+   */
+  requestedByHint: string;
 }
 
 /**
@@ -117,6 +122,7 @@ export function parsePhotoRequest(data: unknown): PhotoRequestInput | PhotoReque
     department: str(d.department).slice(0, 100),
     companyName: str(d.companyName).slice(0, 200),
     companyCode: code,
+    requestedByHint: ID_RE.test(str(d.requestedBy)) ? str(d.requestedBy) : "",
   };
 }
 
@@ -180,6 +186,30 @@ export interface CallerAccepted {
 
 export function isDelegateRoleToken(token: Doc): boolean {
   return str((token || {}).role) === "delegate";
+}
+
+/**
+ * Every delegate profile id of the caller: the Auth uid, the delegateId /
+ * delegateIds claims and delegate_memberships.delegateIds (TAS-674).
+ */
+export function callerProfileIds(uid: string, token: Doc, membership: Doc): string[] {
+  const t = token || {};
+  const m = membership || {};
+  const out = [str(uid), str(t.delegateId)];
+  for (const list of [t.delegateIds, m.delegateIds]) {
+    if (Array.isArray(list)) for (const v of list) out.push(str(v));
+  }
+  return [...new Set(out.filter(Boolean))];
+}
+
+/**
+ * The profile a delegate token acts as in this chain: the screen's id when
+ * it is one of the caller's (a supervisor in several chains has one profile
+ * per chain, and onPhotoPermissionUpdated notifies requestedBy), else the
+ * token's delegateId.
+ */
+export function actingProfileId(hint: string, ids: string[], fallback: string): string {
+  return hint && ids.includes(hint) ? hint : fallback;
 }
 
 /** Who may ask, and the requestedBy the server writes. */
