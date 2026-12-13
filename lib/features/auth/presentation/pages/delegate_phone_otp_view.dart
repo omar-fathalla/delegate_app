@@ -6,13 +6,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pinput/pinput.dart';
 import 'package:smart_auth/smart_auth.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/auth/data/datasources/smart_auth_sms_retriever.dart';
 import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:delegate_app/features/auth/domain/phone_otp.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:delegate_app/features/auth/presentation/otp_messages.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/injection_container.dart';
 
-/// Arabic confirmation step shown after a delegate custom-token sign-in.
+/// Phone confirmation step shown after a delegate (or HR) custom-token
+/// sign-in. Follows the app language; the code row is always LTR (TAS-746).
 class DelegatePhoneOtpView extends StatefulWidget {
   final String phoneE164;
   final DelegatePhoneOtpClient? client;
@@ -44,7 +48,10 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
   late final SmsRetriever _smsRetriever;
   String? _verificationId;
   int? _resendToken;
-  String? _error;
+
+  /// Error as a function of the current locale, so a language switch while
+  /// the message is visible re-renders it (TAS-746).
+  String Function(AppLocalizations l10n)? _error;
   String? _pendingAutoCode;
   bool _sending = true;
   bool _confirming = false;
@@ -138,9 +145,9 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
           if (!mounted || _finished) return;
           setState(() {
             _sending = false;
-            _error = error.failure == PhoneOtpLinkFailure.other
-                ? phoneOtpSendFailedMessage
-                : error.message; // own text: PhoneOtpLinkException (phone_otp.dart)
+            final failure = error.failure;
+            _error = (l10n) =>
+                localizedPhoneOtpFailure(l10n, failure, sending: true);
           });
           if (error.failure == PhoneOtpLinkFailure.expired) {
             _ticker?.cancel();
@@ -152,7 +159,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       if (!mounted || _finished) return;
       setState(() {
         _sending = false;
-        _error = phoneOtpSendFailedMessage;
+        _error = (l10n) => l10n.phoneOtpSendFailed;
       });
     }
   }
@@ -174,7 +181,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       return;
     }
     if (code.length != _codeLength) {
-      setState(() => _error = 'أدخل رمز التحقق');
+      setState(() => _error = (l10n) => l10n.phoneOtpEnterCode);
       return;
     }
     setState(() {
@@ -188,8 +195,8 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       if (!mounted || _finished) return;
       setState(() {
         _confirming = false;
-        _error =
-            error.message; // own text: PhoneOtpLinkException (phone_otp.dart)
+        final failure = error.failure;
+        _error = (l10n) => localizedPhoneOtpFailure(l10n, failure);
         if (error.failure == PhoneOtpLinkFailure.expired) {
           _secondsLeft = 0;
         }
@@ -201,7 +208,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       if (!mounted || _finished) return;
       setState(() {
         _confirming = false;
-        _error = phoneOtpGenericMessage;
+        _error = (l10n) => l10n.phoneOtpGeneric;
       });
     }
   }
@@ -212,12 +219,15 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
     context.read<AuthBloc>().add(const PhoneOtpVerified());
   }
 
-  PinTheme _pinTheme(ColorScheme colorScheme, {Color? borderColor}) {
+  PinTheme _pinTheme(
+    ColorScheme colorScheme,
+    TextTheme textTheme, {
+    Color? borderColor,
+  }) {
     return PinTheme(
       width: 44,
       height: 48,
-      textStyle: TextStyle(
-        fontSize: 18,
+      textStyle: textTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
@@ -232,246 +242,247 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
+    final error = _error?.call(l10n);
     final canResend =
         !_sending &&
         !_confirming &&
         _secondsLeft == 0 &&
         _verificationId != null;
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: colorScheme.surface,
-        body: SafeArea(
-          child: FadeTransition(
-            opacity: _fade,
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 24,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: colorScheme.outlineVariant),
+    // TAS-746: no forced direction; the screen follows the app language.
+    return Scaffold(
+      backgroundColor: colorScheme.surface,
+      body: SafeArea(
+        child: FadeTransition(
+          opacity: _fade,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(TashilSpacing.xl),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: colorScheme.outlineVariant),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      TashilSpacing.lg,
+                      TashilSpacing.xl,
+                      TashilSpacing.lg,
+                      TashilSpacing.lg,
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.sms_rounded,
-                            color: colorScheme.primary,
-                            size: 36,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.sms_rounded,
+                          color: colorScheme.primary,
+                          size: 36,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.phoneOtpTitle,
+                          textAlign: TextAlign.center,
+                          style: textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: colorScheme.onSurface,
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'تأكيد رقم الجوال',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: colorScheme.onSurface,
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.phoneOtpSentTo,
+                          textAlign: TextAlign.center,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'أدخل رمز التحقق المرسل إلى',
+                        ),
+                        const SizedBox(height: 4),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            widget.phoneE164,
                             textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.normal,
+                            textDirection: TextDirection.ltr,
+                            style: textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text(
-                              widget.phoneE164,
-                              textAlign: TextAlign.center,
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.normal,
-                                color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 20),
+                        if (_sending)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        // iOS maps AutofillHints.oneTimeCode to
+                        // textContentType = oneTimeCode, so the code appears
+                        // on the QuickType bar. One tap fills every box and
+                        // onCompleted submits it. Android uses smsRetriever,
+                        // which is Pinput's replacement for
+                        // androidSmsAutofillMethod: smsRetrieverApi.
+                        // Pinput disposes that listener with the field.
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: AutofillGroup(
+                            child: Pinput(
+                              key: ValueKey(_inputGeneration),
+                              length: _codeLength,
+                              controller: _codeController,
+                              smsRetriever: _smsRetriever,
+                              autofillHints: const [AutofillHints.oneTimeCode],
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.done,
+                              autofocus: true,
+                              enabled: !_confirming,
+                              closeKeyboardWhenCompleted: true,
+                              pinAnimationType: PinAnimationType.none,
+                              isCursorAnimationEnabled: false,
+                              animationDuration: AppMotionDurations.short4,
+                              animationCurve:
+                                  AppMotionCurves.standardDecelerate,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              defaultPinTheme: _pinTheme(
+                                colorScheme,
+                                textTheme,
+                              ),
+                              focusedPinTheme: _pinTheme(
+                                colorScheme,
+                                textTheme,
+                                borderColor: colorScheme.primary,
+                              ),
+                              submittedPinTheme: _pinTheme(
+                                colorScheme,
+                                textTheme,
+                              ),
+                              errorPinTheme: _pinTheme(
+                                colorScheme,
+                                textTheme,
+                                borderColor: colorScheme.error,
+                              ),
+                              forceErrorState: error != null,
+                              separatorBuilder: (_) => const SizedBox(width: 8),
+                              onChanged: (value) {
+                                if (_error != null &&
+                                    value.length < _codeLength) {
+                                  setState(() => _error = null);
+                                }
+                              },
+                              onCompleted: _onPinCompleted,
+                              onSubmitted: (_) => _confirm(),
+                            ),
+                          ),
+                        ),
+                        if (error != null) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.error_outline_rounded,
+                                size: 18,
+                                color: colorScheme.error,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  error,
+                                  key: const ValueKey('phone_otp_error'),
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.center,
+                          child: TextButton.icon(
+                            onPressed: canResend
+                                ? () => _send(resend: true)
+                                : null,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(
+                              _secondsLeft > 0
+                                  ? l10n.phoneOtpResendIn(_secondsLeft)
+                                  : l10n.phoneOtpResend,
+                              style: textTheme.labelLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
-                          if (_sending)
-                            const Padding(
-                              padding: EdgeInsets.only(bottom: 12),
-                              child: Center(child: CircularProgressIndicator()),
-                            ),
-                          // iOS maps AutofillHints.oneTimeCode to
-                          // textContentType = oneTimeCode, so the code appears
-                          // on the QuickType bar. One tap fills every box and
-                          // onCompleted submits it. Android uses smsRetriever,
-                          // which is Pinput's replacement for
-                          // androidSmsAutofillMethod: smsRetrieverApi.
-                          // Pinput disposes that listener with the field.
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: AutofillGroup(
-                              child: Pinput(
-                                key: ValueKey(_inputGeneration),
-                                length: _codeLength,
-                                controller: _codeController,
-                                smsRetriever: _smsRetriever,
-                                autofillHints: const [
-                                  AutofillHints.oneTimeCode,
-                                ],
-                                keyboardType: TextInputType.number,
-                                textInputAction: TextInputAction.done,
-                                autofocus: true,
-                                enabled: !_confirming,
-                                closeKeyboardWhenCompleted: true,
-                                pinAnimationType: PinAnimationType.none,
-                                isCursorAnimationEnabled: false,
-                                animationDuration: AppMotionDurations.short4,
-                                animationCurve:
-                                    AppMotionCurves.standardDecelerate,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                ],
-                                defaultPinTheme: _pinTheme(colorScheme),
-                                focusedPinTheme: _pinTheme(
-                                  colorScheme,
-                                  borderColor: colorScheme.primary,
-                                ),
-                                submittedPinTheme: _pinTheme(colorScheme),
-                                errorPinTheme: _pinTheme(
-                                  colorScheme,
-                                  borderColor: colorScheme.error,
-                                ),
-                                forceErrorState: _error != null,
-                                separatorBuilder: (_) =>
-                                    const SizedBox(width: 8),
-                                onChanged: (value) {
-                                  if (_error != null &&
-                                      value.length < _codeLength) {
-                                    setState(() => _error = null);
-                                  }
-                                },
-                                onCompleted: _onPinCompleted,
-                                onSubmitted: (_) => _confirm(),
-                              ),
+                        ),
+                        const SizedBox(height: 8),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant,
                             ),
                           ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 12),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          child: SizedBox(
+                            height: 48,
+                            child: Row(
                               children: [
-                                Icon(
-                                  Icons.error_outline_rounded,
-                                  size: 18,
-                                  color: colorScheme.error,
-                                ),
-                                const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(
-                                    _error!,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: colorScheme.error,
+                                  child: TextButton(
+                                    onPressed: _confirming
+                                        ? null
+                                        : () => context.read<AuthBloc>().add(
+                                            const PhoneOtpCancelled(),
+                                          ),
+                                    child: Text(
+                                      l10n.cancel,
+                                      style: TextStyle(
+                                        color: colorScheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
+                                  ),
+                                ),
+                                VerticalDivider(
+                                  width: 1,
+                                  color: colorScheme.outlineVariant,
+                                ),
+                                Expanded(
+                                  child: TextButton(
+                                    onPressed:
+                                        (_sending ||
+                                            _confirming ||
+                                            _verificationId == null)
+                                        ? null
+                                        : _confirm,
+                                    child: _confirming
+                                        ? SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: colorScheme.primary,
+                                            ),
+                                          )
+                                        : Text(
+                                            l10n.otpConfirm,
+                                            style: TextStyle(
+                                              color: colorScheme.primary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                          const SizedBox(height: 16),
-                          Align(
-                            alignment: Alignment.center,
-                            child: TextButton.icon(
-                              onPressed: canResend
-                                  ? () => _send(resend: true)
-                                  : null,
-                              icon: const Icon(Icons.refresh_rounded),
-                              label: Text(
-                                _secondsLeft > 0
-                                    ? 'إعادة الإرسال بعد $_secondsLeft ث'
-                                    : 'إعادة إرسال الرمز',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
                           ),
-                          const SizedBox(height: 8),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant,
-                              ),
-                            ),
-                            child: SizedBox(
-                              height: 48,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: TextButton(
-                                      onPressed: _confirming
-                                          ? null
-                                          : () => context.read<AuthBloc>().add(
-                                              const PhoneOtpCancelled(),
-                                            ),
-                                      child: Text(
-                                        'إلغاء',
-                                        style: TextStyle(
-                                          color: colorScheme.onSurfaceVariant,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  VerticalDivider(
-                                    width: 1,
-                                    color: colorScheme.outlineVariant,
-                                  ),
-                                  Expanded(
-                                    child: TextButton(
-                                      onPressed:
-                                          (_sending ||
-                                              _confirming ||
-                                              _verificationId == null)
-                                          ? null
-                                          : _confirm,
-                                      child: _confirming
-                                          ? SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: colorScheme.primary,
-                                              ),
-                                            )
-                                          : Text(
-                                              'تأكيد',
-                                              style: TextStyle(
-                                                color: colorScheme.primary,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
