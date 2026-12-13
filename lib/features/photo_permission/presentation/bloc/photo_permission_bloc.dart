@@ -19,6 +19,7 @@ import 'package:delegate_app/features/photo_permission/data/datasources/photo_pe
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/models/photo_permission_model.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission_list.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/domain/usecases/request_photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/domain/usecases/approve_photo_permission.dart';
@@ -80,6 +81,31 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       }
     }
     return result;
+  }
+
+  /// TAS-878: a local-cache answer may miss documents (the Firestore cache
+  /// never held them, or was cleared), so it must not replace what is shown.
+  /// Merge by id instead: a document the cache has wins (so a permission the
+  /// supervisor closed is replaced by its closed version), and the shown ones
+  /// the cache does not have stay.
+  static List<PhotoPermission> _mergeCacheResult(
+    List<PhotoPermission> shown,
+    List<PhotoPermission> fromCache,
+  ) {
+    String keyOf(PhotoPermission p) => p.uid.isNotEmpty
+        ? '${p.companyUID}_${p.uid}'
+        : '${p.companyUID}_${p.createdAt.millisecondsSinceEpoch}';
+    final cacheKeys = {for (final p in fromCache) keyOf(p)};
+    return _deduplicatePermissions([
+      ...fromCache,
+      ...shown.where((p) => !cacheKeys.contains(keyOf(p))),
+    ]);
+  }
+
+  /// TAS-878: only permissions usable today, for the capture screen.
+  static List<PhotoPermission> _activeToday(List<PhotoPermission> list) {
+    final now = DateTime.now();
+    return list.where((p) => isPhotoPermissionActiveOn(p, now)).toList();
   }
 
   static Future<List<PhotoPermission>?> _loadDiskCache(String storageKey) async {
@@ -278,6 +304,17 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         }
       },
       (permissions) async {
+        if (PhotoPermissionList.cameFromCache(permissions)) {
+          // TAS-878: offline answer. Keep the saved list (and the counters
+          // the marketing screens read) and only merge what the cache knows.
+          final merged = _mergeCacheResult(
+            _permissionsCache[cacheKey] ?? const [],
+            permissions,
+          );
+          _permissionsCache[cacheKey] = merged;
+          emit(PhotoPermissionsLoaded(permissions: merged));
+          return;
+        }
         final deduped = _deduplicatePermissions(permissions);
         _permissionsCache[cacheKey] = deduped;
         await _saveDiskCache(
@@ -300,9 +337,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     bool hasEmittedCache = false;
 
     // 1. Instant 0ms In-Memory Cache Emit
+    // TAS-878: a saved list can be from an earlier day, so only show the
+    // permissions that are still usable today.
     final memCached = _ongoingCache[cacheKey];
     if (memCached != null && memCached.isNotEmpty) {
-      emit(OngoingPermissionsLoaded(permissions: memCached));
+      emit(OngoingPermissionsLoaded(permissions: _activeToday(memCached)));
       hasEmittedCache = true;
     } else {
       // 2. Persistent Disk Cache (SharedPreferences) Emit
@@ -310,7 +349,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       if (diskCached != null && diskCached.isNotEmpty) {
         final deduped = _deduplicatePermissions(diskCached);
         _ongoingCache[cacheKey] = deduped;
-        emit(OngoingPermissionsLoaded(permissions: deduped));
+        emit(OngoingPermissionsLoaded(permissions: _activeToday(deduped)));
         hasEmittedCache = true;
       }
     }
@@ -334,6 +373,18 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         }
       },
       (permissions) async {
+        if (PhotoPermissionList.cameFromCache(permissions)) {
+          // TAS-878: offline answer (after a restart the Firestore cache can
+          // come back empty). Never wipe the saved permissions with it: merge
+          // by id, keep the disk copy as it is, and show what is usable today.
+          final merged = _mergeCacheResult(
+            _ongoingCache[cacheKey] ?? const [],
+            permissions,
+          );
+          _ongoingCache[cacheKey] = merged;
+          emit(OngoingPermissionsLoaded(permissions: _activeToday(merged)));
+          return;
+        }
         final deduped = _deduplicatePermissions(permissions);
         _ongoingCache[cacheKey] = deduped;
         await _saveDiskCache(storageKey, deduped);

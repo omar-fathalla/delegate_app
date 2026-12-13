@@ -474,8 +474,12 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
   }
 
   Widget _buildEmptyState(ThemeData theme) {
+    // TAS-856: side padding and centred text, so a long line never starts
+    // at the screen edge.
     return Center(
-      child: Column(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: TashilSpacing.xl),
+        child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
@@ -486,6 +490,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           const SizedBox(height: 16),
           Text(
             _l10n.sppEmptyTitle,
+            textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onSurfaceVariant,
@@ -495,12 +500,14 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             const SizedBox(height: 8),
             Text(
               _l10n.sppEmptyMessage,
+              textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
             ),
           ],
         ],
+      ),
       ),
     );
   }
@@ -690,7 +697,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
               ),
             ],
             const SizedBox(height: 10),
-            ExpandableBranchText(branchNames: permission.branchNames),
+            ExpandableBranchText(
+              branchNames: permission.branchNames,
+              status: permission.status,
+            ),
             if (isApproved || _isSuperAdmin) ...[
               const Divider(height: 24),
               Row(
@@ -887,12 +897,17 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        _l10n.hrTabsSendNewPhotoRequest,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      // TAS-856: a long title wraps instead of pushing the
+                      // close button off screen.
+                      Expanded(
+                        child: Text(
+                          _l10n.hrTabsSendNewPhotoRequest,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -919,12 +934,12 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                           children: [
                             Icon(Icons.category_rounded, color: colorScheme.primary, size: 20),
                             const SizedBox(width: 8),
-                            Text(
+                            Flexible(child: Text(
                               _l10n.hrTabsDepartmentToPhotograph,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -973,19 +988,19 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Flexible(child: Row(
                               children: [
                                 Icon(Icons.timer_rounded, color: colorScheme.primary, size: 20),
                                 const SizedBox(width: 8),
-                                Text(
+                                Flexible(child: Text(
                                   _l10n.hrTabsPermissionDuration,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
-                                ),
+                                )),
                               ],
-                            ),
-                            Container(
+                            )),
+                            Flexible(child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
                                 color: colorScheme.primary,
@@ -998,7 +1013,7 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -1006,10 +1021,10 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                           children: [
                             Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
-                            Text(
+                            Flexible(child: Text(
                               _l10n.photoReqStartDateToday(DateFormat('yyyy-MM-dd').format(_startDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -1017,10 +1032,10 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                           children: [
                             Icon(Icons.event_available_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
-                            Text(
+                            Flexible(child: Text(
                               _l10n.photoReqEndDateAuto(DateFormat('yyyy-MM-dd').format(_endDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
+                            )),
                           ],
                         ),
                       ],
@@ -1041,45 +1056,31 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Flexible(child: Row(
                               children: [
                                 Icon(Icons.store_rounded, color: colorScheme.secondary, size: 20),
                                 const SizedBox(width: 8),
-                                Text(
+                                Flexible(child: Text(
                                   _l10n.hrTabsBranchScope,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
-                                ),
+                                )),
                               ],
-                            ),
+                            )),
                             if (isLoadingBranches)
                               const SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            else
-                              // A long chain name must not push the row off screen.
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.secondary,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    chainName.isNotEmpty
-                                        ? _l10n.photoReqChainBranchesCount(chainName, branches.length)
-                                        : _l10n.hrTabsAllBranchesCount(branches.length),
-                                    key: const ValueKey('photo_request_branch_count'),
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                      color: colorScheme.onSecondary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
+                            else if (!branchesState.failed)
+                              // TAS-856: the count only, so it always shows.
+                              // Not after a failed load: that is not «no
+                              // branches» (the error line says why).
+                              PhotoRequestBranchCountChip(
+                                count: branches.length,
+                                borderRadius: TashilRadius.extraLarge,
                               ),
                           ],
                         ),
@@ -1092,6 +1093,14 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
+                        // TAS-856: the branch names under the count.
+                        if (branchesState.canSubmit) ...[
+                          const SizedBox(height: 8),
+                          ExpandableBranchText(
+                            branchNames: branches.map((b) => b.branchName).toList(),
+                            status: 'pending',
+                          ),
+                        ],
                         PhotoRequestBranchesProblem(
                           state: branchesState,
                           retry: retryBranches,
@@ -1103,8 +1112,8 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                     ),
                   ),
                   const SizedBox(height: 24),
-                  FilledButton(
-                    key: const ValueKey('photo_request_submit'),
+                  PhotoRequestSubmitButton(
+                    borderRadius: TashilRadius.medium,
                     onPressed: !branchesState.canSubmit
                         ? null
                         : () {
@@ -1124,18 +1133,6 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                                 );
                             Navigator.pop(context);
                           },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      chainName.isNotEmpty
-                          ? _l10n.photoReqSubmitChainBranches(chainName)
-                          : _l10n.hrTabsSubmitForApproval,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
-                    ),
                   ),
                 ],
               ),
@@ -1150,7 +1147,23 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
 class ExpandableBranchText extends StatefulWidget {
   final List<String> branchNames;
 
-  const ExpandableBranchText({super.key, required this.branchNames});
+  /// The permission's status (TAS-856): a request that is not approved
+  /// (pending, rejected…) lists the *requested* branches; approved, and null
+  /// (the old behaviour), the approved ones.
+  final String? status;
+
+  const ExpandableBranchText({
+    super.key,
+    required this.branchNames,
+    this.status,
+  });
+
+  /// Anything but approved is a request, the same split as the card's
+  /// status badge; null keeps the old «approved» text.
+  bool get _isRequest {
+    final s = status?.toLowerCase().trim();
+    return s != null && s != 'approved';
+  }
 
   @override
   State<ExpandableBranchText> createState() => _ExpandableBranchTextState();
@@ -1198,14 +1211,20 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
                   color: hasBranches ? colorScheme.primary : colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
-                Text(
+                Flexible(
+                  child: Text(
                   hasBranches
-                      ? _l10n.sppApprovedBranches(widget.branchNames.length)
-                      : _l10n.sppNoApprovedBranches,
+                      ? (widget._isRequest
+                            ? _l10n.sppRequestedBranches(widget.branchNames.length)
+                            : _l10n.sppApprovedBranches(widget.branchNames.length))
+                      : (widget._isRequest
+                            ? _l10n.sppNoRequestedBranches
+                            : _l10n.sppNoApprovedBranches),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: hasBranches ? colorScheme.primary : colorScheme.onSurfaceVariant,
                   ),
+                ),
                 ),
                 if (hasBranches) ...[
                   const SizedBox(width: 8),

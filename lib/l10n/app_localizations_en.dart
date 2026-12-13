@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3276,6 +3275,200 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catOther => 'Other';
 
   @override
+  String get prsPageTitle => 'Fine rules and settings';
+
+  @override
+  String get prsPageSubtitle =>
+      'Manage violation items, confidentiality and visibility';
+
+  @override
+  String get prsSyncTitle => 'Sync the official schedule';
+
+  @override
+  String prsSyncBody(int count) {
+    return 'Any items missing from the approved official schedule ($count violations) will be imported. Items already there will not change. Continue?';
+  }
+
+  @override
+  String get prsSyncAction => 'Sync';
+
+  @override
+  String prsSyncAddedSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count missing items were added from the official schedule.',
+      one: '1 missing item was added from the official schedule.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prsSyncNothingMissingSnack =>
+      'All official schedule items are already there. Nothing was changed.';
+
+  @override
+  String prsSyncError(String error) {
+    return 'Could not sync the official schedule: $error';
+  }
+
+  @override
+  String get prsSeedErrorTitle => 'Could not load the official schedule';
+
+  @override
+  String get prsSeedErrorBody =>
+      'There are no fine items yet and adding the official schedule failed. Check the connection and try again.';
+
+  @override
+  String get prsAddFab => 'Add fine';
+
+  @override
+  String get prsStatTotal => 'Total items';
+
+  @override
+  String get prsConfidentialShort => 'Confidential';
+
+  @override
+  String get prsPublicShort => 'Public';
+
+  @override
+  String get prsSearchHint => 'Search fine items or categories...';
+
+  @override
+  String get prsFilterConfidential => 'Confidential (4 roles only)';
+
+  @override
+  String get prsConfidentialRule => 'Confidential fine';
+
+  @override
+  String get prsPublicRule => 'Public fine';
+
+  @override
+  String get prsConfidentialExplain =>
+      'This fine is confidential and visible only to:\n• Super Admin\n• Technical Support\n• The company admin / supervisor\n• The delegate who committed the violation.';
+
+  @override
+  String get prsPublicExplain =>
+      'This fine is public and visible to all the supervisors and branches marketing managers involved.';
+
+  @override
+  String get prsGotIt => 'OK';
+
+  @override
+  String get prsConfidentialTooltip => 'Confidential fine (tap for details)';
+
+  @override
+  String get prsPublicTooltip => 'Public fine (tap for details)';
+
+  @override
+  String get prsMakePublicTooltip => 'Remove restriction (make public)';
+
+  @override
+  String get prsMakeConfidentialTooltip =>
+      'Restrict the fine (make confidential)';
+
+  @override
+  String get prsEditTooltip => 'Edit';
+
+  @override
+  String get prsFirstFineTooltip => 'First fine';
+
+  @override
+  String get prsRepeatFineTooltip => 'If repeated';
+
+  @override
+  String get prsEmptyTitle => 'No fine items match your search';
+
+  @override
+  String get prsEmptyBody =>
+      'Add a new fine with the button below, or sync the official schedule.';
+
+  @override
+  String prsRestrictedSnack(String title) {
+    return 'The fine ($title) is now confidential and limited to 4 roles only.';
+  }
+
+  @override
+  String prsUnrestrictedSnack(String title) {
+    return 'The fine ($title) is now public.';
+  }
+
+  @override
+  String prsToggleError(String error) {
+    return 'Could not change the fine\'s confidentiality: $error';
+  }
+
+  @override
+  String get prsEditRuleTitle => 'Edit fine item';
+
+  @override
+  String get prsAddRuleTitle => 'Add a new fine';
+
+  @override
+  String get prsFormSection => 'Fine and violation details';
+
+  @override
+  String get prsNameLabel => 'Fine / violation name *';
+
+  @override
+  String get prsNameHint => 'e.g. late for work, no ID card...';
+
+  @override
+  String get prsNameRequired => 'Enter the fine name';
+
+  @override
+  String get prsFirstFineLabel => 'First fine amount *';
+
+  @override
+  String get prsRequired => 'Required';
+
+  @override
+  String get prsInvalidAmount => 'Enter a valid amount';
+
+  @override
+  String get prsRepeatFineLabel => 'Repeat amount (optional)';
+
+  @override
+  String get prsCategoryLabel => 'Violation category';
+
+  @override
+  String get prsConfidentialSwitchHint =>
+      'When on: shown only to Super Admin, Technical Support, the company supervisor and the delegate involved.';
+
+  @override
+  String get prsUpdatedSnack => 'The fine was updated.';
+
+  @override
+  String get prsAddedSnack => 'The new fine item was added.';
+
+  @override
+  String prsSaveError(String error) {
+    return 'Could not save the fine item: $error';
+  }
+
+  @override
+  String get prsSaveChanges => 'Save changes';
+
+  @override
+  String get prsAddRuleButton => 'Add fine';
+
+  @override
+  String get prsDeleteConfirmTitle => 'Confirm delete';
+
+  @override
+  String prsDeleteConfirmBody(String title) {
+    return 'Are you sure you want to delete the fine item:\n\"$title\" from the schedule?';
+  }
+
+  @override
+  String get prsDeletedSnack => 'The fine item was deleted.';
+
+  @override
+  String prsDeleteError(String error) {
+    return 'Could not delete the item: $error';
+  }
+
+  @override
   String get catLateArrival => 'Late arrival';
 
   @override
@@ -4301,6 +4494,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hrAttReasonClean => 'Clean, no fraud alerts';
+
+  @override
+  String get hrAttPickCompanyOrChain =>
+      'Pick a company or a chain from the admin screen to see attendance.';
+
+  @override
+  String get hrAttViewerDenied =>
+      'Your account has no permission to see this attendance.';
+
+  @override
+  String get hrAttViewerCheckFailed =>
+      'Couldn\'t verify your account. Check the internet and try again.';
+
+  @override
+  String get hrAttAuditLoadError =>
+      'Couldn\'t load the day\'s security alerts, so attendance is not shown. Try again.';
+
+  @override
+  String get hrAttLeavesLoadError =>
+      'Couldn\'t load the approved leaves, so attendance is not shown. Try again.';
 
   @override
   String hrAttRefreshError(String error) {
@@ -7123,6 +7336,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String hrTabsRequestedBranches(int count) {
+    return 'Requested branches ($count):';
+  }
+
+  @override
   String get hrTabsCancelRequest => 'Cancel request';
 
   @override
@@ -7162,16 +7380,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrTabsBranchScope => 'Branch scope:';
 
   @override
-  String hrTabsAllBranchesCount(int count) {
-    return 'All branches ($count)';
-  }
-
-  @override
   String get hrTabsPermissionAppliesAllBranches =>
       'The photo permission will apply automatically to all approved company branches.';
-
-  @override
-  String get hrTabsSubmitForApproval => 'Submit for approval (all branches)';
 
   @override
   String get hrTabsChainsLoadError =>
@@ -8409,6 +8619,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sppRequestedBranches(int count) {
+    return 'Requested branches ($count)';
+  }
+
+  @override
+  String get sppNoRequestedBranches => 'No requested branches';
+
+  @override
   String get sppNoApprovedBranches => 'No approved branches';
 
   @override
@@ -9446,19 +9664,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String photoReqChainBranchesCount(String chain, int count) {
-    return '$chain branches ($count)';
-  }
-
-  @override
   String photoReqAppliesChainBranches(String chain) {
     return 'The photo permission will apply automatically to all branches of ($chain) only.';
   }
 
   @override
-  String photoReqSubmitChainBranches(String chain) {
-    return 'Submit for approval ($chain branches)';
+  String photoReqBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get photoReqSubmitForApproval => 'Submit for approval';
 
   @override
   String get photoReqBranchesLoadFailed =>
@@ -9470,7 +9692,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photoReqSent =>
-      'The photo permission request was sent to the marketing team.';
+      'Your photo permission request was sent for approval.';
 
   @override
   String get approverChainAdministration => 'Chain administration';
@@ -10372,4 +10594,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get totpEnable => 'Turn on';
+
+  @override
+  String get marketingLockedChainFallback => 'Chain';
+
+  @override
+  String get adminPenaltiesTitle => 'Penalties';
+
+  @override
+  String get adminPenaltiesTab => 'Penalties';
+
+  @override
+  String get profileStatusLabel => 'Profile status';
 }

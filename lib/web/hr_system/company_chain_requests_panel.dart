@@ -2,10 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/company_chains.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// «طلبات ضم سلاسل» on the web requests page: company-level requests (no
 /// delegate on them). Super admin / technical support see all; a chain
@@ -216,7 +218,11 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
                 children: [
                   const SizedBox(width: 26),
                   Expanded(
-                    child: Text(r.organizationName, style: const TextStyle(fontSize: HrFont.body)),
+                    // TAS-881: the chain name follows the app language.
+                    child: Text(
+                      localizeChainName(r.organizationName, AppLocalizations.of(context)),
+                      style: const TextStyle(fontSize: HrFont.body),
+                    ),
                   ),
                   IconButton(
                     key: CompanyChainRequestsPanel.rejectKey(r.id),

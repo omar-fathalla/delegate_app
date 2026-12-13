@@ -17,6 +17,7 @@ import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_photos_tab.d
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
 import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -27,7 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
-class _MockPhotoBloc extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
+class _MockPhotoBloc
+    extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
     implements PhotoPermissionBloc {}
 
 class _MockBranchBloc extends MockBloc<BranchEvent, BranchState>
@@ -119,9 +121,10 @@ void main() {
     bool inShell = false,
     HrPhotosView initialView = HrPhotosView.photos,
     HrPhotosViewController? controller,
+    Size size = const Size(1440, 900),
   }) async {
     WebRuntimePolicy.debugIsWebOverride = web;
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -163,9 +166,7 @@ void main() {
   }
 
   group('web toolbar', () {
-    testWidgets('one line, same order and place on both views', (
-      tester,
-    ) async {
+    testWidgets('one line, same order and place on both views', (tester) async {
       await pumpPage(tester);
       states.add(const CapturedPhotosLoaded(photos: []));
       await tester.pump();
@@ -233,6 +234,57 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(kPhotoPermissionExistsCode), findsNothing);
+  });
+
+  // TAS-856: a pending or rejected request lists the requested branches;
+  // only an approved one says «approved».
+  group('permission card branch label (TAS-856)', () {
+    PhotoPermission perm(String id, String status, List<String> names) {
+      final now = DateTime.now();
+      return PhotoPermission(
+        uid: id,
+        organizationUID: 'seed-fake-org',
+        companyUID: 'seed-fake-co-alpha',
+        companyName: 'شركة تجريبية',
+        branchIds: [for (var i = 0; i < names.length; i++) 'b$i'],
+        branchNames: names,
+        startDate: now,
+        endDate: now.add(const Duration(days: 30)),
+        status: status,
+        requestedBy: 'seed-fake-hr',
+        createdAt: now,
+        updatedAt: now,
+        isSupervisorEnabled: status == 'approved',
+      );
+    }
+
+    for (final (status, names, label) in [
+      ('pending', ['فرع 1', 'فرع 2'], 'الفروع المطلوبة (2):'),
+      ('pending', <String>[], 'الفروع المطلوبة (0):'),
+      ('rejected', ['فرع 1'], 'الفروع المطلوبة (1):'),
+      ('approved', ['فرع 1'], 'الفروع المعتمدة (1):'),
+    ]) {
+      testWidgets('$status with ${names.length} branches: $label', (
+        tester,
+      ) async {
+        // The test font draws every glyph 1em wide: a wide view keeps the
+        // card's action row on screen.
+        await pumpPage(
+          tester,
+          initialView: HrPhotosView.permissions,
+          size: const Size(2600, 1400),
+        );
+        states.add(
+          PhotoPermissionsLoaded(permissions: [perm('p1', status, names)]),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(label), findsOneWidget);
+        if (status != 'approved') {
+          expect(find.textContaining('الفروع المعتمدة'), findsNothing);
+        }
+      });
+    }
   });
 
   group('permissions view (TAS-149)', () {
@@ -325,7 +377,9 @@ void main() {
       await pumpPage(tester, initialView: HrPhotosView.permissions);
       await showPermissions(tester);
 
-      await tester.tap(find.byKey(const ValueKey('hr_photos_request_permission')));
+      await tester.tap(
+        find.byKey(const ValueKey('hr_photos_request_permission')),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsOneWidget);

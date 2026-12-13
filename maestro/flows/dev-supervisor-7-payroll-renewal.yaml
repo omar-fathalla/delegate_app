@@ -13,7 +13,16 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "[\\s\\S]*مسيرات الرواتب الشهرية[\\s\\S]*Fake Company Alpha[\\s\\S]*"
     timeout: 60000
+# TAS-872: the list is sorted by fullName (code units), so other fake
+# delegates («Fake Delegate TAS-…») can push alpha 1 below the screen, and
+# assertVisible does not scroll. Search each name instead, clearing between
+# the two (inputText appends; the filter matches the whole text).
+- tapOn: "بحث باسم المندوب أو رقم الهاتف[\\s\\S]*"
+- inputText: "alpha 1"
+- hideKeyboard
 - assertVisible: "[\\s\\S]*Fake Delegate alpha 1[\\s\\S]*"
+- tapOn: "محو النص|Clear text"
+# The clear button does not focus the field; the hint is back after it.
 - tapOn: "بحث باسم المندوب أو رقم الهاتف[\\s\\S]*"
 - inputText: "alpha 2"
 - hideKeyboard
