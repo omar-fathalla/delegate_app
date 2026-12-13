@@ -51,7 +51,6 @@ async function code(promise) {
       code: e.code,
       reason: String(e.message || ""),
       details: e.details,
-      httpCode: typeof e.toJSON === "function" ? e.toJSON().status : undefined,
     };
   }
 }
@@ -390,6 +389,15 @@ test.describe("TAS-902: refusals carry details.reason", () => {
     await db.doc(delPath("o1", "c1", "d-off")).set({
       uid: "d-off", status: "disabled", organizationUID: "o1", companyUID: "c1", documents: [],
     });
+    // Its own approved photo, so the already_approved row does not lean on
+    // the earlier tests' state of d1.
+    await db.doc(delPath("o1", "c1", "d-appr")).set({
+      uid: "d-appr", status: "active", organizationUID: "o1", companyUID: "c1",
+      documents: [{
+        documentKey: "personalPhoto", documentStatus: "approved",
+        documentURL: storageUrl("d-appr", "personalPhoto_0.jpg"), uploadedAt: "2026-01-01",
+      }],
+    });
     await db.doc(delPath("o1", "c1", "d-rev")).set({
       uid: "d-rev", status: "active", organizationUID: "o1", companyUID: "c1",
       documents: [{
@@ -461,7 +469,7 @@ test.describe("TAS-902: refusals carry details.reason", () => {
   });
 
   test("review of an approved document -> already_approved", async () => {
-    expectRefusal(await run({...base, approve: true}),
+    expectRefusal(await run({...base, uid: "d-appr", approve: true}),
       "failed-precondition", "هذا المستند معتمد مسبقاً.", "already_approved");
   });
 

@@ -77,7 +77,8 @@ Future<String> resolveDelegateDocumentFolder(String profileUid) async {
 /// display text. The screen turns it into the app language with
 /// `supervisorDocFailureText` (presentation/utils).
 ///
-/// Reasons: a known callable reason ([kSupervisorDocCallableReasons]), an
+/// Reasons: a known callable reason ([kSupervisorDocCallableReasons], or
+/// [kPrivilegedDocCallableReasons] from `details.reason`, TAS-902), an
 /// intent reason (`intent_*` from `ensureStorageUploadIntentReason`),
 /// [kDocReplaceStorageCanceled], [kDocReplaceStorageNetwork],
 /// [kDocReplaceServerUpdateFailed], [kDocReplaceReviewUpdateFailed],
