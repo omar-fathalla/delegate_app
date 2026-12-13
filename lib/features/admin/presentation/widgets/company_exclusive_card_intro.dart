@@ -4,22 +4,13 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Badge row, title, and body of the company multi-org card on admin home.
+///
+/// TAS-934: every text comes from the ARB (`hrShellExclusive*`, the same keys
+/// the HR web card uses), so the card follows the app language as one unit.
 class CompanyExclusiveCardIntro extends StatelessWidget {
-  const CompanyExclusiveCardIntro({
-    super.key,
-    required this.isArabic,
-    required this.isFreePromotion,
-  });
+  const CompanyExclusiveCardIntro({super.key, required this.isFreePromotion});
 
-  final bool isArabic;
   final bool isFreePromotion;
-
-  static const String badgeAr = 'ميزة حصرية للشركات';
-  static const String titleAr = 'متابعة مناديبك في كافة السلاسل من مكان واحد';
-  static const String bodyFreeAr =
-      'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.';
-  static const String bodyAr =
-      'الآن يمكن لشركتك إضافة ومتابعة حضور وانصراف مناديبها المتواجدين في فروع السلاسل التجارية والمنظمات الأخرى، مع تقارير انضباط ميداني موحدة ولحظية.';
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +29,11 @@ class CompanyExclusiveCardIntro extends StatelessWidget {
           runSpacing: TashilSpacing.xs,
           children: [
             SummaryLabel(
-              isArabic ? badgeAr : 'Exclusive for Companies',
+              l10n.hrShellExclusiveBadge,
               container: colorScheme.primaryContainer,
               onContainer: colorScheme.onPrimaryContainer,
             ),
             if (isFreePromotion)
-              // TAS-934: the badge follows the app language.
               SummaryLabel(
                 l10n.hrShellExclusiveFreeUntil,
                 container: semantic.successContainer,
@@ -66,9 +56,7 @@ class CompanyExclusiveCardIntro extends StatelessWidget {
             const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
-                isArabic
-                    ? titleAr
-                    : 'Track Your Delegates Across All Retail Chains',
+                l10n.hrShellExclusiveTitle,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -78,11 +66,9 @@ class CompanyExclusiveCardIntro extends StatelessWidget {
         ),
         const SizedBox(height: TashilSpacing.sm),
         Text(
-          isArabic
-              ? (isFreePromotion ? bodyFreeAr : bodyAr)
-              : isFreePromotion
+          isFreePromotion
               ? l10n.hrShellExclusiveBodyFree
-              : 'Your company can now add and track delegate attendance across partner retail chains and organizations in real time from this dashboard.',
+              : l10n.hrShellExclusiveBody,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
           ),

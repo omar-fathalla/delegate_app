@@ -7,6 +7,7 @@ import 'package:delegate_app/features/admin/presentation/widgets/subscription_re
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../support/promo_screenshot_harness.dart';
 
@@ -177,7 +178,6 @@ void main() {
       promoTestApp(
         theme: theme,
         child: const CompanyExclusiveCardIntro(
-          isArabic: true,
           isFreePromotion: false,
         ),
       ),
@@ -195,7 +195,6 @@ void main() {
       promoTestApp(
         theme: theme,
         child: const CompanyExclusiveCardIntro(
-          isArabic: true,
           isFreePromotion: true,
         ),
       ),
@@ -204,7 +203,9 @@ void main() {
   });
 
   // TAS-934: in English the whole card, the free badge included, is English.
-  final arabicLetters = RegExp(r'[\u0600-\u06FF]');
+  final arabicLetters = RegExp(
+    r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]',
+  );
   for (final isFree in [true, false]) {
     testWidgets('admin home intro is all English in English (free: $isFree)', (
       tester,
@@ -215,7 +216,6 @@ void main() {
           theme: theme,
           locale: const Locale('en'),
           child: CompanyExclusiveCardIntro(
-            isArabic: false,
             isFreePromotion: isFree,
           ),
         ),
@@ -224,10 +224,16 @@ void main() {
         find.text('Free until 31/12'),
         isFree ? findsOneWidget : findsNothing,
       );
-      expect(find.text('Exclusive for Companies'), findsOneWidget);
+      final en = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(en.hrShellExclusiveBadge), findsOneWidget);
+      expect(find.text(en.hrShellExclusiveTitle), findsOneWidget);
+      expect(
+        find.text(isFree ? en.hrShellExclusiveBodyFree : en.hrShellExclusiveBody),
+        findsOneWidget,
+      );
       final texts = tester
-          .widgetList<Text>(find.byType(Text))
-          .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+          .widgetList<RichText>(find.byType(RichText))
+          .map((t) => t.text.toPlainText())
           .where(arabicLetters.hasMatch)
           .toList();
       expect(texts, isEmpty, reason: 'Arabic text in the English card');

@@ -1049,7 +1049,6 @@ class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CompanyExclusiveCardIntro(
-              isArabic: isArabic,
               isFreePromotion: SubscriptionCycleHelper.isFreePromotionActive(
                 null,
                 adminDelegate.companyUID,
