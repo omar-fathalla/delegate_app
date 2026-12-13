@@ -16,6 +16,7 @@ import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_photos_tab.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -205,6 +206,26 @@ void main() {
       expect(find.text('طلب إذن تصوير'), findsOneWidget);
       expect(find.text('التقرير الشهري'), findsOneWidget);
     });
+  });
+
+  // TAS-856 (PR 2): the server's «already has a permission» refusal shows
+  // the HR text, never the raw code.
+  testWidgets('an existing permission shows hrTabsPhotoPermissionExists', (
+    tester,
+  ) async {
+    await pumpPage(tester, initialView: HrPhotosView.permissions);
+    states.add(
+      const PhotoPermissionError(
+        message: kPhotoPermissionExistsCode,
+        alreadyExists: true,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final l10n = lookupAppLocalizations(const Locale('ar'));
+    // The snackbar and the error view both.
+    expect(find.text(l10n.hrTabsPhotoPermissionExists), findsWidgets);
+    expect(find.text(kPhotoPermissionExistsCode), findsNothing);
   });
 
   group('permissions view (TAS-149)', () {

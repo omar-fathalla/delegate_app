@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -524,7 +525,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             showTashilSnackBar(context, state.message);
             _refreshData();
           } else if (state is PhotoPermissionError) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              photoPermissionErrorText(
+                state,
+                existsText: _l10n.hrTabsPhotoPermissionExists,
+              ),
+            );
           }
         },
         builder: (context, state) {
@@ -733,7 +740,14 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           children: [
                             Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
                             const SizedBox(height: 12),
-                            Text(state.message, style: TextStyle(color: colorScheme.error)),
+                            Text(
+                              // TAS-856: never the raw «exists» code.
+                              photoPermissionErrorText(
+                                state,
+                                existsText: _l10n.hrTabsPhotoPermissionExists,
+                              ),
+                              style: TextStyle(color: colorScheme.error),
+                            ),
                             const SizedBox(height: 16),
                             FilledButton.tonal(
                               onPressed: _refreshData,
