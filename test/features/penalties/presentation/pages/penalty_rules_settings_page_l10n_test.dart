@@ -360,19 +360,30 @@ void main() {
       }
     }
 
-    testWidgets(
-      'dialog amount labels are not cut at 360dp (${locale.languageCode})',
-      (tester) async {
-        await pumpPhone(tester, locale, width: 360, textScale: 1.0);
-        await tester.tap(find.byType(FloatingActionButton));
-        await tester.pumpAndSettle();
-        for (final label in [l10n.prsFirstFineLabel, l10n.prsRepeatFineLabel]) {
-          final paragraph = tester.renderObject<RenderParagraph>(
-            find.text(label).first,
-          );
-          expect(paragraph.didExceedMaxLines, isFalse, reason: '"$label" is cut');
-        }
-      },
-    );
+    for (final scale in const [1.0, 1.3]) {
+      testWidgets(
+        'dialog amount labels are not cut at 360dp, x$scale '
+        '(${locale.languageCode})',
+        (tester) async {
+          await pumpPhone(tester, locale, width: 360, textScale: scale);
+          await tester.tap(find.byType(FloatingActionButton));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          for (final label in [
+            l10n.prsFirstFineLabel,
+            l10n.prsRepeatFineLabel,
+          ]) {
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.text(label).first,
+            );
+            expect(
+              paragraph.didExceedMaxLines,
+              isFalse,
+              reason: '"$label" is cut',
+            );
+          }
+        },
+      );
+    }
   }
 }

@@ -287,8 +287,8 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
               // TAS-931: a narrower side margin than the default 40dp, so the
               // amount labels fit on a 360dp phone.
               insetPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 24,
+                horizontal: TashilSpacing.lg,
+                vertical: TashilSpacing.xl,
               ),
               title: Row(
                 children: [
@@ -355,7 +355,9 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                               keyboardType: TextInputType.number,
                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                               decoration: InputDecoration(
-                                labelText: l10n.prsFirstFineLabel,
+                                // TAS-931: wraps to a second line with a
+                                // large font instead of being cut.
+                                label: Text(l10n.prsFirstFineLabel, maxLines: 2),
                                 // TAS-767: shared rules, no currency word.
                                 prefixIcon: const Icon(Icons.attach_money_rounded),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -371,13 +373,15 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                                 return null;
                               },
                             ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: TashilSpacing.md),
                           TextFormField(
                               controller: repeatedFineController,
                               keyboardType: TextInputType.number,
                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                               decoration: InputDecoration(
-                                labelText: l10n.prsRepeatFineLabel,
+                                // TAS-931: wraps to a second line with a
+                                // large font instead of being cut.
+                                label: Text(l10n.prsRepeatFineLabel, maxLines: 2),
                                 prefixIcon: const Icon(Icons.repeat_rounded),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                               ),
@@ -941,15 +945,14 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
           children: [
             // Top Row: Category badge + Compact Confidential status chip + Switch + Edit/Delete
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // TAS-931: the two chips wrap to a second line when the
                 // category is long, so the switch and the edit/delete buttons
                 // always stay on the card.
                 Expanded(
                   child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+                    spacing: TashilSpacing.sm,
+                    runSpacing: TashilSpacing.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                 // Category Chip
@@ -1012,7 +1015,7 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: TashilSpacing.sm),
 
                 // Confidentiality Toggle Switch
                 Tooltip(
