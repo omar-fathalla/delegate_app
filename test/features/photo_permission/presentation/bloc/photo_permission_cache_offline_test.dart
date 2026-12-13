@@ -1,20 +1,8 @@
 // TAS-878
-import 'dart:async';
 import 'dart:convert';
 import 'package:delegate_app/features/photo_permission/data/models/photo_permission_model.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission_list.dart';
-import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
-import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
-import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
-    show kPhotoPutMaxDuration, kPhotoMetadataCap, kPhotoOnlineClaim, PhotoPermissionRemoteDataSource;
-import 'package:delegate_app/core/messages/delegate_messages.dart';
-import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
-import 'package:get_it/get_it.dart';
-import 'package:delegate_app/core/services/sync_manager.dart';
-import 'dart:io';
-import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
-import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/photo_permission/domain/usecases/request_photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/domain/usecases/approve_photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/domain/usecases/toggle_photo_permission.dart';
