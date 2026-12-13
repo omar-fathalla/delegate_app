@@ -9,6 +9,7 @@ import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.d
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -52,6 +53,12 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
   /// TAS-880: the page seeds an empty `penalty_rules` by itself once only.
   bool _autoSeedAttempted = false;
 
+  /// TAS-880: an import is running; keep the spinner until it ends.
+  bool _isSeeding = false;
+
+  /// TAS-880: the server was asked once after an empty cache snapshot.
+  bool _serverProbed = false;
+
   /// TAS-880: the first import failed; the page shows it with a retry button
   /// instead of writing again by itself.
   Object? _seedError;
@@ -84,17 +91,23 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
         .snapshots(includeMetadataChanges: true)
         .listen((snapshot) {
       if (snapshot.docs.isEmpty) {
-        // An empty cache does not mean the server is empty: wait for it.
-        if (snapshot.metadata.isFromCache) return;
         if (shouldAutoSeedPenaltyRules(
           snapshotIsEmpty: true,
-          snapshotIsFromCache: false,
+          snapshotIsFromCache: snapshot.metadata.isFromCache,
           alreadyAttempted: _autoSeedAttempted,
         )) {
           _autoSeedAttempted = true;
           _runSeed();
           return;
         }
+        // An empty cache does not mean the server is empty: wait for the
+        // server's snapshot, and ask it once so an offline page ends on the
+        // retry state instead of a spinner.
+        if (snapshot.metadata.isFromCache) {
+          _probeServerOnce();
+          return;
+        }
+        if (_isSeeding) return;
         if (mounted) {
           setState(() {
             _rules = [];
@@ -103,6 +116,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
         }
         return;
       }
+
+      // Metadata-only events (pending write confirmed, cache to server) do
+      // not change the list.
+      if (!_isLoading && snapshot.docChanges.isEmpty) return;
 
       final list = snapshot.docs
           .map((doc) => PenaltyRuleModel.fromFirestore(doc))
@@ -136,11 +153,31 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
   /// TAS-880: first import into an empty collection (automatic once, then only
   /// from the retry button). A failure stops the spinner and shows the error.
   Future<void> _runSeed() async {
+    _isSeeding = true;
     try {
       await seedMissingOfficialPenaltyRules(_fs, createdBy: _seedCreatedBy);
+      // The listener gets the server snapshot with the items next.
+      _isSeeding = false;
     } catch (e) {
+      _isSeeding = false;
       debugPrint('Error seeding penalty rules: $e');
       if (!mounted) return;
+      setState(() {
+        _seedError = e;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _probeServerOnce() async {
+    if (_serverProbed) return;
+    _serverProbed = true;
+    try {
+      await _rulesRef.limit(1).get(const GetOptions(source: Source.server));
+      // Reached the server: its snapshot follows through the listener.
+    } catch (e) {
+      debugPrint('Penalty rules: server unreachable with an empty cache: $e');
+      if (!mounted || _rules.isNotEmpty || _isSeeding) return;
       setState(() {
         _seedError = e;
         _isLoading = false;
@@ -1076,18 +1113,18 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
     final textTheme = Theme.of(context).textTheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsetsDirectional.all(24.0),
+        padding: const EdgeInsetsDirectional.all(TashilSpacing.xl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.cloud_off_rounded, size: 54, color: colorScheme.error),
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
             Text(
               l10n.prsSeedErrorTitle,
               textAlign: TextAlign.center,
               style: textTheme.titleMedium,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: TashilSpacing.sm),
             Text(
               l10n.prsSeedErrorBody,
               textAlign: TextAlign.center,
@@ -1095,7 +1132,7 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                 color: colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: TashilSpacing.lg),
             FilledButton.tonalIcon(
               onPressed: _retrySeed,
               icon: const Icon(Icons.refresh_rounded),
