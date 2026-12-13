@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -222,7 +223,10 @@ class PhotoRequestBranchCountChip extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TashilSpacing.md,
+        vertical: TashilSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: cs.secondary,
         borderRadius: BorderRadius.circular(borderRadius),
@@ -264,7 +268,10 @@ class PhotoRequestSubmitButton extends StatelessWidget {
       textStyle: Theme.of(
         context,
       ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TashilSpacing.xl,
+        vertical: TashilSpacing.lg,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(borderRadius),
       ),

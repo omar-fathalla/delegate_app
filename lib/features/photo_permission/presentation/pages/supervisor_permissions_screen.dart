@@ -464,7 +464,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
     // at the screen edge.
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.symmetric(horizontal: TashilSpacing.xl),
         child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -1060,11 +1060,13 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            else
+                            else if (!branchesState.failed)
                               // TAS-856: the count only, so it always shows.
+                              // Not after a failed load: that is not «no
+                              // branches» (the error line says why).
                               PhotoRequestBranchCountChip(
                                 count: branches.length,
-                                borderRadius: 20,
+                                borderRadius: TashilRadius.extraLarge,
                               ),
                           ],
                         ),
@@ -1097,7 +1099,7 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
                   ),
                   const SizedBox(height: 24),
                   PhotoRequestSubmitButton(
-                    borderRadius: 12,
+                    borderRadius: TashilRadius.medium,
                     onPressed: !branchesState.canSubmit
                         ? null
                         : () {
@@ -1131,9 +1133,9 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
 class ExpandableBranchText extends StatefulWidget {
   final List<String> branchNames;
 
-  /// The permission's status (TAS-856): a pending or rejected request lists
-  /// the *requested* branches; anything else (and null, the old behaviour)
-  /// the approved ones.
+  /// The permission's status (TAS-856): a request that is not approved
+  /// (pending, rejected…) lists the *requested* branches; approved, and null
+  /// (the old behaviour), the approved ones.
   final String? status;
 
   const ExpandableBranchText({
@@ -1142,9 +1144,11 @@ class ExpandableBranchText extends StatefulWidget {
     this.status,
   });
 
+  /// Anything but approved is a request, the same split as the card's
+  /// status badge; null keeps the old «approved» text.
   bool get _isRequest {
     final s = status?.toLowerCase().trim();
-    return s == 'pending' || s == 'rejected';
+    return s != null && s != 'approved';
   }
 
   @override

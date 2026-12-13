@@ -334,6 +334,11 @@ void main() {
           find.byKey(const ValueKey('photo_request_branches_problem')),
           findsOneWidget,
         );
+        // TAS-856: a failed load is not «0 branches».
+        expect(
+          find.byKey(const ValueKey('photo_request_branch_count')),
+          findsNothing,
+        );
 
         await tester.tap(
           find.byKey(const ValueKey('photo_request_branches_retry')),

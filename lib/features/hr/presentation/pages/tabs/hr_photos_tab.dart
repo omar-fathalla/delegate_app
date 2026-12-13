@@ -1856,7 +1856,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             // TAS-856: a pending or rejected request lists the requested
             // branches, not «approved» ones.
             Text(
-              (isPending || perm.status.toLowerCase() == 'rejected')
+              // Same split as the status badge: only approved says approved.
+              !isApproved
                   ? _l10n.hrTabsRequestedBranches(perm.branchNames.length)
                   : _l10n.hrTabsApprovedBranches(perm.branchNames.length),
               style: theme.textTheme.labelSmall?.copyWith(
@@ -2230,9 +2231,10 @@ class _HrPhotoRequestSheetState
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            else
+                            else if (!branchesState.failed)
                               // TAS-856: the count only, so it always shows
-                              // (same chip as the supervisor sheet).
+                              // (same chip as the supervisor sheet); not
+                              // after a failed load.
                               PhotoRequestBranchCountChip(
                                 count: branches.length,
                                 borderRadius: HrRadius.button,
