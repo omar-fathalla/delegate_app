@@ -382,11 +382,12 @@ class _ProfileBody extends StatelessWidget {
               label: l10n.phoneNumber,
               value: delegate.phoneNumber,
             ),
-            _InfoRow(
-              icon: Icons.cake_outlined,
-              label: l10n.birthDate,
-              value: dateFormat.format(delegate.birthDate),
-            ),
+            if (delegate.birthDate case final birthDate?)
+              _InfoRow(
+                icon: Icons.cake_outlined,
+                label: l10n.birthDate,
+                value: dateFormat.format(birthDate),
+              ),
             _InfoRow(
               icon: Icons.location_city_outlined,
               label: l10n.cityLabel,
@@ -431,7 +432,7 @@ class _ProfileBody extends StatelessWidget {
               icon: delegate.isProfileComplete
                   ? Icons.check_circle_outline
                   : Icons.warning_amber_rounded,
-              label: 'Profile Status',
+              label: l10n.profileStatusLabel,
               value: delegate.isProfileComplete
                   ? l10n.profileComplete
                   : l10n.profileIncomplete,

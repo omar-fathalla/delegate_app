@@ -795,16 +795,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               : _currentIndex == 1
               ? l10n.tasks
               : _currentIndex == 2
-              ? 'أذونات التصوير'
-              : 'المخالفات والغرامات')
+              ? l10n.photoPermissions2
+              : l10n.adminPenaltiesTitle)
         : isBranchesMarketingManager
         ? (_currentIndex == 0
               ? l10n.home
               : _currentIndex == 1
-              ? (isArabic ? 'أذونات التصوير' : 'Photo Permissions')
+              ? l10n.photoPermissions2
               : _currentIndex == 2
               ? l10n.roleBranchMarketing
-              : (isArabic ? 'المخالفات والغرامات' : 'Penalties'))
+              : l10n.adminPenaltiesTitle)
         : (_currentIndex == 0
               ? (delegate.fullName.isNotEmpty ? delegate.fullName : delegate.firstName)
               : _currentIndex == 1
@@ -1091,7 +1091,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'photo_permissions',
                 icon: Icons.photo_library_rounded,
-                title: 'أذونات التصوير',
+                title: l10n.photoPermissions2,
               ),
             ],
             buildPopupItem(
@@ -1311,15 +1311,15 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                     selectedIcon: const Icon(Icons.task_alt_rounded),
                     label: l10n.tasks,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                  NavigationDestination(
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.photoPermissions2,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.gavel_rounded),
-                    selectedIcon: Icon(Icons.gavel_rounded),
-                    label: 'الغرامات',
+                  NavigationDestination(
+                    icon: const Icon(Icons.gavel_rounded),
+                    selectedIcon: const Icon(Icons.gavel_rounded),
+                    label: l10n.adminPenaltiesTab,
                   ),
                 ],
               )
@@ -1337,20 +1337,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                     selectedIcon: const Icon(Icons.home_rounded),
                     label: l10n.home,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                  NavigationDestination(
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.photoPermissions2,
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.store_rounded),
                     selectedIcon: const Icon(Icons.store_rounded),
                     label: l10n.branches,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.gavel_rounded),
-                    selectedIcon: Icon(Icons.gavel_rounded),
-                    label: 'الغرامات',
+                  NavigationDestination(
+                    icon: const Icon(Icons.gavel_rounded),
+                    selectedIcon: const Icon(Icons.gavel_rounded),
+                    label: l10n.adminPenaltiesTab,
                   ),
                 ],
               )

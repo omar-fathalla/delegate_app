@@ -54,6 +54,7 @@
     "test:rules:tas455-storage": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas455 \"node --test test/rules/tas455-storage-read-after-upload.test.js\"",
     "test:rules:tas28": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas28 \"node --test test/rules/tas28-delegate-id-claim.test.js\"",
     "test:rules:tas446": "bash scripts/emulators_exec.sh --only firestore --project demo-tas446 \"node --test test/rules/tas446-tech-placeholder-create.test.js\"",
+    "test:rules:tas887": "bash scripts/emulators_exec.sh --only firestore --project demo-tas887 \"node --test test/rules/tas887-reject-missing-delegate-doc.test.js\"",
     "test:rules:tas331": "bash scripts/emulators_exec.sh --only firestore --project demo-tas331 \"node --test test/rules/tas331-delegate-doc-paths.test.js\"",
     "test:rules:tas331-storage": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas331-storage \"node --test test/rules/tas331-storage-delegate-docs.test.js\"",
     "test:rules:tas332": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas332 \"node --test test/rules/tas332-storage-read-parity.test.js\"",
@@ -79,6 +80,8 @@
     "test:rules:tas48": "bash scripts/emulators_exec.sh --only firestore --project demo-tas48 \"node --test test/rules/tas48-tracking-verified.test.js\"",
     "test:rules:tas732": "bash scripts/emulators_exec.sh --only firestore --project demo-tas732 \"node --test test/rules/tas732-org-admin-tracking-toggle.test.js\"",
     "test:rules:tas803": "bash scripts/emulators_exec.sh --only firestore --project demo-tas803 \"node --test test/rules/tas803-audit-day-range.test.js\"",
+    "test:rules:tas713": "bash scripts/emulators_exec.sh --only firestore --project demo-tas713-rules \"node --test test/rules/tas713-mock-notified.test.js\"",
+    "test:e2e:tas713-mock-alert": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas713 \"node --test functions/test/delegate_tracking_mock.emulator.test.js\"",
     "test:rules:tas529": "bash scripts/emulators_exec.sh --only firestore --project demo-tas529 \"node --test test/rules/tas529-tracking-owner-fields.test.js\"",
     "test:rules:tas784": "bash scripts/emulators_exec.sh --only firestore --project demo-tas784 \"node --test test/rules/tas784-keeper-repair.test.js\"",
     "test:scripts:tas540": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas540 \"node --test --test-concurrency=1 functions/test/backfill_delegate_uid.test.js\"",
@@ -88,6 +91,7 @@
     "test:rules:tas681": "bash scripts/emulators_exec.sh --only firestore --project demo-tas681 \"node --test test/rules/tas681-delegate-phone-refresh.test.js\"",
     "test:rules:tas333": "bash scripts/emulators_exec.sh --only firestore --project demo-tas333 \"node --test test/rules/tas333-attendance-branch-chain.test.js\"",
     "test:rules:tas689": "bash scripts/emulators_exec.sh --only firestore --project demo-tas689 \"node --test test/rules/tas689-viewer-attendance-scope.test.js\"",
+    "test:rules:tas852": "bash scripts/emulators_exec.sh --only firestore --project demo-tas852 \"node --test test/rules/tas852-org-admin-hr-day.test.js\"",
     "test:rules:tas570": "bash scripts/emulators_exec.sh --only firestore --project demo-tas570 \"node --test test/rules/tas570-company-branch-attendance.test.js\"",
     "test:rules:tas15-17": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas15-17 \"node --test test/rules/tas15-17-anon-signup-lockdown.test.js\"",
     "test:rules:tas87": "bash scripts/emulators_exec.sh --only firestore --project demo-tas87 \"node --test test/rules/tas87-delegate-stats.test.js\"",
@@ -131,7 +135,9 @@
     "test:rules:tas684": "bash scripts/emulators_exec.sh --only firestore --project demo-tas684 \"node --test test/rules/tas684-invite-mail.test.js\"",
     "test:rules:tas738": "bash scripts/emulators_exec.sh --only firestore --project demo-tas738 \"node --test test/rules/tas738-unbind-scope-keys.test.js\"",
     "test:rules:tas824": "bash scripts/emulators_exec.sh --only firestore --project demo-tas824 \"node --test test/rules/tas824-unbind-status-transitions.test.js\"",
-    "test:rules:tas685": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas685 \"node --test test/rules/tas685-staging-web-upload.test.js\""
+    "test:rules:tas685": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas685 \"node --test test/rules/tas685-staging-web-upload.test.js\"",
+    "test:rules:tas909": "bash scripts/emulators_exec.sh --only firestore --project demo-tas909 \"node --test test/rules/tas909-photo-permission-create-pending.test.js\"",
+    "test:rules:tas719": "bash scripts/emulators_exec.sh --only firestore --project demo-tas719 \"node --test test/rules/tas719-truncated-claims-helpers.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

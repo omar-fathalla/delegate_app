@@ -793,15 +793,28 @@ class AdminHomeChainChips extends StatelessWidget with _AdminHomeHelpers {
 
   @override
   Widget build(BuildContext context) {
+    // TAS-888: [organizations] may hold names formatted in the language of
+    // the first load (memory / SharedPreferences cache). A known chain is
+    // read in either language, so it is localized again here with the
+    // current language (same strings as the sheet, TAS-865); a name that now
+    // reads the same is shown once.
+    final l10n = AppLocalizations.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final names = <String>{
+      for (final org in organizations)
+        l10n != null
+            ? localizeChainName(org, l10n)
+            : chainDisplayName(org, isArabic: isArabic),
+    }..remove('');
     return Wrap(
       key: const Key('admin_home_chains'),
       spacing: TashilSpacing.lg,
       runSpacing: TashilSpacing.sm,
       children: [
-        for (final org in organizations)
+        for (final name in names)
           AdminHomeInfoLabel(
             icon: Icons.storefront_rounded,
-            text: org,
+            text: name,
             color: foreground,
           ),
       ],
@@ -1708,7 +1721,8 @@ class _AttendanceDetailsBottomSheetState
   String _formatChainName(String raw, {String? branchName}) {
     final key = chainKeyOfBranchPrefix(branchName) ?? _chainKey(raw);
     final l10n = _l10n;
-    if (l10n == null) return chainDisplayNameOfKey(key, raw);
+    // No l10n in the tree (tests without delegates): Arabic, as before.
+    if (l10n == null) return chainDisplayNameOfKey(key, raw, isArabic: true);
     return localizeChainKey(key, raw, l10n);
   }
 

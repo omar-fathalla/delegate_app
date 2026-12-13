@@ -196,7 +196,7 @@ void main() {
   ) async {
     useDelegates(three);
     await pump(t);
-    final chainA = '${formatChainDisplayName('Fake Chain A')} (2)';
+    final chainA = '${'Fake Chain A'} (2)';
     await t.tap(find.byType(DropdownMenu<String>));
     await t.pumpAndSettle();
     await t.tap(find.text(chainA).last);
@@ -288,7 +288,7 @@ void main() {
     final icon = find.descendant(of: c, matching: find.byType(Tooltip)).first;
     final chain = find.descendant(
       of: c,
-      matching: find.text(formatChainDisplayName('Fake Chain A')),
+      matching: find.text('Fake Chain A'),
     );
     expect(chain, findsOneWidget);
     expect((t.getCenter(icon).dy - t.getCenter(chain).dy).abs(), lessThan(12));
