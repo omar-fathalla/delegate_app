@@ -52,7 +52,17 @@ void main() {
     }, fallbackOrgId: adminChain);
     expect(t.organizationUID, 'org-x');
     expect(t.companyUID, 'comp-x');
-    expect(t.delegateUid, 'uid-2');
+    // The server reads by document id, not by the uid field.
+    expect(t.delegateUid, 'doc-id-2');
+  });
+
+  test('no doc id: the uid field is used', () {
+    final t = forceLogoutTargetOf({
+      'uid': 'uid-4',
+      'organizationUID': 'org-z',
+      'companyUID': 'comp-z',
+    }, fallbackOrgId: adminChain);
+    expect(t.delegateUid, 'uid-4');
   });
 
   test('no path and no chain field: the admin chain is the last resort', () {

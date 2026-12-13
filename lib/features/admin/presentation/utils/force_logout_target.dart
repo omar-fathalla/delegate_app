@@ -41,10 +41,11 @@ ForceLogoutTarget forceLogoutTargetOf(
   }
 
   final org = field('organizationUID');
-  final uid = field('uid');
+  // The server reads the delegate by document id, so the doc id comes first.
+  final docId = field('docId');
   return (
     organizationUID: org.isNotEmpty ? org : fallbackOrgId,
     companyUID: field('companyUID'),
-    delegateUid: uid.isNotEmpty ? uid : field('docId'),
+    delegateUid: docId.isNotEmpty ? docId : field('uid'),
   );
 }
