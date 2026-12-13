@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:math' as math;
 import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/l10n/locale_code.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
@@ -1701,19 +1703,35 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 750) {
-            return GridView.builder(
+            // TAS-942: rows of cards that take their content's height (the
+            // old grid gave every card width / 1.85, so the buttons and an
+            // expanded branch list ran past the card edge). Same column count
+            // as the old SliverGridDelegateWithMaxCrossAxisExtent(550).
+            final columns = permissionGridColumns(constraints.maxWidth);
+            final rowCount = (filtered.length / columns).ceil();
+            return ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 550,
-                childAspectRatio: 1.85,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: filtered.length,
-              itemBuilder: (context, index) => _buildPermissionCard(
-                filtered[index],
-                theme,
-                colorScheme,
+              itemCount: rowCount,
+              separatorBuilder: (context, index) =>
+                  const SizedBox(height: TashilSpacing.md),
+              itemBuilder: (context, row) => IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var col = 0; col < columns; col++) ...[
+                      if (col > 0) const SizedBox(width: TashilSpacing.md),
+                      Expanded(
+                        child: row * columns + col < filtered.length
+                            ? _buildPermissionCard(
+                                filtered[row * columns + col],
+                                theme,
+                                colorScheme,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             );
           }
@@ -1750,6 +1768,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
 
     return Card(
       elevation: 0,
+      // TAS-942: nothing drawn past the card edge onto the next card.
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
         // TAS-604: one card style; the status is the pill only.
@@ -1888,9 +1908,16 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             const SizedBox(height: 12),
             const Divider(height: 16),
 
-            // Action Buttons
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Action Buttons. TAS-942: a Wrap, so on a narrow card (two
+            // columns at ~800px, or Arabic with both buttons) the second
+            // button goes to its own line instead of running past the edge.
+            Wrap(
+              alignment: isPending
+                  ? WrapAlignment.spaceBetween
+                  : WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: TashilSpacing.sm,
+              runSpacing: TashilSpacing.xs,
               children: [
                 if (isPending)
                   TextButton.icon(
@@ -1900,10 +1927,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       _l10n.hrTabsCancelRequest,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colorScheme.error, fontWeight: FontWeight.bold),
                     ),
-                  )
-                else
-                  const SizedBox.shrink(),
-
+                  ),
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -2311,4 +2335,13 @@ class _HrPhotoRequestSheetState
       ),
     );
   }
+}
+
+/// TAS-942: columns of the wide permission list, the same count the old
+/// `SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 550,
+/// crossAxisSpacing: 12)` gave inside the 16px side padding.
+@visibleForTesting
+int permissionGridColumns(double maxWidth) {
+  final usable = maxWidth - 32;
+  return math.max(1, (usable / (550 + 12)).ceil());
 }

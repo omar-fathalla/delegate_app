@@ -122,6 +122,7 @@ void main() {
     HrPhotosView initialView = HrPhotosView.photos,
     HrPhotosViewController? controller,
     Size size = const Size(1440, 900),
+    Locale locale = const Locale('ar'),
   }) async {
     WebRuntimePolicy.debugIsWebOverride = web;
     tester.view.physicalSize = size;
@@ -149,7 +150,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        locale: const Locale('ar'),
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: body,
@@ -450,6 +451,116 @@ void main() {
         ),
         findsNothing,
       );
+    });
+  });
+
+  // TAS-942: the permission cards on the wide layout take their content's
+  // height, so the buttons and an expanded branch list stay inside the card.
+  group('permission cards fit their content (TAS-942)', () {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    PhotoPermission perm(
+      String id,
+      String status,
+      int branches, {
+      int ago = 0,
+    }) => PhotoPermission(
+      uid: id,
+      organizationUID: 'seed-fake-org',
+      companyUID: 'seed-fake-co-alpha',
+      companyName: 'شركة تجريبية',
+      branchIds: [for (var i = 0; i < branches; i++) 'b$i'],
+      branchNames: [
+        for (var i = 0; i < branches; i++) 'فرع تجريبي رقم ${i + 1} - المعادي',
+      ],
+      startDate: today.subtract(Duration(days: ago)),
+      endDate: today.add(Duration(days: 30 - ago)),
+      status: status,
+      requestedBy: 'seed-fake-hr',
+      createdAt: today.subtract(Duration(days: ago + 1)),
+      updatedAt: today.subtract(Duration(days: ago)),
+      isSupervisorEnabled: true,
+      department: 'قسم التجربة',
+    );
+    final permissions = [
+      perm('p-pending', 'pending', 12),
+      perm('p-rejected', 'rejected', 2),
+      perm('p-active', 'approved', 5, ago: 3),
+      perm('p-active-2', 'approved', 1, ago: 1),
+    ];
+
+    void expectEverythingInsideItsCard(WidgetTester tester) {
+      final cards = find.descendant(
+        of: find.byType(HRPhotosTab),
+        matching: find.byType(Card),
+      );
+      expect(cards, findsNWidgets(permissions.length));
+      for (final card in cards.evaluate()) {
+        final cardRect = tester.getRect(find.byWidget(card.widget));
+        final inside = find.descendant(
+          of: find.byWidget(card.widget),
+          matching: find.byWidgetPredicate(
+            (w) => w is Text || w is ButtonStyleButton,
+          ),
+        );
+        for (final e in inside.evaluate()) {
+          final r = tester.getRect(find.byWidget(e.widget).first);
+          expect(
+            r.bottom,
+            lessThanOrEqualTo(cardRect.bottom + 0.5),
+            reason: '${e.widget} runs past the bottom of its card',
+          );
+          expect(
+            r.left >= cardRect.left - 0.5 && r.right <= cardRect.right + 0.5,
+            isTrue,
+            reason: '${e.widget} runs past the side of its card',
+          );
+        }
+      }
+    }
+
+    for (final width in const [800.0, 1100.0, 1440.0]) {
+      for (final locale in const [Locale('ar'), Locale('en')]) {
+        testWidgets('${width.toInt()}px ${locale.languageCode}', (
+          tester,
+        ) async {
+          await pumpPage(
+            tester,
+            initialView: HrPhotosView.permissions,
+            size: Size(width, 1600),
+            locale: locale,
+          );
+          states.add(PhotoPermissionsLoaded(permissions: permissions));
+          await tester.pump();
+          await tester.pump();
+
+          // Below ~1200px the toolbar above the list overflows on its own
+          // (TAS-950, not the cards), so the exception check is at 1440 only;
+          // the cards are checked by their geometry at every width.
+          final error = tester.takeException();
+          if (width >= 1440) expect(error, isNull);
+          expectEverythingInsideItsCard(tester);
+
+          // «show more» on the 12-branch card makes it taller, still inside.
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(HRPhotosTab)),
+          )!;
+          final more = find.text(l10n.hrTabsShowMoreBranches(12));
+          expect(more, findsOneWidget);
+          await tester.tap(more);
+          await tester.pump();
+          final after = tester.takeException();
+          if (width >= 1440) expect(after, isNull);
+          expectEverythingInsideItsCard(tester);
+        });
+      }
+    }
+
+    test('same column count as the old 550px grid', () {
+      expect(permissionGridColumns(800), 2);
+      expect(permissionGridColumns(1100), 2);
+      expect(permissionGridColumns(1440), 3);
+      expect(permissionGridColumns(2000), 4);
     });
   });
 }
