@@ -168,7 +168,9 @@ class UniversalAppHeader extends StatelessWidget
         'مستخدم';
   }
 
-  String _formatOrgLabel(String raw) => chainDisplayName(raw);
+  /// Raw chain name, trimmed. The build localizes it once with
+  /// [localizeChainName] (TAS-881: no Arabic-only formatting here).
+  String _formatOrgLabel(String raw) => raw.trim();
 
   String _getActiveOrganizationLabel(
     Delegate del,

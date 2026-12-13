@@ -846,6 +846,47 @@ void main() {
     );
   });
 
+  // TAS-881: known chain names in the panel follow the app language;
+  // unknown names stay as they are.
+  testWidgets('approval panel: chain names follow the app language', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(700, 600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    final reqs = [
+      for (final (i, n) in ['كارفور', 'مترو', 'زهران ماركت'].indexed)
+        CompanyChainRequest(
+          id: 'r$i',
+          status: 'pending',
+          companyUID: _co,
+          companyName: 'Fake Company',
+          organizationUID: 'o$i',
+          organizationName: n,
+          supervisorUid: _hr.uid,
+          supervisorName: _hr.fullName,
+          batchId: 'b1',
+        ),
+    ];
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: CompanyChainRequestsPanel(
+            reviewer: _hr,
+            requestsOverride: reqs,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Carrefour'), findsOneWidget);
+    expect(find.text('Zahran Market'), findsOneWidget);
+    expect(find.text('مترو'), findsOneWidget);
+    expect(find.text('كارفور'), findsNothing);
+  });
+
   test(
     'link pre-check (mobile sheet / add-delegate): own doc / same ID = linked, request = pending',
     () async {

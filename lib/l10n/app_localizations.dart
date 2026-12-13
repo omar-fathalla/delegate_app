@@ -17439,6 +17439,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on'**
   String get totpEnable;
+
+  /// TAS-881 marketing home: shown for the locked chain when its name is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Chain'**
+  String get marketingLockedChainFallback;
 }
 
 class _AppLocalizationsDelegate

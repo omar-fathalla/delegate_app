@@ -5364,5 +5364,6 @@
   "totpEnrollCodeStep": "2. {hint}",
   "totpCopySecret": "نسخ المفتاح",
   "totpSecretCopied": "تم نسخ المفتاح",
-  "totpEnable": "تفعيل"
+  "totpEnable": "تفعيل",
+  "marketingLockedChainFallback": "السلسلة"
 }

@@ -1708,7 +1708,8 @@ class _AttendanceDetailsBottomSheetState
   String _formatChainName(String raw, {String? branchName}) {
     final key = chainKeyOfBranchPrefix(branchName) ?? _chainKey(raw);
     final l10n = _l10n;
-    if (l10n == null) return chainDisplayNameOfKey(key, raw);
+    // No l10n in the tree (tests without delegates): Arabic, as before.
+    if (l10n == null) return chainDisplayNameOfKey(key, raw, isArabic: true);
     return localizeChainKey(key, raw, l10n);
   }
 
