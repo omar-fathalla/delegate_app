@@ -370,6 +370,7 @@ class CompanyDetailsScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _CountOnce(
+                    key: ValueKey('${company.organizationUID}/${company.uid}'),
                     count: () =>
                         countDelegates(company.organizationUID, company.uid),
                     builder: (snap) => _buildStatCard(
@@ -635,7 +636,7 @@ class _CountOnce extends StatefulWidget {
   final Future<int> Function() count;
   final Widget Function(AsyncSnapshot<int> snap) builder;
 
-  const _CountOnce({required this.count, required this.builder});
+  const _CountOnce({super.key, required this.count, required this.builder});
 
   @override
   State<_CountOnce> createState() => _CountOnceState();

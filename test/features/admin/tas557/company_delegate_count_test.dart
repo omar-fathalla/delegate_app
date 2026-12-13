@@ -104,19 +104,33 @@ void main() {
       await bloc.close();
     });
 
-    test('a failed count is retried on the next call', () async {
+    test('a failed count stays cached until a new search', () async {
+      final search = _MockSearch();
+      when(() => search(any())).thenAnswer(
+        (_) async => Right(
+          PaginationResponse<Company>(
+            items: [_company('co-a')],
+            hasReachedMax: true,
+          ),
+        ),
+      );
       var n = 0;
       final bloc = CompanySearchBloc(
-        searchCompaniesByCode: _MockSearch(),
+        searchCompaniesByCode: search,
         countDelegates: (org, co) async {
           n++;
-          if (n == 1) throw Exception('offline');
+          if (n == 1) throw Exception('denied');
           return 5;
         },
       );
       final a = _company('co-a');
       await expectLater(bloc.delegateCountFor(a), throwsException);
-      await Future<void>.delayed(Duration.zero);
+      await expectLater(bloc.delegateCountFor(a), throwsException);
+      expect(n, 1);
+      bloc.add(
+        const SearchCompaniesRequested(organizationUID: _org, companyCode: '1'),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(await bloc.delegateCountFor(a), 5);
       expect(n, 2);
       await bloc.close();

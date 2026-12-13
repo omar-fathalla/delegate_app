@@ -152,17 +152,11 @@ class CompanySearchBloc extends Bloc<CompanySearchEvent, CompanySearchState> {
     }
   }
 
-  /// TAS-557: the cached live delegate count of [company]. A failed count is
-  /// dropped from the cache, so the next build of the card tries again.
-  Future<int> delegateCountFor(Company company) {
-    final key = '${company.organizationUID}/${company.uid}';
-    return _delegateCounts.putIfAbsent(key, () {
-      final future = countDelegates(company.organizationUID, company.uid);
-      future.catchError((Object _) {
-        _delegateCounts.remove(key);
-        return 0;
-      });
-      return future;
-    });
-  }
+  /// TAS-557: the cached live delegate count of [company]. A failed count
+  /// stays cached too (the card shows «—»), so rebuilds do not query again;
+  /// pull to refresh or a new search counts again.
+  Future<int> delegateCountFor(Company company) => _delegateCounts.putIfAbsent(
+    '${company.organizationUID}/${company.uid}',
+    () => countDelegates(company.organizationUID, company.uid),
+  );
 }
