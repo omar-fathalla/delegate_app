@@ -89,6 +89,15 @@ void main() {
       expect(r.candidates.length, 1);
     });
 
+    test('distance tie: the earlier branch in the list wins', () {
+      final many = [for (var i = 0; i < 40; i++) _b('t$i', 0.10)];
+      final r = _pick(many);
+      expect(r.best!.branch.id, 't0');
+      expect(r.candidates.map((c) => c.branch.id).toList(), [
+        for (var i = 0; i < 40; i++) 't$i',
+      ]);
+    });
+
     test('outside every branch: none', () {
       final r = _pick([_b('a', 1), _b('b', 2)]);
       expect(r.outcome, BranchFenceOutcome.none);
@@ -118,5 +127,7 @@ void main() {
     expect(src, contains('pickBranchInFence('));
     expect(src, isNot(contains('matched = branch;')));
     expect(src, contains('BranchFenceOutcome.ambiguous'));
+    // A session left open from an earlier day never pulls today's pick.
+    expect(src, contains('activeToday'));
   });
 }

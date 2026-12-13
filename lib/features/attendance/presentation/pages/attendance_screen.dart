@@ -2349,13 +2349,25 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     // else the nearest branch inside the fence (not the last one in the
     // list). Two branches closer together than the GPS can tell apart are
     // "ambiguous" and the delegate picks one at check-in.
+    // Only a session opened today counts: a session left open from an
+    // earlier day must not pull today's check-in to its branch. A session
+    // with no branch on it matches nothing (_isSameBranchAsActive would say
+    // "same" for every branch).
     final active = _resolveActiveAttendance(null);
+    final now = _getTrustedNow();
+    final activeToday =
+        active != null &&
+        active.checkInTime.year == now.year &&
+        active.checkInTime.month == now.month &&
+        active.checkInTime.day == now.day &&
+        ((active.branchName ?? '').trim().isNotEmpty ||
+            (active.branchId ?? '').trim().isNotEmpty);
     final fence = pickBranchInFence(
       latitude: position.latitude,
       longitude: position.longitude,
       branches: _orgBranches,
       accuracy: position.accuracy,
-      isActiveBranch: active == null
+      isActiveBranch: !activeToday
           ? null
           : (b) => _isSameBranchAsActive(
               active,
@@ -2365,6 +2377,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               ),
             ),
     );
+    final ambiguous = fence.outcome == BranchFenceOutcome.ambiguous;
     final matched = fence.best?.branch;
     final matchedDistance = fence.best?.distance;
 
@@ -2386,7 +2399,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _fenceResult = fence;
       _isInsideGeofence = matched != null;
 
-      if (matched != null) {
+      if (ambiguous) {
+        // TAS-734: do not name one branch; the delegate picks at the tap.
+        _locationStatusMessage = AppLocalizations.of(
+          context,
+        )!.attPickBranchTitle;
+      } else if (matched != null) {
         final branchLabel = BranchDisplayCache.instance.displayName(
           matched.branchName,
         );
@@ -2425,7 +2443,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
 
     if (showSnackBar && mounted) {
-      if (_isInsideGeofence && matched != null) {
+      if (_isInsideGeofence && ambiguous) {
+        AppSnackBar.showSuccess(
+          context,
+          AppLocalizations.of(context)!.attPickBranchTitle,
+        );
+      } else if (_isInsideGeofence && matched != null) {
         AppSnackBar.showSuccess(
           context,
           AppLocalizations.of(context)!.attInsideBranchWithDistance(
@@ -2759,19 +2782,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       return;
     }
 
+    // Read the fix once: a re-detect while the branch sheet is open must not
+    // change what this tap acts on.
+    final fence = _fenceResult;
+    final insideGeofence = _isInsideGeofence;
     var branchToUse = _matchedBranch ?? _nearestBranch;
-    if (_isInsideGeofence &&
-        _fenceResult.outcome == BranchFenceOutcome.ambiguous) {
+    if (insideGeofence && fence.outcome == BranchFenceOutcome.ambiguous) {
       // TAS-734: two branches too close for the GPS to tell apart. The
       // delegate picks the branch; dismissing the sheet cancels the action.
       final picked = await _pickAmbiguousBranch(
         parentContext,
-        _fenceResult.candidates,
+        fence.candidates,
       );
       if (picked == null || !parentContext.mounted) return;
       branchToUse = picked;
     }
-    if (!_isInsideGeofence || branchToUse == null) {
+    if (!insideGeofence || branchToUse == null) {
       // TAS-456 (message 3.16): a check-out away from the branch is never
       // refused. The delegate confirms, delegateCheckOut records it and marks
       // it checkOutOutsideBranch for the supervisor. Check-in stays refused.

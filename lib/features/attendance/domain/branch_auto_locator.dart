@@ -28,14 +28,21 @@ List<BranchInFence> branchesInFence({
   required Iterable<Branch> branches,
   DistanceFn distance = Geolocator.distanceBetween,
 }) {
-  final inside = <BranchInFence>[];
+  final inside = <(int, BranchInFence)>[];
+  var i = 0;
   for (final b in branches) {
+    final index = i++;
     if (!_hasCoordinates(b)) continue;
     final d = distance(latitude, longitude, b.latitude, b.longitude);
-    if (d <= allowedGeofenceRadius(b)) inside.add(BranchInFence(b, d));
+    if (d <= allowedGeofenceRadius(b)) inside.add((index, BranchInFence(b, d)));
   }
-  inside.sort((a, b) => a.distance.compareTo(b.distance));
-  return inside;
+  // List.sort is not stable: on a distance tie the earlier branch wins,
+  // like the old loops.
+  inside.sort((a, b) {
+    final byDistance = a.$2.distance.compareTo(b.$2.distance);
+    return byDistance != 0 ? byDistance : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in inside) e.$2];
 }
 
 /// The smallest gap (meters) between the two nearest branches below which
