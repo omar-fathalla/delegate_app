@@ -105,6 +105,73 @@ export function planRequestOnDelegateDeleted(data: {
   return paid ? "mark" : "cancel";
 }
 
+/**
+ * TAS-860: who a delegate_requests doc is about: delegateUid, then
+ * existingDelegateUid, then the doc id for a new_delegate request (its id is
+ * the new delegate's uid). '' when the request names nobody.
+ */
+export function requestOwnerUid(data: Record<string, unknown>, docId: string): string {
+  const byField = String(data.delegateUid ?? "").trim() || String(data.existingDelegateUid ?? "").trim();
+  if (byField) return byField;
+  return requestTypeValue(data.requestType) === "new_delegate" ? docId : "";
+}
+
+/**
+ * TAS-860: createdAt in ms, written as a Firestore Timestamp (serverTimestamp)
+ * or as an ISO string by different app paths. null when missing or unreadable.
+ */
+export function requestCreatedAtMs(value: unknown): number | null {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
+  const t = value as {toMillis?: () => number; seconds?: unknown; _seconds?: unknown};
+  if (typeof t.toMillis === "function") return t.toMillis();
+  const sec = typeof t.seconds === "number" ? t.seconds : (typeof t._seconds === "number" ? t._seconds : null);
+  return sec === null ? null : sec * 1000;
+}
+
+export type IdentityMatchSkip = "renewal" | "other_owner" | "created_after_delete" | "other_national_id";
+
+/**
+ * TAS-860: may onDelegateLinkDeleted touch a request it found only by the
+ * deleted copy's national ID or phone (not by its id)?
+ *  - renewal: a company request for many delegates, never one person's: skip;
+ *  - it names another owner (delegateUid / existingDelegateUid / the doc id
+ *    of a new_delegate request): skip, always, even when that owner has no
+ *    delegate copy yet (a re-added person's pending request, TAS-487);
+ *  - created after the delete (a request for the same person added again
+ *    meanwhile): skip. createdAt missing or unreadable counts as before;
+ *  - found by phone only and it carries another national ID (a family phone): skip.
+ * Returns null when the request is the deleted delegate's (owner is them or
+ * nobody), and then planRequestOnDelegateDeleted decides as for the others.
+ */
+export function identityMatchSkipReason(input: {
+  data: Record<string, unknown>;
+  docId: string;
+  delegateId: string;
+  deletedAtMs: number;
+  matchedByNationalId: boolean;
+  deletedNationalIds: string[];
+}): IdentityMatchSkip | null {
+  const {data, docId, delegateId} = input;
+  if (requestTypeValue(data.requestType) === "renewal") return "renewal";
+  const owner = requestOwnerUid(data, docId);
+  if (owner && owner !== delegateId) return "other_owner";
+  if (owner === delegateId) return null;
+  const created = requestCreatedAtMs(data.createdAt);
+  if (created !== null && created > input.deletedAtMs) return "created_after_delete";
+  if (!input.matchedByNationalId) {
+    const ids = [data.nationalId, data.nationalityID]
+      .map((v) => normalizeIdDigits(typeof v === "string" || typeof v === "number" ? String(v) : ""))
+      .filter(Boolean);
+    if (ids.some((id) => !input.deletedNationalIds.includes(id))) return "other_national_id";
+  }
+  return null;
+}
+
 /** True when a request or delegate document is the same person as excludeUid. */
 export function isSameDelegateRecord(
   data: {uid?: unknown; existingDelegateUid?: unknown; delegateUid?: unknown},

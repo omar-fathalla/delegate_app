@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
+import 'package:delegate_app/features/profile/data/delete_delegate_records.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
@@ -697,115 +698,12 @@ class _ProfileBody extends StatelessWidget {
     );
 
     try {
-      final firestore = FirebaseFirestore.instance;
-
-      // 1. Delete from organizations subcollection
-      if (delegate.companyUID.isNotEmpty) {
-        // TAS-536: every chain copy read in parallel, same docs as before.
-        final copies = await findDelegateChainCopies(
-          firestore,
-          companyUID: delegate.companyUID,
-          uid: delegate.uid,
-        );
-        await Future.wait(copies.map((c) => c.reference.delete()));
-      }
-
-      // 2. CollectionGroup query deletion to ensure no orphan doc exists
-      try {
-        final groupQuery = await firestore
-            .collectionGroup('delegates')
-            .where('uid', isEqualTo: delegate.uid)
-            .get();
-        for (final doc in groupQuery.docs) {
-          await doc.reference.delete();
-        }
-      } catch (_) {}
-
-      // 3. Delete from delegate_requests if exists
-      try {
-        final reqRef = firestore
-            .collection('delegate_requests')
-            .doc(delegate.uid);
-        final reqSnap = await reqRef.get();
-        if (reqSnap.exists) {
-          await reqRef.delete();
-        }
-        // Company is the tenant: company staff list by companyUID (any chain).
-        // Org-admin lists by organizationUID. Never run an unscoped list query.
-        Query<Map<String, dynamic>>? cleanupRequestsQuery() {
-          Query<Map<String, dynamic>> q = firestore.collection(
-            'delegate_requests',
-          );
-          Delegate? me;
-          try {
-            final state = context.read<AuthBloc>().state;
-            if (state is AuthAuthenticated) me = state.delegate;
-          } catch (_) {}
-          if (me != null &&
-              (me.role == UserRole.superAdmin ||
-                  me.role == UserRole.technicalSupport)) {
-            if (delegate.companyUID.isNotEmpty) {
-              return q.where('companyUID', isEqualTo: delegate.companyUID);
-            }
-            return q;
-          }
-          if (me != null && me.role == UserRole.organizationAdmin) {
-            final org = me.organizationUID.isNotEmpty
-                ? me.organizationUID
-                : delegate.organizationUID;
-            if (org.isEmpty) return null;
-            return q.where('organizationUID', isEqualTo: org);
-          }
-          if (delegate.companyUID.isEmpty) return null;
-          return q.where('companyUID', isEqualTo: delegate.companyUID);
-        }
-
-        final cleanupQuery = cleanupRequestsQuery();
-        if (cleanupQuery != null) {
-          if (delegate.nationalityID.isNotEmpty) {
-            final reqById = await cleanupQuery
-                .where('nationalId', isEqualTo: delegate.nationalityID.trim())
-                .get();
-            for (final doc in reqById.docs) {
-              await doc.reference.delete();
-            }
-          }
-          if (delegate.phoneNumber.isNotEmpty) {
-            final cleanPhone = delegate.phoneNumber
-                .replaceAll(RegExp(r'\s+'), '')
-                .trim();
-            final reqByPhone = await cleanupQuery
-                .where('phoneNumber', isEqualTo: cleanPhone)
-                .get();
-            for (final doc in reqByPhone.docs) {
-              await doc.reference.delete();
-            }
-          }
-        }
-      } catch (_) {}
-
-      // 4. Delete associated notifications
-      try {
-        final notifs = await firestore
-            .collection('notifications')
-            .where('requestId', isEqualTo: delegate.uid)
-            .get();
-        for (final n in notifs.docs) {
-          await n.reference.delete();
-        }
-      } catch (_) {}
-
-      // 5. Delete from users collection if role is delegate/promoter
-      try {
-        final userDoc = firestore.collection('users').doc(delegate.uid);
-        final uSnap = await userDoc.get();
-        if (uSnap.exists) {
-          final role = uSnap.data()?['role']?.toString().toLowerCase();
-          if (role == 'delegate' || role == 'promoter' || role == null) {
-            await userDoc.delete();
-          }
-        }
-      } catch (_) {}
+      // Steps 1-5. TAS-860: the requests are left to onDelegateLinkDeleted.
+      await deleteDelegateRecords(
+        FirebaseFirestore.instance,
+        uid: delegate.uid,
+        companyUID: delegate.companyUID,
+      );
 
       // 6. Delete storage assets if any
       try {
