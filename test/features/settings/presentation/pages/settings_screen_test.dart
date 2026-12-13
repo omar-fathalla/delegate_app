@@ -310,7 +310,11 @@ void main() {
         'وجرّب تاني بعد شوية، ولو المشكلة فضلت كلّم الدعم الفني';
 
     // A phone (411x914dp, like the M31), tall enough that Settings scrolls.
-    Future<void> openSettingsFromTab(WidgetTester t, {String? message}) async {
+    Future<void> openSettingsFromTab(
+      WidgetTester t, {
+      String? message,
+      double textScale = 1,
+    }) async {
       t.view.physicalSize = const Size(411, 914);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -322,6 +326,12 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: const Locale('en'),
+            builder: (c, child) => MediaQuery(
+              data: MediaQuery.of(
+                c,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
             home: Scaffold(
               body: Builder(
                 builder: (c) => Center(
@@ -405,6 +415,29 @@ void main() {
         t.getSize(find.text(long)).height,
         greaterThan(t.getSize(find.byIcon(Icons.close_rounded)).height * 2),
       );
+      await expectLogoutClearAndTappable(t);
+      await closeSnackBar(t);
+    });
+
+    testWidgets('long snackbar with large text (150%)', (t) async {
+      await openSettingsFromTab(t, message: long, textScale: 1.5);
+      expect(find.text(long), findsOneWidget);
+      await expectLogoutClearAndTappable(t);
+      await closeSnackBar(t);
+    });
+
+    testWidgets('snackbar shown while already at the end of Settings', (
+      t,
+    ) async {
+      await openSettingsFromTab(t);
+      expect(find.byType(SnackBar), findsNothing);
+      // E.g. a setting on this page that confirms with a snackbar.
+      showTashilSnackBar(
+        t.element(find.byKey(const Key('settings_list'))),
+        short,
+      );
+      await t.pumpAndSettle();
+      expect(find.text(short), findsOneWidget);
       await expectLogoutClearAndTappable(t);
       await closeSnackBar(t);
     });

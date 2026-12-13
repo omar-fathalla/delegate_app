@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../motion.dart';
 import '../tokens.dart';
 
 /// Semantics identifier of the snackbar × (Android resource-id, iOS
@@ -145,10 +146,11 @@ final Expando<int> _openSnackBars = Expando<int>('openTashilSnackBars');
 final ValueNotifier<int> _snackBarsChanged = ValueNotifier<int>(0);
 
 /// Bottom space a scroll page keeps free under its last item while a
-/// snackbar is up (TAS-844). A one- or two-line floating bar with its ×,
-/// plus its bottom margin, is about 63dp in tests and 72dp on the M31
-/// (Cairo); 96dp, on top of the page's own bottom padding, also clears a
-/// three- or four-line error message.
+/// snackbar is up (TAS-844), at normal text size. A one- or two-line
+/// floating bar with its ×, plus its bottom margin, is about 63dp in tests
+/// and 72dp on the M31 (Cairo); 96dp, on top of the page's own bottom
+/// padding, also clears a three- or four-line error message.
+/// [SnackBarClearance] scales it with the text size.
 const double kTashilSnackBarClearance = 96;
 
 /// Gives a scroll page whose last item is an action (a "تسجيل الخروج" row, a
@@ -161,22 +163,72 @@ const double kTashilSnackBarClearance = 96;
 /// tapped: the tap lands on the snackbar. Pages with a FAB or a navigation
 /// bar don't need it (the snackbar floats above those).
 ///
-/// [builder] gets the extra bottom padding: [kTashilSnackBarClearance] while
-/// a snackbar of this page's [ScaffoldMessenger] is up, `0` otherwise. Add it to the scroll view's bottom
-/// padding:
+/// [builder] gets the extra bottom padding: [kTashilSnackBarClearance]
+/// (scaled with the text size) while a snackbar of this page's
+/// [ScaffoldMessenger] is up, `0` otherwise. Add it to the scroll view's
+/// bottom padding:
 ///
 /// ```dart
 /// SnackBarClearance(
 ///   builder: (context, clearance) => ListView(
-///     padding: EdgeInsetsDirectional.only(bottom: TashilSpacing.xl + clearance),
+///     padding: EdgeInsetsDirectional.only(
+///       bottom: TashilSpacing.xl + clearance,
+///     ),
 ///     children: [...],
 ///   ),
 /// )
 /// ```
-class SnackBarClearance extends StatelessWidget {
+///
+/// If the page is already scrolled to its end when a snackbar comes up, it
+/// scrolls on by the new room, so the last item moves up above the bar.
+class SnackBarClearance extends StatefulWidget {
   const SnackBarClearance({super.key, required this.builder});
 
   final Widget Function(BuildContext context, double clearance) builder;
+
+  @override
+  State<SnackBarClearance> createState() => _SnackBarClearanceState();
+}
+
+class _SnackBarClearanceState extends State<SnackBarClearance> {
+  double _clearance = 0;
+
+  /// The end of the scroll view before the clearance last grew, while the
+  /// page sat at that end; `null` when it didn't.
+  double? _followFrom;
+  double? _lastMax;
+
+  bool _onMetrics(ScrollMetricsNotification n) {
+    if (n.depth != 0) return false;
+    final m = n.metrics;
+    final from = _followFrom;
+    if (from != null && m.maxScrollExtent > from && m.pixels >= from - 1) {
+      _followFrom = null;
+      final position = Scrollable.maybeOf(n.context)?.position;
+      final duration = TashilMotion.scaled(
+        context,
+        TashilEasing.emphasizedDecelerate.duration,
+      );
+      if (position != null) {
+        if (duration == Duration.zero) {
+          position.jumpTo(m.maxScrollExtent);
+        } else {
+          position.animateTo(
+            m.maxScrollExtent,
+            duration: duration,
+            curve: TashilEasing.emphasizedDecelerate.curve,
+          );
+        }
+      }
+    }
+    _lastMax = m.maxScrollExtent;
+    return false;
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0) _lastMax = n.metrics.maxScrollExtent;
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
@@ -184,7 +236,20 @@ class SnackBarClearance extends StatelessWidget {
     builder: (context, _, _) {
       final messenger = ScaffoldMessenger.maybeOf(context);
       final open = messenger != null && (_openSnackBars[messenger] ?? 0) > 0;
-      return builder(context, open ? kTashilSnackBarClearance : 0);
+      final clearance = open
+          ? MediaQuery.textScalerOf(context).scale(kTashilSnackBarClearance)
+          : 0.0;
+      if (clearance > _clearance) {
+        _followFrom = _lastMax;
+      }
+      _clearance = clearance;
+      return NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onMetrics,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.builder(context, clearance),
+        ),
+      );
     },
   );
 }
