@@ -559,85 +559,9 @@ class SessionManagementService {
     }
   }
 
-  /// تسجيل خروج إجباري لجميع مناديب شركة محددة (Bulk Force Logout by Company)
-  static Future<int> forceLogoutCompany({
-    required String organizationUID,
-    required String companyUID,
-    String? companyName,
-    String? reason,
-    String? adminUid,
-  }) async {
-    final orgId = organizationUID.isNotEmpty ? organizationUID : defaultOrgId;
-    if (companyUID.isEmpty) return 0;
-
-    final defaultReason = reason ??
-        'تم إنهاء جلسات مناديب الشركة من الإدارة لتحديث البيانات. يُرجى إعادة تسجيل الدخول.';
-
-    try {
-      // 1. تحديث مستند الشركة نفسه بختم زمني للخروج الجماعي
-      await _firestore
-          .collection('organizations')
-          .doc(orgId)
-          .collection('companies')
-          .doc(companyUID)
-          .update({
-        'delegatesForceLogoutAt': FieldValue.serverTimestamp(),
-        'forceLogoutReason': defaultReason,
-        'forceLogoutBy': adminUid ?? 'super-admin',
-      });
-
-      // 2. جلب جميع مناديب الشركة وتحديثهم
-      final delegatesSnap = await _firestore
-          .collection('organizations')
-          .doc(orgId)
-          .collection('companies')
-          .doc(companyUID)
-          .collection('delegates')
-          .get();
-
-      if (delegatesSnap.docs.isEmpty) return 0;
-
-      // تطبيق التحديثات على دفعات (حتى 400 وثيقة لكل batch)
-      const batchLimit = 400;
-      for (var i = 0; i < delegatesSnap.docs.length; i += batchLimit) {
-        final chunk = delegatesSnap.docs.sublist(
-          i,
-          (i + batchLimit > delegatesSnap.docs.length)
-              ? delegatesSnap.docs.length
-              : i + batchLimit,
-        );
-
-        final batch = _firestore.batch();
-        for (final doc in chunk) {
-          batch.update(doc.reference, {
-            'requireReLogin': true,
-            'forceLogoutAt': FieldValue.serverTimestamp(),
-            'forceLogoutReason': defaultReason,
-            // TAS-875: an old id_card_changed code must not hide this reason.
-            'forceLogoutCode': FieldValue.delete(),
-            'forceLogoutBy': adminUid ?? 'super-admin',
-          });
-        }
-        await batch.commit();
-      }
-
-      // توثيق في سجل الأمان
-      _logSessionAction(
-        actionType: 'إنهاء جلسات شركة كاملة (جماعي)',
-        companyUID: companyUID,
-        companyName: companyName,
-        organizationUID: orgId,
-        adminUid: adminUid,
-        affectedCount: delegatesSnap.docs.length,
-        reason: defaultReason,
-      ).ignore();
-
-      return delegatesSnap.docs.length;
-    } catch (e) {
-      debugPrint('Error in forceLogoutCompany: $e');
-      return 0;
-    }
-  }
+  // TAS-901: the bulk logout by company moved to CompanyBulkLogout
+  // (company_bulk_logout.dart): all the company's chains, a result per chain,
+  // and no fallback to the default chain.
 
   /// تسجيل خروج إجباري طارئ لجميع المناديب في النظام بالكامل (Global Emergency Reset)
   static Future<bool> forceLogoutAllDelegates({
