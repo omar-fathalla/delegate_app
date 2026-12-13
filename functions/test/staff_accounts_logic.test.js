@@ -177,6 +177,34 @@ test("TAS-686: orphan invite account = password only, no claims, no profile, ena
   assert.equal(L.isOrphanInviteAccount({...base, emailHasProfile: true}), false);
 });
 
+test("TAS-691: orphanRefusalReason gives the first reason in a fixed order, null for an orphan", () => {
+  const base = {customClaims: null, providerIds: ["password"], disabled: false,
+    hasProfile: false, hasMembership: false, emailHasProfile: false};
+  assert.equal(L.orphanRefusalReason(base), null);
+  assert.equal(L.orphanRefusalReason({...base, customClaims: {}}), null);
+  assert.equal(L.orphanRefusalReason({...base, disabled: true}), "disabled");
+  assert.equal(L.orphanRefusalReason({...base, customClaims: {role: "company-admin"}}), "claims");
+  assert.equal(L.orphanRefusalReason({...base, providerIds: []}), "provider");
+  assert.equal(L.orphanRefusalReason({...base, providerIds: ["phone"]}), "provider");
+  assert.equal(L.orphanRefusalReason({...base, providerIds: ["password", "google.com"]}), "provider");
+  assert.equal(L.orphanRefusalReason({...base, hasProfile: true}), "hasProfile");
+  assert.equal(L.orphanRefusalReason({...base, emailHasProfile: true}), "emailHasProfile");
+  assert.equal(L.orphanRefusalReason({...base, hasMembership: true}), "hasMembership");
+  // Several reasons: the first one only.
+  const all = {customClaims: {role: "x"}, providerIds: ["phone"], disabled: true,
+    hasProfile: true, hasMembership: true, emailHasProfile: true};
+  assert.equal(L.orphanRefusalReason(all), "disabled");
+  assert.equal(L.orphanRefusalReason({...all, disabled: false}), "claims");
+  assert.equal(L.orphanRefusalReason({...all, disabled: false, customClaims: null}), "provider");
+  assert.equal(L.orphanRefusalReason({...all, disabled: false, customClaims: null, providerIds: ["password"]}),
+    "hasProfile");
+  assert.equal(L.orphanRefusalReason({...base, emailHasProfile: true, hasMembership: true}), "emailHasProfile");
+  // The verdict did not change.
+  for (const v of [base, {...base, disabled: true}, {...base, providerIds: []}, {...base, hasMembership: true}, all]) {
+    assert.equal(L.isOrphanInviteAccount(v), L.orphanRefusalReason(v) === null);
+  }
+});
+
 test("TAS-723: a new staff account stores the claim spelling of its role", () => {
   const cases = {
     "company_supervisor": "supervisor",
