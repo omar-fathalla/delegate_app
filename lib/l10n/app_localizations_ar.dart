@@ -4289,6 +4289,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hrAttReasonClean => 'سليم وبدون تنبيهات احتيال';
 
   @override
+  String get hrAttPickCompanyOrChain =>
+      'اختار شركة أو سلسلة من شاشة الأدمن عشان تشوف الحضور.';
+
+  @override
+  String get hrAttViewerDenied => 'حسابك مالوش صلاحية يشوف الحضور ده.';
+
+  @override
+  String get hrAttViewerCheckFailed =>
+      'تعذّر التحقق من حسابك. اتأكد من الإنترنت وجرّب تاني.';
+
+  @override
+  String get hrAttAuditLoadError =>
+      'تعذّر تحميل تنبيهات الأمان لليوم، فالحضور مش معروض. جرّب تاني.';
+
+  @override
+  String get hrAttLeavesLoadError =>
+      'تعذّر تحميل الإجازات المعتمدة، فالحضور مش معروض. جرّب تاني.';
+
+  @override
   String hrAttRefreshError(String error) {
     return 'فشل تحديث بيانات الحضور: $error';
   }

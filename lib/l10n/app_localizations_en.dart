@@ -4302,6 +4302,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrAttReasonClean => 'Clean, no fraud alerts';
 
   @override
+  String get hrAttPickCompanyOrChain =>
+      'Pick a company or a chain from the admin screen to see attendance.';
+
+  @override
+  String get hrAttViewerDenied =>
+      'Your account has no permission to see this attendance.';
+
+  @override
+  String get hrAttViewerCheckFailed =>
+      'Couldn\'t verify your account. Check the internet and try again.';
+
+  @override
+  String get hrAttAuditLoadError =>
+      'Couldn\'t load the day\'s security alerts, so attendance is not shown. Try again.';
+
+  @override
+  String get hrAttLeavesLoadError =>
+      'Couldn\'t load the approved leaves, so attendance is not shown. Try again.';
+
+  @override
   String hrAttRefreshError(String error) {
     return 'Couldn\'t refresh attendance data: $error';
   }
