@@ -116,26 +116,26 @@ void main() {
     );
   }
 
-  testWidgets('a viewer with no attendance read: denied at once, no scan', (
-    tester,
-  ) async {
-    final l10n = await pumpTab(tester, AttendanceViewerScope.denied);
-
-    expect(find.text(l10n.hrAttViewerDenied), findsOneWidget);
-    expect(getDelegates.calls, isEmpty);
-  });
-
-  testWidgets('a company scope is not blocked: the load goes on', (
-    tester,
-  ) async {
-    final l10n = await pumpTab(
+  // No Firebase app in these tests, so the branches read right after the
+  // gate fails: «Couldn't load the data» shows the load went past the gate.
+  for (final (name, scope) in const [
+    ('a company scope', AttendanceViewerScope.company('comp1')),
+    ('a chain scope', AttendanceViewerScope.organization('org1')),
+    // A session not restored yet also resolves to denied: never stop early
+    // on it (TAS-940 review), the day load decides as before.
+    ('a denied scope', AttendanceViewerScope.denied),
+  ]) {
+    testWidgets('$name is not stopped by the gate: the load goes on', (
       tester,
-      const AttendanceViewerScope.company('comp1'),
-    );
+    ) async {
+      final l10n = await pumpTab(tester, scope);
 
-    // No Firebase app in the test, so the branches read fails after the
-    // gate: the point is that the pick message never shows.
-    expect(find.text(l10n.hrAttPickCompanyOrChain), findsNothing);
-    expect(find.text(l10n.hrAttViewerDenied), findsNothing);
-  });
+      expect(find.text(l10n.hrAttPickCompanyOrChain), findsNothing);
+      expect(find.text(l10n.hrAttViewerDenied), findsNothing);
+      expect(
+        find.textContaining(l10n.hrAttLoadError('').trim()),
+        findsOneWidget,
+      );
+    });
+  }
 }

@@ -528,6 +528,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   /// TAS-819: only the newest day load writes its result.
   final LatestLoadGate _dayLoads = LatestLoadGate();
 
+  /// TAS-940: generation of [_loadInitialData] (a newer reload wins).
+  int _initialLoads = 0;
+
   /// TAS-852: the signed-in viewer's scope, cached per Auth uid.
   String? _viewerScopeUid;
   AttendanceViewerScope? _viewerScope;
@@ -643,7 +646,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   Future<void> _loadInitialData() async {
     // TAS-819 review: a reload makes any running day load stale at once
     // (its own day load takes the newest ticket later).
-    final ticket = _dayLoads.begin();
+    _dayLoads.begin();
+    // TAS-940 review: its own counter, so a day load started meanwhile (a
+    // date arrow, a refresh) never cancels the branches/delegates load.
+    final initialLoad = ++_initialLoads;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -654,24 +660,21 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     // System») gets no day query anyway, so stop here with the message. The
     // delegates read below has no scope for them and scans every chain and
     // company one by one: on the web the spinner stayed for 50s+ before the
-    // message, and every open paid for that scan.
-    final HrDayQueryPlan plan;
+    // message, and every open paid for that scan. Only that case stops here:
+    // «denied» (also a session not restored yet) keeps the old path.
+    HrDayQueryPlan? plan;
     try {
       plan = hrDayQueryPlan(await _resolveViewerScope());
     } catch (_) {
       // Claims read failed: the day load below retries it and shows the
       // retry message (unchanged path).
-      return _loadDelegatesAndDay();
     }
-    if (!mounted || !_dayLoads.isLatest(ticket)) return;
-    final blocked = plan.blocked;
-    if (blocked != null) {
+    if (!mounted || initialLoad != _initialLoads) return;
+    if (plan?.blocked == HrDayBlockReason.pickCompanyOrChain) {
       final l10n = _l10n;
       setState(() {
-        _errorMessage = switch (blocked) {
-          HrDayBlockReason.pickCompanyOrChain => l10n.hrAttPickCompanyOrChain,
-          HrDayBlockReason.denied => l10n.hrAttViewerDenied,
-        };
+        _populateAvailableChains();
+        _errorMessage = l10n.hrAttPickCompanyOrChain;
         _isLoading = false;
       });
       return;
