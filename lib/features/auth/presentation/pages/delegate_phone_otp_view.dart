@@ -63,6 +63,9 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
   bool _finished = false;
   int _secondsLeft = 0;
   int _inputGeneration = 0;
+  // TAS-920: callbacks of an older send (e.g. its auto-retrieval timeout)
+  // must not end the send that is running now.
+  int _sendGeneration = 0;
   Timer? _ticker;
 
   @override
@@ -120,6 +123,8 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
     // A failure before this attempt's codeSent is a send failure; after it,
     // the auto-link of that code failed (TAS-897).
     var codeSent = false;
+    final generation = ++_sendGeneration;
+    bool stale() => generation != _sendGeneration;
     setState(() {
       _sending = true;
       // The old send error stays next to the spinner until codeSent.
@@ -136,7 +141,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
         e164Phone: widget.phoneE164,
         forceResendingToken: resend ? _resendToken : null,
         onCodeSent: (sent) {
-          if (!mounted || _finished) return;
+          if (!mounted || _finished || stale()) return;
           codeSent = true;
           setState(() {
             _verificationId = sent.verificationId;
@@ -159,11 +164,11 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
         onAutoRetrievalTimeout: () {
           // Automatic retrieval stopped. Keep the field for typing, paste,
           // or the iOS QuickType one-time-code suggestion.
-          if (!mounted || _finished) return;
+          if (!mounted || _finished || stale()) return;
           setState(() => _sending = false);
         },
         onFailed: (error) {
-          if (!mounted || _finished) return;
+          if (!mounted || _finished || stale()) return;
           final failure = error.failure;
           if (!codeSent) {
             // No code reached the phone (also an instant verification whose
@@ -186,7 +191,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
         },
       );
     } catch (_) {
-      if (!mounted || _finished) return;
+      if (!mounted || _finished || stale()) return;
       _onSendFailed((l10n) => l10n.phoneOtpSendFailed);
     }
   }
@@ -210,17 +215,17 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
     if (client == null || verificationId == null || _finished || _confirming) {
       return;
     }
+    if (code.length != _codeLength) {
+      setState(() => _confirmError = (l10n) => l10n.phoneOtpEnterCode);
+      return;
+    }
     // TAS-920: while a resend waits for its codeSent, the old verificationId
     // is still set. A code typed, pasted or filled now is most likely from
     // the new SMS (the field was cleared for the resend), so it is kept and
     // confirmed on the new id after codeSent instead of on the old one. If
     // the resend fails, the code stays in the field for «تأكيد» on the old id.
     if (_sending) {
-      if (code.length == _codeLength) _pendingAutoCode = code;
-      return;
-    }
-    if (code.length != _codeLength) {
-      setState(() => _confirmError = (l10n) => l10n.phoneOtpEnterCode);
+      _pendingAutoCode = code;
       return;
     }
     setState(() {
@@ -410,6 +415,11 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                               forceErrorState: error != null,
                               separatorBuilder: (_) => const SizedBox(width: 8),
                               onChanged: (value) {
+                                // TAS-920: an edited code is no longer the
+                                // one held for codeSent.
+                                if (value.length < _codeLength) {
+                                  _pendingAutoCode = null;
+                                }
                                 // Only a confirm error clears on edit; a
                                 // send error stays (TAS-897).
                                 if (_confirmError != null &&
