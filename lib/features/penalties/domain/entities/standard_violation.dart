@@ -29,7 +29,9 @@ class StandardViolation {
   /// its currency itself.
   factory StandardViolation.fromRule(PenaltyRuleModel rule, int fallbackId) {
     return StandardViolation(
-      id: int.tryParse(rule.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? fallbackId,
+      // TAS-930: N for `standard_N`; a custom rule's auto id is not a
+      // number, so it takes [fallbackId] (the catalog's number).
+      id: officialRuleNumber(rule.id) ?? fallbackId,
       title: rule.title,
       defaultFine: rule.defaultFine,
       repeatedFine: rule.repeatedFine,
@@ -40,6 +42,47 @@ class StandardViolation {
       ruleId: rule.id,
     );
   }
+}
+
+final RegExp _officialRuleId = RegExp(r'^standard_([1-9]\d*)$');
+
+/// The official schedule number N of a `penalty_rules` doc whose id is
+/// `standard_N`, or null for a custom rule (auto id) (TAS-930).
+int? officialRuleNumber(String ruleId) {
+  final m = _officialRuleId.firstMatch(ruleId.trim());
+  return m == null ? null : int.tryParse(m.group(1)!);
+}
+
+/// One order for every list of `penalty_rules` (TAS-930): official rules
+/// by their number N (`standard_2` before `standard_10`), then custom rules
+/// by `createdAt`, then title. Firestore returns docs in id order, which is
+/// textual ("standard_10" before "standard_2").
+int comparePenaltyRules(PenaltyRuleModel a, PenaltyRuleModel b) {
+  final na = officialRuleNumber(a.id);
+  final nb = officialRuleNumber(b.id);
+  if (na != null && nb != null) return na.compareTo(nb);
+  if (na != null) return -1;
+  if (nb != null) return 1;
+  final byDate = a.createdAt.compareTo(b.createdAt);
+  if (byDate != 0) return byDate;
+  final byTitle = a.title.compareTo(b.title);
+  return byTitle != 0 ? byTitle : a.id.compareTo(b.id);
+}
+
+/// [rules] sorted with [comparePenaltyRules] (a new list).
+List<PenaltyRuleModel> sortPenaltyRules(Iterable<PenaltyRuleModel> rules) =>
+    rules.toList()..sort(comparePenaltyRules);
+
+/// The number shown next to each rule in the catalog (TAS-930): N for
+/// `standard_N`, and custom rules numbered after the highest official one,
+/// in [sorted] order. Keyed by rule id.
+Map<String, int> penaltyRuleDisplayNumbers(List<PenaltyRuleModel> sorted) {
+  var next =
+      sorted
+          .map((r) => officialRuleNumber(r.id) ?? 0)
+          .fold<int>(0, (a, b) => a > b ? a : b) +
+      1;
+  return {for (final r in sorted) r.id: officialRuleNumber(r.id) ?? next++};
 }
 
 const List<StandardViolation> officialViolationsSchedule = [
@@ -284,7 +327,10 @@ const List<StandardViolation> officialViolationsSchedule = [
 ///
 /// Returns null when the action only repeats the fine amount (most rows are
 /// just «200»), because the form already shows the fine.
-String? prescribedActionFor(StandardViolation violation, {required bool repeated}) {
+String? prescribedActionFor(
+  StandardViolation violation, {
+  required bool repeated,
+}) {
   final String action;
   if (repeated) {
     final a2 = violation.action2?.trim() ?? '';
@@ -315,7 +361,10 @@ StandardViolation? officialViolationForTitle(String title) {
 /// ([StandardViolation.fromRule]), whose `action1` is only the fine, so the
 /// action is looked up in the official schedule by title first; the row
 /// itself is the fallback for a title the schedule does not have.
-String? scheduleActionFor(StandardViolation violation, {required bool repeated}) {
+String? scheduleActionFor(
+  StandardViolation violation, {
+  required bool repeated,
+}) {
   final official = officialViolationForTitle(violation.title);
   return prescribedActionFor(official ?? violation, repeated: repeated);
 }

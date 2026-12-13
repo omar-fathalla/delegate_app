@@ -200,18 +200,20 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
           widget.adminDelegate.role == UserRole.technicalSupport;
 
       if (snapshot.docs.isNotEmpty) {
-        final dynamicRules = snapshot.docs
-            .map((doc) => PenaltyRuleModel.fromFirestore(doc))
-            .toList();
+        // TAS-930: official rules by number, then custom ones.
+        final dynamicRules = sortPenaltyRules(
+          snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+        );
 
         final mappedList = <StandardViolation>[];
-        int counter = 1;
+        // Same number as the catalog (custom rules after the official ones).
+        final numbers = penaltyRuleDisplayNumbers(dynamicRules);
         for (final r in dynamicRules) {
           // Strictly exclude confidential penalties if creator is not Super Admin / Technical Support
           if (r.isConfidential && !canCreateConfidential) {
             continue;
           }
-          mappedList.add(StandardViolation.fromRule(r, counter++));
+          mappedList.add(StandardViolation.fromRule(r, numbers[r.id]!));
         }
 
         if (mappedList.isNotEmpty && mounted) {

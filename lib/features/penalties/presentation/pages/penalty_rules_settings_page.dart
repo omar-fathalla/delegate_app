@@ -121,12 +121,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
       // not change the list.
       if (!_isLoading && snapshot.docChanges.isEmpty) return;
 
-      final list = snapshot.docs
-          .map((doc) => PenaltyRuleModel.fromFirestore(doc))
-          .toList();
-
-      // Sort by creation date or title
-      list.sort((a, b) => a.title.compareTo(b.title));
+      // TAS-930: same order as the catalog and the record-violation sheet.
+      final list = sortPenaltyRules(
+        snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+      );
 
       if (mounted) {
         setState(() {
