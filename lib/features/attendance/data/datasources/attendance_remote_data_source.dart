@@ -212,23 +212,9 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       return _viewerScopeCache!;
     }
     final doc = await firestore.collection('users').doc(user.uid).get();
-    final data = doc.data();
-    final role = (data?['role'] as String?)?.trim() ?? '';
-    if (data == null || role.isEmpty || role == 'delegate') {
-      return AttendanceViewerScope.denied;
-    }
-    String pick(String field, String claim) {
-      final v = data[field];
-      if (v is String && v.trim().isNotEmpty) return v.trim();
-      final c = claims[claim];
-      return c is String ? c.trim() : '';
-    }
-
-    final scope = resolveAttendanceViewerScope(
-      role: role,
-      companyUID: pick('companyUID', 'companyId'),
-      organizationUID: pick('organizationUID', 'orgId'),
-    );
+    final scope = staffScopeFromUserDoc(doc.data(), claims);
+    // A denied scope is not cached: a fixed users doc counts on the next read.
+    if (scope == AttendanceViewerScope.denied) return scope;
     _viewerScopeUid = user.uid;
     _viewerScopeCache = scope;
     return scope;

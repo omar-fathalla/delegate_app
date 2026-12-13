@@ -7422,6 +7422,36 @@ abstract class AppLocalizations {
   /// **'Clean, no fraud alerts'**
   String get hrAttReasonClean;
 
+  /// No description provided for @hrAttPickCompanyOrChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a company or a chain from the admin screen to see attendance.'**
+  String get hrAttPickCompanyOrChain;
+
+  /// No description provided for @hrAttViewerDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has no permission to see this attendance.'**
+  String get hrAttViewerDenied;
+
+  /// No description provided for @hrAttViewerCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify your account. Check the internet and try again.'**
+  String get hrAttViewerCheckFailed;
+
+  /// No description provided for @hrAttAuditLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the day\'s security alerts, so attendance is not shown. Try again.'**
+  String get hrAttAuditLoadError;
+
+  /// No description provided for @hrAttLeavesLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the approved leaves, so attendance is not shown. Try again.'**
+  String get hrAttLeavesLoadError;
+
   /// No description provided for @hrAttRefreshError.
   ///
   /// In en, this message translates to:

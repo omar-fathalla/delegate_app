@@ -162,3 +162,30 @@ AttendanceViewerScope resolveAttendanceViewerScope({
   }
   return AttendanceViewerScope.denied;
 }
+
+/// The staff scope of the signed-in account from its `users/{uid}` doc
+/// ([userDoc]) with the token [claims] as fallback: the same source the
+/// rules read (`users/$(request.auth.uid)`). No doc, no role, or role
+/// `delegate` is [AttendanceViewerScope.denied]. Shared by the attendance
+/// history (TAS-689) and the HR attendance tab (TAS-852).
+AttendanceViewerScope staffScopeFromUserDoc(
+  Map<String, dynamic>? userDoc,
+  Map<String, dynamic> claims,
+) {
+  final role = (userDoc?['role'] as String?)?.trim() ?? '';
+  if (userDoc == null || role.isEmpty || role == 'delegate') {
+    return AttendanceViewerScope.denied;
+  }
+  String pick(String field, String claim) {
+    final v = userDoc[field];
+    if (v is String && v.trim().isNotEmpty) return v.trim();
+    final c = claims[claim];
+    return c is String ? c.trim() : '';
+  }
+
+  return resolveAttendanceViewerScope(
+    role: role,
+    companyUID: pick('companyUID', 'companyId'),
+    organizationUID: pick('organizationUID', 'orgId'),
+  );
+}
