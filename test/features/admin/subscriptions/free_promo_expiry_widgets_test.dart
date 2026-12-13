@@ -203,6 +203,37 @@ void main() {
     expect(find.text('مجاناً حتى 31/12'), findsOneWidget);
   });
 
+  // TAS-934: in English the whole card, the free badge included, is English.
+  final arabicLetters = RegExp(r'[\u0600-\u06FF]');
+  for (final isFree in [true, false]) {
+    testWidgets('admin home intro is all English in English (free: $isFree)', (
+      tester,
+    ) async {
+      final theme = await promoTestTheme();
+      await tester.pumpWidget(
+        promoTestApp(
+          theme: theme,
+          locale: const Locale('en'),
+          child: CompanyExclusiveCardIntro(
+            isArabic: false,
+            isFreePromotion: isFree,
+          ),
+        ),
+      );
+      expect(
+        find.text('Free until 31/12'),
+        isFree ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('Exclusive for Companies'), findsOneWidget);
+      final texts = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+          .where(arabicLetters.hasMatch)
+          .toList();
+      expect(texts, isEmpty, reason: 'Arabic text in the English card');
+    });
+  }
+
   testWidgets('F9: staff do not see approve on a pending Paymob renewal', (
     tester,
   ) async {

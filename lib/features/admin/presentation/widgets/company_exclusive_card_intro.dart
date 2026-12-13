@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Badge row, title, and body of the company multi-org card on admin home.
@@ -14,7 +15,6 @@ class CompanyExclusiveCardIntro extends StatelessWidget {
   final bool isFreePromotion;
 
   static const String badgeAr = 'ميزة حصرية للشركات';
-  static const String freeUntilAr = 'مجاناً حتى 31/12';
   static const String titleAr = 'متابعة مناديبك في كافة السلاسل من مكان واحد';
   static const String bodyFreeAr =
       'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.';
@@ -26,6 +26,7 @@ class CompanyExclusiveCardIntro extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final semantic = TashilSemanticColors.of(context);
+    final l10n = AppLocalizations.of(context)!;
     // TAS-600: compact status labels (SummaryLabel) and a primary icon, no
     // hand-picked greens or sizes.
     return Column(
@@ -42,8 +43,9 @@ class CompanyExclusiveCardIntro extends StatelessWidget {
               onContainer: colorScheme.onPrimaryContainer,
             ),
             if (isFreePromotion)
+              // TAS-934: the badge follows the app language.
               SummaryLabel(
-                freeUntilAr,
+                l10n.hrShellExclusiveFreeUntil,
                 container: semantic.successContainer,
                 onContainer: semantic.onSuccessContainer,
               ),
@@ -78,6 +80,8 @@ class CompanyExclusiveCardIntro extends StatelessWidget {
         Text(
           isArabic
               ? (isFreePromotion ? bodyFreeAr : bodyAr)
+              : isFreePromotion
+              ? l10n.hrShellExclusiveBodyFree
               : 'Your company can now add and track delegate attendance across partner retail chains and organizations in real time from this dashboard.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
