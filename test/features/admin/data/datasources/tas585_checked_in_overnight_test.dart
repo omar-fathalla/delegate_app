@@ -113,8 +113,7 @@ void main() {
     expect(src, contains('Timestamp.fromDate(readFrom)'));
     expect(src, contains('kAttendanceDocIdKey: doc.id'));
     expect(src, contains('logsForDay(e.value, startOfDay, now)'));
-    expect(src, contains('checkInLabelForDay('));
-    expect(src, contains('.limit(kAttendanceRangeFallbackLimit)'));
+    expect(src, contains('l10n.hrAttFromYesterday(Bidi.ltr('));
   });
 
   test('attendance_logs has the (scope, timestamp) indexes', () {

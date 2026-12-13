@@ -1991,16 +1991,15 @@ class _AttendanceDetailsBottomSheetState
             );
       } catch (e, st) {
         // TAS-585: the range needs the (companyId|organizationId, timestamp)
-        // index. Until it exists, read a bounded slice instead of the whole
-        // history, and say so.
+        // index. Until it exists, read the scope and filter here (a limit
+        // without orderBy would return an arbitrary slice without today's
+        // logs), and report it so a missing index is seen.
         CrashlyticsService.recordError(
           e,
           st,
           reason: 'TAS-585 admin home attendance range query failed',
         ).ignore();
-        attendanceSnapshot = await baseAttendanceQuery
-            .limit(kAttendanceRangeFallbackLimit)
-            .getResilient(
+        attendanceSnapshot = await baseAttendanceQuery.getResilient(
               timeout: const Duration(seconds: 4),
               forceServer: false,
             );
@@ -2633,7 +2632,7 @@ class _AttendanceDetailsBottomSheetState
                                                 // TAS-585: a session from last night says «from yesterday».
                                                 sameDay(item.checkInTime!, DateTime.now())
                                                     ? Bidi.ltr(timeFormat.format(item.checkInTime!))
-                                                    : checkInLabelForDay(item.checkInTime!, DateTime.now(), l10n),
+                                                    : l10n.hrAttFromYesterday(Bidi.ltr(timeFormat.format(item.checkInTime!))),
                                               ),
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: FontWeight.bold,

@@ -106,4 +106,13 @@ void main() {
     expect(checkInLabelForDay(t, yesterday), isNot(contains('الأمس')));
     expect(checkInLabelForDay(t, today), startsWith('من الأمس'));
   });
+
+  test('TAS-585 review: a log at 23:59:59.5 belongs to its day', () {
+    final late = DateTime(2026, 11, 29, 23, 59, 59, 500);
+    final logs = [_log('in', 'check_in', late)];
+    expect(
+      _ids(logsForDay(logs, today, DateTime(2026, 11, 29, 23, 59, 59, 900))),
+      ['in'],
+    );
+  });
 }

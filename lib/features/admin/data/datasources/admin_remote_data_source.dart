@@ -683,13 +683,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay))
             .get();
       } catch (e) {
-        // The (scope, timestamp) index is missing: a bounded read instead
-        // of the whole history.
+        // The (scope, timestamp) index is missing: read the scope and filter
+        // here (a limit without orderBy would return an arbitrary slice
+        // without today's logs), and say so.
         developer.log(
-          'TAS-585: checked-in range query failed, bounded fallback: $e',
+          'TAS-585: checked-in range query failed, reading the scope: $e',
           name: 'AdminRemoteDataSource',
         );
-        snapshot = await query.limit(kAttendanceRangeFallbackLimit).get();
+        snapshot = await query.get();
       }
 
       final allLogsByDelegate = <String, List<Map<String, dynamic>>>{};

@@ -54,7 +54,9 @@ List<Map<String, dynamic>> logsForDay(
     return ts is Timestamp ? ts.toDate() : null;
   }
 
-  bool inDay(DateTime t) => !t.isBefore(start) && !t.isAfter(end);
+  // Up to midnight, not 23:59:59 (a log at 23:59:59.5 is still the day).
+  final nextStart = DateTime(day.year, day.month, day.day + 1);
+  bool inDay(DateTime t) => !t.isBefore(start) && t.isBefore(nextStart);
 
   final window = <Map<String, dynamic>>[];
   final out = <Map<String, dynamic>>[];
@@ -91,8 +93,3 @@ List<Map<String, dynamic>> logsForDay(
   }
   return out;
 }
-
-/// TAS-585: when a day's range query fails (its composite index is not
-/// there yet), the fallback reads at most this many logs instead of the
-/// whole history.
-const int kAttendanceRangeFallbackLimit = 1000;
