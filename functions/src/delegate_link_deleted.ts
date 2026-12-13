@@ -134,6 +134,8 @@ export const onDelegateLinkDeleted = functions.firestore
 
 /** Firestore batch limit is 500; stay well under it. */
 const REQUEST_BATCH_SIZE = 400;
+/** Per lookup query; a capped query is logged (warn). */
+const LOOKUP_LIMIT = 200;
 
 /**
  * TAS-743: the deleted delegate's requests (doc id = uid for new_delegate,
@@ -165,14 +167,32 @@ async function closeDeletedDelegateRequests(
   const terms = requestIdentityTerms({nationalIds, phones});
   const companies = [input.companyId, String(deletedData.companyUID ?? "")];
   const identityQueries = terms.flatMap((t) =>
-    requestIdentityQueries(db, t.field, t.value, companies).map((q) => ({term: t, query: q.limit(200)})));
+    requestIdentityQueries(db, t.field, t.value, companies).map((q) => ({term: t, query: q.limit(LOOKUP_LIMIT)})));
 
-  const [own, byExisting, byDelegate, ...byIdentity] = await Promise.all([
-    col.doc(delegateId).get(),
-    col.where("existingDelegateUid", "==", delegateId).limit(200).get(),
-    col.where("delegateUid", "==", delegateId).limit(200).get(),
-    ...identityQueries.map((q) => q.query.get()),
+  // The id lookups must not depend on the identity ones: a failed identity
+  // query is logged and skipped, the requests found by id are still closed.
+  const [[own, byExisting, byDelegate], identityResults] = await Promise.all([
+    Promise.all([
+      col.doc(delegateId).get(),
+      col.where("existingDelegateUid", "==", delegateId).limit(LOOKUP_LIMIT).get(),
+      col.where("delegateUid", "==", delegateId).limit(LOOKUP_LIMIT).get(),
+    ]),
+    Promise.allSettled(identityQueries.map((q) => q.query.get())),
   ]);
+  const failedIdentityLookups = identityResults.filter((r) => r.status === "rejected").length;
+  if (failedIdentityLookups > 0) {
+    functions.logger.error("onDelegateLinkDeleted identity lookups failed", {
+      path: deletedPath, failed: failedIdentityLookups,
+      message: String(identityResults.find((r) => r.status === "rejected")?.reason ?? ""),
+    });
+  }
+  const byIdentity = identityResults.map((r) => r.status === "fulfilled" ? r.value : null);
+  const capped = [byExisting, byDelegate, ...byIdentity].filter((snap) => snap?.size === LOOKUP_LIMIT).length;
+  if (capped > 0) {
+    functions.logger.warn("onDelegateLinkDeleted request lookup hit its limit", {
+      path: deletedPath, queries: capped, limit: LOOKUP_LIMIT,
+    });
+  }
   const docs = new Map<string, admin.firestore.DocumentSnapshot>();
   if (own.exists) docs.set(own.id, own);
   for (const d of [...byExisting.docs, ...byDelegate.docs]) docs.set(d.id, d);
@@ -180,6 +200,7 @@ async function closeDeletedDelegateRequests(
   // Found by identity only: which docs, and was any match a national ID.
   const identityHits = new Map<string, {doc: admin.firestore.DocumentSnapshot; byNationalId: boolean}>();
   byIdentity.forEach((snap, i) => {
+    if (!snap) return;
     const byNid = identityQueries[i].term.kind === "nationalId";
     for (const d of snap.docs) {
       if (docs.has(d.id)) continue;
@@ -254,7 +275,8 @@ async function closeDeletedDelegateRequests(
   await flush();
   functions.logger.info("onDelegateLinkDeleted requests", {
     path: deletedPath, found: docs.size, cancelled: counts.cancel, marked: counts.mark,
-    batches: counts.batches, identityLookups: identityQueries.length, identitySkipped: skipped,
+    batches: counts.batches, identityLookups: identityQueries.length, failedIdentityLookups,
+    identitySkipped: skipped,
     // Paid open requests stay as they are: they need a staff refund decision.
     paidOpenKept: counts.paidKept,
   });

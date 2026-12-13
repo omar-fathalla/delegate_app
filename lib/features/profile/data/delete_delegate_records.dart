@@ -26,7 +26,14 @@ Future<void> deleteDelegateRecords(
       companyUID: companyUID,
       uid: uid,
     );
-    await Future.wait(copies.map((c) => c.reference.delete()));
+    // TAS-860: deleted one after the other, not in parallel. Each delete
+    // fires onDelegateLinkDeleted, which closes the requests only when it
+    // sees no copy left; two parallel deletes could each still see the
+    // other copy, and then no trigger would close them (the app no longer
+    // deletes the requests itself).
+    for (final c in copies) {
+      await c.reference.delete();
+    }
   }
 
   // 2. CollectionGroup query deletion to ensure no orphan doc exists

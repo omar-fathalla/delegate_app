@@ -118,11 +118,17 @@ export function requestOwnerUid(data: Record<string, unknown>, docId: string): s
 
 /**
  * TAS-860: createdAt in ms, written as a Firestore Timestamp (serverTimestamp)
- * or as an ISO string by different app paths. null when missing or unreadable.
+ * or as an ISO string by different app paths. null when missing, unreadable,
+ * or an ISO string with no zone offset.
  */
 export function requestCreatedAtMs(value: unknown): number | null {
   if (value == null) return null;
   if (typeof value === "string") {
+    // The app writes DateTime.now().toIso8601String(): local time with no
+    // offset. Date.parse would read it as the server's zone (UTC), hours off
+    // in Egypt / UAE, so a request made just before the delete would look
+    // later. No offset = unknown = treated as before the delete.
+    if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) return null;
     const ms = Date.parse(value);
     return Number.isFinite(ms) ? ms : null;
   }

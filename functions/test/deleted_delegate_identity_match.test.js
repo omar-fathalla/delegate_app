@@ -96,3 +96,10 @@ test("identity match: phone only, with another national ID on the request, is sk
   assert.equal(decide({requestType: "update_phone", nationalId: NID}, phoneOnly), null);
   assert.equal(decide({requestType: "update_phone"}, phoneOnly), null, "no national ID on the request");
 });
+
+test("createdAt: an ISO string with no zone offset (app local time) counts as unknown, not later", () => {
+  assert.equal(requestCreatedAtMs("2026-12-13T13:00:00.000"), null);
+  assert.equal(requestCreatedAtMs("2026-12-13T13:00:00.000+02:00"), Date.parse("2026-12-13T11:00:00.000Z"));
+  assert.equal(decide({requestType: "update_phone", createdAt: "2026-12-13T13:00:00.000"}), null,
+    "11:00Z written as Cairo local time is before a 12:00Z delete");
+});
