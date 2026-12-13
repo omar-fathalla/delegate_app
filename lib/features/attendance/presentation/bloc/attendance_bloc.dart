@@ -353,10 +353,11 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     } catch (e, st) {
       // Never leave the spinner on for good (_syncsRunning) on a throw.
       // Only the sync status is shown, never this text (TAS-451 guard).
-      // TAS-823: recorded (prod only), with no delegate data.
+      // TAS-823: recorded (prod only) by its type and stack only: the
+      // message may carry a path or a value of the delegate.
       debugPrint('attendance sync threw: $e');
       CrashlyticsService.recordError(
-        e,
+        e.runtimeType.toString(),
         st,
         reason: 'attendance sync threw',
       ).ignore();
