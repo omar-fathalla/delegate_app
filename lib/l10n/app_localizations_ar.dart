@@ -8510,6 +8510,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supDelForceLogoutFailed => 'فشل تنفيذ تسجيل الخروج الإجباري';
 
   @override
+  String get supDelForceLogoutNotFound => 'المندوب ده مش موجود في الشركة دي.';
+
+  @override
+  String get supDelForceLogoutNotAllowed =>
+      'مش مسموح لك تعمل خروج إجباري للمندوب ده.';
+
+  @override
+  String get supDelForceLogoutSignIn => 'سجّل دخول تاني وبعدين جرّب.';
+
+  @override
+  String get supDelForceLogoutMissingData =>
+      'بيانات المندوب ناقصة، فمش هينفع نعمل له خروج إجباري.';
+
+  @override
+  String get supDelForceLogoutRetry => 'حصلت مشكلة في السيرفر، حاول تاني.';
+
+  @override
+  String get supDelForceLogoutNetwork =>
+      'تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.';
+
+  @override
+  String get supDelForceLogoutServiceMissing =>
+      'الخدمة دي مش متاحة لسه، حاول بعدين.';
+
+  @override
   String supDelForceLogoutSingleCopy(String name) {
     return 'اتعمل خروج للمندوب \"$name\" من النسخة دي بس، الرقم القومي ناقص أو مش مطابق';
   }
@@ -10524,4 +10549,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mktAdded => 'مضاف';
+
+  @override
+  String get adminPenaltiesTitle => 'المخالفات والغرامات';
+
+  @override
+  String get adminPenaltiesTab => 'الغرامات';
 }

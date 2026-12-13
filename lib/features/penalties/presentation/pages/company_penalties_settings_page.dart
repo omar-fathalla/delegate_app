@@ -313,6 +313,12 @@ class _CompanyPenaltiesSettingsPageState
                               ),
                               suffixIcon: searchController.text.isNotEmpty
                                   ? IconButton(
+                                      key: const ValueKey(
+                                        'branch_search_clear',
+                                      ),
+                                      tooltip: AppLocalizations.of(
+                                        context,
+                                      )!.clear,
                                       icon: const Icon(
                                         Icons.clear_rounded,
                                         size: 18,
@@ -975,16 +981,23 @@ class _CompanyPenaltiesSettingsPageState
                                     size: 20,
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    AppLocalizations.of(
-                                      context,
-                                    )!.showViolationsFor,
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSurface,
+                                  Expanded(
+                                    child: Text(
+                                      AppLocalizations.of(
+                                        context,
+                                      )!.showViolationsFor,
+                                      key: const ValueKey(
+                                        'penalties_show_violations_for',
+                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: colorScheme.onSurface,
+                                          ),
                                     ),
                                   ),
-                                  const Spacer(),
                                   IconButton(
                                     isSelected: isPinned,
                                     tooltip: isPinned
@@ -1945,33 +1958,35 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.attach_file_rounded,
-                              size: 15,
-                              color: colorScheme.primary,
+                        // TAS-822: the section header is the one way to the
+                        // documents sheet (the duplicate «المستندات (n)»
+                        // button left the recorded-by row). One button, its
+                        // label cut with an ellipsis, so it never overflows
+                        // on 320dp with large text.
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            key: ValueKey(
+                              'penalty_docs_${widget.penalty.penaltyId}',
                             ),
-                            const SizedBox(width: 4),
-                            Text(
+                            // No compact density: it shrinks the touch
+                            // target to 40dp. A small padding only.
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsetsDirectional.symmetric(
+                                horizontal: TashilSpacing.sm,
+                              ),
+                            ),
+                            onPressed: () =>
+                                _showEvidenceSheet(context, widget.penalty),
+                            icon: const Icon(Icons.attach_file_rounded),
+                            label: Text(
                               AppLocalizations.of(context)!.attachmentsCount(
                                 widget.penalty.evidenceFiles.length,
                               ),
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.primary,
-                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            const Spacer(),
-                            Text(
-                              AppLocalizations.of(context)!.tapToPreview2,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                            ),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -2212,33 +2227,10 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    // TAS-822: the documents button moved to the documents
+                    // section header above, so nothing fixed-width follows
+                    // the date.
                     if (widget.penalty.createdByName.isEmpty) const Spacer(),
-                    if (widget.penalty.evidenceFiles.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.medium,
-                            ),
-                          ),
-                        ),
-                        onPressed: () =>
-                            _showEvidenceSheet(context, widget.penalty),
-                        icon: const Icon(Icons.attach_file_rounded, size: 15),
-                        label: Text(
-                          AppLocalizations.of(context)!.documentsCount(
-                            widget.penalty.evidenceFiles.length,
-                          ),
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
 

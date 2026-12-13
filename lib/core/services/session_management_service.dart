@@ -82,6 +82,93 @@ class ForceLogoutPersonResult {
   }
 }
 
+/// TAS-871: why `forceLogoutDelegatePerson` failed. The screens turn it into
+/// the person's language; there is no display text here.
+enum ForceLogoutFailure {
+  /// Server reason `delegate_not_found`: no such delegate in that company.
+  delegateNotFound,
+
+  /// Server reason `not_allowed`, or code `permission-denied` without one.
+  notAllowed,
+
+  /// Server reason `sign_in_required`, or code `unauthenticated`.
+  signInRequired,
+
+  /// Server reason `invalid_target`, code `invalid-argument`, or the
+  /// delegate's uid / company is empty on this side.
+  invalidTarget,
+
+  /// Server reason `unavailable` (code `internal`): the server failed, maybe
+  /// after writing part of the copies. Retrying is safe: the write is an
+  /// `update()` with the same fields (force_logout_person.ts).
+  serverRetry,
+
+  /// Code `unavailable` / `deadline-exceeded` with no server reason: the
+  /// network. A client timeout does not prove nothing was written (the server
+  /// may still finish), but a retry is safe for the same reason as above.
+  network,
+
+  /// Code `not-found` with no server reason: the callable is not deployed on
+  /// this project yet. Not «delegate not found».
+  serviceMissing,
+
+  /// Anything else, including errors that are not callable errors.
+  unknown,
+}
+
+/// A failed `forceLogoutDelegatePerson` call (TAS-871).
+class ForceLogoutPersonException implements Exception {
+  const ForceLogoutPersonException(this.failure);
+  final ForceLogoutFailure failure;
+
+  @override
+  String toString() => 'ForceLogoutPersonException(${failure.name})';
+}
+
+/// TAS-871: the failure of a force sign-out call. The server's
+/// `details.reason` decides first, then the error code, never the SDK's free
+/// text message.
+ForceLogoutFailure forceLogoutFailureOf(Object error) {
+  if (error is ForceLogoutPersonException) return error.failure;
+  if (error is! FirebaseFunctionsException) return ForceLogoutFailure.unknown;
+  final details = error.details;
+  final reason =
+      details is Map ? (details['reason']?.toString().trim() ?? '') : '';
+  if (reason.isNotEmpty) {
+    switch (reason) {
+      case 'delegate_not_found':
+        return ForceLogoutFailure.delegateNotFound;
+      case 'not_allowed':
+        return ForceLogoutFailure.notAllowed;
+      case 'sign_in_required':
+        return ForceLogoutFailure.signInRequired;
+      case 'invalid_target':
+        return ForceLogoutFailure.invalidTarget;
+      case 'unavailable':
+        return ForceLogoutFailure.serverRetry;
+      default:
+        return ForceLogoutFailure.unknown;
+    }
+  }
+  // Native SDKs may say NOT_FOUND / DEADLINE_EXCEEDED.
+  final code = error.code.trim().toLowerCase().replaceAll('_', '-');
+  switch (code) {
+    case 'permission-denied':
+      return ForceLogoutFailure.notAllowed;
+    case 'unauthenticated':
+      return ForceLogoutFailure.signInRequired;
+    case 'invalid-argument':
+      return ForceLogoutFailure.invalidTarget;
+    case 'unavailable':
+    case 'deadline-exceeded':
+      return ForceLogoutFailure.network;
+    case 'not-found':
+      return ForceLogoutFailure.serviceMissing;
+    default:
+      return ForceLogoutFailure.unknown;
+  }
+}
+
 /// خدمة مركزية لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
 class SessionManagementService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -437,8 +524,9 @@ class SessionManagementService {
   /// TAS-807: the super admin signs a delegate out of every chain through
   /// the callable `forceLogoutDelegatePerson` (the server matches every copy
   /// of the person by phone and national ID, stamps them, and writes the
-  /// audit entry without the phone). Returns null when the call failed.
-  static Future<ForceLogoutPersonResult?> forceLogoutDelegatePerson({
+  /// audit entry without the phone). Throws [ForceLogoutPersonException]
+  /// with the reason when it fails (TAS-871).
+  static Future<ForceLogoutPersonResult> forceLogoutDelegatePerson({
     required String delegateUid,
     required String organizationUID,
     required String companyUID,
@@ -446,7 +534,9 @@ class SessionManagementService {
     FirebaseFunctions? functions,
   }) async {
     final orgId = organizationUID.isNotEmpty ? organizationUID : defaultOrgId;
-    if (delegateUid.isEmpty || companyUID.isEmpty) return null;
+    if (delegateUid.isEmpty || companyUID.isEmpty) {
+      throw const ForceLogoutPersonException(ForceLogoutFailure.invalidTarget);
+    }
     try {
       final fns = functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
       final result = await fns
@@ -458,9 +548,14 @@ class SessionManagementService {
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       });
       return ForceLogoutPersonResult.fromData(result.data);
+    } on FirebaseFunctionsException catch (e) {
+      final failure = forceLogoutFailureOf(e);
+      // Code and reason only: never the details map or the SDK message.
+      debugPrint('forceLogoutDelegatePerson failed: ${e.code} / ${failure.name}');
+      throw ForceLogoutPersonException(failure);
     } catch (e) {
-      debugPrint('Error in forceLogoutDelegatePerson: $e');
-      return null;
+      debugPrint('forceLogoutDelegatePerson failed: ${e.runtimeType}');
+      throw const ForceLogoutPersonException(ForceLogoutFailure.unknown);
     }
   }
 
