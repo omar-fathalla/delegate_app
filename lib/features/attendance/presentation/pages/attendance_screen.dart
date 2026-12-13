@@ -30,6 +30,7 @@ import 'package:delegate_app/features/attendance/data/datasources/offline_branch
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
 import 'package:delegate_app/features/attendance/presentation/l10n/attendance_message_l10n.dart';
 import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats.dart';
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 import 'package:delegate_app/features/attendance/presentation/attendance_action_lock.dart';
@@ -67,7 +68,6 @@ import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/services/security_audit_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 
 /// What the attendance tab says after a sync (TAS-619).
 enum AttendanceSyncNotice { none, done, failed }

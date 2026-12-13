@@ -340,11 +340,7 @@
       }
     }
   },
-  "inProgress": "In progress...",
   "missingCheckOut": "Check-out not recorded",
-  "@inProgress": {
-    "description": "Ongoing session indicator"
-  },
   "fullName": "Full Name",
   "@fullName": {
     "description": "Full name label"
@@ -1622,7 +1618,6 @@
   "recentBranchActivity": "Recent activity",
   "viewLog": "View history",
   "unknownBranch": "Unknown branch",
-  "onShift": "On shift",
   "durationHm": "{hours}h {minutes}m",
   "@durationHm": {
     "placeholders": {
