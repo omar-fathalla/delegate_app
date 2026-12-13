@@ -11043,4 +11043,71 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chainReqDecisionFailed =>
       'Couldn\'t apply the decision to some requests. Try again.';
+
+  @override
+  String get mktExportNoRecords => 'No records match the selected options';
+
+  @override
+  String mktExportSuccess(String fileName) {
+    return 'Excel sheet exported: $fileName';
+  }
+
+  @override
+  String mktExportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get mktExportSheetTitle => 'Export attendance sheet to Excel';
+
+  @override
+  String get mktExportTargetBranch => 'Target branch:';
+
+  @override
+  String mktExportAllBranches(int count) {
+    return 'All followed branches ($count)';
+  }
+
+  @override
+  String get mktExportScope => 'Export scope:';
+
+  @override
+  String get mktExportNotCheckedOutTitle =>
+      'Only delegates who have not checked out';
+
+  @override
+  String mktExportPresentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count present',
+      one: '1 present',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mktExportNotCheckedOutBody =>
+      'Exports the company name, delegate, day and phone number of those still at the branch';
+
+  @override
+  String get mktExportFullTitle => 'Full attendance sheet (all)';
+
+  @override
+  String mktExportDelegateCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates',
+      one: '1 delegate',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mktExportFullBody =>
+      'Includes every delegate who checked in or out during the day';
+
+  @override
+  String get mktExportButton => 'Export Excel';
 }

@@ -1,9 +1,19 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'file_download_helper_stub.dart'
     if (dart.library.html) 'file_download_helper_web.dart'
     if (dart.library.io) 'file_download_helper_io.dart';
 
 abstract class FileDownloadHelper {
+  /// Tests set this to read what [downloadString] would save, instead of
+  /// writing a file (TAS-912). Always null in the app.
+  @visibleForTesting
+  static Future<void> Function({
+    required String content,
+    required String fileName,
+    String? shareText,
+  })? debugDownloadStringOverride;
+
   static Future<void> downloadBytes({
     required List<int> bytes,
     required String fileName,
@@ -23,6 +33,14 @@ abstract class FileDownloadHelper {
     String mimeType = 'text/csv;charset=utf-8',
     String? shareText,
   }) {
+    final override = debugDownloadStringOverride;
+    if (override != null) {
+      return override(
+        content: content,
+        fileName: fileName,
+        shareText: shareText,
+      );
+    }
     final bytes = utf8.encode(content);
     return downloadBytes(
       bytes: bytes,
