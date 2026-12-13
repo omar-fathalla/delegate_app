@@ -235,6 +235,39 @@ void main() {
       ],
     );
 
+    // TAS-905: two taps before the first request answers send one request.
+    blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+      'a second tap while a request is running is dropped (droppable)',
+      build: () {
+        final gate = Completer<void>();
+        Future<void>.delayed(const Duration(milliseconds: 50), gate.complete);
+        when(() => mockRequestPhotoPermission(any())).thenAnswer((_) async {
+          await gate.future;
+          return Right(tPermission);
+        });
+        return bloc;
+      },
+      act: (bloc) {
+        final event = RequestPermissionRequested(
+          organizationUID: 'org123',
+          companyUID: 'comp123',
+          companyName: 'Test Company',
+          branchIds: const ['b1'],
+          branchNames: const ['Branch 1'],
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 12, 31),
+          requestedBy: 'user1',
+        );
+        bloc
+          ..add(event)
+          ..add(event);
+      },
+      wait: const Duration(milliseconds: 120),
+      verify: (_) {
+        verify(() => mockRequestPhotoPermission(any())).called(1);
+      },
+    );
+
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
       'should emit [PhotoPermissionLoading, PhotoPermissionActionSuccess] when deleting photo permission succeeds',
       build: () {
