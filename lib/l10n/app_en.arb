@@ -10076,6 +10076,10 @@
   "@marketingPhotoPermissionsTab": {
     "description": "TAS-854 marketing screens (English UI)"
   },
+  "marketingPhotoPermissionsNavLabel": "Photos",
+  "@marketingPhotoPermissionsNavLabel": {
+    "description": "TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip"
+  },
   "marketingAddBranch": "Add branch",
   "@marketingAddBranch": {
     "description": "TAS-854 marketing screens (English UI)"

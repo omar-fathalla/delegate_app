@@ -10603,6 +10603,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketingPhotoPermissionsTab => 'Photo permissions';
 
   @override
+  String get marketingPhotoPermissionsNavLabel => 'Photos';
+
+  @override
   String get marketingAddBranch => 'Add branch';
 
   @override

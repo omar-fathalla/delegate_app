@@ -5408,6 +5408,7 @@
   "totpSecretCopied": "تم نسخ المفتاح",
   "totpEnable": "تفعيل",
   "marketingPhotoPermissionsTab": "أذونات التصوير",
+  "marketingPhotoPermissionsNavLabel": "التصوير",
   "marketingAddBranch": "إضافة فرع",
   "marketingPinnedDepartments": "أقسام مثبتة ({count})",
   "mktFloorStatusTitle": "تحديد حالة التواجد بالصالة",

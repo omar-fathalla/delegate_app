@@ -10548,6 +10548,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get marketingPhotoPermissionsTab => 'أذونات التصوير';
 
   @override
+  String get marketingPhotoPermissionsNavLabel => 'التصوير';
+
+  @override
   String get marketingAddBranch => 'إضافة فرع';
 
   @override

@@ -17812,6 +17812,12 @@ abstract class AppLocalizations {
   /// **'Photo permissions'**
   String get marketingPhotoPermissionsTab;
 
+  /// TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get marketingPhotoPermissionsNavLabel;
+
   /// TAS-854 marketing screens (English UI)
   ///
   /// In en, this message translates to:
