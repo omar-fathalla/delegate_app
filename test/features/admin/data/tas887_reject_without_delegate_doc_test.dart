@@ -45,7 +45,7 @@ const _delegatePath =
   when(() => companies.doc('seed-fake-tas887-c1')).thenReturn(company);
   when(() => company.collection('delegates')).thenReturn(delegates);
   when(() => delegates.doc('seed-fake-tas887-r1')).thenReturn(delegate);
-  when(() => delegate.get()).thenAnswer((_) async => snap);
+  when(() => delegate.get(any())).thenAnswer((_) async => snap);
   when(() => snap.exists).thenReturn(exists);
   when(() => delegate.update(any())).thenThrow(
     FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
@@ -86,6 +86,7 @@ DelegateSubscriptionRequest _req() => DelegateSubscriptionRequest(
 void main() {
   setUpAll(() {
     registerFallbackValue(<Object, Object?>{});
+    registerFallbackValue(const GetOptions());
     // Installs the fake FieldValue factory before the mock tests build a
     // FieldValue (otherwise the method-channel one is cached).
     FakeFirebaseFirestore();
@@ -106,6 +107,26 @@ void main() {
     });
 
     test(
+      'doc deleted between the read and the update: false, no error',
+      () async {
+        final m = _mockFirestore(exists: true);
+        when(() => m.delegate.update(any())).thenThrow(
+          FirebaseException(plugin: 'cloud_firestore', code: 'not-found'),
+        );
+        expect(
+          await markRejectedDelegateDocIfExists(
+            firestore: m.fs,
+            organizationUID: 'seed-fake-tas887-o1',
+            companyUID: 'seed-fake-tas887-c1',
+            docId: 'seed-fake-tas887-r1',
+            reason: 'x',
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
       'existing doc whose update is refused: the error is not hidden',
       () async {
         final m = _mockFirestore(exists: true);
@@ -123,6 +144,10 @@ void main() {
     );
   });
 
+  // The flow tests below cover the whole rejection (notification, receipt,
+  // no stub). The permission-denied regression itself is pinned by the mocked
+  // tests above: fake_cloud_firestore cannot refuse an update with a
+  // FirebaseException.
   group('rejectSubscriptionRequest', () {
     test('no delegate doc: Right, notification sent, receipt released, '
         'no stub created', () async {

@@ -2240,13 +2240,20 @@ Future<bool> markRejectedDelegateDocIfExists({
       .collection('organizations').doc(org)
       .collection('companies').doc(co)
       .collection('delegates').doc(id);
-  final snap = await ref.get();
+  // From the server: an empty cache must not stand in for a missing doc.
+  final snap = await ref.get(const GetOptions(source: Source.server));
   if (!snap.exists) return false;
-  await ref.update({
-    'status': 'rejected',
-    'statusReason': reason,
-    'updatedAt': FieldValue.serverTimestamp(),
-  });
+  try {
+    await ref.update({
+      'status': 'rejected',
+      'statusReason': reason,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  } on FirebaseException catch (e) {
+    // Deleted between the read and the update (e.g. the copy was cancelled).
+    if (e.code == 'not-found') return false;
+    rethrow;
+  }
   return true;
 }
 
