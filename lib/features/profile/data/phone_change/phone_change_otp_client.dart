@@ -22,14 +22,16 @@ class PhoneChangeOtpClient {
     required void Function(String code) onFailed,
   }) {
     final done = Completer<void>();
+    var callbackStarted = false;
     void finish() {
       if (!done.isCompleted) done.complete();
     }
 
-    auth.verifyPhoneNumber(
+    final verifying = auth.verifyPhoneNumber(
       phoneNumber: e164Phone,
       forceResendingToken: resend ? _resendToken : null,
       verificationCompleted: (credential) async {
+        callbackStarted = true;
         try {
           await _apply(credential);
           onAutoVerified();
@@ -41,18 +43,32 @@ class PhoneChangeOtpClient {
         finish();
       },
       verificationFailed: (e) {
+        callbackStarted = true;
         onFailed(e.code);
         finish();
       },
       codeSent: (verificationId, resendToken) {
+        callbackStarted = true;
         _verificationId = verificationId;
         _resendToken = resendToken;
         finish();
       },
       codeAutoRetrievalTimeout: (verificationId) {
+        callbackStarted = true;
         _verificationId ??= verificationId;
         finish();
       },
+    );
+    // TAS-919 (same guard as TAS-897 in firebase_phone_otp.dart):
+    // verifyPhoneNumber itself can fail before any callback ends this send;
+    // without this the sheet would stay busy forever. Once a callback has
+    // started, it reports the outcome itself.
+    unawaited(
+      verifying.catchError((Object error) {
+        if (done.isCompleted || callbackStarted) return;
+        onFailed(error is FirebaseAuthException ? error.code : 'unknown');
+        finish();
+      }),
     );
     return done.future;
   }
