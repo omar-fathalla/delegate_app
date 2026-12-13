@@ -12,6 +12,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/main.dart';
 import 'package:delegate_app/web/hr_system/hr_overlay_scrollbar.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_header_height.dart';
 
 /// عنصر في القائمة الجانبية المكتبية
 class HRSidebarItemData {
@@ -360,7 +361,7 @@ class HRDesktopSidebar extends StatelessWidget {
     bool showLabels,
   ) {
     return Container(
-      height: 64,
+      height: hrHeaderHeight(context), // TAS-949: grows with the font
       padding: EdgeInsets.symmetric(horizontal: showLabels ? 14 : 10),
       alignment: Alignment.center,
       decoration: BoxDecoration(

@@ -36,6 +36,7 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/features/admin/data/services/company_subscription_terms.dart';
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_header_height.dart';
 
 class AddDelegateFormScreen extends StatefulWidget {
   final Delegate supervisor;
@@ -1100,7 +1101,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     final l10n = AppLocalizations.of(context);
     final bridge = HrShellLink.bridge;
     return Container(
-      height: 64,
+      height: hrHeaderHeight(context), // TAS-949: grows with the font
       padding: const EdgeInsetsDirectional.only(start: 8, end: 20),
       decoration: BoxDecoration(
         color: colorScheme.surface,
