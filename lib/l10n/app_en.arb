@@ -9802,5 +9802,9 @@
   "totpEnable": "Turn on",
   "@totpEnable": {
     "description": "TAS-746 OTP / two-step verification screens"
-  }
+  },
+  "adminPenaltiesTitle": "Penalties",
+  "adminPenaltiesTab": "Penalties",
+  "@adminPenaltiesTitle": {"description": "AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
+  "@adminPenaltiesTab": {"description": "NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)"}
 }
