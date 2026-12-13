@@ -323,6 +323,13 @@ bool canReviewCompanyChainRequests(Delegate reviewer) =>
 const String kCompanyChainUnavailableMessage =
     'السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.';
 
+/// TAS-900: thrown when the request's chain is missing or hidden. Still a
+/// [StateError] with the same Arabic message for older callers; the panel
+/// matches the type, not the text.
+class CompanyChainUnavailableError extends StateError {
+  CompanyChainUnavailableError() : super(kCompanyChainUnavailableMessage);
+}
+
 /// Approves one request: re-checks the chain, registers the company in it
 /// (idempotent), then marks the request approved. The Cloud Functions then
 /// make the requesting supervisor an admin there (TAS-521) and link every
@@ -337,7 +344,7 @@ Future<void> approveCompanyChainRequest({
     companyUID: request.companyUID,
     orgIds: [request.organizationUID],
   );
-  if (bad != null) throw StateError(kCompanyChainUnavailableMessage);
+  if (bad != null) throw CompanyChainUnavailableError();
   await ensureCompanyInChains(
     firestore: firestore,
     companyUID: request.companyUID,

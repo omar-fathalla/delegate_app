@@ -826,6 +826,10 @@ void main() {
     ];
     await t.pumpWidget(
       MaterialApp(
+        // TAS-900: the panel reads AppLocalizations.
+        locale: const Locale('ar'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(

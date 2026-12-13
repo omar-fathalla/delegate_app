@@ -73,66 +73,159 @@ Future<String> resolveDelegateDocumentFolder(String profileUid) async {
   }
 }
 
+/// A document replace / review failure (TAS-882): a fixed [reason], never
+/// display text. The screen turns it into the app language with
+/// `supervisorDocFailureText` (presentation/utils).
+///
+/// Reasons: a known callable reason ([kSupervisorDocCallableReasons], or
+/// [kPrivilegedDocCallableReasons] from `details.reason`, TAS-902), an
+/// intent reason (`intent_*` from `ensureStorageUploadIntentReason`),
+/// [kDocReplaceStorageCanceled], [kDocReplaceStorageNetwork],
+/// [kDocReplaceServerUpdateFailed], [kDocReplaceReviewUpdateFailed],
+/// [kDocReplaceServerText] (an Arabic sentence from the server, in
+/// [serverText], with its [functionsCode]) or [kDocReplaceUnexpected] (with
+/// the [problemCode] already sent to Crashlytics).
 class SupervisorDocReuploadException implements Exception {
-  SupervisorDocReuploadException(this.message);
-  final String message;
+  SupervisorDocReuploadException(
+    this.reason, {
+    this.problemCode,
+    this.serverText,
+    this.functionsCode,
+  });
 
+  final String reason;
+  final String? problemCode;
+  final String? serverText;
+  final String? functionsCode;
+
+  /// For logs and Crashlytics only (includes the server's sentence so a
+  /// problem number can be traced), never shown to the person.
   @override
-  String toString() => message;
+  String toString() =>
+      'SupervisorDocReuploadException($reason'
+      '${problemCode == null ? '' : ', problem $problemCode'}'
+      '${functionsCode == null ? '' : ', $functionsCode'}'
+      '${serverText == null ? '' : ', server: $serverText'})';
 }
 
-/// User-facing message for profile document replace failures (intent / Storage / callable).
-String supervisorDocReplaceErrorMessage(Object error, [StackTrace? stack]) {
-  if (error is SupervisorDocReuploadException) {
-    return error.message; // own text: built by this file
+const kDocReplaceStorageCanceled = 'storage_canceled';
+const kDocReplaceStorageNetwork = 'storage_network';
+const kDocReplaceServerUpdateFailed = 'server_update_failed';
+const kDocReplaceReviewUpdateFailed = 'review_update_failed';
+const kDocReplaceServerText = 'server_text';
+const kDocReplaceUnexpected = 'unexpected';
+
+/// Reasons the reupload / review callables send as their message
+/// (TAS-451 review; decideSupervisorDocReupload reasons included).
+const kSupervisorDocCallableReasons = {
+  'caller_not_staff',
+  'out_of_scope',
+  'delegate_not_found',
+  'sign_in_required',
+  'missing_fields',
+  'invalid_storage_path',
+  'unknown_doc_type',
+  'caller_not_supervisor',
+  'delegate_not_active',
+  'self',
+};
+
+/// Any error of the replace path as a [SupervisorDocReuploadException]
+/// (TAS-882). Errors with no known reason go to Crashlytics with a problem
+/// number ([reportProblemCode]); the raw text is never kept for display.
+SupervisorDocReuploadException supervisorDocFailure(
+  Object error, [
+  StackTrace? stack,
+]) {
+  if (error is SupervisorDocReuploadException) return error;
+  if (error is FirebaseFunctionsException) {
+    return supervisorDocCallableFailure(error, stack);
   }
   if (error is FirebaseException && error.plugin == 'firebase_storage') {
-    return storageUploadErrorMessage(error, stack);
+    return storageUploadFailure(error, stack);
   }
-  // TAS-451 review: the server's own Arabic reason is shown; English or
-  // raw text goes to Crashlytics with a problem number (10.2).
-  if (error is FirebaseFunctionsException) {
-    return supervisorDocCallableMessage(error, stack);
-  }
-  return unexpectedProblemText(
-    error,
-    stack ?? StackTrace.current,
-    'supervisorDocReplace',
+  return SupervisorDocReuploadException(
+    kDocReplaceUnexpected,
+    problemCode: reportProblemCode(
+      error,
+      stack ?? StackTrace.current,
+      'supervisorDocReplace',
+    ),
   );
 }
 
 final _arabic = RegExp(r'[\u0600-\u06FF]');
 
-/// Reasons the reupload / review callables send, in Arabic (TAS-451 review).
-const _callableReasons = {
-  'caller_not_staff': 'حسابك مش مسموحله يبدّل مستندات المناديب.',
-  'out_of_scope': 'المندوب ده مش في نطاق شركتك، فمش هتقدر تبدّل مستنداته.',
-  'delegate_not_found': 'المندوب ده مش موجود، أو اتمسح.',
-  'sign_in_required': 'محتاج تسجّل دخول تاني.',
-  'missing_fields': 'فيه بيانات ناقصة في الطلب. اقفل الشاشة وجرّب تاني.',
-  'invalid_storage_path': 'الصورة اترفعت في مكان غلط. صوّرها وارفعها تاني.',
-  'unknown_doc_type': 'نوع المستند ده مش معروف. حدّث التطبيق وجرّب تاني.',
-  // TAS-451 review: decideSupervisorDocReupload reasons (decision.reason).
-  'caller_not_supervisor': 'حسابك مش مسموحله يبدّل مستندات المناديب.',
-  'delegate_not_active':
-      'المندوب ده مش شغال دلوقتي (مستني مراجعة أو موقوف)، فمش هتقدر تبدّل مستنداته.',
-  'self': 'مش هتقدر تبدّل مستنداتك من هنا.',
+/// `details.reason` codes `privilegedReuploadDelegateDocument` sends next to
+/// its Arabic sentence (TAS-902). Names shared with the supervisor callable
+/// ([kSupervisorDocCallableReasons]) mean the same thing.
+const kPrivilegedDocCallableReasons = {
+  'caller_not_found',
+  'caller_not_privileged_staff',
+  'delegate_not_editable',
+  'rejection_reason_required',
+  'doc_not_found',
+  'already_approved',
+  'not_pending',
+  'object_not_found',
+  'missing_url',
+  'invalid_image_url',
+  'invalid_storage_url',
+  'wrong_bucket',
+  'path_traversal',
+  'wrong_delegate_folder',
+  'url_path_mismatch',
 };
 
-/// The text for a reupload / review callable error: the server's Arabic
-/// text, a known reason in Arabic, or a problem number.
-String supervisorDocCallableMessage(
+/// The `details.reason` of a callable error, when this app version knows it.
+String? _knownDetailsReason(Object? details) {
+  if (details is! Map) return null;
+  final reason = details['reason'];
+  if (reason is! String) return null;
+  return kSupervisorDocCallableReasons.contains(reason) ||
+          kPrivilegedDocCallableReasons.contains(reason)
+      ? reason
+      : null;
+}
+
+/// A reupload / review callable error: a known reason, the server's Arabic
+/// sentence (shown as is in Arabic only), or a problem number.
+///
+/// TAS-902: a known `details.reason` comes first, in both languages. An
+/// unknown one (a newer server) falls through to the message, so the Arabic
+/// sentence and the per-code English text still apply; no `details` (an
+/// older server) is the same path as before.
+SupervisorDocReuploadException supervisorDocCallableFailure(
   FirebaseFunctionsException e, [
   StackTrace? stack,
 ]) {
   final serverText = (e.message ?? '').trim();
-  final known = _callableReasons[serverText];
-  if (known != null) return known;
-  if (_arabic.hasMatch(serverText)) return serverText;
-  return unexpectedProblemText(
-    e,
-    stack ?? StackTrace.current,
-    'supervisorDocReupload',
+  final detailsReason = _knownDetailsReason(e.details);
+  if (detailsReason != null) {
+    return SupervisorDocReuploadException(
+      detailsReason,
+      functionsCode: e.code,
+      serverText: serverText.isEmpty ? null : serverText,
+    );
+  }
+  if (kSupervisorDocCallableReasons.contains(serverText)) {
+    return SupervisorDocReuploadException(serverText, functionsCode: e.code);
+  }
+  if (_arabic.hasMatch(serverText)) {
+    return SupervisorDocReuploadException(
+      kDocReplaceServerText,
+      serverText: serverText,
+      functionsCode: e.code,
+    );
+  }
+  return SupervisorDocReuploadException(
+    kDocReplaceUnexpected,
+    functionsCode: e.code,
+    problemCode: reportProblemCode(
+      e,
+      stack ?? StackTrace.current,
+      'supervisorDocReupload',
+    ),
   );
 }
 
@@ -175,13 +268,14 @@ Future<String> uploadDelegateDocumentFile({
   String? callerUid,
 }) async {
   if (!callerOwnsDocumentFolder(folderId, callerUid: callerUid)) {
-    final intentError = await (ensureIntent ?? _defaultEnsureIntent)(
+    // TAS-882: [ensureIntent] returns an intent reason code, not text.
+    final intentReason = await (ensureIntent ?? _defaultEnsureIntent)(
       folderId: folderId,
       companyUID: companyUID,
       functions: functions,
     );
-    if (intentError != null) {
-      throw SupervisorDocReuploadException(intentError);
+    if (intentReason != null) {
+      throw SupervisorDocReuploadException(intentReason);
     }
   }
   try {
@@ -192,22 +286,33 @@ Future<String> uploadDelegateDocumentFile({
     );
     return await LegacyStorageUrls.urlFor(task.ref) ?? '';
   } on FirebaseException catch (e, st) {
-    throw SupervisorDocReuploadException(storageUploadErrorMessage(e, st));
+    throw storageUploadFailure(e, st);
   }
 }
 
-String storageUploadErrorMessage(FirebaseException e, [StackTrace? stack]) {
-  if (e.plugin != 'firebase_storage') {
-    return supervisorDocReplaceErrorMessage(e, stack);
+/// A Storage upload error as a [SupervisorDocReuploadException] (TAS-882).
+SupervisorDocReuploadException storageUploadFailure(
+  FirebaseException e, [
+  StackTrace? stack,
+]) {
+  if (e.plugin != 'firebase_storage') return supervisorDocFailure(e, stack);
+  if (e.code == 'canceled') {
+    return SupervisorDocReuploadException(kDocReplaceStorageCanceled);
   }
-  if (e.code == 'canceled') return 'تم إلغاء رفع المستند.';
   // TAS-451 (9.1): only real network codes say «check the internet».
   if (_networkStorageCodes.contains(e.code)) {
-    return 'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
+    return SupervisorDocReuploadException(kDocReplaceStorageNetwork);
   }
   // TAS-451 (9.2) and any other code: our side. The code goes to
   // Crashlytics with a problem number so support can find it.
-  return unexpectedProblemText(e, stack ?? StackTrace.current, 'storageUpload');
+  return SupervisorDocReuploadException(
+    kDocReplaceUnexpected,
+    problemCode: reportProblemCode(
+      e,
+      stack ?? StackTrace.current,
+      'storageUpload',
+    ),
+  );
 }
 
 Future<String> _uploadAfterIntent({
@@ -223,12 +328,13 @@ Future<String> _uploadAfterIntent({
   })?
   ensureIntent,
 }) async {
-  final intentError = await (ensureIntent ?? _defaultEnsureIntent)(
+  // TAS-882: [ensureIntent] returns an intent reason code, not text.
+  final intentReason = await (ensureIntent ?? _defaultEnsureIntent)(
     folderId: folderId,
     companyUID: companyUID,
   );
-  if (intentError != null) {
-    throw SupervisorDocReuploadException(intentError);
+  if (intentReason != null) {
+    throw SupervisorDocReuploadException(intentReason);
   }
   return uploadFile(path, file);
 }
@@ -237,7 +343,7 @@ Future<String?> _defaultEnsureIntent({
   required String folderId,
   required String companyUID,
   FirebaseFunctions? functions,
-}) => ensureStorageUploadIntent(
+}) => ensureStorageUploadIntentReason(
   folderId: folderId,
   companyUID: companyUID,
   functions: functions,
@@ -275,15 +381,11 @@ class SupervisorDelegateDocReuploadRemote {
             if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
           });
     } on FirebaseFunctionsException catch (e, st) {
-      // TAS-451 review: known server reasons become Arabic text; anything
-      // else (English) gets a problem number. Never the raw code.
-      throw SupervisorDocReuploadException(
-        supervisorDocCallableMessage(e, st),
-      );
+      // TAS-451 review / TAS-882: a known reason, the server's Arabic
+      // sentence or a problem number. Never the raw code.
+      throw supervisorDocCallableFailure(e, st);
     } catch (_) {
-      throw SupervisorDocReuploadException(
-        'تعذر تحديث المستند على الخادم. حاول مرة أخرى.',
-      );
+      throw SupervisorDocReuploadException(kDocReplaceServerUpdateFailed);
     }
   }
 
@@ -368,15 +470,11 @@ class PrivilegedDelegateDocReuploadRemote {
               'rejectionReason': rejectionReason,
           });
     } on FirebaseFunctionsException catch (e, st) {
-      // TAS-451 review: known server reasons become Arabic text; anything
-      // else (English) gets a problem number. Never the raw code.
-      throw SupervisorDocReuploadException(
-        supervisorDocCallableMessage(e, st),
-      );
+      // TAS-451 review / TAS-882: a known reason, the server's Arabic
+      // sentence or a problem number. Never the raw code.
+      throw supervisorDocCallableFailure(e, st);
     } catch (_) {
-      throw SupervisorDocReuploadException(
-        'تعذر تحديث حالة المستند على الخادم. حاول مرة أخرى.',
-      );
+      throw SupervisorDocReuploadException(kDocReplaceReviewUpdateFailed);
     }
   }
 
@@ -400,15 +498,11 @@ class PrivilegedDelegateDocReuploadRemote {
             if (newPath != null && newPath.isNotEmpty) 'newPath': newPath,
           });
     } on FirebaseFunctionsException catch (e, st) {
-      // TAS-451 review: known server reasons become Arabic text; anything
-      // else (English) gets a problem number. Never the raw code.
-      throw SupervisorDocReuploadException(
-        supervisorDocCallableMessage(e, st),
-      );
+      // TAS-451 review / TAS-882: a known reason, the server's Arabic
+      // sentence or a problem number. Never the raw code.
+      throw supervisorDocCallableFailure(e, st);
     } catch (_) {
-      throw SupervisorDocReuploadException(
-        'تعذر تحديث المستند على الخادم. حاول مرة أخرى.',
-      );
+      throw SupervisorDocReuploadException(kDocReplaceServerUpdateFailed);
     }
   }
 

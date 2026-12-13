@@ -7143,7 +7143,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hrTabsPhotoPermissionExists =>
-      '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.';
+      'يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.';
 
   @override
   String get hrTabsRequestPhotoPermission => 'طلب إذن تصوير';
@@ -10541,6 +10541,359 @@ class AppLocalizationsAr extends AppLocalizations {
   String get totpEnable => 'تفعيل';
 
   @override
+  String get marketingPhotoPermissionsTab => 'أذونات التصوير';
+
+  @override
+  String get marketingAddBranch => 'إضافة فرع';
+
+  @override
+  String marketingPinnedDepartments(int count) {
+    return 'أقسام مثبتة ($count)';
+  }
+
+  @override
+  String get mktFloorStatusTitle => 'تحديد حالة التواجد بالصالة';
+
+  @override
+  String get mktTheDelegate => 'المندوب';
+
+  @override
+  String get mktFloorPresentVerified => 'متواجد بالصالة (تم التحقق)';
+
+  @override
+  String get mktFloorPresentHint => 'المندوب حاضر ومتواجد في مكانه/الستاند';
+
+  @override
+  String get mktFloorMissing => 'غير متواجد بالصالة';
+
+  @override
+  String get mktFloorMissingHint =>
+      'مسجل حضور في التطبيق لكنه غير متواجد فعلياً';
+
+  @override
+  String get mktFloorReset => 'إعادة تعيين (لم يتم المرور بعد)';
+
+  @override
+  String get mktBranchAttendanceTitle => 'متابعة حضور الفروع';
+
+  @override
+  String get mktExpandAll => 'فتح الكل';
+
+  @override
+  String get mktCollapseAll => 'طي الكل';
+
+  @override
+  String get mktChangeDate => 'تغيير التاريخ';
+
+  @override
+  String get mktRefresh => 'تحديث';
+
+  @override
+  String get mktNoBranchesYet => 'لم تضف أي فرع بعد';
+
+  @override
+  String get mktAddBranchesHint => 'أضف فروعك لمتابعة الحضور اليومي';
+
+  @override
+  String get mktLoadingNamesPhotos => 'جاري استكمال الأسماء والصور…';
+
+  @override
+  String mktLastSyncAt(String time) {
+    return 'آخر مزامنة ناجحة مع السيرفر: $time';
+  }
+
+  @override
+  String get mktSearchDelegateOrCompany => 'ابحث باسم المندوب أو الشركة';
+
+  @override
+  String get mktClearSearch => 'مسح البحث';
+
+  @override
+  String mktFollowedBranches(int count) {
+    return 'الفروع المتابعة ($count)';
+  }
+
+  @override
+  String get mktNoAttendance => 'مفيش حضور';
+
+  @override
+  String mktBranchSummary(
+    int present,
+    int checkedOut,
+    int verified,
+    int total,
+  ) {
+    return '$present حاضر • $checkedOut منصرف • اتراجع $verified من $total';
+  }
+
+  @override
+  String get mktExportBranchSheet => 'تصدير كشف الفرع (Excel)';
+
+  @override
+  String get mktRemoveBranchFromList => 'إزالة الفرع من القائمة';
+
+  @override
+  String get mktBranchOptions => 'خيارات الفرع';
+
+  @override
+  String get mktLoadingBranchData => 'جاري تحميل بيانات الفرع...';
+
+  @override
+  String get mktNoDelegateMatchesSearch =>
+      'لا يوجد مندوب مطابق للبحث في هذا الفرع';
+
+  @override
+  String get mktNoAttendanceToday => 'لا يوجد حضور اليوم';
+
+  @override
+  String get mktFloorRounds => 'المرور على المناديب';
+
+  @override
+  String mktCheckedOfTotal(int verified, int total, String percent) {
+    return '$verified من $total ($percent)';
+  }
+
+  @override
+  String get docReplaceErrNotAllowed =>
+      'حسابك مش مسموحله يبدّل مستندات المناديب.';
+
+  @override
+  String get docReplaceErrOutOfScope =>
+      'المندوب ده مش في نطاق شركتك، فمش هتقدر تبدّل مستنداته.';
+
+  @override
+  String get docReplaceErrDelegateNotFound => 'المندوب ده مش موجود، أو اتمسح.';
+
+  @override
+  String get docReplaceErrSignInAgain => 'محتاج تسجّل دخول تاني.';
+
+  @override
+  String get docReplaceErrMissingFields =>
+      'فيه بيانات ناقصة في الطلب. اقفل الشاشة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrInvalidPath =>
+      'الصورة اترفعت في مكان غلط. صوّرها وارفعها تاني.';
+
+  @override
+  String get docReplaceErrUnknownDocType =>
+      'نوع المستند ده مش معروف. حدّث التطبيق وجرّب تاني.';
+
+  @override
+  String get docReplaceErrDelegateNotActive =>
+      'المندوب ده مش شغال دلوقتي (مستني مراجعة أو موقوف)، فمش هتقدر تبدّل مستنداته.';
+
+  @override
+  String get docReplaceErrSelf => 'مش هتقدر تبدّل مستنداتك من هنا.';
+
+  @override
+  String get docReplaceErrServerUpdate =>
+      'تعذر تحديث المستند على الخادم. حاول مرة أخرى.';
+
+  @override
+  String get docReplaceErrReviewUpdate =>
+      'تعذر تحديث حالة المستند على الخادم. حاول مرة أخرى.';
+
+  @override
+  String get docReplaceErrUploadCanceled => 'تم إلغاء رفع المستند.';
+
+  @override
+  String get docReplaceErrUploadNetwork =>
+      'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
+
+  @override
+  String get docReplaceErrFolderRequired => 'تعذر تحديد مجلد المستندات.';
+
+  @override
+  String get docReplaceErrCompanyRequired =>
+      'اختر الشركة أولاً ثم أعد المحاولة.';
+
+  @override
+  String get docReplaceErrOtherCompanyFolder =>
+      'لا يمكن رفع المستندات لمجلد يخص شركة أخرى.';
+
+  @override
+  String get docReplaceErrSignInFirst => 'يجب تسجيل الدخول أولاً.';
+
+  @override
+  String get docReplaceErrTaskNotAllowed => 'لا يمكن إرفاق إثبات لهذه المهمة.';
+
+  @override
+  String get docReplaceErrFolderNoPermission =>
+      'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
+
+  @override
+  String get docReplaceErrFolderFailed =>
+      'تعذر تجهيز مجلد المستندات. أعد المحاولة.';
+
+  @override
+  String get docReplaceErrInvalidInput =>
+      'فيه بيانات ناقصة أو مش صحيحة. راجعها وجرّب تاني.';
+
+  @override
+  String docReplaceErrProblem(String code) {
+    return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String get mktFilterAll => 'الكل';
+
+  @override
+  String get mktFilterNotCheckedOut => 'لم ينصرف';
+
+  @override
+  String get mktFilterRemaining => 'المتبقي للمرور';
+
+  @override
+  String get mktFilterChecked => 'اتراجع';
+
+  @override
+  String get mktFilterMissing => 'غير متواجد';
+
+  @override
+  String get mktFilterCheckedOut => 'منصرف';
+
+  @override
+  String get mktPresent => 'حاضر';
+
+  @override
+  String get mktAllChecked => 'اكتمل المرور على جميع مناديب الفرع!';
+
+  @override
+  String mktCheckedDelegates(int count) {
+    return 'تم التحقق من $count مندوب';
+  }
+
+  @override
+  String mktMissingSuffix(int count) {
+    return ' ورصد $count غير متواجد';
+  }
+
+  @override
+  String get mktShowAllDelegates => 'عرض جميع المناديب';
+
+  @override
+  String get mktEmptyNoMatch => 'لا توجد عناصر مطابقة';
+
+  @override
+  String get mktEmptyAllCheckedOut =>
+      'جميع المناديب في هذا الفرع قاموا بتسجيل الانصراف';
+
+  @override
+  String get mktEmptyNoneCheckedOut => 'لم يقم أي مندوب بتسجيل الانصراف بعد';
+
+  @override
+  String get mktEmptyNoneChecked => 'لم يتم التحقق من أي مندوب بعد';
+
+  @override
+  String get mktEmptyNoneMissing => 'لا يوجد أي مندوب رُصد كغير متواجد';
+
+  @override
+  String get mktShowAll => 'عرض الكل';
+
+  @override
+  String get mktDelegateFallback => 'مندوب';
+
+  @override
+  String mktCheckedAt(String time) {
+    return 'اتراجع $time';
+  }
+
+  @override
+  String mktMissingAt(String time) {
+    return 'غير متواجد $time';
+  }
+
+  @override
+  String get mktCheckDone => 'تم المرور';
+
+  @override
+  String get mktCheck => 'فحص';
+
+  @override
+  String get mktTapToUndo => 'اضغط للإلغاء، أو ضغطة مطولة لتغيير الحالة';
+
+  @override
+  String get mktTapToConfirm =>
+      'اضغط لتأكيد التواجد بالصالة، أو ضغطة مطولة للخيارات';
+
+  @override
+  String get mktNoDelegateData => 'لا توجد بيانات للمندوب';
+
+  @override
+  String get mktCannotOpenAttendance => 'تعذّر فتح سجل الحضور';
+
+  @override
+  String get mktCannotShowImage => 'تعذّر عرض الصورة';
+
+  @override
+  String get mktRemoveBranchTitle => 'حذف الفرع';
+
+  @override
+  String mktRemoveBranchConfirm(String branch) {
+    return 'هل تريد إزالة \"$branch\" من قائمة فروعك المتابعة؟';
+  }
+
+  @override
+  String get mktNoBranchesToExport => 'لا توجد فروع لتصدير بياناتها';
+
+  @override
+  String get mktLoadBranchesFailed => 'فشل في جلب الفروع';
+
+  @override
+  String get mktChooseChain => 'اختر السلسلة / المنظمة';
+
+  @override
+  String get mktSearchBranch => 'ابحث عن فرع...';
+
+  @override
+  String get mktNoBranchesForChain => 'لا توجد فروع مطابقة لهذه السلسلة';
+
+  @override
+  String get mktBranchFallback => 'فرع';
+
+  @override
+  String get mktAdded => 'مضاف';
+
+  @override
+  String get docReplaceErrServerDenied =>
+      'مش هتقدر تعدّل مستندات المندوب ده دلوقتي.';
+
+  @override
+  String get docReplaceErrNotFound =>
+      'مالقيناش المندوب أو المستند ده. حدّث الصفحة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrStateChanged =>
+      'المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrInvalidLink =>
+      'رابط المستند مش صالح. ارفع الصورة تاني.';
+
+  @override
+  String get docReplaceErrOtherBucket =>
+      'رابط المستند من برّه تخزين التطبيق. ارفع الصورة تاني.';
+
+  @override
+  String get docReplaceErrFileMissing =>
+      'الملف مش موجود في التخزين. ارفعه تاني وجرّب.';
+
+  @override
+  String get docReplaceErrDelegateNotEditable =>
+      'المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.';
+
+  @override
+  String get docReplaceErrRejectionReasonRequired => 'اكتب سبب الرفض.';
+
+  @override
+  String get docReplaceErrDocNotFound =>
+      'المندوب ده مالوش المستند ده. حدّث الصفحة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrAlreadyApproved => 'المستند ده معتمد خلاص.';
+
+  @override
   String get marketingLockedChainFallback => 'السلسلة';
 
   @override
@@ -10551,4 +10904,60 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileStatusLabel => 'حالة الملف';
+
+  @override
+  String chainReqPanelTitle(int count) {
+    return 'طلبات ضم سلاسل ($count)';
+  }
+
+  @override
+  String chainReqCompanyLine(int count, String supervisor) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'طلب ضم $count سلسلة',
+    );
+    return '$_temp0 · $supervisor';
+  }
+
+  @override
+  String get chainReqApproveAll => 'موافقة على الكل';
+
+  @override
+  String get chainReqApprove => 'موافقة';
+
+  @override
+  String get chainReqReject => 'رفض';
+
+  @override
+  String get chainReqReasonHint => 'اكتب السبب (اختياري)';
+
+  @override
+  String chainReqApprovedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'تمت الموافقة على $count طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chainReqRejectedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم رفض $count طلب ضم.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chainReqChainUnavailable =>
+      'السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.';
+
+  @override
+  String get chainReqDecisionFailed =>
+      'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
 }

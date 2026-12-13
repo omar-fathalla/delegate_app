@@ -157,7 +157,7 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                         Icon(Icons.push_pin_rounded, size: 12, color: colorScheme.tertiary),
                         const SizedBox(width: 4),
                         Text(
-                          'أقسام مثبتة (${_pinnedDepartments.length})',
+                          AppLocalizations.of(context)!.marketingPinnedDepartments(_pinnedDepartments.length),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,

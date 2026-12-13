@@ -78,7 +78,7 @@ DelegateModel _createDelegateWithRole(UserRole role) {
   );
 }
 
-Widget _buildTestApp(Widget child) {
+Widget _buildTestApp(Widget child, {Locale locale = const Locale('ar')}) {
   return MaterialApp(
       theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
@@ -88,7 +88,7 @@ Widget _buildTestApp(Widget child) {
       GlobalCupertinoLocalizations.delegate,
     ],
     supportedLocales: const [Locale('ar'), Locale('en')],
-    locale: const Locale('ar'),
+    locale: locale,
     home: child,
   );
 }
@@ -254,5 +254,56 @@ void main() {
     expect(find.text('Private Label (التوثيق)'), findsNothing);
     expect(find.text('تقارير Private Label'), findsNothing);
     expect(find.text('اعتمادات Private Label'), findsNothing);
+  });
+
+  // TAS-854: the bottom bar follows the app language for both lists.
+  Future<List<String>> navLabels(
+    WidgetTester tester,
+    UserRole role,
+    Locale locale,
+  ) async {
+    await tester.pumpWidget(
+      _buildTestApp(
+        MarketingMainScreen(delegate: _createDelegateWithRole(role)),
+        locale: locale,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    return bar.destinations
+        .map((d) => (d as NavigationDestination).label)
+        .toList();
+  }
+
+  testWidgets('bottom bar is English for the marketing list', (tester) async {
+    expect(
+      await navLabels(tester, UserRole.marketing, const Locale('en')),
+      ['Home', 'Branches', 'Photo permissions', 'Private Label'],
+    );
+  });
+
+  testWidgets('bottom bar is Arabic for the marketing list', (tester) async {
+    expect(
+      await navLabels(tester, UserRole.marketing, const Locale('ar')),
+      ['الرئيسية', 'الفروع', 'أذونات التصوير', 'Private Label'],
+    );
+  });
+
+  testWidgets('bottom bar is English for the promotion-only list', (
+    tester,
+  ) async {
+    expect(
+      await navLabels(tester, UserRole.marketingPromotion, const Locale('en')),
+      ['Home', 'Photo permissions', 'Tasks', 'Private Label'],
+    );
+  });
+
+  testWidgets('bottom bar is Arabic for the promotion-only list', (
+    tester,
+  ) async {
+    expect(
+      await navLabels(tester, UserRole.marketingPromotion, const Locale('ar')),
+      ['الرئيسية', 'أذونات التصوير', 'المهام', 'Private Label'],
+    );
   });
 }
