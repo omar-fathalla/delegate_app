@@ -18043,7 +18043,7 @@ abstract class AppLocalizations {
   /// TAS-854 marketing screens (English UI)
   ///
   /// In en, this message translates to:
-  /// **'{count} delegates checked'**
+  /// **'{count, plural, =1{1 delegate checked} other{{count} delegates checked}}'**
   String mktCheckedDelegates(int count);
 
   /// TAS-854 marketing screens (English UI)

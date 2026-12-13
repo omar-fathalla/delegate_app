@@ -5,7 +5,6 @@ import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
 import 'package:delegate_app/core/l10n/display_names.dart';
-import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:material_ui/material_ui.dart';
@@ -987,7 +986,9 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     // TAS-848: the label gives way to the expand button.
                     Expanded(
                       child: Text(
-                        _l10n.mktFollowedBranches(state.favoriteBranches.length),
+                        _l10n.mktFollowedBranches(
+                          state.favoriteBranches.length,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -2489,6 +2490,11 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
   bool _loading = true;
   String? _error;
 
+  /// Set when loading failed with a generic error. The text is resolved in
+  /// `build`, because `_loadData` may throw synchronously from `initState`,
+  /// where `AppLocalizations.of` must not be read.
+  bool _loadFailed = false;
+
   bool get isSuperAdminOrTechSupport {
     final r = widget.userRole;
     if (r == null) return false;
@@ -2642,9 +2648,11 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       FirestoreClientHealth.report(e);
       if (mounted) {
         setState(() {
-          _error = FirestoreClientHealth.isClientDeadError(e)
-              ? FirestoreClientHealth.reloadMessage
-              : _l10n.mktLoadBranchesFailed;
+          if (FirestoreClientHealth.isClientDeadError(e)) {
+            _error = FirestoreClientHealth.reloadMessage;
+          } else {
+            _loadFailed = true;
+          }
           _loading = false;
         });
       }
@@ -2969,7 +2977,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null
+                : _error != null || _loadFailed
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2980,12 +2988,13 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           color: colorScheme.error,
                         ),
                         const SizedBox(height: 8),
-                        Text(_error!),
+                        Text(_error ?? _l10n.mktLoadBranchesFailed),
                         TextButton(
                           onPressed: () {
                             setState(() {
                               _loading = true;
                               _error = null;
+                              _loadFailed = false;
                             });
                             _loadData();
                           },
@@ -3015,7 +3024,9 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                     ),
                     itemBuilder: (context, index) {
                       final branch = _filtered[index];
-                      final name = branch['branchName'] as String? ?? 'فرع';
+                      final name =
+                          branch['branchName'] as String? ??
+                          _l10n.mktBranchFallback;
                       final isAlreadyAdded = widget.currentFavorites.contains(
                         name,
                       );

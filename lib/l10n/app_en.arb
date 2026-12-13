@@ -10271,7 +10271,7 @@
   "@mktAllChecked": {
     "description": "TAS-854 marketing screens (English UI)"
   },
-  "mktCheckedDelegates": "{count} delegates checked",
+  "mktCheckedDelegates": "{count, plural, =1{1 delegate checked} other{{count} delegates checked}}",
   "@mktCheckedDelegates": {
     "description": "TAS-854 marketing screens (English UI)",
     "placeholders": {

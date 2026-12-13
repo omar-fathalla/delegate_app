@@ -10736,7 +10736,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mktCheckedDelegates(int count) {
-    return '$count delegates checked';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates checked',
+      one: '1 delegate checked',
+    );
+    return '$_temp0';
   }
 
   @override
