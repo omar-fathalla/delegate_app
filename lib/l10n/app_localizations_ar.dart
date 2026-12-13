@@ -11155,4 +11155,86 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mppStatusActive => 'نشط';
+
+  @override
+  String get mppNoBranches => 'لا توجد فروع مسجلة';
+
+  @override
+  String get mppSupervisorDetails => 'بيانات مشرف الشركة';
+
+  @override
+  String get mppSupervisorLoading => 'جاري البحث عن بيانات المشرف...';
+
+  @override
+  String get mppCompanySupervisor => 'مشرف الشركة';
+
+  @override
+  String get mppSupervisorName => 'اسم المشرف:';
+
+  @override
+  String get mppPhoneNumber => 'رقم الهاتف:';
+
+  @override
+  String get mppPhoneNotRegistered => 'غير مسجل بالمنظومة';
+
+  @override
+  String get mppAllowedDepartment => 'القسم المصرح:';
+
+  @override
+  String get mppPhoneCall => 'اتصال هاتف';
+
+  @override
+  String get mppNoSupervisorPhone =>
+      'لا يتوفر رقم هاتف مسجل لهذا المشرف في الوقت الحالي.';
+
+  @override
+  String get mppEditDurationTitle => 'تعديل مدة إذن التصوير';
+
+  @override
+  String mppCompanyLabel(String company) {
+    return 'الشركة: $company';
+  }
+
+  @override
+  String get mppStartDate => 'تاريخ البداية:';
+
+  @override
+  String get mppEndDate => 'تاريخ النهاية:';
+
+  @override
+  String get mppQuickDurations => 'مدد سريعة محددة:';
+
+  @override
+  String get mppSixMonths => '6 شهور';
+
+  @override
+  String get mppOneYear => 'سنة';
+
+  @override
+  String get mppEndBeforeStart => 'تاريخ النهاية يسبق البداية!';
+
+  @override
+  String get mppTotalDays => 'إجمالي عدد الأيام:';
+
+  @override
+  String get mppSaveDuration => 'حفظ المدة الجديدة';
+
+  @override
+  String mppDeleteQuestion(String company) {
+    return 'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"$company\" نهائياً؟';
+  }
+
+  @override
+  String get mppDeleteWarning =>
+      'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.';
+
+  @override
+  String mppRequestedBranches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'الفروع المطلوبة للتصوير ($count)',
+    );
+    return '$_temp0';
+  }
 }

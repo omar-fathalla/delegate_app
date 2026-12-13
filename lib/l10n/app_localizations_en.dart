@@ -11230,4 +11230,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mppStatusActive => 'Active';
+
+  @override
+  String get mppNoBranches => 'No branches registered';
+
+  @override
+  String get mppSupervisorDetails => 'Company supervisor details';
+
+  @override
+  String get mppSupervisorLoading => 'Looking up the supervisor\'s details...';
+
+  @override
+  String get mppCompanySupervisor => 'Company supervisor';
+
+  @override
+  String get mppSupervisorName => 'Supervisor name:';
+
+  @override
+  String get mppPhoneNumber => 'Phone number:';
+
+  @override
+  String get mppPhoneNotRegistered => 'Not registered in the system';
+
+  @override
+  String get mppAllowedDepartment => 'Allowed department:';
+
+  @override
+  String get mppPhoneCall => 'Phone call';
+
+  @override
+  String get mppNoSupervisorPhone =>
+      'This supervisor has no registered phone number right now.';
+
+  @override
+  String get mppEditDurationTitle => 'Edit photo permission duration';
+
+  @override
+  String mppCompanyLabel(String company) {
+    return 'Company: $company';
+  }
+
+  @override
+  String get mppStartDate => 'Start date:';
+
+  @override
+  String get mppEndDate => 'End date:';
+
+  @override
+  String get mppQuickDurations => 'Quick durations:';
+
+  @override
+  String get mppSixMonths => '6 months';
+
+  @override
+  String get mppOneYear => '1 year';
+
+  @override
+  String get mppEndBeforeStart => 'The end date is before the start!';
+
+  @override
+  String get mppTotalDays => 'Total days:';
+
+  @override
+  String get mppSaveDuration => 'Save new duration';
+
+  @override
+  String mppDeleteQuestion(String company) {
+    return 'Delete the photo permission for \"$company\" for good?';
+  }
+
+  @override
+  String get mppDeleteWarning =>
+      'This permission and every field photo uploaded under it will be deleted permanently. This can\'t be undone.';
+
+  @override
+  String mppRequestedBranches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Requested branches for photos ($count)',
+      one: 'Requested branch for photos (1)',
+    );
+    return '$_temp0';
+  }
 }

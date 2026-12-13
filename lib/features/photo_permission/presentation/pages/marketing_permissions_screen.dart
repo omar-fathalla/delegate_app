@@ -394,7 +394,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'الفروع المعتمدة (${branchNames.length})',
+                        AppLocalizations.of(
+                          context,
+                        )!.sppApprovedBranches(branchNames.length),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
@@ -411,9 +413,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             ),
             const SizedBox(height: 12),
             if (branchNames.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: Text('لا توجد فروع مسجلة')),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Center(
+                  child: Text(AppLocalizations.of(context)!.mppNoBranches),
+                ),
               )
             else
               ConstrainedBox(
@@ -457,7 +461,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             const SizedBox(height: 16),
             _buildConnectedActionGroup(
               colorScheme: colorScheme,
-              cancelLabel: 'إغلاق',
+              cancelLabel: AppLocalizations.of(context)!.closeAction,
               onCancel: () => Navigator.pop(modalContext),
             ),
           ],
@@ -535,7 +539,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'بيانات مشرف الشركة',
+                        AppLocalizations.of(context)!.mppSupervisorDetails,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -555,15 +559,17 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               future: supervisorFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 32),
                     child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 16),
-                          Text('جاري البحث عن بيانات المشرف...'),
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 16),
+                          Text(
+                            AppLocalizations.of(context)!.mppSupervisorLoading,
+                          ),
                         ],
                       ),
                     ),
@@ -571,7 +577,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 }
 
                 final supervisor = snapshot.data;
-                final name = supervisor?['name'] ?? 'مشرف الشركة';
+                final name =
+                    supervisor?['name'] ??
+                    AppLocalizations.of(context)!.mppCompanySupervisor;
                 final phone = (supervisor?['phone'] ?? '').toString().trim();
 
                 return Column(
@@ -598,7 +606,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'اسم المشرف:',
+                                AppLocalizations.of(context)!.mppSupervisorName,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -623,7 +631,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'رقم الهاتف:',
+                                AppLocalizations.of(context)!.mppPhoneNumber,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -633,7 +641,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 child: Text(
                                   phone.isNotEmpty
                                       ? phone
-                                      : 'غير مسجل بالمنظومة',
+                                      : AppLocalizations.of(
+                                          context,
+                                        )!.mppPhoneNotRegistered,
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         fontWeight: FontWeight.bold,
@@ -658,7 +668,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'القسم المصرح:',
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.mppAllowedDepartment,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
@@ -666,7 +678,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    permission.department!,
+                                    photoDepartmentLabel(
+                                      AppLocalizations.of(context)!,
+                                      permission.department!,
+                                    ),
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium
@@ -705,9 +720,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 _openPhone(phone);
                               },
                               icon: const Icon(Icons.call_rounded, size: 20),
-                              label: const Text(
-                                'اتصال هاتف',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                              label: Text(
+                                AppLocalizations.of(context)!.mppPhoneCall,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
@@ -734,9 +751,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 Icons.chat_bubble_outline_rounded,
                                 size: 20,
                               ),
-                              label: const Text(
-                                'واتساب',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                              label: Text(
+                                AppLocalizations.of(context)!.whatsapp,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
@@ -762,7 +781,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'لا يتوفر رقم هاتف مسجل لهذا المشرف في الوقت الحالي.',
+                                AppLocalizations.of(
+                                  context,
+                                )!.mppNoSupervisorPhone,
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: Colors.orange),
                               ),
@@ -778,7 +799,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             const SizedBox(height: 16),
             _buildConnectedActionGroup(
               colorScheme: colorScheme,
-              cancelLabel: 'إغلاق',
+              cancelLabel: AppLocalizations.of(context)!.closeAction,
               onCancel: () => Navigator.pop(modalContext),
             ),
           ],
@@ -887,7 +908,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'تعديل مدة إذن التصوير',
+                      AppLocalizations.of(context)!.mppEditDurationTitle,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -897,7 +918,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               ),
               const SizedBox(height: 12),
               Text(
-                'الشركة: ${permission.companyName}',
+                AppLocalizations.of(
+                  context,
+                )!.mppCompanyLabel(permission.companyName),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurfaceVariant,
@@ -907,7 +930,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   permission.department!.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'القسم: ${permission.department}',
+                  AppLocalizations.of(context)!.departmentLabel(
+                    photoDepartmentLabel(
+                      AppLocalizations.of(context)!,
+                      permission.department!,
+                    ),
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.primary,
@@ -952,7 +980,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'تاريخ البداية:',
+                            AppLocalizations.of(context)!.mppStartDate,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -1011,7 +1039,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'تاريخ النهاية:',
+                            AppLocalizations.of(context)!.mppEndDate,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -1036,7 +1064,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               const SizedBox(height: 14),
               // اختصارات المدد الشائعة
               Text(
-                'مدد سريعة محددة:',
+                AppLocalizations.of(context)!.mppQuickDurations,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -1048,7 +1076,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   children: [
                     _buildPresetChip(
                       setModalState,
-                      '30 يوم',
+                      AppLocalizations.of(context)!.mppDaysCount(30),
                       30,
                       tempStart,
                       tempEnd,
@@ -1057,7 +1085,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     const SizedBox(width: 6),
                     _buildPresetChip(
                       setModalState,
-                      '60 يوم',
+                      AppLocalizations.of(context)!.mppDaysCount(60),
                       60,
                       tempStart,
                       tempEnd,
@@ -1066,7 +1094,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     const SizedBox(width: 6),
                     _buildPresetChip(
                       setModalState,
-                      '90 يوم',
+                      AppLocalizations.of(context)!.mppDaysCount(90),
                       90,
                       tempStart,
                       tempEnd,
@@ -1075,7 +1103,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     const SizedBox(width: 6),
                     _buildPresetChip(
                       setModalState,
-                      '6 شهور',
+                      AppLocalizations.of(context)!.mppSixMonths,
                       180,
                       tempStart,
                       tempEnd,
@@ -1084,7 +1112,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     const SizedBox(width: 6),
                     _buildPresetChip(
                       setModalState,
-                      'سنة',
+                      AppLocalizations.of(context)!.mppOneYear,
                       365,
                       tempStart,
                       tempEnd,
@@ -1111,8 +1139,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   children: [
                     Text(
                       isInvalid
-                          ? 'تاريخ النهاية يسبق البداية!'
-                          : 'إجمالي عدد الأيام:',
+                          ? AppLocalizations.of(context)!.mppEndBeforeStart
+                          : AppLocalizations.of(context)!.mppTotalDays,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: isInvalid
@@ -1122,7 +1150,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     ),
                     if (!isInvalid)
                       Text(
-                        '$diffDays يوم',
+                        AppLocalizations.of(context)!.mppDaysCount(diffDays),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
@@ -1134,9 +1162,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               const SizedBox(height: 18),
               _buildConnectedActionGroup(
                 colorScheme: colorScheme,
-                cancelLabel: 'إلغاء',
+                cancelLabel: AppLocalizations.of(context)!.cancel,
                 onCancel: () => Navigator.pop(modalContext),
-                primaryLabel: 'حفظ المدة الجديدة',
+                primaryLabel: AppLocalizations.of(context)!.mppSaveDuration,
                 primaryIcon: Icons.check_rounded,
                 onPrimary: isInvalid
                     ? null
@@ -1271,7 +1299,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'تأكيد حذف إذن التصوير',
+                    AppLocalizations.of(context)!.sppDeleteTitle,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1281,7 +1309,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             ),
             const SizedBox(height: 12),
             Text(
-              'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة "${permission.companyName}" نهائياً؟',
+              AppLocalizations.of(
+                context,
+              )!.mppDeleteQuestion(permission.companyName),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -1302,7 +1332,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.',
+                      AppLocalizations.of(context)!.mppDeleteWarning,
                       style: Theme.of(
                         context,
                       ).textTheme.bodySmall?.copyWith(color: colorScheme.error),
@@ -1314,9 +1344,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             const SizedBox(height: 18),
             _buildConnectedActionGroup(
               colorScheme: colorScheme,
-              cancelLabel: 'إلغاء',
+              cancelLabel: AppLocalizations.of(context)!.cancel,
               onCancel: () => Navigator.pop(modalContext, false),
-              primaryLabel: 'حذف نهائي',
+              primaryLabel: AppLocalizations.of(context)!.sppDeleteForever,
               primaryIcon: Icons.delete_forever_rounded,
               primaryColor: colorScheme.error,
               onPrimary: () => Navigator.pop(modalContext, true),
@@ -2256,7 +2286,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                             ),
                             SizedBox(width: 4),
                             Text(
-                              'في انتظار الاعتماد',
+                              AppLocalizations.of(
+                                context,
+                              )!.mppStatusAwaitingApproval,
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     color: Colors.orange,
@@ -2314,7 +2346,12 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'القسم: ${permission.department}',
+                              AppLocalizations.of(context)!.departmentLabel(
+                                photoDepartmentLabel(
+                                  AppLocalizations.of(context)!,
+                                  permission.department!,
+                                ),
+                              ),
                               style: Theme.of(context).textTheme.labelSmall
                                   ?.copyWith(
                                     fontWeight: FontWeight.bold,
@@ -2410,13 +2447,16 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'من: ${dateFormat.format(permission.startDate)}  -  إلى: ${dateFormat.format(permission.endDate)}',
+                              AppLocalizations.of(context)!.sppDateRange(
+                                dateFormat.format(permission.startDate),
+                                dateFormat.format(permission.endDate),
+                              ),
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '($daysCount يوم)',
+                              '(${AppLocalizations.of(context)!.mppDaysCount(daysCount)})',
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
@@ -2465,7 +2505,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'الفروع المطلوبة للتصوير (${permission.branchNames.length})',
+                              AppLocalizations.of(
+                                context,
+                              )!.mppRequestedBranches(
+                                permission.branchNames.length,
+                              ),
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     fontWeight: FontWeight.bold,
@@ -2497,7 +2541,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   Icons.phone_in_talk_rounded,
                                   size: 20,
                                 ),
-                                tooltip: 'تواصل مع مشرف الشركة',
+                                tooltip: AppLocalizations.of(
+                                  context,
+                                )!.mppContactSupervisor,
                                 style: IconButton.styleFrom(
                                   padding: const EdgeInsets.all(8),
                                   minimumSize: const Size(36, 36),
@@ -2511,7 +2557,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   context,
                                   permission,
                                 ),
-                                tooltip: 'حذف الإذن نهائياً',
+                                tooltip: AppLocalizations.of(
+                                  context,
+                                )!.sppDeleteTooltip,
                                 icon: const Icon(
                                   Icons.delete_forever_rounded,
                                   size: 20,
@@ -2555,7 +2603,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 ),
                                 icon: const Icon(Icons.close_rounded, size: 16),
                                 label: Text(
-                                  'رفض',
+                                  AppLocalizations.of(context)!.rejectAction,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(fontWeight: FontWeight.bold),
                                 ),
@@ -2589,7 +2637,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 ),
                                 icon: const Icon(Icons.check_rounded, size: 16),
                                 label: Text(
-                                  'اعتماد',
+                                  AppLocalizations.of(context)!.approveAction,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(fontWeight: FontWeight.bold),
                                 ),

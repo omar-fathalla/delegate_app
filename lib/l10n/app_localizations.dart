@@ -18783,6 +18783,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Active'**
   String get mppStatusActive;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No branches registered'**
+  String get mppNoBranches;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company supervisor details'**
+  String get mppSupervisorDetails;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Looking up the supervisor\'s details...'**
+  String get mppSupervisorLoading;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company supervisor'**
+  String get mppCompanySupervisor;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor name:'**
+  String get mppSupervisorName;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number:'**
+  String get mppPhoneNumber;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Not registered in the system'**
+  String get mppPhoneNotRegistered;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed department:'**
+  String get mppAllowedDepartment;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Phone call'**
+  String get mppPhoneCall;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'This supervisor has no registered phone number right now.'**
+  String get mppNoSupervisorPhone;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Edit photo permission duration'**
+  String get mppEditDurationTitle;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company: {company}'**
+  String mppCompanyLabel(String company);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Start date:'**
+  String get mppStartDate;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'End date:'**
+  String get mppEndDate;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Quick durations:'**
+  String get mppQuickDurations;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'6 months'**
+  String get mppSixMonths;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get mppOneYear;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'The end date is before the start!'**
+  String get mppEndBeforeStart;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Total days:'**
+  String get mppTotalDays;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Save new duration'**
+  String get mppSaveDuration;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the photo permission for \"{company}\" for good?'**
+  String mppDeleteQuestion(String company);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'This permission and every field photo uploaded under it will be deleted permanently. This can\'t be undone.'**
+  String get mppDeleteWarning;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}'**
+  String mppRequestedBranches(int count);
 }
 
 class _AppLocalizationsDelegate
