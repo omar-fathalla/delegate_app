@@ -12,6 +12,7 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import '../models/photo_permission_model.dart';
+import '../../domain/entities/photo_permission_list.dart';
 import '../models/captured_photo_model.dart';
 
 abstract class PhotoPermissionRemoteDataSource {
@@ -337,7 +338,11 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             .map((doc) => PhotoPermissionModel.fromFirestore(doc))
             .toList();
         docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
+        // TAS-878: tell the bloc when this is a local-cache answer.
+        return PhotoPermissionList(
+          docs,
+          isFromCache: snapshot.metadata.isFromCache,
+        );
       } else if (companyUID.isEmpty) {
         // Marketing / org-admin: constrain to their organization so the
         // collection-group query is authorized (N-2 spinner).
@@ -350,7 +355,11 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             .map((doc) => PhotoPermissionModel.fromFirestore(doc))
             .toList();
         docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
+        // TAS-878: tell the bloc when this is a local-cache answer.
+        return PhotoPermissionList(
+          docs,
+          isFromCache: snapshot.metadata.isFromCache,
+        );
       } else {
         // Supervisor fetching for their company across every chain.
         final snapshot = await firestore
@@ -363,7 +372,11 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             .toList();
         
         docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
+        // TAS-878: tell the bloc when this is a local-cache answer.
+        return PhotoPermissionList(
+          docs,
+          isFromCache: snapshot.metadata.isFromCache,
+        );
       }
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في جلب طلبات إذن التصوير.');
@@ -382,20 +395,23 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       }
 
       final snapshot = await query.getResilient();
-
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-      final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
-      
-      // التصفية محلياً في الذاكرة لجميع الأذونات الفعالة اليوم
-      return snapshot.docs
+      final models = snapshot.docs
           .map((doc) => PhotoPermissionModel.fromFirestore(doc))
-          .where((permission) =>
-              permission.status.toLowerCase() == 'approved' &&
-              permission.isSupervisorEnabled != false &&
-              !permission.startDate.isAfter(todayEnd) &&
-              !permission.endDate.isBefore(todayStart))
           .toList();
+
+      // TAS-878: a local-cache answer comes back unfiltered, so the bloc can
+      // see a permission the supervisor closed (and drop the saved copy)
+      // before it filters with [isPhotoPermissionActiveOn] itself.
+      if (snapshot.metadata.isFromCache) {
+        return PhotoPermissionList(models, isFromCache: true);
+      }
+
+      // التصفية محلياً في الذاكرة لجميع الأذونات الفعالة اليوم
+      final now = DateTime.now();
+      return PhotoPermissionList(
+        models.where((p) => isPhotoPermissionActiveOn(p, now)).toList(),
+        isFromCache: false,
+      );
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في جلب الأذونات الجارية حالياً.');
     }
