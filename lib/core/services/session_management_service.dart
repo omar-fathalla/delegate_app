@@ -313,6 +313,9 @@ class SessionManagementService {
   /// TAS-879: the exact sentence the server writes with
   /// [idCardChangedLogoutCode] (`ID_CARD_CHANGED_LOGOUT_MESSAGE` in
   /// `functions/src/force_logout_logic.ts`; a test keeps the two equal).
+  /// Shipped builds compare against this text, so the server sentence is
+  /// frozen: rewording it turns the ID card message off in those builds
+  /// (they fall back to the sign-in-again title with the stored text).
   static const idCardChangedLogoutMessage =
       'بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.';
 
@@ -324,9 +327,11 @@ class SessionManagementService {
   ///
   /// TAS-879: the code is trusted only while `forceLogoutReason` is still the
   /// server's ID card sentence. A later sign-out that writes its own reason
-  /// without clearing the code (the 1.15.1 super-admin `forceLogoutDelegate`
-  /// / `forceLogoutCompany`, or a best-effort clear that failed) shows that
-  /// reason, not «your ID card changed». [reason] is the text for the kind,
+  /// on the delegate doc without clearing the code (the 1.15.1 super-admin
+  /// `forceLogoutDelegate`, or its `forceLogoutCompany` loop over the
+  /// company's delegate docs, or a best-effort clear that failed) shows that
+  /// reason, not «your ID card changed». No writer puts the code on a company
+  /// doc; the same rule applies there anyway. [reason] is the text for the kind,
   /// so callers do not work it out again.
   static ({DelegateMessage kind, String? adminReason, String reason})
   forcedSignOutMessage(

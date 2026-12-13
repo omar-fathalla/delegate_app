@@ -73,14 +73,14 @@ void main() {
         'functions/src/force_logout_logic.ts',
       ).readAsStringSync();
       final match = RegExp(
-        r'export const ID_CARD_CHANGED_LOGOUT_MESSAGE =\s*"([^"]*)"',
+        r'''export const ID_CARD_CHANGED_LOGOUT_MESSAGE =\s*(["'])(.*?)\1''',
       ).firstMatch(src);
       expect(
         match,
         isNotNull,
         reason: 'constant not found in force_logout_logic.ts',
       );
-      expect(match!.group(1), S.idCardChangedLogoutMessage);
+      expect(match!.group(2), S.idCardChangedLogoutMessage);
     },
   );
 }
