@@ -313,6 +313,12 @@ class _CompanyPenaltiesSettingsPageState
                               ),
                               suffixIcon: searchController.text.isNotEmpty
                                   ? IconButton(
+                                      key: const ValueKey(
+                                        'branch_search_clear',
+                                      ),
+                                      tooltip: AppLocalizations.of(
+                                        context,
+                                      )!.clear,
                                       icon: const Icon(
                                         Icons.clear_rounded,
                                         size: 18,
@@ -975,16 +981,23 @@ class _CompanyPenaltiesSettingsPageState
                                     size: 20,
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    AppLocalizations.of(
-                                      context,
-                                    )!.showViolationsFor,
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.onSurface,
+                                  Expanded(
+                                    child: Text(
+                                      AppLocalizations.of(
+                                        context,
+                                      )!.showViolationsFor,
+                                      key: const ValueKey(
+                                        'penalties_show_violations_for',
+                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelLarge
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: colorScheme.onSurface,
+                                          ),
                                     ),
                                   ),
-                                  const Spacer(),
                                   IconButton(
                                     isSelected: isPinned,
                                     tooltip: isPinned

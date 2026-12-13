@@ -271,4 +271,49 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
   });
+
+  // Found while testing TAS-822 (pre-existing on dev): the super admin
+  // filter header «عرض مخالفات الفرع / القطاع» went past the screen on 360
+  // with large text / English, and the branch search clear button had no
+  // tooltip.
+  for (final width in [360.0, 320.0]) {
+    for (final scale in [1.0, 1.3]) {
+      for (final locale in ['ar', 'en']) {
+        testWidgets(
+          'super admin filter header fits: ${width.toInt()}dp x$scale $locale',
+          (t) async {
+            await _pumpOpen(
+              t,
+              role: UserRole.superAdmin,
+              penalty: _penalty(),
+              width: width,
+              textScale: scale,
+              locale: locale,
+            );
+            final header = find
+                .ancestor(
+                  of: find.byIcon(Icons.storefront_rounded).first,
+                  matching: find.byType(Row),
+                )
+                .first;
+            expect(_overflowOf(t, header), 0);
+          },
+        );
+      }
+    }
+  }
+
+  testWidgets('branch search clear button has a tooltip', (t) async {
+    await _pumpOpen(t, role: UserRole.superAdmin, penalty: _penalty());
+    final picker = find.byIcon(Icons.arrow_drop_down_rounded);
+    expect(picker, findsWidgets, reason: 'branch picker field');
+    await t.ensureVisible(picker.first);
+    await t.tap(picker.first);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'فرع');
+    await t.pump();
+    final clear = find.byKey(const ValueKey('branch_search_clear'));
+    expect(clear, findsOneWidget);
+    expect(t.widget<IconButton>(clear).tooltip, 'مسح');
+  });
 }
