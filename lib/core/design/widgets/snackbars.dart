@@ -65,7 +65,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
   // TAS-611: SnackBarAction ignored a second tap while the bar was leaving;
   // the plain TextButton needs the same guard (no double retry / report).
   var actionFired = false;
-  return messenger.showSnackBar(
+  final controller = messenger.showSnackBar(
     SnackBar(
       padding: const EdgeInsetsDirectional.only(start: TashilSpacing.lg),
       // TAS-813: colours and the tooltip are read when the bar is drawn, not
@@ -123,5 +123,68 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
           ? null
           : (width - 2 * TashilSpacing.xl).clamp(0, 560),
     ),
+  );
+  // TAS-844: pages under the bar keep room for it while it is up.
+  _openSnackBars[messenger] = (_openSnackBars[messenger] ?? 0) + 1;
+  _snackBarsChanged.value++;
+  controller.closed.whenComplete(() {
+    _openSnackBars[messenger] = (_openSnackBars[messenger] ?? 1) - 1;
+    _snackBarsChanged.value++;
+  });
+  return controller;
+}
+
+/// Snackbars shown through [showTashilSnackBarOn] and not closed yet, per
+/// [ScaffoldMessengerState] (the one on screen plus any queued with
+/// `replace: false`). Per messenger, not one global count: a nested
+/// messenger (a side sheet, the playground) that goes away with its bar up
+/// never completes `closed`, and must not leave room on other pages.
+final Expando<int> _openSnackBars = Expando<int>('openTashilSnackBars');
+
+/// Ticks whenever a count in [_openSnackBars] changes.
+final ValueNotifier<int> _snackBarsChanged = ValueNotifier<int>(0);
+
+/// Bottom space a scroll page keeps free under its last item while a
+/// snackbar is up (TAS-844). A one- or two-line floating bar with its ×,
+/// plus its bottom margin, is about 63dp in tests and 72dp on the M31
+/// (Cairo); 96dp, on top of the page's own bottom padding, also clears a
+/// three- or four-line error message.
+const double kTashilSnackBarClearance = 96;
+
+/// Gives a scroll page whose last item is an action (a "تسجيل الخروج" row, a
+/// "حفظ" button) room under it while a snackbar is shown, so the snackbar
+/// never sits on top of that item (TAS-844).
+///
+/// A snackbar stays across screens until the user closes it (TAS-593), and a
+/// floating snackbar is drawn over the body without pushing it up. Without
+/// this the last row of a page opened while a snackbar is up can't be
+/// tapped: the tap lands on the snackbar. Pages with a FAB or a navigation
+/// bar don't need it (the snackbar floats above those).
+///
+/// [builder] gets the extra bottom padding: [kTashilSnackBarClearance] while
+/// a snackbar of this page's [ScaffoldMessenger] is up, `0` otherwise. Add it to the scroll view's bottom
+/// padding:
+///
+/// ```dart
+/// SnackBarClearance(
+///   builder: (context, clearance) => ListView(
+///     padding: EdgeInsetsDirectional.only(bottom: TashilSpacing.xl + clearance),
+///     children: [...],
+///   ),
+/// )
+/// ```
+class SnackBarClearance extends StatelessWidget {
+  const SnackBarClearance({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, double clearance) builder;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: _snackBarsChanged,
+    builder: (context, _, _) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final open = messenger != null && (_openSnackBars[messenger] ?? 0) > 0;
+      return builder(context, open ? kTashilSnackBarClearance : 0);
+    },
   );
 }
