@@ -7,6 +7,9 @@ import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/time/company_clock.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
+import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/admin/data/models/admin_user_model.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/on_leave_today.dart';
@@ -60,7 +63,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   @override
   String? lastDelegatesWarning;
 
-  AdminRemoteDataSourceImpl({required this.firestore, this.functions});
+  /// The clock (a test seam; TAS-585).
+  final DateTime Function() _now;
+
+  AdminRemoteDataSourceImpl({
+    required this.firestore,
+    this.functions,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   CollectionReference get _branches => firestore.collection('branches');
 
@@ -641,55 +651,66 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     String companyId,
   ) async {
     try {
-      final now = DateTime.now();
+      final now = _now();
       final startOfDay = DateTime(now.year, now.month, now.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
+      // TAS-585: same rule as the attendance sheet on the admin home: read
+      // from yesterday (a session from last night still running counts
+      // today), every log type (check-outs pair the sessions), then keep
+      // today's logs with logsForDay.
+      final readFrom = startOfDay.subtract(const Duration(days: 1));
+      try {
+        await MissingCheckOutRule.ensureLoaded(firestore);
+      } catch (_) {}
+
+      Query<Map<String, dynamic>> query = firestore.collection(
+        kAttendanceCollection,
+      );
+      if (organizationId.isNotEmpty) {
+        query = query.where('organizationId', isEqualTo: organizationId);
+      }
+      if (companyId.isNotEmpty) {
+        query = query.where('companyId', isEqualTo: companyId);
+      }
 
       QuerySnapshot<Map<String, dynamic>> snapshot;
       try {
-        Query<Map<String, dynamic>> query =
-            firestore.collection(kAttendanceCollection);
-        if (organizationId.isNotEmpty) {
-          query = query.where('organizationId', isEqualTo: organizationId);
-        }
-        if (companyId.isNotEmpty) {
-          query = query.where('companyId', isEqualTo: companyId);
-        }
         snapshot = await query
-            .where('type', isEqualTo: 'check_in')
             .where(
               'timestamp',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay),
+              isGreaterThanOrEqualTo: Timestamp.fromDate(readFrom),
             )
             .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay))
             .get();
-      } catch (_) {
-        Query<Map<String, dynamic>> query =
-            firestore.collection(kAttendanceCollection);
-        if (organizationId.isNotEmpty) {
-          query = query.where('organizationId', isEqualTo: organizationId);
-        }
-        if (companyId.isNotEmpty) {
-          query = query.where('companyId', isEqualTo: companyId);
-        }
-        snapshot = await query.where('type', isEqualTo: 'check_in').get();
+      } catch (e) {
+        // The (scope, timestamp) index is missing: a bounded read instead
+        // of the whole history.
+        developer.log(
+          'TAS-585: checked-in range query failed, bounded fallback: $e',
+          name: 'AdminRemoteDataSource',
+        );
+        snapshot = await query.limit(kAttendanceRangeFallbackLimit).get();
       }
 
-      // Count unique delegate IDs (only today's records)
-      final uniqueDelegateIds = <String>{};
-      for (var doc in snapshot.docs) {
+      final allLogsByDelegate = <String, List<Map<String, dynamic>>>{};
+      for (final doc in snapshot.docs) {
         final data = doc.data();
-        // Client-side date filter for fallback query
-        final timestamp = data['timestamp'];
-        if (timestamp is Timestamp) {
-          final date = timestamp.toDate();
-          if (date.isBefore(startOfDay) || date.isAfter(endOfDay)) continue;
-        }
-        final delegateId = data['delegateId'] ?? data['userId'] ?? '';
-        if (delegateId.isNotEmpty) {
+        final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
+            .toString();
+        if (delegateId.isEmpty) continue;
+        allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
+          ...data,
+          kAttendanceDocIdKey: doc.id, // TAS-574: pairing by id
+        });
+      }
+
+      final uniqueDelegateIds = <String>{};
+      allLogsByDelegate.forEach((delegateId, logs) {
+        final today = logsForDay(logs, startOfDay, now);
+        if (today.any((l) => l['type'] == 'check_in')) {
           uniqueDelegateIds.add(delegateId);
         }
-      }
+      });
       return uniqueDelegateIds;
     } on FirebaseException catch (_) {
       return <String>{};
