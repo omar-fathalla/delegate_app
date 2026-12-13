@@ -118,6 +118,11 @@ void main() {
       path = p.join(dir.path, 'photo_offline.db');
     });
     tearDown(() async {
+      // Close the file before deleting it (this runs before the outer
+      // tearDown).
+      await db?.close();
+      db = null;
+      PhotoOfflineDataSource.debugDatabase = null;
       if (await dir.exists()) await dir.delete(recursive: true);
     });
 
@@ -127,6 +132,7 @@ void main() {
       final ref = await PhotoOfflineDataSource.openForTest(
         factory,
         path: p.join(dir.path, 'ref.db'),
+        asQueue: false,
       );
       final cols = (await _columns(ref))..sort();
       await ref.close();
@@ -154,7 +160,7 @@ void main() {
         'v$version → current keeps the rows and adds every column',
         () async {
           final want = await currentColumns();
-        await seedOld(version, ddl, _row(7));
+          await seedOld(version, ddl, _row(7));
           db = await PhotoOfflineDataSource.openForTest(factory, path: path);
           expect(await db!.getVersion(), PhotoOfflineDataSource.schemaVersion);
           expect((await _columns(db!))..sort(), want);
@@ -179,7 +185,7 @@ void main() {
       'a half-applied upgrade (column already there) still finishes',
       () async {
         final want = await currentColumns();
-      await seedOld(3, _ddlV3, _row(8));
+        await seedOld(3, _ddlV3, _row(8));
         final half = await factory.openDatabase(path);
         await half.execute('ALTER TABLE $_table ADD COLUMN photoId TEXT');
         await half.close();

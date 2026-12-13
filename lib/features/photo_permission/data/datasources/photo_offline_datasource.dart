@@ -41,16 +41,18 @@ class PhotoOfflineDataSource {
       ];
 
   /// TAS-646: opens the queue on [factory] (an FFI SQLite in tests) with the
-  /// real schema and migration, and makes it the queue's database. The app
-  /// never calls this; it opens `photo_offline.db` through [database].
+  /// real schema and migration, and makes it the queue's database unless
+  /// [asQueue] is false (a reference database only). The app never calls
+  /// this; it opens `photo_offline.db` through [database].
   @visibleForTesting
   static Future<Database> openForTest(
     DatabaseFactory factory, {
     String path = inMemoryDatabasePath,
     int version = schemaVersion,
+    bool asQueue = true,
   }) async {
     final ds = PhotoOfflineDataSource();
-    return _database = await factory.openDatabase(
+    final db = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: version,
@@ -58,6 +60,8 @@ class PhotoOfflineDataSource {
         onUpgrade: ds._onUpgrade,
       ),
     );
+    if (asQueue) _database = db;
+    return db;
   }
 
   /// TAS-646: sets (or clears, with null) the queue's database in tests.
