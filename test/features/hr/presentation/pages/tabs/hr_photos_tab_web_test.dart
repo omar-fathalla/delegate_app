@@ -224,8 +224,9 @@ void main() {
     await tester.pump();
     await tester.pump();
     final l10n = lookupAppLocalizations(const Locale('ar'));
-    // The snackbar and the error view both (until the list reloads).
-    expect(find.text(l10n.hrTabsPhotoPermissionExists), findsNWidgets(2));
+    // TAS-932: the snackbar only; the list stays (no error view) while it
+    // reloads.
+    expect(find.text(l10n.hrTabsPhotoPermissionExists), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(SnackBar),

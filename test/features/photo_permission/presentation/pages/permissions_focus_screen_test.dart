@@ -7,6 +7,8 @@ import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_p
 import 'package:delegate_app/features/photo_permission/presentation/pages/delegate_camera_capture_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/marketing_permissions_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
+import 'package:delegate_app/features/photo_permission/presentation/widgets/photo_request_branches.dart';
+import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -520,8 +522,11 @@ void main() {
       'one (the server decides)',
       (t) async {
         // The list holds a pending and an active approved request (it may be
-        // stale: refused meanwhile, or another chain). The sheet opens and
+        // stale: refused meanwhile). The sheet opens and
         // requestPhotoPermission answers already-exists if it is real.
+        PhotoRequestBranches.debugLoadOverride = (_) async =>
+            const ChainBranches([]);
+        addTearDown(() => PhotoRequestBranches.debugLoadOverride = null);
         await pumpSupervisor(t, null);
         final l10n = lookupAppLocalizations(const Locale('ar'));
         await t.tap(find.text(l10n.sppRequestPermission));
