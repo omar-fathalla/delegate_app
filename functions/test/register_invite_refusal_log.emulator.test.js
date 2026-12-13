@@ -27,6 +27,7 @@ test("registerInvitedAdmin logs the reason it kept an account, without the email
     return id;
   };
   const kept = () => logs.filter((a) => a[0] === "registerInvitedAdmin: existing account kept");
+  const concurrent = () => logs.filter((a) => a[0] === "registerInvitedAdmin: orphan replaced by a concurrent call");
   const pw = "Passw0rd!Passw0rd";
 
   // (a) the account has a role (claims): kept, reason "claims".
@@ -47,6 +48,17 @@ test("registerInvitedAdmin logs the reason it kept an account, without the email
   const idB = await invite("b", emailB);
   assert.deepEqual(await registerInvitedAdmin.run({inviteId: idB, password: pw, displayName: "x"}, {}), {created: false});
   assert.deepEqual(kept()[1][1], {inviteId: idB, uid: userB.uid, reason: "emailHasProfile"});
+  assert.ok(!JSON.stringify(logs).includes(emailB));
+
+  // (d) another invite of this account was claimed: kept, reason "hasMembership".
+  const emailD = "tas691-d@tashil-dev.test";
+  const userD = await admin.auth().createUser({email: emailD, password: "Other0rd!Other0rd"});
+  await db.doc("invites/seed-fake-tas691-old-claimed").set({email: "tas691-old@tashil-dev.test",
+    status: "claimed", claimedByUid: userD.uid, roleToAssign: "org-admin", organizationId: ORG});
+  const idD = await invite("d", emailD);
+  assert.deepEqual(await registerInvitedAdmin.run({inviteId: idD, password: pw, displayName: "x"}, {}), {created: false});
+  assert.deepEqual(kept()[2][1], {inviteId: idD, uid: userD.uid, reason: "hasMembership"});
+  assert.ok(!JSON.stringify(logs).includes(emailD));
 
   // (c) an orphan another call made again first: kept, reason "concurrent".
   const emailC = "tas691-c@tashil-dev.test";
@@ -63,7 +75,9 @@ test("registerInvitedAdmin logs the reason it kept an account, without the email
     create.mock.restore();
   }
   assert.equal(create.mock.callCount(), 2);
-  assert.deepEqual(kept()[2][1], {inviteId: idC, uid: userC.uid, reason: "concurrent"});
+  assert.equal(concurrent().length, 1);
+  assert.deepEqual(concurrent()[0][1], {inviteId: idC, oldUid: userC.uid, reason: "concurrent"});
+  assert.equal(kept().length, 3);
   assert.ok(!JSON.stringify(logs).includes(emailC));
   info.mock.restore();
 });

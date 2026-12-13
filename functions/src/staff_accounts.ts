@@ -396,9 +396,10 @@ export const registerInvitedAdmin = functions.region("us-central1")
             });
           } catch (c) {
             if ((c as {code?: string})?.code === "auth/email-already-exists") {
-              // TAS-691: another call made the account first; no email in the log.
-              console.info("registerInvitedAdmin: existing account kept",
-                {inviteId, uid: existing.uid, reason: "concurrent"});
+              // TAS-691: another call made the account again first (oldUid is
+              // the deleted orphan, not the new account); no email in the log.
+              console.info("registerInvitedAdmin: orphan replaced by a concurrent call",
+                {inviteId, oldUid: existing.uid, reason: "concurrent"});
               return {created: false};
             }
             throw c;
