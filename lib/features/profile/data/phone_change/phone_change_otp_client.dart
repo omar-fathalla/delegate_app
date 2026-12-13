@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 class PhoneChangeOtpClient {
   PhoneChangeOtpClient(this.auth);
@@ -66,6 +67,7 @@ class PhoneChangeOtpClient {
     unawaited(
       verifying.catchError((Object error) {
         if (done.isCompleted || callbackStarted) return;
+        debugPrint('verifyPhoneNumber failed: $error');
         onFailed(error is FirebaseAuthException ? error.code : 'unknown');
         finish();
       }),
