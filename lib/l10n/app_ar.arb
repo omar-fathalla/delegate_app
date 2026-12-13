@@ -5521,5 +5521,7 @@
   "chainReqApprovedMessage": "{count, plural, other{تمت الموافقة على {count} طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.}}",
   "chainReqRejectedMessage": "{count, plural, other{تم رفض {count} طلب ضم.}}",
   "chainReqChainUnavailable": "السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.",
-  "chainReqDecisionFailed": "تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى."
+  "chainReqDecisionFailed": "تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.",
+  "firestoreReloadMessage": "حدث خطأ في الاتصال – أعد تحميل الصفحة",
+  "firestoreReloadButton": "إعادة تحميل الصفحة"
 }

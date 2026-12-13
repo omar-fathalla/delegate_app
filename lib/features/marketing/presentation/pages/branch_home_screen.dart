@@ -2488,7 +2488,9 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
   List<Map<String, String>> _organizations = [];
   String? _selectedOrgUID;
   bool _loading = true;
-  String? _error;
+  /// TAS-916: set when the Firestore web client died; the reload message is
+  /// resolved in `build` like [_loadFailed].
+  bool _clientDead = false;
 
   /// Set when loading failed with a generic error. The text is resolved in
   /// `build`, because `_loadData` may throw synchronously from `initState`,
@@ -2649,7 +2651,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       if (mounted) {
         setState(() {
           if (FirestoreClientHealth.isClientDeadError(e)) {
-            _error = FirestoreClientHealth.reloadMessage;
+            _clientDead = true;
           } else {
             _loadFailed = true;
           }
@@ -2977,7 +2979,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null || _loadFailed
+                : _clientDead || _loadFailed
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2988,12 +2990,16 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           color: colorScheme.error,
                         ),
                         const SizedBox(height: 8),
-                        Text(_error ?? _l10n.mktLoadBranchesFailed),
+                        Text(
+                          _clientDead
+                              ? _l10n.firestoreReloadMessage
+                              : _l10n.mktLoadBranchesFailed,
+                        ),
                         TextButton(
                           onPressed: () {
                             setState(() {
                               _loading = true;
-                              _error = null;
+                              _clientDead = false;
                               _loadFailed = false;
                             });
                             _loadData();

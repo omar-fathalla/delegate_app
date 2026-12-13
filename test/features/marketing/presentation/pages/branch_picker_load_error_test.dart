@@ -10,6 +10,9 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _DeadFirestore extends Mock implements FirebaseFirestore {}
 
 Future<void> _pump(WidgetTester t, Locale locale) async {
   t.view.physicalSize = const Size(800, 1400);
@@ -55,5 +58,38 @@ void main() {
     await _pump(t, const Locale('ar'));
     expect(t.takeException(), isNull);
     expect(find.text('فشل في جلب الفروع'), findsOneWidget);
+  });
+
+  // TAS-916: when the Firestore web client died, the sheet shows the reload
+  // message in the app language; a generic failure keeps its own message.
+  group('dead Firestore client', () {
+    setUp(() {
+      final firestore = _DeadFirestore();
+      when(() => firestore.collection(any())).thenThrow(
+        Exception('FIRESTORE INTERNAL ASSERTION FAILED: Unexpected state (ID: ca9)'),
+      );
+      sl.registerSingleton<FirebaseFirestore>(firestore);
+    });
+    tearDown(() => sl.unregister<FirebaseFirestore>());
+
+    testWidgets('English: the reload message is English', (t) async {
+      await _pump(t, const Locale('en'));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(find.text('Connection error – reload the page'), findsOneWidget);
+      expect(find.text("Couldn't load branches"), findsNothing);
+    });
+
+    testWidgets('Arabic: the reload message is the same Arabic text', (
+      t,
+    ) async {
+      await _pump(t, const Locale('ar'));
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expect(
+        find.text('حدث خطأ في الاتصال – أعد تحميل الصفحة'),
+        findsOneWidget,
+      );
+    });
   });
 }

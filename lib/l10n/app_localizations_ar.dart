@@ -10970,4 +10970,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get chainReqDecisionFailed =>
       'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
+
+  @override
+  String get firestoreReloadMessage => 'حدث خطأ في الاتصال – أعد تحميل الصفحة';
+
+  @override
+  String get firestoreReloadButton => 'إعادة تحميل الصفحة';
 }

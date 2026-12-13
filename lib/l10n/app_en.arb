@@ -10491,5 +10491,13 @@
   "chainReqChainUnavailable": "The chain is not available (missing or hidden). Reject the request.",
   "@chainReqChainUnavailable": {"description": "TAS-900 company chain join requests panel (HR web)"},
   "chainReqDecisionFailed": "Couldn't apply the decision to some requests. Try again.",
-  "@chainReqDecisionFailed": {"description": "TAS-900 company chain join requests panel (HR web)"}
+  "@chainReqDecisionFailed": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "firestoreReloadMessage": "Connection error – reload the page",
+  "@firestoreReloadMessage": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  },
+  "firestoreReloadButton": "Reload page",
+  "@firestoreReloadButton": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  }
 }
