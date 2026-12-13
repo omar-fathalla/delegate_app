@@ -48,6 +48,11 @@ const TECH_SUPPORT = new Set([
   "techsupport",
 ]);
 
+/** TAS-877: super-admin role (the only caller that lifts billing_cycle_reset anywhere). */
+export function isSuperAdminRole(role: unknown): boolean {
+  return SUPER.has(normalizeRoleKey(role));
+}
+
 /** Organization (chain) admin role, same aliases as decideSetDelegateHold. */
 export function isOrgAdminRole(role: unknown): boolean {
   return ORG_ADMIN.has(normalizeRoleKey(role));
@@ -264,6 +269,13 @@ export interface SetDelegateHoldContext {
    * Only read for a billing_cycle_reset remove; missing = paid (fail closed).
    */
   freeChain?: boolean;
+  /**
+   * TAS-877: the target delegate is paid for the current period (paid
+   * subscription_coverage, or its app registration covers the period; same
+   * rule as the web's TAS-821 gate). Only read for a billing_cycle_reset
+   * remove by a non-super caller in a paid chain; missing = not paid.
+   */
+  paidForPeriod?: boolean;
 }
 
 export function decideSetDelegateHold(
@@ -311,7 +323,13 @@ export function decideSetDelegateHold(
   }
   // TAS-721 (user decision 2026-12-10): a chain admin or technical support
   // lifts billing_cycle_reset only in a free chain; super-admin anywhere.
-  if (hold === HOLD_BILLING_CYCLE_RESET && op === "remove" && !isSuper && ctx.freeChain !== true) {
+  // TAS-877: or in a paid chain when the delegate is paid for the current
+  // period (the web's TAS-821 rule). A web delegate has no coverage, so it
+  // stays refused here; its path is the web.
+  if (
+    hold === HOLD_BILLING_CYCLE_RESET && op === "remove" && !isSuper &&
+    ctx.freeChain !== true && ctx.paidForPeriod !== true
+  ) {
     return {ok: false, reason: "hold_not_allowed"};
   }
   // TAS-721 (user decision 2026-12-10): the chain admin lifts any
