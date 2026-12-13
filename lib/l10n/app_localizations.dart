@@ -18358,6 +18358,48 @@ abstract class AppLocalizations {
   /// **'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.'**
   String get docReplaceErrStateChanged;
 
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'The document link isn\'t valid. Upload the photo again.'**
+  String get docReplaceErrInvalidLink;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'The document link is from outside the app\'s storage. Upload the photo again.'**
+  String get docReplaceErrOtherBucket;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'The file isn\'t in storage. Upload it again, then try again.'**
+  String get docReplaceErrFileMissing;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate was deleted or disabled, so their documents can\'t be changed.'**
+  String get docReplaceErrDelegateNotEditable;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason for the rejection.'**
+  String get docReplaceErrRejectionReasonRequired;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate doesn\'t have this document. Refresh and try again.'**
+  String get docReplaceErrDocNotFound;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'This document is already approved.'**
+  String get docReplaceErrAlreadyApproved;
+
   /// TAS-881 marketing home: shown for the locked chain when its name is empty
   ///
   /// In en, this message translates to:
