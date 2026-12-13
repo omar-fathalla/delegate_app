@@ -1281,6 +1281,10 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
   }
 }
 
+/// `approvedBy` written for a tech-support account with no name
+/// (`MarketingPermissionsScreen._approverText`). Stored data: stays Arabic.
+const String kTechSupportApproverText = 'الدعم الفني';
+
 class ApproverNameText extends StatefulWidget {
   final String approvedBy;
   final TextStyle? style;
@@ -1531,8 +1535,15 @@ class _ApproverNameTextState extends State<ApproverNameText> {
     }
 
     final name = _resolvedName ?? widget.approvedBy;
+    final l10n = AppLocalizations.of(context)!;
+    // TAS-906: an unnamed tech-support approval is stored as the Arabic
+    // «الدعم الفني» (kept in Firestore); outside Arabic it is shown
+    // translated. Arabic shows the stored text as before.
     final displayName = name.trim().isEmpty
-        ? AppLocalizations.of(context)!.approverChainAdministration
+        ? l10n.approverChainAdministration
+        : (name.trim() == kTechSupportApproverText &&
+              Localizations.localeOf(context).languageCode != 'ar')
+        ? l10n.roleTechSupport
         : name;
     return Text(
       '${widget.prefix}$displayName',

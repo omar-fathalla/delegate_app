@@ -176,7 +176,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               .trim();
     if (approverName.isNotEmpty) return approverName;
     if (widget.marketingDelegate.role == UserRole.technicalSupport) {
-      return 'الدعم الفني';
+      return kTechSupportApproverText; // stored as is (TAS-906)
     }
     return widget.marketingDelegate.uid;
   }

@@ -61,6 +61,7 @@ PhotoPermission _p(
   String company, {
   String status = 'approved',
   String? department,
+  String? approvedBy,
   List<String> branches = const ['Fake Branch A', 'Fake Branch B'],
 }) {
   final now = DateTime.now();
@@ -80,11 +81,13 @@ PhotoPermission _p(
     updatedAt: now,
     isSupervisorEnabled: true,
     department: department,
+    approvedBy: approvedBy,
   );
 }
 
 final _perms = [
-  _p('a', 'Fake Canned Co', department: 'معلبات'),
+  // Approved by a tech-support account with no name (stored Arabic).
+  _p('a', 'Fake Canned Co', department: 'معلبات', approvedBy: 'الدعم الفني'),
   _p('b', 'Fake General Co', department: 'عام'),
   _p('c', 'Fake Pending Co', status: 'pending', department: 'معلبات'),
 ];
@@ -179,6 +182,7 @@ void main() {
     expect(find.textContaining('14 days'), findsWidgets);
     expect(find.byTooltip('Pin filter'), findsOneWidget);
     expect(find.byTooltip('Refresh data'), findsOneWidget);
+    expect(find.text('Technical support'), findsOneWidget);
   });
 
   testWidgets('Arabic: the texts stay exactly as before', (t) async {
@@ -195,6 +199,7 @@ void main() {
     expect(find.textContaining('14 يوم'), findsWidgets);
     expect(find.byTooltip('تثبيت الفلتر'), findsOneWidget);
     expect(find.byTooltip('تحديث البيانات'), findsOneWidget);
+    expect(find.text('الدعم الفني'), findsOneWidget);
   });
 
   testWidgets('Arabic: review roles keep the status chips and search hint', (
