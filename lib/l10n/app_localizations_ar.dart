@@ -7101,6 +7101,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String hrTabsRequestedBranches(int count) {
+    return 'الفروع المطلوبة ($count):';
+  }
+
+  @override
   String get hrTabsCancelRequest => 'إلغاء الطلب';
 
   @override
@@ -7140,16 +7145,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hrTabsBranchScope => 'نطاق الفروع:';
 
   @override
-  String hrTabsAllBranchesCount(int count) {
-    return 'جميع الفروع ($count)';
-  }
-
-  @override
   String get hrTabsPermissionAppliesAllBranches =>
       'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة المعتمدة.';
-
-  @override
-  String get hrTabsSubmitForApproval => 'إرسال الطلب للاعتماد (شامل كل الفروع)';
 
   @override
   String get hrTabsChainsLoadError =>
@@ -8376,6 +8373,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String sppRequestedBranches(int count) {
+    return 'الفروع المطلوبة ($count)';
+  }
+
+  @override
+  String get sppNoRequestedBranches => 'مفيش فروع مطلوبة';
+
+  @override
   String get sppNoApprovedBranches => 'لا توجد فروع معتمدة';
 
   @override
@@ -9407,19 +9412,27 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String photoReqChainBranchesCount(String chain, int count) {
-    return 'فروع $chain ($count)';
-  }
-
-  @override
   String photoReqAppliesChainBranches(String chain) {
     return 'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع ($chain) فقط.';
   }
 
   @override
-  String photoReqSubmitChainBranches(String chain) {
-    return 'إرسال الطلب للاعتماد (فروع $chain)';
+  String photoReqBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فرع',
+      many: '$count فرع',
+      few: '$count فروع',
+      two: 'فرعين',
+      one: 'فرع واحد',
+      zero: 'مفيش فروع',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get photoReqSubmitForApproval => 'إرسال الطلب للاعتماد';
 
   @override
   String get photoReqBranchesLoadFailed =>
@@ -9430,8 +9443,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا توجد فروع لهذه السلسلة بعد، ولا يمكن إرسال الطلب.';
 
   @override
-  String get photoReqSent =>
-      'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.';
+  String get photoReqSent => 'اتبعت طلب إذن التصوير للموافقة';
 
   @override
   String get approverChainAdministration => 'إدارة السلسلة';

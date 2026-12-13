@@ -283,7 +283,7 @@ void main() {
           },
         );
         expect(askedFor, 'seed-fake-t3');
-        expect(find.text('Terminal 3 branches (2)'), findsOneWidget);
+        expect(find.text('2 branches'), findsOneWidget);
         expect(find.text('General'), findsOneWidget);
         // English mode: no Arabic text left in the sheet.
         expect(find.textContaining(RegExp('[؀-ۿ]')), findsNothing);
@@ -342,7 +342,7 @@ void main() {
         await tester.pump();
         expect(calls, 2);
         expect(submit(tester).onPressed, isNotNull);
-        expect(find.text('Terminal 3 branches (1)'), findsOneWidget);
+        expect(find.text('1 branch'), findsOneWidget);
       });
 
       testWidgets('$who: partial load → no request, retry shown (TAS-758)', (
@@ -381,7 +381,7 @@ void main() {
         await tester.pump();
         expect(calls, 2);
         expect(submit(tester).onPressed, isNotNull);
-        expect(find.text('Terminal 3 branches (2)'), findsOneWidget);
+        expect(find.text('2 branches'), findsOneWidget);
         verifyNever(() => bloc.add(any()));
       });
     }
@@ -415,7 +415,7 @@ void main() {
         load: (_) async => ChainBranches([_b('z1', 'T3 Arrivals Hall')]),
       );
       expect(find.text('إرسال طلب إذن تصوير جديد'), findsOneWidget);
-      expect(find.text('فروع Terminal 3 (1)'), findsOneWidget);
+      expect(find.text('فرع واحد'), findsOneWidget);
       expect(find.text('عام'), findsOneWidget);
     });
   });
