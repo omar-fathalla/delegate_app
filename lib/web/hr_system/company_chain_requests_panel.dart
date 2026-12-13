@@ -72,12 +72,12 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
           await rejectCompanyChainRequest(firestore: _db, request: r, reviewer: widget.reviewer, reason: reason);
         }
         ok++;
-      } on StateError catch (e) {
-        error = e.message == kCompanyChainUnavailableMessage
-            ? _DecisionError.chainUnavailable
-            : _DecisionError.failed;
-      } catch (_) {
-        error = _DecisionError.failed;
+      } on CompanyChainUnavailableError {
+        // Kept once any request hits it: the reviewer must reject that one.
+        error = _DecisionError.chainUnavailable;
+      } catch (e) {
+        debugPrint('TAS-900 chain request decision failed: ${e.runtimeType}');
+        error ??= _DecisionError.failed;
       }
     }
     if (!mounted) return;
