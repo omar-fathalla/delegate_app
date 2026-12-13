@@ -16,7 +16,7 @@ import 'package:delegate_app/features/attendance/presentation/pages/attendance_s
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart'
-    show OfflineAttendanceRejected;
+    show OfflineAttendanceRejected, OfflineSyncStopped;
 import 'package:mocktail/mocktail.dart';
 
 class MockCheckIn extends Mock implements CheckIn {}
@@ -471,6 +471,47 @@ void main() {
       ],
       // A failed quiet sync does not read the history again.
       verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-843: a quiet sync that stopped on the network after sending '
+      'records: «failed» once, and the history is read again',
+      build: () {
+        when(
+          () => mockSyncAttendance(any()),
+        ).thenAnswer((_) async => const Left(OfflineSyncStopped(sent: 3)));
+        when(
+          () => mockGetHistoryPaginated(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('offline')));
+        return bloc;
+      },
+      seed: () => AttendanceHistoryLoaded(
+        history: tHistory,
+        activeAttendance: tAttendance,
+      ),
+      act: (bloc) async {
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      expect: () => containsAllInOrder([
+        AttendanceHistoryLoaded(
+          history: tHistory,
+          activeAttendance: tAttendance,
+          syncStatus: SyncStatus.inProgress,
+        ),
+        AttendanceHistoryLoaded(
+          history: tHistory,
+          activeAttendance: tAttendance,
+          syncStatus: SyncStatus.failure,
+          lastSync: const AttendanceSyncResult(
+            id: 1,
+            status: SyncStatus.failure,
+            announce: false,
+          ),
+        ),
+      ]),
+      // The three records that arrived show as sent.
+      verify: (_) => verify(() => mockGetHistoryPaginated(any())).called(1),
     );
   });
 
