@@ -305,6 +305,61 @@ void main() {
     expect(result, '01000000002');
   });
 
+  testWidgets('an expired request sends the delegate back to the form and the '
+      'next send asks the server again', (tester) async {
+    final calls = <String>[];
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      calls.add(name);
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      throw const PhoneChangeException(PhoneChangeFailure.expired);
+    });
+    final otp = _FakeOtp();
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '123456');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
+    expect(find.byKey(const Key('phone_change_error')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(calls, [
+      'requestDelegatePhoneChange',
+      'confirmDelegatePhoneChange',
+      'requestDelegatePhoneChange',
+    ]);
+  });
+
+  testWidgets('an instant verification after the sheet closed still confirms '
+      'on the server', (tester) async {
+    final calls = <String>[];
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      calls.add(name);
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      return {'phoneNumber': '01000000002'};
+    });
+    final otp = _LateOtp();
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const Key('phone_change_code')))).pop();
+    await tester.pumpAndSettle();
+
+    otp.autoVerified!();
+    await tester.pumpAndSettle();
+    expect(calls, ['requestDelegatePhoneChange', 'confirmDelegatePhoneChange']);
+  });
+
   testWidgets('closing the sheet cancels the OTP client', (tester) async {
     final api = DelegatePhoneChangeApi(call: (name, data) async => {'e164': '+201000000002'});
     final otp = _FakeOtp();
@@ -396,4 +451,19 @@ void main() {
     await tester.pumpAndSettle();
     expectLeftLtr('phone_change_code');
   });
+}
+
+/// Keeps onAutoVerified so a test can fire it after the sheet closed.
+class _LateOtp extends _FakeOtp {
+  void Function()? autoVerified;
+  @override
+  Future<PhoneChangeSendResult> sendCode({
+    required String e164Phone,
+    bool resend = false,
+    required void Function() onAutoVerified,
+    required void Function(String code) onFailed,
+  }) async {
+    autoVerified = onAutoVerified;
+    return PhoneChangeSendResult.sent;
+  }
 }

@@ -221,7 +221,8 @@ void main() {
       expect(linked, hasLength(1));
     });
 
-    test('an instant verification while one is applying is ignored', () async {
+    test('an instant verification while one is applying does not link again',
+        () async {
       final link = Completer<UserCredential>();
       when(() => user.linkWithCredential(any())).thenAnswer((inv) {
         linked.add(inv.positionalArguments.first as PhoneAuthCredential);
@@ -238,7 +239,80 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       link.complete(_FakeUserCredential());
       await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
       expect(linked, hasLength(1));
+      // Both report verified; the sheet's single-flight confirm runs once.
+      expect(autoVerified, 2);
+    });
+
+    test('a typed code while an instant verification is applying waits for it '
+        'and does not link again', () async {
+      final link = Completer<UserCredential>();
+      when(() => user.linkWithCredential(any())).thenAnswer((inv) {
+        linked.add(inv.positionalArguments.first as PhoneAuthCredential);
+        return link.future;
+      });
+      late PhoneVerificationCompleted completed;
+      stubVerify((cb) async {
+        completed = cb.completed;
+        cb.sent('id-a', 1);
+      });
+      await client.sendCode(e164Phone: '+201000000002', onAutoVerified: () {}, onFailed: (_) {});
+      completed(_FakeCredential());
+      await Future<void>.delayed(Duration.zero);
+      var confirmed = false;
+      final typed = client.confirmCode('123456').then((_) => confirmed = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(confirmed, isFalse);
+      link.complete(_FakeUserCredential());
+      await typed;
+      expect(linked, hasLength(1));
+    });
+
+    test('an instant verification that arrives while a wrong typed code is '
+        'applying is used after the typed one fails', () async {
+      final typedLink = Completer<UserCredential>();
+      var calls = 0;
+      when(() => user.linkWithCredential(any())).thenAnswer((inv) {
+        linked.add(inv.positionalArguments.first as PhoneAuthCredential);
+        calls++;
+        return calls == 1 ? typedLink.future : Future.value(_FakeUserCredential());
+      });
+      late PhoneVerificationCompleted completed;
+      stubVerify((cb) async {
+        completed = cb.completed;
+        cb.sent('id-a', 1);
+      });
+      var autoVerified = 0;
+      await client.sendCode(
+          e164Phone: '+201000000002', onAutoVerified: () => autoVerified++, onFailed: (_) {});
+      final typed = client.confirmCode('000000');
+      await Future<void>.delayed(Duration.zero);
+      completed(_FakeCredential());
+      await Future<void>.delayed(Duration.zero);
+      typedLink.completeError(FirebaseAuthException(code: 'invalid-verification-code'));
+      await expectLater(typed, throwsA(isA<FirebaseAuthException>()));
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(linked, hasLength(2));
+      expect(autoVerified, 1);
+    });
+
+    test('closing the sheet while an instant verification is linking still '
+        'reports it, so the server confirm runs', () async {
+      final link = Completer<UserCredential>();
+      when(() => user.linkWithCredential(any())).thenAnswer((inv) {
+        linked.add(inv.positionalArguments.first as PhoneAuthCredential);
+        return link.future;
+      });
+      stubVerify((cb) async => cb.completed(_FakeCredential()));
+      var autoVerified = 0;
+      final send = client.sendCode(
+          e164Phone: '+201000000002', onAutoVerified: () => autoVerified++, onFailed: (_) {});
+      await Future<void>.delayed(Duration.zero);
+      client.cancel();
+      link.complete(_FakeUserCredential());
+      expect(await send, PhoneChangeSendResult.verified);
       expect(autoVerified, 1);
     });
 

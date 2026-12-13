@@ -78,6 +78,10 @@ class DelegatePhoneChangeSheet extends StatefulWidget {
 
 enum _Step { form, code }
 
+/// TAS-928: below the server's 15 min TTL (PHONE_CHANGE_TTL_MS), so a reused
+/// request is still pending when the code is confirmed.
+const _requestReuseWindow = Duration(minutes: 10);
+
 class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   late final DelegatePhoneChangeApi _api = widget.api ?? DelegatePhoneChangeApi();
   late final PhoneChangeOtp _otp = widget.otp ?? FirebasePhoneChangeOtp();
@@ -92,6 +96,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   // failed on the Firebase side retries with the same values without a new
   // server request (each one counts toward the daily limit).
   String? _requestedFor;
+  DateTime? _requestedAt;
   bool _busy = false;
   String? _error;
   // TAS-929: one server confirm at a time (instant verification and a typed
@@ -156,10 +161,14 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       if (!resend) {
         final newPhone = composePhone(_country, _phone.text);
         final key = '$newPhone|${_nationalId.text}';
-        if (_e164.isEmpty || _requestedFor != key) {
+        final requestedAt = _requestedAt;
+        final fresh = requestedAt != null &&
+            DateTime.now().difference(requestedAt) < _requestReuseWindow;
+        if (_e164.isEmpty || _requestedFor != key || !fresh) {
           _requestedFor = null;
           _e164 = await _api.request(newPhone: newPhone, nationalId: _nationalId.text);
           _requestedFor = key;
+          _requestedAt = DateTime.now();
         }
       }
       final result = await _otp.sendCode(
@@ -205,10 +214,31 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   }
 
   /// TAS-929: single flight. Instant verification and «تأكيد» share one
-  /// server confirm; after a failure the next call tries again.
+  /// server confirm; after a failure the next call tries again. If the
+  /// sheet is already closed, the phone is on Auth anyway, so the confirm
+  /// still runs (no UI) to keep Auth and the profile on the same number.
   Future<void> _finish() {
-    if (!mounted) return Future<void>.value();
+    if (!mounted) return _finishing ??= _confirmWithoutUi();
     return _finishing ??= _doFinish();
+  }
+
+  // Read in initState so it also works after dispose.
+  late final Future<void> Function() _refreshToken;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshToken = widget.refreshToken ??
+        () async => FirebaseAuth.instance.currentUser?.getIdToken(true);
+  }
+
+  Future<void> _confirmWithoutUi() async {
+    try {
+      await _api.confirm();
+      await _refreshToken();
+    } catch (e) {
+      debugPrint('phone change confirm after the sheet closed failed: $e');
+    }
   }
 
   Future<void> _doFinish() async {
@@ -220,17 +250,23 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     try {
       final phone = await _api.confirm();
       try {
-        final refresh = widget.refreshToken;
-        if (refresh != null) {
-          await refresh();
-        } else {
-          await FirebaseAuth.instance.currentUser?.getIdToken(true);
-        }
+        await _refreshToken();
       } catch (_) {}
       if (mounted) Navigator.of(context).pop(phone);
     } on PhoneChangeException catch (e) {
       _finishing = null;
-      if (mounted) setState(() => _error = _failureText(l10n, e.failure));
+      if (mounted) {
+        setState(() {
+          _error = _failureText(l10n, e.failure);
+          // TAS-928: the server request is gone; start again from the form.
+          if (e.failure == PhoneChangeFailure.expired) {
+            _requestedFor = null;
+            _requestedAt = null;
+            _e164 = '';
+            _step = _Step.form;
+          }
+        });
+      }
     } catch (_) {
       _finishing = null;
       if (mounted) setState(() => _error = l10n.phoneChangeErrGeneric);

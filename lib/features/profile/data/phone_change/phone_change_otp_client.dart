@@ -32,7 +32,7 @@ class PhoneChangeOtpClient {
   // TAS-929: the phone goes on the user once. A later instant verification
   // (e.g. the first send's auto-retrieval finishing after a resend) or one
   // that races a typed code is ignored instead of linking / confirming twice.
-  bool _applying = false;
+  Future<void>? _applyInFlight;
   bool _applied = false;
   bool _cancelled = false;
 
@@ -66,7 +66,11 @@ class PhoneChangeOtpClient {
       forceResendingToken: resend ? _resendToken : null,
       verificationCompleted: (credential) async {
         callbackStarted = true;
-        if (_cancelled || _applying) {
+        // A typed code may be applying: wait for it. If it failed, this
+        // credential (already verified by Android) is still used.
+        // No await when nothing runs, so the next apply starts in this turn.
+        if (_applyInFlight != null) await _waitForApply();
+        if (_cancelled) {
           finish(PhoneChangeSendResult.sent);
           return;
         }
@@ -79,7 +83,9 @@ class PhoneChangeOtpClient {
         }
         try {
           await _applyOnce(credential);
-          if (!_cancelled) onAutoVerified();
+          // Even if the sheet closed meanwhile: the phone is on Auth now, so
+          // the server confirm must still run (the sheet does it without UI).
+          onAutoVerified();
           finish(PhoneChangeSendResult.verified);
         } on FirebaseAuthException catch (e) {
           fail(e.code);
@@ -119,7 +125,10 @@ class PhoneChangeOtpClient {
 
   /// Throws [FirebaseAuthException] (e.g. invalid-verification-code).
   Future<void> confirmCode(String smsCode) async {
-    // TAS-929: an instant verification already put the phone on the user.
+    // TAS-929: an instant verification may be applying or already put the
+    // phone on the user; then the typed code is not applied again.
+    // No await when nothing runs, so the next apply starts in this turn.
+    if (_applyInFlight != null) await _waitForApply();
     if (_applied) return;
     final id = _verificationId;
     if (id == null) {
@@ -128,13 +137,24 @@ class PhoneChangeOtpClient {
     await _applyOnce(PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode.trim()));
   }
 
+  Future<void> _waitForApply() async {
+    while (_applyInFlight != null) {
+      try {
+        await _applyInFlight;
+      } catch (_) {
+        // The caller that started it reports the error.
+      }
+    }
+  }
+
   Future<void> _applyOnce(PhoneAuthCredential credential) async {
-    _applying = true;
+    final running = _apply(credential);
+    _applyInFlight = running;
     try {
-      await _apply(credential);
+      await running;
       _applied = true;
     } finally {
-      _applying = false;
+      if (identical(_applyInFlight, running)) _applyInFlight = null;
     }
   }
 
