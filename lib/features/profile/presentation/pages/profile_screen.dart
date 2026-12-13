@@ -18,6 +18,7 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/profile/presentation/widgets/doc_review_widgets.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/utils/delegate_position_label.dart';
@@ -881,27 +882,9 @@ class _ProfileBody extends StatelessWidget {
     if (reviewerUid == null) return;
     String? reason;
     if (!approve) {
-      final controller = TextEditingController();
       reason = await showDialog<String>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(AppLocalizations.of(ctx)!.rejectionReason),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(AppLocalizations.of(ctx)!.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: Text(AppLocalizations.of(ctx)!.profileDocReject),
-            ),
-          ],
-        ),
+        builder: (_) => const DocRejectReasonDialog(),
       );
       if (reason == null || reason.isEmpty) return;
     }
@@ -1567,29 +1550,8 @@ class _DocumentCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            errorWidget: (context, url, error) => Container(
-                              color: colorScheme.surfaceContainerHighest,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 32,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'فشل التحميل',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            errorWidget: (context, url, error) =>
+                                const DocImageLoadError(),
                           ),
                         )
                       : Container(
