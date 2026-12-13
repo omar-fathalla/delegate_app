@@ -223,8 +223,15 @@ void main() {
     await tester.pump();
     await tester.pump();
     final l10n = lookupAppLocalizations(const Locale('ar'));
-    // The snackbar and the error view both.
-    expect(find.text(l10n.hrTabsPhotoPermissionExists), findsWidgets);
+    // The snackbar and the error view both (until the list reloads).
+    expect(find.text(l10n.hrTabsPhotoPermissionExists), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(l10n.hrTabsPhotoPermissionExists),
+      ),
+      findsOneWidget,
+    );
     expect(find.text(kPhotoPermissionExistsCode), findsNothing);
   });
 

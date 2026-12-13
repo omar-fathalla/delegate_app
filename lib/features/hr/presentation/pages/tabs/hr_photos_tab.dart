@@ -532,6 +532,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                 existsText: _l10n.hrTabsPhotoPermissionExists,
               ),
             );
+            // TAS-856: a refused duplicate is not a load failure: bring the
+            // list (with the existing permission) back under the snackbar.
+            if (state.alreadyExists) _refreshData();
           }
         },
         builder: (context, state) {

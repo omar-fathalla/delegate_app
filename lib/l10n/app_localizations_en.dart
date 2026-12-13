@@ -6952,7 +6952,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hrTabsPhotoPermissionExists =>
-      '⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.';
+      'This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.';
 
   @override
   String get hrTabsRequestPhotoPermission => 'Request photo permission';
