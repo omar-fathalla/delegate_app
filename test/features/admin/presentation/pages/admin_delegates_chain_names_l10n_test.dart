@@ -231,25 +231,35 @@ void main() {
       organizationName: 'فتح الله ماركت (تجريبي)',
     );
 
+    // Matches its chain only by the doc id (no org name on the delegate).
+    final f3 = _person(
+      uid: 'seed-fake-tas922-d3',
+      fullName: 'Fathalla Three',
+      role: UserRole.delegate,
+      position: DelegatePosition.promoter,
+      organizationUID: 'org-fathalla-market-demo',
+      organizationName: '',
+    );
+
     setUp(() {
       whenListen(
         bloc,
         const Stream<AdminDelegatesState>.empty(),
-        initialState: AdminDelegatesLoaded(delegates: [f1, f2, _d2]),
+        initialState: AdminDelegatesLoaded(delegates: [f1, f2, _d2, f3]),
       );
     });
 
     for (final (locale, all, fathalla, zahran) in [
       (
         const Locale('en'),
-        'All chains (3)',
-        'Fathalla Market (2)',
+        'All chains (4)',
+        'Fathalla Market (3)',
         'Zahran Market (1)',
       ),
       (
         const Locale('ar'),
-        'جميع السلاسل (3)',
-        'فتح الله ماركت (2)',
+        'جميع السلاسل (4)',
+        'فتح الله ماركت (3)',
         'زهران ماركت (1)',
       ),
     ]) {
@@ -267,6 +277,7 @@ void main() {
         await _settle(t);
         expect(find.text('Fathalla One'), findsWidgets);
         expect(find.text('Fathalla Two'), findsWidgets);
+        expect(find.text('Fathalla Three'), findsWidgets);
         expect(find.text('Delegate Two'), findsNothing);
       });
     }

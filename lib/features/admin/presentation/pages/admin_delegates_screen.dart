@@ -140,6 +140,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
     final selectedOrgKey = selectedOrgRaw == null
         ? null
         : chainCompareKey(selectedOrgRaw);
+    // TAS-922: the menu shows one entry per chain, so the choice covers every
+    // org doc of that chain (a delegate may match only by its doc id).
+    final selectedGroup = selectedOrgRaw == null
+        ? null
+        : _chainGroupOf(_selectedOrgUID!, selectedOrgRaw);
+    final selectedIds = <String>{
+      if (selectedGroup != null)
+        for (final e in orgsMap.entries)
+          if (_chainGroupOf(e.key, e.value) == selectedGroup) e.key,
+    };
 
     return delegates.where((delegate) {
       final matchesName =
@@ -151,7 +161,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
       final matchesOrg =
           _selectedOrgUID == null ||
           delegate.organizationUID == _selectedOrgUID ||
+          selectedIds.contains(delegate.organizationUID) ||
           (selectedOrgKey != null &&
+              selectedOrgKey.isNotEmpty &&
               (chainCompareKey(delegate.organizationName) == selectedOrgKey ||
                   delegate.allOrganizationNames.any(
                     (o) => chainCompareKey(o) == selectedOrgKey,
@@ -474,6 +486,13 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
   }
 }
 
+/// TAS-922: the chain an org doc belongs to in the chain filter. A doc with
+/// a blank name has no chain, so it stays on its own entry.
+String _chainGroupOf(String docId, String raw) {
+  final key = chainCompareKey(raw);
+  return key.isEmpty ? 'doc:$docId' : key;
+}
+
 /// Value of the «all chains» entry in [_ChainFilterMenu]. A fixed value
 /// instead of `null`, because `DropdownMenu.onSelected(null)` also comes
 /// when the typed filter text matches nothing (TAS-640, same as the
@@ -503,8 +522,11 @@ class _ChainFilterMenu extends StatelessWidget {
         .where(
           (d) =>
               groupIds.contains(d.organizationUID) ||
-              chainCompareKey(d.organizationName) == chainKey ||
-              d.allOrganizationNames.any((o) => chainCompareKey(o) == chainKey),
+              (chainKey.isNotEmpty &&
+                  (chainCompareKey(d.organizationName) == chainKey ||
+                      d.allOrganizationNames.any(
+                        (o) => chainCompareKey(o) == chainKey,
+                      ))),
         )
         .length;
   }
@@ -519,26 +541,27 @@ class _ChainFilterMenu extends StatelessWidget {
     final firstIdOfChain = <String, String>{};
     final idsOfChain = <String, Set<String>>{};
     for (final entry in orgsMap.entries) {
-      final key = chainCompareKey(entry.value);
-      firstIdOfChain.putIfAbsent(key, () => entry.key);
-      idsOfChain.putIfAbsent(key, () => <String>{}).add(entry.key);
+      final group = _chainGroupOf(entry.key, entry.value);
+      firstIdOfChain.putIfAbsent(group, () => entry.key);
+      idsOfChain.putIfAbsent(group, () => <String>{}).add(entry.key);
     }
     var selection = selectedOrgUID ?? _kAllChains;
     final selectedRaw = orgsMap[selection];
     if (selectedRaw != null) {
-      selection = firstIdOfChain[chainCompareKey(selectedRaw)] ?? selection;
+      selection =
+          firstIdOfChain[_chainGroupOf(selection, selectedRaw)] ?? selection;
     }
     final entries = [
       DropdownMenuEntry(
         value: _kAllChains,
         label: l10n.supDelAllChainsCount(allDelegates.length),
       ),
-      for (final MapEntry(key: chainKey, value: id) in firstIdOfChain.entries)
+      for (final MapEntry(key: group, value: id) in firstIdOfChain.entries)
         DropdownMenuEntry(
           value: id,
           label:
               '${localizeChainName(orgsMap[id]!, l10n)} '
-              '(${_countFor(chainKey, idsOfChain[chainKey]!)})',
+              '(${_countFor(chainCompareKey(orgsMap[id]!), idsOfChain[group]!)})',
         ),
     ];
     final selectedLabel = entries
