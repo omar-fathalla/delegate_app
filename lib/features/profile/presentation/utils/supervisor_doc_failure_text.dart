@@ -18,7 +18,11 @@ String supervisorDocFailureText(
   final failure = supervisorDocFailure(error, stack);
   // TAS-903: upload intent reasons share one helper with the other callers.
   if (isStorageIntentReason(failure.reason)) {
-    return storageIntentFailureText(l10n, failure.reason);
+    return storageIntentFailureText(
+      l10n,
+      failure.reason,
+      problemCode: failure.problemCode,
+    );
   }
   switch (failure.reason) {
     case 'caller_not_staff':

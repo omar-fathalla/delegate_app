@@ -76,6 +76,16 @@ void main() {
     );
   });
 
+  test('document replace: an unknown intent failure shows its number', () {
+    expect(
+      supervisorDocFailureText(
+        _en,
+        SupervisorDocReuploadException(kIntentFailed, problemCode: 'ABC234'),
+      ),
+      contains('ABC234'),
+    );
+  });
+
   group('task images', () {
     test('the failure line says why the intent was refused', () {
       expect(taskImageFailureText(_en, null), _en.taskImageUploadFailed);

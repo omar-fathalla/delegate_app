@@ -13,6 +13,7 @@ import 'package:delegate_app/features/admin/data/datasources/storage_upload_inte
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
+import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,17 @@ void main() {
         'deadline-exceeded',
         FirebaseFunctionsException(code: 'deadline-exceeded', message: ''),
       ),
+      (
+        'internal with an offline message',
+        FirebaseFunctionsException(
+          code: 'internal',
+          message: 'The Internet connection appears to be offline.',
+        ),
+      ),
+      (
+        'a private SocketException subclass text',
+        StateError('_ClientSocketException: Failed host lookup'),
+      ),
     ]) {
       test('$name is a network reason with no problem number', () async {
         final (r, reported) = await run(error);
@@ -111,6 +123,17 @@ void main() {
         expect(reported, ['storageIntent:profileEdit']);
       });
     }
+
+    test('an expired session is «sign in», not «no permission»', () async {
+      final (r, reported) = await run(
+        FirebaseFunctionsException(
+          code: 'unauthenticated',
+          message: 'The function must be called while authenticated.',
+        ),
+      );
+      expect(r.reason, kIntentSignIn);
+      expect(reported, isEmpty);
+    });
 
     test('the Reason wrapper keeps returning the code only', () async {
       expect(
@@ -171,4 +194,30 @@ void main() {
     expect(failure.message, storageUploadIntentArabicText(kIntentOtherCompany));
     expect(r, isA<Left<Failure, String>>());
   });
+
+  test(
+    'document replace keeps the problem number of an unknown failure',
+    () async {
+      Object? thrown;
+      try {
+        await uploadDelegateDocumentFile(
+          folderId: 'seed-fake-tas903-del',
+          companyUID: 'seed-fake-tas903-co',
+          storagePath: 'delegate_documents/seed-fake-tas903-del/p.jpg',
+          file: File('unused.jpg'),
+          functions: _intentThrows(
+            FirebaseFunctionsException(code: 'internal', message: 'boom'),
+          ),
+          storage: _FakeStorage(),
+          callerUid: 'someone-else',
+        );
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown, isA<SupervisorDocReuploadException>());
+      final e = thrown! as SupervisorDocReuploadException;
+      expect(e.reason, kIntentFailed);
+      expect(e.problemCode, isNotNull);
+    },
+  );
 }

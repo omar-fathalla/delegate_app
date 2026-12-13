@@ -77,7 +77,8 @@ class StorageIntentException implements Exception {
 /// Same call as [ensureStorageUploadIntent], but a failure is a reason code
 /// (one of the `kIntent*` constants), not text, so the caller can show it in
 /// the app language (TAS-882). Null when the intent is ready. [where] names
-/// the caller in Crashlytics for unknown failures (TAS-903).
+/// the caller in logs. Unknown failures are not reported from here (no
+/// number to show): see [ensureStorageUploadIntentResult] (TAS-903).
 Future<String?> ensureStorageUploadIntentReason({
   required String folderId,
   required String companyUID,
@@ -94,7 +95,13 @@ Future<String?> ensureStorageUploadIntentReason({
   taskId: taskId,
   functions: functions,
   where: where,
+  // A reason alone cannot carry a problem number, so nothing is reported
+  // here (a number nobody sees cannot be traced). Callers that can show it
+  // use [ensureStorageUploadIntentResult].
+  report: _noReport,
 )).reason;
+
+String _noReport(Object error, StackTrace stack, String where) => '';
 
 /// TAS-903: the full outcome. Network failures become [kIntentNetwork] with
 /// no problem number; only an unknown failure ([kIntentFailed]) is sent to
@@ -123,7 +130,10 @@ Future<StorageIntentResult> ensureStorageUploadIntentResult({
         ? where!.trim()
         : ((purpose ?? '').trim().isNotEmpty ? purpose!.trim() : 'unknown');
     final code = (report ?? reportProblemCode)(e, st, 'storageIntent:$kind');
-    return StorageIntentResult.failed(kIntentFailed, problemCode: code);
+    return StorageIntentResult.failed(
+      kIntentFailed,
+      problemCode: code.isEmpty ? null : code,
+    );
   }
 
   try {
@@ -151,11 +161,22 @@ Future<StorageIntentResult> ensureStorageUploadIntentResult({
   }
 }
 
-/// No internet or a timeout, without importing `dart:io` (web build).
-bool _isNetworkError(Object e) =>
-    e is TimeoutException ||
-    e.runtimeType.toString() == 'SocketException' ||
-    e.runtimeType.toString() == 'ClientException';
+/// No internet or a timeout, without importing `dart:io` (web build):
+/// `SocketException` (and its private subclasses) and http's
+/// `ClientException` are matched on their text.
+bool _isNetworkError(Object e) {
+  if (e is TimeoutException) return true;
+  final text = e.toString();
+  return text.contains('SocketException') || text.contains('ClientException');
+}
+
+final _offlineText = RegExp(
+  r'network|offline|internet|connection (?:refused|reset|closed|abort)|'
+  r'timed out|unable to resolve host|failed host lookup|no address associated',
+  caseSensitive: false,
+);
+
+bool _looksOffline(String text) => _offlineText.hasMatch(text);
 
 String _intentErrorReason(FirebaseFunctionsException e) {
   final reason =
@@ -183,10 +204,15 @@ String _intentErrorReason(FirebaseFunctionsException e) {
     case 'folder_id_required':
       return kIntentFolderRequired;
     default:
-      if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
-        return kIntentNoPermission;
-      }
+      // An expired session is «sign in», not «no permission» (TAS-903).
+      if (e.code == 'unauthenticated') return kIntentSignIn;
+      if (e.code == 'permission-denied') return kIntentNoPermission;
       if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
+        return kIntentNetwork;
+      }
+      // Offline on iOS / Android can arrive as `internal` with the platform's
+      // network message.
+      if (e.code == 'internal' && _looksOffline('${e.message} ${e.details}')) {
         return kIntentNetwork;
       }
       return kIntentFailed;
