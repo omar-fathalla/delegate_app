@@ -1,9 +1,17 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
-import {hasDelegateIdentity, isDeletedDelegateStatus, planDeletedLinkCleanup} from "./delegate_identity";
+import {
+  DELEGATE_NATIONAL_ID_FIELDS,
+  DELEGATE_PHONE_FIELDS,
+  hasDelegateIdentity,
+  isDeletedDelegateStatus,
+  planDeletedLinkCleanup,
+} from "./delegate_identity";
 import {delegateAuthUids} from "./delegate_login_logic";
-import {planRequestOnDelegateDeleted} from "./check_delegate_duplicate_logic";
+import {identityMatchSkipReason, planRequestOnDelegateDeleted} from "./check_delegate_duplicate_logic";
+import {requestIdentityQueries, requestIdentityTerms} from "./check_delegate_duplicate_query";
 import {autoApproveReasonText} from "./paymob_auto_approve_logic";
+import {identityLookups, sameIdCopyPaths} from "./delegate_link_lookup_logic";
 
 const DEVICE_BINDINGS = "deviceBindings";
 const UNBIND_REQUESTS = "device_unbind_requests";
@@ -18,7 +26,9 @@ const DELEGATE_REQUESTS = "delegate_requests";
  *   - Firebase refresh tokens + claims    (delegateLoginV2 sessions)
  *   - its delegate_requests (TAS-743): unpaid open ones are cancelled, paid
  *     open and approved ones only get delegateDeletedAt, so the national ID
- *     and phone are free again (checkDelegateDuplicate skips both)
+ *     and phone are free again (checkDelegateDuplicate skips both). Never
+ *     deleted: since TAS-860 the app no longer deletes them either, this
+ *     trigger is the only place that closes them
  * A staff account whose uid had a ghost doc is never revoked.
  *
  * Deploy by name only:
@@ -99,7 +109,14 @@ export const onDelegateLinkDeleted = functions.firestore
       // device unbind, users/{uid} delete or session revoke above.
       if (plan.cancelUnbindRequests) {
         try {
-          await closeDeletedDelegateRequests(db, delegateId, snap.ref.path);
+          const deletedAtMs = Date.parse(String(context.timestamp || ""));
+          await closeDeletedDelegateRequests(db, {
+            delegateId,
+            deletedPath: snap.ref.path,
+            deletedData: snap.data() || {},
+            companyId: String(context.params.companyId || ""),
+            deletedAtMs: Number.isFinite(deletedAtMs) ? deletedAtMs : Date.now(),
+          });
         } catch (error) {
           functions.logger.error("onDelegateLinkDeleted requests failed", {
             path: snap.ref.path, message: String(error),
@@ -115,29 +132,112 @@ export const onDelegateLinkDeleted = functions.firestore
     }
   });
 
+/** Firestore batch limit is 500; stay well under it. */
+const REQUEST_BATCH_SIZE = 400;
+/** Per lookup query; a capped query is logged (warn). */
+const LOOKUP_LIMIT = 200;
+
 /**
  * TAS-743: the deleted delegate's requests (doc id = uid for new_delegate,
  * existingDelegateUid / delegateUid for the rest). Idempotent: a marked
  * request is skipped, so a retried trigger writes nothing twice.
+ *
+ * TAS-860: plus every request checkDelegateDuplicate could find by the
+ * deleted copy's national IDs / phones (same queries, requestIdentityTerms /
+ * requestIdentityQueries), in its company (the path's company, and the
+ * doc's companyUID when different). A request found that way only is
+ * touched when it is about this delegate or about nobody, and was made
+ * before the delete (identityMatchSkipReason). Before TAS-860 the app
+ * deleted such requests itself (profile screen, step 3).
  */
 async function closeDeletedDelegateRequests(
   db: admin.firestore.Firestore,
-  delegateId: string,
-  deletedPath: string,
+  input: {
+    delegateId: string;
+    deletedPath: string;
+    deletedData: Record<string, unknown>;
+    companyId: string;
+    deletedAtMs: number;
+  },
 ): Promise<void> {
+  const {delegateId, deletedPath, deletedData} = input;
   const col = db.collection(DELEGATE_REQUESTS);
-  const [own, byExisting, byDelegate] = await Promise.all([
-    col.doc(delegateId).get(),
-    col.where("existingDelegateUid", "==", delegateId).limit(200).get(),
-    col.where("delegateUid", "==", delegateId).limit(200).get(),
+  const nationalIds = DELEGATE_NATIONAL_ID_FIELDS.map((f) => deletedData[f]);
+  const phones = DELEGATE_PHONE_FIELDS.map((f) => deletedData[f]);
+  const terms = requestIdentityTerms({nationalIds, phones});
+  const companies = [input.companyId, String(deletedData.companyUID ?? "")];
+  const identityQueries = terms.flatMap((t) =>
+    requestIdentityQueries(db, t.field, t.value, companies).map((q) => ({term: t, query: q.limit(LOOKUP_LIMIT)})));
+
+  // The id lookups must not depend on the identity ones: a failed identity
+  // query is logged and skipped, the requests found by id are still closed.
+  const [[own, byExisting, byDelegate], identityResults] = await Promise.all([
+    Promise.all([
+      col.doc(delegateId).get(),
+      col.where("existingDelegateUid", "==", delegateId).limit(LOOKUP_LIMIT).get(),
+      col.where("delegateUid", "==", delegateId).limit(LOOKUP_LIMIT).get(),
+    ]),
+    Promise.allSettled(identityQueries.map((q) => q.query.get())),
   ]);
+  const failedIdentityLookups = identityResults.filter((r) => r.status === "rejected").length;
+  if (failedIdentityLookups > 0) {
+    functions.logger.error("onDelegateLinkDeleted identity lookups failed", {
+      path: deletedPath, failed: failedIdentityLookups,
+      message: String(identityResults.find((r) => r.status === "rejected")?.reason ?? ""),
+    });
+  }
+  const byIdentity = identityResults.map((r) => r.status === "fulfilled" ? r.value : null);
+  const capped = [byExisting, byDelegate, ...byIdentity].filter((snap) => snap?.size === LOOKUP_LIMIT).length;
+  if (capped > 0) {
+    functions.logger.warn("onDelegateLinkDeleted request lookup hit its limit", {
+      path: deletedPath, queries: capped, limit: LOOKUP_LIMIT,
+    });
+  }
   const docs = new Map<string, admin.firestore.DocumentSnapshot>();
   if (own.exists) docs.set(own.id, own);
   for (const d of [...byExisting.docs, ...byDelegate.docs]) docs.set(d.id, d);
 
+  // Found by identity only: which docs, and was any match a national ID.
+  const identityHits = new Map<string, {doc: admin.firestore.DocumentSnapshot; byNationalId: boolean}>();
+  byIdentity.forEach((snap, i) => {
+    if (!snap) return;
+    const byNid = identityQueries[i].term.kind === "nationalId";
+    for (const d of snap.docs) {
+      if (docs.has(d.id)) continue;
+      const prev = identityHits.get(d.id);
+      identityHits.set(d.id, {doc: d, byNationalId: byNid || (prev?.byNationalId ?? false)});
+    }
+  });
+  // Already normalized by requestIdentityTerms.
+  const deletedNationalIds = [...new Set(terms.filter((t) => t.kind === "nationalId").map((t) => t.value))];
+  const skipped: Record<string, number> = {};
+  for (const [id, hit] of identityHits) {
+    const reason = identityMatchSkipReason({
+      data: hit.doc.data() || {},
+      docId: id,
+      delegateId,
+      deletedAtMs: input.deletedAtMs,
+      matchedByNationalId: hit.byNationalId,
+      deletedNationalIds,
+    });
+    if (reason) {
+      skipped[reason] = (skipped[reason] || 0) + 1;
+      continue;
+    }
+    docs.set(id, hit.doc);
+  }
+
   const now = admin.firestore.FieldValue.serverTimestamp();
-  const batch = db.batch();
-  const counts = {cancel: 0, mark: 0, paidKept: [] as string[]};
+  const counts = {cancel: 0, mark: 0, paidKept: [] as string[], batches: 0};
+  let batch = db.batch();
+  let pending = 0;
+  const flush = async () => {
+    if (pending === 0) return;
+    await batch.commit();
+    counts.batches++;
+    batch = db.batch();
+    pending = 0;
+  };
   for (const doc of docs.values()) {
     const data = doc.data() || {};
     const action = planRequestOnDelegateDeleted(data);
@@ -169,10 +269,14 @@ async function closeDeletedDelegateRequests(
       counts.mark++;
       counts.paidKept.push(doc.id);
     }
+    pending++;
+    if (pending >= REQUEST_BATCH_SIZE) await flush();
   }
-  if (counts.cancel + counts.mark > 0) await batch.commit();
+  await flush();
   functions.logger.info("onDelegateLinkDeleted requests", {
-    path: deletedPath, cancelled: counts.cancel, marked: counts.mark,
+    path: deletedPath, found: docs.size, cancelled: counts.cancel, marked: counts.mark,
+    batches: counts.batches, identityLookups: identityQueries.length, failedIdentityLookups,
+    identitySkipped: skipped,
     // Paid open requests stay as they are: they need a staff refund decision.
     paidOpenKept: counts.paidKept,
   });
@@ -180,9 +284,13 @@ async function closeDeletedDelegateRequests(
 
 /**
  * Other link docs for this id that still look like a real, non-deleted
- * delegate. Found by the `uid` field (collection-group index) and, when the
- * deleted doc had a phone, by phone too, in case an older copy has no `uid`,
- * and by national ID (TAS-750) for a copy with no `uid` and another phone.
+ * delegate. Found by the `uid` field (collection-group index), by every
+ * phone and national ID value of the deleted doc on the indexed identity
+ * fields (TAS-750, TAS-540), and, when none of that finds one, by reading
+ * the same doc id under every company (TAS-540): a live copy with no `uid`
+ * and a deleted ghost with no phone or national ID used to look like "no
+ * links left", which deleted users/{id} of a working delegate.
+ * Fail closed: no catch here, any failed read throws and nothing is cleared.
  */
 async function countRemainingLiveLinks(
   db: admin.firestore.Firestore,
@@ -191,25 +299,34 @@ async function countRemainingLiveLinks(
   deletedData: Record<string, unknown>,
 ): Promise<number> {
   const live = new Set<string>();
-  const consider = (doc: admin.firestore.QueryDocumentSnapshot) => {
-    if (doc.id !== delegateId || doc.ref.path === deletedPath) return;
+  const consider = (doc: admin.firestore.DocumentSnapshot) => {
+    if (!doc.exists || doc.id !== delegateId || doc.ref.path === deletedPath) return;
     if (!hasDelegateIdentity(doc.data()) || isDeletedDelegateStatus(doc.get("status"))) return;
     live.add(doc.ref.path);
   };
   const byUid = await db.collectionGroup("delegates").where("uid", "==", delegateId).get();
   byUid.docs.forEach(consider);
-  const phone = typeof deletedData.phoneNumber === "string" ? deletedData.phoneNumber.trim() : "";
-  if (phone) {
-    const byPhone = await db.collectionGroup("delegates").where("phoneNumber", "==", phone).limit(50).get();
-    byPhone.docs.forEach(consider);
+  for (const {field, value} of identityLookups(deletedData)) {
+    const snap = await db.collectionGroup("delegates").where(field, "==", value).limit(50).get();
+    snap.docs.forEach(consider);
   }
-  // TAS-750: an older copy may have no uid and another phone; its national
-  // ID still names the same person.
-  for (const field of ["nationalityID", "nationalId"]) {
-    const nid = typeof deletedData[field] === "string" ? (deletedData[field] as string).trim() : "";
-    if (!nid) continue;
-    const byNid = await db.collectionGroup("delegates").where(field, "==", nid).limit(50).get();
-    byNid.docs.forEach(consider);
+  if (live.size > 0) return live.size;
+
+  // TAS-540: a copy with no `uid` and no shared phone / national ID. Read
+  // the same doc id under every company (path, not query: Firestore refuses
+  // a documentId() filter on a collection group with a bare id).
+  // listDocuments() also returns chains and companies whose own doc is
+  // missing (a deleted parent leaves its subcollections in place).
+  // Reads only; it runs once per final delete, which is rare.
+  const companyPaths: string[] = [];
+  for (const org of await db.collection("organizations").listDocuments()) {
+    for (const co of await org.collection("companies").listDocuments()) companyPaths.push(co.path);
+  }
+  const paths = sameIdCopyPaths(companyPaths, delegateId, deletedPath);
+  for (let i = 0; i < paths.length; i += 100) {
+    const refs = paths.slice(i, i + 100).map((p) => db.doc(p));
+    if (refs.length === 0) continue;
+    (await db.getAll(...refs)).forEach(consider);
   }
   return live.size;
 }

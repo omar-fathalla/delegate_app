@@ -1,0 +1,34 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-671: staff login WITH «تذكرني», for the company supervisor journeys only
+# (dev-supervisor-1 and resume-staff-journey). The app caches the session for
+# the next cold start only when «تذكرني» is on (auth_bloc.dart), so without it
+# every journey file logged in again («Log in at most once per account per
+# smoke run», docs/DEV_ENVIRONMENT.md). login-staff.yaml itself stays without
+# «تذكرني»: other flows (TAS-548, pr215, marketing) depend on that.
+#
+# «تذكرني» is ticked before typing, while no keyboard can cover the row, and
+# is asserted checked so a missed tap fails here (journey 1), not later.
+# Switching to «موظف إداري» does not reset it (login_screen.dart _setMode).
+# Typing and submitting stay in login-staff.yaml (one place for both).
+# Secrets via -e TASHIL_MAESTRO_DEV_SECRET only.
+
+- runFlow:
+    file: wait-for-login-screen.yaml
+
+- tapOn: "موظف إداري"
+
+- scrollUntilVisible:
+    element:
+      text: "تذكرني"
+    direction: DOWN
+    timeout: 15000
+
+- tapOn: "تذكرني"
+
+- assertVisible:
+    text: "تذكرني"
+    checked: true
+
+- runFlow:
+    file: login-staff.yaml

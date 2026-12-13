@@ -2,10 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
+import 'package:delegate_app/core/services/company_bulk_logout.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_failure_text.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_target.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 /// شاشة السوبر أدمن المخصصة لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
 /// متوافقة بالكامل مع معايير Material Design 3 وقاعدة الـ 20 (Infinite Scroll Pagination)
 class SuperAdminSessionControlScreen extends StatefulWidget {
@@ -42,9 +46,13 @@ class _SuperAdminSessionControlScreenState
   // ─── Bulk Companies State ───
   bool _isLoadingCompanies = false;
   List<Map<String, dynamic>> _companiesList = [];
+  // TAS-901: the company list and the logout cover all the company's chains.
+  late final CompanyBulkLogout _bulkLogout = CompanyBulkLogout(_firestore);
+  List<BulkLogoutCompany> _bulkCompanies = [];
   String? _selectedCompanyUID;
   Map<String, dynamic>? _selectedCompanyData;
   int? _selectedCompanyRealDelegateCount;
+  bool _selectedCompanyCountFailed = false;
   bool _isLoadingCompanyCount = false;
   bool _isProcessingBulk = false;
 
@@ -175,25 +183,23 @@ class _SuperAdminSessionControlScreenState
   Future<void> _loadCompanies() async {
     setState(() => _isLoadingCompanies = true);
     try {
-      final snap = await _firestore
-          .collection('organizations')
-          .doc(_orgId)
-          .collection('companies')
-          .get();
-
-      final list = <Map<String, dynamic>>[];
-      for (final doc in snap.docs) {
-        final data = doc.data();
-        data['id'] = doc.id;
-        list.add(data);
-      }
-
-      list.sort((a, b) => (a['name'] ?? '')
-          .toString()
-          .compareTo((b['name'] ?? '').toString()));
-
+      // TAS-901: a super admin with no chain sees every chain's companies,
+      // grouped by company id with their chains; one bound to a chain sees it.
+      final companies = await _bulkLogout.loadCompanies(
+        callerOrganizationUID: widget.adminDelegate.organizationUID,
+      );
+      final list = <Map<String, dynamic>>[
+        for (final c in companies)
+          {
+            'id': c.companyUID,
+            // Null (not '') so the «no name» fallbacks below still apply.
+            'name': c.name.isEmpty ? null : c.name,
+            'orgIds': c.organizationUIDs,
+          },
+      ];
       if (mounted) {
         setState(() {
+          _bulkCompanies = companies;
           _companiesList = list;
           _isLoadingCompanies = false;
         });
@@ -205,37 +211,39 @@ class _SuperAdminSessionControlScreenState
     }
   }
 
+  BulkLogoutCompany? _bulkCompanyById(String? id) {
+    for (final c in _bulkCompanies) {
+      if (c.companyUID == id) return c;
+    }
+    return null;
+  }
+
   // ─── حساب عدد المناديب الفعلي المباشر للشركة من قاعدة البيانات ───
   Future<void> _fetchRealCompanyDelegateCount(String companyId) async {
     setState(() {
       _isLoadingCompanyCount = true;
       _selectedCompanyRealDelegateCount = null;
+      _selectedCompanyCountFailed = false;
     });
 
-    int realCount = 0;
-    try {
-      final countSnap = await _firestore
-          .collection('organizations')
-          .doc(_orgId)
-          .collection('companies')
-          .doc(companyId)
-          .collection('delegates')
-          .count()
-          .get();
-      realCount = countSnap.count ?? 0;
-    } catch (_) {
+    // TAS-901: the same docs the logout writes: every delegate copy in every
+    // chain of the company.
+    int? realCount = 0;
+    final company = _bulkCompanyById(companyId);
+    if (company != null) {
       try {
-        final cgSnap = await _firestore
-            .collectionGroup('delegates')
-            .where('companyUID', isEqualTo: companyId)
-            .count()
-            .get();
-        realCount = cgSnap.count ?? 0;
-      } catch (_) {}
+        realCount = await _bulkLogout.countDelegateCopies(company);
+      } catch (_) {
+        realCount = null;
+      }
     }
 
+    // A slower count for a company picked earlier must not overwrite the
+    // count of the one selected now.
+    if (companyId != _selectedCompanyUID) return;
     if (mounted) {
       setState(() {
+        _selectedCompanyCountFailed = realCount == null;
         _selectedCompanyRealDelegateCount = realCount;
         _isLoadingCompanyCount = false;
       });
@@ -287,8 +295,8 @@ class _SuperAdminSessionControlScreenState
       Map<String, dynamic> delegate) async {
     final name = delegate['fullName'] ?? delegate['name'] ?? 'المندوب';
     final compName = delegate['companyName'] ?? '';
-    final delegateUid = delegate['uid'] ?? delegate['docId'] ?? '';
-    final compId = delegate['companyUID'] ?? '';
+    // TAS-892: the delegate's own chain (from its doc path), not the admin's.
+    final target = forceLogoutTargetOf(delegate, fallbackOrgId: _orgId);
     final isAlreadyRequired = delegate['requireReLogin'] == true;
 
     final confirmed = await showDialog<bool>(
@@ -441,25 +449,39 @@ class _SuperAdminSessionControlScreenState
 
     if (confirmed != true) return;
 
-    final success = await SessionManagementService.forceLogoutDelegate(
-      delegateUid: delegateUid,
-      organizationUID: _orgId,
-      companyUID: compId,
-      delegateName: name,
-      delegatePhone: delegate['phoneNumber'],
-      adminUid: widget.adminDelegate.uid,
-    );
+    // TAS-807: the server signs the person out of every chain.
+    final ForceLogoutPersonResult result;
+    try {
+      result = await SessionManagementService.forceLogoutDelegatePerson(
+        delegateUid: target.delegateUid,
+        organizationUID: target.organizationUID,
+        companyUID: target.companyUID,
+      );
+    } catch (e) {
+      // TAS-871: say why it failed; «check the internet» only for the network.
+      if (mounted) {
+        showTashilSnackBar(
+          context,
+          forceLogoutFailureText(
+            AppLocalizations.of(context)!,
+            forceLogoutFailureOf(e),
+          ),
+        );
+      }
+      return;
+    }
 
     if (mounted) {
-      if (success) {
-        setState(() {
-          delegate['requireReLogin'] = true;
-          delegate['forceLogoutAt'] = Timestamp.now();
-        });
-        showTashilSnackBar(context, 'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول');
-      } else {
-        showTashilSnackBar(context, 'تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.');
-      }
+      setState(() {
+        delegate['requireReLogin'] = true;
+        delegate['forceLogoutAt'] = Timestamp.now();
+      });
+      showTashilSnackBar(
+        context,
+        result.singleCopyOnly
+            ? 'اتعمل خروج للمندوب "$name" من النسخة دي بس، الرقم القومي ناقص أو مش مطابق'
+            : 'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول',
+      );
     }
   }
 
@@ -471,7 +493,16 @@ class _SuperAdminSessionControlScreenState
     }
 
     final compName = _selectedCompanyData!['name'] ?? 'الشركة المحددة';
-    final count = _selectedCompanyRealDelegateCount ?? 0;
+    final count = _selectedCompanyCountFailed
+        ? 'غير معروف'
+        : '${_selectedCompanyRealDelegateCount ?? 0}';
+    final company = _bulkCompanyById(_selectedCompanyUID);
+    if (company == null || company.organizationUIDs.isEmpty) {
+      // TAS-901: never fall back to a default chain.
+      showTashilSnackBar(context, 'الشركة دي مش مربوطة بأي سلسلة.');
+      return;
+    }
+    final chainCount = company.organizationUIDs.length;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -538,7 +569,7 @@ class _SuperAdminSessionControlScreenState
                             size: 16, color: colorScheme.onSurfaceVariant),
                         const SizedBox(width: 8),
                         Text(
-                          'عدد المناديب المسجلين بالشركة: $count مندوب',
+                          'عدد نسخ المناديب: $count في $chainCount سلسلة',
                           style: TextStyle(
                               fontSize: 12,
                               color: colorScheme.onSurfaceVariant),
@@ -597,32 +628,46 @@ class _SuperAdminSessionControlScreenState
 
     setState(() => _isProcessingBulk = true);
     try {
-      final updatedCount = await SessionManagementService.forceLogoutCompany(
-        organizationUID: _orgId,
-        companyUID: _selectedCompanyUID!,
-        companyName: compName,
+      final result = await _bulkLogout.forceLogout(
+        company: company,
         adminUid: widget.adminDelegate.uid,
       );
 
+      // Failed chains are named, not shown as raw ids.
+      final names = result.failed.isEmpty
+          ? const <String, String>{}
+          : await _bulkLogout.chainNames(
+              result.failed.map((c) => c.organizationUID),
+            );
+
       if (mounted) {
         setState(() => _isProcessingBulk = false);
-        if (updatedCount >= 0) {
-          // تحديث القائمة محلياً
-          for (final d in _delegatesList) {
-            if (d['companyUID'] == _selectedCompanyUID) {
-              d['requireReLogin'] = true;
-              d['forceLogoutAt'] = Timestamp.now();
-            }
+        // TAS-901: mark only the delegate copies in chains where the logout
+        // is in force. The chain comes from the doc path (what the logout
+        // wrote), the data field only when there is no path.
+        final inForce = {for (final c in result.inForce) c.organizationUID};
+        for (final d in _delegatesList) {
+          final ref = d['docRef'];
+          final org = (ref is DocumentReference
+                  ? CompanyBulkLogout.orgIdOfPath(ref.path)
+                  : null) ??
+              (d['organizationUID'] ?? d['organizationId'] ?? '').toString();
+          if (d['companyUID'] == _selectedCompanyUID && inForce.contains(org)) {
+            d['requireReLogin'] = true;
+            d['forceLogoutAt'] = Timestamp.now();
           }
-          showTashilSnackBar(context, 'تم إرسال أمر تسجيل الخروج لجميع مناديب شركة "$compName" بنجاح');
-        } else {
-          showTashilSnackBar(context, 'فشل تنفيذ العملية. حاول مرة أخرى.');
         }
+        showTashilSnackBar(context, bulkLogoutResultMessage(
+            compName.toString(),
+            result,
+            chainNames: names,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessingBulk = false);
-        showTashilSnackBar(context, 'حدث خطأ: $e');
+        showTashilSnackBar(context, 'فشل تنفيذ العملية. حاول مرة أخرى.');
       }
     }
   }
@@ -1330,7 +1375,9 @@ class _SuperAdminSessionControlScreenState
                                       size: 14, color: colorScheme.primary),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '${_selectedCompanyRealDelegateCount ?? 0} مندوب مسجل',
+                                    _selectedCompanyCountFailed
+                                        ? 'تعذّر عدّ المناديب'
+                                        : '${_selectedCompanyRealDelegateCount ?? 0} مندوب مسجل',
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       color: colorScheme.primary,
@@ -1528,4 +1575,27 @@ class _SuperAdminSessionControlScreenState
       ),
     );
   }
+}
+
+/// TAS-901: the result text: «0 delegates» is success, a chain where the
+/// stamp was written but some delegate flags failed is still in force, and
+/// only chains with no stamp are a failure.
+@visibleForTesting
+String bulkLogoutResultMessage(
+  String companyName,
+  CompanyForceLogoutResult r, {
+  Map<String, String> chainNames = const {},
+}) {
+  if (r.chains.isEmpty || !r.anyInForce) {
+    return 'فشل تسجيل خروج مناديب شركة "$companyName". حاول مرة أخرى.';
+  }
+  final partial = r.inForce
+      .where((c) => c.outcome == ChainLogoutOutcome.stampedPartially)
+      .length;
+  final base = r.allInForce
+      ? 'تم تسجيل خروج مناديب شركة "$companyName" في ${r.inForce.length} سلسلة (${r.markedDelegates} نسخة مندوب).'
+      : 'تم تسجيل الخروج في ${r.inForce.length} سلسلة، وفشل في ${r.failed.length}: ${r.failed.map((c) => chainNames[c.organizationUID] ?? c.organizationUID).join('، ')}.';
+  return partial > 0
+      ? '$base الخروج ساري، بس بعض المناديب ماتعلّموش في $partial سلسلة.'
+      : base;
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
@@ -166,10 +167,44 @@ void main() {
       ),
       expect: () => [
         PhotoPermissionLoading(),
+        // TAS-856: no text from the bloc (no «marketing» line); the
+        // screens show their own translated photoReqSent.
         PermissionActionSuccess(
           permission: tPermission,
-          message: 'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.',
+          message: '',
           requested: true,
+        ),
+      ],
+    );
+
+    // TAS-856: an existing permission reaches the screens as a flag, not
+    // as Arabic text.
+    blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+      'an existing permission emits PhotoPermissionError with alreadyExists',
+      build: () {
+        when(() => mockRequestPhotoPermission(any())).thenAnswer(
+          (_) async => const Left(PhotoPermissionExistsFailure()),
+        );
+        return bloc;
+      },
+      act: (bloc) => bloc.add(
+        RequestPermissionRequested(
+          organizationUID: 'org123',
+          companyUID: 'comp123',
+          companyName: 'Test Company',
+          companyCode: 99,
+          branchIds: const ['b1'],
+          branchNames: const ['Branch 1'],
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 12, 31),
+          requestedBy: 'user1',
+        ),
+      ),
+      expect: () => [
+        PhotoPermissionLoading(),
+        const PhotoPermissionError(
+          message: kPhotoPermissionExistsCode,
+          alreadyExists: true,
         ),
       ],
     );
@@ -198,6 +233,39 @@ void main() {
         PhotoPermissionLoading(),
         const PhotoPermissionError(message: 'Server Error'),
       ],
+    );
+
+    // TAS-905: two taps before the first request answers send one request.
+    blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+      'a second tap while a request is running is dropped (droppable)',
+      build: () {
+        final gate = Completer<void>();
+        Future<void>.delayed(const Duration(milliseconds: 50), gate.complete);
+        when(() => mockRequestPhotoPermission(any())).thenAnswer((_) async {
+          await gate.future;
+          return Right(tPermission);
+        });
+        return bloc;
+      },
+      act: (bloc) {
+        final event = RequestPermissionRequested(
+          organizationUID: 'org123',
+          companyUID: 'comp123',
+          companyName: 'Test Company',
+          branchIds: const ['b1'],
+          branchNames: const ['Branch 1'],
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 12, 31),
+          requestedBy: 'user1',
+        );
+        bloc
+          ..add(event)
+          ..add(event);
+      },
+      wait: const Duration(milliseconds: 120),
+      verify: (_) {
+        verify(() => mockRequestPhotoPermission(any())).called(1);
+      },
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
@@ -540,7 +608,7 @@ void main() {
       delegateUID: 'd',
       delegateName: 'D',
       shots: [
-        for (final f in files) PhotoShot(file: f, capturedAt: DateTime.utc(2026, 11, 29)),
+        for (final f in files) PhotoShot(file: f, capturedAt: DateTime.utc(2026, 11, 29), timeTrusted: true),
       ],
       comment: '',
       latitude: 0,
@@ -600,8 +668,14 @@ void main() {
           delegateUID: 'd',
           delegateName: 'D',
           shots: [
-            PhotoShot(file: File('a.jpg'), capturedAt: t1),
-            PhotoShot(file: File('b.jpg'), capturedAt: t2, watermarkFailed: true),
+            // TAS-556: one trusted capture time and one not.
+            PhotoShot(file: File('a.jpg'), capturedAt: t1, timeTrusted: true),
+            PhotoShot(
+              file: File('b.jpg'),
+              capturedAt: t2,
+              timeTrusted: false,
+              watermarkFailed: true,
+            ),
           ],
           comment: '',
           latitude: 0,
@@ -619,6 +693,7 @@ void main() {
       await done;
       expect(sent.map((p) => p.capturedAt), [t1, t2]);
       expect(sent.map((p) => p.watermarkFailed), [false, true]);
+      expect(sent.map((p) => p.timeTrusted), [true, false], reason: 'TAS-556');
       expect(queue.rows, isEmpty);
     });
 
@@ -631,6 +706,7 @@ void main() {
       expect(queue.rows.map((r) => r['capturedAtMs']),
           [t1.millisecondsSinceEpoch, t2.millisecondsSinceEpoch]);
       expect(queue.rows.map((r) => r['watermarkFailed']), [0, 1]);
+      expect(queue.rows.map((r) => r['timeTrusted']), [1, 0], reason: 'TAS-556');
       expect(queue.rows.every((r) => r['timestamp'] is int), isTrue,
           reason: 'queue time is still kept for ordering');
     });

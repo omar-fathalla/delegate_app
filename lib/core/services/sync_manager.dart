@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:flutter/foundation.dart';
@@ -102,6 +103,10 @@ const Duration kBackgroundFinallyMargin = Duration(seconds: 3);
 DateTime backgroundSyncDeadline(DateTime taskStart) =>
     taskStart.add(kBackgroundTaskLimit - kBackgroundFinallyMargin);
 
+/// TAS-594 review: how long a sign-in waits for Firebase to restore the
+/// user (auto-login timeout path) before giving up until the next event.
+const Duration kSignInUserWait = Duration(seconds: 30);
+
 /// TAS-649: starts watching for the open app coming back to the screen and
 /// returns how to stop. Needs the widgets binding (DI, never in unit tests).
 typedef AppResumeWatcher = void Function() Function(void Function() onResume);
@@ -121,6 +126,15 @@ DateTime pendingPhotoCapturedAt(Map<String, dynamic> row) {
       (row['timestamp'] as int?) ??
       DateTime.now().millisecondsSinceEpoch;
   return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+}
+
+/// TAS-556: whether a queued photo's capture time came from the server's
+/// clock. A row from before v7 (`timeTrusted` null), or one that falls back
+/// to the queue time (`capturedAtMs` null), is written as not trusted.
+bool pendingPhotoTimeTrusted(Map<String, dynamic> row) {
+  if (row['capturedAtMs'] == null) return false;
+  final v = row['timeTrusted'];
+  return v is int && v != 0;
 }
 
 class SyncManager {
@@ -185,6 +199,87 @@ class SyncManager {
   /// finished); run again when this one ends.
   bool _rerunRequested = false;
 
+  /// TAS-594: reads the signed-in delegate's id from the token claims, so
+  /// [_selfIds] holds the `delegateId` before the queue is read.
+  final Future<String?> Function() _refreshIdentity;
+
+  /// TAS-594 review: Firebase users as they change (signed out = null).
+  final Stream<Object?> Function() _authUsers;
+
+  /// TAS-594: the delegate the last [onSignedIn] synced for; the same id
+  /// again (another `AuthAuthenticated` in the same session) does nothing.
+  String? _signedInAs;
+
+  /// TAS-594 review: set by [onSignedOut] until the next [onSignedIn]. The
+  /// bloc says signed out before Firebase signs out, so while this is set
+  /// the queue counts as nobody's: a run stops, and no late read (a run's
+  /// `finally`, the claim timer, the network) puts the count back.
+  bool _signedOut = false;
+
+  /// TAS-594 review: a sign-in still waiting is dropped when the state
+  /// changes meanwhile.
+  int _authEpoch = 0;
+
+  Set<String> _selfIdsNow() => _signedOut ? const <String>{} : _selfIds();
+
+  Future<String?> _readIdentity() async {
+    try {
+      return await _refreshIdentity();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// TAS-594: the app counts a delegate as signed in at `AuthAuthenticated`
+  /// (not when a Firebase user exists: that happens before the device check
+  /// and the organization choice). Called from the `AuthBloc` listener; it
+  /// shows the delegate's queued photos and uploads them at once, instead of
+  /// waiting for the network to change or the app to come back.
+  Future<void> onSignedIn() async {
+    if (_disposed) return;
+    _signedOut = false;
+    final epoch = ++_authEpoch;
+    // TAS-594 review: the local count first; the claims may need the network.
+    await refreshPendingCount();
+    var id = await _readIdentity();
+    if (id == null || id.isEmpty) {
+      // TAS-594 review: the auto-login timeout says signed in from the
+      // cached delegate, maybe before Firebase has restored the user.
+      try {
+        await _authUsers().firstWhere((u) => u != null).timeout(kSignInUserWait);
+      } catch (_) {
+        return;
+      }
+      if (_disposed || epoch != _authEpoch) return;
+      id = await _readIdentity();
+      await refreshPendingCount();
+    }
+    if (_disposed || epoch != _authEpoch) return;
+    if (id == null || id.isEmpty || id == _signedInAs) return;
+    _signedInAs = id;
+    await requestSync();
+  }
+
+  /// TAS-594: the bloc says signed out before Firebase signs out (the user
+  /// is still there for a moment), so the counts are cleared here instead of
+  /// reading the queue; the next [onSignedIn] reads it again.
+  void onSignedOut() {
+    _authEpoch++;
+    _signedInAs = null;
+    _signedOut = true;
+    if (_disposed) return;
+    _cancelClaimTimer();
+    statusNotifier.value = statusNotifier.value.copyWith(pendingCount: 0, failedCount: 0);
+  }
+
+  /// TAS-594 review: some paths sign Firebase out without
+  /// `AuthUnauthenticated` (device mismatch from auto-login, an incomplete
+  /// session). Any state other than signed in forgets the last delegate, so
+  /// the same delegate signing in again syncs again.
+  void forgetSignedIn() {
+    _signedInAs = null;
+  }
+
   /// TAS-643: runs a sync now, or right after the running one. The future
   /// ends with the sync it started (at once when it only asked for a rerun).
   Future<void> requestSync() {
@@ -207,7 +302,11 @@ class SyncManager {
     Stream<List<ConnectivityResult>>? connectivityChanges,
     AppResumeWatcher? watchAppResume,
     DateTime Function()? now,
+    Future<String?> Function()? refreshIdentity,
+    Stream<Object?> Function()? authUsers,
   })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
+        _refreshIdentity = refreshIdentity ?? DelegateIdentity.refresh,
+        _authUsers = authUsers ?? (() => FirebaseAuth.instance.authStateChanges()),
         _backgroundBudget = backgroundBudget,
         _newPhotoId = newPhotoId ?? newCapturedPhotoId,
         _isBackground = isBackground,
@@ -250,7 +349,7 @@ class SyncManager {
   void _armClaimTimer(List<Map<String, dynamic>> rows) {
     if (_isBackground || _disposed) return;
     _cancelClaimTimer();
-    if (_selfIds().isEmpty) return;
+    if (_selfIdsNow().isEmpty) return;
     final now = _now();
     int? next;
     for (final r in rows) {
@@ -270,8 +369,10 @@ class SyncManager {
     });
   }
 
+  bool _ownerSignedIn(Map<String, dynamic> row) => _selfIdsNow().contains(row['delegateUID']);
+
   Future<List<Map<String, dynamic>>> _mine() =>
-      offlineDataSource.getPendingPhotosForDelegates(_selfIds());
+      offlineDataSource.getPendingPhotosForDelegates(_selfIdsNow());
 
   static int _attempts(Map<String, dynamic> row) => (row['attempts'] as int?) ?? 0;
 
@@ -290,7 +391,7 @@ class SyncManager {
   /// «فشلت، اضغط لإعادة المحاولة»: clears the attempt counter, then syncs.
   /// TAS-648: through [requestSync], so it is not lost while a sync runs.
   Future<void> retryFailed() async {
-    await offlineDataSource.resetAttempts(_selfIds());
+    await offlineDataSource.resetAttempts(_selfIdsNow());
     await requestSync();
   }
 
@@ -330,6 +431,9 @@ class SyncManager {
       final started = _now();
       for (var photoData in pendingPhotos) {
         final id = photoData['id'] as int;
+        // TAS-594: the delegate signed out (or another one signed in) while
+        // this run was busy: the rest waits for its owner, no failure.
+        if (!_ownerSignedIn(photoData)) break;
         // TAS-643 review: in the background, do not start an upload the
         // task's time cannot finish. TAS-648: counted from the task's start.
         final now = _now();
@@ -407,6 +511,7 @@ class SyncManager {
             latitude: photoData['latitude'] ?? 0.0,
             longitude: photoData['longitude'] ?? 0.0,
             capturedAt: pendingPhotoCapturedAt(photoData),
+            timeTrusted: pendingPhotoTimeTrusted(photoData),
             watermarkFailed: ((photoData['watermarkFailed'] as int?) ?? 0) != 0,
             photoId: photoId,
           );
@@ -441,10 +546,16 @@ class SyncManager {
           debugPrint('SyncManager: Successfully synced photo ID $id');
         } catch (e) {
           debugPrint('SyncManager: Failed to sync photo ID $id: $e');
+          // TAS-594: the owner signed out while this upload ran; the rules
+          // refused it for that reason, not for the photo: not counted.
+          // TAS-594 review: checked only for a refusal (one identity read).
+          final counts = photoSyncErrorCounts(e);
+          final ownerLeft = counts && !_ownerSignedIn(photoData);
           // Kept for the next try; a non-network error counts toward the limit.
           try {
-            await offlineDataSource.recordFailure(id, '$e', countAttempt: photoSyncErrorCounts(e));
+            await offlineDataSource.recordFailure(id, '$e', countAttempt: counts && !ownerLeft);
           } catch (_) {}
+          if (ownerLeft) break;
           // TAS-641 review: the network is too weak for this photo; its
           // upload keeps running. Starting the next one now would only add a
           // second upload on the same link: stop this run, the next run (or

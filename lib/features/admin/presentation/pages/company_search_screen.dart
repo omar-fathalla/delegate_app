@@ -147,7 +147,11 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline_rounded, size: 64, color: colorScheme.error),
+              Icon(
+                Icons.error_outline_rounded,
+                size: 64,
+                color: colorScheme.error,
+              ),
               const SizedBox(height: 16),
               Text(
                 'لم يتم العثور على معرف المنظمة',
@@ -257,6 +261,7 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
     return RefreshIndicator(
       onRefresh: _onRefresh,
       child: CompanySearchList(
+        delegateCountFor: context.read<CompanySearchBloc>().delegateCountFor,
         companies: state.companies,
         scrollController: _scrollController,
         hasReachedMax: state.hasReachedMax,
@@ -272,6 +277,7 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
     return RefreshIndicator(
       onRefresh: _onRefresh,
       child: CompanySearchList(
+        delegateCountFor: context.read<CompanySearchBloc>().delegateCountFor,
         companies: state.companies,
         scrollController: _scrollController,
         hasReachedMax: state.hasReachedMax,

@@ -33,10 +33,35 @@ class AttendanceCheckedOut extends AttendanceState {
 /// the delegate shell says why, the attendance tab says nothing.
 enum SyncStatus { initial, inProgress, success, failure, rejected }
 
+/// TAS-628: how one sync ended. [id] grows with every sync of this bloc, so
+/// the tab says each result once, whatever emits came in between; [announce]
+/// is the one from the [SyncRequested] that started it. [offline] (TAS-841):
+/// a success that sent nothing because the queue was empty and the phone had
+/// no network.
+class AttendanceSyncResult extends Equatable {
+  const AttendanceSyncResult({
+    required this.id,
+    required this.status,
+    required this.announce,
+    this.offline = false,
+  });
+
+  final int id;
+  final SyncStatus status;
+  final bool announce;
+  final bool offline;
+
+  @override
+  List<Object?> get props => [id, status, announce, offline];
+}
+
 class AttendanceHistoryLoaded extends AttendanceState {
   final List<Attendance> history;
   final Attendance? activeAttendance;
   final SyncStatus syncStatus;
+
+  /// TAS-628: the last sync that ended (null: none yet in this bloc).
+  final AttendanceSyncResult? lastSync;
   final dynamic lastDoc;
   final bool isLoadingMore;
   final bool hasReachedMax;
@@ -45,6 +70,7 @@ class AttendanceHistoryLoaded extends AttendanceState {
     required this.history,
     this.activeAttendance,
     this.syncStatus = SyncStatus.initial,
+    this.lastSync,
     this.lastDoc,
     this.hasReachedMax = false,
     this.isLoadingMore = false,
@@ -54,6 +80,7 @@ class AttendanceHistoryLoaded extends AttendanceState {
     List<Attendance>? history,
     Attendance? activeAttendance,
     SyncStatus? syncStatus,
+    AttendanceSyncResult? lastSync,
     dynamic lastDoc,
     bool? hasReachedMax,
     bool? isLoadingMore,
@@ -62,6 +89,7 @@ class AttendanceHistoryLoaded extends AttendanceState {
       history: history ?? this.history,
       activeAttendance: activeAttendance ?? this.activeAttendance,
       syncStatus: syncStatus ?? this.syncStatus,
+      lastSync: lastSync ?? this.lastSync,
       lastDoc: lastDoc ?? this.lastDoc,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
@@ -73,6 +101,7 @@ class AttendanceHistoryLoaded extends AttendanceState {
     history,
     activeAttendance,
     syncStatus,
+    lastSync,
     lastDoc,
     hasReachedMax,
     isLoadingMore,

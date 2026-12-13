@@ -38,6 +38,13 @@ appId: com.tashil.delegate.dev
     visible: "إلغاء تثبيت الفلتر"
     timeout: 15000
 - tapOn: "إلغاء تثبيت الفلتر"
+# TAS-712: the unpin snackbar stays until closed (TAS-593) and covers the
+# second card's photos button below; "إغلاق" further down could also close it
+# instead of the branches dialog. Close it here.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم إلغاء تثبيت الفلتر.*"
 - tapOn: "معلبات"
 - extendedWaitUntil:
     visible: "تصفية وتثبيت الأقسام"

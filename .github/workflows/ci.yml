@@ -146,9 +146,9 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci
-      - name: Emulator port slots + override bind (TA-39, TAS-107)
+      - name: Emulator port slots + lease + override bind (TA-39, TAS-107, TAS-617)
         working-directory: .
-        run: npm install --no-audit --no-fund && npm run test:scripts:emulator-slots && npm run test:scripts:emulator-ports && npm run test:scripts:emulator-cache
+        run: npm install --no-audit --no-fund && npm run test:scripts:emulator-slots && npm run test:scripts:emulator-lease && npm run test:scripts:emulator-ports && npm run test:scripts:emulator-cache
       - name: P0 scripts emulator test
         run: bash ../scripts/emulators_exec.sh --only auth,firestore --project demo-p0-scripts "node --test scripts/p0-scripts.emulator.test.js"
 

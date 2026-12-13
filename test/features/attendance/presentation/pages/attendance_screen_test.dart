@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
+import 'package:delegate_app/features/attendance/domain/geofence_helpers.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_in.dart';
@@ -26,6 +28,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+
+/// TAS-832: noon of today's date. Sessions built from it stay on today and in
+/// this month at any hour, unlike "now - x hours", which falls in the previous
+/// day (or month) when CI runs just after midnight UTC.
+DateTime _todayAtNoon() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day, 12);
+}
 
 class MockAttendanceRepository implements AttendanceRepository {
   @override
@@ -174,8 +184,10 @@ class MockAttendanceRepository implements AttendanceRepository {
   }
 
   @override
-  Future<Either<Failure, void>> syncPendingAttendance({String? userId}) async {
-    return const Right(null);
+  Future<Either<Failure, AttendanceSyncOutcome>> syncPendingAttendance({
+    String? userId,
+  }) async {
+    return const Right(AttendanceSyncOutcome.nothing);
   }
 
   @override
@@ -315,7 +327,9 @@ void main() {
   testWidgets(
     'AttendanceScreen renders distinct chain chips and strips redundant chain prefixes from branch names',
     (WidgetTester tester) async {
-      final now = DateTime.now();
+      // TAS-832: noon of today, so "now - 6 h" stays in this month even on
+      // the 1st before 06:00 (the screen only lists the current month).
+      final now = _todayAtNoon();
       final items = [
         Attendance(
           id: 'att1',
@@ -422,6 +436,16 @@ void main() {
       // TAS-387: choose the chain from the chain DropdownMenu.
       await tester.tap(find.byKey(const Key('attendance_chain_menu')));
       await tester.pumpAndSettle();
+      // TAS-681: the count next to a chain is days, written as days
+      // («· 0» read as «not added»).
+      final allLabel = tester
+          .widgetList<Text>(find.descendant(
+            of: find.byType(MenuItemButton),
+            matching: find.textContaining('كل السلاسل · '),
+          ))
+          .first
+          .data!;
+      expect(allLabel, matches(RegExp(r'كل السلاسل · .*(يوم|أيام)')));
       await tester.tap(
         find
             .descendant(
@@ -498,7 +522,7 @@ void main() {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final now = DateTime.now();
+      final now = _todayAtNoon(); // TAS-832: see the chain chips test.
       mockAttendanceRepository.mockPaginatedItems = [
         Attendance(
           id: 'att1',
@@ -561,7 +585,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Advance 2s for SyncRequested + 1s for post-sync HistoryRequested
+      // Advance 2s for SyncRequested; the bloc then reads the history again
+      // itself (TAS-628)
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 2));
@@ -723,19 +748,24 @@ void main() {
 
   // TAS-741: the day header and the "today" line follow the app language.
   // English: "Monday, 7 December 2026" (Latin comma); Arabic unchanged.
-  Future<void> pumpWithSession(WidgetTester tester, Locale locale) async {
+  //
+  // TAS-832: the session sits at noon of today's date, read once, and the
+  // expectations use that same day. A session at "now - 30 min" fell in the
+  // previous month on the 1st just after midnight, and the screen only lists
+  // the current month, so the header was missing.
+  Future<DateTime> pumpWithSession(WidgetTester tester, Locale locale) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final now = DateTime.now();
+    final day = _todayAtNoon();
     mockAttendanceRepository.mockPaginatedItems = [
       Attendance(
         id: 'att-tas741',
         userId: '1',
         organizationId: 'org1',
         branchName: 'Terminal 2',
-        checkInTime: now.subtract(const Duration(minutes: 30)),
-        checkOutTime: now.subtract(const Duration(minutes: 10)),
+        checkInTime: day.subtract(const Duration(minutes: 30)),
+        checkOutTime: day.subtract(const Duration(minutes: 10)),
       ),
     ];
     await tester.pumpWidget(
@@ -751,26 +781,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
+    return day;
   }
 
   testWidgets('English full-day dates use a Latin comma (TAS-741)', (
     WidgetTester tester,
   ) async {
-    await pumpWithSession(tester, const Locale('en'));
-    final now = DateTime.now();
-    final dayName = DateFormat('EEEE', 'en').format(now);
-    expect(find.text(fullDayDate(now, 'en')), findsWidgets);
+    final day = await pumpWithSession(tester, const Locale('en'));
+    final dayName = DateFormat('EEEE', 'en').format(day);
+    expect(find.text(fullDayDate(day, 'en')), findsWidgets);
     expect(find.textContaining('$dayName،'), findsNothing);
   });
 
   testWidgets('Arabic full-day dates stay exactly as before (TAS-741)', (
     WidgetTester tester,
   ) async {
-    await pumpWithSession(tester, const Locale('ar'));
-    final now = DateTime.now();
+    final day = await pumpWithSession(tester, const Locale('ar'));
     final before = DateFormat('EEEE، d MMMM yyyy', 'ar')
       ..useNativeDigits = false;
-    expect(find.text(before.format(now)), findsWidgets);
+    expect(find.text(before.format(day)), findsWidgets);
   });
 
   // TAS-720: the screen itself never restarts live tracking after a check-out
@@ -892,9 +921,234 @@ void main() {
       expect(tracking.stopCount, 0);
     });
   });
+
+  // TAS-855: someone viewing a delegate's log (marketing, admin, supervisor)
+  // must not see the zone card, «Check again» or the QR hint. Those describe
+  // the phone holder's own position, and in viewOnly no location is read, so
+  // the card showed the default «outside» state for every geofence chain.
+  group('viewOnly hides the delegate-only status (TAS-855)', () {
+    Future<void> pumpAs(
+      WidgetTester tester, {
+      required String chainName,
+      required bool viewOnly,
+      Locale locale = const Locale('en'),
+    }) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AttendanceScreen(
+            delegate: _viewedDelegate(organizationName: chainName),
+            viewOnly: viewOnly,
+            tracking: FakeAttendanceTracking(),
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    // The names must stay a geofence chain (no «فتح الله/fathalla», no
+    // attendanceMode) and a QR chain, or the tests below prove nothing.
+    const geofenceChain = 'Org Name';
+    const qrChain = 'fathalla market';
+    setUp(() {
+      expect(isGeofenceAttendanceMode(null, geofenceChain), isTrue);
+      expect(isGeofenceAttendanceMode(null, qrChain), isFalse);
+    });
+
+    testWidgets('viewOnly + geofence chain + a check-in: no zone card', (
+      tester,
+    ) async {
+      final day = _todayAtNoon();
+      mockAttendanceRepository.mockPaginatedItems = [
+        Attendance(
+          id: 'att-tas855',
+          userId: '1',
+          organizationId: 'org1',
+          branchName: 'Fake Branch Alpha',
+          checkInTime: day.subtract(const Duration(hours: 2)),
+        ),
+      ];
+      await pumpAs(tester, chainName: geofenceChain, viewOnly: true);
+
+      expect(find.text('Fake Branch Alpha'), findsWidgets);
+      expect(find.text("You're outside the work zone"), findsNothing);
+      expect(find.text("You're not at an approved branch"), findsNothing);
+      expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
+      expect(find.byKey(const Key('attendance_locating')), findsNothing);
+    });
+
+    testWidgets('viewOnly + geofence chain + empty log (Arabic): no zone card', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(
+        tester,
+        chainName: geofenceChain,
+        viewOnly: true,
+        locale: const Locale('ar'),
+      );
+
+      // The empty state was really built, so the checks below mean something.
+      expect(find.text('لا توجد سجلات حضور'), findsOneWidget);
+      expect(find.text('أنت خارج نطاق العمل'), findsNothing);
+      expect(find.text('أنت خارج نطاق الفروع المعتمدة'), findsNothing);
+      expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
+    });
+
+    testWidgets('the delegate himself still sees the zone section', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(
+        tester,
+        chainName: geofenceChain,
+        viewOnly: false,
+        locale: const Locale('ar'),
+      );
+
+      // Same screen state as the Arabic viewOnly test above: the card and
+      // its text are there for the delegate.
+      expect(find.text('لا توجد سجلات حضور'), findsOneWidget);
+      expect(find.text('أنت خارج نطاق العمل'), findsOneWidget);
+      expect(find.byKey(const Key('attendance_recheck_button')), findsOneWidget);
+    });
+
+    testWidgets('viewOnly + QR chain + empty log: no «scan the QR» hint', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(tester, chainName: qrChain, viewOnly: true);
+
+      expect(find.text('No attendance records'), findsOneWidget);
+      expect(
+        find.text('Scan the QR code in the marketing office.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the delegate himself still sees the «scan the QR» hint', (
+      tester,
+    ) async {
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      await pumpAs(tester, chainName: qrChain, viewOnly: false);
+
+      expect(
+        find.text('Scan the QR code in the marketing office.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  // TAS-681: outside the zone, a delegate in several chains can pick
+  // another chain from the status card.
+  group('change chain next to the zone status (TAS-681)', () {
+    Delegate inChain(String org, String name) => Delegate(
+          uid: 'd-$org',
+          firstName: 'Test',
+          middleName: 'User',
+          lastName: 'Name',
+          fullName: 'Test User Name',
+          nationalityID: '1234567890',
+          motherName: 'Mother Name',
+          city: 'City',
+          phoneNumber: '1234567890',
+          gender: DelegateGender.female,
+          position: DelegatePosition.promoter,
+          birthDate: DateTime(1990, 1, 1),
+          organizationUID: org,
+          organizationName: name,
+          companyUID: 'comp1',
+          companyName: 'Comp Name',
+          status: DelegateStatus.active,
+          delegatePublicId: 'DEL-123',
+          allReceiptCodes: const [],
+          createdAt: DateTime(2020, 1, 1),
+          createdBy: 'admin',
+          hasPendingUpdate: false,
+          isDeductedFromCompany: false,
+          isPrinted: false,
+          isProfileComplete: true,
+          numberOfDocuments: 0,
+          paymentAmount: 0,
+          version: 1,
+          documents: const [],
+        );
+
+    Future<void> pumpChains(WidgetTester tester,
+        {required List<Delegate> memberships,
+        VoidCallback? onSwitchChain,
+        FakeAttendanceTracking? tracking}) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AttendanceScreen(
+            delegate: memberships.first,
+            memberships: memberships,
+            onSwitchChain: onSwitchChain,
+            tracking: tracking ?? FakeAttendanceTracking(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('several chains: «غيّر السلسلة» opens the picker', (tester) async {
+      var opened = 0;
+      await pumpChains(
+        tester,
+        memberships: [inChain('orgB', 'جملة ماركت'), inChain('orgA', 'فتح الله ماركت')],
+        onSwitchChain: () => opened++,
+      );
+      final button = find.byKey(const Key('attendance_switch_chain_button'));
+      expect(button, findsOneWidget);
+      expect(find.text('غيّر السلسلة'), findsOneWidget);
+      await tester.tap(button);
+      expect(opened, 1);
+    });
+
+    testWidgets('open shift: no button (the shift would stay open)', (tester) async {
+      mockAttendanceRepository.mockPaginatedItems = [
+        Attendance(
+          id: 'open-1',
+          userId: 'd-orgB',
+          organizationId: 'orgB',
+          branchName: 'Fake Branch',
+          checkInTime: DateTime.now().subtract(const Duration(hours: 1)),
+        ),
+      ];
+      await pumpChains(
+        tester,
+        memberships: [inChain('orgB', 'جملة ماركت'), inChain('orgA', 'فتح الله ماركت')],
+        onSwitchChain: () {},
+        tracking: FakeAttendanceTracking(isTracking: true),
+      );
+      expect(find.byKey(const Key('attendance_switch_chain_button')), findsNothing);
+    });
+
+    testWidgets('one chain: no button', (tester) async {
+      await pumpChains(
+        tester,
+        memberships: [inChain('orgB', 'جملة ماركت')],
+        onSwitchChain: () {},
+      );
+      expect(find.byKey(const Key('attendance_switch_chain_button')), findsNothing);
+    });
+  });
 }
 
-Delegate _viewedDelegate() => Delegate(
+Delegate _viewedDelegate({String organizationName = 'Org Name'}) => Delegate(
   uid: '1',
   firstName: 'Test',
   middleName: 'User',
@@ -908,7 +1162,7 @@ Delegate _viewedDelegate() => Delegate(
   position: DelegatePosition.promoter,
   birthDate: DateTime(1990, 1, 1),
   organizationUID: 'org1',
-  organizationName: 'Org Name',
+  organizationName: organizationName,
   companyUID: 'comp1',
   companyName: 'Comp Name',
   status: DelegateStatus.active,

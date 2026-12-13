@@ -48,6 +48,11 @@ const TECH_SUPPORT = new Set([
   "techsupport",
 ]);
 
+/** Organization (chain) admin role, same aliases as decideSetDelegateHold. */
+export function isOrgAdminRole(role: unknown): boolean {
+  return ORG_ADMIN.has(normalizeRoleKey(role));
+}
+
 export interface HoldEntry {
   at?: string;
   by?: string;
@@ -84,6 +89,11 @@ export interface HoldChangeInput {
   source?: string;
   periodCode?: string;
   cycleId?: string;
+  /**
+   * TAS-721: set for a chain admin. A remove of an admin_suspend that the
+   * legacy seed made from an unknown statusReason is refused.
+   */
+  restrictSeededAdminSuspendRemove?: boolean;
 }
 
 export interface HoldChangePlan {
@@ -236,12 +246,33 @@ export function inferSource(delegateSource: unknown, source: unknown): string {
   return "";
 }
 
+/**
+ * TAS-721: an admin_suspend entry that the legacy seed made from an unknown
+ * statusReason (`backfill_unknown` / `backfill:<reason>`), not a real admin
+ * suspension. Decided on the entry itself, so the answer is the same before
+ * and after the seed is saved. `suspend` / `admin_suspend` / `manual` seed
+ * with no note and count as real suspensions.
+ */
+export function isUnknownSeedAdminSuspend(entry: HoldEntry | undefined): boolean {
+  if (!entry) return false;
+  return str(entry.source) === "backfill" && str(entry.note).startsWith("backfill");
+}
+
+export interface SetDelegateHoldContext {
+  /**
+   * TAS-721: the target chain is in config/subscriptions.freeChainOrgUids.
+   * Only read for a billing_cycle_reset remove; missing = paid (fail closed).
+   */
+  freeChain?: boolean;
+}
+
 export function decideSetDelegateHold(
   caller: HoldsCaller | null,
   target: {orgId: string; companyId: string},
   hold: unknown,
   op: unknown,
   note?: unknown,
+  ctx: SetDelegateHoldContext = {},
 ): Decision {
   if (!caller) return {ok: false, reason: "caller_not_staff"};
   if (caller.isActive === false) return {ok: false, reason: "caller_inactive"};
@@ -278,7 +309,15 @@ export function decideSetDelegateHold(
   if (hold === HOLD_BILLING_CYCLE_RESET && isCompany && !isSuper && !isOrg) {
     return {ok: false, reason: "hold_not_allowed"};
   }
-  if (hold === HOLD_ADMIN_SUSPEND && op === "remove" && !isSuper && !isTech) {
+  // TAS-721 (user decision 2026-12-10): a chain admin or technical support
+  // lifts billing_cycle_reset only in a free chain; super-admin anywhere.
+  if (hold === HOLD_BILLING_CYCLE_RESET && op === "remove" && !isSuper && ctx.freeChain !== true) {
+    return {ok: false, reason: "hold_not_allowed"};
+  }
+  // TAS-721 (user decision 2026-12-10): the chain admin lifts any
+  // admin_suspend in their own chain (scope checked above). A company admin /
+  // supervisor still only adds it.
+  if (hold === HOLD_ADMIN_SUSPEND && op === "remove" && !isSuper && !isTech && !isOrg) {
     return {ok: false, reason: "hold_not_allowed"};
   }
   return {ok: true};
@@ -343,6 +382,17 @@ export function planHoldChange(input: HoldChangeInput): HoldChangePlan {
   if (!isActionableStatus(status)) {
     return {
       ok: false, reason: "status_not_actionable", mode, nextHolds: current,
+      derivedStatus: deriveStatus(status, current),
+      nextStatusReason: statusReasonFromHolds(current),
+      statusVersion: existingVersion,
+      history: {},
+    };
+  }
+  if (input.restrictSeededAdminSuspendRemove &&
+    input.op === "remove" && input.hold === HOLD_ADMIN_SUSPEND &&
+    isUnknownSeedAdminSuspend(current[HOLD_ADMIN_SUSPEND])) {
+    return {
+      ok: false, reason: "seeded_hold_not_allowed", mode, nextHolds: current,
       derivedStatus: deriveStatus(status, current),
       nextStatusReason: statusReasonFromHolds(current),
       statusVersion: existingVersion,

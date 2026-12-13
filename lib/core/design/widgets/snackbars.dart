@@ -11,8 +11,9 @@ const kTashilSnackBarCloseId = 'tashil_snackbar_close';
 ///
 /// * Low priority, short update about something the app did ("اتبعت
 ///   للطابعة"). Anything that needs a decision is a dialog.
-/// * Text only: no icons, no links, no styled text. One line when
-///   possible, two at most on phones.
+/// * Text only: no icons, no links, no styled text. Short, one line when
+///   possible; the whole text is always shown, never cut (TAS-593 review:
+///   the snackbar stays so people can read it, errors included).
 /// * At most one text action (usually "تراجع"); never a filled button.
 /// * User decision (30 Nov 2026, TAS-593): a snackbar never disappears by
 ///   itself. It stays until the user closes it with its × button (always
@@ -61,50 +62,58 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTashilSnackBarOn(
   final width = MediaQuery.sizeOf(context).width;
   final floating =
       Theme.of(context).snackBarTheme.behavior == SnackBarBehavior.floating;
-  final theme = Theme.of(context);
-  final scheme = theme.colorScheme;
-  final snackTheme = theme.snackBarTheme;
-  final closeTooltip = MaterialLocalizations.of(context).closeButtonTooltip;
   // TAS-611: SnackBarAction ignored a second tap while the bar was leaving;
   // the plain TextButton needs the same guard (no double retry / report).
   var actionFired = false;
   return messenger.showSnackBar(
     SnackBar(
       padding: const EdgeInsetsDirectional.only(start: TashilSpacing.lg),
-      content: Row(
-        children: [
-          Expanded(
-            child: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-          if (actionLabel != null)
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor:
-                    snackTheme.actionTextColor ?? scheme.inversePrimary,
+      // TAS-813: colours and the tooltip are read when the bar is drawn, not
+      // when it is shown, so they follow the theme the bar is drawn in (like
+      // SnackBar's own background and text): the light/dark mode, seed or
+      // locale may change while it is up, and it stays across screens
+      // (TAS-593), some of which wrap themselves in a dark Theme.
+      content: Builder(
+        builder: (c) {
+          final scheme = Theme.of(c).colorScheme;
+          final snackTheme = SnackBarTheme.of(c);
+          return Row(
+            children: [
+              // TAS-593 review: the whole message, never cut with an
+              // ellipsis. It stays until closed so people can read it,
+              // and long error messages were the reason for the ticket.
+              Expanded(child: Text(message)),
+              if (actionLabel != null)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor:
+                        snackTheme.actionTextColor ?? scheme.inversePrimary,
+                  ),
+                  onPressed: () {
+                    if (actionFired) return;
+                    actionFired = true;
+                    messenger.hideCurrentSnackBar(
+                      reason: SnackBarClosedReason.action,
+                    );
+                    onAction!();
+                  },
+                  child: Text(actionLabel),
+                ),
+              // TAS-611: our own × with a stable id (see the doc above).
+              Semantics(
+                identifier: kTashilSnackBarCloseId,
+                child: IconButton(
+                  tooltip: MaterialLocalizations.of(c).closeButtonTooltip,
+                  color: snackTheme.closeIconColor ?? scheme.onInverseSurface,
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => messenger.hideCurrentSnackBar(
+                    reason: SnackBarClosedReason.dismiss,
+                  ),
+                ),
               ),
-              onPressed: () {
-                if (actionFired) return;
-                actionFired = true;
-                messenger.hideCurrentSnackBar(
-                  reason: SnackBarClosedReason.action,
-                );
-                onAction!();
-              },
-              child: Text(actionLabel),
-            ),
-          // TAS-611: our own × with a stable id (see the doc above).
-          Semantics(
-            identifier: kTashilSnackBarCloseId,
-            child: IconButton(
-              tooltip: closeTooltip,
-              color: snackTheme.closeIconColor ?? scheme.onInverseSurface,
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () => messenger.hideCurrentSnackBar(
-                reason: SnackBarClosedReason.dismiss,
-              ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
       // TAS-593: never on a timer; the user closes it with ×.
       persist: true,

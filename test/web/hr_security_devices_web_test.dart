@@ -377,6 +377,53 @@ void main() {
       expect(cardOf('قيد المراجعة').color, isNot(scheme.primaryContainer));
     });
 
+    testWidgets('TAS-545: a request the server cancelled shows «ملغي», '
+        'not «قيد المراجعة», and has no buttons', (t) async {
+      _desktop(t);
+      final db = FakeFirebaseFirestore();
+      await db.collection('device_unbind_requests').add({
+        'companyUID': _company,
+        'scopeKeys': ['co:$_company'],
+        'status': 'cancelled',
+        'cancelledReason': 'superseded_by_bind',
+        'delegateUid': 'd3',
+        'delegateName': 'سامي علي',
+        'delegatePhone': '01000000003',
+        'boundDeviceModel': 'Pixel 7',
+        'requestedDeviceModel': 'Pixel 9',
+        'createdAt': Timestamp.fromDate(DateTime(2026, 11, 20, 9)),
+      });
+      await _pumpUnbind(t, db);
+      // Not counted as pending: the default filter shows nothing.
+      expect(find.text('سامي علي'), findsNothing);
+
+      await t.tap(find.text('الكل'));
+      await t.pumpAndSettle();
+      expect(find.text('سامي علي'), findsOneWidget);
+      expect(find.text(_du.statusCancelled), findsOneWidget);
+      expect(find.byKey(const ValueKey('device_unbind_approve')), findsNothing);
+      expect(find.byKey(const ValueKey('device_unbind_reject')), findsNothing);
+    });
+
+    testWidgets('TAS-545: approve on a request closed meanwhile shows the '
+        'request-closed message and does not reopen it', (t) async {
+      _desktop(t);
+      final db = await _unbindDb();
+      await _pumpUnbind(t, db);
+      await t.tap(find.byKey(const ValueKey('device_unbind_approve')).first);
+      await t.pumpAndSettle();
+      // The server closes the request while the dialog is open.
+      final open = await db.collection('device_unbind_requests').get();
+      for (final d in open.docs) {
+        await d.reference.update({'status': 'cancelled'});
+      }
+      await t.tap(find.byKey(const ValueKey('device_unbind_confirm_approve')));
+      await t.pumpAndSettle();
+      expect(find.text(_du.requestClosed), findsOneWidget);
+      final after = await db.collection('device_unbind_requests').get();
+      expect(after.docs.map((d) => d['status']).toSet(), {'cancelled'});
+    });
+
     testWidgets('search filters as the user types', (t) async {
       _desktop(t);
       await _pumpUnbind(t, await _unbindDb());

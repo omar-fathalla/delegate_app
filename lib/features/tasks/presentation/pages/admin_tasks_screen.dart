@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,7 +73,19 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
           // Web HR shell (TAS-155): filters and «إنشاء مهمة» share one
           // toolbar row, and the form opens as an inner page.
           final inShell = HrInnerPageHost.maybeOf(context) != null;
-          return Scaffold(
+          // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+          // Scaffold, so a snackbar that stays until closed floats above it.
+          final Widget? fab = inShell
+              ? null
+              : FloatingActionButton.extended(
+                  heroTag: 'admin_tasks_add_task_fab',
+                  tooltip: l10n.createTask,
+                  onPressed: () => _openCreateTask(context, inShell: false),
+                  icon: const Icon(Icons.add_task_rounded),
+                  label: Text(l10n.createTask),
+                );
+          final shellHosted = ShellFabHost.maybeOf(context) != null;
+          final scaffold = Scaffold(
             appBar: inShell
                 ? PreferredSize(
                     preferredSize: const Size.fromHeight(64),
@@ -169,15 +182,11 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
                 return const SizedBox.shrink();
               },
             ),
-            floatingActionButton: inShell
-                ? null
-                : FloatingActionButton.extended(
-                    heroTag: 'admin_tasks_add_task_fab',
-                    tooltip: l10n.createTask,
-                    onPressed: () => _openCreateTask(context, inShell: false),
-                    icon: const Icon(Icons.add_task_rounded),
-                    label: Text(l10n.createTask),
-                  ),
+            floatingActionButton: shellHosted ? null : fab,
+          );
+          return ShellFab(
+            fab: shellHosted ? fab : null,
+            child: scaffold,
           );
         },
       ),

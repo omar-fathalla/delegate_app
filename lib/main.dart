@@ -9,10 +9,14 @@ import 'package:delegate_app/core/providers/locale_provider.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/services/app_check_bootstrap.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
+import 'package:delegate_app/core/services/analytics_trackers.dart';
 import 'package:delegate_app/core/services/app_bloc_observer.dart';
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:delegate_app/core/services/push_notification_service.dart';
 import 'package:delegate_app/core/services/push_navigation.dart';
+import 'package:delegate_app/core/services/push_route.dart' show pushValue;
 import 'package:delegate_app/core/services/web_path_to_hash.dart';
 import 'package:delegate_app/core/config/app_env.dart';
 import 'package:delegate_app/core/time/cairo_clock.dart';
@@ -38,6 +42,7 @@ import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
+import 'package:delegate_app/core/services/photo_queue_auth_hook.dart';
 import 'l10n/app_localizations_delegates.dart';
 
 @pragma('vm:entry-point')
@@ -169,6 +174,21 @@ void main() async {
     CrashlyticsService.initialize().catchError((e) {
       debugPrint('Crashlytics Init Error: $e');
     });
+
+    // TAS-683: Analytics, store builds only (no-op in dev / User Test).
+    // Started after AppVersionGate.refresh() (in the bootstrap above) so it
+    // decides after that fetch; never awaited here.
+    unawaited(
+      AnalyticsService.initialize(
+        prefs: di.sl<SharedPreferences>(),
+        gateReady: () => AppVersionGate.ready,
+      ),
+    );
+    attachAnalyticsRouteTracking(appRouter);
+    attachUpdatePromptTracking(
+      decision: AppVersionGate.decision,
+      platform: defaultTargetPlatform,
+    );
   }
 
   if (kIsWeb) {
@@ -188,6 +208,10 @@ void main() async {
   final pushTapGuard = PushTapGuard();
   PushNotificationService.onNotificationTap = (data) async {
     final ticket = pushTapGuard.begin();
+    // TAS-683: the push kind only (fixed list, else `other`).
+    AnalyticsService.logEvent(AnalyticsEvents.notificationOpen, {
+      AnalyticsParams.type: pushValue(data, 'type') ?? AnalyticsValues.other,
+    });
     final target = await resolvePushTarget(
       data,
       viewer: () => viewerFromContext(
@@ -345,6 +369,14 @@ class _MyAppState extends State<MyApp> {
                   : content;
               return BlocListener<AuthBloc, AuthState>(
                 listener: (context, state) {
+                  // TAS-594: queued photos show and upload right after the
+                  // app counts the delegate as signed in (every path).
+                  photoQueueOnAuthState(
+                    state,
+                    syncManager: () => di.sl<SyncManager>(),
+                    syncManagerExists: () =>
+                        di.sl.checkLazySingletonInstanceExists<SyncManager>(),
+                  );
                   if (state is AuthUnauthenticated && state.fromLogout) {
                     final path =
                         appRouter.routeInformationProvider.value.uri.path;

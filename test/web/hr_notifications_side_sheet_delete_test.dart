@@ -1,6 +1,8 @@
 // TAS-661: the HR web side sheet keeps its «تراجع» undo; the delete is sent
 // when the snackbar closes, and a failure after that shows an error and puts
 // the card back, never «تم حذف الإشعار» a second time.
+// TAS-593 review: the snackbar never times out, so closing the sheet while
+// it is still up sends the delete too (once), unless it was undone.
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -209,5 +211,34 @@ void main() {
     expect(find.text(_deleted), findsNothing);
     expect(find.text(_failed), findsNothing);
     expect(row, findsNothing);
+  });
+
+  Future<void> closeSheet(WidgetTester t) async {
+    final sheet = find.byKey(const ValueKey('hr_notifications_side_sheet'));
+    Navigator.of(t.element(sheet)).pop();
+    await t.pumpAndSettle();
+    expect(sheet, findsNothing);
+  }
+
+  testWidgets('closing the sheet with the snackbar up sends the delete once', (
+    t,
+  ) async {
+    final deleteOne = await open(t, const Right(null));
+    await deleteFromMenu(t);
+    expect(find.text(_deleted), findsOneWidget);
+    verifyNever(() => deleteOne(any()));
+    await closeSheet(t);
+    verify(() => deleteOne(any())).called(1);
+    // The sheet's own snackbar went with it; nothing is left on the page.
+    expect(find.text(_deleted), findsNothing);
+  });
+
+  testWidgets('undo, then closing the sheet: no delete', (t) async {
+    final deleteOne = await open(t, const Right(null));
+    await deleteFromMenu(t);
+    await t.tap(find.text('تراجع'));
+    await t.pumpAndSettle();
+    await closeSheet(t);
+    verifyNever(() => deleteOne(any()));
   });
 }

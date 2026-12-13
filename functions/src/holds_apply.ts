@@ -21,7 +21,7 @@ import {
 type Db = FirebaseFirestore.Firestore;
 
 export class HoldApplyError extends Error {
-  constructor(public reason: string, public httpCode: "not-found" | "failed-precondition" | "invalid-argument" = "failed-precondition") {
+  constructor(public reason: string, public httpCode: "not-found" | "failed-precondition" | "invalid-argument" | "permission-denied" = "failed-precondition") {
     super(reason);
   }
 }
@@ -40,6 +40,8 @@ export interface ApplyHoldArgs {
   cycleId?: string;
   at?: string;
   mode?: string;
+  /** TAS-721: chain admin caller; see HoldChangeInput. */
+  restrictSeededAdminSuspendRemove?: boolean;
   revokeRefreshTokens?: (uid: string) => Promise<void>;
 }
 
@@ -84,8 +86,14 @@ export async function applyHoldChange(db: Db, args: ApplyHoldArgs): Promise<Hold
       source: args.source,
       periodCode: args.periodCode,
       cycleId: args.cycleId,
+      restrictSeededAdminSuspendRemove: args.restrictSeededAdminSuspendRemove,
     });
-    if (!plan.ok) throw new HoldApplyError(plan.reason || "failed_precondition");
+    if (!plan.ok) {
+      throw new HoldApplyError(
+        plan.reason || "failed_precondition",
+        plan.reason === "seeded_hold_not_allowed" ? "permission-denied" : "failed-precondition",
+      );
+    }
     if (plan.unchanged) return plan;
 
     const update: Record<string, unknown> = {

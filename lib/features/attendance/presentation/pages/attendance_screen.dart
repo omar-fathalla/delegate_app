@@ -22,6 +22,7 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/sheets.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/tracking_resume.dart';
@@ -72,24 +73,54 @@ import 'package:delegate_app/features/attendance/domain/session_duration_label.d
 /// What the attendance tab says after a sync (TAS-619).
 enum AttendanceSyncNotice { none, done, failed }
 
-/// Only on a change of [current] (a later emit that keeps the same status,
-/// like loading more history, says nothing again). «تمت المزامنة» only when
-/// the delegate asked for it (pull to refresh) or the network came back: the
-/// quiet sync when the tab opens has nothing to report, and a snackbar now
-/// stays until closed (TAS-593). A failure is always said. A refusal
-/// ([SyncStatus.rejected]) is said by the delegate shell, not here.
+/// Each sync result once ([AttendanceSyncResult.id] newer than
+/// [lastSeenId]), whatever emits came in between (TAS-628). «تمت المزامنة»
+/// only when the request asked for it ([AttendanceSyncResult.announce]: pull
+/// to refresh or the network came back): the quiet sync when the tab opens
+/// has nothing to report, and a snackbar now stays until closed (TAS-593).
+/// A failure is always said. A refusal ([SyncStatus.rejected]) is said by
+/// the delegate shell, not here. TAS-841: nothing queued and no network
+/// ([AttendanceSyncResult.offline]) says nothing: the «أنت غير متصل» banner
+/// is already on screen, and «تمت المزامنة» there would be wrong.
 @visibleForTesting
 AttendanceSyncNotice attendanceSyncNotice({
-  required SyncStatus previous,
-  required SyncStatus current,
-  required bool announceSuccess,
+  required int lastSeenId,
+  required AttendanceSyncResult? sync,
 }) {
-  if (current == previous) return AttendanceSyncNotice.none;
-  if (current == SyncStatus.failure) return AttendanceSyncNotice.failed;
-  if (current == SyncStatus.success && announceSuccess) {
+  if (sync == null || sync.id <= lastSeenId) return AttendanceSyncNotice.none;
+  if (sync.status == SyncStatus.failure) return AttendanceSyncNotice.failed;
+  if (sync.status == SyncStatus.success && sync.announce && !sync.offline) {
     return AttendanceSyncNotice.done;
   }
   return AttendanceSyncNotice.none;
+}
+
+/// TAS-628: what pull to refresh asks the bloc. The delegate's own tab: one
+/// sync that says its result and reads the history afterwards (no second
+/// history read racing it). A supervisor viewing a delegate ([viewOnly]) has
+/// nothing to send: the history only, and no «تمت المزامنة».
+@visibleForTesting
+AttendanceEvent attendanceRefreshEvent({
+  required String userId,
+  required bool viewOnly,
+  String? nationalityID,
+  String? phoneNumber,
+}) {
+  if (viewOnly) {
+    return HistoryRequested(
+      userId: userId,
+      organizationId: '', // Cross-org query for unified monthly attendance
+      nationalityID: nationalityID,
+      phoneNumber: phoneNumber,
+    );
+  }
+  return SyncRequested(
+    userId: userId,
+    reloadHistory: true,
+    announce: true,
+    nationalityID: nationalityID,
+    phoneNumber: phoneNumber,
+  );
 }
 
 /// TAS-794: the zone card line when the position could not be read, by
@@ -130,6 +161,10 @@ class AttendanceScreen extends StatefulWidget {
   final Future<void> Function(Delegate target, String branchLabel)?
   onAutoSwitchChain;
 
+  /// TAS-681: opens the chain picker («تبديل المنظمة»). Shown next to the
+  /// outside-the-zone status for a delegate in several chains.
+  final VoidCallback? onSwitchChain;
+
   /// TAS-720: the live tracking engine. Tests pass a fake to count starts
   /// and stops; the app keeps the shared engine.
   final AttendanceTracking tracking;
@@ -140,6 +175,7 @@ class AttendanceScreen extends StatefulWidget {
     this.viewOnly = false,
     this.memberships = const [],
     this.onAutoSwitchChain,
+    this.onSwitchChain,
     this.tracking = const SharedAttendanceTracking(),
   });
 
@@ -169,9 +205,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     if (mounted) setState(() {});
   }
 
-  SyncRequested _syncRequest({bool reloadHistory = false}) => SyncRequested(
+  SyncRequested _syncRequest({
+    bool reloadHistory = false,
+    bool announce = false,
+  }) => SyncRequested(
     userId: widget.viewOnly ? '' : widget.delegate.uid,
     reloadHistory: reloadHistory,
+    announce: announce,
     nationalityID: widget.delegate.nationalityID,
     phoneNumber: widget.delegate.phoneNumber,
   );
@@ -181,16 +221,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   List<Attendance> _rawHistory = [];
 
-  /// TAS-619: the last sync status seen, and whether the next success
-  /// should be said (the delegate pulled to refresh, or the network came
-  /// back).
-  SyncStatus _lastSyncStatus = SyncStatus.initial;
-  bool _announceSync = false;
-
-  SyncRequested _announcedSyncRequest({bool reloadHistory = false}) {
-    _announceSync = true;
-    return _syncRequest(reloadHistory: reloadHistory);
-  }
+  /// TAS-619 / TAS-628: the id of the last sync result already said. What
+  /// to say comes from the bloc state (`lastSync`), not from a flag here.
+  int _lastSeenSyncId = 0;
   List<Attendance> _filteredHistory = [];
   Map<String, List<Attendance>> _groupedByDay = {};
   List<String> _dayKeys = [];
@@ -224,26 +257,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     String? branchName,
     bool isArabic = true,
   }) {
-    final bLower = (branchName ?? '').trim().toLowerCase();
-    if (bLower.startsWith('جملة ماركت') ||
-        bLower.startsWith('جمله ماركت') ||
-        bLower.startsWith('gomla market') ||
-        bLower.startsWith('jomla market')) {
-      return isArabic ? 'جملة ماركت' : 'Gomla Market';
+    final prefixKey = chainKeyOfBranchPrefix(branchName);
+    if (prefixKey != null) {
+      return chainDisplayNameOfKey(prefixKey, rawOrgName, isArabic: isArabic);
     }
-    if (bLower.startsWith('فتح الله') || bLower.startsWith('fathalla')) {
-      return isArabic ? 'فتح الله ماركت' : 'Fathalla Market';
-    }
-    if (bLower.startsWith('زهران') || bLower.startsWith('zahran')) {
-      return isArabic ? 'زهران ماركت' : 'Zahran Market';
-    }
-    if (bLower.startsWith('كارفور') || bLower.startsWith('carrefour')) {
-      return isArabic ? 'كارفور' : 'Carrefour';
-    }
-    if (bLower.startsWith('بيت الجملة') || bLower.startsWith('beit')) {
-      return isArabic ? 'بيت الجملة' : 'Beit El Gomla';
-    }
-
     return chainDisplayName(rawOrgName, isArabic: isArabic);
   }
 
@@ -437,7 +454,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   List<Branch> _orgBranches = [];
   bool _isLoadingBranches = false;
   Position? _currentPosition;
+  /// Set in build from the bloc state (TAS-681).
+  bool _hasOpenShift = false;
   Branch? _matchedBranch;
+
+  /// Result of the last geofence check (TAS-734): which branches contain the
+  /// delegate and whether the pick is ambiguous.
+  BranchFenceResult _fenceResult = const BranchFenceResult(
+    outcome: BranchFenceOutcome.none,
+  );
   Branch? _nearestBranch;
   double? _distanceToNearest;
   bool _isInsideGeofence = false;
@@ -460,6 +485,16 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     widget.delegate.organizationName,
   );
 
+  /// TAS-855: the zone card, «Check again» and the refresh-time location
+  /// check describe the phone holder's own position. In [viewOnly] the
+  /// viewer is not the delegate and no location is read, so none of them
+  /// show.
+  bool get _showZoneStatus => _isGeofenceMode && !widget.viewOnly;
+
+  /// TAS-855: the «scan the branch QR» hint is an instruction to the
+  /// delegate, not to someone viewing their log.
+  bool get _showQrInstruction => !_isGeofenceMode && !widget.viewOnly;
+
   // --- Automatic chain + branch detection (TAS-245) ---
   /// Branches of the delegate's OTHER chains (null until loaded).
   List<Branch>? _otherChainBranches;
@@ -478,6 +513,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _otherChainOrgIds.isNotEmpty;
 
   bool get _hasSeveralChains => _otherChainOrgIds.isNotEmpty;
+
+  /// TAS-681: the open chain's name, for a delegate in several chains.
+  String? get _openChainName {
+    final name = widget.delegate.organizationName.trim();
+    return _hasSeveralChains && name.isNotEmpty ? name : null;
+  }
 
   /// The open chain plus every other chain the delegate belongs to.
   Set<String> get _memberOrgIds => {
@@ -533,6 +574,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     _loadApprovedLeaves();
     _attendanceBloc = sl<AttendanceBloc>();
+    // TAS-628: a result the bloc already holds is old news for this screen.
+    final blocState = _attendanceBloc.state;
+    if (blocState is AttendanceHistoryLoaded) {
+      _lastSeenSyncId = blocState.lastSync?.id ?? 0;
+    }
     _attendanceBloc.add(
       HistoryRequested(
         userId: widget.delegate.uid,
@@ -557,7 +603,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         setState(() => _isOffline = offline);
         // TAS-363: network back: send what was saved on the phone.
         if (!offline && !widget.viewOnly && !_attendanceBloc.isClosed) {
-          _attendanceBloc.add(_announcedSyncRequest(reloadHistory: true));
+          _attendanceBloc.add(
+            _syncRequest(reloadHistory: true, announce: true),
+          );
         }
       }
     });
@@ -912,19 +960,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 ),
               );
             }
-            final previousSync = _lastSyncStatus;
-            _lastSyncStatus = state.syncStatus;
+            final sync = state.lastSync;
             final notice = attendanceSyncNotice(
-              previous: previousSync,
-              current: state.syncStatus,
-              announceSuccess: _announceSync,
+              lastSeenId: _lastSeenSyncId,
+              sync: sync,
             );
-            // TAS-790: a refusal ends the sync too (the shell says why), so
-            // a later quiet sync does not say «تمت المزامنة».
-            if (state.syncStatus == SyncStatus.success ||
-                state.syncStatus == SyncStatus.failure ||
-                state.syncStatus == SyncStatus.rejected) {
-              _announceSync = false;
+            if (sync != null && sync.id > _lastSeenSyncId) {
+              _lastSeenSyncId = sync.id;
             }
             if (notice == AttendanceSyncNotice.done) {
               AppSnackBar.showSuccess(
@@ -937,22 +979,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 AppLocalizations.of(context)!.syncFailed,
               );
             }
-            if (state.syncStatus == SyncStatus.success &&
-                previousSync != SyncStatus.success) {
-              Future.delayed(const Duration(seconds: 1), () {
-                if (context.mounted) {
-                  context.read<AttendanceBloc>().add(
-                    HistoryRequested(
-                      userId: widget.delegate.uid,
-                      organizationId:
-                          '', // Cross-org query for unified monthly attendance
-                      nationalityID: widget.delegate.nationalityID,
-                      phoneNumber: widget.delegate.phoneNumber,
-                    ),
-                  );
-                }
-              });
-            }
+            // After a sync the bloc reads the history again itself (TAS-628).
           }
         },
         builder: (context, state) {
@@ -980,6 +1007,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             );
             isCheckedIn = activeAttendance != null;
           }
+          // TAS-681: the status card hides «غيّر السلسلة» during a shift.
+          _hasOpenShift = isCheckedIn;
 
           // TAS-672: only a freshly loaded history, never the cached one
           // (it still shows the open shift right after check-out).
@@ -1495,7 +1524,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             ),
 
             // 3. Geofence zone status
-            if (_isGeofenceMode) ...[
+            if (_showZoneStatus) ...[
               const SizedBox(height: TashilSpacing.md),
               AnimatedContainer(
                 duration: AppMotionDurations.medium3,
@@ -1623,6 +1652,35 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         ),
                       ),
                     ),
+                    // TAS-681: outside every branch of the open chain, a
+                    // delegate in several chains can pick another one.
+                    // Not while a check runs, not when location failed (the
+                    // help card shows then: «outside» is not known), and
+                    // never during a shift: switching then would leave the
+                    // shift open in this chain.
+                    if (!isBusy &&
+                        !_isInsideGeofence &&
+                        _locationFailure == null &&
+                        _lastLocationFailure == null &&
+                        !_hasOpenShift &&
+                        _hasSeveralChains &&
+                        widget.onSwitchChain != null) ...[
+                      const SizedBox(height: TashilSpacing.xs),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton.icon(
+                          key: const Key('attendance_switch_chain_button'),
+                          onPressed: widget.onSwitchChain,
+                          style: TextButton.styleFrom(
+                            foregroundColor: onStatusContainer,
+                          ),
+                          icon: const Icon(Symbols.swap_horiz_rounded),
+                          label: Text(
+                            AppLocalizations.of(context)!.attSwitchChain,
+                          ),
+                        ),
+                      ),
+                    ],
                     // Open-settings help when the location check failed
                     // (TAS-283).
                     if (_locationFailure != null && !isBusy) ...[
@@ -1700,13 +1758,14 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               dropdownMenuEntries: [
                 DropdownMenuEntry(
                   value: 'all',
-                  label: '${l10n.allChains} · $_allAttendedDaysCount',
+                  // TAS-681: «· 0» read as «not added»; it is days.
+                  label: '${l10n.allChains} · ${l10n.daysCount(_allAttendedDaysCount)}',
                 ),
                 for (final c in chains)
                   DropdownMenuEntry(
                     value: c,
                     label:
-                        '${_formatChainName(c, isArabic: isArabic)} · ${_chainDaysCount[c] ?? 0}',
+                        '${_formatChainName(c, isArabic: isArabic)} · ${l10n.daysCount(_chainDaysCount[c] ?? 0)}',
                   ),
               ],
               onSelected: (v) {
@@ -1752,10 +1811,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final textTheme = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context).languageCode;
 
+    // TAS-628: a running sync no longer hides history already loaded (the
+    // sync status now survives history reloads); the FAB stays disabled.
     if (state is AttendanceLoading ||
         state is AttendanceInitial ||
         (state is AttendanceHistoryLoaded &&
-            state.syncStatus == SyncStatus.inProgress)) {
+            state.syncStatus == SyncStatus.inProgress &&
+            state.history.isEmpty)) {
       return _buildShimmerSkeleton();
     } else if (state is AttendanceError) {
       return _buildLoadError(
@@ -1787,14 +1849,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (_dayKeys.isEmpty && !_monthLoading) {
         return M3Refresh(
           onRefresh: () async {
-            if (_isGeofenceMode) {
+            if (_showZoneStatus) {
               _detectNearestBranch(showSnackBar: false);
             }
-            _attendanceBloc.add(_announcedSyncRequest());
             _attendanceBloc.add(
-              HistoryRequested(
+              attendanceRefreshEvent(
                 userId: widget.delegate.uid,
-                organizationId: '',
+                viewOnly: widget.viewOnly,
                 nationalityID: widget.delegate.nationalityID,
                 phoneNumber: widget.delegate.phoneNumber,
               ),
@@ -1866,7 +1927,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   ),
                 ],
                 const SizedBox(height: TashilSpacing.md),
-                if (!_isGeofenceMode)
+                if (_showQrInstruction)
                   Padding(
                     padding: const EdgeInsetsDirectional.symmetric(
                       horizontal: TashilSpacing.xl,
@@ -1900,14 +1961,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
       return M3Refresh(
         onRefresh: () async {
-          if (_isGeofenceMode) {
+          if (_showZoneStatus) {
             _detectNearestBranch(showSnackBar: false);
           }
-          _attendanceBloc.add(_announcedSyncRequest());
           _attendanceBloc.add(
-            HistoryRequested(
+            attendanceRefreshEvent(
               userId: widget.delegate.uid,
-              organizationId: '',
+              viewOnly: widget.viewOnly,
               nationalityID: widget.delegate.nationalityID,
               phoneNumber: widget.delegate.phoneNumber,
             ),
@@ -2226,6 +2286,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     bool allowChainSwitch = false,
   }) async {
     if (!mounted || _isCheckingLocation) return;
+    // TAS-855: never read the viewer's GPS against the delegate's branches.
+    if (widget.viewOnly) return;
     if (_orgBranches.isEmpty) {
       setState(() {
         _isCheckingLocation = false;
@@ -2266,7 +2328,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     Branch? closest;
     double minDistance = double.infinity;
-    Branch? matched;
 
     for (final branch in _orgBranches) {
       if (branch.latitude == 0.0 && branch.longitude == 0.0) continue;
@@ -2282,11 +2343,43 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         minDistance = dist;
         closest = branch;
       }
-
-      if (dist <= allowedGeofenceRadius(branch)) {
-        matched = branch;
-      }
     }
+
+    // TAS-734: the open session's branch wins when it is inside the fence,
+    // else the nearest branch inside the fence (not the last one in the
+    // list). Two branches closer together than the GPS can tell apart are
+    // "ambiguous" and the delegate picks one at check-in.
+    // Only a session opened today counts: a session left open from an
+    // earlier day must not pull today's check-in to its branch. A session
+    // with no branch on it matches nothing (_isSameBranchAsActive would say
+    // "same" for every branch).
+    final active = _resolveActiveAttendance(null);
+    final now = _getTrustedNow();
+    final activeToday =
+        active != null &&
+        active.checkInTime.year == now.year &&
+        active.checkInTime.month == now.month &&
+        active.checkInTime.day == now.day &&
+        ((active.branchName ?? '').trim().isNotEmpty ||
+            (active.branchId ?? '').trim().isNotEmpty);
+    final fence = pickBranchInFence(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      branches: _orgBranches,
+      accuracy: position.accuracy,
+      isActiveBranch: !activeToday
+          ? null
+          : (b) => _isSameBranchAsActive(
+              active,
+              AttendanceBranchRef.fromBranch(
+                b,
+                fallbackOrganizationUID: widget.delegate.organizationUID,
+              ),
+            ),
+    );
+    final ambiguous = fence.outcome == BranchFenceOutcome.ambiguous;
+    final matched = fence.best?.branch;
+    final matchedDistance = fence.best?.distance;
 
     final weakSignal =
         matched == null &&
@@ -2303,9 +2396,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _nearestBranch = closest;
       _distanceToNearest = minDistance.isFinite ? minDistance : null;
       _matchedBranch = matched;
+      _fenceResult = fence;
       _isInsideGeofence = matched != null;
 
-      if (matched != null) {
+      if (ambiguous) {
+        // TAS-734: do not name one branch; the delegate picks at the tap.
+        _locationStatusMessage = AppLocalizations.of(
+          context,
+        )!.attPickBranchTitle;
+      } else if (matched != null) {
         final branchLabel = BranchDisplayCache.instance.displayName(
           matched.branchName,
         );
@@ -2321,16 +2420,19 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         // TAS-396: an imprecise fix whose error circle reaches the branch is
         // a weak signal, not "move closer". The geofence decision is
         // unchanged.
+        // TAS-681: with several chains, say which chain was measured.
         _locationStatusMessage = weakSignal
             ? AppLocalizations.of(context)!.attWeakSignalNearBranch
+            : _openChainName != null
+            ? AppLocalizations.of(context)!.attMoveCloserInChain(_openChainName!)
             : AppLocalizations.of(context)!.attMoveCloser;
         if (weakSignal && !silent) {
           _locationFailure = LocationFailureKind.weakSignal;
         }
       } else {
-        _locationStatusMessage = AppLocalizations.of(
-          context,
-        )!.attOutsideApprovedBranches;
+        _locationStatusMessage = _openChainName != null
+            ? AppLocalizations.of(context)!.attOutsideChainBranches(_openChainName!)
+            : AppLocalizations.of(context)!.attOutsideApprovedBranches;
       }
     });
 
@@ -2341,12 +2443,17 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
 
     if (showSnackBar && mounted) {
-      if (_isInsideGeofence && matched != null) {
+      if (_isInsideGeofence && ambiguous) {
+        AppSnackBar.showSuccess(
+          context,
+          AppLocalizations.of(context)!.attPickBranchTitle,
+        );
+      } else if (_isInsideGeofence && matched != null) {
         AppSnackBar.showSuccess(
           context,
           AppLocalizations.of(context)!.attInsideBranchWithDistance(
             BranchDisplayCache.instance.displayName(matched.branchName),
-            minDistance.toInt(),
+            (matchedDistance ?? minDistance).toInt(),
           ),
         );
       } else if (weakSignal) {
@@ -2675,8 +2782,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       return;
     }
 
-    final branchToUse = _matchedBranch ?? _nearestBranch;
-    if (!_isInsideGeofence || branchToUse == null) {
+    // Read the fix once: a re-detect while the branch sheet is open must not
+    // change what this tap acts on.
+    final fence = _fenceResult;
+    final insideGeofence = _isInsideGeofence;
+    var branchToUse = _matchedBranch ?? _nearestBranch;
+    if (insideGeofence && fence.outcome == BranchFenceOutcome.ambiguous) {
+      // TAS-734: two branches too close for the GPS to tell apart. The
+      // delegate picks the branch; dismissing the sheet cancels the action.
+      final picked = await _pickAmbiguousBranch(
+        parentContext,
+        fence.candidates,
+      );
+      if (picked == null || !parentContext.mounted) return;
+      branchToUse = picked;
+    }
+    if (!insideGeofence || branchToUse == null) {
       // TAS-456 (message 3.16): a check-out away from the branch is never
       // refused. The delegate confirms, delegateCheckOut records it and marks
       // it checkOutOutsideBranch for the supervisor. Check-in stays refused.
@@ -2898,6 +3019,32 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         AppSnackBar.showError(parentContext, l10n.invalidQRCode);
       }
     });
+  }
+
+  /// Asks the delegate which branch they are at when several branches
+  /// contain them and the GPS cannot tell which (TAS-734).
+  Future<Branch?> _pickAmbiguousBranch(
+    BuildContext context,
+    List<BranchInFence> candidates,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    return showActionSheet<Branch>(
+      context: context,
+      title: l10n.attPickBranchTitle,
+      groups: [
+        [
+          for (final c in candidates)
+            SheetAction<Branch>(
+              label: BranchDisplayCache.instance.displayName(
+                c.branch.branchName,
+              ),
+              supportingText: l10n.distanceMeters(c.distance.toInt()),
+              icon: Icons.storefront_rounded,
+              value: c.branch,
+            ),
+        ],
+      ],
+    );
   }
 
   bool _isSameBranchAsActive(Attendance active, AttendanceBranchRef target) {

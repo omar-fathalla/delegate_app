@@ -65,6 +65,7 @@ void main() {
         latitude: 0,
         longitude: 0,
         capturedAt: DateTime.utc(2026, 11, 29, 21),
+        timeTrusted: true,
         watermarkFailed: false,
         photoId: 'x',
       );
@@ -132,6 +133,7 @@ void main() {
       latitude: 0,
       longitude: 0,
       capturedAt: DateTime.utc(2026, 11, 30, 3),
+      timeTrusted: true,
       watermarkFailed: false,
       photoId: 'y',
     );

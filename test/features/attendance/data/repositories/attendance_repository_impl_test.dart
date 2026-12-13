@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
@@ -359,13 +360,13 @@ void main() {
     test('nothing queued: nothing sent', () async {
       final result = await repository.syncPendingAttendance(userId: 'u1');
 
-      expect(result, equals(const Right(null)));
+      expect(result, equals(const Right(AttendanceSyncOutcome.nothing)));
       expect(mockRemote.syncCallCount, 0);
     });
 
     test('no user: nothing sent', () async {
       final result = await repository.syncPendingAttendance();
-      expect(result, equals(const Right(null)));
+      expect(result, equals(const Right(AttendanceSyncOutcome.nothing)));
       expect(mockRemote.syncCallCount, 0);
     });
   });
@@ -800,6 +801,41 @@ void main() {
         expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
       });
 
+      test(
+        'branch read did not reach the server (weak network) -> saved on the phone',
+        () async {
+          online = true;
+          mockRemote.resolveBranchStub =
+              ({
+                String? branchId,
+                String? organizationUID,
+                String? branchName,
+              }) async => throw const BranchUnreachableFailure(
+                'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+              );
+          final result = await checkIn();
+          expect(result.isRight(), isTrue, reason: '$result');
+          final a = result.getOrElse(() => throw 'left');
+          expect(a.isSynced, isFalse);
+          expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
+        },
+      );
+
+      test('any other branch read failure still refuses, not queued', () async {
+        online = true;
+        mockRemote.resolveBranchStub =
+            ({
+              String? branchId,
+              String? organizationUID,
+              String? branchName,
+            }) async => throw const ServerFailure(
+              'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+            );
+        final result = await checkIn();
+        expect(result.isLeft(), isTrue);
+        expect(mockQueue.pendingCount('u1'), 0);
+      });
+
       test('the same text as a plain ServerFailure is NOT queued', () async {
         online = true;
         mockRemote.checkInStub = (
@@ -937,7 +973,7 @@ void main() {
       online = true;
       mockRemote.adoptTimes.clear();
       final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
-      expect(result, const Right(null));
+      expect(result, const Right(AttendanceSyncOutcome(sent: 3)));
       expect(mockRemote.adoptTimes, [false, false, true]);
     });
 
@@ -964,7 +1000,7 @@ void main() {
 
         mockRemote.sendOfflineActionStub = null;
         final second = await offlineRepo.syncPendingAttendance(userId: 'u1');
-        expect(second, const Right(null));
+        expect(second, const Right(AttendanceSyncOutcome(sent: 1)));
         expect(mockQueue.pendingCount('u1'), 0);
         expect(mockRemote.sentOffline.map((a) => a.id), [
           'key-1-0000',
@@ -988,13 +1024,69 @@ void main() {
       final a = offlineRepo.syncPendingAttendance(userId: 'u1');
       final b = offlineRepo.syncPendingAttendance(userId: 'u1');
       gate.complete();
-      expect(await a, const Right(null));
-      expect(await b, const Right(null));
+      expect(await a, const Right(AttendanceSyncOutcome(sent: 2)));
+      expect(await b, const Right(AttendanceSyncOutcome(sent: 2)));
       expect(mockRemote.sentOffline.map((x) => x.id), [
         'key-1-0000',
         'key-1-0000_out',
       ]);
       expect(mockQueue.pendingCount('u1'), 0);
+    });
+
+    group('TAS-683: offlineSyncRunObserver (offline_sync_done)', () {
+      late List<Either<Failure, AttendanceSyncOutcome>> runs;
+      setUp(() {
+        runs = [];
+        offlineSyncRunObserver = runs.add;
+      });
+      tearDown(() => offlineSyncRunObserver = null);
+
+      test(
+        'one run with records waiting: told once, even with a join',
+        () async {
+          await checkIn();
+          online = true;
+          final gate = Completer<void>();
+          mockRemote.sendOfflineActionStub = (a) => gate.future;
+          final shell = offlineRepo.syncPendingAttendance(userId: 'u1');
+          final tab = offlineRepo.syncPendingAttendance(userId: 'u1');
+          gate.complete();
+          await shell;
+          await tab;
+          expect(runs, [const Right(AttendanceSyncOutcome(sent: 1))]);
+        },
+      );
+
+      test(
+        'empty queue (tab opened, refresh) and no user: not told',
+        () async {
+          online = true;
+          await offlineRepo.syncPendingAttendance(userId: 'u1');
+          await offlineRepo.syncPendingAttendance(userId: '');
+          expect(runs, isEmpty);
+        },
+      );
+
+      test(
+        'a failed run with records waiting is told with its failure',
+        () async {
+          await checkIn();
+          online = true;
+          mockRemote.sendOfflineActionStub = (a) async =>
+              throw const AttendanceServerUncertain();
+          final r = await offlineRepo.syncPendingAttendance(userId: 'u1');
+          expect(runs, [r]);
+          expect(r.isLeft(), isTrue);
+        },
+      );
+
+      test('an observer that throws does not change the sync', () async {
+        offlineSyncRunObserver = (_) => throw StateError('x');
+        await checkIn();
+        online = true;
+        final r = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(r, const Right(AttendanceSyncOutcome(sent: 1)));
+      });
     });
 
     test(
@@ -1017,8 +1109,8 @@ void main() {
         online = true;
         final joined = offlineRepo.syncPendingAttendance(userId: 'u1');
         gate.complete();
-        expect(await first, const Right(null));
-        expect(await joined, const Right(null));
+        expect(await first, const Right(AttendanceSyncOutcome(sent: 2)));
+        expect(await joined, const Right(AttendanceSyncOutcome(sent: 2)));
         expect(mockRemote.sentOffline.map((x) => x.id), [
           'key-1-0000',
           'key-1-0000_out',
@@ -1212,7 +1304,9 @@ void main() {
         OfflineRejections.latest.value = null;
         // Next pass: only the other visit goes, no second refusal.
         final second = await offlineRepo.syncPendingAttendance(userId: 'u1');
-        expect(second, const Right<Failure, void>(null));
+        expect(second, const Right<Failure, AttendanceSyncOutcome>(
+          AttendanceSyncOutcome.nothing,
+        ));
         expect(sent, isNot(contains(outA.id)));
         expect(OfflineRejections.latest.value, isNull);
         expect(mockQueue.pendingCount('u1'), 0);
@@ -1226,6 +1320,19 @@ void main() {
           throw const ServerFailure('سجّل دخول الأول.');
       await offlineRepo.syncPendingAttendance(userId: 'u1');
       expect(mockQueue.pendingCount('u1'), 1);
+    });
+
+    test('TAS-841: nothing queued and no network: success, nothing sent, '
+        'marked offline', () async {
+      final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+      expect(result, const Right(AttendanceSyncOutcome(offline: true)));
+      expect(mockRemote.syncCallCount, 0);
+    });
+
+    test('TAS-841: nothing queued and online: success, not offline', () async {
+      online = true;
+      final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+      expect(result, const Right(AttendanceSyncOutcome.nothing));
     });
 
     test('no network: sync does not try', () async {

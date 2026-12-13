@@ -79,6 +79,7 @@ abstract class PhotoPermissionRepository {
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   });

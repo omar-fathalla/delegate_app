@@ -112,5 +112,20 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- TAS-683: Firebase Analytics (GA4). Off by default in every build;
+	     only a store build (ENV=prod + ANALYTICS=on) turns collection on at
+	     runtime from Dart. No IDFA/IDFV, no ad personalisation, no automatic
+	     screen views (router observers send route patterns). Dev builds also
+	     get FIREBASE_ANALYTICS_COLLECTION_DEACTIVATED from firebase_config.sh. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_ADID_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<key>FirebaseAutomaticScreenReportingEnabled</key>
+	<false/>
 </dict>
 </plist>

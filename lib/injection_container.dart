@@ -75,6 +75,7 @@ import 'package:delegate_app/features/attendance/data/repositories/attendance_re
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/data/datasources/tracking_queue_hook.dart';
+import 'package:delegate_app/core/services/analytics_trackers.dart';
 import 'package:delegate_app/features/attendance/data/datasources/offline_branch_cache.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_in.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/check_out.dart';
@@ -322,6 +323,8 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   );
   // TAS-778 review: the engine takes no doc time while a check-in waits.
   wireTrackingQueueHook(() => sl<AttendanceOfflineQueue>());
+  // TAS-683: offline_sync_done once per offline-queue run with records.
+  offlineSyncRunObserver = trackOfflineSyncRun;
   sl.registerLazySingleton<OfflineBranchCache>(
     () => OfflineBranchCache(sl<SharedPreferences>()),
   );
@@ -541,6 +544,12 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       getDelegates: sl(),
       remoteDataSource: sl(),
       branchPreferenceService: sl(),
+      // TAS-570: same scope as the data source, part of the cache key.
+      companyScope: () => marketingCompanyScope(
+        CurrentSession.orFallback(
+          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
+        ),
+      ),
     ),
   );
   sl.registerLazySingleton(() => GetMarketingCompanies(sl()));

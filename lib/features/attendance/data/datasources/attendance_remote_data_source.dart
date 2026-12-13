@@ -148,6 +148,13 @@ abstract class AttendanceRemoteDataSource {
   });
 }
 
+/// Firestore codes that mean the server was not reached (no data was read).
+const kBranchUnreachableCodes = {
+  'unavailable',
+  'network-request-failed',
+  'deadline-exceeded',
+};
+
 class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   final FirebaseFirestore firestore;
 
@@ -205,23 +212,9 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       return _viewerScopeCache!;
     }
     final doc = await firestore.collection('users').doc(user.uid).get();
-    final data = doc.data();
-    final role = (data?['role'] as String?)?.trim() ?? '';
-    if (data == null || role.isEmpty || role == 'delegate') {
-      return AttendanceViewerScope.denied;
-    }
-    String pick(String field, String claim) {
-      final v = data[field];
-      if (v is String && v.trim().isNotEmpty) return v.trim();
-      final c = claims[claim];
-      return c is String ? c.trim() : '';
-    }
-
-    final scope = resolveAttendanceViewerScope(
-      role: role,
-      companyUID: pick('companyUID', 'companyId'),
-      organizationUID: pick('organizationUID', 'orgId'),
-    );
+    final scope = staffScopeFromUserDoc(doc.data(), claims);
+    // A denied scope is not cached: a fixed users doc counts on the next read.
+    if (scope == AttendanceViewerScope.denied) return scope;
     _viewerScopeUid = user.uid;
     _viewerScopeCache = scope;
     return scope;
@@ -429,7 +422,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       // TAS-451 review: an unclassified code gets a problem number, never
       // the raw «رمز الخطأ» text.
       if (!isClassifiedFirestoreCode(e.code)) {
-        throw attendanceUnexpected(e, st, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
+        throw attendanceUnexpected(
+          e,
+          st,
+          'فشل في تسجيل الحضور. حاول مرة أخرى.',
+        );
       }
       throwFirestoreFailure(e, 'فشل في تسجيل الحضور. حاول مرة أخرى.');
     } on TimeoutException {
@@ -637,7 +634,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       // TAS-451 review: an unclassified code gets a problem number, never
       // the raw «رمز الخطأ» text.
       if (!isClassifiedFirestoreCode(e.code)) {
-        throw attendanceUnexpected(e, st, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
+        throw attendanceUnexpected(
+          e,
+          st,
+          'فشل في تسجيل الانصراف. حاول مرة أخرى.',
+        );
       }
       throwFirestoreFailure(e, 'فشل في تسجيل الانصراف. حاول مرة أخرى.');
     } on TimeoutException {
@@ -732,7 +733,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
           scope.kind == AttendanceViewerScopeKind.organization &&
           cleanOrgId.isNotEmpty;
       if (sameOrg && scope.value != cleanOrgId) {
-        return PaginationResponse(items: [], lastDoc: null, hasReachedMax: true);
+        return PaginationResponse(
+          items: [],
+          lastDoc: null,
+          hasReachedMax: true,
+        );
       }
       Query<Map<String, dynamic>> scoped(Query<Map<String, dynamic>> q) =>
           sameOrg ? q : scope.apply(q);
@@ -766,11 +771,11 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         );
         // TAS-689: the fallback keeps the viewer's scope (a chain viewer
         // keeps its chain filter even when [organizationId] is dropped).
-        Query<Map<String, dynamic>> fallbackQuery =
-            scope.apply(_attendanceCollection(organizationId))
-                .where('delegateId', whereIn: queryList)
-                .orderBy('timestamp', descending: true)
-                .limit(limit * 2);
+        Query<Map<String, dynamic>> fallbackQuery = scope
+            .apply(_attendanceCollection(organizationId))
+            .where('delegateId', whereIn: queryList)
+            .orderBy('timestamp', descending: true)
+            .limit(limit * 2);
         if (startAfter != null) {
           fallbackQuery = fallbackQuery.startAfterDocument(startAfter);
         }
@@ -1561,7 +1566,9 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     try {
       final checkInTime = await _serverCheckInTime(action.attendanceId);
       if (checkInTime == null) return;
-      final ref = firestore.collection('delegate_tracking').doc(action.delegateId);
+      final ref = firestore
+          .collection('delegate_tracking')
+          .doc(action.delegateId);
       await firestore.runTransaction<void>((tx) async {
         final snap = await tx.get(ref);
         final data = snap.data();
@@ -1670,12 +1677,22 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
       return null;
     } on FirebaseException catch (e) {
-      throwFirestoreFailure(
-        e,
-        'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.',
-      );
+      // The server was not reached: a type the check-in can save offline.
+      try {
+        throwFirestoreFailure(
+          e,
+          'فشل في جلب بيانات الفرع. يرجى المحاولة مرة أخرى.',
+        );
+      } on ServerFailure catch (f) {
+        if (kBranchUnreachableCodes.contains(e.code)) {
+          throw BranchUnreachableFailure(f.message);
+        }
+        rethrow;
+      }
     } on TimeoutException {
-      throwTimeoutFailure('انتهت مهلة الاتصال بالخادم أثناء جلب بيانات الفرع.');
+      throw const BranchUnreachableFailure(
+        'انتهت مهلة الاتصال بالخادم أثناء جلب بيانات الفرع.',
+      );
     } catch (_) {
       throwUnexpectedFailure('حدث خطأ غير متوقع أثناء البحث عن الفرع.');
     }
@@ -1907,10 +1924,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
                       '')
                   .toString();
         } else {
-          final userDoc = await firestore
-              .collection('users')
-              .doc(userId)
-              .get();
+          final userDoc = await firestore.collection('users').doc(userId).get();
           if (userDoc.exists) {
             final data = userDoc.data();
             delegateName =
@@ -1965,8 +1979,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         branchLng = branchLng != 0.0
             ? branchLng
             : (bData['longitude'] as num?)?.toDouble() ?? 0.0;
-        geofenceRadius =
-            (bData['geofenceRadius'] as num?)?.toDouble() ?? 100.0;
+        geofenceRadius = (bData['geofenceRadius'] as num?)?.toDouble() ?? 100.0;
       }
     } catch (e, st) {
       debugPrint(
@@ -2049,6 +2062,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         'lastUpdated': FieldValue.serverTimestamp(),
         'checkInTime': Timestamp.fromDate(time),
         'checkOutTime': FieldValue.delete(),
+        // TAS-846: a new shift. The last shift's grace timer must not run
+        // into this one, or the first point outside the zone is a
+        // «confirmed exit» at once (as the offline path, TAS-773).
+        'firstExitedAt': FieldValue.delete(),
         'isOnline': true,
       }, SetOptions(merge: true));
 

@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -20,8 +22,10 @@ import 'package:delegate_app/features/admin/data/chain_duplicate_lookup.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 
 import 'package:url_launcher/url_launcher.dart';
+import 'package:delegate_app/core/utils/receipt_code.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/core/utils/promo_clock_binding.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -321,10 +325,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         return;
       }
       if (_isReceiptCodeValid == false) {
-        AppSnackBar.showError(
-          context,
-          'كود الإيصال الخماسي ($code) مستخدم مسبقاً في النظام، يرجى إدخال كود صالح.',
-        );
+        AppSnackBar.showError(context, kReceiptCodeUsedMessage);
         return;
       }
       if (_receiptImage == null) {
@@ -354,6 +355,13 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         code,
         companyUID: widget.supervisor.companyUID,
       );
+      // TAS-921: a failed check stops here instead of letting the code through.
+      if (checkResult.isLeft()) {
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        AppSnackBar.showError(context, kReceiptCodeCheckFailedMessage);
+        return;
+      }
       final isUsed = checkResult.fold((_) => false, (used) => used);
       if (isUsed) {
         if (!mounted) return;
@@ -361,10 +369,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           _isSubmitting = false;
           _isReceiptCodeValid = false;
         });
-        AppSnackBar.showError(
-          context,
-          'كود الإيصال الخماسي ($code) مستخدم مسبقاً في النظام ولا يمكن تكراره.',
-        );
+        AppSnackBar.showError(context, kReceiptCodeUsedMessage);
         return;
       }
     }
@@ -414,7 +419,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     await result.fold(
       (failure) async {
         setState(() => _isSubmitting = false);
-        AppSnackBar.showError(context, failure.message);
+        // TAS-903: an upload intent refusal in the app language.
+        AppSnackBar.showError(
+          context,
+          subscriptionFailureText(AppLocalizations.of(context)!, failure),
+        );
       },
       (requestId) async {
         final isFree =
@@ -749,107 +758,35 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     );
   }
 
-  InputDecoration _buildM3InputDecoration({
-    required BuildContext context,
-    required String labelText,
-    String? hintText,
-    String? helperText,
-    Widget? prefixIcon,
-    Widget? suffixIcon,
-    EdgeInsetsGeometry? contentPadding,
-    bool desktop = false,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return InputDecoration(
-      labelText: labelText,
-      hintText: hintText,
-      helperText: helperText,
-      prefixIcon: prefixIcon,
-      suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: colorScheme.surfaceContainerLowest,
-      labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.normal,
-        color: colorScheme.onSurfaceVariant,
-      ),
-      floatingLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: colorScheme.primary,
-      ),
-      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: colorScheme.outline.withValues(alpha: 0.6),
-      ),
-      helperStyle: Theme.of(
-        context,
-      ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
-      errorStyle: Theme.of(context).textTheme.bodySmall?.copyWith(),
-      contentPadding:
-          contentPadding ??
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.error),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
-      ),
-    );
-  }
-
+  // TAS-640: the fields come from the design kit (C-08), so they look like
+  // every other form and still take part in `_formKey.validate()`.
   Widget _buildNameField(
     TextEditingController controller,
     String label, {
-    bool desktop = false,
+    Key? key,
   }) {
-    return TextFormField(
+    return TashilTextFormField(
+      key: key,
       controller: controller,
-      style: Theme.of(context).textTheme.bodyLarge,
-      decoration: _buildM3InputDecoration(
-        context: context,
-        labelText: label,
-        desktop: desktop,
-        contentPadding: desktop
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 16)
-            : const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-      ),
+      label: label,
+      isRequired: true,
+      textInputAction: TextInputAction.next,
       validator: (v) => (v == null || v.trim().isEmpty) ? 'مطلوب' : null,
     );
   }
 
-  Widget _buildPhoneField(ColorScheme colorScheme, {bool desktop = false}) {
-    return TextFormField(
+  Widget _buildPhoneField() {
+    return TashilTextFormField(
+      key: const Key('add_delegate_phone_field'),
       controller: _phoneController,
+      label: 'رقم الهاتف (لتسجيل الدخول)',
+      isRequired: true,
+      supportingText: 'مثال: 01xxxxxxxxx',
       keyboardType: TextInputType.phone,
+      textDirection: TextDirection.ltr,
+      textInputAction: TextInputAction.next,
+      leadingIcon: Icons.phone_android_rounded,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: Theme.of(context).textTheme.bodyLarge,
-      decoration: _buildM3InputDecoration(
-        context: context,
-        labelText: 'رقم الهاتف (لتسجيل الدخول) *',
-        hintText: '01xxxxxxxxx',
-        desktop: desktop,
-        prefixIcon: Icon(
-          Icons.phone_android_rounded,
-          size: 20,
-          color: colorScheme.primary,
-        ),
-      ),
       validator: (v) {
         if (v == null || v.trim().isEmpty) return 'يرجى إدخال رقم الهاتف';
         if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(v.trim())) {
@@ -860,29 +797,24 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     );
   }
 
-  Widget _buildNationalIdField(
-    ColorScheme colorScheme, {
-    bool desktop = false,
-  }) {
-    return TextFormField(
+  Widget _buildNationalIdField() {
+    return TashilTextFormField(
+      key: const Key('add_delegate_national_id_field'),
       controller: _nationalIdController,
+      // TAS-640 (Grok note 5): a short label that is never cut at 200% text;
+      // the 14 / 15 digits and the default-password note move to the
+      // supporting text, same meaning.
+      label: 'الرقم القومي أو الهوية',
+      isRequired: true,
+      supportingText:
+          'الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب',
       keyboardType: TextInputType.number,
+      textDirection: TextDirection.ltr,
+      leadingIcon: Symbols.credit_card_rounded,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(delegateIdMaxDigits),
       ],
-      style: Theme.of(context).textTheme.bodyLarge,
-      decoration: _buildM3InputDecoration(
-        context: context,
-        labelText: 'الرقم القومي (14) أو الهوية الإماراتية (15) للباسورد *',
-        helperText: 'يُعتمد رقم الهوية ككلمة مرور افتراضية لتسجيل دخول المندوب',
-        desktop: desktop,
-        prefixIcon: Icon(
-          Symbols.credit_card_rounded,
-          size: 20,
-          color: colorScheme.primary,
-        ),
-      ),
       validator: (v) {
         if (v == null || v.trim().isEmpty) return 'يرجى إدخال الرقم القومي';
         if (!isValidDelegateId(v)) {
@@ -892,6 +824,41 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       },
     );
   }
+
+  /// Name, father's name and family name side by side, then phone and ID.
+  List<Widget> _personalFields() => [
+    const RequiredFieldsNote(),
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _buildNameField(
+            _firstNameController,
+            'الاسم الأول',
+            key: const Key('add_delegate_first_name_field'),
+          ),
+        ),
+        const SizedBox(width: TashilSpacing.sm),
+        Expanded(
+          child: _buildNameField(
+            _secondNameController,
+            'اسم الأب',
+            key: const Key('add_delegate_second_name_field'),
+          ),
+        ),
+        const SizedBox(width: TashilSpacing.sm),
+        Expanded(
+          child: _buildNameField(
+            _thirdNameController,
+            'اللقب',
+            key: const Key('add_delegate_third_name_field'),
+          ),
+        ),
+      ],
+    ),
+    _buildPhoneField(),
+    _buildNationalIdField(),
+  ];
 
   Widget _buildPersonalInfoCard(ColorScheme colorScheme) {
     return Card(
@@ -904,29 +871,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _buildNameField(_firstNameController, 'الاسم الأول *'),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildNameField(_secondNameController, 'اسم الأب *'),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildNameField(_thirdNameController, 'اللقب *'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildPhoneField(colorScheme),
-            const SizedBox(height: 12),
-            _buildNationalIdField(colorScheme),
-          ],
-        ),
+        child: FormColumn(gap: TashilSpacing.md, children: _personalFields()),
       ),
     );
   }
@@ -1239,43 +1184,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       AddDelegateSectionCard(
         icon: Icons.badge_rounded,
         title: 'البيانات الشخصية للمندوب',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _buildNameField(
-                    _firstNameController,
-                    'الاسم الأول *',
-                    desktop: true,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildNameField(
-                    _secondNameController,
-                    'اسم الأب *',
-                    desktop: true,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildNameField(
-                    _thirdNameController,
-                    'اللقب *',
-                    desktop: true,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _buildPhoneField(colorScheme, desktop: true),
-            const SizedBox(height: 16),
-            _buildNationalIdField(colorScheme, desktop: true),
-          ],
-        ),
+        // TAS-640: `FormColumn` keeps the fields at 560dp inside the
+        // desktop column; the column split itself is unchanged.
+        child: FormColumn(children: _personalFields()),
       ),
       const SizedBox(height: 16),
       AddDelegateSectionCard(

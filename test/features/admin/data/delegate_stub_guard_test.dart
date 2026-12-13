@@ -36,44 +36,6 @@ void main() {
     });
   });
 
-  group('delete_delegate targets', () {
-    Future<FakeFirebaseFirestore> seed() async {
-      final fs = FakeFirebaseFirestore();
-      for (final o in ['o1', 'o2', 'o3']) {
-        await fs.doc('organizations/$o').set({'name': o});
-        await fs.doc('organizations/$o/companies/smotchi').set({'name': 'smotchi'});
-        await fs.doc('organizations/$o/companies/other').set({'name': 'other'});
-      }
-      return fs;
-    }
-
-    test('empty companyUID: found through the chain companies (stub case)', () async {
-      final fs = await seed();
-      await fs.doc('organizations/o1/companies/smotchi/delegates/u1').set({'status': 'rejected'});
-      final t = await resolveDelegateDeleteTargets(
-        firestore: fs, delegateUid: 'u1', companyUID: '', organizationUID: 'o1');
-      expect(t.map((r) => r.path), ['organizations/o1/companies/smotchi/delegates/u1']);
-    });
-
-    test('empty companyUID: users/{uid}.companyUID, all chain copies', () async {
-      final fs = await seed();
-      await fs.doc('users/u2').set({'companyUID': 'smotchi', 'role': 'delegate'});
-      await fs.doc('organizations/o1/companies/smotchi/delegates/u2').set({'uid': 'u2'});
-      await fs.doc('organizations/o3/companies/smotchi/delegates/u2').set({'uid': 'u2'});
-      final t = await resolveDelegateDeleteTargets(
-        firestore: fs, delegateUid: 'u2', companyUID: '', organizationUID: '');
-      expect(t.map((r) => r.path).toSet(), {
-        'organizations/o1/companies/smotchi/delegates/u2',
-        'organizations/o3/companies/smotchi/delegates/u2',
-      });
-    });
-
-    test('nothing found: empty list (caller fails visibly, request not approved)', () async {
-      final fs = await seed();
-      final t = await resolveDelegateDeleteTargets(
-        firestore: fs, delegateUid: 'ghost', companyUID: '', organizationUID: 'o1');
-      expect(t, isEmpty);
-      expect(kDeleteDelegateNotFoundMessage, contains('لم تتم الموافقة'));
-    });
-  });
 }
+// TAS-666: delete requests are decided by approveDelegateDeleteRequest
+// (see delete_request_decision_test.dart and the functions emulator test).

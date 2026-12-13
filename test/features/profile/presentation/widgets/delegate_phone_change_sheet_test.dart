@@ -11,6 +11,8 @@ class _FakeOtp implements PhoneChangeOtp {
   String? sentTo;
   String? confirmed;
   String? failWith;
+  String? sendFailWith;
+  final sends = <bool>[];
   @override
   Future<void> sendCode({
     required String e164Phone,
@@ -19,6 +21,8 @@ class _FakeOtp implements PhoneChangeOtp {
     required void Function(String code) onFailed,
   }) async {
     sentTo = e164Phone;
+    sends.add(resend);
+    if (sendFailWith != null) onFailed(sendFailWith!);
   }
 
   @override
@@ -120,6 +124,40 @@ void main() {
     expect(find.text('الكود غلط. اتأكد منه وجرّب تاني.'), findsOneWidget);
   });
 
+  // TAS-919: a send that fails (onFailed, then the send ends) must not leave
+  // the sheet busy: the spinner goes, the reason shows, and resend works.
+  testWidgets('a failed send ends busy, shows the reason and can resend',
+      (tester) async {
+    final calls = <String>[];
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      calls.add(name);
+      return {'e164': '+201000000002'};
+    });
+    final otp = _FakeOtp()..sendFailWith = 'too-many-requests';
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (_) {},
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
+    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('محاولات كتير النهارده. جرّب بكرة.'), findsOneWidget);
+    expect(otp.sends, [false]);
+
+    otp.sendFailWith = null;
+    await tester.tap(find.text('إعادة إرسال الكود'));
+    await tester.pumpAndSettle();
+    expect(otp.sends, [false, true]);
+    expect(calls, ['requestDelegatePhoneChange']);
+    expect(find.byKey(const Key('phone_change_error')), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('picking the UAE sends a 05 number', (tester) async {
     Map<String, dynamic>? sent;
     final api = DelegatePhoneChangeApi(call: (name, data) async {
@@ -161,5 +199,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('إلغاء'), findsOneWidget);
     expect(find.text('الإلغاء'), findsNothing);
+  });
+
+  // TAS-746: digits start on the left in Arabic and English.
+  testWidgets('phone, ID and code fields are LTR and left-aligned', (tester) async {
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      return {'phoneNumber': '01000000002'};
+    });
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: _FakeOtp(), refreshToken: () async {}),
+      (_) {},
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    void expectLeftLtr(String key) {
+      final field = tester.widget<EditableText>(find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.byType(EditableText),
+      ));
+      expect(field.textDirection, TextDirection.ltr, reason: key);
+      expect(field.textAlign, TextAlign.left, reason: key);
+    }
+
+    expectLeftLtr('phone_change_new_phone');
+    expectLeftLtr('phone_change_national_id');
+
+    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
+    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expectLeftLtr('phone_change_code');
   });
 }

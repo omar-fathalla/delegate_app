@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -991,7 +992,31 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Scaffold(
+    // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+    // Scaffold, so a snackbar that stays until closed floats above it.
+    final Widget? fab = _readOnly
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: () async {
+              final res = await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(
+                    value: context.read<PenaltyBloc>(),
+                    child: AdminCreatePenaltyPage(
+                      adminDelegate: widget.adminDelegate,
+                    ),
+                  ),
+                ),
+              );
+              if (res == true) {
+                _loadData();
+              }
+            },
+            icon: const Icon(Icons.add_rounded),
+            label: Text(AppLocalizations.of(context)!.penNewPenalty),
+          );
+    final shellHosted = ShellFabHost.maybeOf(context) != null;
+    final scaffold = Scaffold(
       appBar: widget.showAppBar
           ? AppBar(
               title: Text(
@@ -1028,27 +1053,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ],
             )
           : null,
-      floatingActionButton: _readOnly
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () async {
-                final res = await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BlocProvider.value(
-                      value: context.read<PenaltyBloc>(),
-                      child: AdminCreatePenaltyPage(
-                        adminDelegate: widget.adminDelegate,
-                      ),
-                    ),
-                  ),
-                );
-                if (res == true) {
-                  _loadData();
-                }
-              },
-              icon: const Icon(Icons.add_rounded),
-              label: Text(AppLocalizations.of(context)!.penNewPenalty),
-            ),
+      floatingActionButton: shellHosted ? null : fab,
       body: Column(
         children: [
           // 1. Top Multi-Branch & Filter Section
@@ -1178,6 +1183,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           ),
         ],
       ),
+    );
+    return ShellFab(
+      fab: shellHosted ? fab : null,
+      child: scaffold,
     );
   }
 
@@ -1880,7 +1889,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                           ),
                           child: Text(
-                            widget.penalty.status.displayName,
+                            widget.penalty.status.localizedName(AppLocalizations.of(context)!),
                             style: HrFont.labelSmallOf(context)?.copyWith(
                               color: statusColor,
                               fontWeight: FontWeight.bold,
@@ -2025,7 +2034,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
               Row(
                 children: [
                   Text(
-                    widget.penalty.category.displayName,
+                    widget.penalty.category.localizedName(AppLocalizations.of(context)!),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w500,
@@ -2391,7 +2400,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               .map((st) {
                             return PopupMenuItem(
                               value: st,
-                              child: Text(st.displayName, style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
+                              child: Text(st.localizedName(AppLocalizations.of(context)!), style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
                             );
                           }).toList(),
                           child: Container(
@@ -2406,7 +2415,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    widget.penalty.status.displayName,
+                                    widget.penalty.status.localizedName(AppLocalizations.of(context)!),
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 1,
                                     style: Theme.of(context).textTheme.labelMedium?.copyWith(

@@ -7,9 +7,9 @@
 - **Do not** change `pubspec.lock` as a side effect — keep it byte-identical when only pinning docs/tooling. It changes on purpose in a Flutter/Dart bump or a dependency upgrade done as its own Linear ticket and branch (user decision 2026-11-26: prefer the newest packages, especially for design, instead of building on old versions; e.g. TAS-374 moved the app to `material_ui` / `cupertino_ui`). Check `flutter pub get --enforce-lockfile` and the minimum Flutter version the lock needs against CI and the release workflows.
 
 ## Binary Builds & Compilation
-- **Do NOT execute `flutter build apk` (or any build variant like `flutter build appbundle`, `flutter build ipa`) automatically or proactively.**
-- Only run build commands when the user explicitly and directly asks to build the APK/app.
-- For all code changes, validations, and tests, use only `flutter analyze` and `flutter test`.
+- **Dev APK for testing: allowed without asking** (user rule 2026-12-13, also in `../CLAUDE.md`). When a test on a device or emulator needs it, build `flutter build apk --flavor dev --release --dart-define=ENV=dev` (or the gate's `apk` step) from a worktree on `origin/dev` or the ticket branch, into `qa-screens/batch-<sha>/`. If `android/local.properties` is missing, copy it from another worktree that has `devMapsAndroidKey`, without printing it.
+- **Still ask first:** prod / store builds (`--flavor prod`, `flutter build appbundle`, `flutter build ipa` for upload) and any upload to Play, App Store or Firebase App Distribution.
+- For code changes and validations that need no device, use `flutter analyze` and `flutter test`.
 
 ## Git & Version Control Policy
 - **Feature branches to `dev`: no question needed (user decision 2026-12-10, TAS-812).** A verified change the user asked for is committed on its branch, pushed, opened as a PR to `dev`, and merged through `bash scripts/ci/merge_guard.sh <pr> --merge` once CI is green.
@@ -27,6 +27,11 @@
 ## Firebase Storage & Security Rules (Feedback & Uploads Across All 9 User Roles)
 - All authenticated users across all 9 roles must have full permission to upload feedback screenshots to `/feedback_screenshots/{fileName}` and submit to `/feedbacks`.
 - Whenever upload paths are created or updated, ensure `storage.rules` and `firestore.rules` are synchronized and deployed to Firebase.
+
+## Firestore Rules Compile Budget (TAS-542)
+- Google rejects a ruleset whose compile takes more than about 6 s (`503 UNAVAILABLE`, the deploy fails); `firestore.deploy.rules` compiles in about 4-5.5 s on tashil-dev (December 2026). `test/rules/deploy-rules-build.test.js` holds it to `test/rules/deploy-rules-budget.json` (token count, top-scope function count).
+- Declare a new rules helper inside the `match` block that uses it, not in the top scope. Keep `/{path=**}/delegates/{delegateId}` and the helpers it shares with `/organizations/{orgId}` flat; never copy a helper into two blocks (TAS-339 measured copies slower).
+- **Raising the budget** is allowed only in the same PR that grows the file, with probe numbers in the PR description: `bash scripts/rules_compile_probe.sh --compare origin/dev:firestore.deploy.rules firestore.deploy.rules 10` (`:test` on tashil-dev only, no deploy; prints tiny / base / candidate p50, p90 and the difference). Run `node scripts/build_firestore_rules.js` first so `firestore.deploy.rules` matches `firestore.rules` (the probe warns when it is stale). A PR that shrinks the file lowers the budget in the same commit.
 
 ## Cache-First & Offline-First Performance Standard
 - For frequently viewed data (Notifications, Photo Permissions, Penalties, Directory, Profiles):

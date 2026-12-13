@@ -23,6 +23,11 @@ class TrustedTimeService {
   Duration _serverOffset = Duration.zero;
   bool _isSynced = false;
 
+  /// TAS-556: the boot clock read together with [_baseServerTime] (same
+  /// probe, set in the same synchronous step). Null before a sync in this
+  /// run or where there is no boot clock.
+  int? _bootAtSync;
+
   Timer? _tickerTimer;
   final StreamController<DateTime> _liveClockController =
       StreamController<DateTime>.broadcast();
@@ -59,15 +64,19 @@ class TrustedTimeService {
   @visibleForTesting
   Future<void> recordServerTime(DateTime serverTime) => _saveAnchor(serverTime);
 
-  Future<void> _saveAnchor(DateTime serverTime) async {
+  Future<void> _saveAnchor(
+    DateTime serverTime, {
+    int? bootMs,
+    DateTime? wallAt,
+  }) async {
     final store = _anchorStore;
-    final boot = _bootClock.elapsedMs();
+    final boot = bootMs ?? _bootClock.elapsedMs();
     if (store == null || boot == null) return;
     await store.write(
       TrustedTimeAnchor(
         serverMs: serverTime.millisecondsSinceEpoch,
         bootMs: boot,
-        wallMs: DateTime.now().millisecondsSinceEpoch,
+        wallMs: (wallAt ?? DateTime.now()).millisecondsSinceEpoch,
       ),
     );
   }
@@ -89,6 +98,30 @@ class TrustedTimeService {
     }
     return DateTime.now().add(_serverOffset);
   }
+
+  /// TAS-556: the time a permission photo is taken and whether it is
+  /// trusted, from one reading ([decideTrustedNow]). [now] is not changed:
+  /// attendance, the subscription cycle and the live clocks keep using it.
+  /// The saved anchor is read only when not synced in this run.
+  TrustedNow nowWithTrust() {
+    final store = _anchorStore;
+    return decideTrustedNow(
+      syncedThisRun: _isSynced,
+      baseServerMs: _baseServerTime.millisecondsSinceEpoch,
+      bootAtSyncMs: _bootAtSync,
+      bootNowMs: _isSynced ? _bootClock.elapsedMs() : null,
+      stopwatchMs: _monotonicStopwatch.elapsedMilliseconds,
+      wallNowMs: DateTime.now().millisecondsSinceEpoch,
+      offline: () => store == null ? null : captureOfflineTime(),
+    );
+  }
+
+  /// TAS-556: the in-memory sync pair, for tests.
+  @visibleForTesting
+  ({int baseServerMs, int? bootAtSyncMs}) get syncPairForTest => (
+    baseServerMs: _baseServerTime.millisecondsSinceEpoch,
+    bootAtSyncMs: _bootAtSync,
+  );
 
   /// Stream of trusted [DateTime] that ticks every second for UI live clocks.
   Stream<DateTime> get liveClockStream => _liveClockController.stream;
@@ -124,6 +157,9 @@ class TrustedTimeService {
 
       final snapshot = await docRef.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 5));
       final endTime = DateTime.now();
+      // TAS-556: the boot clock at the same moment as endTime, kept with the
+      // server time it belongs to (no await between reading and storing).
+      final bootAtEnd = _bootClock.elapsedMs();
 
       if (snapshot.exists) {
         final data = snapshot.data();
@@ -136,11 +172,16 @@ class TrustedTimeService {
           final calibratedServerTime = serverTs.toDate().add(latency);
 
           _baseServerTime = calibratedServerTime;
+          _bootAtSync = bootAtEnd;
           _monotonicStopwatch.reset();
           _monotonicStopwatch.start();
           _serverOffset = calibratedServerTime.difference(DateTime.now());
           _isSynced = true;
-          await _saveAnchor(calibratedServerTime);
+          await _saveAnchor(
+            calibratedServerTime,
+            bootMs: bootAtEnd,
+            wallAt: endTime,
+          );
           debugPrint(
             '[TrustedTimeService] Server time synced successfully: $_baseServerTime (Offset: ${_serverOffset.inMilliseconds}ms)',
           );

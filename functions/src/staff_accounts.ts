@@ -4,7 +4,7 @@ import {normalizePhone} from "./delegate_login_logic";
 import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
-  inviteScope, isOrphanInviteAccount, storedStaffRole,
+  inviteScope, isOrphanInviteAccount, storedStaffRole, inviteWasClaimed, memberDocPaths, normalizedEmails,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 import {takeStaffRate as takeRate} from "./staff_rate";
@@ -293,29 +293,21 @@ export const claimInvite = functions.region("us-central1")
  * users doc under another id with its email. Reads only.
  */
 async function accountLinks(
-  uid: string, email: string, rawEmail: unknown,
+  uid: string, rawEmail: unknown,
   scope: {organizationId: string; companyId: string | null},
 ): Promise<{hasMembership: boolean; emailHasProfile: boolean}> {
   const db = admin.firestore();
-  const emails = Array.from(new Set([email, typeof rawEmail === "string" ? rawEmail.trim() : ""]
-    .filter((x) => x.length > 0)));
+  const emails = normalizedEmails(rawEmail);
   const [byEmail, byUid, profiles] = await Promise.all([
     db.collection("invites").where("email", "in", emails).limit(50).get(),
     db.collection("invites").where("claimedByUid", "==", uid).limit(1).get(),
     db.collection("users").where("email", "in", emails).limit(1).get(),
   ]);
-  const claimed = (d: Record<string, unknown>) =>
-    d.status === "claimed" || Boolean(d.claimedByUid || d.claimedBy || d.claimedAt);
-  let hasMembership = !byUid.empty || byEmail.docs.some((x) => claimed(x.data()));
+  let hasMembership = !byUid.empty || byEmail.docs.some((x) => inviteWasClaimed(x.data()));
   if (!hasMembership) {
     const paths = new Set<string>();
-    const add = (o: unknown, c: unknown) => {
-      if (typeof o !== "string" || !o || o.includes("/")) return;
-      paths.add(`organizations/${o}/members/${uid}`);
-      if (typeof c === "string" && c && !c.includes("/")) {
-        paths.add(`organizations/${o}/companies/${c}/members/${uid}`);
-      }
-    };
+    const add = (o: unknown, c: unknown) => memberDocPaths(o, c, uid).forEach((x) => paths.add(x));
+    // TAS-693: the invite being registered too (the web check has no invite yet).
     add(scope.organizationId, scope.companyId);
     byEmail.docs.forEach((x) => add(x.get("organizationId"), x.get("companyId")));
     const snaps = await db.getAll(...Array.from(paths).map((x) => db.doc(x)));
@@ -381,7 +373,7 @@ export const registerInvitedAdmin = functions.region("us-central1")
         // admin claims claimInvite sets. Any other account is left as it is.
         const existing = await admin.auth().getUserByEmail(email);
         const profile = await admin.firestore().collection("users").doc(existing.uid).get();
-        const links = await accountLinks(existing.uid, email, inv.email, scope);
+        const links = await accountLinks(existing.uid, inv.email, scope);
         if (isOrphanInviteAccount({
           customClaims: existing.customClaims ?? null,
           providerIds: existing.providerData.map((x) => x.providerId),

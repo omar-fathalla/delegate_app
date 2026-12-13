@@ -288,6 +288,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personalPhoto => 'Personal Photo';
 
   @override
+  String get profileDocReplaceBlockedDuringIdReview =>
+      'The delegate is waiting for the new ID card to be reviewed. You can change the photo or receipt after it is approved.';
+
+  @override
+  String profileDocEditSheetTitle(String title) {
+    return 'Update $title';
+  }
+
+  @override
+  String get profileDocEditTakePhoto => 'Take a photo with the camera';
+
+  @override
+  String get profileDocEditPickFromGallery => 'Choose a photo from the gallery';
+
+  @override
+  String get profileDocEditUploading =>
+      'Uploading and updating the document...';
+
+  @override
+  String profileDocEditSupervisorIdSent(String title) {
+    return '$title updated. The delegate is on hold until the admin reviews the ID card.';
+  }
+
+  @override
+  String profileDocEditSupervisorDocSent(String title) {
+    return '$title updated and will be reviewed by the admin. The delegate keeps working.';
+  }
+
+  @override
+  String profileDocEditUpdated(String title) {
+    return '$title updated successfully!';
+  }
+
+  @override
+  String profileDocEditSentForReview(String title) {
+    return '$title uploaded and waiting for review. You can keep working until it is reviewed.';
+  }
+
+  @override
+  String get profileDocNationalIdFront => 'National ID card (front)';
+
+  @override
+  String get profileDocNationalIdBack => 'National ID card (back)';
+
+  @override
+  String get profileDocEditReplace => 'Edit / Replace';
+
+  @override
+  String get profileDocApprove => 'Approve';
+
+  @override
+  String get profileDocReject => 'Reject';
+
+  @override
+  String profileDocApproved(String title) {
+    return '$title approved';
+  }
+
+  @override
+  String profileDocRejected(String title) {
+    return '$title rejected';
+  }
+
+  @override
   String get nationalId => 'National ID';
 
   @override
@@ -1033,7 +1097,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backToHome => 'Back to home';
 
   @override
-  String get taskNotFound => 'This task does not exist or was deleted.';
+  String get taskNotFound =>
+      'This task does not exist or is no longer available to you.';
 
   @override
   String get prescribedActionLabel => 'Action in the schedule';
@@ -1944,6 +2009,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String attInsideBranchWithDistance(Object branch, Object meters) {
     return 'You are within range of $branch ($meters m)';
   }
+
+  @override
+  String get attPickBranchTitle =>
+      'You are within range of more than one branch. Pick the branch you work at';
 
   @override
   String attOutsideBranchWithRadius(Object meters, Object radius) {
@@ -3210,6 +3279,203 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catOther => 'Other';
 
   @override
+  String get prsPageTitle => 'Fine rules and settings';
+
+  @override
+  String get prsPageSubtitle =>
+      'Manage violation items, confidentiality and visibility';
+
+  @override
+  String get prsSyncTitle => 'Sync the official schedule';
+
+  @override
+  String prsSyncBody(int count) {
+    return 'Any items missing from the approved official schedule ($count violations) will be imported. Items already there will not change. Continue?';
+  }
+
+  @override
+  String get prsSyncAction => 'Sync';
+
+  @override
+  String prsSyncAddedSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count missing items were added from the official schedule.',
+      one: '1 missing item was added from the official schedule.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prsSyncNothingMissingSnack =>
+      'All official schedule items are already there. Nothing was changed.';
+
+  @override
+  String prsSyncError(String error) {
+    return 'Could not sync the official schedule: $error';
+  }
+
+  @override
+  String get prsSeedErrorTitle => 'Could not load the official schedule';
+
+  @override
+  String get prsSeedErrorBody =>
+      'There are no fine items yet and adding the official schedule failed. Check the connection and try again.';
+
+  @override
+  String get prsAddFab => 'Add fine';
+
+  @override
+  String get prsStatTotal => 'Total items';
+
+  @override
+  String get prsConfidentialShort => 'Confidential';
+
+  @override
+  String get prsPublicShort => 'Public';
+
+  @override
+  String get prsSearchHint => 'Search fine items or categories...';
+
+  @override
+  String get prsFilterConfidential => 'Confidential (4 roles only)';
+
+  @override
+  String get prsConfidentialRule => 'Confidential fine';
+
+  @override
+  String get prsPublicRule => 'Public fine';
+
+  @override
+  String get prsConfidentialExplain =>
+      'This fine is confidential and visible only to:\n• Super Admin\n• Technical Support\n• The company admin / supervisor\n• The delegate who committed the violation.';
+
+  @override
+  String get prsPublicExplain =>
+      'This fine is public and visible to all the supervisors and branches marketing managers involved.';
+
+  @override
+  String get prsGotIt => 'OK';
+
+  @override
+  String get prsConfidentialTooltip => 'Confidential fine (tap for details)';
+
+  @override
+  String get prsPublicTooltip => 'Public fine (tap for details)';
+
+  @override
+  String get prsMakePublicTooltip => 'Remove restriction (make public)';
+
+  @override
+  String get prsMakeConfidentialTooltip =>
+      'Restrict the fine (make confidential)';
+
+  @override
+  String get prsEditTooltip => 'Edit';
+
+  @override
+  String get prsFirstFineTooltip => 'First fine';
+
+  @override
+  String get prsRepeatFineTooltip => 'If repeated';
+
+  @override
+  String get prsEmptyTitle => 'No fine items match your search';
+
+  @override
+  String get prsEmptyBody =>
+      'Add a new fine with the button below, or sync the official schedule.';
+
+  @override
+  String prsRestrictedSnack(String title) {
+    return 'The fine ($title) is now confidential and limited to 4 roles only.';
+  }
+
+  @override
+  String prsUnrestrictedSnack(String title) {
+    return 'The fine ($title) is now public.';
+  }
+
+  @override
+  String prsToggleError(String error) {
+    return 'Could not change the fine\'s confidentiality: $error';
+  }
+
+  @override
+  String get prsEditRuleTitle => 'Edit fine item';
+
+  @override
+  String get prsAddRuleTitle => 'Add a new fine';
+
+  @override
+  String get prsFormSection => 'Fine and violation details';
+
+  @override
+  String get prsNameLabel => 'Fine / violation name *';
+
+  @override
+  String get prsNameHint => 'e.g. late for work, no ID card...';
+
+  @override
+  String get prsNameRequired => 'Enter the fine name';
+
+  @override
+  String get prsFirstFineLabel => 'First fine amount *';
+
+  @override
+  String get prsRequired => 'Required';
+
+  @override
+  String get prsInvalidAmount => 'Enter a valid amount';
+
+  @override
+  String get prsRepeatFineLabel => 'Repeat amount (optional)';
+
+  @override
+  String get prsCategoryLabel => 'Violation category';
+
+  @override
+  String get prsConfidentialSwitchHint =>
+      'When on: shown only to Super Admin, Technical Support, the company supervisor and the delegate involved.';
+
+  @override
+  String get prsUpdatedSnack => 'The fine was updated.';
+
+  @override
+  String get prsAddedSnack => 'The new fine item was added.';
+
+  @override
+  String prsSaveError(String error) {
+    return 'Could not save the fine item: $error';
+  }
+
+  @override
+  String get prsSaveChanges => 'Save changes';
+
+  @override
+  String get prsAddRuleButton => 'Add fine';
+
+  @override
+  String get prsDeleteConfirmTitle => 'Confirm delete';
+
+  @override
+  String prsDeleteConfirmBody(String title) {
+    return 'Are you sure you want to delete the fine item:\n\"$title\" from the schedule?';
+  }
+
+  @override
+  String get prsDeletedSnack => 'The fine item was deleted.';
+
+  @override
+  String prsDeleteError(String error) {
+    return 'Could not delete the item: $error';
+  }
+
+  @override
+  String get catLateArrival => 'Late arrival';
+
+  @override
   String get themeModeTitle => 'Appearance';
 
   @override
@@ -3411,6 +3677,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get profileIdentityEditViaSupervisor =>
       'To change your name or email, please contact your supervisor.';
+
+  @override
+  String attOutsideChainBranches(String chain) {
+    return 'You\'re not at a branch of $chain';
+  }
+
+  @override
+  String attMoveCloserInChain(String chain) {
+    return 'Move closer to a branch of $chain to check in';
+  }
+
+  @override
+  String get attSwitchChain => 'Change chain';
 
   @override
   String attYouAreAtChainBranch(String chain, String branch) {
@@ -3633,6 +3912,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check the mobile number your company registered and your 14-digit national ID. If you don\'t remember the number, your supervisor knows it';
 
   @override
+  String get delegateMsgWrongPhoneTitle => 'This mobile number is wrong';
+
+  @override
+  String get delegateMsgWrongPhoneBody =>
+      'This mobile number isn\'t registered to you. Call your supervisor to check your number.';
+
+  @override
+  String get delegateMsgWrongNationalIdTitle => 'The ID card number is wrong';
+
+  @override
+  String get delegateMsgWrongNationalIdBody =>
+      'The ID card number you entered is wrong. Call your supervisor to check it.';
+
+  @override
   String get delegateMsgTooManyAttemptsTitle => 'Wait a little';
 
   @override
@@ -3710,6 +4003,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get delegateMsgSignInAgainBody =>
       'There was a system update. Sign in with the same mobile number and national ID';
+
+  @override
+  String get delegateMsgIdCardChangedBody =>
+      'Your ID card was changed and is waiting for the administration\'s review. You can sign in once it is reviewed.';
 
   @override
   String get delegateMsgDeviceUnreadableTitle => 'A problem with this phone';
@@ -4201,6 +4498,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hrAttReasonClean => 'Clean, no fraud alerts';
+
+  @override
+  String get hrAttPickCompanyOrChain =>
+      'Pick a company or a chain from the admin screen to see attendance.';
+
+  @override
+  String get hrAttViewerDenied =>
+      'Your account has no permission to see this attendance.';
+
+  @override
+  String get hrAttViewerCheckFailed =>
+      'Couldn\'t verify your account. Check the internet and try again.';
+
+  @override
+  String get hrAttAuditLoadError =>
+      'Couldn\'t load the day\'s security alerts, so attendance is not shown. Try again.';
+
+  @override
+  String get hrAttLeavesLoadError =>
+      'Couldn\'t load the approved leaves, so attendance is not shown. Try again.';
 
   @override
   String hrAttRefreshError(String error) {
@@ -6852,7 +7169,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hrTabsPhotoPermissionExists =>
-      '⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.';
+      'This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.';
 
   @override
   String get hrTabsRequestPhotoPermission => 'Request photo permission';
@@ -7023,6 +7340,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String hrTabsRequestedBranches(int count) {
+    return 'Requested branches ($count):';
+  }
+
+  @override
   String get hrTabsCancelRequest => 'Cancel request';
 
   @override
@@ -7062,16 +7384,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrTabsBranchScope => 'Branch scope:';
 
   @override
-  String hrTabsAllBranchesCount(int count) {
-    return 'All branches ($count)';
-  }
-
-  @override
   String get hrTabsPermissionAppliesAllBranches =>
       'The photo permission will apply automatically to all approved company branches.';
-
-  @override
-  String get hrTabsSubmitForApproval => 'Submit for approval (all branches)';
 
   @override
   String get hrTabsChainsLoadError =>
@@ -8309,6 +8623,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sppRequestedBranches(int count) {
+    return 'Requested branches ($count)';
+  }
+
+  @override
+  String get sppNoRequestedBranches => 'No requested branches';
+
+  @override
   String get sppNoApprovedBranches => 'No approved branches';
 
   @override
@@ -8390,12 +8712,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supDelHoldNotAllowed => 'You can\'t lift this suspension.';
 
   @override
+  String get supDelHoldSeededNotAllowed =>
+      'This is an old suspension with an unknown reason. Only technical support or the system admin can lift it.';
+
+  @override
   String get supDelHoldMissingStillSuspended =>
       'This suspension doesn\'t exist. The delegate is still suspended for another reason.';
 
   @override
   String get supDelHoldMissing =>
       'This suspension doesn\'t exist on the delegate\'s account.';
+
+  @override
+  String get supDelHoldNoPermission =>
+      'You don\'t have permission to suspend or reactivate this delegate.';
+
+  @override
+  String get supDelHoldCallerInactive => 'Your account is inactive.';
+
+  @override
+  String get supDelHoldStatusNotActionable =>
+      'This delegate\'s status can\'t be changed right now.';
+
+  @override
+  String get supDelHoldFailed => 'Couldn\'t complete the action. Try again.';
 
   @override
   String get supDelSuspendedDone => 'Delegate suspended.';
@@ -8425,6 +8765,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supDelForceLogoutFailed => 'Force sign-out failed';
+
+  @override
+  String get supDelForceLogoutNotFound =>
+      'This delegate is not in this company.';
+
+  @override
+  String get supDelForceLogoutNotAllowed =>
+      'You are not allowed to force this delegate to sign out.';
+
+  @override
+  String get supDelForceLogoutSignIn => 'Sign in again, then try again.';
+
+  @override
+  String get supDelForceLogoutMissingData =>
+      'This delegate\'s details are incomplete, so they cannot be signed out.';
+
+  @override
+  String get supDelForceLogoutRetry =>
+      'Something went wrong on the server. Try again.';
+
+  @override
+  String get supDelForceLogoutNetwork =>
+      'Could not end the session. Check your internet connection.';
+
+  @override
+  String get supDelForceLogoutServiceMissing =>
+      'This service is not available yet. Try again later.';
+
+  @override
+  String supDelForceLogoutSingleCopy(String name) {
+    return '\"$name\" was signed out of this copy only: the national ID is missing or does not match.';
+  }
 
   @override
   String supDelLinkedChainsCount(int count) {
@@ -8542,6 +8914,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editDlgSaveFailed => 'Couldn\'t save the changes. Try again.';
+
+  @override
+  String get editDlgTextSavedImagesFailed =>
+      'Name and mobile number saved, but the photos couldn\'t be uploaded. Try uploading them again.';
+
+  @override
+  String get editDlgImageUnreadable => 'Couldn\'t read the photo.';
 
   @override
   String get editDlgIdRequestSent =>
@@ -9235,6 +9614,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get duCancel => 'Cancel';
 
   @override
+  String get duRequestClosed =>
+      'This request is already closed and needs no decision.';
+
+  @override
+  String get duStatusCancelled => 'Cancelled';
+
+  @override
   String get photoDeptGeneral => 'General';
 
   @override
@@ -9282,19 +9668,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String photoReqChainBranchesCount(String chain, int count) {
-    return '$chain branches ($count)';
-  }
-
-  @override
   String photoReqAppliesChainBranches(String chain) {
     return 'The photo permission will apply automatically to all branches of ($chain) only.';
   }
 
   @override
-  String photoReqSubmitChainBranches(String chain) {
-    return 'Submit for approval ($chain branches)';
+  String photoReqBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get photoReqSubmitForApproval => 'Submit for approval';
 
   @override
   String get photoReqBranchesLoadFailed =>
@@ -9306,8 +9696,1355 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photoReqSent =>
-      'The photo permission request was sent to the marketing team.';
+      'Your photo permission request was sent for approval.';
 
   @override
   String get approverChainAdministration => 'Chain administration';
+
+  @override
+  String get branchReportAction => 'Wrong branch location?';
+
+  @override
+  String get branchReportSheetTitle => 'Wrong branch location?';
+
+  @override
+  String get branchReportSheetIntro =>
+      'Choose the branch you\'re standing in now. Your supervisor will review the report, and the branch location won\'t change until it\'s reviewed.';
+
+  @override
+  String get branchReportNearest => 'Nearest to you';
+
+  @override
+  String get branchReportNoteLabel => 'Note (optional)';
+
+  @override
+  String get branchReportNoteHint =>
+      'e.g. I\'m standing at the branch entrance';
+
+  @override
+  String get branchReportSend => 'Send report';
+
+  @override
+  String get branchReportChooseBranch => 'Choose the branch first';
+
+  @override
+  String get branchReportSent => 'Report sent to your supervisor';
+
+  @override
+  String get branchReportMockedWarning =>
+      'Your location comes from a location-changing app, and your supervisor will see that.';
+
+  @override
+  String branchReportDistance(Object distance) {
+    return '$distance away, per the system';
+  }
+
+  @override
+  String branchReportKm(Object km) {
+    return '$km km';
+  }
+
+  @override
+  String branchReportMeters(Object meters) {
+    return '$meters m';
+  }
+
+  @override
+  String get branchReportAlreadyOpen =>
+      'You already have an open report for this branch. Wait for your supervisor\'s reply.';
+
+  @override
+  String get branchReportFailed =>
+      'The report wasn\'t sent. Check your internet connection and try again.';
+
+  @override
+  String get usageAnalyticsTitle => 'Share usage statistics';
+
+  @override
+  String get usageAnalyticsSubtitle =>
+      'Statistics about how the app is used, to help us improve it. Never your name, phone number or location.';
+
+  @override
+  String get privacyUsageAnalytics => 'Usage statistics';
+
+  @override
+  String get privacyUsageAnalyticsDesc =>
+      'The store version of the app sends usage statistics with Google Analytics for Firebase: which screens are opened, whether sign-in, check-in, check-out and syncing succeeded, and which kind of notification was opened. With them go your account type (for example delegate or HR) and a coded value of your company, used only to group the numbers. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».';
+
+  @override
+  String adminHomeChainsRequested(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Request sent to add $count chains to the company.',
+      one: 'Request sent to add 1 chain to the company.',
+    );
+    return '$_temp0 Once approved, their branches show for every active delegate with a paid subscription.';
+  }
+
+  @override
+  String get adminAttSheetTitle => 'Today\'s check-in and check-out log';
+
+  @override
+  String adminAttSheetCheckedIn(int count) {
+    return 'Present today ($count)';
+  }
+
+  @override
+  String adminAttSheetAbsent(int count) {
+    return 'Absent today ($count)';
+  }
+
+  @override
+  String adminAttSheetTotal(int count) {
+    return 'All delegates ($count)';
+  }
+
+  @override
+  String get adminAttSheetSearchHint =>
+      'Search by delegate name or phone number...';
+
+  @override
+  String get adminAttSheetEmpty => 'No delegates match this search';
+
+  @override
+  String adminAttSheetPhone(String phone) {
+    return 'Phone: $phone';
+  }
+
+  @override
+  String get adminAttSheetPresent => 'Present';
+
+  @override
+  String adminAttSheetCheckIn(String time) {
+    return 'Check-in: $time';
+  }
+
+  @override
+  String adminAttSheetCheckOut(String time) {
+    return 'Check-out: $time';
+  }
+
+  @override
+  String get adminAttSheetNoCheckOut => 'No check-out yet';
+
+  @override
+  String get adminAttSheetBranchPrefix => 'Branch: ';
+
+  @override
+  String get penaltyStatusLabelPendingBranchesMarketing =>
+      'Awaiting branches marketing manager approval';
+
+  @override
+  String get penaltyStatusLabelRejectedByBranchesMarketing =>
+      'Rejected by the branches marketing manager';
+
+  @override
+  String get penaltyStatusLabelPendingGeneralManager =>
+      'Awaiting general manager approval';
+
+  @override
+  String get penaltyStatusLabelRejectedByGeneralManager =>
+      'Rejected by the general manager';
+
+  @override
+  String get penaltyStatusLabelIssued => 'Issued and approved';
+
+  @override
+  String get penaltyStatusLabelAcknowledged => 'Notified';
+
+  @override
+  String get penaltyStatusLabelDeducted => 'Deducted';
+
+  @override
+  String get penaltyStatusLabelDisputed => 'Under dispute';
+
+  @override
+  String get penaltyStatusLabelCancelled => 'Cancelled';
+
+  @override
+  String get dsrTitleAdmin => 'Delegate approvals and requests';
+
+  @override
+  String get dsrTitleStaff => 'Delegate registration and subscription requests';
+
+  @override
+  String get dsrFinancialReportTooltip => 'Financial and inventory report';
+
+  @override
+  String get dsrCompanyBillingTooltip => 'Company dues';
+
+  @override
+  String get dsrLoadError => 'Could not load the requests. Try again.';
+
+  @override
+  String dsrFilterAll(String count) {
+    return 'All $count';
+  }
+
+  @override
+  String dsrFilterPending(String count) {
+    return 'Pending $count';
+  }
+
+  @override
+  String dsrFilterApproved(String count) {
+    return 'Approved $count';
+  }
+
+  @override
+  String dsrFilterRejected(String count) {
+    return 'Rejected $count';
+  }
+
+  @override
+  String get dsrSearchHint => 'Search by delegate, company, or phone...';
+
+  @override
+  String dsrTotal(String count) {
+    return 'Total: $count';
+  }
+
+  @override
+  String get dsrEmptySearchTitle => 'No matching results';
+
+  @override
+  String get dsrEmptySearchSubtitle => 'Try another name or phone number';
+
+  @override
+  String get dsrEmptyPendingTitle => 'No pending subscription requests';
+
+  @override
+  String get dsrEmptyPendingSubtitle =>
+      'All registered delegate requests have been reviewed';
+
+  @override
+  String get dsrEmptyApprovedTitle => 'No approved requests';
+
+  @override
+  String get dsrEmptyApprovedSubtitle =>
+      'No requests have been approved in this cycle yet';
+
+  @override
+  String get dsrEmptyRejectedTitle => 'No rejected requests';
+
+  @override
+  String get dsrEmptyRejectedSubtitle => 'The rejected requests list is empty';
+
+  @override
+  String get dsrEmptyAllTitle => 'No subscription requests';
+
+  @override
+  String get dsrEmptyAllSubtitle =>
+      'No registration requests have been submitted yet';
+
+  @override
+  String get dsrShowAll => 'Show all requests';
+
+  @override
+  String get dsrApproveNid => 'Approve national ID change';
+
+  @override
+  String get dsrRejectNid => 'Reject national ID change';
+
+  @override
+  String dsrNidApproveBody(String name, String from, String to) {
+    return 'Change the national ID of delegate \"$name\" from $from to $to? All company records will be updated after a duplicate check.';
+  }
+
+  @override
+  String dsrNidRejectBody(String name, String proposed) {
+    return 'Reject the national ID change request of delegate \"$name\" (proposed: $proposed).';
+  }
+
+  @override
+  String get dsrRejectReasonHint => 'Write the rejection reason here...';
+
+  @override
+  String get dsrRejectReasonLabel => 'Rejection reason';
+
+  @override
+  String get dsrRejectReasonRequired => 'Please enter the rejection reason';
+
+  @override
+  String get dsrCancel => 'Cancel';
+
+  @override
+  String get dsrApproveChange => 'Approve change';
+
+  @override
+  String get dsrConfirmReject => 'Confirm rejection';
+
+  @override
+  String get dsrApproveDocs => 'Approve documents';
+
+  @override
+  String get dsrRejectDocs => 'Reject documents';
+
+  @override
+  String dsrDocsApproveBody(String docs, String name) {
+    return 'Approve $docs of delegate \"$name\". If the ID card changed, the delegate can sign in again.';
+  }
+
+  @override
+  String dsrDocsRejectBody(String docs, String name) {
+    return 'Reject $docs of delegate \"$name\". The supervisor can upload others.';
+  }
+
+  @override
+  String get dsrDocsApproved => 'Documents approved.';
+
+  @override
+  String get dsrDocsRejected => 'Documents rejected.';
+
+  @override
+  String get dsrReviewFailed => 'Could not complete the review. Try again.';
+
+  @override
+  String get dsrNidApproved =>
+      'The new national ID was approved and updated in all chains.';
+
+  @override
+  String get dsrNidRejected => 'The national ID change request was rejected.';
+
+  @override
+  String get dsrDeleteConfirmTitle => 'Confirm permanent delegate deletion';
+
+  @override
+  String get dsrApproveConfirmTitle => 'Confirm approval';
+
+  @override
+  String dsrDeleteConfirmBody(String name, String supervisor) {
+    return 'Approve the delete request for delegate \"$name\" sent by supervisor $supervisor?\n\n⚠️ Warning: the delegate and all their data and records will be permanently deleted from the database and the system. This cannot be undone.\n\n';
+  }
+
+  @override
+  String dsrDeleteReason(String reason) {
+    return 'Delete reason: $reason';
+  }
+
+  @override
+  String dsrSubjectRenewal(String name) {
+    return 'the renewal of $name';
+  }
+
+  @override
+  String dsrSubjectDelegate(String name) {
+    return 'delegate \"$name\"';
+  }
+
+  @override
+  String dsrCompanyDeductionConfirmBody(
+    String subject,
+    String company,
+    String amount,
+    String cycle,
+  ) {
+    return 'Approve $subject by deducting from the account of company $company?\n\nThe approximate amount is $amount for cycle $cycle; the server calculates the final prorated amount and adds it to the company dues. The delegate is activated right after the approval.';
+  }
+
+  @override
+  String dsrAddOrgConfirmBody(String name, String org) {
+    return 'Approve adding delegate \"$name\" to chain \"$org\"? (No fee: one subscription covers every chain)\n\n';
+  }
+
+  @override
+  String dsrApproveConfirmBody(
+    String name,
+    String amount,
+    String months,
+    String payment,
+    String cycle,
+  ) {
+    return 'Approve delegate \"$name\" and activate the subscription of $amount ($months, $payment) until the end of cycle $cycle?\n\n';
+  }
+
+  @override
+  String dsrPaymentMethodLine(String method) {
+    return 'Payment method: $method';
+  }
+
+  @override
+  String dsrReceiptCodeSuffix(String code) {
+    return ' (code: $code)';
+  }
+
+  @override
+  String get dsrConfirmDelete => 'Confirm permanent deletion';
+
+  @override
+  String get dsrApproveCompanyDeduction => 'Approve company deduction';
+
+  @override
+  String get dsrApproveActivate => 'Approve and activate';
+
+  @override
+  String dsrDeletedSuccess(String name) {
+    return 'Delegate $name was permanently deleted from the system.';
+  }
+
+  @override
+  String dsrApprovedSuccess(String name) {
+    return 'Delegate $name was approved and the account activated!';
+  }
+
+  @override
+  String get dsrFollowUpTitle => 'Finish the delegate approval';
+
+  @override
+  String get dsrClose => 'Close';
+
+  @override
+  String get dsrRetry => 'Retry';
+
+  @override
+  String get dsrFollowUpDone => 'The delegate account details were completed.';
+
+  @override
+  String get dsrRejectDeleteTitle => 'Reject the delegate delete request';
+
+  @override
+  String get dsrRejectRequestTitle => 'Reject the delegate request';
+
+  @override
+  String dsrRejectDeleteBody(String name) {
+    return 'Please explain why the delete request for delegate \"$name\" is rejected:';
+  }
+
+  @override
+  String dsrRejectRequestBody(String name) {
+    return 'Please explain why the request of delegate \"$name\" is rejected:';
+  }
+
+  @override
+  String dsrDeleteRejectedSuccess(String name) {
+    return 'The delete request for delegate $name was rejected.';
+  }
+
+  @override
+  String get dsrRejectedSuccess =>
+      'The request was rejected and the supervisor was told the reason.';
+
+  @override
+  String get dsrImageLoadFailed => 'Could not load the image';
+
+  @override
+  String get dsrDeleteBanner =>
+      'Request to permanently delete a delegate from the system';
+
+  @override
+  String dsrDocReuploadBanner(String docs) {
+    return 'The supervisor replaced $docs; awaiting review';
+  }
+
+  @override
+  String dsrNidBanner(String from, String to) {
+    return 'National ID change request: $from to $to';
+  }
+
+  @override
+  String dsrAddOrgBanner(String from, String to) {
+    return 'Request to join another chain: $from ➔ $to';
+  }
+
+  @override
+  String get dsrCurrentOrg => 'Current organization';
+
+  @override
+  String get dsrDeleteNoReason =>
+      'Delete request from the supervisor with no extra reason';
+
+  @override
+  String get dsrIdFront => 'ID card front';
+
+  @override
+  String get dsrIdBack => 'ID card back';
+
+  @override
+  String get dsrProfilePhoto => 'Profile photo';
+
+  @override
+  String get dsrPaymentReceipt => 'Payment receipt';
+
+  @override
+  String dsrIdFrontOf(String name) {
+    return 'National ID card (front) - $name';
+  }
+
+  @override
+  String dsrIdBackOf(String name) {
+    return 'National ID card (back) - $name';
+  }
+
+  @override
+  String dsrProfilePhotoOf(String name) {
+    return 'Profile photo - $name';
+  }
+
+  @override
+  String dsrPaymentReceiptOf(String name) {
+    return 'Payment receipt - $name';
+  }
+
+  @override
+  String get dsrEditRequest => 'Edit request details';
+
+  @override
+  String dsrStatusDeleteDone(String by) {
+    return 'The delegate was permanently deleted$by!';
+  }
+
+  @override
+  String dsrStatusNidApproved(String by) {
+    return 'New national ID approved$by';
+  }
+
+  @override
+  String dsrStatusDocsApproved(String by) {
+    return 'Documents approved$by';
+  }
+
+  @override
+  String dsrStatusActivated(String by) {
+    return 'The delegate was approved and activated$by!';
+  }
+
+  @override
+  String dsrStatusDeleteRejected(String reason, String by) {
+    return 'Delete request rejected: $reason$by';
+  }
+
+  @override
+  String dsrStatusRejected(String reason, String by) {
+    return 'Request rejected: $reason$by';
+  }
+
+  @override
+  String get dsrNoReason => 'No reason';
+
+  @override
+  String get dsrPaymentStartFailed =>
+      'Could not open the payment page. Try again.';
+
+  @override
+  String get dsrChipFreePromo => 'Free (2026 record)';
+
+  @override
+  String get dsrChipCompanyDeduction => 'Company deduction';
+
+  @override
+  String get dsrChipInstaPay => 'InstaPay';
+
+  @override
+  String get dsrInstaPayReceiptTooltip => 'View the InstaPay transfer notice';
+
+  @override
+  String dsrInstaPayReceiptOf(String name) {
+    return 'InstaPay transfer notice - $name';
+  }
+
+  @override
+  String get dsrChipPaymob => 'Online payment via Paymob';
+
+  @override
+  String dsrAmountEgp(String amount) {
+    return 'EGP $amount';
+  }
+
+  @override
+  String dsrMonthsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months',
+      one: '1 month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dsrMonthsShort(int count) {
+    return '$count mo';
+  }
+
+  @override
+  String get dsrChipBranchReceipt => 'E-receipt';
+
+  @override
+  String dsrReceiptCode(String code) {
+    return 'Code: $code';
+  }
+
+  @override
+  String get dsrViewReceiptTooltip => 'View the e-receipt';
+
+  @override
+  String dsrReceiptOf(String code) {
+    return 'E-receipt - code $code';
+  }
+
+  @override
+  String get dsrBadgePendingDelete => 'Pending deletion';
+
+  @override
+  String get dsrBadgeDeleted => 'Deleted';
+
+  @override
+  String get dsrBadgeRejected => 'Rejected';
+
+  @override
+  String get dsrBadgeCancelled => 'Cancelled';
+
+  @override
+  String get dsrBadgeExpired => 'Expired';
+
+  @override
+  String get dsrBadgeAwaitingPaymob => 'Awaiting online payment';
+
+  @override
+  String get dsrBadgePaymentFailed => 'Payment failed';
+
+  @override
+  String get dsrBadgePaidAwaitingApproval => 'Paid — awaiting approval';
+
+  @override
+  String dsrBadgePaidNeedsReview(String reason) {
+    return 'Paid — needs review: $reason';
+  }
+
+  @override
+  String get dsrBadgePending => 'Pending';
+
+  @override
+  String get dsrBadgeApproved => 'Approved';
+
+  @override
+  String get dsrWaitPaymob =>
+      'Awaiting online payment. It cannot be approved before the payment is confirmed.';
+
+  @override
+  String get dsrWaitCompanyDeduction =>
+      'Company deduction: awaiting the super admin approval; the amount is added to the company account after the approval.';
+
+  @override
+  String get dsrWaitRenewal =>
+      'The renewal request is approved automatically after the online payment is confirmed.';
+
+  @override
+  String get dsrWaitReview =>
+      'The request is pending, awaiting review and approval.';
+
+  @override
+  String get dsrApproveDelete => 'Approve permanent deletion';
+
+  @override
+  String get dsrRejectDelete => 'Reject delete request';
+
+  @override
+  String get dsrRejectRequest => 'Reject request';
+
+  @override
+  String get dsrPayNow => 'Pay now';
+
+  @override
+  String dsrPayWait(String time) {
+    return 'A payment page is already open; you can try again after $time';
+  }
+
+  @override
+  String get dsrPmCompanyDeduction => 'Deduction from the company account';
+
+  @override
+  String get dsrPmInstaPay => 'InstaPay transfer';
+
+  @override
+  String get dsrPmBranchReceipt => 'E-receipt from branch marketing';
+
+  @override
+  String get dsrPmFreePromotion => 'Free (2026 record)';
+
+  @override
+  String get dsrPmPaymob => 'Online payment (Paymob)';
+
+  @override
+  String get dsrPmNotRequired =>
+      'No fee (included in the delegate subscription)';
+
+  @override
+  String get dsrPmFreeChain => 'Free (base chain)';
+
+  @override
+  String get dsrPsPending => 'Awaiting payment';
+
+  @override
+  String get dsrPsPaid => 'Paid';
+
+  @override
+  String get dsrPsFailed => 'Payment failed';
+
+  @override
+  String get dsrPsWaived => 'Free (2026 record)';
+
+  @override
+  String get dsrPsNotRequired => 'No fee';
+
+  @override
+  String get dsrPsExpired => 'Expired';
+
+  @override
+  String get dsrPsRefunded => 'Payment refunded';
+
+  @override
+  String get dsrPsVoided => 'Payment voided';
+
+  @override
+  String get dsrDocIdCard => 'ID card';
+
+  @override
+  String get dsrDocPersonalPhoto => 'profile photo';
+
+  @override
+  String get dsrDocPaymentReceipt => 'payment receipt';
+
+  @override
+  String get dsrDocsGeneric => 'documents';
+
+  @override
+  String dsrRenewalHead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Renewal request ($count delegates)',
+      one: 'Renewal request (1 delegate)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dsrRenewalCompanyDeductionTail =>
+      'Company deduction • awaiting the super admin approval';
+
+  @override
+  String get dsrRenewalAutoTail => 'Approved automatically after the payment';
+
+  @override
+  String get dsrFailRenewalAuto =>
+      'Renewal requests are approved automatically after the online payment (Paymob) is confirmed; they need no manual approval.';
+
+  @override
+  String get dsrFailPaymentNotSettled =>
+      'The delegate cannot be approved before the subscription payment (Paymob) is confirmed.';
+
+  @override
+  String get dsrFailChainUnavailable =>
+      'You cannot request a chain that is not available. Refresh the page and choose another chain.';
+
+  @override
+  String get dsrFailAddOrgNeedsSubscription =>
+      'Adding another chain can be approved only for a delegate with an active subscription in the company. Coverage is one: renew the subscription once, then add the chain for free.';
+
+  @override
+  String get dsrFailRegisterCompanyDenied =>
+      'Could not register the company in the new chain: you do not have access to every requested chain.';
+
+  @override
+  String get dsrFailApprovalDenied =>
+      'Could not approve the request and nothing was saved. Make sure the request is still under review. If the delegate has many documents under review, the super admin approves it.';
+
+  @override
+  String get dsrFailAddOrgStaleId =>
+      'Could not approve adding the chain because the national ID on the request does not match the delegate\'s current ID. Try again after updating the ID, or approve it from a super admin account.';
+
+  @override
+  String get dsrFailFollowUp =>
+      'The request was approved and the delegate activated, but the account details could not be completed. Tap \"Retry\".';
+
+  @override
+  String get dsrFailFollowUpRetry =>
+      'Could not complete the delegate account details. Try again.';
+
+  @override
+  String get dsrFailApprove =>
+      'Could not approve the delegate request. Try again.';
+
+  @override
+  String get dsrFailReject => 'Could not reject the request. Try again.';
+
+  @override
+  String get dsrFailCompanyDeduction =>
+      'Could not approve the company deduction request.';
+
+  @override
+  String get dsrFailDelete => 'Could not delete the delegate. Try again.';
+
+  @override
+  String get dsrFailDeleteReject =>
+      'Could not reject the delete request. Try again.';
+
+  @override
+  String get dsrBadgePaidNeedsReviewNoReason => 'Paid — needs review';
+
+  @override
+  String dsrDocsJoinPair(String first, String next) {
+    return '$first and $next';
+  }
+
+  @override
+  String get phoneOtpTitle => 'Confirm your mobile number';
+
+  @override
+  String get phoneOtpSentTo => 'Enter the verification code sent to';
+
+  @override
+  String get phoneOtpEnterCode => 'Enter the verification code';
+
+  @override
+  String get phoneOtpResend => 'Resend code';
+
+  @override
+  String phoneOtpResendIn(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Resend in $seconds seconds',
+      one: 'Resend in 1 second',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get phoneOtpInvalidCode => 'The code is not correct. Try again.';
+
+  @override
+  String get phoneOtpExpired =>
+      'The code has expired. Resend it, then enter the new code.';
+
+  @override
+  String get phoneOtpAlreadyInUse =>
+      'This number is linked to another account. It can\'t be linked to this one.';
+
+  @override
+  String get phoneOtpNotSignedIn => 'Your session has ended. Sign in again.';
+
+  @override
+  String get phoneOtpGeneric => 'Couldn\'t verify the number. Try again.';
+
+  @override
+  String get phoneOtpSendFailed =>
+      'Couldn\'t send the verification code. Try again.';
+
+  @override
+  String get otpConfirm => 'Confirm';
+
+  @override
+  String get twoStepTitle => 'Two-step verification';
+
+  @override
+  String get totpCodeHint =>
+      'Enter the 6-digit code from your authenticator app (such as Google Authenticator).';
+
+  @override
+  String get totpCodeLengthError => 'Enter the 6-digit code';
+
+  @override
+  String get totpInvalidCode =>
+      'The verification code is not correct. Check the current code in your authenticator app and try again.';
+
+  @override
+  String get totpSessionExpired =>
+      'Verification timed out. Go back and enter your password again.';
+
+  @override
+  String get totpRecentLogin =>
+      'For your account\'s security, sign out and sign in again, then turn on two-step verification.';
+
+  @override
+  String get totpGenericError =>
+      'Couldn\'t verify the code right now. Check your internet connection and try again.';
+
+  @override
+  String get mfaUnsupported =>
+      'This account uses a two-step verification method the app doesn\'t support. Please contact technical support.';
+
+  @override
+  String get totpPasswordChangeSubtitle =>
+      'Required to confirm the password change.';
+
+  @override
+  String get totpEnrollDone =>
+      'Two-step verification is on. From your next sign-in you\'ll be asked for the code from your authenticator app.';
+
+  @override
+  String get totpEnrollAlreadyOn =>
+      'Two-step verification is on for your account.';
+
+  @override
+  String get totpEnrollClose => 'Close';
+
+  @override
+  String get totpEnrollScanStep =>
+      '1. Scan this code with your authenticator app (such as Google Authenticator), or copy the key and add it manually.';
+
+  @override
+  String totpEnrollCodeStep(String hint) {
+    return '2. $hint';
+  }
+
+  @override
+  String get totpCopySecret => 'Copy key';
+
+  @override
+  String get totpSecretCopied => 'Key copied';
+
+  @override
+  String get totpEnable => 'Turn on';
+
+  @override
+  String get marketingPhotoPermissionsTab => 'Photo permissions';
+
+  @override
+  String get marketingAddBranch => 'Add branch';
+
+  @override
+  String marketingPinnedDepartments(int count) {
+    return 'Pinned departments ($count)';
+  }
+
+  @override
+  String get mktFloorStatusTitle => 'Set floor presence';
+
+  @override
+  String get mktTheDelegate => 'The delegate';
+
+  @override
+  String get mktFloorPresentVerified => 'On the floor (verified)';
+
+  @override
+  String get mktFloorPresentHint =>
+      'The delegate is present at their spot or stand';
+
+  @override
+  String get mktFloorMissing => 'Not on the floor';
+
+  @override
+  String get mktFloorMissingHint =>
+      'Checked in on the app but not actually on the floor';
+
+  @override
+  String get mktFloorReset => 'Reset (not checked yet)';
+
+  @override
+  String get mktBranchAttendanceTitle => 'Branch attendance';
+
+  @override
+  String get mktExpandAll => 'Expand all';
+
+  @override
+  String get mktCollapseAll => 'Collapse all';
+
+  @override
+  String get mktChangeDate => 'Change date';
+
+  @override
+  String get mktRefresh => 'Refresh';
+
+  @override
+  String get mktNoBranchesYet => 'You haven\'t added any branches yet';
+
+  @override
+  String get mktAddBranchesHint =>
+      'Add your branches to follow daily attendance';
+
+  @override
+  String get mktLoadingNamesPhotos => 'Loading names and photos…';
+
+  @override
+  String mktLastSyncAt(String time) {
+    return 'Last successful sync with the server: $time';
+  }
+
+  @override
+  String get mktSearchDelegateOrCompany => 'Search by delegate or company name';
+
+  @override
+  String get mktClearSearch => 'Clear search';
+
+  @override
+  String mktFollowedBranches(int count) {
+    return 'Followed branches ($count)';
+  }
+
+  @override
+  String get mktNoAttendance => 'No attendance';
+
+  @override
+  String mktBranchSummary(
+    int present,
+    int checkedOut,
+    int verified,
+    int total,
+  ) {
+    return '$present present • $checkedOut checked out • $verified of $total checked';
+  }
+
+  @override
+  String get mktExportBranchSheet => 'Export branch sheet (Excel)';
+
+  @override
+  String get mktRemoveBranchFromList => 'Remove branch from list';
+
+  @override
+  String get mktBranchOptions => 'Branch options';
+
+  @override
+  String get mktLoadingBranchData => 'Loading branch data...';
+
+  @override
+  String get mktNoDelegateMatchesSearch =>
+      'No delegate in this branch matches the search';
+
+  @override
+  String get mktNoAttendanceToday => 'No attendance today';
+
+  @override
+  String get mktFloorRounds => 'Floor check';
+
+  @override
+  String mktCheckedOfTotal(int verified, int total, String percent) {
+    return '$verified of $total ($percent)';
+  }
+
+  @override
+  String get docReplaceErrNotAllowed =>
+      'Your account can\'t replace delegates\' documents.';
+
+  @override
+  String get docReplaceErrOutOfScope =>
+      'This delegate isn\'t in your company\'s scope, so you can\'t replace their documents.';
+
+  @override
+  String get docReplaceErrDelegateNotFound =>
+      'This delegate doesn\'t exist, or was deleted.';
+
+  @override
+  String get docReplaceErrSignInAgain => 'You need to sign in again.';
+
+  @override
+  String get docReplaceErrMissingFields =>
+      'Some details are missing from the request. Close the screen and try again.';
+
+  @override
+  String get docReplaceErrInvalidPath =>
+      'The photo was uploaded to the wrong place. Take it again and upload it.';
+
+  @override
+  String get docReplaceErrUnknownDocType =>
+      'This document type isn\'t known. Update the app and try again.';
+
+  @override
+  String get docReplaceErrDelegateNotActive =>
+      'This delegate isn\'t active right now (waiting for review or suspended), so you can\'t replace their documents.';
+
+  @override
+  String get docReplaceErrSelf =>
+      'You can\'t replace your own documents from here.';
+
+  @override
+  String get docReplaceErrServerUpdate =>
+      'Couldn\'t update the document on the server. Try again.';
+
+  @override
+  String get docReplaceErrReviewUpdate =>
+      'Couldn\'t update the document status on the server. Try again.';
+
+  @override
+  String get docReplaceErrUploadCanceled => 'The document upload was canceled.';
+
+  @override
+  String get docReplaceErrUploadNetwork =>
+      'The photo wasn\'t uploaded. Check your internet and try again';
+
+  @override
+  String get uploadIntentErrFolderRequired =>
+      'Couldn\'t find the documents folder.';
+
+  @override
+  String get uploadIntentErrCompanyRequired =>
+      'Choose the company first, then try again.';
+
+  @override
+  String get uploadIntentErrOtherCompany =>
+      'You can\'t upload documents to a folder that belongs to another company.';
+
+  @override
+  String get uploadIntentErrSignIn => 'You need to sign in first.';
+
+  @override
+  String get uploadIntentErrTaskNotAllowed =>
+      'You can\'t attach proof to this task.';
+
+  @override
+  String get uploadIntentErrNoPermission =>
+      'You don\'t have permission to upload documents to this folder.';
+
+  @override
+  String get uploadIntentErrFailed =>
+      'Couldn\'t prepare the documents folder. Try again.';
+
+  @override
+  String get docReplaceErrInvalidInput =>
+      'Some details are missing or not valid. Check them and try again.';
+
+  @override
+  String docReplaceErrProblem(String code) {
+    return 'Something went wrong. Try again, and if it keeps happening call support and give them the number $code';
+  }
+
+  @override
+  String get mktFilterAll => 'All';
+
+  @override
+  String get mktFilterNotCheckedOut => 'Not checked out';
+
+  @override
+  String get mktFilterRemaining => 'Left to check';
+
+  @override
+  String get mktFilterChecked => 'Checked';
+
+  @override
+  String get mktFilterMissing => 'Not on floor';
+
+  @override
+  String get mktFilterCheckedOut => 'Checked out';
+
+  @override
+  String get mktPresent => 'Present';
+
+  @override
+  String get mktAllChecked => 'All delegates in this branch have been checked!';
+
+  @override
+  String mktCheckedDelegates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates checked',
+      one: '1 delegate checked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mktMissingSuffix(int count) {
+    return ' and $count not on the floor';
+  }
+
+  @override
+  String get mktShowAllDelegates => 'Show all delegates';
+
+  @override
+  String get mktEmptyNoMatch => 'No matching items';
+
+  @override
+  String get mktEmptyAllCheckedOut =>
+      'All delegates in this branch have checked out';
+
+  @override
+  String get mktEmptyNoneCheckedOut => 'No delegate has checked out yet';
+
+  @override
+  String get mktEmptyNoneChecked => 'No delegate has been checked yet';
+
+  @override
+  String get mktEmptyNoneMissing =>
+      'No delegate was marked as not on the floor';
+
+  @override
+  String get mktShowAll => 'Show all';
+
+  @override
+  String get mktDelegateFallback => 'Delegate';
+
+  @override
+  String mktCheckedAt(String time) {
+    return 'Checked $time';
+  }
+
+  @override
+  String mktMissingAt(String time) {
+    return 'Not on floor $time';
+  }
+
+  @override
+  String get mktCheckDone => 'Checked';
+
+  @override
+  String get mktCheck => 'Check';
+
+  @override
+  String get mktTapToUndo => 'Tap to undo, or long-press to change the status';
+
+  @override
+  String get mktTapToConfirm =>
+      'Tap to confirm floor presence, or long-press for options';
+
+  @override
+  String get mktNoDelegateData => 'No delegate data';
+
+  @override
+  String get mktCannotOpenAttendance => 'Couldn\'t open the attendance record';
+
+  @override
+  String get mktCannotShowImage => 'Couldn\'t show the image';
+
+  @override
+  String get mktRemoveBranchTitle => 'Remove branch';
+
+  @override
+  String mktRemoveBranchConfirm(String branch) {
+    return 'Remove \"$branch\" from your followed branches?';
+  }
+
+  @override
+  String get mktNoBranchesToExport => 'No branches to export';
+
+  @override
+  String get mktLoadBranchesFailed => 'Couldn\'t load branches';
+
+  @override
+  String get mktChooseChain => 'Choose chain / organization';
+
+  @override
+  String get mktSearchBranch => 'Search for a branch...';
+
+  @override
+  String get mktNoBranchesForChain => 'No branches match this chain';
+
+  @override
+  String get mktBranchFallback => 'Branch';
+
+  @override
+  String get mktAdded => 'Added';
+
+  @override
+  String get docReplaceErrServerDenied =>
+      'You can\'t change this delegate\'s documents right now.';
+
+  @override
+  String get docReplaceErrNotFound =>
+      'Couldn\'t find this delegate or document. Refresh and try again.';
+
+  @override
+  String get docReplaceErrStateChanged =>
+      'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.';
+
+  @override
+  String get docReplaceErrInvalidLink =>
+      'The document link isn\'t valid. Upload the photo again.';
+
+  @override
+  String get docReplaceErrOtherBucket =>
+      'The document link is from outside the app\'s storage. Upload the photo again.';
+
+  @override
+  String get docReplaceErrFileMissing =>
+      'The file isn\'t in storage. Upload it again, then try again.';
+
+  @override
+  String get docReplaceErrDelegateNotEditable =>
+      'This delegate was deleted or disabled, so their documents can\'t be changed.';
+
+  @override
+  String get docReplaceErrRejectionReasonRequired =>
+      'Write the reason for the rejection.';
+
+  @override
+  String get docReplaceErrDocNotFound =>
+      'This delegate doesn\'t have this document. Refresh and try again.';
+
+  @override
+  String get docReplaceErrAlreadyApproved =>
+      'This document is already approved.';
+
+  @override
+  String get marketingLockedChainFallback => 'Chain';
+
+  @override
+  String get adminPenaltiesTitle => 'Penalties';
+
+  @override
+  String get adminPenaltiesTab => 'Penalties';
+
+  @override
+  String get profileStatusLabel => 'Profile status';
+
+  @override
+  String get uploadIntentErrNetwork =>
+      'Couldn\'t connect. Check your internet and try again.';
+
+  @override
+  String uploadIntentErrProblem(String code) {
+    return 'Something went wrong. Try again, and if it keeps happening call support and give them the number $code';
+  }
+
+  @override
+  String chainReqPanelTitle(int count) {
+    return 'Chain join requests ($count)';
+  }
+
+  @override
+  String chainReqCompanyLine(int count, String supervisor) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Request to join $count chains',
+      one: 'Request to join 1 chain',
+    );
+    return '$_temp0 · $supervisor';
+  }
+
+  @override
+  String get chainReqApproveAll => 'Approve all';
+
+  @override
+  String get chainReqApprove => 'Approve';
+
+  @override
+  String get chainReqReject => 'Reject';
+
+  @override
+  String get chainReqReasonHint => 'Write the reason (optional)';
+
+  @override
+  String chainReqApprovedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Approved $count join requests. The chain\'s branches will show for the company\'s active delegates with a paid subscription.',
+      one:
+          'Approved 1 join request. The chain\'s branches will show for the company\'s active delegates with a paid subscription.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chainReqRejectedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rejected $count join requests.',
+      one: 'Rejected 1 join request.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chainReqChainUnavailable =>
+      'The chain is not available (missing or hidden). Reject the request.';
+
+  @override
+  String get chainReqDecisionFailed =>
+      'Couldn\'t apply the decision to some requests. Try again.';
 }

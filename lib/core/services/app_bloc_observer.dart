@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:bloc/bloc.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
+import 'package:delegate_app/core/services/analytics_trackers.dart';
 import 'package:flutter/foundation.dart';
 
 /// مراقب عام للـ BLoC يسجل الأخطاء والانتقالات في Crashlytics
@@ -25,6 +26,8 @@ class AppBlocObserver extends BlocObserver {
   @override
   void onTransition(Bloc bloc, Transition transition) {
     super.onTransition(bloc, transition);
+    // TAS-683: read-only; no-op outside store builds.
+    trackBlocTransition(bloc, transition);
 
     if (kDebugMode) {
       print(

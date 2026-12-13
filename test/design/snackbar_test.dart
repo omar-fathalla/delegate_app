@@ -169,12 +169,25 @@ void main() {
     expect(bar.bottom, lessThanOrEqualTo(fab.top));
   });
 
-  testWidgets('text is capped at two lines', (t) async {
-    await _app(t, (c) => showTashilSnackBar(c, 'كلام طويل ' * 40));
+  // TAS-593 review: the message stays until closed so it can be read, so a
+  // long one (an error with details) is shown in full, never cut.
+  testWidgets('long text is shown in full, not cut at two lines', (t) async {
+    var shown = 0;
+    final long = 'كلام طويل ' * 12;
+    await _app(t, (c) {
+      showTashilSnackBar(c, shown++ == 0 ? 'اتحفظ' : long);
+    });
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
-    final text = t.widget<Text>(find.textContaining('كلام طويل'));
-    expect(text.maxLines, 2);
+    final oneLine = t.getSize(find.text('اتحفظ')).height;
+
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    final text = t.widget<Text>(find.text(long));
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNot(TextOverflow.ellipsis));
+    expect(t.getSize(find.text(long)).height, greaterThan(oneLine * 2.5));
+    expect(t.takeException(), isNull);
   });
 
   // TAS-611: UI journeys tap the × by id; «إغلاق» is also on dialogs.
@@ -233,5 +246,118 @@ void main() {
     await t.pumpAndSettle();
     expect(runs, 1);
     expect(find.byType(SnackBar), findsNothing);
+  });
+  // TAS-813: the × and action colours follow the theme the bar is drawn in,
+  // not the one it was shown in.
+  Color closeColor(WidgetTester t) => t
+      .widget<IconButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.close_rounded),
+          matching: find.byType(IconButton),
+        ),
+      )
+      .color!;
+  Color actionColor(WidgetTester t, String label) => t
+      .widget<TextButton>(
+        find.ancestor(of: find.text(label), matching: find.byType(TextButton)),
+      )
+      .style!
+      .foregroundColor!
+      .resolve(<WidgetState>{})!;
+
+  for (final from in [ThemeMode.light, ThemeMode.dark]) {
+    final to = from == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    testWidgets('× and action follow a $from → $to switch while shown', (
+      t,
+    ) async {
+      final light = TashilTheme.light().colorScheme;
+      final dark = TashilTheme.dark().colorScheme;
+      // Otherwise the test could not tell the two apart.
+      expect(light.onInverseSurface, isNot(dark.onInverseSurface));
+      expect(light.inversePrimary, isNot(dark.inversePrimary));
+      final mode = ValueNotifier(from);
+      addTearDown(mode.dispose);
+      await t.pumpWidget(
+        ValueListenableBuilder<ThemeMode>(
+          valueListenable: mode,
+          builder: (_, m, _) => MaterialApp(
+            theme: TashilTheme.light(),
+            darkTheme: TashilTheme.dark(),
+            themeMode: m,
+            home: Scaffold(
+              body: Builder(
+                builder: (c) => TextButton(
+                  onPressed: () => showTashilSnackBar(
+                    c,
+                    'حُفظت 1 صور',
+                    actionLabel: 'تراجع',
+                    onAction: () {},
+                  ),
+                  child: const Text('go'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+      final before = from == ThemeMode.light ? light : dark;
+      final after = from == ThemeMode.light ? dark : light;
+      expect(closeColor(t), before.onInverseSurface);
+      expect(actionColor(t, 'تراجع'), before.inversePrimary);
+
+      mode.value = to;
+      // MaterialApp animates the theme (AnimatedTheme): let it finish.
+      await t.pumpAndSettle();
+      expect(find.text('حُفظت 1 صور'), findsOneWidget);
+      expect(closeColor(t), after.onInverseSurface);
+      expect(actionColor(t, 'تراجع'), after.inversePrimary);
+      expect(
+        find.bySemanticsIdentifier(kTashilSnackBarCloseId),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('shown in light, then a screen with a dark Theme is pushed: '
+      '× and action use the dark colours', (t) async {
+    final dark = TashilTheme.dark().colorScheme;
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(
+      MaterialApp(
+        navigatorKey: nav,
+        theme: TashilTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => showTashilSnackBar(
+                c,
+                'حُفظت 1 صور',
+                actionLabel: 'تراجع',
+                onAction: () {},
+              ),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    // Like the photo viewer / scanner, which wrap their Scaffold in a dark
+    // Theme; the snackbar stays across screens (TAS-593).
+    nav.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => Theme(
+          data: TashilTheme.dark(),
+          child: const Scaffold(body: SizedBox.expand()),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('حُفظت 1 صور'), findsOneWidget);
+    expect(closeColor(t), dark.onInverseSurface);
+    expect(actionColor(t, 'تراجع'), dark.inversePrimary);
   });
 }

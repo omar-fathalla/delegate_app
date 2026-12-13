@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:async';
+import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -50,6 +52,121 @@ class SessionVerificationResult {
     this.newCompanyUID,
     this.newCompanyName,
   }) : isValid = false;
+}
+
+/// TAS-807: what `forceLogoutDelegatePerson` did. [matched] is false when
+/// only the admin's copy was signed out (no national ID, or it did not match
+/// the person), so the screen says so instead of a plain «تم».
+class ForceLogoutPersonResult {
+  final int updated;
+  final int skipped;
+  final bool matched;
+
+  const ForceLogoutPersonResult({
+    required this.updated,
+    required this.skipped,
+    required this.matched,
+  });
+
+  /// One copy written and the person match did not run (Grok note 3).
+  bool get singleCopyOnly => !matched;
+
+  static ForceLogoutPersonResult fromData(Object? data) {
+    final map = data is Map ? data : const {};
+    int asInt(Object? v) => v is num ? v.toInt() : 0;
+    return ForceLogoutPersonResult(
+      updated: asInt(map['updated']),
+      skipped: asInt(map['skipped']),
+      matched: map['matched'] == true,
+    );
+  }
+}
+
+/// TAS-871: why `forceLogoutDelegatePerson` failed. The screens turn it into
+/// the person's language; there is no display text here.
+enum ForceLogoutFailure {
+  /// Server reason `delegate_not_found`: no such delegate in that company.
+  delegateNotFound,
+
+  /// Server reason `not_allowed`, or code `permission-denied` without one.
+  notAllowed,
+
+  /// Server reason `sign_in_required`, or code `unauthenticated`.
+  signInRequired,
+
+  /// Server reason `invalid_target`, code `invalid-argument`, or the
+  /// delegate's uid / company is empty on this side.
+  invalidTarget,
+
+  /// Server reason `unavailable` (code `internal`): the server failed, maybe
+  /// after writing part of the copies. Retrying is safe: the write is an
+  /// `update()` with the same fields (force_logout_person.ts).
+  serverRetry,
+
+  /// Code `unavailable` / `deadline-exceeded` with no server reason: the
+  /// network. A client timeout does not prove nothing was written (the server
+  /// may still finish), but a retry is safe for the same reason as above.
+  network,
+
+  /// Code `not-found` with no server reason: the callable is not deployed on
+  /// this project yet. Not «delegate not found».
+  serviceMissing,
+
+  /// Anything else, including errors that are not callable errors.
+  unknown,
+}
+
+/// A failed `forceLogoutDelegatePerson` call (TAS-871).
+class ForceLogoutPersonException implements Exception {
+  const ForceLogoutPersonException(this.failure);
+  final ForceLogoutFailure failure;
+
+  @override
+  String toString() => 'ForceLogoutPersonException(${failure.name})';
+}
+
+/// TAS-871: the failure of a force sign-out call. The server's
+/// `details.reason` decides first, then the error code, never the SDK's free
+/// text message.
+ForceLogoutFailure forceLogoutFailureOf(Object error) {
+  if (error is ForceLogoutPersonException) return error.failure;
+  if (error is! FirebaseFunctionsException) return ForceLogoutFailure.unknown;
+  final details = error.details;
+  final reason =
+      details is Map ? (details['reason']?.toString().trim() ?? '') : '';
+  if (reason.isNotEmpty) {
+    switch (reason) {
+      case 'delegate_not_found':
+        return ForceLogoutFailure.delegateNotFound;
+      case 'not_allowed':
+        return ForceLogoutFailure.notAllowed;
+      case 'sign_in_required':
+        return ForceLogoutFailure.signInRequired;
+      case 'invalid_target':
+        return ForceLogoutFailure.invalidTarget;
+      case 'unavailable':
+        return ForceLogoutFailure.serverRetry;
+      default:
+        return ForceLogoutFailure.unknown;
+    }
+  }
+  // Native SDKs may say NOT_FOUND / DEADLINE_EXCEEDED.
+  final code = error.code.trim().toLowerCase().replaceAll('_', '-');
+  switch (code) {
+    case 'permission-denied':
+      return ForceLogoutFailure.notAllowed;
+    case 'unauthenticated':
+      return ForceLogoutFailure.signInRequired;
+    case 'invalid-argument':
+      return ForceLogoutFailure.invalidTarget;
+    case 'unavailable':
+    case 'deadline-exceeded':
+      return ForceLogoutFailure.network;
+    case 'not-found':
+      return ForceLogoutFailure.serviceMissing;
+    default:
+      return ForceLogoutFailure.unknown;
+  }
 }
 
 /// خدمة مركزية لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
@@ -163,14 +280,65 @@ class SessionManagementService {
     }
   }
 
+  /// TAS-807: does a forced sign-out on this delegate doc end this session?
+  /// With a real sign-in time and a `forceLogoutAt` stamp, the stamp decides
+  /// (after the session started = sign out), whatever `requireReLogin` says:
+  /// delegateLoginV2 now clears the flag on every copy of the person, and a
+  /// chain switch or a failed clearReLoginFlag no longer signs out again.
+  /// Without a sign-in time (session start would be `createdAt`, the TAS-273
+  /// loop) or without a stamp (old data), the flag decides as before.
+  static bool delegateForceLogoutApplies({
+    required bool requireReLogin,
+    DateTime? forceLogoutAt,
+    DateTime? authLastSignIn,
+  }) {
+    if (authLastSignIn != null && forceLogoutAt != null) {
+      return forceLogoutApplies(forceLogoutAt, authLastSignIn);
+    }
+    return requireReLogin;
+  }
+
+  /// TAS-875: the server code for a sign-out after a supervisor replaced the
+  /// ID card (`forceLogoutCode`).
+  static const idCardChangedLogoutCode = 'id_card_changed';
+
+  static final _codeShaped = RegExp(r'^[a-z0-9]+(_[a-z0-9]+)+$');
+
+  /// TAS-875: a reason that looks like a machine code (`id_card_changed`:
+  /// lower case words joined by `_`, at least one `_`) is not shown to the
+  /// delegate. A one-word admin reason such as `test` still shows.
+  static bool looksLikeCode(String? reason) =>
+      reason != null && _codeShaped.hasMatch(reason.trim());
+
+  /// TAS-875: what the delegate is told for a forced sign-out on [data] (a
+  /// delegate or company doc). `forceLogoutCode` wins: `id_card_changed` is
+  /// the app's own localized words, never the stored text. Otherwise the
+  /// admin's reason under the fixed title, unless it looks like a code
+  /// (then the default body).
+  static ({DelegateMessage kind, String? adminReason}) forcedSignOutMessage(
+    Map<String, dynamic> data,
+  ) {
+    if (data['forceLogoutCode'] == idCardChangedLogoutCode) {
+      return (kind: DelegateMessage.idCardChanged, adminReason: null);
+    }
+    final raw = data['forceLogoutReason'];
+    final reason = raw is String ? raw : null;
+    return (
+      kind: DelegateMessage.signInAgain,
+      adminReason: looksLikeCode(reason) ? null : reason,
+    );
+  }
+
   /// فحص صلاحية جلسة المندوب المسجل محلياً
   static Future<SessionVerificationResult> checkSessionStatus({
     required Delegate delegate,
     DateTime? authLastSignIn,
+    FirebaseFirestore? firestore,
   }) async {
+    final lastSignIn = authLastSignIn ?? _authLastSignIn();
     final sessionStart = sessionStartedAt(
       delegate,
-      authLastSignIn: authLastSignIn ?? _authLastSignIn(),
+      authLastSignIn: lastSignIn,
     );
     // الرتب الإدارية والمشرفون لا ينطبق عليهم خروج المناديب الإجباري
     if (delegate.role != UserRole.delegate) {
@@ -178,6 +346,7 @@ class SessionManagementService {
     }
 
     try {
+      final fs = firestore ?? _firestore;
       final orgId = delegate.organizationUID.isNotEmpty
           ? delegate.organizationUID
           : defaultOrgId;
@@ -185,7 +354,7 @@ class SessionManagementService {
 
       // 1. فحص إبطال الجلسة العام (Global Emergency Reset)
       try {
-        final globalConfigDoc = await _firestore
+        final globalConfigDoc = await fs
             .collection('system_config')
             .doc('session_control')
             .get()
@@ -210,7 +379,7 @@ class SessionManagementService {
 
       // 2. فحص مستند المندوب المباشر في شركته المسجلة
       if (compId.isNotEmpty) {
-        final delegateDoc = await _firestore
+        final delegateDoc = await fs
             .collection('organizations')
             .doc(orgId)
             .collection('companies')
@@ -229,19 +398,23 @@ class SessionManagementService {
             );
           }
 
-          final requireReLogin = data['requireReLogin'] == true;
-          if (requireReLogin) {
-            final reason = data['forceLogoutReason'] as String? ??
-                'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.';
+          final stamp = data['forceLogoutAt'];
+          if (delegateForceLogoutApplies(
+            requireReLogin: data['requireReLogin'] == true,
+            forceLogoutAt: stamp is Timestamp ? stamp.toDate() : null,
+            authLastSignIn: lastSignIn,
+          )) {
+            final message = forcedSignOutMessage(data);
             return SessionVerificationResult.invalid(
-              reason: reason,
-              messageKind: DelegateMessage.signInAgain,
-              adminReason: data['forceLogoutReason'] as String?,
+              reason: message.adminReason ??
+                  'تم إنهاء جلستك من الإدارة لتحديث بيانات الشركة. يُرجى إعادة تسجيل الدخول برقم الهاتف والرقم القومي.',
+              messageKind: message.kind,
+              adminReason: message.adminReason,
             );
           }
 
           // تحقق إضافي: هل تم تفعيل خروج جماعي لشركته؟
-          final companyDoc = await _firestore
+          final companyDoc = await fs
               .collection('organizations')
               .doc(orgId)
               .collection('companies')
@@ -253,11 +426,12 @@ class SessionManagementService {
             final compResetAt = compData['delegatesForceLogoutAt'] as Timestamp?;
             if (compResetAt != null) {
               if (forceLogoutApplies(compResetAt.toDate(), sessionStart)) {
+                final message = forcedSignOutMessage(compData);
                 return SessionVerificationResult.invalid(
-                  reason: compData['forceLogoutReason'] as String? ??
+                  reason: message.adminReason ??
                       'تم إنهاء جلسات مناديب الشركة لتحديث البيانات. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.',
-                  messageKind: DelegateMessage.signInAgain,
-                  adminReason: compData['forceLogoutReason'] as String?,
+                  messageKind: message.kind,
+                  adminReason: message.adminReason,
                 );
               }
             }
@@ -269,7 +443,7 @@ class SessionManagementService {
 
       // 3. إذا لم يتم العثور على مستند المندوب في شركته القديمة، نبحث برقم الهاتف لمعرفة ما إذا تم نقله لشركة أخرى!
       if (delegate.phoneNumber.isNotEmpty) {
-        final querySnap = await _firestore
+        final querySnap = await fs
             .collectionGroup('delegates')
             .where('phoneNumber', isEqualTo: delegate.phoneNumber)
             .limit(1)
@@ -347,153 +521,47 @@ class SessionManagementService {
     }
   }
 
-  /// تسجيل خروج إجباري لمندوب فردي (Force Logout Delegate)
-  static Future<bool> forceLogoutDelegate({
+  /// TAS-807: the super admin signs a delegate out of every chain through
+  /// the callable `forceLogoutDelegatePerson` (the server matches every copy
+  /// of the person by phone and national ID, stamps them, and writes the
+  /// audit entry without the phone). Throws [ForceLogoutPersonException]
+  /// with the reason when it fails (TAS-871).
+  static Future<ForceLogoutPersonResult> forceLogoutDelegatePerson({
     required String delegateUid,
     required String organizationUID,
     required String companyUID,
-    String? delegateName,
-    String? delegatePhone,
     String? reason,
-    String? adminUid,
+    FirebaseFunctions? functions,
   }) async {
     final orgId = organizationUID.isNotEmpty ? organizationUID : defaultOrgId;
-    if (delegateUid.isEmpty) return false;
-
-    final defaultReason = reason ??
-        'تم إنهاء الجلسة من الإدارة لتحديث بيانات الشركة. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.';
-
-    try {
-      // إذا كان معرّف الشركة معروفاً
-      if (companyUID.isNotEmpty) {
-        await _firestore
-            .collection('organizations')
-            .doc(orgId)
-            .collection('companies')
-            .doc(companyUID)
-            .collection('delegates')
-            .doc(delegateUid)
-            .update({
-          'requireReLogin': true,
-          'forceLogoutAt': FieldValue.serverTimestamp(),
-          'forceLogoutReason': defaultReason,
-          'forceLogoutBy': adminUid ?? 'super-admin',
-        });
-      } else {
-        // البحث عبر collectionGroup وتحديث كل مستندات المندوب بهذا المعرّف
-        final docs = await _firestore
-            .collectionGroup('delegates')
-            .where('uid', isEqualTo: delegateUid)
-            .get();
-
-        final batch = _firestore.batch();
-        for (final doc in docs.docs) {
-          batch.update(doc.reference, {
-            'requireReLogin': true,
-            'forceLogoutAt': FieldValue.serverTimestamp(),
-            'forceLogoutReason': defaultReason,
-            'forceLogoutBy': adminUid ?? 'super-admin',
-          });
-        }
-        await batch.commit();
-      }
-
-      // توثيق العملية في سجل الأمان
-      _logSessionAction(
-        actionType: 'إنهاء جلسة مندوب (فردي)',
-        delegateUid: delegateUid,
-        delegateName: delegateName,
-        delegatePhone: delegatePhone,
-        companyUID: companyUID,
-        organizationUID: orgId,
-        adminUid: adminUid,
-        reason: defaultReason,
-      ).ignore();
-
-      return true;
-    } catch (e) {
-      debugPrint('Error in forceLogoutDelegate: $e');
-      return false;
+    if (delegateUid.isEmpty || companyUID.isEmpty) {
+      throw const ForceLogoutPersonException(ForceLogoutFailure.invalidTarget);
     }
-  }
-
-  /// تسجيل خروج إجباري لجميع مناديب شركة محددة (Bulk Force Logout by Company)
-  static Future<int> forceLogoutCompany({
-    required String organizationUID,
-    required String companyUID,
-    String? companyName,
-    String? reason,
-    String? adminUid,
-  }) async {
-    final orgId = organizationUID.isNotEmpty ? organizationUID : defaultOrgId;
-    if (companyUID.isEmpty) return 0;
-
-    final defaultReason = reason ??
-        'تم إنهاء جلسات مناديب الشركة من الإدارة لتحديث البيانات. يُرجى إعادة تسجيل الدخول.';
-
     try {
-      // 1. تحديث مستند الشركة نفسه بختم زمني للخروج الجماعي
-      await _firestore
-          .collection('organizations')
-          .doc(orgId)
-          .collection('companies')
-          .doc(companyUID)
-          .update({
-        'delegatesForceLogoutAt': FieldValue.serverTimestamp(),
-        'forceLogoutReason': defaultReason,
-        'forceLogoutBy': adminUid ?? 'super-admin',
+      final fns = functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
+      final result = await fns
+          .httpsCallable(CloudCallableNames.forceLogoutDelegatePerson)
+          .call<dynamic>({
+        'orgId': orgId,
+        'compId': companyUID,
+        'delegateId': delegateUid,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       });
-
-      // 2. جلب جميع مناديب الشركة وتحديثهم
-      final delegatesSnap = await _firestore
-          .collection('organizations')
-          .doc(orgId)
-          .collection('companies')
-          .doc(companyUID)
-          .collection('delegates')
-          .get();
-
-      if (delegatesSnap.docs.isEmpty) return 0;
-
-      // تطبيق التحديثات على دفعات (حتى 400 وثيقة لكل batch)
-      const batchLimit = 400;
-      for (var i = 0; i < delegatesSnap.docs.length; i += batchLimit) {
-        final chunk = delegatesSnap.docs.sublist(
-          i,
-          (i + batchLimit > delegatesSnap.docs.length)
-              ? delegatesSnap.docs.length
-              : i + batchLimit,
-        );
-
-        final batch = _firestore.batch();
-        for (final doc in chunk) {
-          batch.update(doc.reference, {
-            'requireReLogin': true,
-            'forceLogoutAt': FieldValue.serverTimestamp(),
-            'forceLogoutReason': defaultReason,
-            'forceLogoutBy': adminUid ?? 'super-admin',
-          });
-        }
-        await batch.commit();
-      }
-
-      // توثيق في سجل الأمان
-      _logSessionAction(
-        actionType: 'إنهاء جلسات شركة كاملة (جماعي)',
-        companyUID: companyUID,
-        companyName: companyName,
-        organizationUID: orgId,
-        adminUid: adminUid,
-        affectedCount: delegatesSnap.docs.length,
-        reason: defaultReason,
-      ).ignore();
-
-      return delegatesSnap.docs.length;
+      return ForceLogoutPersonResult.fromData(result.data);
+    } on FirebaseFunctionsException catch (e) {
+      final failure = forceLogoutFailureOf(e);
+      // Code and reason only: never the details map or the SDK message.
+      debugPrint('forceLogoutDelegatePerson failed: ${e.code} / ${failure.name}');
+      throw ForceLogoutPersonException(failure);
     } catch (e) {
-      debugPrint('Error in forceLogoutCompany: $e');
-      return 0;
+      debugPrint('forceLogoutDelegatePerson failed: ${e.runtimeType}');
+      throw const ForceLogoutPersonException(ForceLogoutFailure.unknown);
     }
   }
+
+  // TAS-901: the bulk logout by company moved to CompanyBulkLogout
+  // (company_bulk_logout.dart): all the company's chains, a result per chain,
+  // and no fallback to the default chain.
 
   /// تسجيل خروج إجباري طارئ لجميع المناديب في النظام بالكامل (Global Emergency Reset)
   static Future<bool> forceLogoutAllDelegates({

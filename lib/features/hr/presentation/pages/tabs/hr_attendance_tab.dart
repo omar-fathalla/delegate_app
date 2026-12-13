@@ -2,6 +2,7 @@ import 'package:delegate_app/features/attendance/domain/attendance_auto_close.da
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -11,6 +12,7 @@ import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
@@ -22,11 +24,16 @@ import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/admin/presentation/pages/anti_fraud_audit_screen.dart';
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
+import 'package:delegate_app/features/hr/data/hr_day_audit_logs.dart';
+import 'package:delegate_app/features/hr/data/hr_day_scope.dart';
 import 'package:delegate_app/features/hr/domain/attendance_integrity.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/features/hr/presentation/latest_load_gate.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_colors.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 
@@ -117,6 +124,19 @@ List<Map<String, dynamic>> logsForHrDay(
     if (inDay(t) || add.contains(log)) out.add(log);
   }
   return out;
+}
+
+/// TAS-819: one day's built records and the branch names seen in them.
+typedef _HrDayLoad =
+    ({List<HRAttendanceRecord> records, Set<String> branchNames});
+
+/// TAS-852: a day load that stops with a message shown as is (no scope, a
+/// failed read that would make the day look clean).
+class _HrDayMessage implements Exception {
+  final String text;
+  const _HrDayMessage(this.text);
+  @override
+  String toString() => text;
 }
 
 class HRAttendanceRecord {
@@ -480,18 +500,59 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       true; // Table view is the primary default per user specification
 
   bool _isLoading = true;
-  String? _errorMessage;
+
+  /// TAS-830: the delegates' load error and the day's load error are kept
+  /// apart, so a later successful day clears its own error only.
+  final HrAttendanceErrors _errors = HrAttendanceErrors();
 
   /// A load failure kept raw, so its text is localized at build time (the
   /// first load can fail synchronously inside initState).
   Object? _loadError;
   String? get _errorText =>
-      _errorMessage ??
+      _errors.text ??
       (_loadError == null ? null : _l10n.hrAttLoadError('$_loadError'));
 
   List<Delegate> _companyDelegates = [];
   Map<String, Branch> _branchesByName = {};
   List<HRAttendanceRecord> _records = [];
+
+  /// TAS-819: the day [_records] belong to (the export and the check-in
+  /// label use it, not [_selectedDate], which moves before the new day's
+  /// records arrive). Null before the first load.
+  DateTime? _recordsDay;
+
+  /// TAS-819: only the newest day load writes its result.
+  final LatestLoadGate _dayLoads = LatestLoadGate();
+
+  /// TAS-852: the signed-in viewer's scope, cached per Auth uid.
+  String? _viewerScopeUid;
+  AttendanceViewerScope? _viewerScope;
+
+  /// The viewer's scope from `users/{auth.uid}` + token claims, the source
+  /// the rules read (TAS-852 review). Not from [HRAttendanceTab.hrDelegate].
+  Future<AttendanceViewerScope> _resolveViewerScope() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return AttendanceViewerScope.denied;
+    if (_viewerScopeUid == user.uid && _viewerScope != null) {
+      return _viewerScope!;
+    }
+    final scope = await resolveHrDayViewerScope(
+      readClaims: () async =>
+          (await user.getIdTokenResult()).claims ?? const {},
+      readUserDoc: () async =>
+          (await FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(user.uid)
+                  .get())
+              .data(),
+    );
+    if (scope != AttendanceViewerScope.denied) {
+      _viewerScopeUid = user.uid;
+      _viewerScope = scope;
+    }
+    return scope;
+  }
+
   Set<String> _availableBranches = {};
   Set<String> _availableChains = {};
 
@@ -574,9 +635,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   }
 
   Future<void> _loadInitialData() async {
+    // TAS-819 review: a reload makes any running day load stale at once
+    // (its own day load takes the newest ticket later).
+    _dayLoads.begin();
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _errors.reload();
       _loadError = null;
     });
 
@@ -608,7 +672,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
       delegatesResult.fold(
         (failure) {
-          _errorMessage = failure.message;
+          _errors.delegatesError = failure.message;
         },
         (page) {
           _companyDelegates = page.delegates;
@@ -630,296 +694,245 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
   Future<void> _fetchAttendanceForSelectedDate() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errors.dayLoadStarted();
+    });
     final l10n = _l10n;
+    // TAS-819: the day is fixed when the load starts; a newer load (another
+    // day, a refresh, a reload) makes this one stale, so it never writes
+    // its records, its error, or the end of the spinner.
+    final day = _selectedDate;
+    await _dayLoads.run<_HrDayLoad>(
+      isMounted: () => mounted,
+      load: (stale) => _loadDay(day, l10n, stale),
+      apply: (r) => setState(() {
+        _records = r.records;
+        _recordsDay = day;
+        _availableBranches = r.branchNames;
+        _populateAvailableChains();
+        _errors.dayLoaded();
+        _isLoading = false;
+      }),
+      fail: (e) => setState(() {
+        _errors.dayError = switch (e) {
+          _HrDayMessage(:final text) => text,
+          NetworkFailure() => l10n.hrAttViewerCheckFailed,
+          _ => l10n.hrAttRefreshError('$e'),
+        };
+        _isLoading = false;
+      }),
+    );
+  }
 
+  /// Reads and builds [day]'s records. Returns null as soon as [stale] says
+  /// a newer load started (TAS-819).
+  Future<_HrDayLoad?> _loadDay(
+    DateTime day,
+    AppLocalizations l10n,
+    bool Function() stale,
+  ) async {
+    // TAS-362: start date of the «forgotten session = zero» rule.
+    await MissingCheckOutRule.ensureLoaded(FirebaseFirestore.instance);
+    if (stale()) return null;
+
+    // TAS-852: every query carries the filter the rules prove for the
+    // signed-in viewer (company → companyId/companyUID, chain →
+    // organizationId/organizationUID). A chain admin has no companyUID, so
+    // the old `companyId == ''` query was refused. No scope, no query.
+    final plan = hrDayQueryPlan(await _resolveViewerScope());
+    if (stale()) return null;
+    switch (plan.blocked) {
+      case HrDayBlockReason.pickCompanyOrChain:
+        throw _HrDayMessage(l10n.hrAttPickCompanyOrChain);
+      case HrDayBlockReason.denied:
+        throw _HrDayMessage(l10n.hrAttViewerDenied);
+      case null:
+        break;
+    }
+
+    // Query attendance logs for this company or chain
+    final query = FirebaseFirestore.instance
+        .collection(kAttendanceCollection)
+        .where(plan.attendanceField, isEqualTo: plan.value);
+
+    final snapshot = await query.get();
+    if (stale()) return null;
+
+    // Query security_audit_logs for this company to cross-reference anti-fraud violations
+    // TAS-800: keep each log's time, a geofence breach only counts inside
+    // the attendance window.
+    // TAS-803: only the selected day is read (companyUID + timestamp
+    // range); the whole-company read is only a fallback while the index
+    // is not ready, and it is reported as a non-fatal.
+    Map<String, List<DatedAuditLog>> auditLogsByDelegate = {};
     try {
-      // TAS-362: start date of the «forgotten session = zero» rule.
-      await MissingCheckOutRule.ensureLoaded(FirebaseFirestore.instance);
-      final startOfDay = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        0,
-        0,
-        0,
+      auditLogsByDelegate = await loadHrDayAuditLogs(
+        firestore: FirebaseFirestore.instance,
+        scopeField: plan.scopeField,
+        scopeValue: plan.value,
+        day: day,
       );
-      final endOfDay = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        23,
-        59,
-        59,
-      );
+    } catch (e, st) {
+      // Both the day query and the fallback failed: never silent. TAS-852:
+      // a day without its fraud alerts would look clean, so the screen
+      // says so instead of showing it.
+      debugPrint('HR: Error loading security audit logs: $e');
+      CrashlyticsService.recordError(
+        e,
+        st,
+        reason: 'TAS-803 security_audit_logs read failed',
+      ).ignore();
+      if (stale()) return null;
+      throw _HrDayMessage(l10n.hrAttAuditLoadError);
+    }
+    if (stale()) return null;
 
-      // Query attendance logs for this company
-      Query<Map<String, dynamic>> query = FirebaseFirestore.instance
-          .collection(kAttendanceCollection)
-          .where('companyId', isEqualTo: widget.hrDelegate.companyUID);
+    // Query approved leave requests for this company to cross-reference approved absences
+    final Map<String, Map<String, dynamic>> activeLeavesByDelegate = {};
+    try {
+      final leaveQuery = FirebaseFirestore.instance
+          .collection('leave_requests')
+          .where(plan.scopeField, isEqualTo: plan.value)
+          .where('status', isEqualTo: 'approved');
 
-      final snapshot = await query.get();
+      final leaveSnapshot = await leaveQuery.get();
 
-      // Query security_audit_logs for this company to cross-reference anti-fraud violations
-      // TAS-800: keep each log's time, a geofence breach only counts inside
-      // the attendance window.
-      final Map<String, List<DatedAuditLog>> auditLogsByDelegate = {};
-      try {
-        Query<Map<String, dynamic>> auditQuery = FirebaseFirestore.instance
-            .collection('security_audit_logs')
-            .where('companyUID', isEqualTo: widget.hrDelegate.companyUID);
-
-        final auditSnapshot = await auditQuery.get();
-        for (final doc in auditSnapshot.docs) {
-          final data = doc.data();
-          final delegateUid = (data['delegateUid'] ?? '').toString();
-          if (delegateUid.isEmpty) continue;
-
-          DateTime? auditDate;
-          final ts = data['timestamp'];
-          if (ts is Timestamp) {
-            auditDate = ts.toDate();
-          } else if (data['realTimestamp'] != null) {
-            auditDate = DateTime.tryParse(data['realTimestamp'].toString());
-          } else if (data['createdAt'] != null) {
-            auditDate = DateTime.tryParse(data['createdAt'].toString());
-          }
-
-          if (auditDate != null) {
-            if (auditDate.isAfter(
-                  startOfDay.subtract(const Duration(seconds: 1)),
-                ) &&
-                auditDate.isBefore(endOfDay.add(const Duration(seconds: 1)))) {
-              auditLogsByDelegate
-                  .putIfAbsent(delegateUid, () => [])
-                  .add(DatedAuditLog(data, auditDate));
-            }
-          } else if (data['status'] == 'pending_review') {
-            auditLogsByDelegate
-                .putIfAbsent(delegateUid, () => [])
-                .add(DatedAuditLog(data, null));
-          }
-        }
-      } catch (e) {
-        debugPrint('HR: Error loading security audit logs: $e');
-      }
-
-      // Query approved leave requests for this company to cross-reference approved absences
-      final Map<String, Map<String, dynamic>> activeLeavesByDelegate = {};
-      try {
-        Query<Map<String, dynamic>> leaveQuery = FirebaseFirestore.instance
-            .collection('leave_requests')
-            .where('companyUID', isEqualTo: widget.hrDelegate.companyUID)
-            .where('status', isEqualTo: 'approved');
-
-        final leaveSnapshot = await leaveQuery.get();
-
-        // Map active approved leaves for the selected date by delegate UID
-        final selectedCal = DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-        );
-        for (final doc in leaveSnapshot.docs) {
-          final data = doc.data();
-          final startTs = data['startDate'];
-          final endTs = data['endDate'];
-          if (startTs is Timestamp) {
-            final start = startTs.toDate();
-            final end = endTs is Timestamp ? endTs.toDate() : start;
-            final startCal = DateTime(start.year, start.month, start.day);
-            final endCal = DateTime(end.year, end.month, end.day, 23, 59, 59);
-            if (!selectedCal.isBefore(startCal) &&
-                !selectedCal.isAfter(endCal)) {
-              final delId = (data['delegateUid'] ?? data['delegateUID'] ?? '')
-                  .toString();
-              if (delId.isNotEmpty) {
-                activeLeavesByDelegate[delId] = data;
-              }
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint('HR: Error loading leave requests: $e');
-      }
-
-      // Group logs by delegate ID
-      final Map<String, List<Map<String, dynamic>>> logsByDelegate = {};
-      final Set<String> branchNames = {};
-
-      // TAS-576: keep every log of the delegate, then pick the selected
-      // day's logs with logsForHrDay (a session still running from the day
-      // before counts today, a check-out after midnight stays on its day).
-      final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
-      for (final doc in snapshot.docs) {
+      // Map active approved leaves for the selected date by delegate UID
+      final selectedCal = DateTime(day.year, day.month, day.day);
+      for (final doc in leaveSnapshot.docs) {
         final data = doc.data();
-        final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
-            .toString();
-        if (delegateId.isNotEmpty) {
-          allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
-            ...data,
-            kAttendanceDocIdKey: doc.id,
-          }); // TAS-574
+        final startTs = data['startDate'];
+        final endTs = data['endDate'];
+        if (startTs is Timestamp) {
+          final start = startTs.toDate();
+          final end = endTs is Timestamp ? endTs.toDate() : start;
+          final startCal = DateTime(start.year, start.month, start.day);
+          final endCal = DateTime(end.year, end.month, end.day, 23, 59, 59);
+          if (!selectedCal.isBefore(startCal) &&
+              !selectedCal.isAfter(endCal)) {
+            final delId = (data['delegateUid'] ?? data['delegateUID'] ?? '')
+                .toString();
+            if (delId.isNotEmpty) {
+              activeLeavesByDelegate[delId] = data;
+            }
+          }
         }
       }
-      final nowForDay = DateTime.now();
-      allLogsByDelegate.forEach((delegateId, all) {
-        final dayLogs = logsForHrDay(all, _selectedDate, nowForDay);
-        if (dayLogs.isEmpty) return;
-        logsByDelegate[delegateId] = dayLogs;
-        for (final log in dayLogs) {
-          final bName = (log['branchName'] ?? '').toString().trim();
-          if (bName.isNotEmpty) branchNames.add(bName);
-        }
-      });
+    } catch (e, st) {
+      // TAS-852: approved leaves missing would count as absences; say so.
+      debugPrint('HR: Error loading leave requests: $e');
+      CrashlyticsService.recordError(
+        e,
+        st,
+        reason: 'TAS-852 leave_requests read failed',
+      ).ignore();
+      if (stale()) return null;
+      throw _HrDayMessage(l10n.hrAttLeavesLoadError);
+    }
+    if (stale()) return null;
 
-      // Build attendance records for each delegate
-      final List<HRAttendanceRecord> list = [];
+    // Group logs by delegate ID
+    final Map<String, List<Map<String, dynamic>>> logsByDelegate = {};
+    final Set<String> branchNames = {};
 
-      for (final d in _companyDelegates) {
-        final logs = logsByDelegate[d.uid] ?? [];
-        final auditLogs = auditLogsByDelegate[d.uid] ?? [];
-        final leaveData = activeLeavesByDelegate[d.uid];
-        final isOnLeave = leaveData != null;
-        final leaveReason = leaveData?['reason']?.toString();
-        final leaveType =
-            leaveData?['type']?.toString() ??
-            leaveData?['leaveType']?.toString();
-        DateTime? checkIn;
-        DateTime? checkOut;
-        String? branch;
-        double? lat;
-        double? lng;
-        String? device;
-        String? deviceUuid;
-        String? ipAddress;
-        String? ipIsp;
-        bool isMockLocation = false;
-        bool isVpnUsed = false;
-        bool isAutoCheckOut = false;
-        String? autoCheckOutReason;
+    // TAS-576: keep every log of the delegate, then pick the selected
+    // day's logs with logsForHrDay (a session still running from the day
+    // before counts today, a check-out after midnight stays on its day).
+    final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
+          .toString();
+      if (delegateId.isNotEmpty) {
+        allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
+          ...data,
+          kAttendanceDocIdKey: doc.id,
+        }); // TAS-574
+      }
+    }
+    final nowForDay = DateTime.now();
+    allLogsByDelegate.forEach((delegateId, all) {
+      final dayLogs = logsForHrDay(all, day, nowForDay);
+      if (dayLogs.isEmpty) return;
+      logsByDelegate[delegateId] = dayLogs;
+      for (final log in dayLogs) {
+        final bName = (log['branchName'] ?? '').toString().trim();
+        if (bName.isNotEmpty) branchNames.add(bName);
+      }
+    });
 
-        for (final log in logs) {
-          final type = (log['type'] ?? '').toString();
-          final ts = log['timestamp'];
-          DateTime? logTime;
-          if (ts is Timestamp) logTime = ts.toDate();
+    // Build attendance records for each delegate
+    final List<HRAttendanceRecord> list = [];
 
-          if (type == 'check_in') {
-            if (checkIn == null ||
-                (logTime != null && logTime.isBefore(checkIn))) {
-              checkIn = logTime;
-              branch = log['branchName']?.toString();
-              device = log['deviceInfo']?.toString();
-              deviceUuid =
-                  log['deviceUuid']?.toString() ??
-                  log['uuid']?.toString() ??
-                  log['deviceId']?.toString();
-              ipAddress = log['ipAddress']?.toString() ?? log['ip']?.toString();
-              ipIsp = log['isp']?.toString() ?? log['networkIsp']?.toString();
+    for (final d in _companyDelegates) {
+      final logs = logsByDelegate[d.uid] ?? [];
+      final auditLogs = auditLogsByDelegate[d.uid] ?? [];
+      final leaveData = activeLeavesByDelegate[d.uid];
+      final isOnLeave = leaveData != null;
+      final leaveReason = leaveData?['reason']?.toString();
+      final leaveType =
+          leaveData?['type']?.toString() ??
+          leaveData?['leaveType']?.toString();
+      DateTime? checkIn;
+      DateTime? checkOut;
+      String? branch;
+      double? lat;
+      double? lng;
+      String? device;
+      String? deviceUuid;
+      String? ipAddress;
+      String? ipIsp;
+      bool isMockLocation = false;
+      bool isVpnUsed = false;
+      bool isAutoCheckOut = false;
+      String? autoCheckOutReason;
 
-              if (log['isMockLocation'] == true ||
-                  log['isMocked'] == true ||
-                  log['mockLocation'] == true) {
-                isMockLocation = true;
-              }
-              if (log['isVpnUsed'] == true ||
-                  log['isVpn'] == true ||
-                  log['vpn'] == true) {
-                isVpnUsed = true;
-              }
+      for (final log in logs) {
+        final type = (log['type'] ?? '').toString();
+        final ts = log['timestamp'];
+        DateTime? logTime;
+        if (ts is Timestamp) logTime = ts.toDate();
 
-              final loc = log['location'];
-              if (loc is GeoPoint) {
-                lat = loc.latitude;
-                lng = loc.longitude;
-              } else if (loc is Map) {
-                lat =
-                    (loc['latitude'] as num?)?.toDouble() ??
-                    (loc['lat'] as num?)?.toDouble() ??
-                    double.tryParse(loc['latitude']?.toString() ?? '') ??
-                    double.tryParse(loc['lat']?.toString() ?? '');
-                lng =
-                    (loc['longitude'] as num?)?.toDouble() ??
-                    (loc['lng'] as num?)?.toDouble() ??
-                    double.tryParse(loc['longitude']?.toString() ?? '') ??
-                    double.tryParse(loc['lng']?.toString() ?? '');
-              }
-              lat ??=
-                  (log['latitude'] as num?)?.toDouble() ??
-                  (log['lat'] as num?)?.toDouble() ??
-                  double.tryParse(log['latitude']?.toString() ?? '');
-              lng ??=
-                  (log['longitude'] as num?)?.toDouble() ??
-                  (log['lng'] as num?)?.toDouble() ??
-                  double.tryParse(log['longitude']?.toString() ?? '');
+        if (type == 'check_in') {
+          if (checkIn == null ||
+              (logTime != null && logTime.isBefore(checkIn))) {
+            checkIn = logTime;
+            branch = log['branchName']?.toString();
+            device = log['deviceInfo']?.toString();
+            deviceUuid =
+                log['deviceUuid']?.toString() ??
+                log['uuid']?.toString() ??
+                log['deviceId']?.toString();
+            ipAddress = log['ipAddress']?.toString() ?? log['ip']?.toString();
+            ipIsp = log['isp']?.toString() ?? log['networkIsp']?.toString();
+
+            if (log['isMockLocation'] == true ||
+                log['isMocked'] == true ||
+                log['mockLocation'] == true) {
+              isMockLocation = true;
             }
-          } else if (type == 'check_out') {
-            if (checkOut == null ||
-                (logTime != null && logTime.isAfter(checkOut))) {
-              checkOut = logTime;
-              if (log['isAutoCheckOut'] == true) {
-                isAutoCheckOut = true;
-                autoCheckOutReason = log['autoCheckOutReason']?.toString();
-              }
+            if (log['isVpnUsed'] == true ||
+                log['isVpn'] == true ||
+                log['vpn'] == true) {
+              isVpnUsed = true;
             }
-          }
-        }
 
-        // TAS-362: from the rule date, a forgotten session counts zero until
-        // HR sets the check-out.
-        // TAS-574: per session, so a day where HR fixed one session and
-        // another is still forgotten keeps showing «انصراف غير مسجل».
-        final bool isMissingCheckOut =
-            checkIn != null &&
-            pairAttendanceSessions(
-              logs,
-            ).any((session) => session.isUnpaid(DateTime.now()));
-        if (isMissingCheckOut) {
-          checkOut = null;
-          isAutoCheckOut = false;
-        }
-
-        // قاعدة الإغلاق التلقائي: إغلاق الانصراف ديناميكياً إذا انقضت الوردية (11.5 ساعة) أو كان تاريخاً سابقاً
-        // TAS-530: a session still running (from the rule date, even across
-        // midnight) is never closed here.
-        if (checkIn != null &&
-            checkOut == null &&
-            !isMissingCheckOut &&
-            !MissingCheckOutRule.isRunning(
-              checkIn: checkIn,
-              now: DateTime.now(),
-            )) {
-          final now = DateTime.now();
-          final isPastDate = _selectedDate.isBefore(
-            DateTime(now.year, now.month, now.day),
-          );
-          final isElapsedAutoClose =
-              now.difference(checkIn) >= kAttendanceAutoCloseAfter;
-
-          if (isPastDate || isElapsedAutoClose) {
-            checkOut = checkIn.add(kAttendanceAutoCloseAfter);
-            isAutoCheckOut = true;
-            autoCheckOutReason = kAttendanceAutoCloseReasonAr;
-          }
-        }
-
-        // Fallback scan across all logs of the day if coordinates weren't in the earliest check-in
-        if (lat == null || lng == null) {
-          for (final log in logs) {
             final loc = log['location'];
             if (loc is GeoPoint) {
-              lat ??= loc.latitude;
-              lng ??= loc.longitude;
+              lat = loc.latitude;
+              lng = loc.longitude;
             } else if (loc is Map) {
-              lat ??=
+              lat =
                   (loc['latitude'] as num?)?.toDouble() ??
                   (loc['lat'] as num?)?.toDouble() ??
-                  double.tryParse(loc['latitude']?.toString() ?? '');
-              lng ??=
+                  double.tryParse(loc['latitude']?.toString() ?? '') ??
+                  double.tryParse(loc['lat']?.toString() ?? '');
+              lng =
                   (loc['longitude'] as num?)?.toDouble() ??
                   (loc['lng'] as num?)?.toDouble() ??
-                  double.tryParse(loc['longitude']?.toString() ?? '');
+                  double.tryParse(loc['longitude']?.toString() ?? '') ??
+                  double.tryParse(loc['lng']?.toString() ?? '');
             }
             lat ??=
                 (log['latitude'] as num?)?.toDouble() ??
@@ -929,162 +942,223 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                 (log['longitude'] as num?)?.toDouble() ??
                 (log['lng'] as num?)?.toDouble() ??
                 double.tryParse(log['longitude']?.toString() ?? '');
-            if (lat != null && lng != null) break;
           }
-        }
-
-        // Fallback branch name from any log of the day if not present in check-in
-        if (branch == null || branch.isEmpty) {
-          for (final log in logs) {
-            final b = log['branchName']?.toString().trim();
-            if (b != null && b.isNotEmpty) {
-              branch = b;
-              break;
+        } else if (type == 'check_out') {
+          if (checkOut == null ||
+              (logTime != null && logTime.isAfter(checkOut))) {
+            checkOut = logTime;
+            if (log['isAutoCheckOut'] == true) {
+              isAutoCheckOut = true;
+              autoCheckOutReason = log['autoCheckOutReason']?.toString();
             }
           }
         }
+      }
 
-        // Calculate anti-fraud geofence status
-        double? distance;
-        bool? isInside;
-        Branch? matchedBranch;
+      // TAS-362: from the rule date, a forgotten session counts zero until
+      // HR sets the check-out.
+      // TAS-574: per session, so a day where HR fixed one session and
+      // another is still forgotten keeps showing «انصراف غير مسجل».
+      final bool isMissingCheckOut =
+          checkIn != null &&
+          pairAttendanceSessions(
+            logs,
+          ).any((session) => session.isUnpaid(DateTime.now()));
+      if (isMissingCheckOut) {
+        checkOut = null;
+        isAutoCheckOut = false;
+      }
 
-        if (lat != null && lng != null) {
-          final checkInLog = logs.cast<Map<String, dynamic>?>().firstWhere(
-            (l) => (l?['type'] ?? '') == 'check_in',
-            orElse: () => null,
-          );
-          if (checkInLog != null) {
-            matchedBranch = lookupBranchForAttendanceLog(
-              branchesByName: _branchesByName,
-              log: checkInLog,
-              fallbackBranchName: branch,
-            );
-          } else if (branch != null && branch.trim().isNotEmpty) {
-            matchedBranch = lookupBranchForAttendanceLog(
-              branchesByName: _branchesByName,
-              log: {'branchName': branch},
-            );
+      // قاعدة الإغلاق التلقائي: إغلاق الانصراف ديناميكياً إذا انقضت الوردية (11.5 ساعة) أو كان تاريخاً سابقاً
+      // TAS-530: a session still running (from the rule date, even across
+      // midnight) is never closed here.
+      if (checkIn != null &&
+          checkOut == null &&
+          !isMissingCheckOut &&
+          !MissingCheckOutRule.isRunning(
+            checkIn: checkIn,
+            now: DateTime.now(),
+          )) {
+        final now = DateTime.now();
+        final isPastDate = day.isBefore(
+          DateTime(now.year, now.month, now.day),
+        );
+        final isElapsedAutoClose =
+            now.difference(checkIn) >= kAttendanceAutoCloseAfter;
+
+        if (isPastDate || isElapsedAutoClose) {
+          checkOut = checkIn.add(kAttendanceAutoCloseAfter);
+          isAutoCheckOut = true;
+          autoCheckOutReason = kAttendanceAutoCloseReasonAr;
+        }
+      }
+
+      // Fallback scan across all logs of the day if coordinates weren't in the earliest check-in
+      if (lat == null || lng == null) {
+        for (final log in logs) {
+          final loc = log['location'];
+          if (loc is GeoPoint) {
+            lat ??= loc.latitude;
+            lng ??= loc.longitude;
+          } else if (loc is Map) {
+            lat ??=
+                (loc['latitude'] as num?)?.toDouble() ??
+                (loc['lat'] as num?)?.toDouble() ??
+                double.tryParse(loc['latitude']?.toString() ?? '');
+            lng ??=
+                (loc['longitude'] as num?)?.toDouble() ??
+                (loc['lng'] as num?)?.toDouble() ??
+                double.tryParse(loc['longitude']?.toString() ?? '');
           }
+          lat ??=
+              (log['latitude'] as num?)?.toDouble() ??
+              (log['lat'] as num?)?.toDouble() ??
+              double.tryParse(log['latitude']?.toString() ?? '');
+          lng ??=
+              (log['longitude'] as num?)?.toDouble() ??
+              (log['lng'] as num?)?.toDouble() ??
+              double.tryParse(log['longitude']?.toString() ?? '');
+          if (lat != null && lng != null) break;
+        }
+      }
 
-          // If still not matched by branch name, find the closest branch within 500m
-          if (matchedBranch == null && _branchesByName.isNotEmpty) {
-            double minDistance = double.infinity;
-            Branch? closest;
-            for (final b in _branchesByName.values) {
-              if (b.latitude != 0.0 && b.longitude != 0.0) {
-                final dMeters = Geolocator.distanceBetween(
-                  lat,
-                  lng,
-                  b.latitude,
-                  b.longitude,
-                );
-                if (dMeters < minDistance) {
-                  minDistance = dMeters;
-                  closest = b;
-                }
+      // Fallback branch name from any log of the day if not present in check-in
+      if (branch == null || branch.isEmpty) {
+        for (final log in logs) {
+          final b = log['branchName']?.toString().trim();
+          if (b != null && b.isNotEmpty) {
+            branch = b;
+            break;
+          }
+        }
+      }
+
+      // Calculate anti-fraud geofence status
+      double? distance;
+      bool? isInside;
+      Branch? matchedBranch;
+
+      if (lat != null && lng != null) {
+        final checkInLog = logs.cast<Map<String, dynamic>?>().firstWhere(
+          (l) => (l?['type'] ?? '') == 'check_in',
+          orElse: () => null,
+        );
+        if (checkInLog != null) {
+          matchedBranch = lookupBranchForAttendanceLog(
+            branchesByName: _branchesByName,
+            log: checkInLog,
+            fallbackBranchName: branch,
+          );
+        } else if (branch != null && branch.trim().isNotEmpty) {
+          matchedBranch = lookupBranchForAttendanceLog(
+            branchesByName: _branchesByName,
+            log: {'branchName': branch},
+          );
+        }
+
+        // If still not matched by branch name, find the closest branch within 500m
+        if (matchedBranch == null && _branchesByName.isNotEmpty) {
+          double minDistance = double.infinity;
+          Branch? closest;
+          for (final b in _branchesByName.values) {
+            if (b.latitude != 0.0 && b.longitude != 0.0) {
+              final dMeters = Geolocator.distanceBetween(
+                lat,
+                lng,
+                b.latitude,
+                b.longitude,
+              );
+              if (dMeters < minDistance) {
+                minDistance = dMeters;
+                closest = b;
               }
             }
-            if (closest != null && minDistance <= 500.0) {
-              matchedBranch = closest;
-            }
           }
-
-          if (matchedBranch != null &&
-              matchedBranch.latitude != 0.0 &&
-              matchedBranch.longitude != 0.0) {
-            distance = Geolocator.distanceBetween(
-              lat,
-              lng,
-              matchedBranch.latitude,
-              matchedBranch.longitude,
-            );
-            isInside = distance <= matchedBranch.geofenceRadius;
+          if (closest != null && minDistance <= 500.0) {
+            matchedBranch = closest;
           }
         }
 
-        // Evaluate Anti-Fraud & Integrity Score (TAS-800: only a real
-        // spoofed location is «Fake GPS»; other audit kinds are warnings).
-        final integrity = evaluateAttendanceIntegrity(
-          checkIn: checkIn,
-          // TAS-808: one window per session; a session with no real
-          // check-out runs until the next check-in.
-          shifts: shiftWindowsFromLogs(logs),
-          auditLogs: auditLogs,
+        if (matchedBranch != null &&
+            matchedBranch.latitude != 0.0 &&
+            matchedBranch.longitude != 0.0) {
+          distance = Geolocator.distanceBetween(
+            lat,
+            lng,
+            matchedBranch.latitude,
+            matchedBranch.longitude,
+          );
+          isInside = distance <= matchedBranch.geofenceRadius;
+        }
+      }
+
+      // Evaluate Anti-Fraud & Integrity Score (TAS-800: only a real
+      // spoofed location is «Fake GPS»; other audit kinds are warnings).
+      final integrity = evaluateAttendanceIntegrity(
+        checkIn: checkIn,
+        // TAS-808: one window per session; a session with no real
+        // check-out runs until the next check-in.
+        shifts: shiftWindowsFromLogs(logs),
+        auditLogs: auditLogs,
+        isMockLocation: isMockLocation,
+        isVpnUsed: isVpnUsed,
+        isInsideGeofence: isInside,
+        distanceMeters: distance,
+        geofenceRadius: matchedBranch?.geofenceRadius,
+      );
+      final evidence = integrity.evidenceLog;
+      if (evidence != null) {
+        device ??= evidence['deviceModel']?.toString();
+        ipAddress ??= evidence['ipAddress']?.toString();
+        ipIsp ??= evidence['ipIsp']?.toString();
+      }
+      final bool hasSecurityViolation = integrity.hasFakeGps;
+      final int trustScore = integrity.trustScore;
+      final String integrityStatus = integrity.status;
+      final String? violationReason = _integrityReasonText(integrity, l10n);
+
+      list.add(
+        HRAttendanceRecord(
+          delegate: d,
+          checkInTime: checkIn,
+          checkOutTime: checkOut,
+          branchName: branch,
+          latitude: lat,
+          longitude: lng,
+          deviceInfo: device,
+          deviceUuid: deviceUuid,
+          distanceMeters: distance,
+          isInsideGeofence: isInside,
           isMockLocation: isMockLocation,
           isVpnUsed: isVpnUsed,
-          isInsideGeofence: isInside,
-          distanceMeters: distance,
-          geofenceRadius: matchedBranch?.geofenceRadius,
-        );
-        final evidence = integrity.evidenceLog;
-        if (evidence != null) {
-          device ??= evidence['deviceModel']?.toString();
-          ipAddress ??= evidence['ipAddress']?.toString();
-          ipIsp ??= evidence['ipIsp']?.toString();
-        }
-        final bool hasSecurityViolation = integrity.hasFakeGps;
-        final int trustScore = integrity.trustScore;
-        final String integrityStatus = integrity.status;
-        final String? violationReason = _integrityReasonText(integrity, l10n);
-
-        list.add(
-          HRAttendanceRecord(
-            delegate: d,
-            checkInTime: checkIn,
-            checkOutTime: checkOut,
-            branchName: branch,
-            latitude: lat,
-            longitude: lng,
-            deviceInfo: device,
-            deviceUuid: deviceUuid,
-            distanceMeters: distance,
-            isInsideGeofence: isInside,
-            isMockLocation: isMockLocation,
-            isVpnUsed: isVpnUsed,
-            hasSecurityViolation: hasSecurityViolation,
-            violationReason: violationReason,
-            trustScore: trustScore,
-            integrityStatus: integrityStatus,
-            ipAddress: ipAddress,
-            ipIsp: ipIsp,
-            isOnApprovedLeave: isOnLeave,
-            leaveReason: leaveReason,
-            leaveType: leaveType,
-            isAutoCheckOut: isAutoCheckOut,
-            autoCheckOutReason: autoCheckOutReason,
-            isMissingCheckOut: isMissingCheckOut,
-          ),
-        );
-      }
-
-      // Sort: Present first, then Departed, then on approved leave, then Absent
-      list.sort((a, b) {
-        if (a.isPresent && !b.isPresent) return -1;
-        if (!a.isPresent && b.isPresent) return 1;
-        if (a.isDeparted && !b.isDeparted) return -1;
-        if (!a.isDeparted && b.isDeparted) return 1;
-        if (a.isOnLeave && !b.isOnLeave) return -1;
-        if (!a.isOnLeave && b.isOnLeave) return 1;
-        return a.delegate.fullName.compareTo(b.delegate.fullName);
-      });
-
-      if (mounted) {
-        setState(() {
-          _records = list;
-          _availableBranches = branchNames;
-          _populateAvailableChains();
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _errorMessage = l10n.hrAttRefreshError('$e');
-          _isLoading = false;
-        });
-      }
+          hasSecurityViolation: hasSecurityViolation,
+          violationReason: violationReason,
+          trustScore: trustScore,
+          integrityStatus: integrityStatus,
+          ipAddress: ipAddress,
+          ipIsp: ipIsp,
+          isOnApprovedLeave: isOnLeave,
+          leaveReason: leaveReason,
+          leaveType: leaveType,
+          isAutoCheckOut: isAutoCheckOut,
+          autoCheckOutReason: autoCheckOutReason,
+          isMissingCheckOut: isMissingCheckOut,
+        ),
+      );
     }
+
+    // Sort: Present first, then Departed, then on approved leave, then Absent
+    list.sort((a, b) {
+      if (a.isPresent && !b.isPresent) return -1;
+      if (!a.isPresent && b.isPresent) return 1;
+      if (a.isDeparted && !b.isDeparted) return -1;
+      if (!a.isDeparted && b.isDeparted) return 1;
+      if (a.isOnLeave && !b.isOnLeave) return -1;
+      if (!a.isOnLeave && b.isOnLeave) return 1;
+      return a.delegate.fullName.compareTo(b.delegate.fullName);
+    });
+
+    return (records: list, branchNames: branchNames);
   }
 
   /// Same state/filters as the mobile UI; setters mirror its existing
@@ -1183,7 +1257,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
     final l10n = _l10n;
     try {
-      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      final recordsDay = _recordsDay ?? _selectedDate;
+      final dateStr = DateFormat('yyyy-MM-dd').format(recordsDay);
       final csvHeader = '\uFEFF${l10n.hrAttDailyCsvHeader}\n';
 
       final csvRows = filtered
@@ -1193,7 +1268,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             // TAS-576: a session carried over from the day before shows its date.
             final checkIn = r.checkInTime != null
                 ? DateFormat(
-                    hrSameDay(r.checkInTime!, _selectedDate)
+                    hrSameDay(r.checkInTime!, recordsDay)
                         ? 'HH:mm:ss'
                         : 'yyyy-MM-dd HH:mm:ss',
                   ).format(r.checkInTime!)
@@ -2703,7 +2778,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     colorScheme: colorScheme,
                     branchesByName: _branchesByName,
                     hrDelegate: widget.hrDelegate,
-                    selectedDate: _selectedDate,
+                    selectedDate: _recordsDay ?? _selectedDate,
                     securityBadgeBuilder: _buildSecurityBadge,
                     onCallPhone: _callPhone,
                     onOpenWhatsApp: _openWhatsApp,
@@ -3548,6 +3623,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       colorScheme: colorScheme,
       isWide: isWide,
       selectedDate: _selectedDate,
+      dailyDate: _recordsDay ?? _selectedDate,
       onExportDaily: _exportDailyToExcel,
       onExportMonthly: _exportMonthlyConsolidatedToExcel,
     );
@@ -3737,7 +3813,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                       child: Text(
                         hrCheckInLabel(
                           record.checkInTime!,
-                          _selectedDate,
+                          _recordsDay ?? _selectedDate,
                           _l10n,
                         ),
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -4548,6 +4624,9 @@ class _ExportMenuButton extends StatefulWidget {
   final ColorScheme colorScheme;
   final bool isWide;
   final DateTime selectedDate;
+
+  /// TAS-819: the day of the records the daily sheet exports.
+  final DateTime dailyDate;
   final VoidCallback onExportDaily;
   final VoidCallback onExportMonthly;
 
@@ -4555,6 +4634,7 @@ class _ExportMenuButton extends StatefulWidget {
     required this.colorScheme,
     required this.isWide,
     required this.selectedDate,
+    required this.dailyDate,
     required this.onExportDaily,
     required this.onExportMonthly,
   });
@@ -4612,7 +4692,7 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
                         ),
                       ),
                       Text(
-                        DateFormat('yyyy-MM-dd').format(widget.selectedDate),
+                        DateFormat('yyyy-MM-dd').format(widget.dailyDate),
                         style: HrFont.labelSmallOf(
                           context,
                         )?.copyWith(color: colorScheme.onSurfaceVariant),
@@ -4715,4 +4795,29 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
       ),
     );
   }
+}
+
+/// The attendance tab's two error sources (TAS-830). The delegates' load
+/// error stays until the next full reload; the day's load error is cleared
+/// when another day starts loading or loads.
+@visibleForTesting
+class HrAttendanceErrors {
+  /// Loading the company's delegates failed (only [reload] clears it).
+  String? delegatesError;
+
+  /// Loading the selected day failed.
+  String? dayError;
+
+  /// The message the tab shows, or null.
+  String? get text => delegatesError ?? dayError;
+
+  /// Retry / first load: everything is loaded again.
+  void reload() {
+    delegatesError = null;
+    dayError = null;
+  }
+
+  void dayLoadStarted() => dayError = null;
+
+  void dayLoaded() => dayError = null;
 }

@@ -13,6 +13,23 @@ class ServerFailure extends Failure {
   const ServerFailure([super.message]);
 }
 
+/// TAS-903: the storage upload intent was refused. [reason] is one of the
+/// `kIntent*` codes (storage_upload_intent.dart) for the screen to show in
+/// the app language; [message] keeps the Arabic text.
+class StorageIntentFailure extends ServerFailure {
+  const StorageIntentFailure(
+    super.message, {
+    required this.reason,
+    this.problemCode,
+  });
+
+  final String reason;
+  final String? problemCode;
+
+  @override
+  List<Object> get props => [message, reason, problemCode ?? ''];
+}
+
 /// TAS-554: a [ServerFailure] from a [FirebaseException] that keeps its
 /// `code` (e.g. `permission-denied`), so callers such as the photo queue can
 /// tell a refusal a retry will not fix from a network error. Same message
@@ -63,6 +80,15 @@ class AttendanceOfflineFailure extends ServerFailure {
   const AttendanceOfflineFailure(super.message);
 }
 
+/// The branch read before a check-in (`resolveBranch`) could not reach the
+/// server: no network answer, or it took too long. Still a [ServerFailure]
+/// with the same message, so other callers are unchanged; check-in turns it
+/// into [AttendanceOfflineFailure] and saves on the phone instead of
+/// refusing the delegate.
+class BranchUnreachableFailure extends ServerFailure {
+  const BranchUnreachableFailure(super.message);
+}
+
 class CacheFailure extends Failure {
   const CacheFailure([super.message]);
 }
@@ -106,6 +132,31 @@ class DeviceMismatchFailure extends AuthFailure {
 class DelegateCredentialsFailure extends AuthFailure {
   const DelegateCredentialsFailure([String message = ''])
     : super(message, 'invalid_credentials');
+
+  /// TAS-682: the server said which field is wrong (`details.field`).
+  /// [code] is `delegate_wrong_phone` or `delegate_wrong_national_id`.
+  const DelegateCredentialsFailure.field(super.message, super.code);
+}
+
+/// TAS-682: `details.field` of a `bad_credentials` answer to a failure.
+/// A missing or unknown field keeps the generic [DelegateCredentialsFailure].
+DelegateCredentialsFailure delegateCredentialsFailureFor(Object? field) {
+  switch (field) {
+    case 'phone':
+      return const DelegateCredentialsFailure.field(
+        'رقم الموبايل ده مش متسجل عليك. كلّم المشرف بتاعك يتأكد من رقمك.',
+        'delegate_wrong_phone',
+      );
+    case 'national_id':
+      return const DelegateCredentialsFailure.field(
+        'رقم البطاقة اللي كتبته غلط. كلّم المشرف بتاعك يتأكد منه.',
+        'delegate_wrong_national_id',
+      );
+    default:
+      return const DelegateCredentialsFailure(
+        'رقم الهاتف أو الرقم القومي غير صحيح',
+      );
+  }
 }
 
 /// The delegate exists but is pending, blocked, suspended, or rejected.

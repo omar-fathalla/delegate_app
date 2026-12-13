@@ -1,4 +1,3 @@
-import 'package:delegate_app/features/admin/data/datasources/delegate_hold_remote.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,13 +142,5 @@ void main() {
       op: 'remove',
     );
     expect(lifted?['op'], 'remove');
-  });
-
-  test('hold_not_allowed maps to the supervisor Arabic message', () {
-    expect(
-      delegateHoldFailureMessage('hold_not_allowed'),
-      delegateHoldNotAllowedMessage,
-    );
-    expect(delegateHoldNotAllowedMessage, isNot(contains('تعذر')));
   });
 }

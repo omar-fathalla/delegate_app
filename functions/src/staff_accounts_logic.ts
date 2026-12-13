@@ -258,6 +258,45 @@ export function isOrphanInviteAccount(account: {
   return providers.length > 0 && providers.every((p) => p === "password");
 }
 
+// TAS-693: the helpers below and isOrphanInviteAccount are copied in the web
+// repo (youssefathalla/tashil functions/src/orphan-invite-account.ts), where
+// checkEmailAvailability must give the same answer as registerInvitedAdmin.
+// Both repos run the same cases, test/fixtures/orphan-invite-cases.json here
+// (the source) and a copy there. Change a rule here, update the cases and the
+// hash in test/orphan_invite_parity.test.js, then copy the file to the web.
+// Allowed difference (not a bug): accountLinks here also checks the members
+// docs of the invite being registered; the web has no invite yet at its check
+// and skips the read when no invite of the email has a scope.
+
+/** TAS-686: the invite was taken by someone (old browser claim or claimInvite). */
+export function inviteWasClaimed(d: Record<string, unknown>): boolean {
+  return d.status === "claimed" || Boolean(d.claimedByUid || d.claimedBy || d.claimedAt);
+}
+
+/**
+ * TAS-686: where a members doc for `uid` would sit for an invite scope:
+ * organizations/{o}/members/{uid} and, with a company,
+ * organizations/{o}/companies/{c}/members/{uid}. Ids with "/" are skipped.
+ */
+export function memberDocPaths(o: unknown, c: unknown, uid: string): string[] {
+  if (typeof o !== "string" || !o || o.includes("/")) return [];
+  const paths = [`organizations/${o}/members/${uid}`];
+  if (typeof c === "string" && c && !c.includes("/")) {
+    paths.push(`organizations/${o}/companies/${c}/members/${uid}`);
+  }
+  return paths;
+}
+
+/**
+ * TAS-686: the spellings of an invite email that accountLinks looks up:
+ * normalized first, then as typed (trimmed) when it differs. Old code
+ * stored emails as typed, so both are searched.
+ */
+export function normalizedEmails(rawEmail: unknown): string[] {
+  return Array.from(new Set([normalizeEmail(rawEmail),
+    typeof rawEmail === "string" ? rawEmail.trim() : ""].filter((x) => x.length > 0)));
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => (
     {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[ch] as string));

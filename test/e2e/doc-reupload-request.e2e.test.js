@@ -88,6 +88,10 @@ async function alertsFor(requestId) {
   const s = await db.collection("notifications").where("requestId", "==", requestId).get();
   return s.docs.map((d) => ({id: d.id, ...d.data()}));
 }
+async function lockOf(uid) {
+  const s = await db.doc(`doc_reupload_open/${uid}`).get();
+  return s.exists ? s.data().requestId : undefined;
+}
 
 test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
@@ -120,7 +124,9 @@ test("ID front opens one request and alerts each super admin and technical suppo
   // TAS-534 review (1): the request carries the new file, so the card shows it.
   assert.match(String(req.nationalIdFrontUrl), /^https:\/\/cdn\.example\/nationalIdFront-/);
   assert.equal(req.nationalIdFrontPath, undefined, "no path sent, no delete sentinel on create");
-  assert.equal((await delegate("d1")).openDocReuploadRequestId, req.id);
+  // TAS-543: the lock doc names the open request; no pointer on the delegate copy.
+  assert.equal(await lockOf("d1"), req.id);
+  assert.equal((await delegate("d1")).openDocReuploadRequestId, undefined);
   const alerts = await alertsFor(req.id);
   assert.deepEqual(alerts.map((a) => a.delegateUid).sort(), ["sa", "ts"]);
   assert.ok(alerts.every((a) => a.type === "delegate_doc_reupload_request"));
@@ -153,7 +159,7 @@ test("approving the request restores the delegate and closes it; a later upload 
   const d = await delegate("d2");
   assert.equal(d.status, "active");
   assert.equal(d.statusReason, undefined);
-  assert.equal(d.openDocReuploadRequestId, undefined);
+  assert.equal(await lockOf("d2"), undefined, "closing the request frees the lock");
   assert.equal(d.documents.find((e) => e.documentKey === "nationalityId").documentStatus, "approved");
   const closed = (await db.doc(`delegate_requests/${req.id}`).get()).data();
   assert.equal(closed.status, "approved");
@@ -180,7 +186,7 @@ test("rejecting leaves the delegate pending, and the supervisor can send another
   const d = await delegate("d3");
   assert.equal(d.status, "pending");
   assert.equal(d.statusReason, "supervisor_id_reupload");
-  assert.equal(d.openDocReuploadRequestId, undefined);
+  assert.equal(await lockOf("d3"), undefined);
   // TAS-534 review (4): the supervisor gets one alert.
   const rejAlerts = (await alertsFor(req.id)).filter((a) => a.type === "delegate_doc_reupload_rejected");
   assert.equal(rejAlerts.length, 1);
@@ -202,7 +208,7 @@ test("the review mode on the profile closes the request too", async () => {
     {uid: "d4", organizationUID: "o1", companyUID: "c1", docType: "nationalIdFront", approve: true}, ctx("sa"));
   assert.equal(r.delegateStatus, "active");
   assert.equal((await db.doc(`delegate_requests/${req.id}`).get()).data().status, "approved");
-  assert.equal((await delegate("d4")).openDocReuploadRequestId, undefined);
+  assert.equal(await lockOf("d4"), undefined);
 });
 
 test("a privileged upload of the ID card restores the delegate and closes the request (Grok 3a)", async () => {
@@ -271,7 +277,7 @@ test("rejecting from the profile review mode closes the request and alerts the s
   assert.equal((await db.doc(`delegate_requests/${req.id}`).get()).data().status, "rejected");
   const d = await delegate("d9");
   assert.equal(d.status, "pending");
-  assert.equal(d.openDocReuploadRequestId, undefined);
+  assert.equal(await lockOf("d9"), undefined);
   const rej = (await alertsFor(req.id)).filter((a) => a.type === "delegate_doc_reupload_rejected");
   assert.deepEqual(rej.map((a) => a.delegateUid), ["sup"]);
 });

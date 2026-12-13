@@ -305,6 +305,8 @@ export const onNotificationCreated = functions.firestore
   });
 
 export {delegateLoginV2} from "./delegate_login";
+// TAS-807: the super admin signs a delegate out of every chain.
+export {forceLogoutDelegatePerson} from "./force_logout_person";
 export {onDelegateLinkDeleted} from "./delegate_link_deleted";
 export {confirmDelegateOtp} from "./confirm_delegate_otp";
 export {staffPhoneLookup} from "./staff_phone_lookup";
@@ -335,7 +337,10 @@ export {setDelegateHold} from "./set_delegate_hold";
 export {supervisorReuploadDelegateDocument} from "./supervisor_delegate_doc_reupload";
 export {privilegedReuploadDelegateDocument} from "./privileged_delegate_doc_reupload";
 export {reviewDocReuploadRequest, remindPendingDocReuploads} from "./doc_reupload_request";
+export {onDelegateDirectDocWrite} from "./direct_doc_write";
 export {approveDelegateDocuments} from "./approve_delegate_documents";
+// TAS-666: delete_delegate requests decided on the server.
+export {approveDelegateDeleteRequest, onDeleteDelegateRequestCreated} from "./delete_delegate_request";
 // TAS-711: «يخصم من الشركة» (super admin approval + the company balance).
 export {approveCompanyDeductionRequest, settleCompanyBalance} from "./company_deduction";
 export {getCompanySubscriptionTerms, verifyFreeChainRequest} from "./free_chain";
@@ -382,6 +387,7 @@ export {remindPendingLeaves} from "./leave_reminders";
 export {onLeaveRequestDecided, onUnbindRequestDecided} from "./request_decision_notify";
 export {onBranchLocationReportWritten} from "./branch_location_report_notify";
 export {delegateCheckIn, delegateCheckOut, branchAttendanceQr} from "./attendance_callables";
+export {requestPhotoPermission} from "./photo_permission_request";
 export {hrAddManualAttendance} from "./hr_manual_attendance";
 export {requestDelegatePhoneChange, confirmDelegatePhoneChange} from "./delegate_phone_change";
 export {onDelegateStatsWrite} from "./delegate_stats";
