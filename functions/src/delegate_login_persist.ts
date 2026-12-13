@@ -30,11 +30,10 @@ export function signInUnavailable(): functions.https.HttpsError {
   );
 }
 
-function errorFields(error: unknown): {code: string; message: string} {
-  return {
-    code: String((error as {code?: unknown})?.code ?? ""),
-    message: String((error as Error)?.message ?? error),
-  };
+// The code only, never the error text (it can echo the uid, phone or claims;
+// same rule as TAS-466 / TAS-486 in delegate_login.ts).
+function errorFields(error: unknown): {code: string} {
+  return {code: String((error as {code?: unknown})?.code ?? "")};
 }
 
 export async function persistDelegateSession(input: PersistDelegateSessionInput): Promise<void> {

@@ -51,6 +51,8 @@ test("membership write fails: unavailable, claims not stored, logged without the
   assert.equal(logs[0].message, "delegateLoginV2 membership write failed");
   assert.equal(logs[0].fields.delegateId, "seed-fake-d1");
   assert.equal(logs[0].fields.code, "4");
+  assert.equal(logs[0].fields.message, undefined);
+  assert.ok(!JSON.stringify(logs).includes("deadline exceeded"));
 });
 
 test("stored claims fail (full or trimmed claims alike): unavailable", async () => {
@@ -64,6 +66,7 @@ test("stored claims fail (full or trimmed claims alike): unavailable", async () 
   assert.equal(logs[0].message, "delegateLoginV2 claims update failed");
   assert.equal(logs[0].fields.bytes, 980);
   assert.equal(logs[0].fields.code, "auth/internal-error");
+  assert.equal(logs[0].fields.message, undefined);
 });
 
 test("delegateLoginV2 goes through persistDelegateSession before the token, no swallowed catch left", () => {
@@ -75,7 +78,9 @@ test("delegateLoginV2 goes through persistDelegateSession before the token, no s
   // The old best-effort catches are gone from the login itself.
   assert.ok(!src.includes("membership write failed"));
   assert.ok(!src.includes("claims update failed"));
-  // The membership write is no longer conditional on trimmed claims.
-  const between = src.slice(src.indexOf("const claims = fitted.claims;"), persist);
-  assert.ok(!/if \(fitted\.dropped\.length > 0\) \{[^}]*persistDelegateSession/s.test(between));
+  // The call is not inside an `if (...)` (e.g. only for trimmed claims):
+  // the statement before it ends a block or a statement.
+  const before = src.slice(0, persist).replace(/\/\/[^\n]*\n/g, "").trimEnd();
+  assert.ok(/[;}]$/.test(before), "persistDelegateSession runs unconditionally");
+  assert.ok(!/if \(fitted\.dropped\.length > 0\) \{\s*$/.test(before));
 });
