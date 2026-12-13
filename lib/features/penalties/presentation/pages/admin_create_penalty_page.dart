@@ -200,9 +200,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
           widget.adminDelegate.role == UserRole.technicalSupport;
 
       if (snapshot.docs.isNotEmpty) {
-        final dynamicRules = snapshot.docs
-            .map((doc) => PenaltyRuleModel.fromFirestore(doc))
-            .toList();
+        // TAS-930: official rules by number, then custom ones.
+        final dynamicRules = sortPenaltyRules(
+          snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+        );
 
         final mappedList = <StandardViolation>[];
         int counter = 1;
