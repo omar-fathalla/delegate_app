@@ -10071,6 +10071,174 @@
   "@totpEnable": {
     "description": "TAS-746 OTP / two-step verification screens"
   },
+  "marketingPhotoPermissionsTab": "Photo permissions",
+  "@marketingPhotoPermissionsTab": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "marketingAddBranch": "Add branch",
+  "@marketingAddBranch": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "marketingPinnedDepartments": "Pinned departments ({count})",
+  "@marketingPinnedDepartments": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktFloorStatusTitle": "Set floor presence",
+  "@mktFloorStatusTitle": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktTheDelegate": "The delegate",
+  "@mktTheDelegate": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFloorPresentVerified": "On the floor (verified)",
+  "@mktFloorPresentVerified": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFloorPresentHint": "The delegate is present at their spot or stand",
+  "@mktFloorPresentHint": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFloorMissing": "Not on the floor",
+  "@mktFloorMissing": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFloorMissingHint": "Checked in on the app but not actually on the floor",
+  "@mktFloorMissingHint": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFloorReset": "Reset (not checked yet)",
+  "@mktFloorReset": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktBranchAttendanceTitle": "Branch attendance",
+  "@mktBranchAttendanceTitle": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktExpandAll": "Expand all",
+  "@mktExpandAll": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktCollapseAll": "Collapse all",
+  "@mktCollapseAll": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktChangeDate": "Change date",
+  "@mktChangeDate": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktRefresh": "Refresh",
+  "@mktRefresh": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktNoBranchesYet": "You haven't added any branches yet",
+  "@mktNoBranchesYet": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktAddBranchesHint": "Add your branches to follow daily attendance",
+  "@mktAddBranchesHint": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktLoadingNamesPhotos": "Loading names and photos…",
+  "@mktLoadingNamesPhotos": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktLastSyncAt": "Last successful sync with the server: {time}",
+  "@mktLastSyncAt": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mktSearchDelegateOrCompany": "Search by delegate or company name",
+  "@mktSearchDelegateOrCompany": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktClearSearch": "Clear search",
+  "@mktClearSearch": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFollowedBranches": "Followed branches ({count})",
+  "@mktFollowedBranches": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktNoAttendance": "No attendance",
+  "@mktNoAttendance": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktBranchSummary": "{present} present • {checkedOut} checked out • {verified} of {total} checked",
+  "@mktBranchSummary": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "present": {
+        "type": "int"
+      },
+      "checkedOut": {
+        "type": "int"
+      },
+      "verified": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportBranchSheet": "Export branch sheet (Excel)",
+  "@mktExportBranchSheet": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktRemoveBranchFromList": "Remove branch from list",
+  "@mktRemoveBranchFromList": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktBranchOptions": "Branch options",
+  "@mktBranchOptions": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktLoadingBranchData": "Loading branch data...",
+  "@mktLoadingBranchData": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktNoDelegateMatchesSearch": "No delegate in this branch matches the search",
+  "@mktNoDelegateMatchesSearch": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktNoAttendanceToday": "No attendance today",
+  "@mktNoAttendanceToday": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFloorRounds": "Floor check",
+  "@mktFloorRounds": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktCheckedOfTotal": "{verified} of {total} ({percent})",
+  "@mktCheckedOfTotal": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "verified": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "docReplaceErrNotAllowed": "Your account can't replace delegates' documents.",
   "@docReplaceErrNotAllowed": {
     "description": "TAS-882: document replace / review failure on the delegate profile (supervisor, super admin, technical support). One key per server or client reason."
@@ -10104,9 +10272,192 @@
       }
     }
   },
+  "mktFilterAll": "All",
+  "@mktFilterAll": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFilterNotCheckedOut": "Not checked out",
+  "@mktFilterNotCheckedOut": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFilterRemaining": "Left to check",
+  "@mktFilterRemaining": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFilterChecked": "Checked",
+  "@mktFilterChecked": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFilterMissing": "Not on floor",
+  "@mktFilterMissing": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktFilterCheckedOut": "Checked out",
+  "@mktFilterCheckedOut": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktPresent": "Present",
+  "@mktPresent": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktAllChecked": "All delegates in this branch have been checked!",
+  "@mktAllChecked": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktCheckedDelegates": "{count, plural, =1{1 delegate checked} other{{count} delegates checked}}",
+  "@mktCheckedDelegates": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktMissingSuffix": " and {count} not on the floor",
+  "@mktMissingSuffix": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktShowAllDelegates": "Show all delegates",
+  "@mktShowAllDelegates": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktEmptyNoMatch": "No matching items",
+  "@mktEmptyNoMatch": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktEmptyAllCheckedOut": "All delegates in this branch have checked out",
+  "@mktEmptyAllCheckedOut": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktEmptyNoneCheckedOut": "No delegate has checked out yet",
+  "@mktEmptyNoneCheckedOut": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktEmptyNoneChecked": "No delegate has been checked yet",
+  "@mktEmptyNoneChecked": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktEmptyNoneMissing": "No delegate was marked as not on the floor",
+  "@mktEmptyNoneMissing": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktShowAll": "Show all",
+  "@mktShowAll": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktDelegateFallback": "Delegate",
+  "@mktDelegateFallback": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktCheckedAt": "Checked {time}",
+  "@mktCheckedAt": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mktMissingAt": "Not on floor {time}",
+  "@mktMissingAt": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "mktCheckDone": "Checked",
+  "@mktCheckDone": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktCheck": "Check",
+  "@mktCheck": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktTapToUndo": "Tap to undo, or long-press to change the status",
+  "@mktTapToUndo": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktTapToConfirm": "Tap to confirm floor presence, or long-press for options",
+  "@mktTapToConfirm": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktNoDelegateData": "No delegate data",
+  "@mktNoDelegateData": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktCannotOpenAttendance": "Couldn't open the attendance record",
+  "@mktCannotOpenAttendance": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktCannotShowImage": "Couldn't show the image",
+  "@mktCannotShowImage": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktRemoveBranchTitle": "Remove branch",
+  "@mktRemoveBranchTitle": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktRemoveBranchConfirm": "Remove \"{branch}\" from your followed branches?",
+  "@mktRemoveBranchConfirm": {
+    "description": "TAS-854 marketing screens (English UI)",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "mktNoBranchesToExport": "No branches to export",
+  "@mktNoBranchesToExport": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktLoadBranchesFailed": "Couldn't load branches",
+  "@mktLoadBranchesFailed": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktChooseChain": "Choose chain / organization",
+  "@mktChooseChain": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktSearchBranch": "Search for a branch...",
+  "@mktSearchBranch": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktNoBranchesForChain": "No branches match this chain",
+  "@mktNoBranchesForChain": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktBranchFallback": "Branch",
+  "@mktBranchFallback": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktAdded": "Added",
+  "@mktAdded": {
+    "description": "TAS-854 marketing screens (English UI)"
+  },
   "docReplaceErrServerDenied": "You can't change this delegate's documents right now.",
   "docReplaceErrNotFound": "Couldn't find this delegate or document. Refresh and try again.",
   "docReplaceErrStateChanged": "This document can't be changed in its current state (it may have been reviewed already). Refresh and try again.",
+  "docReplaceErrInvalidLink": "The document link isn't valid. Upload the photo again.",
+  "@docReplaceErrInvalidLink": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrOtherBucket": "The document link is from outside the app's storage. Upload the photo again.",
+  "@docReplaceErrOtherBucket": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrFileMissing": "The file isn't in storage. Upload it again, then try again.",
+  "@docReplaceErrFileMissing": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrDelegateNotEditable": "This delegate was deleted or disabled, so their documents can't be changed.",
+  "@docReplaceErrDelegateNotEditable": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrRejectionReasonRequired": "Write the reason for the rejection.",
+  "@docReplaceErrRejectionReasonRequired": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrDocNotFound": "This delegate doesn't have this document. Refresh and try again.",
+  "@docReplaceErrDocNotFound": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrAlreadyApproved": "This document is already approved.",
+  "@docReplaceErrAlreadyApproved": {"description": "TAS-902 document replace/review refusal (details.reason)"},
   "marketingLockedChainFallback": "Chain",
   "@marketingLockedChainFallback": {
     "description": "TAS-881 marketing home: shown for the locked chain when its name is empty"
@@ -10120,5 +10471,25 @@
   "uploadIntentErrNetwork": "Couldn't connect. Check your internet and try again.",
   "@uploadIntentErrNetwork": {"description": "TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)"},
   "uploadIntentErrProblem": "Something went wrong. Try again, and if it keeps happening call support and give them the number {code}",
-  "@uploadIntentErrProblem": {"description": "TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)", "placeholders": {"code": {"type": "String"}}}
+  "@uploadIntentErrProblem": {"description": "TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)", "placeholders": {"code": {"type": "String"}}},
+  "chainReqPanelTitle": "Chain join requests ({count})",
+  "@chainReqPanelTitle": {"description": "TAS-900 company chain join requests panel (HR web)", "placeholders": {"count": {"type": "int"}}},
+  "chainReqCompanyLine": "{count, plural, =1{Request to join 1 chain} other{Request to join {count} chains}} · {supervisor}",
+  "@chainReqCompanyLine": {"description": "TAS-900 company chain join requests panel (HR web)", "placeholders": {"count": {"type": "int"}, "supervisor": {"type": "String"}}},
+  "chainReqApproveAll": "Approve all",
+  "@chainReqApproveAll": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "chainReqApprove": "Approve",
+  "@chainReqApprove": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "chainReqReject": "Reject",
+  "@chainReqReject": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "chainReqReasonHint": "Write the reason (optional)",
+  "@chainReqReasonHint": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "chainReqApprovedMessage": "{count, plural, =1{Approved 1 join request. The chain's branches will show for the company's active delegates with a paid subscription.} other{Approved {count} join requests. The chain's branches will show for the company's active delegates with a paid subscription.}}",
+  "@chainReqApprovedMessage": {"description": "TAS-900 company chain join requests panel (HR web)", "placeholders": {"count": {"type": "int"}}},
+  "chainReqRejectedMessage": "{count, plural, =1{Rejected 1 join request.} other{Rejected {count} join requests.}}",
+  "@chainReqRejectedMessage": {"description": "TAS-900 company chain join requests panel (HR web)", "placeholders": {"count": {"type": "int"}}},
+  "chainReqChainUnavailable": "The chain is not available (missing or hidden). Reject the request.",
+  "@chainReqChainUnavailable": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "chainReqDecisionFailed": "Couldn't apply the decision to some requests. Try again.",
+  "@chainReqDecisionFailed": {"description": "TAS-900 company chain join requests panel (HR web)"}
 }

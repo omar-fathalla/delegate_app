@@ -100,6 +100,7 @@
     "test:rules:tas521-chain-admin": "npm --prefix functions run build && TAS521_REQUIRE_EMULATOR=1 bash scripts/emulators_exec.sh --only firestore --project demo-tas521 \"node --test functions/test/company_chain_request_admin.emulator.test.js\"",
     "test:e2e:tas676-duplicate-chain": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas676 \"node --test functions/test/check_delegate_duplicate.emulator.test.js\"",
     "test:e2e:tas666-delete-request": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas666 \"node --test functions/test/delete_delegate_request.emulator.test.js\"",
+    "test:e2e:tas905-photo-request": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas905 \"node --test functions/test/photo_permission_request.emulator.test.js\"",
     "test:rules:tas666-delete-request": "bash scripts/emulators_exec.sh --only firestore --project demo-tas666-rules \"node --test test/rules/tas666-delete-request.test.js\"",
     "test:e2e:tas818-nid-dash": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas818 \"node --test functions/test/national_id_update_dash.emulator.test.js\"",
     "test:e2e:tas492-admins": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas492 \"node --test functions/test/approve_delegate_documents_admins.emulator.test.js\"",
@@ -137,6 +138,7 @@
     "test:rules:tas824": "bash scripts/emulators_exec.sh --only firestore --project demo-tas824 \"node --test test/rules/tas824-unbind-status-transitions.test.js\"",
     "test:rules:tas873": "bash scripts/emulators_exec.sh --only firestore --project demo-tas873 \"node --test test/rules/tas873-unbind-closed-read-only.test.js\"",
     "test:rules:tas685": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas685 \"node --test test/rules/tas685-staging-web-upload.test.js\"",
+    "test:rules:tas901": "bash scripts/emulators_exec.sh --only firestore --project demo-tas901 \"node --test test/rules/tas901-bulk-logout-chains.test.js\"",
     "test:rules:tas909": "bash scripts/emulators_exec.sh --only firestore --project demo-tas909 \"node --test test/rules/tas909-photo-permission-create-pending.test.js\"",
     "test:rules:tas719": "bash scripts/emulators_exec.sh --only firestore --project demo-tas719 \"node --test test/rules/tas719-truncated-claims-helpers.test.js\""
   },

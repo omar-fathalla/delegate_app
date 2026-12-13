@@ -1012,6 +1012,14 @@ class AdminHomeDutiesGuide extends StatelessWidget with _AdminHomeHelpers {
   }
 }
 
+/// TAS-900: the chains the promo card lists, in display order.
+const adminHomePromoChains = <ChainKey>[
+  ChainKey.zahran,
+  ChainKey.gomla,
+  ChainKey.carrefour,
+  ChainKey.beitElGomla,
+];
+
 /// Promo card «متابعة مناديبك في كافة السلاسل…» with «إضافة مندوب».
 class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
   @override
@@ -1024,7 +1032,12 @@ class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final supported = <String>['زهران ماركت', 'جملة ماركت', 'كارفور', 'بيت الجملة'];
+    // TAS-900: the chain names follow the app language, in the order the
+    // card always showed (not ChainKey.values, whose order differs).
+    final l10n = AppLocalizations.of(context)!;
+    final supported = <String>[
+      for (final key in adminHomePromoChains) localizeChainKey(key, '', l10n),
+    ];
 
     return Card.filled(
       key: const Key('admin_home_promo'),
