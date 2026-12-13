@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +13,9 @@ import 'package:delegate_app/features/admin/domain/usecases/get_company_delegate
 import 'package:delegate_app/features/admin/domain/repositories/admin_repository.dart';
 
 class MockGetCompanyDelegates extends Mock implements GetCompanyDelegates {}
-class FakeGetCompanyDelegatesParams extends Fake implements GetCompanyDelegatesParams {}
+
+class FakeGetCompanyDelegatesParams extends Fake
+    implements GetCompanyDelegatesParams {}
 
 void main() {
   setUpAll(() {
@@ -24,9 +28,7 @@ void main() {
   setUp(() {
     AdminDelegatesBloc.clearCache();
     mockGetCompanyDelegates = MockGetCompanyDelegates();
-    bloc = AdminDelegatesBloc(
-      getCompanyDelegates: mockGetCompanyDelegates,
-    );
+    bloc = AdminDelegatesBloc(getCompanyDelegates: mockGetCompanyDelegates);
   });
 
   tearDown(() {
@@ -74,14 +76,17 @@ void main() {
   blocTest<AdminDelegatesBloc, AdminDelegatesState>(
     'emits [AdminDelegatesLoading, AdminDelegatesLoaded] when LoadCompanyDelegates succeeds',
     build: () {
-      when(() => mockGetCompanyDelegates(any()))
-          .thenAnswer((_) async => Right(CompanyDelegatesResult(delegates: tDelegatesList)));
+      when(() => mockGetCompanyDelegates(any())).thenAnswer(
+        (_) async => Right(CompanyDelegatesResult(delegates: tDelegatesList)),
+      );
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadCompanyDelegates(
-      organizationUID: 'org-1',
-      companyUID: 'comp-1',
-    )),
+    act: (bloc) => bloc.add(
+      const LoadCompanyDelegates(
+        organizationUID: 'org-1',
+        companyUID: 'comp-1',
+      ),
+    ),
     expect: () => [
       isA<AdminDelegatesLoading>(),
       isA<AdminDelegatesLoaded>().having(
@@ -95,14 +100,17 @@ void main() {
   blocTest<AdminDelegatesBloc, AdminDelegatesState>(
     'emits [AdminDelegatesLoading, AdminDelegatesError] when LoadCompanyDelegates fails',
     build: () {
-      when(() => mockGetCompanyDelegates(any()))
-          .thenAnswer((_) async => const Left(ServerFailure('فشل التحميل')));
+      when(
+        () => mockGetCompanyDelegates(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('فشل التحميل')));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadCompanyDelegates(
-      organizationUID: 'org-1',
-      companyUID: 'comp-1',
-    )),
+    act: (bloc) => bloc.add(
+      const LoadCompanyDelegates(
+        organizationUID: 'org-1',
+        companyUID: 'comp-1',
+      ),
+    ),
     expect: () => [
       isA<AdminDelegatesLoading>(),
       isA<AdminDelegatesError>().having(
@@ -112,4 +120,77 @@ void main() {
       ),
     ],
   );
+
+  // TAS-894: a refresh (cache cleared after an edit / suspend / pull) from a
+  // loaded list keeps the list on screen. A Loading here made the screen a
+  // bare skeleton with no Scaffold, so a snackbar waited for the load.
+  group('refresh from a loaded list (TAS-894)', () {
+    const load = LoadCompanyDelegates(organizationUID: '', companyUID: '');
+    // The reloaded list (the delegate left the scope, say).
+    const tNewList = <Delegate>[];
+
+    blocTest<AdminDelegatesBloc, AdminDelegatesState>(
+      'keeps the list with refreshing, then the new list (no Loading)',
+      build: () {
+        when(() => mockGetCompanyDelegates(any())).thenAnswer(
+          (_) async => Right(CompanyDelegatesResult(delegates: tNewList)),
+        );
+        return bloc;
+      },
+      seed: () => AdminDelegatesLoaded(delegates: tDelegatesList),
+      act: (bloc) => bloc.add(load),
+      expect: () => [
+        AdminDelegatesLoaded(delegates: tDelegatesList, refreshing: true),
+        AdminDelegatesLoaded(delegates: tNewList),
+      ],
+    );
+
+    blocTest<AdminDelegatesBloc, AdminDelegatesState>(
+      'a failed refresh keeps the list and shows why (no Error)',
+      build: () {
+        when(
+          () => mockGetCompanyDelegates(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('فشل التحميل')));
+        return bloc;
+      },
+      seed: () => AdminDelegatesLoaded(delegates: tDelegatesList),
+      act: (bloc) => bloc.add(load),
+      expect: () => [
+        AdminDelegatesLoaded(delegates: tDelegatesList, refreshing: true),
+        AdminDelegatesLoaded(delegates: tDelegatesList, warning: 'فشل التحميل'),
+      ],
+    );
+
+    blocTest<AdminDelegatesBloc, AdminDelegatesState>(
+      'a newer load cancels the one still running (the last one wins)',
+      build: () {
+        final slow = Completer<Either<Failure, CompanyDelegatesResult>>();
+        var calls = 0;
+        when(() => mockGetCompanyDelegates(any())).thenAnswer((_) {
+          calls++;
+          if (calls == 1) return slow.future;
+          // The first (older) load ends after the second one.
+          Future<void>.delayed(const Duration(milliseconds: 20), () {
+            slow.complete(
+              Right(CompanyDelegatesResult(delegates: tDelegatesList)),
+            );
+          });
+          return Future.value(
+            Right(CompanyDelegatesResult(delegates: tNewList)),
+          );
+        });
+        return bloc;
+      },
+      act: (bloc) async {
+        bloc.add(load);
+        await Future<void>.delayed(Duration.zero);
+        AdminDelegatesBloc.clearCache();
+        bloc.add(load);
+      },
+      wait: const Duration(milliseconds: 60),
+      verify: (bloc) {
+        expect(bloc.state, AdminDelegatesLoaded(delegates: tNewList));
+      },
+    );
+  });
 }

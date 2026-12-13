@@ -167,19 +167,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
 
     return BlocBuilder<AdminDelegatesBloc, AdminDelegatesState>(
       builder: (context, state) {
-        if (state is AdminDelegatesLoading) {
-          // TAS-601: skeleton cards while the list loads (P-08).
-          return ListView(
-            padding: const EdgeInsets.all(TashilSpacing.lg),
-            physics: const NeverScrollableScrollPhysics(),
-            children: const [
-              SummaryCardSkeleton(),
-              SummaryCardSkeleton(),
-              SummaryCardSkeleton(),
-              SummaryCardSkeleton(),
-            ],
-          );
-        } else if (state is AdminDelegatesError) {
+        if (state is AdminDelegatesError) {
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -207,9 +195,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
               ],
             ),
           );
-        } else if (state is AdminDelegatesLoaded) {
-          final allDelegates = state.delegates;
-          final fetchWarning = state.warning;
+        } else {
+          // TAS-894: loading (first open) draws the same Scaffold with the
+          // search, filters and FAB, and skeleton cards in place of the list.
+          // Opened as its own route (super admin) this Scaffold is the only
+          // one, so a snackbar shown meanwhile is not held back until the
+          // load ends.
+          final loaded = state is AdminDelegatesLoaded ? state : null;
+          final isLoading = loaded == null;
+          final allDelegates = loaded?.delegates ?? const <Delegate>[];
+          final fetchWarning = loaded?.warning;
 
           // Build dynamic map of organizations from fetched orgs + loaded
           // delegates. TAS-881: values are raw names (localized when drawn).
@@ -253,6 +248,11 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           final scaffold = Scaffold(
             body: Column(
               children: [
+                // TAS-894: a reload behind the list (after an edit / suspend).
+                if (loaded?.refreshing ?? false)
+                  const LinearProgressIndicator(
+                    key: Key('admin_delegates_refreshing'),
+                  ),
                 if (fetchWarning != null && fetchWarning.isNotEmpty)
                   MaterialBanner(
                     content: Text(fetchWarning),
@@ -395,56 +395,73 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                 // ── Compact Delegate List ──
                 Expanded(
                   // TAS-601: the kit's pull to refresh (P-09).
-                  child: PullToRefresh(
-                    onRefresh: () async {
-                      AdminDelegatesBloc.clearCache();
-                      context.read<AdminDelegatesBloc>().add(
-                        loadCompanyDelegatesFor(widget.adminDelegate),
-                      );
-                      await _loadOrganizations();
-                    },
-                    child: filteredDelegates.isEmpty
-                        ? SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            child: SizedBox(
-                              height: MediaQuery.of(context).size.height * 0.5,
-                              child: _NoResultsView(
-                                isSearching:
-                                    _searchController.text.isNotEmpty ||
-                                    _selectedStatus != null ||
-                                    _selectedOrgUID != null,
-                                allEmpty: allDelegates.isEmpty,
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.only(
-                              left: 14,
-                              right: 14,
-                              top: 8,
-                              bottom: 88,
-                            ),
-                            itemCount: filteredDelegates.length,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(height: 6),
-                            itemBuilder: (context, index) {
-                              final delegate = filteredDelegates[index];
-                              return _CompactDelegateTile(
-                                delegate: delegate,
-                                adminDelegate: widget.adminDelegate,
-                                onRefresh: () {
-                                  AdminDelegatesBloc.clearCache();
-                                  context.read<AdminDelegatesBloc>().add(
-                                    loadCompanyDelegatesFor(
-                                      widget.adminDelegate,
+                  child: isLoading
+                      // TAS-601: skeleton cards while the list loads (P-08).
+                      ? ListView(
+                          key: const Key('admin_delegates_skeleton'),
+                          padding: const EdgeInsets.all(TashilSpacing.lg),
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: const [
+                            SummaryCardSkeleton(),
+                            SummaryCardSkeleton(),
+                            SummaryCardSkeleton(),
+                            SummaryCardSkeleton(),
+                          ],
+                        )
+                      : PullToRefresh(
+                          onRefresh: () async {
+                            AdminDelegatesBloc.clearCache();
+                            context.read<AdminDelegatesBloc>().add(
+                              loadCompanyDelegatesFor(widget.adminDelegate),
+                            );
+                            await _loadOrganizations();
+                          },
+                          child: filteredDelegates.isEmpty
+                              ? SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: SizedBox(
+                                    height:
+                                        MediaQuery.of(context).size.height *
+                                        0.5,
+                                    child: _NoResultsView(
+                                      isSearching:
+                                          _searchController.text.isNotEmpty ||
+                                          _selectedStatus != null ||
+                                          _selectedOrgUID != null,
+                                      allEmpty: allDelegates.isEmpty,
                                     ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                  ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.only(
+                                    left: 14,
+                                    right: 14,
+                                    top: 8,
+                                    bottom: 88,
+                                  ),
+                                  itemCount: filteredDelegates.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(height: 6),
+                                  itemBuilder: (context, index) {
+                                    final delegate = filteredDelegates[index];
+                                    return _CompactDelegateTile(
+                                      delegate: delegate,
+                                      adminDelegate: widget.adminDelegate,
+                                      onRefresh: () {
+                                        AdminDelegatesBloc.clearCache();
+                                        context.read<AdminDelegatesBloc>().add(
+                                          loadCompanyDelegatesFor(
+                                            widget.adminDelegate,
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
+                        ),
                 ),
               ],
             ),
@@ -452,7 +469,6 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           );
           return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
         }
-        return const SizedBox();
       },
     );
   }
@@ -946,7 +962,8 @@ class _CompactDelegateTile extends StatelessWidget {
               ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
               : l10n.supDelForceLogoutDone(delegate.fullName),
         );
-        onRefresh?.call();
+        // TAS-894: no reload here. The card shows neither requireReLogin
+        // nor forceLogoutAt, so a reload of every chain changed nothing.
       }
     }
   }

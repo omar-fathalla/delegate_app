@@ -256,6 +256,35 @@ void main() {
     });
   });
 
+  /// TAS-894: the super admin path (no chain, no company) loads the chains
+  /// in parallel. The result is the same as the old one-by-one loop: every
+  /// chain, every company, and on a duplicate uid the later chain's copy.
+  test('super admin path: every chain and company, later chain wins (TAS-894)',
+      () async {
+    Future<void> put(String org, String comp, String uid, String name) async {
+      await fakeFirestore.collection('organizations').doc(org).set({'name': org});
+      await fakeFirestore
+          .collection('organizations').doc(org)
+          .collection('companies').doc(comp).set({'name': comp});
+      await fakeFirestore
+          .collection('organizations').doc(org)
+          .collection('companies').doc(comp)
+          .collection('delegates').doc(uid)
+          .set({'uid': uid, 'fullName': name, 'organizationUID': org, 'companyUID': comp});
+    }
+
+    await put('seed-fake-tas894-a', 'c1', 'd1', 'One');
+    await put('seed-fake-tas894-a', 'c2', 'd2', 'Two');
+    await put('seed-fake-tas894-b', 'c1', 'd3', 'Three');
+    await put('seed-fake-tas894-b', 'c1', 'd1', 'One in B');
+
+    final list = await dataSource.getCompanyDelegates('', '');
+    final byUid = {for (final d in list) d.uid: d};
+    expect(byUid.keys.toSet(), {'d1', 'd2', 'd3'});
+    expect(byUid['d1']!.fullName, 'One in B');
+    expect(dataSource.lastDelegatesWarning, isNull);
+  });
+
   /// TAS-642: a delegate in two chains of one company (the autolink copy).
   /// The other chain's id sorts first, like `seed-fake-fathalla` before
   /// `seed-fake-hr-org`.

@@ -515,23 +515,39 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         }
         delegatesList.addAll(unique.values);
       } else {
+        // TAS-894: super admin, every chain. The chains load in parallel (the
+        // time is the slowest chain, not the sum), and a chain that fails
+        // does not fail the whole list (same warning as the company path).
         final orgsSnap = await firestore.collection('organizations').get();
         final Map<String, DelegateModel> unique = {};
-        for (final orgDoc in orgsSnap.docs) {
-          final compSnap = await firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .get();
-          final futures = compSnap.docs.map((cDoc) => firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(cDoc.id)
-              .collection('delegates')
-              .limit(1000)
-              .get());
-          final results = await Future.wait(futures);
+        final failedChains = <String>[];
+        final perChain = await Future.wait(orgsSnap.docs.map((orgDoc) async {
+          try {
+            final compSnap = await firestore
+                .collection('organizations')
+                .doc(orgDoc.id)
+                .collection('companies')
+                .get();
+            return await Future.wait(compSnap.docs.map((cDoc) => firestore
+                .collection('organizations')
+                .doc(orgDoc.id)
+                .collection('companies')
+                .doc(cDoc.id)
+                .collection('delegates')
+                .limit(1000)
+                .get()));
+          } catch (_) {
+            final orgName = orgDoc.data()['name']?.toString() ?? '';
+            failedChains.add(orgName.isNotEmpty ? orgName : orgDoc.id);
+            return <QuerySnapshot<Map<String, dynamic>>>[];
+          }
+        }));
+        if (failedChains.isNotEmpty) {
+          lastDelegatesWarning =
+              'تعذر تحميل بعض السلاسل (${failedChains.length}). تم عرض المناديب المتاحين.';
+        }
+        // Same order as the old loop, so the same copy wins on a duplicate.
+        for (final results in perChain) {
           for (final res in results) {
             for (final doc in res.docs) {
               if (!delegateDocHasIdentity(doc.data())) {
@@ -544,6 +560,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           }
         }
         delegatesList.addAll(unique.values);
+        if (delegatesList.isEmpty && failedChains.isNotEmpty) {
+          throw ServerFailure('فشل في جلب قائمة المناديب. (خطأ في الصلاحيات)');
+        }
       }
 
       // Fetch marketing staff from /users for Organization or General Manager assignment
