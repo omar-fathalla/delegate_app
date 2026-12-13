@@ -7,6 +7,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/features/admin/presentation/utils/force_logout_failure_text.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_target.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 /// شاشة السوبر أدمن المخصصة لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
 /// متوافقة بالكامل مع معايير Material Design 3 وقاعدة الـ 20 (Infinite Scroll Pagination)
@@ -289,8 +290,8 @@ class _SuperAdminSessionControlScreenState
       Map<String, dynamic> delegate) async {
     final name = delegate['fullName'] ?? delegate['name'] ?? 'المندوب';
     final compName = delegate['companyName'] ?? '';
-    final delegateUid = delegate['uid'] ?? delegate['docId'] ?? '';
-    final compId = delegate['companyUID'] ?? '';
+    // TAS-892: the delegate's own chain (from its doc path), not the admin's.
+    final target = forceLogoutTargetOf(delegate, fallbackOrgId: _orgId);
     final isAlreadyRequired = delegate['requireReLogin'] == true;
 
     final confirmed = await showDialog<bool>(
@@ -447,9 +448,9 @@ class _SuperAdminSessionControlScreenState
     final ForceLogoutPersonResult result;
     try {
       result = await SessionManagementService.forceLogoutDelegatePerson(
-        delegateUid: delegateUid,
-        organizationUID: _orgId,
-        companyUID: compId,
+        delegateUid: target.delegateUid,
+        organizationUID: target.organizationUID,
+        companyUID: target.companyUID,
       );
     } catch (e) {
       // TAS-871: say why it failed; «check the internet» only for the network.
