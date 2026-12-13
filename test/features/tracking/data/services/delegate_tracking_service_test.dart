@@ -49,7 +49,9 @@ void main() {
     await db.collection('delegate_tracking').doc('del_1').set(session().toJson());
   });
 
-  test('mock location writes one supervisor broadcast with createdBy and company', () async {
+  // TAS-713: the phone only raises the flag; the server sends the alert and
+  // the audit log (onDelegateTrackingWritten).
+  test('mock location raises the flag, sends no alert and writes no audit log', () async {
     await service.updateLocationAndCheckGeofence(
       delegateId: 'del_1',
       currentLat: 30.0,
@@ -57,58 +59,15 @@ void main() {
       isMocked: true,
     );
 
-    final notifs = await db.collection('notifications').get();
-    expect(notifs.docs, hasLength(1), reason: 'exactly one broadcast, no per-user fan-out');
-    final n = notifs.docs.single.data();
-    expect(n['delegateUid'], 'supervisor_comp_1');
-    expect(n['createdBy'], 'auth_del_1');
-    expect(n['companyUID'], 'comp_1');
-    expect(n['companyId'], 'comp_1');
-    expect(n['organizationUID'], 'org_1');
-    expect(n['type'], 'mock_location_alert');
-    expect(n['targetDelegateId'], 'del_1');
-
-    // No `users` reads were needed for the alert.
-    expect((await db.collection('users').get()).docs, isEmpty);
+    final tracking = (await db.collection('delegate_tracking').doc('del_1').get()).data()!;
+    expect(tracking['isMockLocationDetected'], isTrue);
+    expect(tracking['mockDetectedAt'], isNotNull);
+    expect(tracking.containsKey('mockNotifiedAt'), isFalse, reason: 'server-only field');
+    expect((await db.collection('notifications').get()).docs, isEmpty);
+    expect((await db.collection('security_audit_logs').get()).docs, isEmpty);
   });
 
-  test('mock location audit log carries delegateUid, companyUID and organizationUID', () async {
-    await service.updateLocationAndCheckGeofence(
-      delegateId: 'del_1',
-      currentLat: 30.0,
-      currentLng: 31.0,
-      isMocked: true,
-    );
-
-    final logs = await db.collection('security_audit_logs').get();
-    expect(logs.docs, hasLength(1));
-    final log = logs.docs.single.data();
-    expect(log['action'], 'mock_location_detected_during_tracking');
-    expect(log['delegateUid'], 'auth_del_1');
-    expect(log['delegateId'], 'del_1');
-    expect(log['companyUID'], 'comp_1');
-    expect(log['organizationUID'], 'org_1');
-
-    final tracking = await db.collection('delegate_tracking').doc('del_1').get();
-    expect(tracking.data()!['isMockLocationDetected'], isTrue);
-  });
-
-  test('falls back to the session delegate id when nobody is signed in', () async {
-    service = DelegateTrackingService(
-      firestore: db,
-      auth: MockFirebaseAuth(signedIn: false),
-    );
-    await service.updateLocationAndCheckGeofence(
-      delegateId: 'del_1',
-      currentLat: 30.0,
-      currentLng: 31.0,
-      isMocked: true,
-    );
-    final n = (await db.collection('notifications').get()).docs.single.data();
-    expect(n['createdBy'], 'del_1');
-  });
-
-  test('a session without a company sends no alert and does not throw', () async {
+  test('a session without a company raises the flag and does not throw', () async {
     final noCompany = session().toJson()..['companyId'] = '';
     await db.collection('delegate_tracking').doc('del_1').set(noCompany);
 
@@ -120,6 +79,7 @@ void main() {
     );
 
     expect((await db.collection('notifications').get()).docs, isEmpty);
+    expect((await db.collection('delegate_tracking').doc('del_1').get()).data()!['isMockLocationDetected'], isTrue);
   });
   // TAS-714: a point read before a check-out and written after it must not
   // turn the status back or alert the supervisor.
@@ -185,6 +145,24 @@ void main() {
         expect(await crumbs(), 1);
       },
     );
+
+    // TAS-71: geofence alerts still go from the phone with createdBy = the
+    // signed-in delegate, or the session delegate id when nobody is.
+    test('the geofence alert carries createdBy and the company', () async {
+      await point();
+      final n = (await db.collection('notifications').get()).docs.single.data();
+      expect(n['delegateUid'], 'supervisor_comp_1');
+      expect(n['createdBy'], 'auth_del_1');
+      expect(n['companyUID'], 'comp_1');
+      expect(n['organizationUID'], 'org_1');
+    });
+
+    test('falls back to the session delegate id when nobody is signed in', () async {
+      service = DelegateTrackingService(firestore: db, auth: MockFirebaseAuth(signedIn: false));
+      await point();
+      final n = (await db.collection('notifications').get()).docs.single.data();
+      expect(n['createdBy'], 'del_1');
+    });
 
     test(
       'a check-out between the first read and the transaction wins',
