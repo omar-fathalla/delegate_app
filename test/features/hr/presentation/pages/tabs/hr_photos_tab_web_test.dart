@@ -541,6 +541,51 @@ void main() {
           if (width >= 1440) expect(error, isNull);
           expectEverythingInsideItsCard(tester);
 
+          // «view photos» sits at the end edge of every card, and a pending
+          // card's «cancel» sits right before it (or stacked at the end).
+          final l10nNow = AppLocalizations.of(
+            tester.element(find.byType(HRPhotosTab)),
+          )!;
+          final rtl = locale.languageCode == 'ar';
+          for (final card
+              in find
+                  .descendant(
+                    of: find.byType(HRPhotosTab),
+                    matching: find.byType(Card),
+                  )
+                  .evaluate()) {
+            final cardRect = tester.getRect(find.byWidget(card.widget));
+            final view = find.descendant(
+              of: find.byWidget(card.widget),
+              matching: find.text(l10nNow.hrTabsViewPermissionPhotos),
+            );
+            final viewRect = tester.getRect(
+              find.ancestor(of: view, matching: find.byType(FilledButton)),
+            );
+            final endGap = rtl
+                ? viewRect.left - cardRect.left
+                : cardRect.right - viewRect.right;
+            expect(endGap, lessThan(24), reason: 'view photos not at the end');
+            final cancel = find.descendant(
+              of: find.byWidget(card.widget),
+              matching: find.text(l10nNow.hrTabsCancelRequest),
+            );
+            if (cancel.evaluate().isNotEmpty) {
+              final cancelRect = tester.getRect(
+                find.ancestor(of: cancel, matching: find.byType(TextButton)),
+              );
+              // Same line: right before «view photos»; stacked: at the end.
+              final sameLine =
+                  (cancelRect.center.dy - viewRect.center.dy).abs() < 1;
+              final cancelEndGap = rtl
+                  ? cancelRect.left -
+                        (sameLine ? viewRect.right : cardRect.left)
+                  : (sameLine ? viewRect.left : cardRect.right) -
+                        cancelRect.right;
+              expect(cancelEndGap, lessThan(24), reason: 'cancel not at end');
+            }
+          }
+
           // «show more» on the 12-branch card makes it taller, still inside.
           final l10n = AppLocalizations.of(
             tester.element(find.byType(HRPhotosTab)),

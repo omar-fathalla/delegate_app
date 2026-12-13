@@ -1903,18 +1903,24 @@ class HRPhotosTabState extends State<HRPhotosTab> {
               ),
             ),
             const SizedBox(height: 2),
-            _HRBranchNamesList(branchNames: perm.branchNames),
+            // TAS-942 review: keyed, so «show more» stays with its permission
+            // when the filter or the column count moves the cards.
+            _HRBranchNamesList(
+              key: ValueKey('hr_perm_branches_${perm.uid}'),
+              branchNames: perm.branchNames,
+            ),
 
             const SizedBox(height: 12),
             const Divider(height: 16),
 
-            // Action Buttons. TAS-942: a Wrap, so on a narrow card (two
-            // columns at ~800px, or Arabic with both buttons) the second
-            // button goes to its own line instead of running past the edge.
-            Wrap(
-              alignment: isPending
-                  ? WrapAlignment.spaceBetween
-                  : WrapAlignment.end,
+            // Action Buttons. TAS-942: a full-width Wrap at the end edge, so
+            // on a narrow card (two columns at ~800px, or Arabic with both
+            // buttons) the main button goes to its own line, still at the end,
+            // instead of running past the card edge.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+              alignment: WrapAlignment.end,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: TashilSpacing.sm,
               runSpacing: TashilSpacing.xs,
@@ -1946,6 +1952,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                 ),
               ],
             ),
+            ),
           ],
         ),
       ),
@@ -1959,7 +1966,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
 class _HRBranchNamesList extends StatefulWidget {
   final List<String> branchNames;
 
-  const _HRBranchNamesList({required this.branchNames});
+  const _HRBranchNamesList({super.key, required this.branchNames});
 
   @override
   State<_HRBranchNamesList> createState() => _HRBranchNamesListState();
