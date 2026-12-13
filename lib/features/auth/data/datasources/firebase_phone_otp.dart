@@ -4,6 +4,7 @@ import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.d
 import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:delegate_app/features/auth/domain/phone_otp.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
   final FirebaseAuth auth;
@@ -26,6 +27,10 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
     final completer = Completer<void>();
     var manualEntryReady = false;
     var autoVerified = false;
+    // TAS-897: set when a Firebase callback starts handling this send, so a
+    // late error from the verifyPhoneNumber future cannot add a second
+    // outcome (for example while instant verification is still linking).
+    var callbackStarted = false;
 
     void finish() {
       if (!completer.isCompleted) completer.complete();
@@ -67,6 +72,7 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
       timeout: DelegateOtpConfig.resendCooldown,
       forceResendingToken: forceResendingToken,
       verificationCompleted: (credential) async {
+        callbackStarted = true;
         try {
           await _link(credential);
           autoVerified = true;
@@ -84,13 +90,16 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
         finish();
       },
       verificationFailed: (exception) {
+        callbackStarted = true;
         onFailed(phoneOtpExceptionForCode(exception.code));
         finish();
       },
       codeSent: (verificationId, resendToken) {
+        callbackStarted = true;
         showManualEntry(verificationId, resendToken);
       },
       codeAutoRetrievalTimeout: (verificationId) {
+        callbackStarted = true;
         onAutoRetrievalTimeout?.call();
         showManualEntry(verificationId, forceResendingToken);
         finish();
@@ -98,10 +107,11 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
     );
     // TAS-897: verifyPhoneNumber itself can fail before any callback ends
     // this send; without this the screen would spin forever. Once a callback
-    // has completed the send, it already reported the outcome.
+    // has started, it reports the outcome itself.
     unawaited(
-      verifying.catchError((Object _) {
-        if (completer.isCompleted) return;
+      verifying.catchError((Object error) {
+        if (completer.isCompleted || callbackStarted) return;
+        debugPrint('verifyPhoneNumber failed: $error');
         onFailed(
           const PhoneOtpLinkException(
             PhoneOtpLinkFailure.other,

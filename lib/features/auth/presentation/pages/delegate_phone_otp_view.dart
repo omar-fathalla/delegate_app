@@ -274,7 +274,10 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final l10n = AppLocalizations.of(context)!;
-    final error = (_sendError ?? _confirmError)?.call(l10n);
+    // The confirm error wins while it is set: after a failed resend the
+    // earlier code can still be confirmed, and its result must show. It
+    // clears on typing, and the send error shows again.
+    final error = (_confirmError ?? _sendError)?.call(l10n);
     // TAS-897: no `_verificationId` condition, so a failed first send can be
     // retried. `_secondsLeft` only goes up on codeSent (60 s) or a failed
     // send (10 s), so a normal send still waits the full cooldown.
@@ -475,13 +478,11 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                                     style: TextButton.styleFrom(
                                       foregroundColor:
                                           colorScheme.onSurfaceVariant,
-                                    ),
-                                    child: Text(
-                                      l10n.cancel,
-                                      style: const TextStyle(
+                                      textStyle: textTheme.labelLarge?.copyWith(
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
+                                    child: Text(l10n.cancel),
                                   ),
                                 ),
                                 VerticalDivider(
@@ -498,6 +499,9 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                                         : _confirm,
                                     style: TextButton.styleFrom(
                                       foregroundColor: colorScheme.primary,
+                                      textStyle: textTheme.labelLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                     child: _confirming
                                         ? SizedBox(
@@ -508,12 +512,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                                               color: colorScheme.primary,
                                             ),
                                           )
-                                        : Text(
-                                            l10n.otpConfirm,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
+                                        : Text(l10n.otpConfirm),
                                   ),
                                 ),
                               ],

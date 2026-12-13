@@ -106,6 +106,7 @@ class _ScriptedOtpClient implements DelegatePhoneOtpClient {
   final List<_SendStep> steps;
   final List<int?> resendTokens = [];
   String? confirmedCode;
+  PhoneOtpLinkException? confirmError;
 
   int get sendCount => resendTokens.length;
 
@@ -130,6 +131,8 @@ class _ScriptedOtpClient implements DelegatePhoneOtpClient {
     required String smsCode,
   }) async {
     confirmedCode = smsCode;
+    final error = confirmError;
+    if (error != null) throw error;
   }
 }
 
@@ -703,6 +706,34 @@ void main() {
         });
       });
     }
+
+    testWidgets('after a failed resend, a wrong earlier code shows the confirm '
+        'error, and the send error comes back on typing', (tester) async {
+      final client = _ScriptedOtpClient([_codeSent, _failWith])
+        ..confirmError = const PhoneOtpLinkException(
+          PhoneOtpLinkFailure.invalidCode,
+          'arabic fallback',
+        );
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 60));
+
+      await tester.tap(find.text(ar.phoneOtpResend));
+      await tester.pump();
+      await tester.pump();
+      expect(shownError(tester), ar.phoneOtpSendFailed);
+
+      // The first code is still valid; its result must show.
+      await tester.enterText(find.byType(EditableText), '000000');
+      await tester.pump();
+      expect(client.confirmedCode, '000000');
+      expect(shownError(tester), ar.phoneOtpInvalidCode);
+
+      await tester.enterText(find.byType(EditableText), '0');
+      await tester.pump();
+      expect(shownError(tester), ar.phoneOtpSendFailed);
+    });
 
     testWidgets('an expired session after codeSent opens resend at once', (
       tester,
