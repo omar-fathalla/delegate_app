@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/widgets/app_photo_image.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/update_national_id_request_sheet.dart';
@@ -24,6 +25,12 @@ class EditDelegateProfileScreen extends StatefulWidget {
     this.request,
   }) : assert(delegate != null || request != null);
 
+  /// Tests only (TAS-903): a fake picker and repository.
+  @visibleForTesting
+  static ImagePicker? debugPickerOverride;
+  @visibleForTesting
+  static DelegateProfileEditRepository Function()? debugRepositoryOverride;
+
   @override
   State<EditDelegateProfileScreen> createState() =>
       _EditDelegateProfileScreenState();
@@ -31,7 +38,7 @@ class EditDelegateProfileScreen extends StatefulWidget {
 
 class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _picker = ImagePicker();
+  final _picker = EditDelegateProfileScreen.debugPickerOverride ?? ImagePicker();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
 
@@ -133,7 +140,9 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
     }
 
     setState(() => _saving = true);
-    final repo = DelegateProfileEditRepository();
+    final repo =
+        EditDelegateProfileScreen.debugRepositoryOverride?.call() ??
+        DelegateProfileEditRepository();
     try {
       final result = await repo.saveProfile(
         companyUID: _companyUID,
@@ -148,10 +157,23 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       if (!result.saved) {
-        // The upload intent was refused: nothing was saved.
+        // The upload intent was refused: nothing was saved. TAS-903: its
+        // reason is shown in the app language.
+        final reason = result.intentReason;
         AppSnackBar.showError(
           context,
-          _editText(l10n, result.issue, result.message, l10n.editDlgSaveFailed),
+          reason != null
+              ? storageIntentFailureText(
+                  l10n,
+                  reason,
+                  problemCode: result.problemCode,
+                )
+              : _editText(
+                  l10n,
+                  result.issue,
+                  result.message,
+                  l10n.editDlgSaveFailed,
+                ),
         );
         return;
       }

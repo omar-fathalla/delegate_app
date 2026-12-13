@@ -1,5 +1,5 @@
 import 'package:delegate_app/core/messages/problem_report.dart';
-import 'package:delegate_app/features/admin/data/datasources/storage_upload_intent.dart';
+import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -16,6 +16,14 @@ String supervisorDocFailureText(
   StackTrace? stack,
 ]) {
   final failure = supervisorDocFailure(error, stack);
+  // TAS-903: upload intent reasons share one helper with the other callers.
+  if (isStorageIntentReason(failure.reason)) {
+    return storageIntentFailureText(
+      l10n,
+      failure.reason,
+      problemCode: failure.problemCode,
+    );
+  }
   switch (failure.reason) {
     case 'caller_not_staff':
     case 'caller_not_supervisor':
@@ -69,20 +77,6 @@ String supervisorDocFailureText(
       return l10n.docReplaceErrUploadCanceled;
     case kDocReplaceStorageNetwork:
       return l10n.docReplaceErrUploadNetwork;
-    case kIntentFolderRequired:
-      return l10n.docReplaceErrFolderRequired;
-    case kIntentCompanyRequired:
-      return l10n.docReplaceErrCompanyRequired;
-    case kIntentOtherCompany:
-      return l10n.docReplaceErrOtherCompanyFolder;
-    case kIntentSignIn:
-      return l10n.docReplaceErrSignInFirst;
-    case kIntentTaskNotAllowed:
-      return l10n.docReplaceErrTaskNotAllowed;
-    case kIntentNoPermission:
-      return l10n.docReplaceErrFolderNoPermission;
-    case kIntentFailed:
-      return l10n.docReplaceErrFolderFailed;
     case kDocReplaceServerText:
       return _serverText(l10n, failure, error, stack);
     case kDocReplaceUnexpected:

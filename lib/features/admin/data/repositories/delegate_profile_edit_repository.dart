@@ -90,6 +90,8 @@ class DelegateProfileSaveResult {
     this.imagesFailed = false,
     this.message,
     this.issue,
+    this.intentReason,
+    this.problemCode,
   });
 
   final bool saved;
@@ -98,6 +100,14 @@ class DelegateProfileSaveResult {
 
   /// Set when [message] is one of this file's own texts (TAS-754).
   final DelegateProfileEditIssue? issue;
+
+  /// TAS-903: the upload intent was refused (one of the `kIntent*` codes);
+  /// the screen shows it in the app language. [message] keeps the Arabic
+  /// text for callers that still show it as is.
+  final String? intentReason;
+
+  /// The problem number of an unknown intent failure, if any.
+  final String? problemCode;
 }
 
 /// Uploads any picked images, then saves profile fields. A failed image
@@ -281,13 +291,20 @@ class DelegateProfileEditRepository {
         : (requestId ?? 'unknown');
     final hasImages = personalPhoto != null || idFront != null || idBack != null;
     if (hasImages && id != 'unknown') {
-      final intentError = await ensureStorageUploadIntent(
+      final intent = await ensureStorageUploadIntentResult(
         functions: _functions,
         folderId: id,
         companyUID: companyUID,
+        where: 'profileEdit',
       );
-      if (intentError != null) {
-        return DelegateProfileSaveResult(saved: false, message: intentError);
+      final reason = intent.reason;
+      if (reason != null) {
+        return DelegateProfileSaveResult(
+          saved: false,
+          message: storageUploadIntentArabicText(reason),
+          intentReason: reason,
+          problemCode: intent.problemCode,
+        );
       }
     }
     return saveDelegateProfileEdit(

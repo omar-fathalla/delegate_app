@@ -18070,47 +18070,47 @@ abstract class AppLocalizations {
   /// **'The photo wasn\'t uploaded. Check your internet and try again'**
   String get docReplaceErrUploadNetwork;
 
-  /// No description provided for @docReplaceErrFolderRequired.
+  /// No description provided for @uploadIntentErrFolderRequired.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t find the documents folder.'**
-  String get docReplaceErrFolderRequired;
+  String get uploadIntentErrFolderRequired;
 
-  /// No description provided for @docReplaceErrCompanyRequired.
+  /// No description provided for @uploadIntentErrCompanyRequired.
   ///
   /// In en, this message translates to:
   /// **'Choose the company first, then try again.'**
-  String get docReplaceErrCompanyRequired;
+  String get uploadIntentErrCompanyRequired;
 
-  /// No description provided for @docReplaceErrOtherCompanyFolder.
+  /// No description provided for @uploadIntentErrOtherCompany.
   ///
   /// In en, this message translates to:
   /// **'You can\'t upload documents to a folder that belongs to another company.'**
-  String get docReplaceErrOtherCompanyFolder;
+  String get uploadIntentErrOtherCompany;
 
-  /// No description provided for @docReplaceErrSignInFirst.
+  /// No description provided for @uploadIntentErrSignIn.
   ///
   /// In en, this message translates to:
   /// **'You need to sign in first.'**
-  String get docReplaceErrSignInFirst;
+  String get uploadIntentErrSignIn;
 
-  /// No description provided for @docReplaceErrTaskNotAllowed.
+  /// No description provided for @uploadIntentErrTaskNotAllowed.
   ///
   /// In en, this message translates to:
   /// **'You can\'t attach proof to this task.'**
-  String get docReplaceErrTaskNotAllowed;
+  String get uploadIntentErrTaskNotAllowed;
 
-  /// No description provided for @docReplaceErrFolderNoPermission.
+  /// No description provided for @uploadIntentErrNoPermission.
   ///
   /// In en, this message translates to:
   /// **'You don\'t have permission to upload documents to this folder.'**
-  String get docReplaceErrFolderNoPermission;
+  String get uploadIntentErrNoPermission;
 
-  /// No description provided for @docReplaceErrFolderFailed.
+  /// No description provided for @uploadIntentErrFailed.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t prepare the documents folder. Try again.'**
-  String get docReplaceErrFolderFailed;
+  String get uploadIntentErrFailed;
 
   /// No description provided for @docReplaceErrInvalidInput.
   ///
@@ -18423,6 +18423,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Profile status'**
   String get profileStatusLabel;
+
+  /// TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect. Check your internet and try again.'**
+  String get uploadIntentErrNetwork;
+
+  /// TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again, and if it keeps happening call support and give them the number {code}'**
+  String uploadIntentErrProblem(String code);
 
   /// TAS-900 company chain join requests panel (HR web)
   ///

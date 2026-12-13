@@ -10702,28 +10702,29 @@ class AppLocalizationsAr extends AppLocalizations {
       'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
 
   @override
-  String get docReplaceErrFolderRequired => 'تعذر تحديد مجلد المستندات.';
+  String get uploadIntentErrFolderRequired => 'تعذر تحديد مجلد المستندات.';
 
   @override
-  String get docReplaceErrCompanyRequired =>
+  String get uploadIntentErrCompanyRequired =>
       'اختر الشركة أولاً ثم أعد المحاولة.';
 
   @override
-  String get docReplaceErrOtherCompanyFolder =>
+  String get uploadIntentErrOtherCompany =>
       'لا يمكن رفع المستندات لمجلد يخص شركة أخرى.';
 
   @override
-  String get docReplaceErrSignInFirst => 'يجب تسجيل الدخول أولاً.';
+  String get uploadIntentErrSignIn => 'يجب تسجيل الدخول أولاً.';
 
   @override
-  String get docReplaceErrTaskNotAllowed => 'لا يمكن إرفاق إثبات لهذه المهمة.';
+  String get uploadIntentErrTaskNotAllowed =>
+      'لا يمكن إرفاق إثبات لهذه المهمة.';
 
   @override
-  String get docReplaceErrFolderNoPermission =>
+  String get uploadIntentErrNoPermission =>
       'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
 
   @override
-  String get docReplaceErrFolderFailed =>
+  String get uploadIntentErrFailed =>
       'تعذر تجهيز مجلد المستندات. أعد المحاولة.';
 
   @override
@@ -10904,6 +10905,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileStatusLabel => 'حالة الملف';
+
+  @override
+  String get uploadIntentErrNetwork =>
+      'تعذر الاتصال. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String uploadIntentErrProblem(String code) {
+    return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
 
   @override
   String chainReqPanelTitle(int count) {
