@@ -5760,6 +5760,330 @@ abstract class AppLocalizations {
   /// **'Other'**
   String get catOther;
 
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Fine rules and settings'**
+  String get prsPageTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Manage violation items, confidentiality and visibility'**
+  String get prsPageSubtitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Sync the official schedule'**
+  String get prsSyncTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Any items missing from the approved official schedule ({count} violations) will be imported. Items already there will not change. Continue?'**
+  String prsSyncBody(int count);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get prsSyncAction;
+
+  /// TAS-880 sync result: how many official items were added
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 missing item was added from the official schedule.} other{{count} missing items were added from the official schedule.}}'**
+  String prsSyncAddedSnack(int count);
+
+  /// TAS-880 sync result when no item was missing
+  ///
+  /// In en, this message translates to:
+  /// **'All official schedule items are already there. Nothing was changed.'**
+  String get prsSyncNothingMissingSnack;
+
+  /// TAS-880 sync failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync the official schedule: {error}'**
+  String prsSyncError(String error);
+
+  /// TAS-880 empty penalty_rules and the first import failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the official schedule'**
+  String get prsSeedErrorTitle;
+
+  /// TAS-880 empty penalty_rules and the first import failed
+  ///
+  /// In en, this message translates to:
+  /// **'There are no fine items yet and adding the official schedule failed. Check the connection and try again.'**
+  String get prsSeedErrorBody;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add fine'**
+  String get prsAddFab;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Total items'**
+  String get prsStatTotal;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential'**
+  String get prsConfidentialShort;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get prsPublicShort;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Search fine items or categories...'**
+  String get prsSearchHint;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential (4 roles only)'**
+  String get prsFilterConfidential;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential fine'**
+  String get prsConfidentialRule;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Public fine'**
+  String get prsPublicRule;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'This fine is confidential and visible only to:\n• Super Admin\n• Technical Support\n• The company admin / supervisor\n• The delegate who committed the violation.'**
+  String get prsConfidentialExplain;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'This fine is public and visible to all the supervisors and branches marketing managers involved.'**
+  String get prsPublicExplain;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get prsGotIt;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential fine (tap for details)'**
+  String get prsConfidentialTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Public fine (tap for details)'**
+  String get prsPublicTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Remove restriction (make public)'**
+  String get prsMakePublicTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict the fine (make confidential)'**
+  String get prsMakeConfidentialTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get prsEditTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'First fine'**
+  String get prsFirstFineTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'If repeated'**
+  String get prsRepeatFineTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'No fine items match your search'**
+  String get prsEmptyTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add a new fine with the button below, or sync the official schedule.'**
+  String get prsEmptyBody;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine ({title}) is now confidential and limited to 4 roles only.'**
+  String prsRestrictedSnack(String title);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine ({title}) is now public.'**
+  String prsUnrestrictedSnack(String title);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the fine\'s confidentiality: {error}'**
+  String prsToggleError(String error);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Edit fine item'**
+  String get prsEditRuleTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add a new fine'**
+  String get prsAddRuleTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Fine and violation details'**
+  String get prsFormSection;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Fine / violation name *'**
+  String get prsNameLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. late for work, no ID card...'**
+  String get prsNameHint;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the fine name'**
+  String get prsNameRequired;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'First fine amount *'**
+  String get prsFirstFineLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get prsRequired;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid amount'**
+  String get prsInvalidAmount;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat amount (optional)'**
+  String get prsRepeatFineLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Violation category'**
+  String get prsCategoryLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'When on: shown only to Super Admin, Technical Support, the company supervisor and the delegate involved.'**
+  String get prsConfidentialSwitchHint;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine was updated.'**
+  String get prsUpdatedSnack;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The new fine item was added.'**
+  String get prsAddedSnack;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the fine item: {error}'**
+  String prsSaveError(String error);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get prsSaveChanges;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add fine'**
+  String get prsAddRuleButton;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delete'**
+  String get prsDeleteConfirmTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete the fine item:\n\"{title}\" from the schedule?'**
+  String prsDeleteConfirmBody(String title);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine item was deleted.'**
+  String get prsDeletedSnack;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the item: {error}'**
+  String prsDeleteError(String error);
+
   /// No description provided for @catLateArrival.
   ///
   /// In en, this message translates to:
@@ -7421,6 +7745,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clean, no fraud alerts'**
   String get hrAttReasonClean;
+
+  /// No description provided for @hrAttPickCompanyOrChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a company or a chain from the admin screen to see attendance.'**
+  String get hrAttPickCompanyOrChain;
+
+  /// No description provided for @hrAttViewerDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has no permission to see this attendance.'**
+  String get hrAttViewerDenied;
+
+  /// No description provided for @hrAttViewerCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify your account. Check the internet and try again.'**
+  String get hrAttViewerCheckFailed;
+
+  /// No description provided for @hrAttAuditLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the day\'s security alerts, so attendance is not shown. Try again.'**
+  String get hrAttAuditLoadError;
+
+  /// No description provided for @hrAttLeavesLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the approved leaves, so attendance is not shown. Try again.'**
+  String get hrAttLeavesLoadError;
 
   /// No description provided for @hrAttRefreshError.
   ///
@@ -12173,6 +12527,12 @@ abstract class AppLocalizations {
   /// **'Approved branches ({count}):'**
   String hrTabsApprovedBranches(int count);
 
+  /// TAS-856: branch label on a pending or rejected photo permission card in HR.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested branches ({count}):'**
+  String hrTabsRequestedBranches(int count);
+
   /// No description provided for @hrTabsCancelRequest.
   ///
   /// In en, this message translates to:
@@ -12239,23 +12599,11 @@ abstract class AppLocalizations {
   /// **'Branch scope:'**
   String get hrTabsBranchScope;
 
-  /// No description provided for @hrTabsAllBranchesCount.
-  ///
-  /// In en, this message translates to:
-  /// **'All branches ({count})'**
-  String hrTabsAllBranchesCount(int count);
-
   /// No description provided for @hrTabsPermissionAppliesAllBranches.
   ///
   /// In en, this message translates to:
   /// **'The photo permission will apply automatically to all approved company branches.'**
   String get hrTabsPermissionAppliesAllBranches;
-
-  /// No description provided for @hrTabsSubmitForApproval.
-  ///
-  /// In en, this message translates to:
-  /// **'Submit for approval (all branches)'**
-  String get hrTabsSubmitForApproval;
 
   /// No description provided for @hrTabsChainsLoadError.
   ///
@@ -14285,6 +14633,18 @@ abstract class AppLocalizations {
   /// **'Approved branches ({count})'**
   String sppApprovedBranches(int count);
 
+  /// TAS-856: branch label on a pending or rejected photo permission card.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested branches ({count})'**
+  String sppRequestedBranches(int count);
+
+  /// No description provided for @sppNoRequestedBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No requested branches'**
+  String get sppNoRequestedBranches;
+
   /// TAS-730 live tracking / photo permissions
   ///
   /// In en, this message translates to:
@@ -15998,20 +16358,20 @@ abstract class AppLocalizations {
   /// TAS-758 photo permission request
   ///
   /// In en, this message translates to:
-  /// **'{chain} branches ({count})'**
-  String photoReqChainBranchesCount(String chain, int count);
-
-  /// TAS-758 photo permission request
-  ///
-  /// In en, this message translates to:
   /// **'The photo permission will apply automatically to all branches of ({chain}) only.'**
   String photoReqAppliesChainBranches(String chain);
 
-  /// TAS-758 photo permission request
+  /// TAS-856: the branch scope chip on the photo permission request sheets (count only; the chain name is in the line under it).
   ///
   /// In en, this message translates to:
-  /// **'Submit for approval ({chain} branches)'**
-  String photoReqSubmitChainBranches(String chain);
+  /// **'{count, plural, =1{1 branch} other{{count} branches}}'**
+  String photoReqBranchesCount(int count);
+
+  /// TAS-856: submit button of the photo permission request sheets (supervisor and HR); the chain is named in the scope card above.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for approval'**
+  String get photoReqSubmitForApproval;
 
   /// TAS-758 photo permission request
   ///
@@ -16028,7 +16388,7 @@ abstract class AppLocalizations {
   /// TAS-758 photo permission request
   ///
   /// In en, this message translates to:
-  /// **'The photo permission request was sent to the marketing team.'**
+  /// **'Your photo permission request was sent for approval.'**
   String get photoReqSent;
 
   /// No description provided for @approverChainAdministration.
@@ -17815,12 +18175,6 @@ abstract class AppLocalizations {
   /// TAS-854 marketing screens (English UI)
   ///
   /// In en, this message translates to:
-  /// **'Chain'**
-  String get mktChainFallback;
-
-  /// TAS-854 marketing screens (English UI)
-  ///
-  /// In en, this message translates to:
   /// **'Couldn\'t load branches'**
   String get mktLoadBranchesFailed;
 
@@ -17854,6 +18208,12 @@ abstract class AppLocalizations {
   /// **'Added'**
   String get mktAdded;
 
+  /// TAS-881 marketing home: shown for the locked chain when its name is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Chain'**
+  String get marketingLockedChainFallback;
+
   /// AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)
   ///
   /// In en, this message translates to:
@@ -17865,6 +18225,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Penalties'**
   String get adminPenaltiesTab;
+
+  /// Label of the profile completeness row in the delegate profile (TAS-907)
+  ///
+  /// In en, this message translates to:
+  /// **'Profile status'**
+  String get profileStatusLabel;
 }
 
 class _AppLocalizationsDelegate

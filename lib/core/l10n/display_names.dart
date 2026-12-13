@@ -61,14 +61,27 @@ ChainKey? chainKeyOfBranchPrefix(String? branchName) {
   return null;
 }
 
+/// Identity of a raw chain name for comparing and deduping (TAS-881): the
+/// [ChainKey] name for a known chain («كارفور» and «Carrefour» match), the
+/// trimmed raw name otherwise. Never shown to the user.
+String chainCompareKey(String raw) {
+  final key = chainKeyOf(raw);
+  return key == ChainKey.other ? raw.trim() : 'chain:${key.name}';
+}
+
 /// Fixed Arabic/English display name for a raw chain name (no l10n needed).
-/// Unknown names are returned trimmed, unchanged.
-String chainDisplayName(String raw, {bool isArabic = true}) =>
+/// Unknown names are returned trimmed, unchanged. [isArabic] is required
+/// (TAS-881) so a new caller cannot forget the app language.
+String chainDisplayName(String raw, {required bool isArabic}) =>
     chainDisplayNameOfKey(chainKeyOf(raw), raw, isArabic: isArabic);
 
 /// Fixed Arabic/English display name of a known [key]; [ChainKey.other]
 /// returns [raw] trimmed.
-String chainDisplayNameOfKey(ChainKey key, String raw, {bool isArabic = true}) {
+String chainDisplayNameOfKey(
+  ChainKey key,
+  String raw, {
+  required bool isArabic,
+}) {
   switch (key) {
     case ChainKey.fathalla:
       return isArabic ? 'فتح الله ماركت' : 'Fathalla Market';
