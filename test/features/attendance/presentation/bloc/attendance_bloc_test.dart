@@ -473,16 +473,38 @@ void main() {
       verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
     );
 
-    blocTest<AttendanceBloc, AttendanceState>(
+    test(
       'TAS-843: a quiet sync that stopped on the network after sending '
-      'records: «failed» once, and the history is read again',
+      'records: «failed», and the cached history is read again',
+      () async {
+        when(() => mockGetHistoryPaginated(any())).thenAnswer(
+          (_) async => Right(
+            AttendancePaginationResult(items: tHistory, hasReachedMax: true),
+          ),
+        );
+        when(
+          () => mockSyncAttendance(any()),
+        ).thenAnswer((_) async => const Left(OfflineSyncStopped(sent: 3)));
+        bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        clearInteractions(mockGetHistoryPaginated);
+
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final state = bloc.state as AttendanceHistoryLoaded;
+        expect(state.lastSync?.status, SyncStatus.failure);
+        // The three records that arrived show as sent.
+        verify(() => mockGetHistoryPaginated(any())).called(1);
+      },
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-843: with no cached history the partial sync does not reload '
+      '(no error screen while offline)',
       build: () {
         when(
           () => mockSyncAttendance(any()),
         ).thenAnswer((_) async => const Left(OfflineSyncStopped(sent: 3)));
-        when(
-          () => mockGetHistoryPaginated(any()),
-        ).thenAnswer((_) async => const Left(ServerFailure('offline')));
         return bloc;
       },
       seed: () => AttendanceHistoryLoaded(
@@ -493,25 +515,7 @@ void main() {
         bloc.add(const SyncRequested(userId: 'u1'));
         await Future<void>.delayed(const Duration(milliseconds: 20));
       },
-      expect: () => containsAllInOrder([
-        AttendanceHistoryLoaded(
-          history: tHistory,
-          activeAttendance: tAttendance,
-          syncStatus: SyncStatus.inProgress,
-        ),
-        AttendanceHistoryLoaded(
-          history: tHistory,
-          activeAttendance: tAttendance,
-          syncStatus: SyncStatus.failure,
-          lastSync: const AttendanceSyncResult(
-            id: 1,
-            status: SyncStatus.failure,
-            announce: false,
-          ),
-        ),
-      ]),
-      // The three records that arrived show as sent.
-      verify: (_) => verify(() => mockGetHistoryPaginated(any())).called(1),
+      verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
     );
   });
 

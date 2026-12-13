@@ -382,9 +382,13 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     final succeeded = status == SyncStatus.success;
     // TAS-843: a run that stopped on the network (still «failed», a record
     // is waiting) may have delivered records before: show them as sent.
-    final sentBeforeFailure = result.fold(offlineSyncSentBefore, (_) => 0);
+    // Only over a cached history (the reload keeps it on screen if the
+    // network is still down); never an error screen in place of the tab.
+    final reloadSent =
+        result.fold(offlineSyncSentBefore, (_) => 0) > 0 &&
+        _cachedHistoryState.containsKey(_cacheKey(event.userId, ''));
     if (isClosed) return;
-    if (succeeded || event.reloadHistory || rejected || sentBeforeFailure > 0) {
+    if (succeeded || event.reloadHistory || rejected || reloadSent) {
       if (rejected) _invalidateUserCache(event.userId);
       add(
         HistoryRequested(
