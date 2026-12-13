@@ -148,13 +148,23 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
 
       // 1. Bind the storage folder to this company, then upload images.
-      final intentError = await ensureStorageUploadIntent(
+      final intent = await ensureStorageUploadIntentResult(
         functions: _functions,
         folderId: requestId,
         companyUID: companyUID,
+        where: 'subscription',
       );
-      if (intentError != null) {
-        return Left(ServerFailure(intentError));
+      final intentReason = intent.reason;
+      if (intentReason != null) {
+        // TAS-903: the reason travels with the failure; the message keeps
+        // the Arabic text for callers that show it as is.
+        return Left(
+          StorageIntentFailure(
+            storageUploadIntentArabicText(intentReason),
+            reason: intentReason,
+            problemCode: intent.problemCode,
+          ),
+        );
       }
 
       // 2. Upload Profile Image. TAS-331: each file is stored by its

@@ -10087,13 +10087,13 @@
   "docReplaceErrReviewUpdate": "Couldn't update the document status on the server. Try again.",
   "docReplaceErrUploadCanceled": "The document upload was canceled.",
   "docReplaceErrUploadNetwork": "The photo wasn't uploaded. Check your internet and try again",
-  "docReplaceErrFolderRequired": "Couldn't find the documents folder.",
-  "docReplaceErrCompanyRequired": "Choose the company first, then try again.",
-  "docReplaceErrOtherCompanyFolder": "You can't upload documents to a folder that belongs to another company.",
-  "docReplaceErrSignInFirst": "You need to sign in first.",
-  "docReplaceErrTaskNotAllowed": "You can't attach proof to this task.",
-  "docReplaceErrFolderNoPermission": "You don't have permission to upload documents to this folder.",
-  "docReplaceErrFolderFailed": "Couldn't prepare the documents folder. Try again.",
+  "uploadIntentErrFolderRequired": "Couldn't find the documents folder.",
+  "uploadIntentErrCompanyRequired": "Choose the company first, then try again.",
+  "uploadIntentErrOtherCompany": "You can't upload documents to a folder that belongs to another company.",
+  "uploadIntentErrSignIn": "You need to sign in first.",
+  "uploadIntentErrTaskNotAllowed": "You can't attach proof to this task.",
+  "uploadIntentErrNoPermission": "You don't have permission to upload documents to this folder.",
+  "uploadIntentErrFailed": "Couldn't prepare the documents folder. Try again.",
   "docReplaceErrInvalidInput": "Some details are missing or not valid. Check them and try again.",
   "docReplaceErrProblem": "Something went wrong. Try again, and if it keeps happening call support and give them the number {code}",
   "@docReplaceErrProblem": {
@@ -10116,5 +10116,9 @@
   "@adminPenaltiesTitle": {"description": "AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
   "@adminPenaltiesTab": {"description": "NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
   "profileStatusLabel": "Profile status",
-  "@profileStatusLabel": {"description": "Label of the profile completeness row in the delegate profile (TAS-907)"}
+  "@profileStatusLabel": {"description": "Label of the profile completeness row in the delegate profile (TAS-907)"},
+  "uploadIntentErrNetwork": "Couldn't connect. Check your internet and try again.",
+  "@uploadIntentErrNetwork": {"description": "TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)"},
+  "uploadIntentErrProblem": "Something went wrong. Try again, and if it keeps happening call support and give them the number {code}",
+  "@uploadIntentErrProblem": {"description": "TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)", "placeholders": {"code": {"type": "String"}}}
 }

@@ -3,6 +3,8 @@ import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:delegate_app/features/admin/data/datasources/storage_upload_intent.dart';
+import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 import 'package:delegate_app/features/tasks/data/services/task_image_storage.dart';
 import 'package:delegate_app/features/tasks/domain/task_image_paths.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -289,11 +291,31 @@ class TaskImagePickerField extends StatefulWidget {
   State<TaskImagePickerField> createState() => _TaskImagePickerFieldState();
 }
 
+/// TAS-903: the failure line under a task photo. An upload intent refusal
+/// says why (cancelled / unassigned task, no permission, network...); an
+/// unknown one shows its problem number; anything else the general text.
+@visibleForTesting
+String taskImageFailureText(
+  AppLocalizations l10n,
+  StorageIntentException? failure,
+) {
+  if (failure == null) return l10n.taskImageUploadFailed;
+  final code = failure.problemCode?.trim() ?? '';
+  if (failure.reason == kIntentFailed && code.isEmpty) {
+    return l10n.taskImageUploadFailed;
+  }
+  return storageIntentFailureText(l10n, failure.reason, problemCode: code);
+}
+
 class _TaskImagePickerFieldState extends State<TaskImagePickerField> {
   String? _path;
   File? _localFile;
   double? _progress;
   bool _failed = false;
+
+  /// TAS-903: why the last upload failed when the upload intent was
+  /// refused, else null (the general text).
+  StorageIntentException? _intentFailure;
 
   @override
   void initState() {
@@ -386,10 +408,18 @@ class _TaskImagePickerFieldState extends State<TaskImagePickerField> {
         _progress = null;
       });
       widget.onChanged(result);
+    } on StorageIntentException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _failed = true;
+        _intentFailure = e;
+        _progress = null;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _failed = true;
+        _intentFailure = null;
         _progress = null;
       });
     } finally {
@@ -478,7 +508,7 @@ class _TaskImagePickerFieldState extends State<TaskImagePickerField> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.taskImageUploadFailed,
+                  taskImageFailureText(l10n, _intentFailure),
                   style: textTheme.bodyMedium?.copyWith(color: scheme.error),
                 ),
               ),

@@ -22,6 +22,7 @@ import 'package:delegate_app/features/admin/data/chain_duplicate_lookup.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
@@ -416,7 +417,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     await result.fold(
       (failure) async {
         setState(() => _isSubmitting = false);
-        AppSnackBar.showError(context, failure.message);
+        // TAS-903: an upload intent refusal in the app language.
+        AppSnackBar.showError(
+          context,
+          subscriptionFailureText(AppLocalizations.of(context)!, failure),
+        );
       },
       (requestId) async {
         final isFree =

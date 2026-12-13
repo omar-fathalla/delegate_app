@@ -10646,30 +10646,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'The photo wasn\'t uploaded. Check your internet and try again';
 
   @override
-  String get docReplaceErrFolderRequired =>
+  String get uploadIntentErrFolderRequired =>
       'Couldn\'t find the documents folder.';
 
   @override
-  String get docReplaceErrCompanyRequired =>
+  String get uploadIntentErrCompanyRequired =>
       'Choose the company first, then try again.';
 
   @override
-  String get docReplaceErrOtherCompanyFolder =>
+  String get uploadIntentErrOtherCompany =>
       'You can\'t upload documents to a folder that belongs to another company.';
 
   @override
-  String get docReplaceErrSignInFirst => 'You need to sign in first.';
+  String get uploadIntentErrSignIn => 'You need to sign in first.';
 
   @override
-  String get docReplaceErrTaskNotAllowed =>
+  String get uploadIntentErrTaskNotAllowed =>
       'You can\'t attach proof to this task.';
 
   @override
-  String get docReplaceErrFolderNoPermission =>
+  String get uploadIntentErrNoPermission =>
       'You don\'t have permission to upload documents to this folder.';
 
   @override
-  String get docReplaceErrFolderFailed =>
+  String get uploadIntentErrFailed =>
       'Couldn\'t prepare the documents folder. Try again.';
 
   @override
@@ -10704,4 +10704,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileStatusLabel => 'Profile status';
+
+  @override
+  String get uploadIntentErrNetwork =>
+      'Couldn\'t connect. Check your internet and try again.';
+
+  @override
+  String uploadIntentErrProblem(String code) {
+    return 'Something went wrong. Try again, and if it keeps happening call support and give them the number $code';
+  }
 }

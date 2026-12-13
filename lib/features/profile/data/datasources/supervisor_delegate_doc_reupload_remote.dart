@@ -301,6 +301,7 @@ Future<String?> _defaultEnsureIntent({
   folderId: folderId,
   companyUID: companyUID,
   functions: functions,
+  where: 'docReplace',
 );
 
 /// Server-side supervisor active→pending document replace (Mohamed 2026-11-15).

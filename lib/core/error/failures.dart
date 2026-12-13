@@ -13,6 +13,23 @@ class ServerFailure extends Failure {
   const ServerFailure([super.message]);
 }
 
+/// TAS-903: the storage upload intent was refused. [reason] is one of the
+/// `kIntent*` codes (storage_upload_intent.dart) for the screen to show in
+/// the app language; [message] keeps the Arabic text.
+class StorageIntentFailure extends ServerFailure {
+  const StorageIntentFailure(
+    super.message, {
+    required this.reason,
+    this.problemCode,
+  });
+
+  final String reason;
+  final String? problemCode;
+
+  @override
+  List<Object> get props => [message, reason, problemCode ?? ''];
+}
+
 /// TAS-554: a [ServerFailure] from a [FirebaseException] that keeps its
 /// `code` (e.g. `permission-denied`), so callers such as the photo queue can
 /// tell a refusal a retry will not fix from a network error. Same message
