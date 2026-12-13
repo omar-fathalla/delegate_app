@@ -3286,14 +3286,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String prsSyncBody(int count) {
-    return 'Any items missing from the approved official schedule ($count violations) will be imported. Continue?';
+    return 'Any items missing from the approved official schedule ($count violations) will be imported. Items already there will not change. Continue?';
   }
 
   @override
   String get prsSyncAction => 'Sync';
 
   @override
-  String get prsSyncedSnack => 'The official schedule was synced.';
+  String prsSyncAddedSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count missing items were added from the official schedule.',
+      one: '1 missing item was added from the official schedule.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prsSyncNothingMissingSnack =>
+      'All official schedule items are already there. Nothing was changed.';
+
+  @override
+  String prsSyncError(String error) {
+    return 'Could not sync the official schedule: $error';
+  }
+
+  @override
+  String get prsSeedErrorTitle => 'Could not load the official schedule';
+
+  @override
+  String get prsSeedErrorBody =>
+      'There are no fine items yet and adding the official schedule failed. Check the connection and try again.';
 
   @override
   String get prsAddFab => 'Add fine';
