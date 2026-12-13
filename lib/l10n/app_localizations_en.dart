@@ -10373,6 +10373,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get totpEnable => 'Turn on';
 
   @override
+  String get marketingLockedChainFallback => 'Chain';
+
+  @override
   String get adminPenaltiesTitle => 'Penalties';
 
   @override

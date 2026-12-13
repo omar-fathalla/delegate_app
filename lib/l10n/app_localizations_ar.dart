@@ -10315,6 +10315,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get totpEnable => 'تفعيل';
 
   @override
+  String get marketingLockedChainFallback => 'السلسلة';
+
+  @override
   String get adminPenaltiesTitle => 'المخالفات والغرامات';
 
   @override

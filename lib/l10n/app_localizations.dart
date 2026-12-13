@@ -17440,6 +17440,12 @@ abstract class AppLocalizations {
   /// **'Turn on'**
   String get totpEnable;
 
+  /// TAS-881 marketing home: shown for the locked chain when its name is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Chain'**
+  String get marketingLockedChainFallback;
+
   /// AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)
   ///
   /// In en, this message translates to:

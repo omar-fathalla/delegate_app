@@ -1,4 +1,6 @@
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Body of the "select organization" bottom sheet shown at login when a
@@ -122,8 +124,13 @@ class OrganizationCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // TAS-881: known chains follow the app language; the
+                    // caller still gets the raw name back on tap.
                     Text(
-                      organizationName,
+                      localizeChainName(
+                        organizationName,
+                        AppLocalizations.of(context),
+                      ),
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: colorScheme.onSurface,
                       ),

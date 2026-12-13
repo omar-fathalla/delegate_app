@@ -5365,6 +5365,7 @@
   "totpCopySecret": "نسخ المفتاح",
   "totpSecretCopied": "تم نسخ المفتاح",
   "totpEnable": "تفعيل",
+  "marketingLockedChainFallback": "السلسلة",
   "adminPenaltiesTitle": "المخالفات والغرامات",
   "adminPenaltiesTab": "الغرامات",
   "profileStatusLabel": "حالة الملف"
