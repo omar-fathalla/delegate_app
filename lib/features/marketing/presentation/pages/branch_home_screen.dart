@@ -2647,10 +2647,11 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       }
     } catch (e, st) {
       debugPrint('AddBranchPicker: failed to load branches: $e\n$st');
-      FirestoreClientHealth.report(e);
+      // TAS-916: report() is true on web only, where a page reload exists.
+      final clientDead = FirestoreClientHealth.report(e);
       if (mounted) {
         setState(() {
-          if (FirestoreClientHealth.isClientDeadError(e)) {
+          if (clientDead) {
             _clientDead = true;
           } else {
             _loadFailed = true;
@@ -2995,17 +2996,24 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                               ? _l10n.firestoreReloadMessage
                               : _l10n.mktLoadBranchesFailed,
                         ),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _loading = true;
-                              _clientDead = false;
-                              _loadFailed = false;
-                            });
-                            _loadData();
-                          },
-                          child: Text(_l10n.retry),
-                        ),
+                        // TAS-916: a dead web client fails every retry
+                        // until the page reloads, so offer the reload.
+                        if (_clientDead)
+                          TextButton(
+                            onPressed: FirestoreClientHealth.reloadPage,
+                            child: Text(_l10n.firestoreReloadButton),
+                          )
+                        else
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _loading = true;
+                                _loadFailed = false;
+                              });
+                              _loadData();
+                            },
+                            child: Text(_l10n.retry),
+                          ),
                       ],
                     ),
                   )
