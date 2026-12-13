@@ -10179,6 +10179,117 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get phoneOtpTitle => 'تأكيد رقم الجوال';
+
+  @override
+  String get phoneOtpSentTo => 'أدخل رمز التحقق المرسل إلى';
+
+  @override
+  String get phoneOtpEnterCode => 'أدخل رمز التحقق';
+
+  @override
+  String get phoneOtpResend => 'إعادة إرسال الرمز';
+
+  @override
+  String phoneOtpResendIn(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'إعادة الإرسال بعد $seconds ثانية',
+      many: 'إعادة الإرسال بعد $seconds ثانية',
+      few: 'إعادة الإرسال بعد $seconds ثوانٍ',
+      two: 'إعادة الإرسال بعد ثانيتين',
+      one: 'إعادة الإرسال بعد ثانية',
+      zero: 'إعادة الإرسال بعد $seconds ث',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get phoneOtpInvalidCode => 'الرمز غير صحيح. حاول مرة أخرى.';
+
+  @override
+  String get phoneOtpExpired =>
+      'انتهت صلاحية الرمز. أعد الإرسال ثم أدخل الرمز الجديد.';
+
+  @override
+  String get phoneOtpAlreadyInUse =>
+      'هذا الرقم مرتبط بحساب آخر. لا يمكن ربطه بهذا الحساب.';
+
+  @override
+  String get phoneOtpNotSignedIn => 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+
+  @override
+  String get phoneOtpGeneric => 'تعذر التحقق من الرقم. حاول مرة أخرى.';
+
+  @override
+  String get phoneOtpSendFailed => 'تعذر إرسال رمز التحقق. حاول مرة أخرى.';
+
+  @override
+  String get otpConfirm => 'تأكيد';
+
+  @override
+  String get twoStepTitle => 'التحقق بخطوتين';
+
+  @override
+  String get totpCodeHint =>
+      'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة (مثل Google Authenticator).';
+
+  @override
+  String get totpCodeLengthError => 'أدخل الرمز المكوّن من 6 أرقام';
+
+  @override
+  String get totpInvalidCode =>
+      'رمز التحقق غير صحيح. تأكد من الرمز الحالي في تطبيق المصادقة وحاول مرة أخرى.';
+
+  @override
+  String get totpSessionExpired =>
+      'انتهت مهلة التحقق. ارجع وأدخل كلمة المرور من جديد.';
+
+  @override
+  String get totpRecentLogin =>
+      'لأمان حسابك، سجّل الخروج ثم ادخل من جديد، وبعدها فعّل التحقق بخطوتين.';
+
+  @override
+  String get totpGenericError =>
+      'تعذر التحقق من الرمز حالياً. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
+
+  @override
+  String get mfaUnsupported =>
+      'هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.';
+
+  @override
+  String get totpPasswordChangeSubtitle => 'مطلوب لتأكيد تغيير كلمة المرور.';
+
+  @override
+  String get totpEnrollDone =>
+      'تم تفعيل التحقق بخطوتين. من الدخول القادم هيُطلب منك الرمز من تطبيق المصادقة.';
+
+  @override
+  String get totpEnrollAlreadyOn => 'التحقق بخطوتين مفعّل على حسابك.';
+
+  @override
+  String get totpEnrollClose => 'إغلاق';
+
+  @override
+  String get totpEnrollScanStep =>
+      '1. امسح الرمز ده من تطبيق المصادقة (مثل Google Authenticator)، أو انسخ المفتاح وأضفه يدوياً.';
+
+  @override
+  String totpEnrollCodeStep(String hint) {
+    return '2. $hint';
+  }
+
+  @override
+  String get totpCopySecret => 'نسخ المفتاح';
+
+  @override
+  String get totpSecretCopied => 'تم نسخ المفتاح';
+
+  @override
+  String get totpEnable => 'تفعيل';
+
+  @override
   String get marketingPhotoPermissionsTab => 'أذونات التصوير';
 
   @override

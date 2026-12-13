@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Maps stable auth failure codes to the active locale.
@@ -28,6 +29,9 @@ String localizedAuthError(
       return l10n.invalidNationalId;
     case 'unavailable':
       return l10n.loginTemporarilyUnavailable;
+    // TAS-746: raised while resolving the sign-in, before the TOTP form.
+    case mfaUnsupportedCode:
+      return l10n.mfaUnsupported;
     default:
       // TAS-449: newer codes (no network, slow network, unexpected) have a
       // delegate message; staff and web show its text in one line.

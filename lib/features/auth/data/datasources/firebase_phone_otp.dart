@@ -195,10 +195,10 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
       if (!otpRequired && error.reason == 'unavailable') {
         return;
       }
-      throw PhoneOtpLinkException(
-        PhoneOtpLinkFailure.other,
-        _messageForConfirmReason(error.reason),
-      );
+      // TAS-746: the screen words the error from the failure kind, so the
+      // server reason must map to the matching kind, not only the message.
+      final failure = failureForConfirmReason(error.reason);
+      throw PhoneOtpLinkException(failure, messageForPhoneOtpFailure(failure));
     } catch (_) {
       if (!otpRequired) return;
       throw const PhoneOtpLinkException(
@@ -209,15 +209,14 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
   }
 }
 
-String _messageForConfirmReason(String reason) {
+/// Failure kind for a `confirmDelegateOtp` reason (TAS-746).
+PhoneOtpLinkFailure failureForConfirmReason(String reason) {
   switch (reason) {
     case 'phone_mismatch':
-      return phoneOtpAlreadyInUseMessage;
+      return PhoneOtpLinkFailure.credentialAlreadyInUse;
     case 'not_signed_in':
-      return phoneOtpNotSignedInMessage;
-    case 'phone_not_linked':
-      return phoneOtpGenericMessage;
+      return PhoneOtpLinkFailure.notSignedIn;
     default:
-      return phoneOtpGenericMessage;
+      return PhoneOtpLinkFailure.other;
   }
 }

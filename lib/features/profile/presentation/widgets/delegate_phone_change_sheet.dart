@@ -227,6 +227,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 controller: _phone,
                 keyboardType: TextInputType.phone,
                 textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
                 decoration: InputDecoration(
                   labelText: l10n.phoneChangeNewPhone,
@@ -246,6 +247,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 controller: _nationalId,
                 keyboardType: TextInputType.number,
                 textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   labelText: l10n.phoneChangeNationalId,
@@ -259,6 +261,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 controller: _code,
                 keyboardType: TextInputType.number,
                 textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [
                   FilteringTextInputFormatter.digitsOnly,
