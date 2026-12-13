@@ -233,8 +233,10 @@ void main() {
     expect(
       find.text(
         // Was a fixed «28»; the schedule has officialViolationsSchedule.length.
+        // TAS-880: the sync now says existing items stay as they are.
         'سيتم استيراد أي بنود مفقودة من اللائحة الرسمية المعتمدة '
-        '(${officialViolationsSchedule.length} مخالفة). هل تود المتابعة؟',
+        '(${officialViolationsSchedule.length} مخالفة)، ولن تتغير البنود '
+        'الموجودة. هل تود المتابعة؟',
       ),
       findsOneWidget,
     );

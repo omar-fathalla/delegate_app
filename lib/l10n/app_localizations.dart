@@ -5781,7 +5781,7 @@ abstract class AppLocalizations {
   /// TAS-866 penalty rules settings page
   ///
   /// In en, this message translates to:
-  /// **'Any items missing from the approved official schedule ({count} violations) will be imported. Continue?'**
+  /// **'Any items missing from the approved official schedule ({count} violations) will be imported. Items already there will not change. Continue?'**
   String prsSyncBody(int count);
 
   /// TAS-866 penalty rules settings page
@@ -5790,11 +5790,35 @@ abstract class AppLocalizations {
   /// **'Sync'**
   String get prsSyncAction;
 
-  /// TAS-866 penalty rules settings page
+  /// TAS-880 sync result: how many official items were added
   ///
   /// In en, this message translates to:
-  /// **'The official schedule was synced.'**
-  String get prsSyncedSnack;
+  /// **'{count, plural, =1{1 missing item was added from the official schedule.} other{{count} missing items were added from the official schedule.}}'**
+  String prsSyncAddedSnack(int count);
+
+  /// TAS-880 sync result when no item was missing
+  ///
+  /// In en, this message translates to:
+  /// **'All official schedule items are already there. Nothing was changed.'**
+  String get prsSyncNothingMissingSnack;
+
+  /// TAS-880 sync failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync the official schedule: {error}'**
+  String prsSyncError(String error);
+
+  /// TAS-880 empty penalty_rules and the first import failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the official schedule'**
+  String get prsSeedErrorTitle;
+
+  /// TAS-880 empty penalty_rules and the first import failed
+  ///
+  /// In en, this message translates to:
+  /// **'There are no fine items yet and adding the official schedule failed. Check the connection and try again.'**
+  String get prsSeedErrorBody;
 
   /// TAS-866 penalty rules settings page
   ///

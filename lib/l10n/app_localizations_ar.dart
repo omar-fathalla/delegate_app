@@ -3293,14 +3293,40 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String prsSyncBody(int count) {
-    return 'سيتم استيراد أي بنود مفقودة من اللائحة الرسمية المعتمدة ($count مخالفة). هل تود المتابعة؟';
+    return 'سيتم استيراد أي بنود مفقودة من اللائحة الرسمية المعتمدة ($count مخالفة)، ولن تتغير البنود الموجودة. هل تود المتابعة؟';
   }
 
   @override
   String get prsSyncAction => 'مزامنة';
 
   @override
-  String get prsSyncedSnack => 'تمت مزامنة اللائحة الرسمية بنجاح.';
+  String prsSyncAddedSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تمت إضافة $count بندًا ناقصًا من اللائحة الرسمية.',
+      few: 'تمت إضافة $count بنود ناقصة من اللائحة الرسمية.',
+      two: 'تمت إضافة بندين ناقصين من اللائحة الرسمية.',
+      one: 'تمت إضافة بند واحد ناقص من اللائحة الرسمية.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prsSyncNothingMissingSnack =>
+      'كل بنود اللائحة الرسمية موجودة بالفعل، ولم يتغير شيء.';
+
+  @override
+  String prsSyncError(String error) {
+    return 'فشل في مزامنة اللائحة الرسمية: $error';
+  }
+
+  @override
+  String get prsSeedErrorTitle => 'تعذّر تحميل اللائحة الرسمية';
+
+  @override
+  String get prsSeedErrorBody =>
+      'لا توجد بنود غرامات بعد، وفشلت إضافة اللائحة الرسمية. تحقق من الاتصال ثم أعد المحاولة.';
 
   @override
   String get prsAddFab => 'إضافة غرامة';

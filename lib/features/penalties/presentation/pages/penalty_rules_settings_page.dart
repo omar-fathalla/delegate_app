@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:delegate_app/features/penalties/data/datasources/official_penalty_rules_seeder.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -47,6 +49,19 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
 
   List<PenaltyRuleModel> _rules = [];
   bool _isLoading = true;
+
+  /// TAS-880: the page seeds an empty `penalty_rules` by itself once only.
+  bool _autoSeedAttempted = false;
+
+  /// TAS-880: an import is running; keep the spinner until it ends.
+  bool _isSeeding = false;
+
+  /// TAS-880: the server was asked once after an empty cache snapshot.
+  bool _serverProbed = false;
+
+  /// TAS-880: the first import failed; the page shows it with a retry button
+  /// instead of writing again by itself.
+  Object? _seedError;
   String _selectedFilter = 'all'; // 'all', 'confidential', 'public'
   String _searchQuery = '';
 
@@ -70,12 +85,41 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
 
   void _startRealtimeListener() {
     _rulesSubscription?.cancel();
-    _rulesSubscription = _rulesRef.snapshots().listen((snapshot) async {
+    // TAS-880: metadata changes are needed so an empty cache snapshot is
+    // followed by the server's answer even when both are empty.
+    _rulesSubscription = _rulesRef
+        .snapshots(includeMetadataChanges: true)
+        .listen((snapshot) {
       if (snapshot.docs.isEmpty) {
-        // Auto-seed if empty
-        await _seedDefaultRules();
+        if (shouldAutoSeedPenaltyRules(
+          snapshotIsEmpty: true,
+          snapshotIsFromCache: snapshot.metadata.isFromCache,
+          alreadyAttempted: _autoSeedAttempted,
+        )) {
+          _autoSeedAttempted = true;
+          _runSeed();
+          return;
+        }
+        // An empty cache does not mean the server is empty: wait for the
+        // server's snapshot, and ask it once so an offline page ends on the
+        // retry state instead of a spinner.
+        if (snapshot.metadata.isFromCache) {
+          _probeServerOnce();
+          return;
+        }
+        if (_isSeeding) return;
+        if (mounted) {
+          setState(() {
+            _rules = [];
+            _isLoading = false;
+          });
+        }
         return;
       }
+
+      // Metadata-only events (pending write confirmed, cache to server) do
+      // not change the list.
+      if (!_isLoading && snapshot.docChanges.isEmpty) return;
 
       final list = snapshot.docs
           .map((doc) => PenaltyRuleModel.fromFirestore(doc))
@@ -87,6 +131,7 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
       if (mounted) {
         setState(() {
           _rules = list;
+          _seedError = null;
           _isLoading = false;
         });
       }
@@ -100,30 +145,72 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
     });
   }
 
-  Future<void> _seedDefaultRules() async {
+  // TAS-866: stored data, not UI text. Stays Arabic in every language.
+  String get _seedCreatedBy => widget.adminDelegate.fullName.isNotEmpty
+      ? widget.adminDelegate.fullName
+      : 'النظام الافتراضي';
+
+  /// TAS-880: first import into an empty collection (automatic once, then only
+  /// from the retry button). A failure stops the spinner and shows the error.
+  Future<void> _runSeed() async {
+    _isSeeding = true;
     try {
-      final batch = _fs.batch();
-      for (final v in officialViolationsSchedule) {
-        final docRef = _rulesRef.doc('standard_${v.id}');
-        final model = PenaltyRuleModel(
-          id: docRef.id,
-          title: v.title,
-          defaultFine: v.defaultFine,
-          repeatedFine: v.repeatedFine,
-          isConfidential: false,
-          category: v.category,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-          // TAS-866: stored data, not UI text. Stays Arabic in every language.
-          createdBy: widget.adminDelegate.fullName.isNotEmpty
-              ? widget.adminDelegate.fullName
-              : 'النظام الافتراضي',
-        );
-        batch.set(docRef, model.toJson());
-      }
-      await batch.commit();
+      await seedMissingOfficialPenaltyRules(_fs, createdBy: _seedCreatedBy);
+      // The listener gets the server snapshot with the items next.
+      _isSeeding = false;
     } catch (e) {
+      _isSeeding = false;
       debugPrint('Error seeding penalty rules: $e');
+      if (!mounted) return;
+      setState(() {
+        _seedError = e;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _probeServerOnce() async {
+    if (_serverProbed) return;
+    _serverProbed = true;
+    try {
+      await _rulesRef.limit(1).get(const GetOptions(source: Source.server));
+      // Reached the server: its snapshot follows through the listener.
+    } catch (e) {
+      debugPrint('Penalty rules: server unreachable with an empty cache: $e');
+      if (!mounted || _rules.isNotEmpty || _isSeeding) return;
+      setState(() {
+        _seedError = e;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _retrySeed() async {
+    setState(() {
+      _seedError = null;
+      _isLoading = true;
+    });
+    await _runSeed();
+  }
+
+  /// TAS-880: the sync button adds only the missing official items and says
+  /// how many, or shows the error. Edited items are never overwritten.
+  Future<void> _syncOfficialSchedule() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final added = await seedMissingOfficialPenaltyRules(
+        _fs,
+        createdBy: _seedCreatedBy,
+      );
+      showTashilSnackBarOn(
+        messenger,
+        added == 0
+            ? l10n.prsSyncNothingMissingSnack
+            : l10n.prsSyncAddedSnack(added),
+      );
+    } catch (e) {
+      showTashilSnackBarOn(messenger, l10n.prsSyncError('$e'));
     }
   }
 
@@ -562,10 +649,8 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                   ],
                 ),
               );
-              if (confirm == true) {
-                await _seedDefaultRules();
-                if (!context.mounted) return;
-                showTashilSnackBar(context, l10n.prsSyncedSnack);
+              if (confirm == true && context.mounted) {
+                await _syncOfficialSchedule();
               }
             },
           ),
@@ -578,6 +663,8 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          : _seedError != null && _rules.isEmpty
+          ? _buildSeedErrorState(context, colorScheme)
           : Column(
               children: [
                 // 1. Stats Bar
@@ -1013,6 +1100,43 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                   ),
                 ],
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// TAS-880: empty collection and the first import failed.
+  Widget _buildSeedErrorState(BuildContext context, ColorScheme colorScheme) {
+    final l10n = AppLocalizations.of(context)!;
+    final textTheme = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(TashilSpacing.xl),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.cloud_off_rounded, size: 54, color: colorScheme.error),
+            const SizedBox(height: TashilSpacing.md),
+            Text(
+              l10n.prsSeedErrorTitle,
+              textAlign: TextAlign.center,
+              style: textTheme.titleMedium,
+            ),
+            const SizedBox(height: TashilSpacing.sm),
+            Text(
+              l10n.prsSeedErrorBody,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: TashilSpacing.lg),
+            FilledButton.tonalIcon(
+              onPressed: _retrySeed,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(l10n.retry),
             ),
           ],
         ),

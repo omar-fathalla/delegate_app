@@ -2727,7 +2727,7 @@
   "@prsSyncTitle": {
     "description": "TAS-866 penalty rules settings page"
   },
-  "prsSyncBody": "Any items missing from the approved official schedule ({count} violations) will be imported. Continue?",
+  "prsSyncBody": "Any items missing from the approved official schedule ({count} violations) will be imported. Items already there will not change. Continue?",
   "@prsSyncBody": {
     "description": "TAS-866 penalty rules settings page",
     "placeholders": {
@@ -2740,9 +2740,35 @@
   "@prsSyncAction": {
     "description": "TAS-866 penalty rules settings page"
   },
-  "prsSyncedSnack": "The official schedule was synced.",
-  "@prsSyncedSnack": {
-    "description": "TAS-866 penalty rules settings page"
+  "prsSyncAddedSnack": "{count, plural, =1{1 missing item was added from the official schedule.} other{{count} missing items were added from the official schedule.}}",
+  "@prsSyncAddedSnack": {
+    "description": "TAS-880 sync result: how many official items were added",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "prsSyncNothingMissingSnack": "All official schedule items are already there. Nothing was changed.",
+  "@prsSyncNothingMissingSnack": {
+    "description": "TAS-880 sync result when no item was missing"
+  },
+  "prsSyncError": "Could not sync the official schedule: {error}",
+  "@prsSyncError": {
+    "description": "TAS-880 sync failed",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "prsSeedErrorTitle": "Could not load the official schedule",
+  "@prsSeedErrorTitle": {
+    "description": "TAS-880 empty penalty_rules and the first import failed"
+  },
+  "prsSeedErrorBody": "There are no fine items yet and adding the official schedule failed. Check the connection and try again.",
+  "@prsSeedErrorBody": {
+    "description": "TAS-880 empty penalty_rules and the first import failed"
   },
   "prsAddFab": "Add fine",
   "@prsAddFab": {
