@@ -5366,5 +5366,6 @@
   "totpSecretCopied": "تم نسخ المفتاح",
   "totpEnable": "تفعيل",
   "adminPenaltiesTitle": "المخالفات والغرامات",
-  "adminPenaltiesTab": "الغرامات"
+  "adminPenaltiesTab": "الغرامات",
+  "profileStatusLabel": "حالة الملف"
 }
