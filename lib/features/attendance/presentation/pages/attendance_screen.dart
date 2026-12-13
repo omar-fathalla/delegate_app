@@ -22,6 +22,7 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/sheets.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/tracking_resume.dart';
@@ -456,6 +457,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// Set in build from the bloc state (TAS-681).
   bool _hasOpenShift = false;
   Branch? _matchedBranch;
+
+  /// Result of the last geofence check (TAS-734): which branches contain the
+  /// delegate and whether the pick is ambiguous.
+  BranchFenceResult _fenceResult = const BranchFenceResult(
+    outcome: BranchFenceOutcome.none,
+  );
   Branch? _nearestBranch;
   double? _distanceToNearest;
   bool _isInsideGeofence = false;
@@ -2321,7 +2328,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     Branch? closest;
     double minDistance = double.infinity;
-    Branch? matched;
 
     for (final branch in _orgBranches) {
       if (branch.latitude == 0.0 && branch.longitude == 0.0) continue;
@@ -2337,11 +2343,30 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         minDistance = dist;
         closest = branch;
       }
-
-      if (dist <= allowedGeofenceRadius(branch)) {
-        matched = branch;
-      }
     }
+
+    // TAS-734: the open session's branch wins when it is inside the fence,
+    // else the nearest branch inside the fence (not the last one in the
+    // list). Two branches closer together than the GPS can tell apart are
+    // "ambiguous" and the delegate picks one at check-in.
+    final active = _resolveActiveAttendance(null);
+    final fence = pickBranchInFence(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      branches: _orgBranches,
+      accuracy: position.accuracy,
+      isActiveBranch: active == null
+          ? null
+          : (b) => _isSameBranchAsActive(
+              active,
+              AttendanceBranchRef.fromBranch(
+                b,
+                fallbackOrganizationUID: widget.delegate.organizationUID,
+              ),
+            ),
+    );
+    final matched = fence.best?.branch;
+    final matchedDistance = fence.best?.distance;
 
     final weakSignal =
         matched == null &&
@@ -2358,6 +2383,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _nearestBranch = closest;
       _distanceToNearest = minDistance.isFinite ? minDistance : null;
       _matchedBranch = matched;
+      _fenceResult = fence;
       _isInsideGeofence = matched != null;
 
       if (matched != null) {
@@ -2404,7 +2430,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           context,
           AppLocalizations.of(context)!.attInsideBranchWithDistance(
             BranchDisplayCache.instance.displayName(matched.branchName),
-            minDistance.toInt(),
+            (matchedDistance ?? minDistance).toInt(),
           ),
         );
       } else if (weakSignal) {
@@ -2733,7 +2759,18 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       return;
     }
 
-    final branchToUse = _matchedBranch ?? _nearestBranch;
+    var branchToUse = _matchedBranch ?? _nearestBranch;
+    if (_isInsideGeofence &&
+        _fenceResult.outcome == BranchFenceOutcome.ambiguous) {
+      // TAS-734: two branches too close for the GPS to tell apart. The
+      // delegate picks the branch; dismissing the sheet cancels the action.
+      final picked = await _pickAmbiguousBranch(
+        parentContext,
+        _fenceResult.candidates,
+      );
+      if (picked == null || !parentContext.mounted) return;
+      branchToUse = picked;
+    }
     if (!_isInsideGeofence || branchToUse == null) {
       // TAS-456 (message 3.16): a check-out away from the branch is never
       // refused. The delegate confirms, delegateCheckOut records it and marks
@@ -2956,6 +2993,32 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         AppSnackBar.showError(parentContext, l10n.invalidQRCode);
       }
     });
+  }
+
+  /// Asks the delegate which branch they are at when several branches
+  /// contain them and the GPS cannot tell which (TAS-734).
+  Future<Branch?> _pickAmbiguousBranch(
+    BuildContext context,
+    List<BranchInFence> candidates,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    return showActionSheet<Branch>(
+      context: context,
+      title: l10n.attPickBranchTitle,
+      groups: [
+        [
+          for (final c in candidates)
+            SheetAction<Branch>(
+              label: BranchDisplayCache.instance.displayName(
+                c.branch.branchName,
+              ),
+              supportingText: l10n.distanceMeters(c.distance.toInt()),
+              icon: Icons.storefront_rounded,
+              value: c.branch,
+            ),
+        ],
+      ],
+    );
   }
 
   bool _isSameBranchAsActive(Attendance active, AttendanceBranchRef target) {
