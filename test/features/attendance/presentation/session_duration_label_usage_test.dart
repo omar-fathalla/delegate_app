@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// TAS-626 (TAS-618 review note 1): the open session's duration is written
-/// by sessionDurationLabel on the two screens that show a running session,
-/// and nowhere else builds it by hand.
+/// TAS-626 (TAS-618 review note 1): the two screens that show a running
+/// session write its duration with sessionDurationLabel, and no other file
+/// in lib/ calls it. (It does not look for durations built by hand.)
 void main() {
   test('sessionDurationLabel is used by the attendance and home screens', () {
     const users = [
