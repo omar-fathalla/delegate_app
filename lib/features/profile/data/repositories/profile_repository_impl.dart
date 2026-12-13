@@ -27,8 +27,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     } on ServerException catch (e, st) {
       // TAS-451 review: known cases keep a reason and stay out of
       // Crashlytics; only an unknown error gets a problem number (10.2).
-      final text =
-          e.message; // classified: Arabic kept, known gaps, else a number
+      final text = e.message; // classified: Arabic kept, known gaps, else a number
       if (RegExp(r'[\u0600-\u06FF]').hasMatch(text)) {
         return Left(ServerFailure(text));
       }

@@ -31,8 +31,8 @@ Widget _opener() => Builder(
   ),
 );
 
-FilledButton _confirm(WidgetTester t) =>
-    t.widget<FilledButton>(find.byKey(DocRejectReasonDialog.confirmKey));
+TextButton _confirm(WidgetTester t) =>
+    t.widget<TextButton>(find.byKey(DocRejectReasonDialog.confirmKey));
 
 void main() {
   setUp(() {
@@ -101,6 +101,23 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('broken image card fits a short cell at 2x text', (t) async {
+    await t.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: _app(
+          const Locale('en'),
+          const Center(
+            child: SizedBox(width: 80, height: 60, child: DocImageLoadError()),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text("Couldn't load image"), findsOneWidget);
+  });
 
   test('profile screen uses the shared widgets, no hard-coded Arabic', () {
     final src = File(

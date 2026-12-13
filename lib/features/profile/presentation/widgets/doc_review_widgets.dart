@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,7 +46,7 @@ class _DocRejectReasonDialogState extends State<DocRejectReasonDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.cancel),
         ),
-        FilledButton(
+        TextButton(
           key: DocRejectReasonDialog.confirmKey,
           onPressed: _ok
               ? () => Navigator.pop(context, _controller.text.trim())
@@ -67,25 +68,31 @@ class DocImageLoadError extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
       color: colorScheme.surfaceContainerHighest,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.broken_image_outlined,
-            size: 32,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            AppLocalizations.of(context)!.imageLoadFailed,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+      padding: const EdgeInsetsDirectional.all(TashilSpacing.xs),
+      alignment: AlignmentDirectional.center,
+      // Large text on a short thumbnail scales down instead of overflowing.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.broken_image_outlined,
+              size: 32,
               color: colorScheme.onSurfaceVariant,
             ),
-          ),
-        ],
+            const SizedBox(height: TashilSpacing.xs),
+            Text(
+              AppLocalizations.of(context)!.imageLoadFailed,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

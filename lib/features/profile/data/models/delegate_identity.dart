@@ -9,25 +9,13 @@ import 'dart:developer' as developer;
 /// payroll, attendance and dashboard counts. Keep this list in sync with
 /// functions/src/delegate_identity.ts.
 const List<String> kDelegateNameFields = [
-  'fullName',
-  'firstName',
-  'middleName',
-  'lastName',
-  'name',
+  'fullName', 'firstName', 'middleName', 'lastName', 'name',
 ];
 const List<String> kDelegateNationalIdFields = [
-  'nationalityID',
-  'nationalityId',
-  'nationalId',
-  'nationalID',
-  'national_id',
-  'idNumber',
+  'nationalityID', 'nationalityId', 'nationalId', 'nationalID', 'national_id', 'idNumber',
 ];
 const List<String> kDelegatePhoneFields = [
-  'phoneNumber',
-  'phone',
-  'mobile',
-  'mobileNumber',
+  'phoneNumber', 'phone', 'mobile', 'mobileNumber',
 ];
 
 bool _filled(Object? v) {
@@ -56,9 +44,7 @@ final Set<String> _loggedGhostPaths = <String>{};
 
 void logSkippedGhostDelegate(String path) {
   if (_loggedGhostPaths.add(path)) {
-    developer.log(
-      'Skipped delegate doc without identity (ghost): $path',
-      name: 'delegate_identity',
-    );
+    developer.log('Skipped delegate doc without identity (ghost): $path',
+        name: 'delegate_identity');
   }
 }

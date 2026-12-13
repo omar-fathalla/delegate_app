@@ -882,8 +882,10 @@ class _ProfileBody extends StatelessWidget {
     if (reviewerUid == null) return;
     String? reason;
     if (!approve) {
-      reason = await showDialog<String>(
+      // TAS-933: a stray tap outside must not drop a typed reason.
+      reason = await showTashilDialog<String>(
         context: context,
+        barrierDismissible: false,
         builder: (_) => const DocRejectReasonDialog(),
       );
       if (reason == null || reason.isEmpty) return;
