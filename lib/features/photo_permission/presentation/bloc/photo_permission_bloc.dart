@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
@@ -229,11 +230,18 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       ),
     );
     result.fold(
-      (failure) => emit(PhotoPermissionError(message: failure.message)),
+      (failure) => emit(
+        PhotoPermissionError(
+          message: failure.message,
+          alreadyExists: failure is PhotoPermissionExistsFailure,
+        ),
+      ),
+      // TAS-856: no text here; with `requested` the screens show their own
+      // translated line (photoReqSent).
       (permission) => emit(
         PermissionActionSuccess(
           permission: permission,
-          message: 'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.',
+          message: '',
           requested: true,
         ),
       ),

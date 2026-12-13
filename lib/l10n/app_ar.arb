@@ -3545,7 +3545,7 @@
   "hrTabsProfile": "الملف",
   "hrTabsFieldPhotosAndVisits": "الصور والزيارات الميدانية",
   "hrTabsRefreshData": "تحديث البيانات",
-  "hrTabsPhotoPermissionExists": "⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.",
+  "hrTabsPhotoPermissionExists": "يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.",
   "hrTabsRequestPhotoPermission": "طلب إذن تصوير",
   "hrTabsConfirmDeletePhoto": "تأكيد حذف الصورة",
   "hrTabsDeletePhotoBody": "هل أنت متأكد من حذف هذه الصورة المرسلة من المندوب \"{delegate}\" بفرع \"{branch}\"؟\n\nسيتم حذف الصورة بشكل نهائي من قاعدة البيانات ومساحة التخزين.",

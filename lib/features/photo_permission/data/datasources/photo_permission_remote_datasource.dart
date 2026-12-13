@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
@@ -173,7 +174,8 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       });
 
       if (hasActiveOrPending) {
-        throw 'يوجد بالفعل إذن تصوير فعال أو قيد المراجعة لهذه الشركة. لا يمكن إرسال طلب جديد حتى انتهاء الإذن الحالي.';
+        // TAS-856: a typed failure, not Arabic text; the screens translate.
+        throw const PhotoPermissionExistsFailure();
       }
 
       final docRef = firestore

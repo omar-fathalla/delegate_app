@@ -12248,7 +12248,7 @@ abstract class AppLocalizations {
   /// No description provided for @hrTabsPhotoPermissionExists.
   ///
   /// In en, this message translates to:
-  /// **'⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.'**
+  /// **'This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.'**
   String get hrTabsPhotoPermissionExists;
 
   /// No description provided for @hrTabsRequestPhotoPermission.
