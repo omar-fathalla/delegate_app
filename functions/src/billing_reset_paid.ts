@@ -9,9 +9,14 @@
  * The uid is the one of the request path (organizations/../delegates/{uid}),
  * the same doc applyHoldChange writes. Any read failure = not paid (fail
  * closed: the caller gets hold_not_allowed, not a generic error).
+ * On purpose, as on the web: the default last free day (not the config
+ * value, the same choice startBillingCycle makes); coverage is per person,
+ * not per chain; the current period is periodCodeAt(now) (no grace days);
+ * the read is outside the hold transaction (a refund right after suspends
+ * the delegate again, TAS-586).
  */
 import {periodCodeAt} from "./billing_cycle";
-import {HOLD_BILLING_CYCLE_RESET, isSuperAdminRole} from "./holds";
+import {HOLD_BILLING_CYCLE_RESET, isOrgAdminRole, isTechSupportRole} from "./holds";
 import {requestCoversPeriod} from "./subscription_logic";
 import {coverageDocId} from "./subscription_jobs";
 
@@ -31,14 +36,15 @@ export const COVERAGE_COLLECTION = "subscription_coverage";
 export const REQUESTS_COLLECTION = "delegate_requests";
 
 /**
- * Only a billing_cycle_reset remove by a non-super caller in a paid chain
- * needs the read (not admin_suspend, not super-admin, not a free chain).
+ * Only a billing_cycle_reset remove in a paid chain by a chain admin or
+ * technical support needs the read: super-admin lifts it anyway, and a
+ * company admin (or any other role) is refused anyway, so no read for them.
  */
 export function needsPaidForPeriodRead(a: {
   hold: unknown; op: unknown; freeChain: boolean; uid: string; callerRole: unknown;
 }): boolean {
   return a.hold === HOLD_BILLING_CYCLE_RESET && a.op === "remove" && !a.freeChain &&
-    a.uid.trim() !== "" && !isSuperAdminRole(a.callerRole);
+    a.uid.trim() !== "" && (isOrgAdminRole(a.callerRole) || isTechSupportRole(a.callerRole));
 }
 
 /** Pure: true when the coverage doc is paid or the registration covers [periodCode]. */

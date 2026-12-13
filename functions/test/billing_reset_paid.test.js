@@ -90,6 +90,8 @@ test("the read happens only for a billing_cycle_reset remove by a non-super call
   assert.equal(P.needsPaidForPeriodRead(base), true);
   assert.equal(P.needsPaidForPeriodRead({...base, callerRole: "technical-support"}), true);
   assert.equal(P.needsPaidForPeriodRead({...base, callerRole: "super-admin"}), false);
+  assert.equal(P.needsPaidForPeriodRead({...base, callerRole: "admin"}), false);
+  assert.equal(P.needsPaidForPeriodRead({...base, callerRole: "hr"}), false);
   assert.equal(P.needsPaidForPeriodRead({...base, hold: "admin_suspend"}), false);
   assert.equal(P.needsPaidForPeriodRead({...base, op: "add"}), false);
   assert.equal(P.needsPaidForPeriodRead({...base, freeChain: true}), false);

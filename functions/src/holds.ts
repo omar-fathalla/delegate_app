@@ -53,6 +53,11 @@ export function isSuperAdminRole(role: unknown): boolean {
   return SUPER.has(normalizeRoleKey(role));
 }
 
+/** Technical support role, same aliases as decideSetDelegateHold. */
+export function isTechSupportRole(role: unknown): boolean {
+  return TECH_SUPPORT.has(normalizeRoleKey(role));
+}
+
 /** Organization (chain) admin role, same aliases as decideSetDelegateHold. */
 export function isOrgAdminRole(role: unknown): boolean {
   return ORG_ADMIN.has(normalizeRoleKey(role));
