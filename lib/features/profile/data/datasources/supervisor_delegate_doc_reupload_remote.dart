@@ -155,13 +155,58 @@ SupervisorDocReuploadException supervisorDocFailure(
 
 final _arabic = RegExp(r'[\u0600-\u06FF]');
 
+/// `details.reason` codes `privilegedReuploadDelegateDocument` sends next to
+/// its Arabic sentence (TAS-902). Names shared with the supervisor callable
+/// ([kSupervisorDocCallableReasons]) mean the same thing.
+const kPrivilegedDocCallableReasons = {
+  'caller_not_found',
+  'caller_not_privileged_staff',
+  'delegate_not_editable',
+  'rejection_reason_required',
+  'doc_not_found',
+  'already_approved',
+  'not_pending',
+  'object_not_found',
+  'missing_url',
+  'invalid_image_url',
+  'invalid_storage_url',
+  'wrong_bucket',
+  'path_traversal',
+  'wrong_delegate_folder',
+  'url_path_mismatch',
+};
+
+/// The `details.reason` of a callable error, when this app version knows it.
+String? _knownDetailsReason(Object? details) {
+  if (details is! Map) return null;
+  final reason = details['reason'];
+  if (reason is! String) return null;
+  return kSupervisorDocCallableReasons.contains(reason) ||
+          kPrivilegedDocCallableReasons.contains(reason)
+      ? reason
+      : null;
+}
+
 /// A reupload / review callable error: a known reason, the server's Arabic
 /// sentence (shown as is in Arabic only), or a problem number.
+///
+/// TAS-902: a known `details.reason` comes first, in both languages. An
+/// unknown one (a newer server) falls through to the message, so the Arabic
+/// sentence and the per-code English text still apply; no `details` (an
+/// older server) is the same path as before.
 SupervisorDocReuploadException supervisorDocCallableFailure(
   FirebaseFunctionsException e, [
   StackTrace? stack,
 ]) {
   final serverText = (e.message ?? '').trim();
+  final detailsReason = _knownDetailsReason(e.details);
+  if (detailsReason != null) {
+    return SupervisorDocReuploadException(
+      detailsReason,
+      functionsCode: e.code,
+      serverText: serverText.isEmpty ? null : serverText,
+    );
+  }
   if (kSupervisorDocCallableReasons.contains(serverText)) {
     return SupervisorDocReuploadException(serverText, functionsCode: e.code);
   }

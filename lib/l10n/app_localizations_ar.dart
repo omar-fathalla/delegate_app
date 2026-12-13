@@ -10635,6 +10635,32 @@ class AppLocalizationsAr extends AppLocalizations {
       'المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.';
 
   @override
+  String get docReplaceErrInvalidLink =>
+      'رابط المستند مش صالح. ارفع الصورة تاني.';
+
+  @override
+  String get docReplaceErrOtherBucket =>
+      'رابط المستند من برّه تخزين التطبيق. ارفع الصورة تاني.';
+
+  @override
+  String get docReplaceErrFileMissing =>
+      'الملف مش موجود في التخزين. ارفعه تاني وجرّب.';
+
+  @override
+  String get docReplaceErrDelegateNotEditable =>
+      'المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.';
+
+  @override
+  String get docReplaceErrRejectionReasonRequired => 'اكتب سبب الرفض.';
+
+  @override
+  String get docReplaceErrDocNotFound =>
+      'المندوب ده مالوش المستند ده. حدّث الصفحة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrAlreadyApproved => 'المستند ده معتمد خلاص.';
+
+  @override
   String get marketingLockedChainFallback => 'السلسلة';
 
   @override

@@ -10694,6 +10694,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.';
 
   @override
+  String get docReplaceErrInvalidLink =>
+      'The document link isn\'t valid. Upload the photo again.';
+
+  @override
+  String get docReplaceErrOtherBucket =>
+      'The document link is from outside the app\'s storage. Upload the photo again.';
+
+  @override
+  String get docReplaceErrFileMissing =>
+      'The file isn\'t in storage. Upload it again, then try again.';
+
+  @override
+  String get docReplaceErrDelegateNotEditable =>
+      'This delegate was deleted or disabled, so their documents can\'t be changed.';
+
+  @override
+  String get docReplaceErrRejectionReasonRequired =>
+      'Write the reason for the rejection.';
+
+  @override
+  String get docReplaceErrDocNotFound =>
+      'This delegate doesn\'t have this document. Refresh and try again.';
+
+  @override
+  String get docReplaceErrAlreadyApproved =>
+      'This document is already approved.';
+
+  @override
   String get marketingLockedChainFallback => 'Chain';
 
   @override

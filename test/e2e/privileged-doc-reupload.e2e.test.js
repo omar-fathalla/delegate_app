@@ -29,8 +29,13 @@ function patchStorageExists() {
     const origFile = bucket.file.bind(bucket);
     bucket.file = (path) => {
       const file = origFile(path);
-      file.getMetadata = async () => [{name: path}];
-      file.exists = async () => [true];
+      // TAS-902: a "missing_" file name stands for an object never uploaded.
+      const missing = String(path).includes("missing_");
+      file.getMetadata = async () => {
+        if (missing) throw new Error("No such object");
+        return [{name: path}];
+      };
+      file.exists = async () => [!missing];
       return file;
     };
     return bucket;
@@ -41,7 +46,13 @@ async function code(promise) {
   try {
     return {ok: true, data: await promise};
   } catch (e) {
-    return {ok: false, code: e.code, reason: String(e.message || "")};
+    return {
+      ok: false,
+      code: e.code,
+      reason: String(e.message || ""),
+      details: e.details,
+      httpCode: typeof e.toJSON === "function" ? e.toJSON().status : undefined,
+    };
   }
 }
 
@@ -356,4 +367,131 @@ test("TAS-608: no reset in the period, the approval restores active (authoritati
     assert.equal(w.status, "active");
     assert.equal(w.statusVersion, 1);
   });
+});
+
+// TAS-902: every refusal keeps its Arabic sentence (old app builds show it)
+// and adds details.reason, which the app maps to the person's language.
+test.describe("TAS-902: refusals carry details.reason", () => {
+  const base = {uid: "d1", organizationUID: "o1", companyUID: "c1", docType: "personalPhoto"};
+  const run = (payload, uid = "tech") => code(fn.privilegedReuploadDelegateDocument.run(payload, ctx(uid)));
+  const expectRefusal = (r, fnCode, message, reason) => {
+    assert.equal(r.ok, false, `expected a refusal (${reason})`);
+    assert.equal(r.code, fnCode, reason);
+    assert.equal(r.reason, message, reason);
+    assert.deepEqual(r.details, {reason}, reason);
+  };
+
+  test.before(async () => {
+    await db.doc("users/ghost-sa").delete().catch(() => {});
+    // The caller as a delegate of its own scope: decision.reason `self`.
+    await db.doc(delPath("o1", "c1", "tech")).set({
+      uid: "tech", status: "active", organizationUID: "o1", companyUID: "c1", documents: [],
+    });
+    await db.doc(delPath("o1", "c1", "d-off")).set({
+      uid: "d-off", status: "disabled", organizationUID: "o1", companyUID: "c1", documents: [],
+    });
+    await db.doc(delPath("o1", "c1", "d-rev")).set({
+      uid: "d-rev", status: "active", organizationUID: "o1", companyUID: "c1",
+      documents: [{
+        documentKey: "personalPhoto", documentStatus: "rejected",
+        documentURL: storageUrl("d-rev", "personalPhoto_0.jpg"), uploadedAt: "2026-01-01",
+      }],
+    });
+  });
+
+  test("unauthenticated -> sign_in_required", async () => {
+    const r = await code(fn.privilegedReuploadDelegateDocument.run(base, {auth: null, rawRequest: {headers: {}}}));
+    expectRefusal(r, "unauthenticated", "يجب تسجيل الدخول أولاً.", "sign_in_required");
+  });
+
+  test("missing ids -> missing_fields", async () => {
+    expectRefusal(await run({...base, uid: ""}), "invalid-argument", "بيانات الطلب غير مكتملة.", "missing_fields");
+  });
+
+  test("replace with no file -> missing_fields", async () => {
+    expectRefusal(await run(base), "invalid-argument", "بيانات الطلب غير مكتملة.", "missing_fields");
+  });
+
+  test("unknown doc type -> unknown_doc_type", async () => {
+    expectRefusal(await run({...base, docType: "passport", approve: true}),
+      "invalid-argument", "نوع المستند غير مدعوم.", "unknown_doc_type");
+  });
+
+  test("caller with no users doc -> caller_not_found", async () => {
+    expectRefusal(await run({...base, approve: true}, "ghost-sa"),
+      "permission-denied", "تعذر التحقق من صلاحيات المستخدم.", "caller_not_found");
+  });
+
+  test("missing delegate -> delegate_not_found", async () => {
+    expectRefusal(await run({...base, uid: "nobody", approve: true}),
+      "not-found", "لم يتم العثور على المندوب.", "delegate_not_found");
+  });
+
+  test("supervisor caller -> caller_not_privileged_staff", async () => {
+    expectRefusal(await run({...base, approve: true}, "sup"),
+      "permission-denied", "ليس لديك صلاحية استبدال مستندات المناديب.", "caller_not_privileged_staff");
+  });
+
+  test("own delegate copy -> self", async () => {
+    expectRefusal(await run({...base, uid: "tech", approve: true}),
+      "permission-denied", "لا يمكن تعديل مستندات هذا المندوب.", "self");
+  });
+
+  test("other company in the payload -> out_of_scope", async () => {
+    await db.doc(delPath("o1", "c1", "d-moved")).set({
+      uid: "d-moved", status: "active", organizationUID: "o1", companyUID: "c2", documents: [],
+    });
+    expectRefusal(await run({...base, uid: "d-moved", approve: true}),
+      "permission-denied", "المندوب خارج نطاق الشركة أو المؤسسة المحددة.", "out_of_scope");
+  });
+
+  test("disabled delegate -> delegate_not_editable", async () => {
+    expectRefusal(await run({...base, uid: "d-off", approve: true}),
+      "permission-denied", "لا يمكن تعديل مستندات هذا المندوب.", "delegate_not_editable");
+  });
+
+  test("reject with no reason -> rejection_reason_required", async () => {
+    expectRefusal(await run({...base, approve: false}),
+      "invalid-argument", "سبب الرفض مطلوب.", "rejection_reason_required");
+  });
+
+  test("review of a document the delegate does not have -> doc_not_found", async () => {
+    expectRefusal(await run({...base, docType: "paymentReceipt", approve: true}),
+      "not-found", "لم يتم العثور على المستند.", "doc_not_found");
+  });
+
+  test("review of an approved document -> already_approved", async () => {
+    expectRefusal(await run({...base, approve: true}),
+      "failed-precondition", "هذا المستند معتمد مسبقاً.", "already_approved");
+  });
+
+  test("review of a rejected document -> not_pending", async () => {
+    expectRefusal(await run({...base, uid: "d-rev", approve: true}),
+      "failed-precondition", "لا يمكن مراجعة هذا المستند في حالته الحالية.", "not_pending");
+  });
+
+  test("file never uploaded -> object_not_found (not 'already reviewed')", async () => {
+    expectRefusal(await run({...base, newPath: "delegate_documents/d1/missing_photo.jpg"}),
+      "failed-precondition", "الملف غير موجود في التخزين. أعد الرفع ثم حاول مرة أخرى.", "object_not_found");
+  });
+
+  const LINK = "رابط المستند غير صالح أو غير مسموح.";
+  const FOLDER = "مسار الملف لا يخص هذا المندوب.";
+  const storageRows = [
+    ["invalid_image_url", {newUrl: "https://cdn.example/evil.jpg"}, LINK],
+    ["invalid_storage_url", {newUrl: "gs://nobucketpath"}, LINK],
+    ["wrong_bucket", {newUrl: "gs://other-bucket/delegate_documents/d1/a.jpg"},
+      "رابط المستند من خارج تخزين التطبيق."],
+    ["path_traversal", {newPath: "delegate_documents/d1/../d2/evil.jpg"}, FOLDER],
+    ["wrong_delegate_folder", {newPath: "delegate_documents/d2/a.jpg"}, FOLDER],
+    ["invalid_storage_path", {newPath: "gs://x/delegate_documents/d1/a.jpg"}, FOLDER],
+    ["url_path_mismatch", {newPath: "delegate_documents/d1/a.jpg", newUrl: "__URL_B__"}, FOLDER],
+  ];
+  for (const [reason, extra, message] of storageRows) {
+    test(`storage refusal -> ${reason}`, async () => {
+      const payload = {...base, ...extra};
+      if (payload.newUrl === "__URL_B__") payload.newUrl = storageUrl("d1", "b.jpg");
+      expectRefusal(await run(payload), "invalid-argument", message, reason);
+    });
+  }
 });
