@@ -60,13 +60,11 @@ class CompanyForceLogoutResult {
   final List<ChainLogoutResult> chains;
 
   /// Chains where the logout is in force (stamp written).
-  List<ChainLogoutResult> get inForce => chains
-      .where((c) => c.outcome != ChainLogoutOutcome.failed)
-      .toList();
+  List<ChainLogoutResult> get inForce =>
+      chains.where((c) => c.outcome != ChainLogoutOutcome.failed).toList();
 
-  List<ChainLogoutResult> get failed => chains
-      .where((c) => c.outcome == ChainLogoutOutcome.failed)
-      .toList();
+  List<ChainLogoutResult> get failed =>
+      chains.where((c) => c.outcome == ChainLogoutOutcome.failed).toList();
 
   bool get anyInForce => inForce.isNotEmpty;
   bool get allInForce => chains.isNotEmpty && failed.isEmpty;
@@ -154,17 +152,50 @@ class CompanyBulkLogout {
   }
 
   /// Delegate copies the logout will mark: the sum over the company's chains
-  /// (the same docs [forceLogout] writes).
-  Future<int> countDelegateCopies(BulkLogoutCompany company) async {
+  /// (the same docs [forceLogout] writes). Null when any chain could not be
+  /// counted, so the screen says «unknown» instead of a misleading 0.
+  Future<int?> countDelegateCopies(BulkLogoutCompany company) async {
     var total = 0;
+    var failed = false;
     for (final org in company.organizationUIDs) {
-      final agg = await _companyRef(org, company.companyUID)
-          .collection('delegates')
-          .count()
-          .get();
-      total += agg.count ?? 0;
+      try {
+        final agg = await _companyRef(
+          org,
+          company.companyUID,
+        ).collection('delegates').count().get();
+        total += agg.count ?? 0;
+      } catch (e) {
+        debugPrint('TAS-901 count failed in $org: ${e.runtimeType}');
+        failed = true;
+      }
     }
-    return total;
+    return failed ? null : total;
+  }
+
+  /// Chain names for [organizationUIDs] (`organizations/{id}.name`), falling
+  /// back to the id when a chain has no name or cannot be read.
+  Future<Map<String, String>> chainNames(
+    Iterable<String> organizationUIDs,
+  ) async {
+    final names = <String, String>{};
+    for (final org in organizationUIDs) {
+      var name = '';
+      try {
+        final doc = await _db.collection('organizations').doc(org).get();
+        name = (doc.data()?['name'] ?? '').toString().trim();
+      } catch (_) {}
+      names[org] = name.isEmpty ? org : name;
+    }
+    return names;
+  }
+
+  /// The org id of any doc under `organizations/{org}/...`, or null.
+  static String? orgIdOfPath(String path) {
+    final segments = path.split('/');
+    if (segments.length >= 2 && segments[0] == 'organizations') {
+      return segments[1];
+    }
+    return null;
   }
 
   /// Stamps the company in every chain and marks its delegate copies there.

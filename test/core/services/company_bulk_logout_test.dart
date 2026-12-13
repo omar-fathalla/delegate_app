@@ -34,19 +34,21 @@ Future<FakeFirebaseFirestore> _seed() async {
 
 void main() {
   group('CompanyBulkLogout (TAS-901)', () {
-    test('a super admin with no chain sees the company once, with both chains',
-        () async {
-      final db = await _seed();
-      final list = await CompanyBulkLogout(db).loadCompanies(
-        callerOrganizationUID: '',
-      );
-      final co = list.singleWhere((c) => c.companyUID == _co);
-      expect(co.organizationUIDs, [_orgA, _orgB]);
-      expect(co.name, 'Fake Co');
-      expect(list.where((c) => c.companyUID == _co), hasLength(1));
-      // A company that is only in another chain shows up too.
-      expect(list.map((c) => c.companyUID), contains(_other));
-    });
+    test(
+      'a super admin with no chain sees the company once, with both chains',
+      () async {
+        final db = await _seed();
+        final list = await CompanyBulkLogout(
+          db,
+        ).loadCompanies(callerOrganizationUID: '');
+        final co = list.singleWhere((c) => c.companyUID == _co);
+        expect(co.organizationUIDs, [_orgA, _orgB]);
+        expect(co.name, 'Fake Co');
+        expect(list.where((c) => c.companyUID == _co), hasLength(1));
+        // A company that is only in another chain shows up too.
+        expect(list.map((c) => c.companyUID), contains(_other));
+      },
+    );
 
     test('an admin bound to a chain sees and writes that chain only', () async {
       final db = await _seed();
@@ -64,89 +66,103 @@ void main() {
     test('the count is every delegate copy the logout will mark', () async {
       final db = await _seed();
       final bulk = CompanyBulkLogout(db);
-      final co = (await bulk.loadCompanies(callerOrganizationUID: ''))
-          .singleWhere((c) => c.companyUID == _co);
+      final co = (await bulk.loadCompanies(
+        callerOrganizationUID: '',
+      )).singleWhere((c) => c.companyUID == _co);
       expect(await bulk.countDelegateCopies(co), 3);
     });
 
-    test('logout stamps the company and marks delegates in both chains',
-        () async {
-      final db = await _seed();
-      final bulk = CompanyBulkLogout(db);
-      final co = (await bulk.loadCompanies(callerOrganizationUID: ''))
-          .singleWhere((c) => c.companyUID == _co);
-      final r = await bulk.forceLogout(company: co, adminUid: 'sa');
+    test(
+      'logout stamps the company and marks delegates in both chains',
+      () async {
+        final db = await _seed();
+        final bulk = CompanyBulkLogout(db);
+        final co = (await bulk.loadCompanies(
+          callerOrganizationUID: '',
+        )).singleWhere((c) => c.companyUID == _co);
+        final r = await bulk.forceLogout(company: co, adminUid: 'sa');
 
-      expect(r.allInForce, isTrue);
-      expect(r.markedDelegates, 3);
-      for (final org in [_orgA, _orgB]) {
-        final c = await db.doc('organizations/$org/companies/$_co').get();
-        expect(c.data()!['delegatesForceLogoutAt'], isNotNull, reason: org);
-      }
-      for (final path in [
-        'organizations/$_orgA/companies/$_co/delegates/d1',
-        'organizations/$_orgA/companies/$_co/delegates/d2',
-        'organizations/$_orgB/companies/$_co/delegates/d1',
-      ]) {
-        expect((await db.doc(path).get()).data()!['requireReLogin'], isTrue,
-            reason: path);
-      }
-      // Another company in the same chain is untouched.
-      final x1 = await db
-          .doc('organizations/$_orgB/companies/$_other/delegates/x1')
-          .get();
-      expect(x1.data()!.containsKey('requireReLogin'), isFalse);
-      // One audit line per chain.
-      final logs = await db.collection('security_audit_logs').get();
-      expect(
-        logs.docs.map((d) => d.data()['organizationUID']).toSet(),
-        {_orgA, _orgB},
-      );
-    });
+        expect(r.allInForce, isTrue);
+        expect(r.markedDelegates, 3);
+        for (final org in [_orgA, _orgB]) {
+          final c = await db.doc('organizations/$org/companies/$_co').get();
+          expect(c.data()!['delegatesForceLogoutAt'], isNotNull, reason: org);
+        }
+        for (final path in [
+          'organizations/$_orgA/companies/$_co/delegates/d1',
+          'organizations/$_orgA/companies/$_co/delegates/d2',
+          'organizations/$_orgB/companies/$_co/delegates/d1',
+        ]) {
+          expect(
+            (await db.doc(path).get()).data()!['requireReLogin'],
+            isTrue,
+            reason: path,
+          );
+        }
+        // Another company in the same chain is untouched.
+        final x1 = await db
+            .doc('organizations/$_orgB/companies/$_other/delegates/x1')
+            .get();
+        expect(x1.data()!.containsKey('requireReLogin'), isFalse);
+        // One audit line per chain.
+        final logs = await db.collection('security_audit_logs').get();
+        expect(logs.docs.map((d) => d.data()['organizationUID']).toSet(), {
+          _orgA,
+          _orgB,
+        });
+      },
+    );
 
-    test('a chain without the company doc fails, the other one still works',
-        () async {
-      final db = await _seed();
-      final r = await CompanyBulkLogout(db).forceLogout(
-        company: const BulkLogoutCompany(
-          companyUID: _co,
-          name: 'Fake Co',
-          organizationUIDs: [_orgA, 'seed-fake-tas901-org-missing'],
-        ),
-      );
-      expect(r.inForce.map((c) => c.organizationUID), [_orgA]);
-      expect(r.failed.map((c) => c.organizationUID),
-          ['seed-fake-tas901-org-missing']);
-      expect(r.allInForce, isFalse);
-      expect(r.anyInForce, isTrue);
-      // No stray company doc was created in the missing chain.
-      final stray = await db
-          .doc('organizations/seed-fake-tas901-org-missing/companies/$_co')
-          .get();
-      expect(stray.exists, isFalse);
-    });
+    test(
+      'a chain without the company doc fails, the other one still works',
+      () async {
+        final db = await _seed();
+        final r = await CompanyBulkLogout(db).forceLogout(
+          company: const BulkLogoutCompany(
+            companyUID: _co,
+            name: 'Fake Co',
+            organizationUIDs: [_orgA, 'seed-fake-tas901-org-missing'],
+          ),
+        );
+        expect(r.inForce.map((c) => c.organizationUID), [_orgA]);
+        expect(r.failed.map((c) => c.organizationUID), [
+          'seed-fake-tas901-org-missing',
+        ]);
+        expect(r.allInForce, isFalse);
+        expect(r.anyInForce, isTrue);
+        // No stray company doc was created in the missing chain.
+        final stray = await db
+            .doc('organizations/seed-fake-tas901-org-missing/companies/$_co')
+            .get();
+        expect(stray.exists, isFalse);
+      },
+    );
 
-    test('stamp written but delegate marks failing is «in force», not failed',
-        () async {
-      final db = await _seed();
-      final bulk = CompanyBulkLogout(
-        db,
-        commitBatch: (_) async => throw FirebaseException(
-          plugin: 'cloud_firestore',
-          code: 'unavailable',
-        ),
-      );
-      final co = (await bulk.loadCompanies(callerOrganizationUID: _orgA)).single;
-      final r = await bulk.forceLogout(company: co);
-      expect(r.chains.single.outcome, ChainLogoutOutcome.stampedPartially);
-      expect(r.anyInForce, isTrue);
-      final c = await db.doc('organizations/$_orgA/companies/$_co').get();
-      expect(c.data()!['delegatesForceLogoutAt'], isNotNull);
-      expect(
-        bulkLogoutResultMessage('Fake Co', r),
-        allOf(contains('الخروج ساري'), isNot(contains('فشل تسجيل'))),
-      );
-    });
+    test(
+      'stamp written but delegate marks failing is «in force», not failed',
+      () async {
+        final db = await _seed();
+        final bulk = CompanyBulkLogout(
+          db,
+          commitBatch: (_) async => throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'unavailable',
+          ),
+        );
+        final co = (await bulk.loadCompanies(
+          callerOrganizationUID: _orgA,
+        )).single;
+        final r = await bulk.forceLogout(company: co);
+        expect(r.chains.single.outcome, ChainLogoutOutcome.stampedPartially);
+        expect(r.anyInForce, isTrue);
+        final c = await db.doc('organizations/$_orgA/companies/$_co').get();
+        expect(c.data()!['delegatesForceLogoutAt'], isNotNull);
+        expect(
+          bulkLogoutResultMessage('Fake Co', r),
+          allOf(contains('الخروج ساري'), isNot(contains('فشل تسجيل'))),
+        );
+      },
+    );
 
     test('no chains means no writes and a failure message', () async {
       final db = await _seed();
@@ -165,7 +181,9 @@ void main() {
 
     test('a company with zero delegates is success, not failure', () async {
       final db = FakeFirebaseFirestore();
-      await db.doc('organizations/$_orgA/companies/$_co').set({'name': 'Empty'});
+      await db.doc('organizations/$_orgA/companies/$_co').set({
+        'name': 'Empty',
+      });
       final bulk = CompanyBulkLogout(db);
       final co = (await bulk.loadCompanies(callerOrganizationUID: '')).single;
       final r = await bulk.forceLogout(company: co);
@@ -181,6 +199,39 @@ void main() {
         'o1',
       );
       expect(CompanyBulkLogout.orgIdOf(db.doc('rogue/x/companies/c1')), isNull);
+    });
+
+    test(
+      'a failed chain is named in the message, not shown as its id',
+      () async {
+        final db = await _seed();
+        await db.doc('organizations/$_orgA').set({'name': 'سلسلة أ'});
+        final names = await CompanyBulkLogout(db).chainNames([_orgA, _orgB]);
+        expect(names, {_orgA: 'سلسلة أ', _orgB: _orgB});
+        const r = CompanyForceLogoutResult([
+          ChainLogoutResult(
+            organizationUID: _orgA,
+            outcome: ChainLogoutOutcome.failed,
+          ),
+          ChainLogoutResult(
+            organizationUID: _orgB,
+            outcome: ChainLogoutOutcome.done,
+            markedDelegates: 1,
+          ),
+        ]);
+        final msg = bulkLogoutResultMessage('Fake Co', r, chainNames: names);
+        expect(msg, allOf(contains('سلسلة أ'), isNot(contains(_orgA))));
+      },
+    );
+
+    test('orgIdOfPath reads the chain of a delegate copy path', () {
+      expect(
+        CompanyBulkLogout.orgIdOfPath(
+          'organizations/o1/companies/c1/delegates/d1',
+        ),
+        'o1',
+      );
+      expect(CompanyBulkLogout.orgIdOfPath('delegates/d1'), isNull);
     });
   });
 }
