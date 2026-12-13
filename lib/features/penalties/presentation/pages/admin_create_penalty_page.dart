@@ -206,13 +206,14 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         );
 
         final mappedList = <StandardViolation>[];
-        int counter = 1;
+        // Same number as the catalog (custom rules after the official ones).
+        final numbers = penaltyRuleDisplayNumbers(dynamicRules);
         for (final r in dynamicRules) {
           // Strictly exclude confidential penalties if creator is not Super Admin / Technical Support
           if (r.isConfidential && !canCreateConfidential) {
             continue;
           }
-          mappedList.add(StandardViolation.fromRule(r, counter++));
+          mappedList.add(StandardViolation.fromRule(r, numbers[r.id]!));
         }
 
         if (mappedList.isNotEmpty && mounted) {

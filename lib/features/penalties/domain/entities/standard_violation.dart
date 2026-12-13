@@ -29,7 +29,9 @@ class StandardViolation {
   /// its currency itself.
   factory StandardViolation.fromRule(PenaltyRuleModel rule, int fallbackId) {
     return StandardViolation(
-      id: int.tryParse(rule.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? fallbackId,
+      // TAS-930: N for `standard_N`; a custom rule's auto id is not a
+      // number, so it takes [fallbackId] (the catalog's number).
+      id: officialRuleNumber(rule.id) ?? fallbackId,
       title: rule.title,
       defaultFine: rule.defaultFine,
       repeatedFine: rule.repeatedFine,
@@ -42,7 +44,7 @@ class StandardViolation {
   }
 }
 
-final RegExp _officialRuleId = RegExp(r'^standard_(\d+)$');
+final RegExp _officialRuleId = RegExp(r'^standard_([1-9]\d*)$');
 
 /// The official schedule number N of a `penalty_rules` doc whose id is
 /// `standard_N`, or null for a custom rule (auto id) (TAS-930).

@@ -38,6 +38,7 @@ void main() {
       expect(officialRuleNumber('a3Bc9xYz'), isNull);
       expect(officialRuleNumber('standard_x'), isNull);
       expect(officialRuleNumber('std_5'), isNull);
+      expect(officialRuleNumber('standard_05'), isNull);
     });
   });
 
@@ -129,6 +130,7 @@ void main() {
     for (final path in [
       'lib/features/penalties/presentation/pages/admin_create_penalty_page.dart',
       'lib/features/penalties/presentation/pages/penalty_rules_catalog_page.dart',
+      'lib/features/penalties/presentation/pages/penalty_rules_settings_page.dart',
     ]) {
       final src = File(path).readAsStringSync();
       expect(src, contains('sortPenaltyRules('), reason: path);
@@ -143,4 +145,17 @@ void main() {
     final v = StandardViolation.fromRule(_rule('standard_10'), 99);
     expect(v.id, 10);
   });
+
+  test(
+    'a custom rule in the sheet takes the catalog number, not id digits',
+    () {
+      final sorted = sortPenaltyRules([
+        ..._devIds().map(_rule),
+        _rule('a1', at: DateTime(2026, 12, 14)),
+      ]);
+      final numbers = penaltyRuleDisplayNumbers(sorted);
+      final v = StandardViolation.fromRule(_rule('a1'), numbers['a1']!);
+      expect(v.id, 29); // was 1, the same number as standard_1
+    },
+  );
 }
