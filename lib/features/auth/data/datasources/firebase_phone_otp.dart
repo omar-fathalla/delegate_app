@@ -62,7 +62,7 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
     // `codeAutoRetrievalTimeout` is not a failure. Android stops waiting for
     // the SMS, and iOS stops waiting for the silent push. The typed / QuickType
     // field stays available.
-    auth.verifyPhoneNumber(
+    final verifying = auth.verifyPhoneNumber(
       phoneNumber: e164Phone,
       timeout: DelegateOtpConfig.resendCooldown,
       forceResendingToken: forceResendingToken,
@@ -95,6 +95,21 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
         showManualEntry(verificationId, forceResendingToken);
         finish();
       },
+    );
+    // TAS-897: verifyPhoneNumber itself can fail before any callback ends
+    // this send; without this the screen would spin forever. Once a callback
+    // has completed the send, it already reported the outcome.
+    unawaited(
+      verifying.catchError((Object _) {
+        if (completer.isCompleted) return;
+        onFailed(
+          const PhoneOtpLinkException(
+            PhoneOtpLinkFailure.other,
+            phoneOtpGenericMessage,
+          ),
+        );
+        finish();
+      }),
     );
 
     return completer.future;
