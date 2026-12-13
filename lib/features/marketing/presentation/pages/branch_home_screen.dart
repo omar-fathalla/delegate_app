@@ -3024,9 +3024,12 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                     ),
                     itemBuilder: (context, index) {
                       final branch = _filtered[index];
-                      final name =
-                          branch['branchName'] as String? ??
-                          _l10n.mktBranchFallback;
+                      // The raw name is data (favourites compare and store
+                      // it), so its fallback stays the stored Arabic value;
+                      // only the shown label follows the app language.
+                      final rawName = branch['branchName'] as String?;
+                      final name = rawName ?? 'فرع';
+                      final shownName = rawName ?? _l10n.mktBranchFallback;
                       final isAlreadyAdded = widget.currentFavorites.contains(
                         name,
                       );
@@ -3051,7 +3054,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           ),
                         ),
                         title: Text(
-                          name,
+                          shownName,
                           style: TextStyle(
                             fontWeight: isAlreadyAdded
                                 ? FontWeight.bold
