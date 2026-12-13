@@ -6,6 +6,7 @@ import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:bloc/bloc.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:delegate_app/features/photo_permission/presentation/photo_reports_refresh.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:equatable/equatable.dart';
@@ -195,7 +196,13 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
   })  : _newPhotoId = newPhotoId ?? newCapturedPhotoId,
         _onlineTryTimeout = onlineTryTimeout,
         super(PhotoPermissionInitial()) {
-    on<RequestPermissionRequested>(_onRequestPermission);
+    // TAS-905: a second tap while a request is on its way is dropped (the
+    // sheets add the event, then pop). The server still refuses a second
+    // open permission for the company; this only saves the extra call.
+    on<RequestPermissionRequested>(
+      _onRequestPermission,
+      transformer: droppable(),
+    );
     on<LoadPermissionsRequested>(_onLoadPermissions);
     on<LoadOngoingPermissionsRequested>(_onLoadOngoingPermissions);
     on<ApprovePermissionRequested>(_onApprovePermission);
