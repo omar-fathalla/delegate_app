@@ -17451,6 +17451,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Penalties'**
   String get adminPenaltiesTab;
+
+  /// Label of the profile completeness row in the delegate profile (TAS-907)
+  ///
+  /// In en, this message translates to:
+  /// **'Profile status'**
+  String get profileStatusLabel;
 }
 
 class _AppLocalizationsDelegate

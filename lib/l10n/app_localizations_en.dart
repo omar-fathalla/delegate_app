@@ -10377,4 +10377,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminPenaltiesTab => 'Penalties';
+
+  @override
+  String get profileStatusLabel => 'Profile status';
 }

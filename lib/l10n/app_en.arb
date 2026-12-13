@@ -9806,5 +9806,7 @@
   "adminPenaltiesTitle": "Penalties",
   "adminPenaltiesTab": "Penalties",
   "@adminPenaltiesTitle": {"description": "AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
-  "@adminPenaltiesTab": {"description": "NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)"}
+  "@adminPenaltiesTab": {"description": "NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
+  "profileStatusLabel": "Profile status",
+  "@profileStatusLabel": {"description": "Label of the profile completeness row in the delegate profile (TAS-907)"}
 }
