@@ -112,17 +112,22 @@ void main() {
     );
     expect(
       supervisorDocFailureText(_en, s('permission-denied')),
-      _en.docReplaceErrNotAllowed,
+      _en.docReplaceErrServerDenied,
     );
     expect(
       supervisorDocFailureText(_en, s('not-found')),
-      _en.docReplaceErrDelegateNotFound,
+      _en.docReplaceErrNotFound,
     );
     expect(
       supervisorDocFailureText(_en, s('unauthenticated')),
       _en.docReplaceErrSignInAgain,
     );
-    final other = supervisorDocFailureText(_en, s('failed-precondition'));
+    // Two staff reviewing the same document: an ordinary outcome.
+    expect(
+      supervisorDocFailureText(_en, s('failed-precondition')),
+      _en.docReplaceErrStateChanged,
+    );
+    final other = supervisorDocFailureText(_en, s('internal'));
     expect(other, startsWith('Something went wrong'));
     expect(other, isNot(matches(_arabicLetters)));
   });

@@ -97,11 +97,14 @@ class SupervisorDocReuploadException implements Exception {
   final String? serverText;
   final String? functionsCode;
 
+  /// For logs and Crashlytics only (includes the server's sentence so a
+  /// problem number can be traced), never shown to the person.
   @override
   String toString() =>
       'SupervisorDocReuploadException($reason'
       '${problemCode == null ? '' : ', problem $problemCode'}'
-      '${functionsCode == null ? '' : ', $functionsCode'})';
+      '${functionsCode == null ? '' : ', $functionsCode'}'
+      '${serverText == null ? '' : ', server: $serverText'})';
 }
 
 const kDocReplaceStorageCanceled = 'storage_canceled';

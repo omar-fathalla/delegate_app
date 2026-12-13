@@ -17571,6 +17571,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again, and if it keeps happening call support and give them the number {code}'**
   String docReplaceErrProblem(String code);
+
+  /// No description provided for @docReplaceErrServerDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t change this delegate\'s documents right now.'**
+  String get docReplaceErrServerDenied;
+
+  /// No description provided for @docReplaceErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find this delegate or document. Refresh and try again.'**
+  String get docReplaceErrNotFound;
+
+  /// No description provided for @docReplaceErrStateChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.'**
+  String get docReplaceErrStateChanged;
 }
 
 class _AppLocalizationsDelegate

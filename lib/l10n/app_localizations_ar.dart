@@ -10396,4 +10396,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String docReplaceErrProblem(String code) {
     return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
   }
+
+  @override
+  String get docReplaceErrServerDenied =>
+      'مش هتقدر تعدّل مستندات المندوب ده دلوقتي.';
+
+  @override
+  String get docReplaceErrNotFound =>
+      'مالقيناش المندوب أو المستند ده. حدّث الصفحة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrStateChanged =>
+      'المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.';
 }

@@ -10458,4 +10458,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String docReplaceErrProblem(String code) {
     return 'Something went wrong. Try again, and if it keeps happening call support and give them the number $code';
   }
+
+  @override
+  String get docReplaceErrServerDenied =>
+      'You can\'t change this delegate\'s documents right now.';
+
+  @override
+  String get docReplaceErrNotFound =>
+      'Couldn\'t find this delegate or document. Refresh and try again.';
+
+  @override
+  String get docReplaceErrStateChanged =>
+      'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.';
 }

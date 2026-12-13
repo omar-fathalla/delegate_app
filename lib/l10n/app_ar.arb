@@ -5386,5 +5386,8 @@
   "docReplaceErrFolderNoPermission": "ليس لديك صلاحية رفع مستندات لهذا المجلد.",
   "docReplaceErrFolderFailed": "تعذر تجهيز مجلد المستندات. أعد المحاولة.",
   "docReplaceErrInvalidInput": "فيه بيانات ناقصة أو مش صحيحة. راجعها وجرّب تاني.",
-  "docReplaceErrProblem": "حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم {code}"
+  "docReplaceErrProblem": "حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم {code}",
+  "docReplaceErrServerDenied": "مش هتقدر تعدّل مستندات المندوب ده دلوقتي.",
+  "docReplaceErrNotFound": "مالقيناش المندوب أو المستند ده. حدّث الصفحة وجرّب تاني.",
+  "docReplaceErrStateChanged": "المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني."
 }

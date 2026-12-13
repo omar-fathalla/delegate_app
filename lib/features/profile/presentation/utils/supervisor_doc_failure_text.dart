@@ -86,13 +86,19 @@ String _serverText(
 ) {
   final text = failure.serverText ?? '';
   if (l10n.localeName.startsWith('ar') && text.isNotEmpty) return text;
+  // The same code covers several server sentences (e.g. not-found is a
+  // missing delegate or a missing document), so the texts stay neutral.
   switch (failure.functionsCode) {
     case 'permission-denied':
-      return l10n.docReplaceErrNotAllowed;
+      return l10n.docReplaceErrServerDenied;
     case 'not-found':
-      return l10n.docReplaceErrDelegateNotFound;
+      return l10n.docReplaceErrNotFound;
     case 'invalid-argument':
       return l10n.docReplaceErrInvalidInput;
+    case 'failed-precondition':
+      // Already reviewed, or no longer reviewable: an ordinary outcome
+      // when two staff review the same document, not a problem number.
+      return l10n.docReplaceErrStateChanged;
     case 'unauthenticated':
       return l10n.docReplaceErrSignInAgain;
   }

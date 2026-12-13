@@ -9835,5 +9835,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "docReplaceErrServerDenied": "You can't change this delegate's documents right now.",
+  "docReplaceErrNotFound": "Couldn't find this delegate or document. Refresh and try again.",
+  "docReplaceErrStateChanged": "This document can't be changed in its current state (it may have been reviewed already). Refresh and try again."
 }
