@@ -14507,6 +14507,48 @@ abstract class AppLocalizations {
   /// **'Force sign-out failed'**
   String get supDelForceLogoutFailed;
 
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is not in this company.'**
+  String get supDelForceLogoutNotFound;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'You are not allowed to force this delegate to sign out.'**
+  String get supDelForceLogoutNotAllowed;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again, then try again.'**
+  String get supDelForceLogoutSignIn;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate\'s details are incomplete, so they cannot be signed out.'**
+  String get supDelForceLogoutMissingData;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on the server. Try again.'**
+  String get supDelForceLogoutRetry;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'Could not end the session. Check your internet connection.'**
+  String get supDelForceLogoutNetwork;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'This service is not available yet. Try again later.'**
+  String get supDelForceLogoutServiceMissing;
+
   /// TAS-807: the forced sign-out reached only the admin's copy (the person match did not run)
   ///
   /// In en, this message translates to:
