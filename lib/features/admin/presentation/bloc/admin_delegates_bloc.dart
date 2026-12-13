@@ -35,11 +35,14 @@ class AdminDelegatesBloc
         '_${event.preferOrganizationUID}';
     final cached = _delegatesCache[cacheKey];
     final current = state;
+    // TAS-894: the list kept on screen during a reload, if any.
+    AdminDelegatesLoaded? kept;
 
     // If cached data is available, emit loaded state immediately for 0ms loading
     if (cached != null) {
       emit(AdminDelegatesLoaded(delegates: cached));
-    } else if (current is AdminDelegatesLoaded) {
+    } else if (event.keepListOnReload && current is AdminDelegatesLoaded) {
+      kept = current;
       // TAS-894: a refresh (cache cleared after an edit / suspend) keeps the
       // list on screen and reloads behind it instead of a whole-screen
       // skeleton.
@@ -53,9 +56,6 @@ class AdminDelegatesBloc
     } else {
       emit(AdminDelegatesLoading());
     }
-    final shown = state is AdminDelegatesLoaded
-        ? state as AdminDelegatesLoaded
-        : null;
 
     final result = await getCompanyDelegates(
       GetCompanyDelegatesParams(
@@ -65,19 +65,25 @@ class AdminDelegatesBloc
       ),
     );
 
+    // TAS-894: a newer load cancelled this one (restartable). Its result is
+    // older, so it must not land in the shared cache either.
+    if (emit.isDone) return;
+
+    final keptList = kept;
     result.fold(
       (failure) {
-        if (shown == null) {
-          emit(AdminDelegatesError(message: failure.message));
-        } else if (cached == null) {
+        if (cached != null) return; // the cached list stays (as before)
+        if (keptList != null) {
           // TAS-894: a failed refresh keeps the list and says why (banner
           // with retry).
           emit(
             AdminDelegatesLoaded(
-              delegates: shown.delegates,
+              delegates: keptList.delegates,
               warning: failure.message,
             ),
           );
+        } else {
+          emit(AdminDelegatesError(message: failure.message));
         }
       },
       (page) {

@@ -44,6 +44,7 @@ LoadCompanyDelegates loadCompanyDelegatesFor(Delegate admin) =>
       organizationUID: admin.companyUID.isNotEmpty ? '' : admin.organizationUID,
       companyUID: admin.companyUID,
       preferOrganizationUID: admin.organizationUID,
+      keepListOnReload: true,
     );
 
 class AdminDelegatesScreen extends StatelessWidget {

@@ -521,6 +521,7 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         final orgsSnap = await firestore.collection('organizations').get();
         final Map<String, DelegateModel> unique = {};
         final failedChains = <String>[];
+        Object? firstChainError;
         final perChain = await Future.wait(orgsSnap.docs.map((orgDoc) async {
           try {
             final compSnap = await firestore
@@ -536,12 +537,19 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
                 .collection('delegates')
                 .limit(1000)
                 .get()));
-          } catch (_) {
+          } catch (e) {
+            firstChainError ??= e;
             final orgName = orgDoc.data()['name']?.toString() ?? '';
             failedChains.add(orgName.isNotEmpty ? orgName : orgDoc.id);
             return <QuerySnapshot<Map<String, dynamic>>>[];
           }
         }));
+        // Every chain failed (offline, no access): the first error goes to
+        // the usual handling below, as before.
+        if (firstChainError != null &&
+            failedChains.length == orgsSnap.docs.length) {
+          throw firstChainError!;
+        }
         if (failedChains.isNotEmpty) {
           lastDelegatesWarning =
               'تعذر تحميل بعض السلاسل (${failedChains.length}). تم عرض المناديب المتاحين.';
@@ -560,9 +568,6 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
           }
         }
         delegatesList.addAll(unique.values);
-        if (delegatesList.isEmpty && failedChains.isNotEmpty) {
-          throw ServerFailure('فشل في جلب قائمة المناديب. (خطأ في الصلاحيات)');
-        }
       }
 
       // Fetch marketing staff from /users for Organization or General Manager assignment

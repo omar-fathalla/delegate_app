@@ -125,7 +125,12 @@ void main() {
   // loaded list keeps the list on screen. A Loading here made the screen a
   // bare skeleton with no Scaffold, so a snackbar waited for the load.
   group('refresh from a loaded list (TAS-894)', () {
-    const load = LoadCompanyDelegates(organizationUID: '', companyUID: '');
+    // The delegates screen asks to keep the list (loadCompanyDelegatesFor).
+    const load = LoadCompanyDelegates(
+      organizationUID: '',
+      companyUID: '',
+      keepListOnReload: true,
+    );
     // The reloaded list (the delegate left the scope, say).
     const tNewList = <Delegate>[];
 
@@ -133,7 +138,7 @@ void main() {
       'keeps the list with refreshing, then the new list (no Loading)',
       build: () {
         when(() => mockGetCompanyDelegates(any())).thenAnswer(
-          (_) async => Right(CompanyDelegatesResult(delegates: tNewList)),
+          (_) async => const Right(CompanyDelegatesResult(delegates: tNewList)),
         );
         return bloc;
       },
@@ -141,16 +146,16 @@ void main() {
       act: (bloc) => bloc.add(load),
       expect: () => [
         AdminDelegatesLoaded(delegates: tDelegatesList, refreshing: true),
-        AdminDelegatesLoaded(delegates: tNewList),
+        const AdminDelegatesLoaded(delegates: tNewList),
       ],
     );
 
     blocTest<AdminDelegatesBloc, AdminDelegatesState>(
       'a failed refresh keeps the list and shows why (no Error)',
       build: () {
-        when(
-          () => mockGetCompanyDelegates(any()),
-        ).thenAnswer((_) async => const Left(ServerFailure('فشل التحميل')));
+        when(() => mockGetCompanyDelegates(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('فشل التحميل')),
+        );
         return bloc;
       },
       seed: () => AdminDelegatesLoaded(delegates: tDelegatesList),
@@ -162,35 +167,58 @@ void main() {
     );
 
     blocTest<AdminDelegatesBloc, AdminDelegatesState>(
-      'a newer load cancels the one still running (the last one wins)',
+      'a load without the flag (HR tab) still shows Loading / Error',
       build: () {
-        final slow = Completer<Either<Failure, CompanyDelegatesResult>>();
-        var calls = 0;
-        when(() => mockGetCompanyDelegates(any())).thenAnswer((_) {
-          calls++;
-          if (calls == 1) return slow.future;
+        when(() => mockGetCompanyDelegates(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('فشل التحميل')),
+        );
+        return bloc;
+      },
+      seed: () => AdminDelegatesLoaded(delegates: tDelegatesList),
+      act: (bloc) => bloc.add(
+        const LoadCompanyDelegates(organizationUID: '', companyUID: ''),
+      ),
+      expect: () => [
+        AdminDelegatesLoading(),
+        const AdminDelegatesError(message: 'فشل التحميل'),
+      ],
+    );
+
+    test('a newer load cancels the running one: the last one wins, and the '
+        'older result does not land in the cache', () async {
+      final slow = Completer<Either<Failure, CompanyDelegatesResult>>();
+      var calls = 0;
+      when(() => mockGetCompanyDelegates(any())).thenAnswer((_) {
+        calls++;
+        if (calls == 1) return slow.future;
+        if (calls == 2) {
           // The first (older) load ends after the second one.
           Future<void>.delayed(const Duration(milliseconds: 20), () {
             slow.complete(
               Right(CompanyDelegatesResult(delegates: tDelegatesList)),
             );
           });
-          return Future.value(
-            Right(CompanyDelegatesResult(delegates: tNewList)),
-          );
-        });
-        return bloc;
-      },
-      act: (bloc) async {
-        bloc.add(load);
-        await Future<void>.delayed(Duration.zero);
-        AdminDelegatesBloc.clearCache();
-        bloc.add(load);
-      },
-      wait: const Duration(milliseconds: 60),
-      verify: (bloc) {
-        expect(bloc.state, AdminDelegatesLoaded(delegates: tNewList));
-      },
-    );
+        }
+        return Future.value(
+          const Right(CompanyDelegatesResult(delegates: tNewList)),
+        );
+      });
+
+      bloc.add(load);
+      await Future<void>.delayed(Duration.zero);
+      AdminDelegatesBloc.clearCache();
+      bloc.add(load);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(bloc.state, const AdminDelegatesLoaded(delegates: tNewList));
+
+      // A new screen reads the cache first: it holds the newer list.
+      final next = AdminDelegatesBloc(
+        getCompanyDelegates: mockGetCompanyDelegates,
+      );
+      addTearDown(next.close);
+      final first = next.stream.first;
+      next.add(load);
+      expect(await first, const AdminDelegatesLoaded(delegates: tNewList));
+    });
   });
 }
