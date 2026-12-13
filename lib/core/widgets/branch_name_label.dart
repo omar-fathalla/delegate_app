@@ -1,12 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+
+/// Arabic placeholder some screens store or pass as the branch name when it
+/// is unknown (e.g. the attendance detail screen compares against it). It
+/// stays Arabic in code and data; [BranchNameLabel] only translates it when
+/// showing it (TAS-951).
+const String kUnspecifiedBranchPlaceholder = 'غير محدد';
 
 /// Shows a branch's Arabic display name (falls back to [branchName]) with
 /// the short address underneath in small grey text (hidden when empty).
 class BranchNameLabel extends StatelessWidget {
   final String? branchName;
-  final String fallback;
+
+  /// Text for an empty branch name. Null (the default) shows the
+  /// localized `unspecifiedBranch` ("Unspecified" / «غير محدد»).
+  final String? fallback;
   final TextStyle? style;
   final bool showAddress;
   final String prefix;
@@ -18,7 +28,7 @@ class BranchNameLabel extends StatelessWidget {
   const BranchNameLabel({
     super.key,
     required this.branchName,
-    this.fallback = 'غير محدد',
+    this.fallback,
     this.style,
     this.showAddress = true,
     this.prefix = '',
@@ -40,14 +50,26 @@ class BranchNameLabel extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final cache = BranchDisplayCache.instance;
-    final raw = cache.displayName(branchName, fallback: fallback);
+    final unspecified =
+        fallback ??
+        AppLocalizations.of(context)?.unspecifiedBranch ??
+        kUnspecifiedBranchPlaceholder;
+    final raw = branchName?.trim() == kUnspecifiedBranchPlaceholder
+        ? unspecified
+        : cache.displayName(branchName, fallback: unspecified);
     final name = '$prefix${transform != null ? transform!(raw) : raw}';
     final address = showAddress ? cache.addressFor(branchName) : '';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(name, style: style, maxLines: maxLines, overflow: overflow, textAlign: textAlign),
+        Text(
+          name,
+          style: style,
+          maxLines: maxLines,
+          overflow: overflow,
+          textAlign: textAlign,
+        ),
         if (address.isNotEmpty)
           Text(
             address,
