@@ -1984,6 +1984,7 @@
       "meters": {}
     }
   },
+  "attPickBranchTitle": "You are within range of more than one branch. Pick the branch you work at",
   "attOutsideBranchWithRadius": "You are outside the branch range ({meters} m). Allowed range: {radius} m.",
   "@attOutsideBranchWithRadius": {
     "placeholders": {

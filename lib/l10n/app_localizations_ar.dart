@@ -2018,6 +2018,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get attPickBranchTitle =>
+      'أنت داخل نطاق أكثر من فرع. اختر الفرع الذي تعمل فيه';
+
+  @override
   String attOutsideBranchWithRadius(Object meters, Object radius) {
     return 'أنت خارج نطاق الفرع ($meters متر). النطاق المسموح: $radius متر.';
   }

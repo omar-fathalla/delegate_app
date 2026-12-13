@@ -2011,6 +2011,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get attPickBranchTitle =>
+      'You are within range of more than one branch. Pick the branch you work at';
+
+  @override
   String attOutsideBranchWithRadius(Object meters, Object radius) {
     return 'You are outside the branch range ($meters m). Allowed range: $radius m.';
   }

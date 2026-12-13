@@ -3626,6 +3626,12 @@ abstract class AppLocalizations {
   /// **'You are within range of {branch} ({meters} m)'**
   String attInsideBranchWithDistance(Object branch, Object meters);
 
+  /// No description provided for @attPickBranchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are within range of more than one branch. Pick the branch you work at'**
+  String get attPickBranchTitle;
+
   /// No description provided for @attOutsideBranchWithRadius.
   ///
   /// In en, this message translates to:
