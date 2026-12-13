@@ -3283,6 +3283,201 @@ class AppLocalizationsAr extends AppLocalizations {
   String get catOther => 'أخرى';
 
   @override
+  String get prsPageTitle => 'إعدادات ولائحة الغرامات';
+
+  @override
+  String get prsPageSubtitle => 'إدارة بنود المخالفات وضوابط السرية والظهور';
+
+  @override
+  String get prsSyncTitle => 'مزامنة اللائحة الرسمية';
+
+  @override
+  String prsSyncBody(int count) {
+    return 'سيتم استيراد أي بنود مفقودة من اللائحة الرسمية المعتمدة ($count مخالفة)، ولن تتغير البنود الموجودة. هل تود المتابعة؟';
+  }
+
+  @override
+  String get prsSyncAction => 'مزامنة';
+
+  @override
+  String prsSyncAddedSnack(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تمت إضافة $count بندًا ناقصًا من اللائحة الرسمية.',
+      few: 'تمت إضافة $count بنود ناقصة من اللائحة الرسمية.',
+      two: 'تمت إضافة بندين ناقصين من اللائحة الرسمية.',
+      one: 'تمت إضافة بند واحد ناقص من اللائحة الرسمية.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get prsSyncNothingMissingSnack =>
+      'كل بنود اللائحة الرسمية موجودة بالفعل، ولم يتغير شيء.';
+
+  @override
+  String prsSyncError(String error) {
+    return 'فشل في مزامنة اللائحة الرسمية: $error';
+  }
+
+  @override
+  String get prsSeedErrorTitle => 'تعذّر تحميل اللائحة الرسمية';
+
+  @override
+  String get prsSeedErrorBody =>
+      'لا توجد بنود غرامات بعد، وفشلت إضافة اللائحة الرسمية. تحقق من الاتصال ثم أعد المحاولة.';
+
+  @override
+  String get prsAddFab => 'إضافة غرامة';
+
+  @override
+  String get prsStatTotal => 'إجمالي البنود';
+
+  @override
+  String get prsConfidentialShort => 'سرية ومقيدة';
+
+  @override
+  String get prsPublicShort => 'عامة';
+
+  @override
+  String get prsSearchHint => 'بحث في بنود الغرامات أو التصنيفات...';
+
+  @override
+  String get prsFilterConfidential => 'سرية ومقيدة (4 أدوار فقط)';
+
+  @override
+  String get prsConfidentialRule => 'غرامة سرية ومقيدة';
+
+  @override
+  String get prsPublicRule => 'غرامة عامة';
+
+  @override
+  String get prsConfidentialExplain =>
+      'هذه الغرامة مقيدة وسرية، ومرئية فقط لـ:\n• المشرف العام (Super Admin)\n• الدعم الفني (Technical Support)\n• أدمن / مشرف الشركة المعني\n• المندوب المعني بالمخالفة فقط.';
+
+  @override
+  String get prsPublicExplain =>
+      'هذه الغرامة عامة وتظهر لكافة المشرفين ومديري تسويق الفروع المعنيين.';
+
+  @override
+  String get prsGotIt => 'حسناً';
+
+  @override
+  String get prsConfidentialTooltip => 'غرامة سرية (اضغط للتفاصيل)';
+
+  @override
+  String get prsPublicTooltip => 'غرامة عامة (اضغط للتفاصيل)';
+
+  @override
+  String get prsMakePublicTooltip => 'إلغاء التقييد (تحويل لعامة)';
+
+  @override
+  String get prsMakeConfidentialTooltip => 'تقييد الغرامة (تحويل لسرية ومقيدة)';
+
+  @override
+  String get prsEditTooltip => 'تعديل';
+
+  @override
+  String get prsFirstFineTooltip => 'الغرامة الأولى';
+
+  @override
+  String get prsRepeatFineTooltip => 'في حال التكرار';
+
+  @override
+  String get prsEmptyTitle => 'لا توجد بنود غرامات تطابق بحثك';
+
+  @override
+  String get prsEmptyBody =>
+      'يمكنك إضافة غرامة جديدة عبر الزر العائم بالأسفل أو مزامنة اللائحة الرسمية.';
+
+  @override
+  String prsRestrictedSnack(String title) {
+    return 'تم تقييد الغرامة ($title) لتصبح سرية ومحصورة لـ 4 أدوار فقط.';
+  }
+
+  @override
+  String prsUnrestrictedSnack(String title) {
+    return 'تم إلغاء تقييد الغرامة ($title) لتصبح عامة.';
+  }
+
+  @override
+  String prsToggleError(String error) {
+    return 'فشل في تعديل حالة سرية الغرامة: $error';
+  }
+
+  @override
+  String get prsEditRuleTitle => 'تعديل بند الغرامة';
+
+  @override
+  String get prsAddRuleTitle => 'إضافة غرامة جديدة';
+
+  @override
+  String get prsFormSection => 'بيانات الغرامة والمخالفة';
+
+  @override
+  String get prsNameLabel => 'اسم الغرامة / المخالفة *';
+
+  @override
+  String get prsNameHint =>
+      'مثال: التأخر عن موعد العمل، عدم حيازة بطاقة تعريف...';
+
+  @override
+  String get prsNameRequired => 'يرجى إدخال اسم الغرامة';
+
+  @override
+  String get prsFirstFineLabel => 'قيمة الغرامة الأولى *';
+
+  @override
+  String get prsRequired => 'مطلوب';
+
+  @override
+  String get prsInvalidAmount => 'أدخل مبلغ صحيح';
+
+  @override
+  String get prsRepeatFineLabel => 'قيمة التكرار (اختياري)';
+
+  @override
+  String get prsCategoryLabel => 'تصنيف المخالفة';
+
+  @override
+  String get prsConfidentialSwitchHint =>
+      'عند التفعيل: لا تظهر إلا للسوبر أدمن، الدعم الفني، مشرف الشركة، والمندوب المعني.';
+
+  @override
+  String get prsUpdatedSnack => 'تم تحديث بيانات الغرامة بنجاح.';
+
+  @override
+  String get prsAddedSnack => 'تم إضافة بند الغرامة الجديد بنجاح.';
+
+  @override
+  String prsSaveError(String error) {
+    return 'فشل في حفظ بند الغرامة: $error';
+  }
+
+  @override
+  String get prsSaveChanges => 'حفظ التعديلات';
+
+  @override
+  String get prsAddRuleButton => 'إضافة الغرامة';
+
+  @override
+  String get prsDeleteConfirmTitle => 'تأكيد الحذف';
+
+  @override
+  String prsDeleteConfirmBody(String title) {
+    return 'هل أنت متأكد من حذف بند الغرامة:\n\"$title\" من اللائحة؟';
+  }
+
+  @override
+  String get prsDeletedSnack => 'تم حذف بند الغرامة بنجاح.';
+
+  @override
+  String prsDeleteError(String error) {
+    return 'فشل في حذف البند: $error';
+  }
+
+  @override
   String get catLateArrival => 'تأخير عن الحضور';
 
   @override
@@ -4287,6 +4482,25 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hrAttReasonClean => 'سليم وبدون تنبيهات احتيال';
+
+  @override
+  String get hrAttPickCompanyOrChain =>
+      'اختار شركة أو سلسلة من شاشة الأدمن عشان تشوف الحضور.';
+
+  @override
+  String get hrAttViewerDenied => 'حسابك مالوش صلاحية يشوف الحضور ده.';
+
+  @override
+  String get hrAttViewerCheckFailed =>
+      'تعذّر التحقق من حسابك. اتأكد من الإنترنت وجرّب تاني.';
+
+  @override
+  String get hrAttAuditLoadError =>
+      'تعذّر تحميل تنبيهات الأمان لليوم، فالحضور مش معروض. جرّب تاني.';
+
+  @override
+  String get hrAttLeavesLoadError =>
+      'تعذّر تحميل الإجازات المعتمدة، فالحضور مش معروض. جرّب تاني.';
 
   @override
   String hrAttRefreshError(String error) {
@@ -7100,6 +7314,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String hrTabsRequestedBranches(int count) {
+    return 'الفروع المطلوبة ($count):';
+  }
+
+  @override
   String get hrTabsCancelRequest => 'إلغاء الطلب';
 
   @override
@@ -7139,16 +7358,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hrTabsBranchScope => 'نطاق الفروع:';
 
   @override
-  String hrTabsAllBranchesCount(int count) {
-    return 'جميع الفروع ($count)';
-  }
-
-  @override
   String get hrTabsPermissionAppliesAllBranches =>
       'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة المعتمدة.';
-
-  @override
-  String get hrTabsSubmitForApproval => 'إرسال الطلب للاعتماد (شامل كل الفروع)';
 
   @override
   String get hrTabsChainsLoadError =>
@@ -8375,6 +8586,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String sppRequestedBranches(int count) {
+    return 'الفروع المطلوبة ($count)';
+  }
+
+  @override
+  String get sppNoRequestedBranches => 'مفيش فروع مطلوبة';
+
+  @override
   String get sppNoApprovedBranches => 'لا توجد فروع معتمدة';
 
   @override
@@ -9406,19 +9625,27 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String photoReqChainBranchesCount(String chain, int count) {
-    return 'فروع $chain ($count)';
-  }
-
-  @override
   String photoReqAppliesChainBranches(String chain) {
     return 'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع ($chain) فقط.';
   }
 
   @override
-  String photoReqSubmitChainBranches(String chain) {
-    return 'إرسال الطلب للاعتماد (فروع $chain)';
+  String photoReqBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فرع',
+      many: '$count فرع',
+      few: '$count فروع',
+      two: 'فرعين',
+      one: 'فرع واحد',
+      zero: 'مفيش فروع',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get photoReqSubmitForApproval => 'إرسال الطلب للاعتماد';
 
   @override
   String get photoReqBranchesLoadFailed =>
@@ -9429,8 +9656,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا توجد فروع لهذه السلسلة بعد، ولا يمكن إرسال الطلب.';
 
   @override
-  String get photoReqSent =>
-      'تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.';
+  String get photoReqSent => 'اتبعت طلب إذن التصوير للموافقة';
 
   @override
   String get approverChainAdministration => 'إدارة السلسلة';
@@ -10409,8 +10635,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.';
 
   @override
+  String get marketingLockedChainFallback => 'السلسلة';
+
+  @override
   String get adminPenaltiesTitle => 'المخالفات والغرامات';
 
   @override
   String get adminPenaltiesTab => 'الغرامات';
+
+  @override
+  String get profileStatusLabel => 'حالة الملف';
 }

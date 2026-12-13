@@ -2,6 +2,7 @@ import 'package:delegate_app/features/attendance/domain/attendance_auto_close.da
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -23,7 +24,10 @@ import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/admin/presentation/pages/anti_fraud_audit_screen.dart';
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/features/hr/data/hr_day_audit_logs.dart';
+import 'package:delegate_app/features/hr/data/hr_day_scope.dart';
 import 'package:delegate_app/features/hr/domain/attendance_integrity.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -125,6 +129,15 @@ List<Map<String, dynamic>> logsForHrDay(
 /// TAS-819: one day's built records and the branch names seen in them.
 typedef _HrDayLoad =
     ({List<HRAttendanceRecord> records, Set<String> branchNames});
+
+/// TAS-852: a day load that stops with a message shown as is (no scope, a
+/// failed read that would make the day look clean).
+class _HrDayMessage implements Exception {
+  final String text;
+  const _HrDayMessage(this.text);
+  @override
+  String toString() => text;
+}
 
 class HRAttendanceRecord {
   final Delegate delegate;
@@ -507,6 +520,36 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
   /// TAS-819: only the newest day load writes its result.
   final LatestLoadGate _dayLoads = LatestLoadGate();
+
+  /// TAS-852: the signed-in viewer's scope, cached per Auth uid.
+  String? _viewerScopeUid;
+  AttendanceViewerScope? _viewerScope;
+
+  /// The viewer's scope from `users/{auth.uid}` + token claims, the source
+  /// the rules read (TAS-852 review). Not from [HRAttendanceTab.hrDelegate].
+  Future<AttendanceViewerScope> _resolveViewerScope() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return AttendanceViewerScope.denied;
+    if (_viewerScopeUid == user.uid && _viewerScope != null) {
+      return _viewerScope!;
+    }
+    final scope = await resolveHrDayViewerScope(
+      readClaims: () async =>
+          (await user.getIdTokenResult()).claims ?? const {},
+      readUserDoc: () async =>
+          (await FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(user.uid)
+                  .get())
+              .data(),
+    );
+    if (scope != AttendanceViewerScope.denied) {
+      _viewerScopeUid = user.uid;
+      _viewerScope = scope;
+    }
+    return scope;
+  }
+
   Set<String> _availableBranches = {};
   Set<String> _availableChains = {};
 
@@ -665,7 +708,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         _isLoading = false;
       }),
       fail: (e) => setState(() {
-        _errorMessage = l10n.hrAttRefreshError('$e');
+        _errorMessage = switch (e) {
+          _HrDayMessage(:final text) => text,
+          NetworkFailure() => l10n.hrAttViewerCheckFailed,
+          _ => l10n.hrAttRefreshError('$e'),
+        };
         _isLoading = false;
       }),
     );
@@ -682,10 +729,25 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     await MissingCheckOutRule.ensureLoaded(FirebaseFirestore.instance);
     if (stale()) return null;
 
-    // Query attendance logs for this company
-    Query<Map<String, dynamic>> query = FirebaseFirestore.instance
+    // TAS-852: every query carries the filter the rules prove for the
+    // signed-in viewer (company → companyId/companyUID, chain →
+    // organizationId/organizationUID). A chain admin has no companyUID, so
+    // the old `companyId == ''` query was refused. No scope, no query.
+    final plan = hrDayQueryPlan(await _resolveViewerScope());
+    if (stale()) return null;
+    switch (plan.blocked) {
+      case HrDayBlockReason.pickCompanyOrChain:
+        throw _HrDayMessage(l10n.hrAttPickCompanyOrChain);
+      case HrDayBlockReason.denied:
+        throw _HrDayMessage(l10n.hrAttViewerDenied);
+      case null:
+        break;
+    }
+
+    // Query attendance logs for this company or chain
+    final query = FirebaseFirestore.instance
         .collection(kAttendanceCollection)
-        .where('companyId', isEqualTo: widget.hrDelegate.companyUID);
+        .where(plan.attendanceField, isEqualTo: plan.value);
 
     final snapshot = await query.get();
     if (stale()) return null;
@@ -700,26 +762,31 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     try {
       auditLogsByDelegate = await loadHrDayAuditLogs(
         firestore: FirebaseFirestore.instance,
-        companyUID: widget.hrDelegate.companyUID,
+        scopeField: plan.scopeField,
+        scopeValue: plan.value,
         day: day,
       );
     } catch (e, st) {
-      // Both the day query and the fallback failed: never silent.
+      // Both the day query and the fallback failed: never silent. TAS-852:
+      // a day without its fraud alerts would look clean, so the screen
+      // says so instead of showing it.
       debugPrint('HR: Error loading security audit logs: $e');
       CrashlyticsService.recordError(
         e,
         st,
         reason: 'TAS-803 security_audit_logs read failed',
       ).ignore();
+      if (stale()) return null;
+      throw _HrDayMessage(l10n.hrAttAuditLoadError);
     }
     if (stale()) return null;
 
     // Query approved leave requests for this company to cross-reference approved absences
     final Map<String, Map<String, dynamic>> activeLeavesByDelegate = {};
     try {
-      Query<Map<String, dynamic>> leaveQuery = FirebaseFirestore.instance
+      final leaveQuery = FirebaseFirestore.instance
           .collection('leave_requests')
-          .where('companyUID', isEqualTo: widget.hrDelegate.companyUID)
+          .where(plan.scopeField, isEqualTo: plan.value)
           .where('status', isEqualTo: 'approved');
 
       final leaveSnapshot = await leaveQuery.get();
@@ -745,8 +812,16 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           }
         }
       }
-    } catch (e) {
+    } catch (e, st) {
+      // TAS-852: approved leaves missing would count as absences; say so.
       debugPrint('HR: Error loading leave requests: $e');
+      CrashlyticsService.recordError(
+        e,
+        st,
+        reason: 'TAS-852 leave_requests read failed',
+      ).ignore();
+      if (stale()) return null;
+      throw _HrDayMessage(l10n.hrAttLeavesLoadError);
     }
     if (stale()) return null;
 

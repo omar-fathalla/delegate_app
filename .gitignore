@@ -93,6 +93,11 @@ docs/real_test_shots/
 
 # Backfill dry-run reports (local)
 functions/backfill-report*.json
+# TAS-870: report / rollback / review files the backfill scripts write to cwd
+# (functions/ or the repo root); also in the firebase.json functions ignore.
+*-report*.json
+*-rollback*.json
+*-review*.txt
 # TAS-524: backup of private company fields (real values)
 **/tas524-backup-*.json
 

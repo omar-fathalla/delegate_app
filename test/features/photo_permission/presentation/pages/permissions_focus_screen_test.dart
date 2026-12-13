@@ -575,6 +575,8 @@ void main() {
       expect(find.text('All (2)'), findsOneWidget);
       expect(find.text('Approved'), findsOneWidget);
       expect(find.text('Approved branches (1)'), findsWidgets);
+      // TAS-856: the pending request («b») lists its *requested* branches.
+      expect(find.text('Requested branches (1)'), findsWidgets);
       final arabic = RegExp('[\u0600-\u06FF]');
       final texts = [
         for (final r in t.widgetList<RichText>(find.byType(RichText)))

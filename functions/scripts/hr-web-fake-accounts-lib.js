@@ -614,6 +614,9 @@ function buildPlan() {
           // every fake delegate is a plain Promoter (beta-4 included).
           position: "Promoter",
           birthDate: "1990-01-01T00:00:00.000Z",
+          // TAS-872: the public-id trigger (TAS-246, delegate_public_id_logic.ts)
+          // only keeps DEL-n codes and replaces this with the canonical DEL-n on
+          // every copy, so the app shows DEL-n, never FAKE-*.
           delegatePublicId: `FAKE-${slug.toUpperCase()}-${i}`,
           allReceiptCodes: [],
           hasPendingUpdate: false,

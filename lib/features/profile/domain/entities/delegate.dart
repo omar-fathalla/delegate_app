@@ -45,7 +45,9 @@ class Delegate extends Equatable {
   final String phoneNumber;
   final DelegateGender gender;
   final DelegatePosition position;
-  final DateTime birthDate;
+  /// Null when the profile has no birth date (e.g. delegates added from the
+  /// company web after TAS-898). Never fall back to "today" (TAS-899).
+  final DateTime? birthDate;
   final String organizationUID;
   final String organizationName;
   final String companyUID;

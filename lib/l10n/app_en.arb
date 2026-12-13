@@ -2715,6 +2715,267 @@
   "catUnauthorizedPhoto": "Photography without permission",
   "catDataMissing": "Missing data / features not enabled",
   "catOther": "Other",
+  "prsPageTitle": "Fine rules and settings",
+  "@prsPageTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPageSubtitle": "Manage violation items, confidentiality and visibility",
+  "@prsPageSubtitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSyncTitle": "Sync the official schedule",
+  "@prsSyncTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSyncBody": "Any items missing from the approved official schedule ({count} violations) will be imported. Items already there will not change. Continue?",
+  "@prsSyncBody": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "prsSyncAction": "Sync",
+  "@prsSyncAction": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSyncAddedSnack": "{count, plural, =1{1 missing item was added from the official schedule.} other{{count} missing items were added from the official schedule.}}",
+  "@prsSyncAddedSnack": {
+    "description": "TAS-880 sync result: how many official items were added",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "prsSyncNothingMissingSnack": "All official schedule items are already there. Nothing was changed.",
+  "@prsSyncNothingMissingSnack": {
+    "description": "TAS-880 sync result when no item was missing"
+  },
+  "prsSyncError": "Could not sync the official schedule: {error}",
+  "@prsSyncError": {
+    "description": "TAS-880 sync failed",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "prsSeedErrorTitle": "Could not load the official schedule",
+  "@prsSeedErrorTitle": {
+    "description": "TAS-880 empty penalty_rules and the first import failed"
+  },
+  "prsSeedErrorBody": "There are no fine items yet and adding the official schedule failed. Check the connection and try again.",
+  "@prsSeedErrorBody": {
+    "description": "TAS-880 empty penalty_rules and the first import failed"
+  },
+  "prsAddFab": "Add fine",
+  "@prsAddFab": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsStatTotal": "Total items",
+  "@prsStatTotal": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialShort": "Confidential",
+  "@prsConfidentialShort": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicShort": "Public",
+  "@prsPublicShort": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSearchHint": "Search fine items or categories...",
+  "@prsSearchHint": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFilterConfidential": "Confidential (4 roles only)",
+  "@prsFilterConfidential": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialRule": "Confidential fine",
+  "@prsConfidentialRule": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicRule": "Public fine",
+  "@prsPublicRule": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialExplain": "This fine is confidential and visible only to:\n• Super Admin\n• Technical Support\n• The company admin / supervisor\n• The delegate who committed the violation.",
+  "@prsConfidentialExplain": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicExplain": "This fine is public and visible to all the supervisors and branches marketing managers involved.",
+  "@prsPublicExplain": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsGotIt": "OK",
+  "@prsGotIt": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialTooltip": "Confidential fine (tap for details)",
+  "@prsConfidentialTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicTooltip": "Public fine (tap for details)",
+  "@prsPublicTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsMakePublicTooltip": "Remove restriction (make public)",
+  "@prsMakePublicTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsMakeConfidentialTooltip": "Restrict the fine (make confidential)",
+  "@prsMakeConfidentialTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsEditTooltip": "Edit",
+  "@prsEditTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFirstFineTooltip": "First fine",
+  "@prsFirstFineTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRepeatFineTooltip": "If repeated",
+  "@prsRepeatFineTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsEmptyTitle": "No fine items match your search",
+  "@prsEmptyTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsEmptyBody": "Add a new fine with the button below, or sync the official schedule.",
+  "@prsEmptyBody": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRestrictedSnack": "The fine ({title}) is now confidential and limited to 4 roles only.",
+  "@prsRestrictedSnack": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "prsUnrestrictedSnack": "The fine ({title}) is now public.",
+  "@prsUnrestrictedSnack": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "prsToggleError": "Could not change the fine's confidentiality: {error}",
+  "@prsToggleError": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "prsEditRuleTitle": "Edit fine item",
+  "@prsEditRuleTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsAddRuleTitle": "Add a new fine",
+  "@prsAddRuleTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFormSection": "Fine and violation details",
+  "@prsFormSection": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsNameLabel": "Fine / violation name *",
+  "@prsNameLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsNameHint": "e.g. late for work, no ID card...",
+  "@prsNameHint": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsNameRequired": "Enter the fine name",
+  "@prsNameRequired": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFirstFineLabel": "First fine amount *",
+  "@prsFirstFineLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRequired": "Required",
+  "@prsRequired": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsInvalidAmount": "Enter a valid amount",
+  "@prsInvalidAmount": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRepeatFineLabel": "Repeat amount (optional)",
+  "@prsRepeatFineLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsCategoryLabel": "Violation category",
+  "@prsCategoryLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialSwitchHint": "When on: shown only to Super Admin, Technical Support, the company supervisor and the delegate involved.",
+  "@prsConfidentialSwitchHint": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsUpdatedSnack": "The fine was updated.",
+  "@prsUpdatedSnack": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsAddedSnack": "The new fine item was added.",
+  "@prsAddedSnack": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSaveError": "Could not save the fine item: {error}",
+  "@prsSaveError": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "prsSaveChanges": "Save changes",
+  "@prsSaveChanges": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsAddRuleButton": "Add fine",
+  "@prsAddRuleButton": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsDeleteConfirmTitle": "Confirm delete",
+  "@prsDeleteConfirmTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsDeleteConfirmBody": "Are you sure you want to delete the fine item:\n\"{title}\" from the schedule?",
+  "@prsDeleteConfirmBody": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "prsDeletedSnack": "The fine item was deleted.",
+  "@prsDeletedSnack": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsDeleteError": "Could not delete the item: {error}",
+  "@prsDeleteError": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "catLateArrival": "Late arrival",
   "themeModeTitle": "Appearance",
   "themeModeSystem": "System default",
@@ -3530,6 +3791,11 @@
     }
   },
   "hrAttReasonClean": "Clean, no fraud alerts",
+  "hrAttPickCompanyOrChain": "Pick a company or a chain from the admin screen to see attendance.",
+  "hrAttViewerDenied": "Your account has no permission to see this attendance.",
+  "hrAttViewerCheckFailed": "Couldn't verify your account. Check the internet and try again.",
+  "hrAttAuditLoadError": "Couldn't load the day's security alerts, so attendance is not shown. Try again.",
+  "hrAttLeavesLoadError": "Couldn't load the approved leaves, so attendance is not shown. Try again.",
   "hrAttRefreshError": "Couldn't refresh attendance data: {error}",
   "@hrAttRefreshError": {
     "placeholders": {
@@ -5575,6 +5841,15 @@
       }
     }
   },
+  "hrTabsRequestedBranches": "Requested branches ({count}):",
+  "@hrTabsRequestedBranches": {
+    "description": "TAS-856: branch label on a pending or rejected photo permission card in HR.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "hrTabsCancelRequest": "Cancel request",
   "hrTabsViewPermissionPhotos": "View this permission's photos",
   "hrTabsAllCompanyBranches": "All company branches",
@@ -5607,16 +5882,7 @@
     }
   },
   "hrTabsBranchScope": "Branch scope:",
-  "hrTabsAllBranchesCount": "All branches ({count})",
-  "@hrTabsAllBranchesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "hrTabsPermissionAppliesAllBranches": "The photo permission will apply automatically to all approved company branches.",
-  "hrTabsSubmitForApproval": "Submit for approval (all branches)",
   "hrTabsChainsLoadError": "Could not load the chains right now. Check your connection and try again.",
   "hrTabsChainsSubmitError": "Could not send the request right now. Please try again.",
   "hrTabsAddCompanyChains": "Add chains to the company",
@@ -7021,6 +7287,16 @@
       }
     }
   },
+  "sppRequestedBranches": "Requested branches ({count})",
+  "@sppRequestedBranches": {
+    "description": "TAS-856: branch label on a pending or rejected photo permission card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sppNoRequestedBranches": "No requested branches",
   "sppNoApprovedBranches": "No approved branches",
   "@sppNoApprovedBranches": {
     "description": "TAS-730 live tracking / photo permissions"
@@ -8491,18 +8767,6 @@
       }
     }
   },
-  "photoReqChainBranchesCount": "{chain} branches ({count})",
-  "@photoReqChainBranchesCount": {
-    "description": "TAS-758 photo permission request",
-    "placeholders": {
-      "chain": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "photoReqAppliesChainBranches": "The photo permission will apply automatically to all branches of ({chain}) only.",
   "@photoReqAppliesChainBranches": {
     "description": "TAS-758 photo permission request",
@@ -8512,14 +8776,18 @@
       }
     }
   },
-  "photoReqSubmitChainBranches": "Submit for approval ({chain} branches)",
-  "@photoReqSubmitChainBranches": {
-    "description": "TAS-758 photo permission request",
+  "photoReqBranchesCount": "{count, plural, =1{1 branch} other{{count} branches}}",
+  "@photoReqBranchesCount": {
+    "description": "TAS-856: the branch scope chip on the photo permission request sheets (count only; the chain name is in the line under it).",
     "placeholders": {
-      "chain": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
+  },
+  "photoReqSubmitForApproval": "Submit for approval",
+  "@photoReqSubmitForApproval": {
+    "description": "TAS-856: submit button of the photo permission request sheets (supervisor and HR); the chain is named in the scope card above."
   },
   "photoReqBranchesLoadFailed": "Couldn't load the chain's branches, so the request can't be sent. Try again.",
   "@photoReqBranchesLoadFailed": {
@@ -8529,7 +8797,7 @@
   "@photoReqNoBranches": {
     "description": "TAS-758 photo permission request"
   },
-  "photoReqSent": "The photo permission request was sent to the marketing team.",
+  "photoReqSent": "Your photo permission request was sent for approval.",
   "@photoReqSent": {
     "description": "TAS-758 photo permission request"
   },
@@ -9839,8 +10107,14 @@
   "docReplaceErrServerDenied": "You can't change this delegate's documents right now.",
   "docReplaceErrNotFound": "Couldn't find this delegate or document. Refresh and try again.",
   "docReplaceErrStateChanged": "This document can't be changed in its current state (it may have been reviewed already). Refresh and try again.",
+  "marketingLockedChainFallback": "Chain",
+  "@marketingLockedChainFallback": {
+    "description": "TAS-881 marketing home: shown for the locked chain when its name is empty"
+  },
   "adminPenaltiesTitle": "Penalties",
   "adminPenaltiesTab": "Penalties",
   "@adminPenaltiesTitle": {"description": "AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
-  "@adminPenaltiesTab": {"description": "NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)"}
+  "@adminPenaltiesTab": {"description": "NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)"},
+  "profileStatusLabel": "Profile status",
+  "@profileStatusLabel": {"description": "Label of the profile completeness row in the delegate profile (TAS-907)"}
 }

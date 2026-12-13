@@ -140,6 +140,13 @@ appId: com.tashil.delegate.dev
           visible: ".*\\.(png|jpg|jpeg)"
           timeout: 20000
 
+# TAS-801: after the picker the new file row pushes the button down (and
+# focus may return to the incident field). Scroll to it again; no
+# hideKeyboard here, it would be a back press when no keyboard is open.
+- scrollUntilVisible:
+    element: "تسجيل وإصدار الغرامة"
+    direction: DOWN
+    timeout: 15000
 - tapOn: "تسجيل وإصدار الغرامة"
 - extendedWaitUntil:
     visible: "سجل المخالفات والغرامات"

@@ -6,9 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _co = 'seed-fake-tas803-co';
 const _coB = 'seed-fake-tas803-co-b';
+const _org = 'seed-fake-tas852-org';
+const _orgB = 'seed-fake-tas852-org-b';
 
-Map<String, dynamic> _log(String delegate, DateTime at, {String co = _co}) => {
+Map<String, dynamic> _log(
+  String delegate,
+  DateTime at, {
+  String co = _co,
+  String org = _org,
+}) => {
   'companyUID': co,
+  'organizationUID': org,
   'delegateUid': delegate,
   'type': 'fake_gps',
   'status': 'pending_review',
@@ -113,11 +121,44 @@ void main() {
 
     final out = await loadHrDayAuditLogs(
       firestore: db,
-      companyUID: _co,
+      scopeField: 'companyUID',
+      scopeValue: _co,
       day: DateTime(2026, 12, 9, 15, 30),
     );
 
     expect(out.keys.toSet(), {'d1', 'd2'});
     expect(out['d1']!.single.at, DateTime(2026, 12, 9, 10));
+  });
+
+  test('TAS-852: a chain admin reads by organizationUID, every company of the '
+      'chain and no other chain', () async {
+    final db = FakeFirebaseFirestore();
+    final logs = db.collection('security_audit_logs');
+    await logs.add(_log('d1', DateTime(2026, 12, 9, 10)));
+    await logs.add(_log('d2', DateTime(2026, 12, 9, 11), co: _coB));
+    await logs.add(_log('d3', DateTime(2026, 12, 8, 11)));
+    await logs.add(_log('dX', DateTime(2026, 12, 9, 12), org: _orgB));
+
+    final out = await loadHrDayAuditLogs(
+      firestore: db,
+      scopeField: 'organizationUID',
+      scopeValue: _org,
+      day: DateTime(2026, 12, 9, 15, 30),
+    );
+
+    expect(out.keys.toSet(), {'d1', 'd2'});
+  });
+
+  test('TAS-852: an empty scope id is never sent', () {
+    final db = FakeFirebaseFirestore();
+    expect(
+      () => loadHrDayAuditLogs(
+        firestore: db,
+        scopeField: 'organizationUID',
+        scopeValue: ' ',
+        day: DateTime(2026, 12, 9),
+      ),
+      throwsArgumentError,
+    );
   });
 }
