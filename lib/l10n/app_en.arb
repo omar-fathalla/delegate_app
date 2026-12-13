@@ -7214,6 +7214,34 @@
   "@supDelForceLogoutFailed": {
     "description": "TAS-754 supervisor Delegates tab"
   },
+  "supDelForceLogoutNotFound": "This delegate is not in this company.",
+  "@supDelForceLogoutNotFound": {
+    "description": "TAS-871: force sign-out failure"
+  },
+  "supDelForceLogoutNotAllowed": "You are not allowed to force this delegate to sign out.",
+  "@supDelForceLogoutNotAllowed": {
+    "description": "TAS-871: force sign-out failure"
+  },
+  "supDelForceLogoutSignIn": "Sign in again, then try again.",
+  "@supDelForceLogoutSignIn": {
+    "description": "TAS-871: force sign-out failure"
+  },
+  "supDelForceLogoutMissingData": "This delegate's details are incomplete, so they cannot be signed out.",
+  "@supDelForceLogoutMissingData": {
+    "description": "TAS-871: force sign-out failure"
+  },
+  "supDelForceLogoutRetry": "Something went wrong on the server. Try again.",
+  "@supDelForceLogoutRetry": {
+    "description": "TAS-871: force sign-out failure"
+  },
+  "supDelForceLogoutNetwork": "Could not end the session. Check your internet connection.",
+  "@supDelForceLogoutNetwork": {
+    "description": "TAS-871: force sign-out failure"
+  },
+  "supDelForceLogoutServiceMissing": "This service is not available yet. Try again later.",
+  "@supDelForceLogoutServiceMissing": {
+    "description": "TAS-871: force sign-out failure"
+  },
   "supDelForceLogoutSingleCopy": "\"{name}\" was signed out of this copy only: the national ID is missing or does not match.",
   "@supDelForceLogoutSingleCopy": {
     "description": "TAS-807: the forced sign-out reached only the admin's copy (the person match did not run)",

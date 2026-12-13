@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -8508,6 +8509,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get supDelForceLogoutFailed => 'فشل تنفيذ تسجيل الخروج الإجباري';
+
+  @override
+  String get supDelForceLogoutNotFound => 'المندوب ده مش موجود في الشركة دي.';
+
+  @override
+  String get supDelForceLogoutNotAllowed =>
+      'مش مسموح لك تعمل خروج إجباري للمندوب ده.';
+
+  @override
+  String get supDelForceLogoutSignIn => 'سجّل دخول تاني وبعدين جرّب.';
+
+  @override
+  String get supDelForceLogoutMissingData =>
+      'بيانات المندوب ناقصة، فمش هينفع نعمل له خروج إجباري.';
+
+  @override
+  String get supDelForceLogoutRetry => 'حصلت مشكلة في السيرفر، حاول تاني.';
+
+  @override
+  String get supDelForceLogoutNetwork =>
+      'تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.';
+
+  @override
+  String get supDelForceLogoutServiceMissing =>
+      'الخدمة دي مش متاحة لسه، حاول بعدين.';
 
   @override
   String supDelForceLogoutSingleCopy(String name) {

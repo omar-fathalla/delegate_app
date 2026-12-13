@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -8542,6 +8543,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supDelForceLogoutFailed => 'Force sign-out failed';
+
+  @override
+  String get supDelForceLogoutNotFound =>
+      'This delegate is not in this company.';
+
+  @override
+  String get supDelForceLogoutNotAllowed =>
+      'You are not allowed to force this delegate to sign out.';
+
+  @override
+  String get supDelForceLogoutSignIn => 'Sign in again, then try again.';
+
+  @override
+  String get supDelForceLogoutMissingData =>
+      'This delegate\'s details are incomplete, so they cannot be signed out.';
+
+  @override
+  String get supDelForceLogoutRetry =>
+      'Something went wrong on the server. Try again.';
+
+  @override
+  String get supDelForceLogoutNetwork =>
+      'Could not end the session. Check your internet connection.';
+
+  @override
+  String get supDelForceLogoutServiceMissing =>
+      'This service is not available yet. Try again later.';
 
   @override
   String supDelForceLogoutSingleCopy(String name) {

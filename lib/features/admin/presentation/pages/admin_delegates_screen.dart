@@ -26,6 +26,7 @@ import 'package:delegate_app/features/admin/data/datasources/delegate_hold_remot
 import 'package:delegate_app/core/security/delegate_status_policy.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
 import 'package:delegate_app/features/admin/presentation/utils/delegate_hold_failure_text.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_failure_text.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
@@ -1122,25 +1123,33 @@ class _CompactDelegateTile extends StatelessWidget {
 
     if (confirmed == true && context.mounted) {
       // TAS-807: the server signs the person out of every chain.
-      final result = await SessionManagementService.forceLogoutDelegatePerson(
-        delegateUid: delegate.uid,
-        organizationUID: delegate.organizationUID,
-        companyUID: delegate.companyUID,
-        reason: 'إعادة التحقق من الشركة عبر الإدارة',
-      );
-
-      if (context.mounted) {
-        if (result != null) {
+      final ForceLogoutPersonResult result;
+      try {
+        result = await SessionManagementService.forceLogoutDelegatePerson(
+          delegateUid: delegate.uid,
+          organizationUID: delegate.organizationUID,
+          companyUID: delegate.companyUID,
+          reason: 'إعادة التحقق من الشركة عبر الإدارة',
+        );
+      } catch (e) {
+        // TAS-871: say why it failed.
+        if (context.mounted) {
           showTashilSnackBar(
             context,
-            result.singleCopyOnly
-                ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
-                : l10n.supDelForceLogoutDone(delegate.fullName),
+            forceLogoutFailureText(l10n, forceLogoutFailureOf(e)),
           );
-          onRefresh?.call();
-        } else {
-          showTashilSnackBar(context, l10n.supDelForceLogoutFailed);
         }
+        return;
+      }
+
+      if (context.mounted) {
+        showTashilSnackBar(
+          context,
+          result.singleCopyOnly
+              ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
+              : l10n.supDelForceLogoutDone(delegate.fullName),
+        );
+        onRefresh?.call();
       }
     }
   }
