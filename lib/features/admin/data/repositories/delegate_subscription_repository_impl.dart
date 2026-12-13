@@ -10,6 +10,7 @@ import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/core/notifications/list_global_notify_staff_parse.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/admin/domain/services/delegate_duplicate.dart';
+import 'package:delegate_app/core/utils/receipt_code.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
@@ -124,7 +125,8 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
 
       // 0b. Payment method & receipt validation
       if (paymentMethod == SubscriptionPaymentMethod.branchReceipt) {
-        final cleanCode = (receiptCode ?? '').trim();
+        final cleanCode = normalizeReceiptCode(receiptCode) ?? '';
+        receiptCode = cleanCode;
         if (cleanCode.length != 5) {
           return const Left(ServerFailure('كود الإيصال الخماسي مطلوب ويجب أن يتكون من 5 أرقام بالضبط.'));
         }
@@ -135,11 +137,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           cleanCode,
           companyUID: companyUID,
         );
+        // TAS-921: a failed check stops the request instead of letting it through.
+        final checkFailed = checkUsed.isLeft();
         final isUsed = checkUsed.fold((_) => false, (used) => used);
+        if (checkFailed) {
+          return const Left(ServerFailure(kReceiptCodeCheckFailedMessage));
+        }
         if (isUsed) {
-          return Left(ServerFailure(
-            'كود الإيصال الخماسي ($cleanCode) مستخدم مسبقاً في النظام ولا يمكن تكراره.',
-          ));
+          return const Left(ServerFailure(kReceiptCodeUsedMessage));
         }
       } else if (paymentMethod == SubscriptionPaymentMethod.instaPay) {
         if (receiptImage == null) {
@@ -421,6 +426,16 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         }
         await submitBatch.commit();
       } catch (e) {
+        // TAS-921: the rules refuse a set on a code someone else holds, so a
+        // code taken between the check and the commit fails the whole batch.
+        if (receiptRef != null) {
+          try {
+            final taken = await receiptRef.get();
+            if (taken.exists) return const Left(ServerFailure(kReceiptCodeUsedMessage));
+          } catch (_) {
+            // Fall through to the batch's own message.
+          }
+        }
         // TAS-509: the batch (request + receipt code + placeholders) fails
         // as a whole, so the message names no chain.
         return Left(ServerFailure(submitRequestBatchErrorMessage(e)));
@@ -655,8 +670,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     required String companyUID,
   }) async {
     try {
-      final cleanCode = receiptCode.trim();
-      if (cleanCode.length != 5) {
+      // TAS-921: any code, in the one registry shared with the web. A failed
+      // read is a failure, never "not used".
+      final cleanCode = normalizeReceiptCode(receiptCode);
+      if (cleanCode == null) {
         return const Right(false);
       }
 
@@ -669,7 +686,9 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
             return const Right(true);
           }
         }
-      } catch (_) {}
+      } on FirebaseException catch (e) {
+        return Left(ServerFailure('$kReceiptCodeCheckFailedMessage (${e.code})'));
+      }
 
       // 2. Check delegate_requests where receiptCode == cleanCode and status != 'rejected'
       try {
@@ -1445,12 +1464,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // 3b. Update used_receipt_codes if branch receipt
       if (request.receiptCode != null && request.receiptCode!.trim().isNotEmpty) {
         try {
+          // TAS-921: the same request keeps its reservation and moves it to
+          // approved (the rules allow only that change).
           await _firestore.collection('used_receipt_codes').doc(request.receiptCode!.trim()).set({
             'status': 'approved',
             'approvedAt': FieldValue.serverTimestamp(),
             'approvedBy': reviewerName,
+            'delegateUID': request.id,
           }, SetOptions(merge: true));
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('approve: used_receipt_codes ${request.receiptCode} not marked approved: $e');
+        }
       }
 
       // 4. Send notification to supervisor and delegate
