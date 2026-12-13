@@ -1016,7 +1016,16 @@ get(/databases/$(database)/documents/users/$(request.auth.uid)).data,
 orgId, compId);
 }
 allow read: if signedIn() && callerCompany() != '' && callerCompany() == compId;
-allow create: if signedIn() && (staffToken()
+function photoCreateDataOk(orgId, compId) {
+let d = request.resource.data;
+return d.get('status', '') == 'pending'
+&& d.get('approvedBy', null) == null
+&& !d.keys().hasAny(['approvedAt', 'approvedByName', 'rejectedBy',
+'rejectedAt', 'reviewedBy', 'reviewedAt', 'rejectionReason'])
+&& d.get('companyUID', '') == compId
+&& d.get('organizationUID', '') == orgId;
+}
+allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
 ? staffTargetOk(orgId, compId, true)
 : (delegateInOrg(orgId) && delegateInCompany(compId)));
 allow update: if signedIn() && (
@@ -2649,7 +2658,7 @@ match /delegate_tracking/{delegateId} {
 function trackingServerKeysUntouched() {
 let ks = ['verifiedStatus', 'verifiedDistanceMeters', 'verifiedBranchLat',
 'verifiedBranchLng', 'verifiedBranchRadius', 'verifiedReason', 'verifiedAt',
-'statusMismatch', 'scopeMismatch'];
+'statusMismatch', 'scopeMismatch', 'mockNotifiedAt'];
 return resource == null
 ? !request.resource.data.keys().hasAny(ks)
 : !changedKeys().hasAny(ks);

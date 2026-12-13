@@ -162,4 +162,36 @@ void main() {
     expect(find.text('إلغاء'), findsOneWidget);
     expect(find.text('الإلغاء'), findsNothing);
   });
+
+  // TAS-746: digits start on the left in Arabic and English.
+  testWidgets('phone, ID and code fields are LTR and left-aligned', (tester) async {
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      return {'phoneNumber': '01000000002'};
+    });
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: _FakeOtp(), refreshToken: () async {}),
+      (_) {},
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    void expectLeftLtr(String key) {
+      final field = tester.widget<EditableText>(find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.byType(EditableText),
+      ));
+      expect(field.textDirection, TextDirection.ltr, reason: key);
+      expect(field.textAlign, TextAlign.left, reason: key);
+    }
+
+    expectLeftLtr('phone_change_new_phone');
+    expectLeftLtr('phone_change_national_id');
+
+    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
+    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expectLeftLtr('phone_change_code');
+  });
 }

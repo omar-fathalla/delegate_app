@@ -26,6 +26,7 @@ import 'package:delegate_app/features/admin/data/datasources/delegate_hold_remot
 import 'package:delegate_app/core/security/delegate_status_policy.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_hold_access.dart';
 import 'package:delegate_app/features/admin/presentation/utils/delegate_hold_failure_text.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_failure_text.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_penalty_sheet.dart';
@@ -88,9 +89,8 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
       if (companyUID.isEmpty) {
         orgs.addAll(
           snap.docs.map((d) {
-            final name = formatChainDisplayName(
-              d.data()['name']?.toString() ?? d.id,
-            );
+            // TAS-881: keep the raw name; it is localized when drawn.
+            final name = d.data()['name']?.toString() ?? d.id;
             return {'id': d.id, 'name': name};
           }),
         );
@@ -105,9 +105,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                   .doc(companyUID)
                   .get();
               if (!cDoc.exists) return null;
-              final name = formatChainDisplayName(
-                d.data()['name']?.toString() ?? d.id,
-              );
+              final name = d.data()['name']?.toString() ?? d.id;
               return {'id': d.id, 'name': name};
             } catch (_) {
               return null;
@@ -133,9 +131,13 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
     Map<String, String> orgsMap,
   ) {
     final query = _searchController.text.toLowerCase().trim();
-    final selectedOrgName = _selectedOrgUID != null
+    // TAS-881: compare chains by identity, not by display text.
+    final selectedOrgRaw = _selectedOrgUID != null
         ? orgsMap[_selectedOrgUID]
         : null;
+    final selectedOrgKey = selectedOrgRaw == null
+        ? null
+        : chainCompareKey(selectedOrgRaw);
 
     return delegates.where((delegate) {
       final matchesName =
@@ -147,11 +149,10 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
       final matchesOrg =
           _selectedOrgUID == null ||
           delegate.organizationUID == _selectedOrgUID ||
-          (selectedOrgName != null &&
-              (formatChainDisplayName(delegate.organizationName) ==
-                      selectedOrgName ||
+          (selectedOrgKey != null &&
+              (chainCompareKey(delegate.organizationName) == selectedOrgKey ||
                   delegate.allOrganizationNames.any(
-                    (o) => formatChainDisplayName(o) == selectedOrgName,
+                    (o) => chainCompareKey(o) == selectedOrgKey,
                   )));
       return matchesName && matchesStatus && matchesOrg;
     }).toList();
@@ -208,20 +209,19 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           final allDelegates = state.delegates;
           final fetchWarning = state.warning;
 
-          // Build dynamic map of organizations from fetched orgs + loaded delegates
+          // Build dynamic map of organizations from fetched orgs + loaded
+          // delegates. TAS-881: values are raw names (localized when drawn).
           final orgsMap = <String, String>{};
           for (final org in _availableOrganizations) {
-            orgsMap[org['id']!] = formatChainDisplayName(org['name']!);
+            orgsMap[org['id']!] = org['name']!;
           }
           for (final d in allDelegates) {
             if (d.organizationUID.isNotEmpty) {
               orgsMap.putIfAbsent(
                 d.organizationUID,
-                () => formatChainDisplayName(
-                  d.organizationName.isNotEmpty
-                      ? d.organizationName
-                      : d.organizationUID,
-                ),
+                () => d.organizationName.isNotEmpty
+                    ? d.organizationName
+                    : d.organizationUID,
               );
             }
           }
@@ -409,25 +409,30 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                     ...orgsMap.entries.map((entry) {
                                       final isSelected =
                                           _selectedOrgUID == entry.key;
+                                      final displayName = localizeChainName(
+                                        entry.value,
+                                        l10n,
+                                      );
+                                      final entryKey = chainCompareKey(
+                                        entry.value,
+                                      );
                                       final (_, badgeFg, _) = getOrgBadgeColors(
                                         context,
-                                        entry.value,
+                                        displayName,
                                       );
                                       final count = allDelegates
                                           .where(
                                             (d) =>
                                                 d.organizationUID ==
                                                     entry.key ||
-                                                formatChainDisplayName(
+                                                chainCompareKey(
                                                       d.organizationName,
                                                     ) ==
-                                                    entry.value ||
+                                                    entryKey ||
                                                 d.allOrganizationNames.any(
                                                   (o) =>
-                                                      formatChainDisplayName(
-                                                        o,
-                                                      ) ==
-                                                      entry.value,
+                                                      chainCompareKey(o) ==
+                                                      entryKey,
                                                 ),
                                           )
                                           .length;
@@ -446,7 +451,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
-                                                '${entry.value} ($count)',
+                                                '$displayName ($count)',
                                                 style: Theme.of(context)
                                                     .textTheme
                                                     .bodyMedium
@@ -811,9 +816,6 @@ class _NoResultsView extends StatelessWidget {
   }
 }
 
-/// Normalizes raw organization / retail chain names into clean Arabic display names.
-String formatChainDisplayName(String raw) => chainDisplayName(raw);
-
 /// The actions in a delegate card's ⋮ menu (TAS-601).
 enum DelegateCardAction { edit, penalty, hold, forceLogout, deleteRequest }
 
@@ -1122,25 +1124,33 @@ class _CompactDelegateTile extends StatelessWidget {
 
     if (confirmed == true && context.mounted) {
       // TAS-807: the server signs the person out of every chain.
-      final result = await SessionManagementService.forceLogoutDelegatePerson(
-        delegateUid: delegate.uid,
-        organizationUID: delegate.organizationUID,
-        companyUID: delegate.companyUID,
-        reason: 'إعادة التحقق من الشركة عبر الإدارة',
-      );
-
-      if (context.mounted) {
-        if (result != null) {
+      final ForceLogoutPersonResult result;
+      try {
+        result = await SessionManagementService.forceLogoutDelegatePerson(
+          delegateUid: delegate.uid,
+          organizationUID: delegate.organizationUID,
+          companyUID: delegate.companyUID,
+          reason: 'إعادة التحقق من الشركة عبر الإدارة',
+        );
+      } catch (e) {
+        // TAS-871: say why it failed.
+        if (context.mounted) {
           showTashilSnackBar(
             context,
-            result.singleCopyOnly
-                ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
-                : l10n.supDelForceLogoutDone(delegate.fullName),
+            forceLogoutFailureText(l10n, forceLogoutFailureOf(e)),
           );
-          onRefresh?.call();
-        } else {
-          showTashilSnackBar(context, l10n.supDelForceLogoutFailed);
         }
+        return;
+      }
+
+      if (context.mounted) {
+        showTashilSnackBar(
+          context,
+          result.singleCopyOnly
+              ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
+              : l10n.supDelForceLogoutDone(delegate.fullName),
+        );
+        onRefresh?.call();
       }
     }
   }
@@ -1150,7 +1160,8 @@ class _CompactDelegateTile extends StatelessWidget {
     String orgName, {
     double? maxWidth,
   }) {
-    final displayOrg = formatChainDisplayName(orgName);
+    // TAS-881: [orgName] is raw; localize it in the app language.
+    final displayOrg = localizeChainName(orgName, AppLocalizations.of(context));
     if (displayOrg.isEmpty) return const SizedBox.shrink();
     // TAS-601: a read-only chain is an icon + text label, not a chip.
     final cs = Theme.of(context).colorScheme;
@@ -1298,11 +1309,14 @@ class _CompactDelegateTile extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: allOrgs.asMap().entries.map((entry) {
                         final idx = entry.key;
-                        final name = formatChainDisplayName(entry.value);
+                        final name = localizeChainName(
+                          entry.value,
+                          AppLocalizations.of(context),
+                        );
                         final isPrimary =
                             (idx == 0 &&
-                            formatChainDisplayName(delegate.organizationName) ==
-                                name);
+                            chainCompareKey(delegate.organizationName) ==
+                                chainCompareKey(entry.value));
                         final (bg, fg, border) = getOrgBadgeColors(
                           context,
                           name,
@@ -1395,11 +1409,15 @@ class _CompactDelegateTile extends StatelessWidget {
         : (delegate.organizationName.isNotEmpty
               ? [delegate.organizationName]
               : <String>[]);
-    final allOrgs = rawList
-        .map(formatChainDisplayName)
-        .where((name) => name.isNotEmpty)
-        .toSet()
-        .toList();
+    // TAS-881: dedupe by chain identity («كارفور» and «Carrefour» are one
+    // chain), keep the raw name, localize when drawn.
+    final seen = <String>{};
+    final allOrgs = <String>[];
+    for (final raw in rawList) {
+      final key = chainCompareKey(raw);
+      if (key.isEmpty || !seen.add(key)) continue;
+      allOrgs.add(raw.trim());
+    }
 
     if (allOrgs.isEmpty) {
       return const SizedBox.shrink();

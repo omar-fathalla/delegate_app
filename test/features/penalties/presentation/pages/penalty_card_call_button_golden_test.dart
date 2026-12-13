@@ -1,6 +1,9 @@
 // TAS-622: golden of the expanded penalty card (RTL, light and dark) with a
 // long creator name: «المحرر: …» takes the free space and «اتصال» is an
 // IconButton.filled (primary + onPrimary).
+// TAS-822: the same card with documents at 360dp: the documents section
+// header is one TextButton («المرفقات (n)») and the recorded-by row has no
+// documents button.
 // Run locally: flutter test --tags golden
 // Re-record: flutter test --tags golden --update-goldens
 @Tags(['golden'])
@@ -60,8 +63,11 @@ final _delegate = Delegate(
   role: UserRole.delegate,
 );
 
-final _penalty = PenaltyEntity(
-  penaltyId: 'seed-fake-pen-622g',
+PenaltyEntity _penaltyWith({
+  required String id,
+  List<EvidenceFile> evidenceFiles = const [],
+}) => PenaltyEntity(
+  penaltyId: id,
   companyId: 'seed-fake-co',
   companyName: 'شركة وهمية',
   createdById: 'seed-fake-creator',
@@ -72,7 +78,7 @@ final _penalty = PenaltyEntity(
   fineAmount: 100,
   currency: 'EGP',
   status: PenaltyStatus.pendingBranchesMarketing,
-  evidenceFiles: const [],
+  evidenceFiles: evidenceFiles,
   organizationId: 'seed-fake-org',
   targetDelegateId: 'seed-fake-tas622-del',
   targetDelegateName: 'مندوب وهمي TAS-622',
@@ -80,55 +86,79 @@ final _penalty = PenaltyEntity(
   updatedAt: DateTime(2026, 11, 1),
 );
 
+final _penalty = _penaltyWith(id: 'seed-fake-pen-622g');
+
+// TAS-822: PDFs only, so the golden has no network image.
+final _penaltyDocs = _penaltyWith(
+  id: 'seed-fake-pen-822g',
+  evidenceFiles: const [
+    EvidenceFile(
+      fileUrl: 'penalties/seed-fake/a.pdf',
+      fileType: 'PDF',
+      fileName: 'a.pdf',
+    ),
+    EvidenceFile(
+      fileUrl: 'penalties/seed-fake/b.pdf',
+      fileType: 'PDF',
+      fileName: 'b.pdf',
+    ),
+  ],
+);
+
 void main() {
   setUpAll(() => registerFallbackValue(const LoadAllPenaltiesEvent()));
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  for (final brightness in Brightness.values) {
-    testWidgets('penalty card, long creator name (${brightness.name})', (
-      t,
-    ) async {
-      t.view.physicalSize = const Size(360, 1400);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      final bloc = _MockPenaltyBloc();
-      whenListen(
-        bloc,
-        const Stream<PenaltyState>.empty(),
-        initialState: PenaltyLoadedState(
-          penalties: [_penalty],
-          totalFineAmount: 100,
-          deductedAmount: 0,
-        ),
-      );
-      await t.pumpWidget(
-        MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: brightness == Brightness.light
-              ? TashilTheme.light()
-              : TashilTheme.dark(),
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('ar'),
-          home: BlocProvider<PenaltyBloc>.value(
-            value: bloc,
-            child: CompanyPenaltiesSettingsPage(delegate: _delegate),
+  for (final (penalty, name) in [
+    (_penalty, 'card_call'),
+    (_penaltyDocs, 'card_docs'),
+  ]) {
+    for (final brightness in Brightness.values) {
+      testWidgets('penalty $name, long creator name (${brightness.name})', (
+        t,
+      ) async {
+        t.view.physicalSize = const Size(360, 1400);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final bloc = _MockPenaltyBloc();
+        whenListen(
+          bloc,
+          const Stream<PenaltyState>.empty(),
+          initialState: PenaltyLoadedState(
+            penalties: [penalty],
+            totalFineAmount: 100,
+            deductedAmount: 0,
           ),
-        ),
-      );
-      await t.pump(const Duration(milliseconds: 300));
-      await t.tap(find.text('مخالفة وهمية للصورة'));
-      await t.pump(const Duration(milliseconds: 500));
+        );
+        await t.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: brightness == Brightness.light
+                ? TashilTheme.light()
+                : TashilTheme.dark(),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ar'),
+            home: BlocProvider<PenaltyBloc>.value(
+              value: bloc,
+              child: CompanyPenaltiesSettingsPage(delegate: _delegate),
+            ),
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('مخالفة وهمية للصورة'));
+        await t.pump(const Duration(milliseconds: 500));
 
-      await expectLater(
-        find
-            .ancestor(
-              of: find.text('مخالفة وهمية للصورة'),
-              matching: find.byType(Card),
-            )
-            .first,
-        matchesGoldenFile('$_goldenDir/card_call_${brightness.name}.png'),
-      );
-    });
+        await expectLater(
+          find
+              .ancestor(
+                of: find.text('مخالفة وهمية للصورة'),
+                matching: find.byType(Card),
+              )
+              .first,
+          matchesGoldenFile('$_goldenDir/${name}_${brightness.name}.png'),
+        );
+      });
+    }
   }
 }

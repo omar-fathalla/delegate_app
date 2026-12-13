@@ -35,9 +35,9 @@ void main() {
     userCredential = _MockUserCredential();
     client = FirebaseDelegatePhoneOtpClient(auth, confirmOtpApi: confirmApi);
     when(() => auth.currentUser).thenReturn(user);
-    when(() => user.linkWithCredential(any())).thenAnswer(
-      (_) async => userCredential,
-    );
+    when(
+      () => user.linkWithCredential(any()),
+    ).thenAnswer((_) async => userCredential);
   });
 
   void stubToken({required bool otpRequired}) {
@@ -59,9 +59,9 @@ void main() {
 
   test('when otp is not required, an unavailable confirm is ignored', () async {
     stubToken(otpRequired: false);
-    when(() => confirmApi.confirm()).thenThrow(
-      const ConfirmDelegateOtpException('unavailable'),
-    );
+    when(
+      () => confirmApi.confirm(),
+    ).thenThrow(const ConfirmDelegateOtpException('unavailable'));
 
     await client.confirmCode(verificationId: 'vid', smsCode: '123456');
 
@@ -71,9 +71,9 @@ void main() {
 
   test('when otp is required, an unavailable confirm fails the link', () async {
     stubToken(otpRequired: true);
-    when(() => confirmApi.confirm()).thenThrow(
-      const ConfirmDelegateOtpException('unavailable'),
-    );
+    when(
+      () => confirmApi.confirm(),
+    ).thenThrow(const ConfirmDelegateOtpException('unavailable'));
 
     await expectLater(
       client.confirmCode(verificationId: 'vid', smsCode: '123456'),
@@ -89,9 +89,9 @@ void main() {
 
   test('phone mismatch from confirm surfaces as a link failure', () async {
     stubToken(otpRequired: true);
-    when(() => confirmApi.confirm()).thenThrow(
-      const ConfirmDelegateOtpException('phone_mismatch'),
-    );
+    when(
+      () => confirmApi.confirm(),
+    ).thenThrow(const ConfirmDelegateOtpException('phone_mismatch'));
 
     await expectLater(
       client.confirmCode(verificationId: 'vid', smsCode: '123456'),
@@ -104,4 +104,31 @@ void main() {
       ),
     );
   });
+
+  // TAS-746: the OTP screen words errors from the failure kind.
+  for (final entry in const {
+    'phone_mismatch': PhoneOtpLinkFailure.credentialAlreadyInUse,
+    'not_signed_in': PhoneOtpLinkFailure.notSignedIn,
+    'phone_not_linked': PhoneOtpLinkFailure.other,
+  }.entries) {
+    test('confirm reason ${entry.key} maps to ${entry.value.name}', () async {
+      stubToken(otpRequired: true);
+      when(
+        () => confirmApi.confirm(),
+      ).thenThrow(ConfirmDelegateOtpException(entry.key));
+
+      await expectLater(
+        client.confirmCode(verificationId: 'vid', smsCode: '123456'),
+        throwsA(
+          isA<PhoneOtpLinkException>()
+              .having((e) => e.failure, 'failure', entry.value)
+              .having(
+                (e) => e.message,
+                'message',
+                messageForPhoneOtpFailure(entry.value),
+              ),
+        ),
+      );
+    });
+  }
 }

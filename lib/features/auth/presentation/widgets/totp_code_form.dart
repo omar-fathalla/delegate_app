@@ -2,42 +2,42 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pinput/pinput.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/features/auth/presentation/otp_messages.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// TOTP two-step verification step (TAS-207): a 6-digit code from the
-/// user's authenticator app.
+/// user's authenticator app. Texts follow the app language (TAS-746);
+/// the code row is always LTR.
 
 const int totpCodeLength = 6;
-const String totpCodeHint =
-    'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة '
-    '(مثل Google Authenticator).';
-const String totpCodeLengthError = 'أدخل الرمز المكوّن من 6 أرقام';
-const String _totpGenericError =
-    'تعذر التحقق من الرمز حالياً. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
 
 /// True when [code] is exactly six digits.
 bool isValidTotpCode(String code) => RegExp(r'^\d{6}$').hasMatch(code.trim());
 
 /// The code field with a connected Cancel / Confirm button group.
 ///
-/// [onSubmit] checks the code. It throws an [AuthFailure] whose message is
-/// shown under the field, so the user can retry. When it completes,
-/// [onVerified] runs.
+/// [onSubmit] checks the code. It throws an [AuthFailure]; its code is
+/// shown under the field in the app language ([localizedTotpError]), so the
+/// user can retry. When it completes, [onVerified] runs.
 class TotpCodeForm extends StatefulWidget {
   const TotpCodeForm({
     super.key,
     required this.onSubmit,
     required this.onVerified,
     required this.onCancel,
-    this.confirmLabel = 'تأكيد',
+    this.confirmLabel,
     this.autofocus = true,
   });
 
   final Future<void> Function(String code) onSubmit;
   final VoidCallback onVerified;
   final VoidCallback onCancel;
-  final String confirmLabel;
+
+  /// Null shows the localized «Confirm».
+  final String? confirmLabel;
   final bool autofocus;
 
   @override
@@ -46,7 +46,9 @@ class TotpCodeForm extends StatefulWidget {
 
 class _TotpCodeFormState extends State<TotpCodeForm> {
   final _controller = TextEditingController();
-  String? _error;
+
+  /// Built per locale, so a language switch re-renders the message.
+  String Function(AppLocalizations l10n)? _error;
   bool _busy = false;
   bool _done = false;
 
@@ -60,7 +62,7 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
     if (_busy || _done) return;
     final code = _controller.text.trim();
     if (!isValidTotpCode(code)) {
-      setState(() => _error = totpCodeLengthError);
+      setState(() => _error = (l10n) => l10n.totpCodeLengthError);
       return;
     }
     setState(() {
@@ -77,25 +79,28 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = failure.message.isEmpty ? _totpGenericError : failure.message;
+        _error = (l10n) => localizedTotpError(l10n, failure);
         _controller.clear();
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = _totpGenericError;
+        _error = (l10n) => l10n.totpGenericError;
         _controller.clear();
       });
     }
   }
 
-  PinTheme _pinTheme(ColorScheme colorScheme, {Color? borderColor}) {
+  PinTheme _pinTheme(
+    ColorScheme colorScheme,
+    TextTheme textTheme, {
+    Color? borderColor,
+  }) {
     return PinTheme(
       width: 44,
       height: 48,
-      textStyle: TextStyle(
-        fontSize: 18,
+      textStyle: textTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
@@ -110,6 +115,9 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
+    final error = _error?.call(l10n);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -132,17 +140,19 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
               animationDuration: AppMotionDurations.short4,
               animationCurve: AppMotionCurves.standardDecelerate,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              defaultPinTheme: _pinTheme(colorScheme),
+              defaultPinTheme: _pinTheme(colorScheme, textTheme),
               focusedPinTheme: _pinTheme(
                 colorScheme,
+                textTheme,
                 borderColor: colorScheme.primary,
               ),
-              submittedPinTheme: _pinTheme(colorScheme),
+              submittedPinTheme: _pinTheme(colorScheme, textTheme),
               errorPinTheme: _pinTheme(
                 colorScheme,
+                textTheme,
                 borderColor: colorScheme.error,
               ),
-              forceErrorState: _error != null,
+              forceErrorState: error != null,
               separatorBuilder: (_) => const SizedBox(width: 8),
               onChanged: (value) {
                 if (_error != null && value.isNotEmpty) {
@@ -154,7 +164,7 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
             ),
           ),
         ),
-        if (_error != null) ...[
+        if (error != null) ...[
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -167,9 +177,11 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _error!,
+                  error,
                   key: const ValueKey('totp_code_error'),
-                  style: TextStyle(fontSize: 13, color: colorScheme.error),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.error,
+                  ),
                 ),
               ),
             ],
@@ -190,7 +202,7 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
                     key: const ValueKey('totp_cancel'),
                     onPressed: _busy ? null : widget.onCancel,
                     child: Text(
-                      'إلغاء',
+                      l10n.cancel,
                       style: TextStyle(
                         color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -213,7 +225,7 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
                             ),
                           )
                         : Text(
-                            widget.confirmLabel,
+                            widget.confirmLabel ?? l10n.otpConfirm,
                             style: TextStyle(
                               color: colorScheme.primary,
                               fontWeight: FontWeight.w700,
@@ -232,13 +244,16 @@ class _TotpCodeFormState extends State<TotpCodeForm> {
 
 /// Heading used by the login step and the re-auth sheet.
 class TotpCodeHeader extends StatelessWidget {
-  const TotpCodeHeader({super.key, this.subtitle = totpCodeHint});
+  const TotpCodeHeader({super.key, this.subtitle});
 
-  final String subtitle;
+  /// Null shows the localized code hint.
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -246,21 +261,18 @@ class TotpCodeHeader extends StatelessWidget {
         Icon(Icons.verified_user_rounded, color: colorScheme.primary, size: 36),
         const SizedBox(height: 12),
         Text(
-          'التحقق بخطوتين',
+          l10n.twoStepTitle,
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 22,
+          style: textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w700,
             color: colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          subtitle,
+          subtitle ?? l10n.totpCodeHint,
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.normal,
+          style: textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant,
           ),
         ),
@@ -287,36 +299,39 @@ class TotpLoginView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: colorScheme.surface,
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colorScheme.outlineVariant),
+    // TAS-746: follows the app language.
+    return Scaffold(
+      backgroundColor: colorScheme.surface,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(TashilSpacing.xl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: colorScheme.outlineVariant),
+                ),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    TashilSpacing.lg,
+                    TashilSpacing.xl,
+                    TashilSpacing.lg,
+                    TashilSpacing.lg,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const TotpCodeHeader(),
-                        TotpCodeForm(
-                          onSubmit: onSubmit,
-                          onVerified: onVerified,
-                          onCancel: onCancel,
-                        ),
-                      ],
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const TotpCodeHeader(),
+                      TotpCodeForm(
+                        onSubmit: onSubmit,
+                        onVerified: onVerified,
+                        onCancel: onCancel,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -342,12 +357,9 @@ Future<T?> showTotpAdaptiveSheet<T>(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: builder(dialogContext),
-            ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(TashilSpacing.xl),
+            child: builder(dialogContext),
           ),
         ),
       ),
@@ -362,32 +374,34 @@ Future<T?> showTotpAdaptiveSheet<T>(
     ),
     builder: (sheetContext) {
       final colorScheme = Theme.of(sheetContext).colorScheme;
-      return Directionality(
-        textDirection: TextDirection.rtl,
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            TashilSpacing.xl,
+            TashilSpacing.md,
+            TashilSpacing.xl,
+            TashilSpacing.xl,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4.5,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
-                const SizedBox(height: 16),
-                builder(sheetContext),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              builder(sheetContext),
+            ],
           ),
         ),
       );
@@ -400,7 +414,7 @@ Future<T?> showTotpAdaptiveSheet<T>(
 Future<bool> showTotpCodeSheet(
   BuildContext context, {
   required Future<void> Function(String code) onSubmit,
-  String subtitle = totpCodeHint,
+  String? subtitle,
 }) async {
   final verified = await showTotpAdaptiveSheet<bool>(
     context,

@@ -18,23 +18,38 @@ typedef AuditFallbackReporter = void Function(Object error, StackTrace stack);
   next: DateTime(day.year, day.month, day.day + 1),
 );
 
-/// The security_audit_logs of [companyUID] for [day], grouped by delegate.
+/// The security_audit_logs of one company or chain for [day], grouped by
+/// delegate.
 ///
-/// Reads `companyUID == X && start <= timestamp < next` (index
-/// `security_audit_logs: companyUID ASC, timestamp ASC`). If that query
-/// fails (for example `failed-precondition` while the index is not READY),
-/// it falls back to the old read of the whole company and reports the error
-/// as a non-fatal, so a missing index never shows a clean day silently and
-/// never stays hidden either.
+/// [scopeField] is `companyUID` (company roles) or `organizationUID` (chain
+/// roles, TAS-852) and [scopeValue] its id; the HR tab picks them from the
+/// viewer's [AttendanceViewerScope] (see `hrDayQueryPlan`).
+///
+/// Reads `scopeField == X && start <= timestamp < next` (indexes
+/// `security_audit_logs: companyUID ASC, timestamp ASC` and
+/// `organizationUID ASC, timestamp ASC`). If that query fails (for example
+/// `failed-precondition` while the index is not READY), it falls back to
+/// the old read of the whole scope and reports the error as a non-fatal, so
+/// a missing index never shows a clean day silently and never stays hidden
+/// either.
 Future<Map<String, List<DatedAuditLog>>> loadHrDayAuditLogs({
   required FirebaseFirestore firestore,
-  required String companyUID,
+  required String scopeField,
+  required String scopeValue,
   required DateTime day,
 }) {
+  assert(
+    scopeField == 'companyUID' || scopeField == 'organizationUID',
+    'security_audit_logs is read by companyUID or organizationUID only',
+  );
+  if (scopeValue.trim().isEmpty) {
+    // TAS-852: an empty id is refused by the rules; never send it.
+    throw ArgumentError.value(scopeValue, 'scopeValue', 'empty scope id');
+  }
   final bounds = hrAuditDayBounds(day);
   final byCompany = firestore
       .collection('security_audit_logs')
-      .where('companyUID', isEqualTo: companyUID);
+      .where(scopeField, isEqualTo: scopeValue);
   return loadHrDayAuditLogsWith(
     day: day,
     readDay: () async =>

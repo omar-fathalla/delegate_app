@@ -31,6 +31,8 @@ export const TRACKING_SERVER_FIELDS = [
   "verifiedAt",
   "statusMismatch",
   "scopeMismatch",
+  // TAS-713: the mockDetectedAt the fake-GPS alert was sent for.
+  "mockNotifiedAt",
 ];
 
 export type VerifiedStatus = "inside" | "outside" | "unknown";

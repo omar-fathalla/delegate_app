@@ -6,6 +6,9 @@ import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_failure_text.dart';
+import 'package:delegate_app/features/admin/presentation/utils/force_logout_target.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 /// شاشة السوبر أدمن المخصصة لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
 /// متوافقة بالكامل مع معايير Material Design 3 وقاعدة الـ 20 (Infinite Scroll Pagination)
 class SuperAdminSessionControlScreen extends StatefulWidget {
@@ -287,8 +290,8 @@ class _SuperAdminSessionControlScreenState
       Map<String, dynamic> delegate) async {
     final name = delegate['fullName'] ?? delegate['name'] ?? 'المندوب';
     final compName = delegate['companyName'] ?? '';
-    final delegateUid = delegate['uid'] ?? delegate['docId'] ?? '';
-    final compId = delegate['companyUID'] ?? '';
+    // TAS-892: the delegate's own chain (from its doc path), not the admin's.
+    final target = forceLogoutTargetOf(delegate, fallbackOrgId: _orgId);
     final isAlreadyRequired = delegate['requireReLogin'] == true;
 
     final confirmed = await showDialog<bool>(
@@ -442,27 +445,38 @@ class _SuperAdminSessionControlScreenState
     if (confirmed != true) return;
 
     // TAS-807: the server signs the person out of every chain.
-    final result = await SessionManagementService.forceLogoutDelegatePerson(
-      delegateUid: delegateUid,
-      organizationUID: _orgId,
-      companyUID: compId,
-    );
-
-    if (mounted) {
-      if (result != null) {
-        setState(() {
-          delegate['requireReLogin'] = true;
-          delegate['forceLogoutAt'] = Timestamp.now();
-        });
+    final ForceLogoutPersonResult result;
+    try {
+      result = await SessionManagementService.forceLogoutDelegatePerson(
+        delegateUid: target.delegateUid,
+        organizationUID: target.organizationUID,
+        companyUID: target.companyUID,
+      );
+    } catch (e) {
+      // TAS-871: say why it failed; «check the internet» only for the network.
+      if (mounted) {
         showTashilSnackBar(
           context,
-          result.singleCopyOnly
-              ? 'اتعمل خروج للمندوب "$name" من النسخة دي بس، الرقم القومي ناقص أو مش مطابق'
-              : 'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول',
+          forceLogoutFailureText(
+            AppLocalizations.of(context)!,
+            forceLogoutFailureOf(e),
+          ),
         );
-      } else {
-        showTashilSnackBar(context, 'تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.');
       }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        delegate['requireReLogin'] = true;
+        delegate['forceLogoutAt'] = Timestamp.now();
+      });
+      showTashilSnackBar(
+        context,
+        result.singleCopyOnly
+            ? 'اتعمل خروج للمندوب "$name" من النسخة دي بس، الرقم القومي ناقص أو مش مطابق'
+            : 'تم تسجيل خروج المندوب "$name" بنجاح، وسيلزمه إدخال بياناته للدخول',
+      );
     }
   }
 

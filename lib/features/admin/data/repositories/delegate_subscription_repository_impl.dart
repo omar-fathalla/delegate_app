@@ -2218,6 +2218,13 @@ List<(int, int)> approvalWriteChunks(int count, {int size = kApprovalDocsPerBatc
 
 /// Marks the pending delegate doc of a rejected request, only if it exists.
 /// Returns true when a doc was updated.
+///
+/// TAS-887: reads the doc first and never updates a missing one. The rules
+/// answer an update on a missing doc with permission-denied (not not-found),
+/// so the old "update and catch not-found" turned a rejection that had
+/// already succeeded into «فشل رفض الطلب» and skipped the supervisor
+/// notification and the receipt release. Any other error is still thrown, so a
+/// refused update on an existing pending doc is not hidden.
 Future<bool> markRejectedDelegateDocIfExists({
   required FirebaseFirestore firestore,
   required String organizationUID,
@@ -2229,24 +2236,25 @@ Future<bool> markRejectedDelegateDocIfExists({
   final co = companyUID.trim();
   final id = docId.trim();
   if (org.isEmpty || co.isEmpty || id.isEmpty) return false;
+  final ref = firestore
+      .collection('organizations').doc(org)
+      .collection('companies').doc(co)
+      .collection('delegates').doc(id);
+  // From the server: an empty cache must not stand in for a missing doc.
+  final snap = await ref.get(const GetOptions(source: Source.server));
+  if (!snap.exists) return false;
   try {
-    await firestore
-        .collection('organizations').doc(org)
-        .collection('companies').doc(co)
-        .collection('delegates').doc(id)
-        .update({
+    await ref.update({
       'status': 'rejected',
       'statusReason': reason,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    return true;
   } on FirebaseException catch (e) {
+    // Deleted between the read and the update (e.g. the copy was cancelled).
     if (e.code == 'not-found') return false;
     rethrow;
-  } catch (_) {
-    // fake_cloud_firestore throws a non-Firebase error for a missing doc.
-    return false;
   }
+  return true;
 }
 
 /// TAS-331: top-level Storage path fields copied from a request (only the
