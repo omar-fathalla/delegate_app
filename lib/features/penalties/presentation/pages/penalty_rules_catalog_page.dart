@@ -206,7 +206,12 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();
         final matchTitle = r.title.toLowerCase().contains(q);
-        final matchCategory = r.category.displayName.toLowerCase().contains(q);
+        // TAS-866: match the Arabic name and the name in the app language.
+        final matchCategory = r.category.displayName.toLowerCase().contains(q) ||
+            r.category
+                .localizedName(AppLocalizations.of(context)!)
+                .toLowerCase()
+                .contains(q);
         final matchAction1 = (r.action1 ?? '').toLowerCase().contains(q);
         final matchAction2 = (r.action2 ?? '').toLowerCase().contains(q);
         return matchTitle || matchCategory || matchAction1 || matchAction2;

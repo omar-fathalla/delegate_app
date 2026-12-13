@@ -2715,6 +2715,241 @@
   "catUnauthorizedPhoto": "Photography without permission",
   "catDataMissing": "Missing data / features not enabled",
   "catOther": "Other",
+  "prsPageTitle": "Fine rules and settings",
+  "@prsPageTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPageSubtitle": "Manage violation items, confidentiality and visibility",
+  "@prsPageSubtitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSyncTitle": "Sync the official schedule",
+  "@prsSyncTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSyncBody": "Any items missing from the approved official schedule ({count} violations) will be imported. Continue?",
+  "@prsSyncBody": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "prsSyncAction": "Sync",
+  "@prsSyncAction": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSyncedSnack": "The official schedule was synced.",
+  "@prsSyncedSnack": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsAddFab": "Add fine",
+  "@prsAddFab": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsStatTotal": "Total items",
+  "@prsStatTotal": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialShort": "Confidential",
+  "@prsConfidentialShort": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicShort": "Public",
+  "@prsPublicShort": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSearchHint": "Search fine items or categories...",
+  "@prsSearchHint": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFilterConfidential": "Confidential (4 roles only)",
+  "@prsFilterConfidential": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialRule": "Confidential fine",
+  "@prsConfidentialRule": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicRule": "Public fine",
+  "@prsPublicRule": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialExplain": "This fine is confidential and visible only to:\n• Super Admin\n• Technical Support\n• The company admin / supervisor\n• The delegate who committed the violation.",
+  "@prsConfidentialExplain": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicExplain": "This fine is public and visible to all the supervisors and branches marketing managers involved.",
+  "@prsPublicExplain": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsGotIt": "OK",
+  "@prsGotIt": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialTooltip": "Confidential fine (tap for details)",
+  "@prsConfidentialTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsPublicTooltip": "Public fine (tap for details)",
+  "@prsPublicTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsMakePublicTooltip": "Remove restriction (make public)",
+  "@prsMakePublicTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsMakeConfidentialTooltip": "Restrict the fine (make confidential)",
+  "@prsMakeConfidentialTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsEditTooltip": "Edit",
+  "@prsEditTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFirstFineTooltip": "First fine",
+  "@prsFirstFineTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRepeatFineTooltip": "If repeated",
+  "@prsRepeatFineTooltip": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsEmptyTitle": "No fine items match your search",
+  "@prsEmptyTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsEmptyBody": "Add a new fine with the button below, or sync the official schedule.",
+  "@prsEmptyBody": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRestrictedSnack": "The fine ({title}) is now confidential and limited to 4 roles only.",
+  "@prsRestrictedSnack": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "prsUnrestrictedSnack": "The fine ({title}) is now public.",
+  "@prsUnrestrictedSnack": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "prsToggleError": "Could not change the fine's confidentiality: {error}",
+  "@prsToggleError": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "prsEditRuleTitle": "Edit fine item",
+  "@prsEditRuleTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsAddRuleTitle": "Add a new fine",
+  "@prsAddRuleTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFormSection": "Fine and violation details",
+  "@prsFormSection": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsNameLabel": "Fine / violation name *",
+  "@prsNameLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsNameHint": "e.g. late for work, no ID card...",
+  "@prsNameHint": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsNameRequired": "Enter the fine name",
+  "@prsNameRequired": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsFirstFineLabel": "First fine amount *",
+  "@prsFirstFineLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRequired": "Required",
+  "@prsRequired": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsInvalidAmount": "Enter a valid amount",
+  "@prsInvalidAmount": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsRepeatFineLabel": "Repeat amount (optional)",
+  "@prsRepeatFineLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsCategoryLabel": "Violation category",
+  "@prsCategoryLabel": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsConfidentialSwitchHint": "When on: shown only to Super Admin, Technical Support, the company supervisor and the delegate involved.",
+  "@prsConfidentialSwitchHint": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsUpdatedSnack": "The fine was updated.",
+  "@prsUpdatedSnack": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsAddedSnack": "The new fine item was added.",
+  "@prsAddedSnack": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsSaveError": "Could not save the fine item: {error}",
+  "@prsSaveError": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "prsSaveChanges": "Save changes",
+  "@prsSaveChanges": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsAddRuleButton": "Add fine",
+  "@prsAddRuleButton": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsDeleteConfirmTitle": "Confirm delete",
+  "@prsDeleteConfirmTitle": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsDeleteConfirmBody": "Are you sure you want to delete the fine item:\n\"{title}\" from the schedule?",
+  "@prsDeleteConfirmBody": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "prsDeletedSnack": "The fine item was deleted.",
+  "@prsDeletedSnack": {
+    "description": "TAS-866 penalty rules settings page"
+  },
+  "prsDeleteError": "Could not delete the item: {error}",
+  "@prsDeleteError": {
+    "description": "TAS-866 penalty rules settings page",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "catLateArrival": "Late arrival",
   "themeModeTitle": "Appearance",
   "themeModeSystem": "System default",
