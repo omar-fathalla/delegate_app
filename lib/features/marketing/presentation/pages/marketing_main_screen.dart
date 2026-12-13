@@ -192,6 +192,11 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             ),
           ];
 
+    assert(
+      screens.length == _fabSlots.length,
+      'TAS-820: one FAB slot per tab; update _tabCount with the tabs',
+    );
+
     PopupMenuItem<String> buildPopupItem({
       required String value,
       required IconData icon,
