@@ -27,7 +27,8 @@ class TashilCopyIconButton extends StatefulWidget {
   });
 
   /// TAS-829: a secret. On Android 13+ the clipboard preview shows dots
-  /// instead of the text ([SensitiveClipboard]).
+  /// instead of the text ([SensitiveClipboard]). Android only: on iOS and
+  /// web it is a normal copy.
   final bool sensitive;
 
   /// The value put on the clipboard. Never shown or announced.

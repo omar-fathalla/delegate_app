@@ -144,6 +144,7 @@ void main() {
     testWidgets('on Android uses the sensitive channel, not Clipboard.setData',
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final copied = _mockClipboard(tester);
       final sent = mockSensitive(tester);
       await tester.pumpWidget(sensitiveHost());
@@ -153,11 +154,11 @@ void main() {
       expect(copied, isEmpty);
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
-      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('on iOS stays on Clipboard.setData', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final copied = _mockClipboard(tester);
       final sent = mockSensitive(tester);
       await tester.pumpWidget(sensitiveHost());
@@ -166,12 +167,12 @@ void main() {
       expect(sent, isEmpty);
       expect(copied, [_secret]);
       await tester.pump(const Duration(seconds: 2));
-      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('a failing channel falls back to Clipboard.setData and still '
         'shows the check', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final copied = _mockClipboard(tester);
       mockSensitive(tester, error: PlatformException(code: 'copy_failed'));
       await tester.pumpWidget(sensitiveHost());
@@ -180,12 +181,12 @@ void main() {
       expect(copied, [_secret]);
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
-      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('a missing channel (old native build) falls back too',
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final copied = _mockClipboard(tester);
       mockSensitive(tester, error: MissingPluginException());
       await tester.pumpWidget(sensitiveHost());
@@ -193,12 +194,12 @@ void main() {
       await tester.pump();
       expect(copied, [_secret]);
       await tester.pump(const Duration(seconds: 2));
-      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('not sensitive on Android stays on Clipboard.setData',
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final copied = _mockClipboard(tester);
       final sent = mockSensitive(tester);
       await tester.pumpWidget(_host());
@@ -207,7 +208,6 @@ void main() {
       expect(sent, isEmpty);
       expect(copied, [_secret]);
       await tester.pump(const Duration(seconds: 2));
-      debugDefaultTargetPlatformOverride = null;
     });
   });
 }
