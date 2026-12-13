@@ -7165,7 +7165,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hrTabsPhotoPermissionExists =>
-      '⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.';
+      'This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.';
 
   @override
   String get hrTabsRequestPhotoPermission => 'Request photo permission';
@@ -10711,6 +10711,92 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get docReplaceErrNotAllowed =>
+      'Your account can\'t replace delegates\' documents.';
+
+  @override
+  String get docReplaceErrOutOfScope =>
+      'This delegate isn\'t in your company\'s scope, so you can\'t replace their documents.';
+
+  @override
+  String get docReplaceErrDelegateNotFound =>
+      'This delegate doesn\'t exist, or was deleted.';
+
+  @override
+  String get docReplaceErrSignInAgain => 'You need to sign in again.';
+
+  @override
+  String get docReplaceErrMissingFields =>
+      'Some details are missing from the request. Close the screen and try again.';
+
+  @override
+  String get docReplaceErrInvalidPath =>
+      'The photo was uploaded to the wrong place. Take it again and upload it.';
+
+  @override
+  String get docReplaceErrUnknownDocType =>
+      'This document type isn\'t known. Update the app and try again.';
+
+  @override
+  String get docReplaceErrDelegateNotActive =>
+      'This delegate isn\'t active right now (waiting for review or suspended), so you can\'t replace their documents.';
+
+  @override
+  String get docReplaceErrSelf =>
+      'You can\'t replace your own documents from here.';
+
+  @override
+  String get docReplaceErrServerUpdate =>
+      'Couldn\'t update the document on the server. Try again.';
+
+  @override
+  String get docReplaceErrReviewUpdate =>
+      'Couldn\'t update the document status on the server. Try again.';
+
+  @override
+  String get docReplaceErrUploadCanceled => 'The document upload was canceled.';
+
+  @override
+  String get docReplaceErrUploadNetwork =>
+      'The photo wasn\'t uploaded. Check your internet and try again';
+
+  @override
+  String get docReplaceErrFolderRequired =>
+      'Couldn\'t find the documents folder.';
+
+  @override
+  String get docReplaceErrCompanyRequired =>
+      'Choose the company first, then try again.';
+
+  @override
+  String get docReplaceErrOtherCompanyFolder =>
+      'You can\'t upload documents to a folder that belongs to another company.';
+
+  @override
+  String get docReplaceErrSignInFirst => 'You need to sign in first.';
+
+  @override
+  String get docReplaceErrTaskNotAllowed =>
+      'You can\'t attach proof to this task.';
+
+  @override
+  String get docReplaceErrFolderNoPermission =>
+      'You don\'t have permission to upload documents to this folder.';
+
+  @override
+  String get docReplaceErrFolderFailed =>
+      'Couldn\'t prepare the documents folder. Try again.';
+
+  @override
+  String get docReplaceErrInvalidInput =>
+      'Some details are missing or not valid. Check them and try again.';
+
+  @override
+  String docReplaceErrProblem(String code) {
+    return 'Something went wrong. Try again, and if it keeps happening call support and give them the number $code';
+  }
+
+  @override
   String get mktFilterAll => 'All';
 
   @override
@@ -10836,6 +10922,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mktAdded => 'Added';
+
+  @override
+  String get docReplaceErrServerDenied =>
+      'You can\'t change this delegate\'s documents right now.';
+
+  @override
+  String get docReplaceErrNotFound =>
+      'Couldn\'t find this delegate or document. Refresh and try again.';
+
+  @override
+  String get docReplaceErrStateChanged =>
+      'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.';
 
   @override
   String get marketingLockedChainFallback => 'Chain';

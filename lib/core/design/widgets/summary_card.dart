@@ -50,6 +50,7 @@ class SummaryCard extends StatelessWidget {
     this.onTap,
     this.action,
     this.leading,
+    this.selected = false,
     this.margin = const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
   });
 
@@ -79,6 +80,11 @@ class SummaryCard extends StatelessWidget {
 
   /// Replaces the icon circle (a small thumbnail of the record's photo).
   final Widget? leading;
+
+  /// The record open in the detail pane of a list-detail layout (TAS-640).
+  /// Fills the card with `secondaryContainer` (a colour role, no alpha) and
+  /// tells screen readers it is selected.
+  final bool selected;
   final EdgeInsetsGeometry margin;
 
   @override
@@ -105,7 +111,9 @@ class SummaryCard extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: tt.titleMedium,
+                style: selected
+                    ? tt.titleMedium?.copyWith(color: cs.onSecondaryContainer)
+                    : tt.titleMedium,
                 maxLines: titleMaxLines,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -207,8 +215,9 @@ class SummaryCard extends StatelessWidget {
       ),
     );
 
-    return Card.filled(
+    final card = Card.filled(
       margin: margin,
+      color: selected ? cs.secondaryContainer : null,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -227,6 +236,7 @@ class SummaryCard extends StatelessWidget {
         ),
       ),
     );
+    return selected ? Semantics(selected: true, child: card) : card;
   }
 }
 

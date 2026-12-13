@@ -28,6 +28,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
 import 'package:delegate_app/features/profile/presentation/utils/document_review.dart';
+import 'package:delegate_app/features/profile/presentation/utils/supervisor_doc_failure_text.dart';
 
 /// TAS-659 (user decision 2026-11-30): on a delegate's profile the company
 /// supervisor ([UserRole.admin]) sends «طلب حذف» like the delegate card,
@@ -1029,9 +1030,13 @@ class _ProfileBody extends StatelessWidget {
           companyUID: delegate.companyUID,
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
       if (context.mounted) {
-        AppSnackBar.showError(context, supervisorDocReplaceErrorMessage(e));
+        // TAS-882: the failure reason in the app language.
+        AppSnackBar.showError(
+          context,
+          supervisorDocFailureText(AppLocalizations.of(context)!, e, st),
+        );
       }
     }
   }
@@ -1329,10 +1334,14 @@ class _ProfileBody extends StatelessWidget {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       if (context.mounted) {
         Navigator.pop(context); // dismiss progress dialog
-        AppSnackBar.showError(context, supervisorDocReplaceErrorMessage(e));
+        // TAS-882: the failure reason in the app language.
+        AppSnackBar.showError(
+          context,
+          supervisorDocFailureText(AppLocalizations.of(context)!, e, st),
+        );
       }
     }
   }

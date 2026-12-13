@@ -1,4 +1,5 @@
 import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
@@ -147,7 +148,16 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             showTashilSnackBar(context, state.message);
             _loadData();
           } else if (state is PhotoPermissionError) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              photoPermissionErrorText(
+                state,
+                existsText: _l10n.sppAlreadyActive,
+              ),
+            );
+            // TAS-856: a refused duplicate is not a load failure: bring the
+            // list (with the existing permission) back under the snackbar.
+            if (state.alreadyExists) _loadData();
           }
         },
         builder: (context, state) {
@@ -380,7 +390,11 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
                     const SizedBox(height: 16),
                     Text(
-                      state.message,
+                      // TAS-856: never the raw «exists» code.
+                      photoPermissionErrorText(
+                        state,
+                        existsText: _l10n.sppAlreadyActive,
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: colorScheme.error),
                     ),
