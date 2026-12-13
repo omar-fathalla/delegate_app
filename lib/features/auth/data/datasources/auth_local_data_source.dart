@@ -12,6 +12,13 @@ abstract class AuthLocalDataSource {
   /// حفظ بيانات المندوب محلياً
   Future<void> cacheDelegateData(DelegateModel delegate);
 
+  /// TAS-831: an update of the signed-in user (profile edit, photo, chain
+  /// switch, fresh names). Moves [CurrentSession] always, but writes the
+  /// saved copy only if one exists, i.e. the user chose «تذكرني». Does
+  /// nothing when no session is running or [delegate] is another person
+  /// (a late write after logout must not bring the old user back).
+  Future<void> refreshCachedDelegateData(DelegateModel delegate);
+
   /// استرجاع بيانات المندوب المحفوظة
   DelegateModel? getCachedDelegateData();
 
@@ -37,6 +44,20 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
     try {
       final jsonMap = delegate.toLocalJson();
       final jsonString = json.encode(jsonMap);
+      await sharedPreferences.setString(cachedDelegateKey, jsonString);
+    } catch (e) {
+      throw const CacheFailure('فشل في حفظ البيانات محلياً');
+    }
+  }
+
+  @override
+  Future<void> refreshCachedDelegateData(DelegateModel delegate) async {
+    final current = CurrentSession.delegate;
+    if (current == null || !isSameSignedInPerson(current, delegate)) return;
+    CurrentSession.set(delegate);
+    if (sharedPreferences.getString(cachedDelegateKey) == null) return;
+    try {
+      final jsonString = json.encode(delegate.toLocalJson());
       await sharedPreferences.setString(cachedDelegateKey, jsonString);
     } catch (e) {
       throw const CacheFailure('فشل في حفظ البيانات محلياً');

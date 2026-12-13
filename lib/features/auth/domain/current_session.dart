@@ -28,3 +28,14 @@ class CurrentSession {
   @visibleForTesting
   static void reset() => _delegate = null;
 }
+
+/// TAS-831: [next] is the same person as the signed-in [current]: the same
+/// profile, or another chain copy of it (same phone or national ID).
+bool isSameSignedInPerson(Delegate current, Delegate next) {
+  if (current.uid.isNotEmpty && current.uid == next.uid) return true;
+  if (current.phoneNumber.isNotEmpty && current.phoneNumber == next.phoneNumber) {
+    return true;
+  }
+  return current.nationalityID.isNotEmpty &&
+      current.nationalityID == next.nationalityID;
+}

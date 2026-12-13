@@ -7,7 +7,10 @@ import 'package:delegate_app/core/services/device_binding_service.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
+import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/auth/domain/usecases/cache_all_delegates.dart';
 import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
 import 'package:delegate_app/features/auth/domain/usecases/check_auto_login.dart';
@@ -210,6 +213,118 @@ void main() {
     });
   });
 
+  // TAS-831: an update outside login (profile, photo, chain switch, fresh
+  // names) must not remember a user who did not choose «تذكرني».
+  group('refresh without «تذكرني» (TAS-831)', () {
+    DelegateModel other() => DelegateModel.fromJson({
+      'uid': 'u-someone-else',
+      'fullName': 'fake other',
+      'phoneNumber': '01000000099',
+      'organizationUID': org,
+      'role': 'marketing',
+    }, 'u-someone-else');
+
+    test('no saved copy: refresh moves the session but saves nothing',
+        () async {
+      CurrentSession.set(user('marketing', companyUID: coA));
+      await local.refreshCachedDelegateData(user('marketing', companyUID: coB));
+      expect(local.getCachedDelegateData(), isNull);
+      expect(CurrentSession.delegate?.companyUID, coB);
+    });
+
+    test('saved copy («تذكرني»): refresh writes it', () async {
+      await local.cacheDelegateData(user('marketing', companyUID: coA));
+      await local.refreshCachedDelegateData(user('marketing', companyUID: coB));
+      expect(local.getCachedDelegateData()?.companyUID, coB);
+      expect(CurrentSession.delegate?.companyUID, coB);
+    });
+
+    test('another chain copy of the same person (other uid, same phone) is '
+        'the same session', () async {
+      CurrentSession.set(user('marketing', companyUID: coA));
+      await local.refreshCachedDelegateData(
+          user('marketing', companyUID: coB, uid: 'u-chain-b'));
+      expect(CurrentSession.delegate?.uid, 'u-chain-b');
+    });
+
+    test('no session (after logout) or another person: does nothing',
+        () async {
+      await local.refreshCachedDelegateData(user('marketing', companyUID: coA));
+      expect(CurrentSession.delegate, isNull);
+      expect(local.getCachedDelegateData(), isNull);
+
+      await local.cacheDelegateData(user('marketing', companyUID: coA));
+      await local.refreshCachedDelegateData(other());
+      expect(CurrentSession.delegate?.uid, 'u-marketing');
+      expect(local.getCachedDelegateData()?.uid, 'u-marketing');
+    });
+
+    test('a late profile write after logout does not bring the user back',
+        () async {
+      await local.cacheDelegateData(user('marketing', companyUID: coA));
+      await local.clearCachedData();
+      await local.refreshCachedDelegateData(user('marketing', companyUID: coA));
+      expect(local.getCachedDelegateData(), isNull);
+      expect(CurrentSession.delegate, isNull);
+    });
+
+    test('AuthDelegateUpdated keeps the user signed in without «تذكرني»',
+        () async {
+      final mk = user('marketing', companyUID: coA);
+      final check = _MockCheckAutoLogin();
+      when(() => check(any())).thenAnswer((_) async => Right(mk));
+      final b = bloc(check, _MockLogout());
+      b.add(CheckAutoLoginRequested());
+      await b.stream.firstWhere((s) => s is AuthAuthenticated);
+
+      final renamed = DelegateModel.fromJson(
+          {...mk.toLocalJson(), 'fullName': 'fake renamed'}, mk.uid);
+      await local.refreshCachedDelegateData(renamed);
+      b.add(const AuthDelegateUpdated());
+      final next = await b.stream.firstWhere((s) => s is AuthAuthenticated);
+      expect((next as AuthAuthenticated).delegate.fullName, 'fake renamed');
+      expect(local.getCachedDelegateData(), isNull);
+      verify(() => check(any())).called(1);
+
+      b.add(AuthDelegateUpdated(other()));
+      await Future<void>.delayed(Duration.zero);
+      expect((b.state as AuthAuthenticated).delegate.fullName, 'fake renamed');
+      await b.close();
+    });
+
+    test('LoginRequested(rememberMe: true) still saves the copy', () async {
+      final mk = user('marketing', companyUID: coA);
+      final login = _MockLogin();
+      final cacheAll = _MockCacheAllDelegates();
+      when(() => login(any())).thenAnswer((_) async => Right([mk]));
+      when(() => cacheAll(any())).thenAnswer((_) async => const Right(null));
+      final cache = CacheDelegate(AuthRepositoryForCache(local));
+      final b = bloc(_MockCheckAutoLogin(), _MockLogout(),
+          login: login, cache: cache, cacheAll: cacheAll);
+      b.add(const LoginRequested(
+        phoneNumber: '01000000007',
+        password: 'fake-not-a-secret',
+        rememberMe: true,
+      ));
+      await b.stream.firstWhere((s) => s is AuthAuthenticated || s is AuthError);
+      expect(local.getCachedDelegateData()?.uid, mk.uid);
+      await b.close();
+    });
+
+    test('OrganizationSelected(rememberMe: true) still saves the copy',
+        () async {
+      final cache = CacheDelegate(AuthRepositoryForCache(local));
+      final b = bloc(_MockCheckAutoLogin(), _MockLogout(), cache: cache);
+      b.add(OrganizationSelected(
+        delegate: user('marketing', companyUID: coB),
+        rememberMe: true,
+      ));
+      await b.stream.firstWhere((s) => s is AuthAuthenticated);
+      expect(local.getCachedDelegateData()?.companyUID, coB);
+      await b.close();
+    });
+  });
+
   group('marketing screens without «تذكرني» (TAS-548)', () {
     setUp(() => CurrentSession.set(user('marketing', companyUID: coA)));
 
@@ -250,4 +365,17 @@ void main() {
       expect(await ds.getDelegates(org, coB), isEmpty);
     });
   });
+}
+
+/// The real cacheDelegate path (repository -> local data source) without the
+/// rest of [AuthRepository].
+class AuthRepositoryForCache extends Fake implements AuthRepository {
+  AuthRepositoryForCache(this.local);
+  final AuthLocalDataSource local;
+
+  @override
+  Future<Either<Failure, void>> cacheDelegate(Delegate delegate) async {
+    await local.cacheDelegateData(delegate as DelegateModel);
+    return const Right(null);
+  }
 }
