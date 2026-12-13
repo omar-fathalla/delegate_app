@@ -12527,6 +12527,12 @@ abstract class AppLocalizations {
   /// **'Approved branches ({count}):'**
   String hrTabsApprovedBranches(int count);
 
+  /// TAS-856: branch label on a pending or rejected photo permission card in HR.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested branches ({count}):'**
+  String hrTabsRequestedBranches(int count);
+
   /// No description provided for @hrTabsCancelRequest.
   ///
   /// In en, this message translates to:
@@ -12593,23 +12599,11 @@ abstract class AppLocalizations {
   /// **'Branch scope:'**
   String get hrTabsBranchScope;
 
-  /// No description provided for @hrTabsAllBranchesCount.
-  ///
-  /// In en, this message translates to:
-  /// **'All branches ({count})'**
-  String hrTabsAllBranchesCount(int count);
-
   /// No description provided for @hrTabsPermissionAppliesAllBranches.
   ///
   /// In en, this message translates to:
   /// **'The photo permission will apply automatically to all approved company branches.'**
   String get hrTabsPermissionAppliesAllBranches;
-
-  /// No description provided for @hrTabsSubmitForApproval.
-  ///
-  /// In en, this message translates to:
-  /// **'Submit for approval (all branches)'**
-  String get hrTabsSubmitForApproval;
 
   /// No description provided for @hrTabsChainsLoadError.
   ///
@@ -14639,6 +14633,18 @@ abstract class AppLocalizations {
   /// **'Approved branches ({count})'**
   String sppApprovedBranches(int count);
 
+  /// TAS-856: branch label on a pending or rejected photo permission card.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested branches ({count})'**
+  String sppRequestedBranches(int count);
+
+  /// No description provided for @sppNoRequestedBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No requested branches'**
+  String get sppNoRequestedBranches;
+
   /// TAS-730 live tracking / photo permissions
   ///
   /// In en, this message translates to:
@@ -16352,20 +16358,20 @@ abstract class AppLocalizations {
   /// TAS-758 photo permission request
   ///
   /// In en, this message translates to:
-  /// **'{chain} branches ({count})'**
-  String photoReqChainBranchesCount(String chain, int count);
-
-  /// TAS-758 photo permission request
-  ///
-  /// In en, this message translates to:
   /// **'The photo permission will apply automatically to all branches of ({chain}) only.'**
   String photoReqAppliesChainBranches(String chain);
 
-  /// TAS-758 photo permission request
+  /// TAS-856: the branch scope chip on the photo permission request sheets (count only; the chain name is in the line under it).
   ///
   /// In en, this message translates to:
-  /// **'Submit for approval ({chain} branches)'**
-  String photoReqSubmitChainBranches(String chain);
+  /// **'{count, plural, =1{1 branch} other{{count} branches}}'**
+  String photoReqBranchesCount(int count);
+
+  /// TAS-856: submit button of the photo permission request sheets (supervisor and HR); the chain is named in the scope card above.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for approval'**
+  String get photoReqSubmitForApproval;
 
   /// TAS-758 photo permission request
   ///
@@ -16382,7 +16388,7 @@ abstract class AppLocalizations {
   /// TAS-758 photo permission request
   ///
   /// In en, this message translates to:
-  /// **'The photo permission request was sent to the marketing team.'**
+  /// **'Your photo permission request was sent for approval.'**
   String get photoReqSent;
 
   /// No description provided for @approverChainAdministration.

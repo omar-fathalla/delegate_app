@@ -5841,6 +5841,15 @@
       }
     }
   },
+  "hrTabsRequestedBranches": "Requested branches ({count}):",
+  "@hrTabsRequestedBranches": {
+    "description": "TAS-856: branch label on a pending or rejected photo permission card in HR.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "hrTabsCancelRequest": "Cancel request",
   "hrTabsViewPermissionPhotos": "View this permission's photos",
   "hrTabsAllCompanyBranches": "All company branches",
@@ -5873,16 +5882,7 @@
     }
   },
   "hrTabsBranchScope": "Branch scope:",
-  "hrTabsAllBranchesCount": "All branches ({count})",
-  "@hrTabsAllBranchesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "hrTabsPermissionAppliesAllBranches": "The photo permission will apply automatically to all approved company branches.",
-  "hrTabsSubmitForApproval": "Submit for approval (all branches)",
   "hrTabsChainsLoadError": "Could not load the chains right now. Check your connection and try again.",
   "hrTabsChainsSubmitError": "Could not send the request right now. Please try again.",
   "hrTabsAddCompanyChains": "Add chains to the company",
@@ -7287,6 +7287,16 @@
       }
     }
   },
+  "sppRequestedBranches": "Requested branches ({count})",
+  "@sppRequestedBranches": {
+    "description": "TAS-856: branch label on a pending or rejected photo permission card.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sppNoRequestedBranches": "No requested branches",
   "sppNoApprovedBranches": "No approved branches",
   "@sppNoApprovedBranches": {
     "description": "TAS-730 live tracking / photo permissions"
@@ -8757,18 +8767,6 @@
       }
     }
   },
-  "photoReqChainBranchesCount": "{chain} branches ({count})",
-  "@photoReqChainBranchesCount": {
-    "description": "TAS-758 photo permission request",
-    "placeholders": {
-      "chain": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "photoReqAppliesChainBranches": "The photo permission will apply automatically to all branches of ({chain}) only.",
   "@photoReqAppliesChainBranches": {
     "description": "TAS-758 photo permission request",
@@ -8778,14 +8776,18 @@
       }
     }
   },
-  "photoReqSubmitChainBranches": "Submit for approval ({chain} branches)",
-  "@photoReqSubmitChainBranches": {
-    "description": "TAS-758 photo permission request",
+  "photoReqBranchesCount": "{count, plural, =1{1 branch} other{{count} branches}}",
+  "@photoReqBranchesCount": {
+    "description": "TAS-856: the branch scope chip on the photo permission request sheets (count only; the chain name is in the line under it).",
     "placeholders": {
-      "chain": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
+  },
+  "photoReqSubmitForApproval": "Submit for approval",
+  "@photoReqSubmitForApproval": {
+    "description": "TAS-856: submit button of the photo permission request sheets (supervisor and HR); the chain is named in the scope card above."
   },
   "photoReqBranchesLoadFailed": "Couldn't load the chain's branches, so the request can't be sent. Try again.",
   "@photoReqBranchesLoadFailed": {
@@ -8795,7 +8797,7 @@
   "@photoReqNoBranches": {
     "description": "TAS-758 photo permission request"
   },
-  "photoReqSent": "The photo permission request was sent to the marketing team.",
+  "photoReqSent": "Your photo permission request was sent for approval.",
   "@photoReqSent": {
     "description": "TAS-758 photo permission request"
   },

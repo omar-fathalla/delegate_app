@@ -7336,6 +7336,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String hrTabsRequestedBranches(int count) {
+    return 'Requested branches ($count):';
+  }
+
+  @override
   String get hrTabsCancelRequest => 'Cancel request';
 
   @override
@@ -7375,16 +7380,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrTabsBranchScope => 'Branch scope:';
 
   @override
-  String hrTabsAllBranchesCount(int count) {
-    return 'All branches ($count)';
-  }
-
-  @override
   String get hrTabsPermissionAppliesAllBranches =>
       'The photo permission will apply automatically to all approved company branches.';
-
-  @override
-  String get hrTabsSubmitForApproval => 'Submit for approval (all branches)';
 
   @override
   String get hrTabsChainsLoadError =>
@@ -8622,6 +8619,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sppRequestedBranches(int count) {
+    return 'Requested branches ($count)';
+  }
+
+  @override
+  String get sppNoRequestedBranches => 'No requested branches';
+
+  @override
   String get sppNoApprovedBranches => 'No approved branches';
 
   @override
@@ -9659,19 +9664,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String photoReqChainBranchesCount(String chain, int count) {
-    return '$chain branches ($count)';
-  }
-
-  @override
   String photoReqAppliesChainBranches(String chain) {
     return 'The photo permission will apply automatically to all branches of ($chain) only.';
   }
 
   @override
-  String photoReqSubmitChainBranches(String chain) {
-    return 'Submit for approval ($chain branches)';
+  String photoReqBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get photoReqSubmitForApproval => 'Submit for approval';
 
   @override
   String get photoReqBranchesLoadFailed =>
@@ -9683,7 +9692,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photoReqSent =>
-      'The photo permission request was sent to the marketing team.';
+      'Your photo permission request was sent for approval.';
 
   @override
   String get approverChainAdministration => 'Chain administration';

@@ -3592,6 +3592,7 @@
   "hrTabsExpired": "منتهي",
   "hrTabsDepartment": "القسم: {department}",
   "hrTabsApprovedBranches": "الفروع المعتمدة ({count}):",
+  "hrTabsRequestedBranches": "الفروع المطلوبة ({count}):",
   "hrTabsCancelRequest": "إلغاء الطلب",
   "hrTabsViewPermissionPhotos": "عرض صور هذا الإذن",
   "hrTabsAllCompanyBranches": "جميع فروع الشركة",
@@ -3603,9 +3604,7 @@
   "hrTabsStartDate": "تاريخ البداية: {date}",
   "hrTabsEndDate": "تاريخ النهاية: {date}",
   "hrTabsBranchScope": "نطاق الفروع:",
-  "hrTabsAllBranchesCount": "جميع الفروع ({count})",
   "hrTabsPermissionAppliesAllBranches": "سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة المعتمدة.",
-  "hrTabsSubmitForApproval": "إرسال الطلب للاعتماد (شامل كل الفروع)",
   "hrTabsChainsLoadError": "تعذر تحميل السلاسل الآن. تحقق من الاتصال وحاول مرة أخرى.",
   "hrTabsChainsSubmitError": "تعذر إرسال الطلب الآن، حاول مرة أخرى.",
   "hrTabsAddCompanyChains": "إضافة سلاسل للشركة",
@@ -3944,6 +3943,8 @@
   "sppViewPhotos": "عرض الصور",
   "sppAlreadyActive": "يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.",
   "sppApprovedBranches": "الفروع المعتمدة ({count})",
+  "sppRequestedBranches": "الفروع المطلوبة ({count})",
+  "sppNoRequestedBranches": "مفيش فروع مطلوبة",
   "sppNoApprovedBranches": "لا توجد فروع معتمدة",
   "sppShowLess": "عرض أقل",
   "sppShowMore": "عرض المزيد",
@@ -5083,18 +5084,6 @@
       }
     }
   },
-  "photoReqChainBranchesCount": "فروع {chain} ({count})",
-  "@photoReqChainBranchesCount": {
-    "description": "TAS-758 photo permission request",
-    "placeholders": {
-      "chain": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "photoReqAppliesChainBranches": "سيتم تطبيق إذن التصوير تلقائياً على كافة فروع ({chain}) فقط.",
   "@photoReqAppliesChainBranches": {
     "description": "TAS-758 photo permission request",
@@ -5104,15 +5093,8 @@
       }
     }
   },
-  "photoReqSubmitChainBranches": "إرسال الطلب للاعتماد (فروع {chain})",
-  "@photoReqSubmitChainBranches": {
-    "description": "TAS-758 photo permission request",
-    "placeholders": {
-      "chain": {
-        "type": "String"
-      }
-    }
-  },
+  "photoReqBranchesCount": "{count, plural, =0{مفيش فروع} =1{فرع واحد} =2{فرعين} few{{count} فروع} many{{count} فرع} other{{count} فرع}}",
+  "photoReqSubmitForApproval": "إرسال الطلب للاعتماد",
   "photoReqBranchesLoadFailed": "تعذّر تحميل فروع السلسلة، ولا يمكن إرسال الطلب. حاول مرة أخرى.",
   "@photoReqBranchesLoadFailed": {
     "description": "TAS-758 photo permission request"
@@ -5121,7 +5103,7 @@
   "@photoReqNoBranches": {
     "description": "TAS-758 photo permission request"
   },
-  "photoReqSent": "تم إرسال طلب إذن التصوير بنجاح إلى إدارة التسويق.",
+  "photoReqSent": "اتبعت طلب إذن التصوير للموافقة",
   "@photoReqSent": {
     "description": "TAS-758 photo permission request"
   },
