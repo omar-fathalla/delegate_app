@@ -152,6 +152,11 @@ void main() {
       final call = find.byKey(const ValueKey('penalty_call_$_penaltyId'));
       expect(call, findsOneWidget);
       expect(t.widget(call), isA<IconButton>());
+      expect(
+        t.widget<IconButton>(call).onPressed,
+        isNotNull,
+        reason: 'the only call action on the card must stay enabled',
+      );
       expect(find.byIcon(Icons.phone_forwarded_rounded), findsOneWidget);
 
       // The name takes the free space up to the date and ends with «…».

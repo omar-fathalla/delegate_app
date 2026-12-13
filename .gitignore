@@ -129,3 +129,6 @@ android/app/keystore_base64*.txt
 
 # QA logs and screenshots stay local (TAS-848 review note)
 qa-screens/
+
+# Flutter golden failure output (TAS-845)
+**/failures/*.png
