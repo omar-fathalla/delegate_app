@@ -128,6 +128,14 @@
   "@tooManyLoginAttempts": {
     "description": "Delegate login lockout message"
   },
+  "loginOtpPhoneLinkedElsewhere": "This mobile number belongs to another account, so we can't send the verification code. Contact support.",
+  "@loginOtpPhoneLinkedElsewhere": {
+    "description": "TAS-896: the delegate's phone sits on another Auth account (staff or another delegate)"
+  },
+  "loginOtpPhoneUnavailable": "Mobile verification is temporarily unavailable. Please try again.",
+  "@loginOtpPhoneUnavailable": {
+    "description": "TAS-896: the server could not prepare the phone step of the delegate login"
+  },
   "loginTemporarilyUnavailable": "Sign-in is temporarily unavailable. Please try again.",
   "@loginTemporarilyUnavailable": {
     "description": "Delegate login service unavailable"

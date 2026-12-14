@@ -110,6 +110,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم تجاوز عدد المحاولات. يرجى المحاولة لاحقاً.';
 
   @override
+  String get loginOtpPhoneLinkedElsewhere =>
+      'رقم الجوال مرتبط بحساب آخر، فلا يمكن إرسال رمز التحقق. تواصل مع الدعم الفني.';
+
+  @override
+  String get loginOtpPhoneUnavailable =>
+      'تعذر تجهيز التحقق من رقم الجوال. يرجى المحاولة مرة أخرى.';
+
+  @override
   String get loginTemporarilyUnavailable =>
       'تعذر تسجيل الدخول حالياً. يرجى المحاولة مرة أخرى.';
 
