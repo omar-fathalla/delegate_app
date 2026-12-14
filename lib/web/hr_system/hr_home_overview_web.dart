@@ -371,25 +371,36 @@ class _UnreadNotificationsState extends State<_UnreadNotifications> {
   NotificationBloc? _bloc;
   StreamSubscription<NotificationState>? _blocSub;
 
-  /// The side sheet's count while it is open (TAS-957). Wins over the bell
-  /// bloc until that bloc brings a new value from the server.
+  /// The last count read from the server.
+  int _count = 0;
+
+  /// The side sheet's count while it is open (TAS-957). Shown until the
+  /// next server read after the sheet closes.
   int? _live;
 
   @override
   void initState() {
     super.initState();
-    if (di.sl.isRegistered<NotificationBloc>()) {
-      _bloc = di.sl<NotificationBloc>();
-      _blocSub = _bloc!.stream.listen((_) {
-        if (mounted && _live != null) setState(() => _live = null);
-      });
-      _subscribe();
-    }
+    _listen();
   }
 
-  void _subscribe() {
+  /// One bell bloc per server read: its first [NotificationLoaded] is that
+  /// read's answer, even when the number did not change (an equal state
+  /// would not be emitted again by a reused bloc, and the sheet's count
+  /// would then stay on the bell for good).
+  void _listen() {
+    if (!di.sl.isRegistered<NotificationBloc>()) return;
     final d = widget.delegate;
-    _bloc!.add(
+    final bloc = di.sl<NotificationBloc>();
+    _bloc = bloc;
+    _blocSub = bloc.stream.listen((state) {
+      if (!mounted || state is! NotificationLoaded) return;
+      setState(() {
+        _count = state.unreadCount;
+        _live = null;
+      });
+    });
+    bloc.add(
       SubscribeToUnreadCount(
         delegateUid: d.uid,
         organizationId: d.organizationUID,
@@ -400,47 +411,41 @@ class _UnreadNotificationsState extends State<_UnreadNotifications> {
     );
   }
 
+  Future<void> _stop() async {
+    final sub = _blocSub;
+    final bloc = _bloc;
+    _blocSub = null;
+    _bloc = null;
+    await sub?.cancel();
+    await bloc?.close();
+  }
+
   /// The sheet's unread count, shown at once while the sheet is open.
   void showLive(int count) {
     if (!mounted || _live == count) return;
     setState(() => _live = count);
   }
 
-  /// Reads the count from the server again (after the sheet closed). If the
-  /// server still has the old number (a write not landed yet), the bloc
-  /// state does not change and the sheet's count stays on the bell.
+  /// Reads the count from the server again (after the sheet closed). The
+  /// sheet's count stays on the bell until that answer arrives.
   void refresh() {
-    final bloc = _bloc;
-    if (!mounted || bloc == null || bloc.isClosed) return;
-    _subscribe();
+    if (!mounted || _bloc == null) return;
+    _stop();
+    _listen();
   }
 
   @override
   void dispose() {
-    _blocSub?.cancel();
-    _bloc?.close();
+    _stop();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final bloc = _bloc;
-    if (bloc == null) {
-      return _UnreadNotificationsScope(
-        state: this,
-        count: _live ?? 0,
-        child: widget.child,
-      );
-    }
-    return BlocBuilder<NotificationBloc, NotificationState>(
-      bloc: bloc,
-      builder: (context, state) => _UnreadNotificationsScope(
-        state: this,
-        count: _live ?? (state is NotificationLoaded ? state.unreadCount : 0),
-        child: widget.child,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _UnreadNotificationsScope(
+    state: this,
+    count: _live ?? _count,
+    child: widget.child,
+  );
 }
 
 class _UnreadNotificationsScope extends InheritedWidget {

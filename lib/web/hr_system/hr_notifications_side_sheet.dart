@@ -109,13 +109,13 @@ Future<void> showHrNotificationsSideSheet(
       ),
     );
   } finally {
+    bridge?.setSheetOpen(false);
     if (unreadSub != null) {
       // A delete sent on pop (undo snackbar still up) lowers the count in
       // the bloc a few microtasks later; let it reach the bell first.
       await Future<void>.delayed(Duration.zero);
       await unreadSub.cancel();
     }
-    bridge?.setSheetOpen(false);
     if (ownsBloc) await resolved.close();
     final node = bridge?.notificationsFocus;
     if (node != null && node.context != null) {

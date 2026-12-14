@@ -1,7 +1,7 @@
 // TAS-957: the HR web header bell follows the notifications side sheet. It
 // shows the sheet's count while the sheet is open, and reads the server
-// again once it closes; a late server read with the old number does not put
-// it back, and a page gone before the sheet closes gets no event.
+// again once it closes; that answer wins, also when it is the same number
+// as before. A page gone before the sheet closes gets no event.
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
@@ -102,19 +102,25 @@ void main() {
   });
 
   late _MockUnread bellUnread;
-  late int bellBlocs;
+
+  /// Server answers for the bell, one per read; the last one repeats.
+  late List<Stream<int> Function()> answers;
+  late ValueNotifier<bool> showPage;
 
   setUp(() {
     WebRuntimePolicy.debugIsWebOverride = true;
     hrNotificationsSheetDebugNow = () => DateTime(2026, 11, 30, 12);
     SharedPreferences.setMockInitialValues({});
     bellUnread = _MockUnread();
-    bellBlocs = 0;
-    // The bell's bloc: every server read still says 2 (the write has not
-    // landed yet), the worst case for the race in the review (note 1).
-    when(() => bellUnread(any())).thenAnswer((_) => Stream.value(2));
+    showPage = ValueNotifier<bool>(true);
+    answers = [() => Stream.value(2)];
+    var reads = 0;
+    when(() => bellUnread(any())).thenAnswer((_) {
+      final i = reads < answers.length ? reads : answers.length - 1;
+      reads++;
+      return answers[i]();
+    });
     di.sl.registerFactory<NotificationBloc>(() {
-      bellBlocs++;
       return NotificationBloc(
         getNotifications: _MockGetAll(),
         getUnreadCount: bellUnread,
@@ -130,6 +136,7 @@ void main() {
     WebRuntimePolicy.debugIsWebOverride = null;
     hrNotificationsSheetDebugNow = null;
     await di.sl.unregister<NotificationBloc>();
+    showPage.dispose();
   });
 
   /// The sheet's own bloc: two unread, and both read after «تعليم الكل».
@@ -161,13 +168,10 @@ void main() {
     );
   }
 
-  final showPage = ValueNotifier<bool>(true);
-
   Future<NotificationBloc> pump(WidgetTester t) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    showPage.value = true;
     final sheet = sheetBloc();
     addTearDown(sheet.close);
     await t.pumpWidget(
@@ -224,12 +228,12 @@ void main() {
     }
   }
 
-  testWidgets('«تعليم الكل» then close: the bell is 0, also when the server '
-      'read after closing still says 2', (t) async {
+  testWidgets('«تعليم الكل»: the bell is 0 while the sheet is open, and the '
+      'server read after closing confirms it', (t) async {
+    answers = [() => Stream.value(2), () => Stream.value(0)];
     await pump(t);
     await t.tap(find.byKey(const ValueKey('hr_notifications_mark_all')));
     await t.pumpAndSettle();
-    // The bell follows while the sheet is still open.
     expect(find.text('bell 0'), findsOneWidget);
     await close(t);
     expect(find.text('bell 0'), findsOneWidget);
@@ -237,9 +241,19 @@ void main() {
     verify(() => bellUnread(any())).called(2);
   });
 
-  testWidgets('a real server change after closing wins', (t) async {
+  testWidgets('the server answer after closing wins, also when it is the old '
+      'number (new notifications came in)', (t) async {
     await pump(t);
-    when(() => bellUnread(any())).thenAnswer((_) => Stream.value(5));
+    await t.tap(find.byKey(const ValueKey('hr_notifications_mark_all')));
+    await t.pumpAndSettle();
+    expect(find.text('bell 0'), findsOneWidget);
+    await close(t);
+    expect(find.text('bell 2'), findsOneWidget);
+  });
+
+  testWidgets('a real server change after closing wins', (t) async {
+    answers = [() => Stream.value(2), () => Stream.value(5)];
+    await pump(t);
     await close(t);
     expect(find.text('bell 5'), findsOneWidget);
   });
@@ -249,10 +263,14 @@ void main() {
     await close(t);
     expect(find.text('bell 2'), findsOneWidget);
     verify(() => bellUnread(any())).called(2);
-    expect(bellBlocs, 1);
   });
 
-  testWidgets('deleting an unread one lowers the bell by 1', (t) async {
+  testWidgets('deleting an unread one: the bell shows 1 until the server '
+      'answers', (t) async {
+    // The read after closing has not answered yet.
+    final pending = StreamController<int>();
+    addTearDown(pending.close);
+    answers = [() => Stream.value(2), () => pending.stream];
     await pump(t);
     final row = find.byKey(const ValueKey('hr_notification_row_n1'));
     await t.tap(find.descendant(of: row, matching: find.byTooltip('المزيد')));
@@ -261,6 +279,9 @@ void main() {
     await t.pumpAndSettle();
     // Close while the undo snackbar is still up: the delete is sent then.
     await close(t);
+    expect(find.text('bell 1'), findsOneWidget);
+    pending.add(1);
+    await t.pumpAndSettle();
     expect(find.text('bell 1'), findsOneWidget);
   });
 
