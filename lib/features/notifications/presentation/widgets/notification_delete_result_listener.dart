@@ -43,13 +43,23 @@ class NotificationDeleteResultListener extends StatelessWidget {
       },
       listener: (context, state) {
         final id = (state as NotificationLoaded).markAllReadFailureId!;
-        context.read<NotificationBloc>().add(
-          NotificationMarkAllReadFailureShown(id),
+        _ack(context, NotificationMarkAllReadFailureShown(id));
+        showTashilSnackBar(
+          context,
+          AppLocalizations.of(context)!.markAllReadFailed,
         );
-        showTashilSnackBar(context, AppLocalizations.of(context)!.markAllReadFailed);
       },
       child: _deleteListener(),
     );
+  }
+
+  /// Marks a one-time result as shown. TAS-1010: the HR web side sheet
+  /// closes a bloc it built as soon as its route is popped, but a delete
+  /// sent on close can answer while the sheet is still animating away; the
+  /// result then arrives on a closed bloc, which takes no more events.
+  static void _ack(BuildContext context, NotificationEvent event) {
+    final bloc = context.read<NotificationBloc>();
+    if (!bloc.isClosed) bloc.add(event);
   }
 
   Widget _deleteListener() {
@@ -63,9 +73,7 @@ class NotificationDeleteResultListener extends StatelessWidget {
       },
       listener: (context, state) {
         final result = (state as NotificationLoaded).deleteResult!;
-        context.read<NotificationBloc>().add(
-          NotificationDeleteResultShown(result.id),
-        );
+        _ack(context, NotificationDeleteResultShown(result.id));
         if (result.succeeded && !showSuccess) return;
         final l10n = AppLocalizations.of(context)!;
         final single = result.kind == NotificationDeleteKind.single;
