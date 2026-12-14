@@ -141,6 +141,7 @@
     "test:rules:tas684": "bash scripts/emulators_exec.sh --only firestore --project demo-tas684 \"node --test test/rules/tas684-invite-mail.test.js\"",
     "test:rules:tas738": "bash scripts/emulators_exec.sh --only firestore --project demo-tas738 \"node --test test/rules/tas738-unbind-scope-keys.test.js\"",
     "test:rules:tas824": "bash scripts/emulators_exec.sh --only firestore --project demo-tas824 \"node --test test/rules/tas824-unbind-status-transitions.test.js\"",
+    "test:rules:tas862": "bash scripts/emulators_exec.sh --only firestore --project demo-tas862 \"node --test test/rules/tas862-status-reason-lock.test.js\"",
     "test:rules:tas873": "bash scripts/emulators_exec.sh --only firestore --project demo-tas873 \"node --test test/rules/tas873-unbind-closed-read-only.test.js\"",
     "test:rules:tas685": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas685 \"node --test test/rules/tas685-staging-web-upload.test.js\"",
     "test:rules:tas901": "bash scripts/emulators_exec.sh --only firestore --project demo-tas901 \"node --test test/rules/tas901-bulk-logout-chains.test.js\"",
