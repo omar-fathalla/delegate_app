@@ -1,6 +1,8 @@
 // TAS-667: deleting a delegate from the profile reports a partial delete
 // instead of success, and each role runs only the steps the rules allow it
 // (test/rules/tas667-profile-delete-steps.test.js).
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/data/delete_delegate_records.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -233,6 +235,48 @@ void main() {
       );
       expect(await exists(copy(o1)), isTrue);
     });
+  });
+
+  test('nothing in the caller\'s reach: refused, not a success', () async {
+    // The delegate only lives in another chain.
+    final res = deleteDelegateRecords(
+      db,
+      uid: uid,
+      companyUID: co,
+      caller: const DelegateDeleteCaller(
+        role: UserRole.organizationAdmin,
+        organizationUID: 'seed-fake-tas667-o3',
+      ),
+    );
+    await expectLater(res, throwsA(isA<DelegateDeleteFailed>()));
+    expect(await exists(copy(o1)), isTrue);
+    expect(await exists(copy(o2)), isTrue);
+  });
+
+  test('a step that never answers is reported, not waited on', () async {
+    final res = await deleteDelegateRecords(
+      db,
+      uid: uid,
+      companyUID: co,
+      caller: superAdmin,
+      stepTimeout: const Duration(milliseconds: 200),
+      deleteStorage: () => Completer<void>().future,
+    );
+    expect(res.failed.map((f) => f.step), [DelegateDeleteStep.storage]);
+    expect(await exists(copy(o1)), isFalse);
+  });
+
+  test('no companyUID: step 2 is the delete, own chain only', () async {
+    final res = await deleteDelegateRecords(
+      db,
+      uid: uid,
+      companyUID: '',
+      caller: chainAdmin,
+    );
+    expect(res.isPartial, isFalse);
+    expect(await exists('delegates/old-$o1'), isFalse);
+    expect(await exists(copy(o1)), isFalse); // has organizationUID o1
+    expect(await exists(copy(o2)), isTrue);
   });
 
   test('a role without steps is refused', () async {

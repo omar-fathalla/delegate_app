@@ -18,6 +18,7 @@ void main() {
   Future<void> pumpAndRun(
     WidgetTester tester, {
     bool online = true,
+    bool settle = true,
     required Future<DelegateDeleteResult> Function() delete,
   }) async {
     popped = Completer<Object?>();
@@ -64,7 +65,12 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('delete'));
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
   }
 
   final boom = StateError('boom');
@@ -130,5 +136,19 @@ void main() {
     expect(find.textContaining('مفيش نت'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(popped.isCompleted, isFalse);
+  });
+  testWidgets('back button during the delete keeps the dialog and the '
+      'profile; the result still closes the profile with true', (tester) async {
+    final pending = Completer<DelegateDeleteResult>();
+    await pumpAndRun(tester, settle: false, delete: () => pending.future);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(popped.isCompleted, isFalse);
+    pending.complete(const DelegateDeleteResult([]));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(await popped.future, isTrue);
   });
 }

@@ -1,7 +1,7 @@
 /**
  * TAS-667: which steps of deleting a delegate from the profile screen
  * (deleteDelegateRecords + the Storage step) each role is allowed to run.
- * The app keeps the same table in code (DelegateDeleteStep / stepsForRole);
+ * The app keeps the same table in code (`delegateDeleteStepsByRole` in lib/features/profile/data/delete_delegate_records.dart);
  * a deny here means the app must not try that step for that role, or a
  * "partial delete" message would show after every delete.
  *

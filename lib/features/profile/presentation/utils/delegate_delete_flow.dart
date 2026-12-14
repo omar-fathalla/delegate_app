@@ -38,35 +38,45 @@ Future<DelegateDeleteOutcome> runDelegateDeleteFlow(
   }
   if (!context.mounted) return DelegateDeleteOutcome.failed;
 
+  // The dialog's own route, removed by handle: a blind pop() could close
+  // the profile if the dialog were already gone. PopScope blocks the system
+  // back button while the delete runs (barrierDismissible does not).
   final dialogNavigator = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
+  final dialog = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => Center(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(TashilSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: TashilSpacing.lg),
-              Text(
-                isArabic ? 'جاري حذف المندوب...' : 'Deleting delegate...',
-                style: Theme.of(ctx).textTheme.titleSmall,
-              ),
-            ],
+    builder: (ctx) => PopScope(
+      canPop: false,
+      child: Center(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.all(TashilSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: TashilSpacing.lg),
+                Text(
+                  isArabic ? 'جاري حذف المندوب...' : 'Deleting delegate...',
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+              ],
+            ),
           ),
         ),
       ),
     ),
   );
+  dialogNavigator.push(dialog);
+  void closeDialog() {
+    if (dialog.isActive) dialogNavigator.removeRoute(dialog);
+  }
 
   DelegateDeleteResult result;
   try {
     result = await delete();
   } catch (e, st) {
-    dialogNavigator.pop();
+    closeDialog();
     if (context.mounted) {
       // TAS-451: no raw error text (10.2).
       AppSnackBar.showError(
@@ -76,7 +86,7 @@ Future<DelegateDeleteOutcome> runDelegateDeleteFlow(
     }
     return DelegateDeleteOutcome.failed;
   }
-  dialogNavigator.pop();
+  closeDialog();
   onDeleted?.call();
 
   final DelegateDeleteOutcome outcome;

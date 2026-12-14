@@ -95,22 +95,42 @@ class DelegateDeleteFailed implements Exception {
 
 /// How long a delete waits for the server before it counts as queued
 /// offline (same idea as TAS-661 `awaitAcceptedWrite`), so the loading
-/// dialog never hangs when the connection drops in the middle.
+/// dialog never hangs when the connection drops in the middle. A queued
+/// delete is not confirmed: its step is reported (partial delete).
 const Duration kDelegateDeleteWriteGrace = Duration(seconds: 10);
 
-Future<void> _acceptedDelete(
+/// The longest one step (its reads and deletes) may take before it counts
+/// as failed, so the loading dialog has an upper bound.
+const Duration kDelegateDeleteStepTimeout = Duration(seconds: 30);
+
+/// A delete the server did not confirm within [kDelegateDeleteWriteGrace]:
+/// it is queued locally and may still be refused later.
+class DelegateDeleteUnconfirmed implements Exception {
+  const DelegateDeleteUnconfirmed(this.paths, this.deleted);
+  final List<String> paths;
+
+  /// Docs deleted by the step, the queued ones included.
+  final int deleted;
+  @override
+  String toString() => 'DelegateDeleteUnconfirmed: ${paths.join(', ')}';
+}
+
+/// Deletes one doc; false when the server did not answer within [grace].
+Future<bool> _acceptedDelete(
   DocumentReference<Map<String, dynamic>> ref,
   Duration grace,
 ) async {
   final write = ref.delete();
   try {
     await write.timeout(grace);
+    return true;
   } on TimeoutException {
     unawaited(
       write.catchError((Object e) {
         debugPrint('TAS-667 delete ${ref.path}: queued delete refused ($e)');
       }),
     );
+    return false;
   }
 }
 
@@ -123,8 +143,11 @@ Future<void> _acceptedDelete(
 /// * Every later step the role is allowed is tried; its error is collected
 ///   in [DelegateDeleteResult.failed], since the delegate is already gone
 ///   from the chains (step 2 included: a retry would find no copy).
-/// * When there is no step 1 (empty `companyUID`), step 2 is the delete:
-///   its error throws.
+/// * Steps 1 and 2 together must delete at least one copy, otherwise the
+///   delete failed (nothing of this delegate in the caller's reach): it
+///   throws, so success is never shown for a delegate that is still there.
+/// * A delete the server did not confirm in time, or a step that took
+///   longer than [stepTimeout], is reported as failed (partial delete).
 /// * [deleteStorage] runs step 6 (Storage); null skips it.
 Future<DelegateDeleteResult> deleteDelegateRecords(
   FirebaseFirestore firestore, {
@@ -133,33 +156,35 @@ Future<DelegateDeleteResult> deleteDelegateRecords(
   required DelegateDeleteCaller caller,
   Future<void> Function()? deleteStorage,
   Duration writeGrace = kDelegateDeleteWriteGrace,
+  Duration stepTimeout = kDelegateDeleteStepTimeout,
 }) async {
+  final id = uid.trim();
+  final co = companyUID.trim();
   final steps = caller.steps;
   final org = caller.organizationUID.trim();
-  if (steps.isEmpty || uid.trim().isEmpty) {
+  if (steps.isEmpty || id.isEmpty) {
     throw DelegateDeleteFailed('role ${caller.role.name} cannot delete');
   }
   if (caller.isChainAdmin && org.isEmpty) {
     throw const DelegateDeleteFailed('chain admin without organizationUID');
   }
   final failed = <DelegateDeleteStepError>[];
-  final hasChainStep =
-      companyUID.isNotEmpty && steps.contains(DelegateDeleteStep.chainCopies);
+  var copiesDeleted = 0;
 
-  // 1. Chain copies. Errors are thrown.
-  if (hasChainStep) {
-    final copies = await findDelegateChainCopies(
-      firestore,
-      companyUID: companyUID,
-      uid: uid,
-      organizationUIDs: caller.isChainAdmin ? [org] : null,
-    );
-    // TAS-860: one after the other, not in parallel. Each delete fires
-    // onDelegateLinkDeleted, which closes the requests only when it sees no
-    // copy left; two parallel deletes could each still see the other copy.
-    for (final c in copies) {
-      await _acceptedDelete(c.reference, writeGrace);
+  /// Deletes [refs] one after the other; throws [DelegateDeleteUnconfirmed]
+  /// at the end when some were only queued. Returns how many were deleted
+  /// (queued ones included).
+  Future<int> deleteAll(
+    Iterable<DocumentReference<Map<String, dynamic>>> refs,
+  ) async {
+    final unconfirmed = <String>[];
+    var n = 0;
+    for (final r in refs) {
+      if (!await _acceptedDelete(r, writeGrace)) unconfirmed.add(r.path);
+      n++;
     }
+    if (unconfirmed.isNotEmpty) throw DelegateDeleteUnconfirmed(unconfirmed, n);
+    return n;
   }
 
   Future<void> run(
@@ -168,34 +193,64 @@ Future<DelegateDeleteResult> deleteDelegateRecords(
   ) async {
     if (!steps.contains(step)) return;
     try {
-      await body();
+      await body().timeout(stepTimeout);
     } catch (e, st) {
       failed.add(DelegateDeleteStepError(step, e, st));
     }
   }
 
-  // 2. Other copies by uid. A chain admin only lists his chain's copies:
-  // the rules are not filters, so the unscoped query is denied for him.
-  Future<void> groupCopies() async {
-    Query<Map<String, dynamic>> q = firestore
-        .collectionGroup('delegates')
-        .where('uid', isEqualTo: uid);
-    if (caller.isChainAdmin) {
-      q = q.where('organizationUID', isEqualTo: org);
-    }
-    final group = await q.get();
-    for (final doc in group.docs) {
-      await _acceptedDelete(doc.reference, writeGrace);
+  // 1. Chain copies. Errors are thrown (an unconfirmed delete is reported).
+  final hasChainStep =
+      co.isNotEmpty && steps.contains(DelegateDeleteStep.chainCopies);
+  if (hasChainStep) {
+    try {
+      await () async {
+        final copies = await findDelegateChainCopies(
+          firestore,
+          companyUID: co,
+          uid: id,
+          organizationUIDs: caller.isChainAdmin ? [org] : null,
+        );
+        // TAS-860: one after the other, not in parallel. Each delete fires
+        // onDelegateLinkDeleted, which closes the requests only when it sees
+        // no copy left; two parallel deletes could each still see the other.
+        copiesDeleted += await deleteAll(copies.map((c) => c.reference));
+      }().timeout(stepTimeout);
+    } on DelegateDeleteUnconfirmed catch (e, st) {
+      copiesDeleted += e.deleted;
+      failed.add(
+        DelegateDeleteStepError(DelegateDeleteStep.chainCopies, e, st),
+      );
     }
   }
 
-  if (hasChainStep) {
-    await run(DelegateDeleteStep.groupCopies, groupCopies);
-  } else if (steps.contains(DelegateDeleteStep.groupCopies)) {
-    // No chain copy to delete: this step is the delete.
-    await groupCopies();
-  } else {
-    throw const DelegateDeleteFailed('nothing to delete');
+  // 2. Other copies by uid. A chain admin only lists his chain's copies:
+  // the rules are not filters, so the unscoped query is denied for him.
+  if (steps.contains(DelegateDeleteStep.groupCopies)) {
+    try {
+      await () async {
+        Query<Map<String, dynamic>> q = firestore
+            .collectionGroup('delegates')
+            .where('uid', isEqualTo: id);
+        if (caller.isChainAdmin) {
+          q = q.where('organizationUID', isEqualTo: org);
+        }
+        final group = await q.get();
+        copiesDeleted += await deleteAll(group.docs.map((d) => d.reference));
+      }().timeout(stepTimeout);
+    } catch (e, st) {
+      if (e is DelegateDeleteUnconfirmed) copiesDeleted += e.deleted;
+      // Nothing deleted at all (no chain copy, or no companyUID): the delete
+      // failed; throw this step's error.
+      if (copiesDeleted == 0) Error.throwWithStackTrace(e, st);
+      failed.add(
+        DelegateDeleteStepError(DelegateDeleteStep.groupCopies, e, st),
+      );
+    }
+  }
+
+  if (copiesDeleted == 0) {
+    throw const DelegateDeleteFailed('no copy of the delegate in reach');
   }
 
   // 3. delegate_requests: left to onDelegateLinkDeleted (TAS-860).
@@ -204,21 +259,19 @@ Future<DelegateDeleteResult> deleteDelegateRecords(
   await run(DelegateDeleteStep.notifications, () async {
     final notifs = await firestore
         .collection('notifications')
-        .where('requestId', isEqualTo: uid)
+        .where('requestId', isEqualTo: id)
         .get();
-    for (final n in notifs.docs) {
-      await _acceptedDelete(n.reference, writeGrace);
-    }
+    await deleteAll(notifs.docs.map((n) => n.reference));
   });
 
   // 5. users/{uid} when its role is a delegate / promoter.
   await run(DelegateDeleteStep.usersDoc, () async {
-    final userDoc = firestore.collection('users').doc(uid);
+    final userDoc = firestore.collection('users').doc(id);
     final uSnap = await userDoc.get();
     if (!uSnap.exists) return;
     final role = uSnap.data()?['role']?.toString().toLowerCase();
     if (role == 'delegate' || role == 'promoter' || role == null) {
-      await _acceptedDelete(userDoc, writeGrace);
+      await deleteAll([userDoc]);
     }
   });
 
