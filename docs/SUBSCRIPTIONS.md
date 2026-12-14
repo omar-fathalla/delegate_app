@@ -325,10 +325,16 @@ A payment (Paymob or company deduction) removes only `subscription_expired`
 `authoritative`, a delegate that also has `billing_cycle_reset` or
 `admin_suspend` stays `suspended` after paying. Who lifts the other hold:
 
-- `billing_cycle_reset`: the chain admin, by activating the delegate on the
-  web (`setDelegateAccountStatus`, web `WEB_RELEASABLE_HOLDS`), or super-admin,
-  technical support or the chain admin of that chain in the app
-  (`setDelegateHold`; a company admin cannot).
+- `billing_cycle_reset`: the chain admin lifts it from the web, by
+  activating the delegate (`setDelegateAccountStatus`). The app's reactivate
+  button sends `admin_suspend` only, so the chain admin does not lift it from
+  the app. The `setDelegateHold` callable (TAS-721 / TAS-877) has the same rule
+  as the web gate (TAS-821): super-admin anywhere; the chain admin (own chain)
+  and technical support only in a free chain (`freeChainOrgUids`) or when the
+  delegate is paid for the current period (`subscription_coverage/{period}_{uid}`
+  `paid`, or its app registration `delegate_requests/{uid}` covers the period);
+  a company admin never. A web delegate in a paid chain has no coverage, so
+  `setDelegateHold` refuses it; its path is the web.
 - `admin_suspend`: in the app only super-admin or technical support
   (`decideSetDelegateHold`). On the web the chain admin can lift it through
   `setDelegateAccountStatus` (TAS-680). The two rules differ; the single rule
