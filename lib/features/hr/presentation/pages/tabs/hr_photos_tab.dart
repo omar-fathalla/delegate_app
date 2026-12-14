@@ -28,6 +28,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_toolbar_line.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// The two views of the «الصور» page.
@@ -647,13 +648,17 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // TAS-950: the dropdowns give way (up to 240)
+                            // instead of pushing the row past the edge.
                             Row(
                               children: [
                                 actionButtonsGroup,
                                 const SizedBox(width: 12),
-                                SizedBox(
-                                  width: 240,
-                                  child: branchDropdown,
+                                Flexible(
+                                  child: SizedBox(
+                                    width: 240,
+                                    child: branchDropdown,
+                                  ),
                                 ),
                               ],
                             ),
@@ -662,9 +667,11 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                               children: [
                                 buttonGroup,
                                 const SizedBox(width: 12),
-                                SizedBox(
-                                  width: 240,
-                                  child: delegateDropdown,
+                                Flexible(
+                                  child: SizedBox(
+                                    width: 240,
+                                    child: delegateDropdown,
+                                  ),
                                 ),
                               ],
                             ),
@@ -694,30 +701,36 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       );
                     } else {
                       // TAB 1: أذونات التصوير
+                      // TAS-950: the two groups sit at both ends when they
+                      // fit, and the buttons wrap to a second line when not.
                       if (isDesktop) {
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            buttonGroup,
-                            actionButtonsGroup,
-                          ],
+                        return SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [buttonGroup, actionButtonsGroup],
+                          ),
                         );
                       }
 
+                      // Narrow phone with large text: scroll sideways
+                      // instead of running past the edge.
+                      Widget line(Widget child) => Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: child,
+                        ),
+                      );
                       return Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              actionButtonsGroup,
-                            ],
-                          ),
+                          line(actionButtonsGroup),
                           const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              buttonGroup,
-                            ],
-                          ),
+                          line(buttonGroup),
                         ],
                       );
                     }
@@ -1184,35 +1197,39 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       ];
     }
 
-    return Row(
+    // TAS-950: one line (view switch and filters at the start, the two
+    // buttons at the end) when the toolbar's own width has room for it;
+    // otherwise the buttons drop to a second line at the end. The width is
+    // the toolbar's, not the window's, so the shell's sidebar counts.
+    return HrToolbarLine(
       key: const ValueKey('hr_photos_toolbar'),
-      children: [
-        viewSwitch,
-        const SizedBox(width: 12),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(mainAxisSize: MainAxisSize.min, children: filters),
-            ),
+      lead: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: viewSwitch,
+      ),
+      filters: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(mainAxisSize: MainAxisSize.min, children: filters),
+      ),
+      trailing: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.end,
+        children: [
+          OutlinedButton.icon(
+            key: const ValueKey('hr_photos_monthly_report'),
+            onPressed: _openMonthlyReport,
+            icon: const Icon(Icons.calendar_month_rounded, size: 18),
+            label: Text(_l10n.hrTabsMonthlyReport),
           ),
-        ),
-        const SizedBox(width: 12),
-        OutlinedButton.icon(
-          key: const ValueKey('hr_photos_monthly_report'),
-          onPressed: _openMonthlyReport,
-          icon: const Icon(Icons.calendar_month_rounded, size: 18),
-          label: Text(_l10n.hrTabsMonthlyReport),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          key: const ValueKey('hr_photos_request_permission'),
-          onPressed: () => _showCreateRequestSheet(context),
-          icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-          label: Text(_l10n.hrTabsRequestPhotoPermission),
-        ),
-      ],
+          FilledButton.icon(
+            key: const ValueKey('hr_photos_request_permission'),
+            onPressed: () => _showCreateRequestSheet(context),
+            icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+            label: Text(_l10n.hrTabsRequestPhotoPermission),
+          ),
+        ],
+      ),
     );
   }
 
