@@ -532,7 +532,7 @@ void main() {
             .widgetList<Text>(
               find.descendant(of: card, matching: find.byType(Text)),
             )
-            .map((w) => w.data ?? '')
+            .map((w) => w.data ?? w.textSpan?.toPlainText() ?? '')
             .where(arabic.hasMatch)
             .toList();
         expect(texts, isEmpty, reason: 'no Arabic in the English card');
