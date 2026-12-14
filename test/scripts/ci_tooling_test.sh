@@ -86,4 +86,48 @@ fv_got "$fv_c" >/dev/null && fail "a commit without .fvmrc must stop with an err
 grep -q 'flutter-3\.[0-9]' scripts/local_ci.sh && fail "scripts/local_ci.sh hard-codes a Flutter version again"
 rm -rf "$fv_repo"
 
+# TAS-988: merge_guard refuses a rules PR while its base gained rules changes
+# the head does not have. A fake `gh` on PATH answers from env vars and logs
+# a merge call instead of merging.
+mg_dir="$(mktemp -d)"
+cat > "$mg_dir/gh" <<'FAKE'
+#!/usr/bin/env bash
+case "$*" in
+  "pr view"*) echo "abc123 dev OPEN false" ;;
+  *"/check-runs"*)
+    echo "Changes|completed|success"
+    for n in "Analyze" "Test" "iOS dev config (static)" "Android dev config (static)" \
+      "P0 scripts (emulators)" "Functions lint & test" \
+      "Firestore rules & delegate login e2e (emulators)" "Build web (release)"; do
+      echo "$n|completed|success"
+    done ;;
+  *"/status"*) : ;;
+  *"/pulls/"*"/files"*) printf '%b' "$MG_PR_FILES" ;;
+  *"/compare/"*) [[ -n "${MG_CMP_FAIL:-}" ]] && exit 1; printf '%b' "$MG_CMP" ;;
+  "pr merge"*) echo "$*" >> "$MG_LOG" ;;
+  *) echo "fake gh: unexpected $*" >&2; exit 2 ;;
+esac
+FAKE
+chmod +x "$mg_dir/gh"
+mg_run() { # <pr files> <compare answer> [fail]
+  : > "$mg_dir/log"
+  PATH="$mg_dir:$PATH" MG_LOG="$mg_dir/log" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
+    bash scripts/ci/merge_guard.sh 42 --merge >/dev/null 2>&1
+}
+# (a) rules PR + base changed the rules -> refused, no merge call.
+mg_run 'firestore.rules\n' '2\nlib/x.dart\nfirestore.deploy.rules\n' && fail "merge_guard merged a rules PR behind rules changes"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge after refusing"
+# (b) rules PR + base did not change the rules -> merged, pinned to the head.
+mg_run 'firestore.rules\n' '1\nlib/x.dart\n' || fail "merge_guard refused a rules PR with no newer rules changes"
+grep -q -- "--match-head-commit abc123" "$mg_dir/log" || fail "merge_guard merge is not pinned to the checked head"
+# (c) non-rules PR + base changed the rules -> merged.
+mg_run 'lib/a.dart\n' '1\nfirestore.rules\n' || fail "merge_guard refused a PR that does not touch the rules"
+# (d) compare failed, or returned 300 files -> refused.
+mg_run 'firestore.rules\n' '' fail && fail "merge_guard merged when the compare failed"
+mg_run 'firestore.rules\n' '300\nlib/x.dart\n' && fail "merge_guard merged on a truncated compare"
+# (e) one file of the list alone is enough.
+mg_run 'scripts/build_firestore_rules.js\n' '1\ntest/rules/deploy-rules-budget.json\n' \
+  && fail "merge_guard missed build_firestore_rules.js / deploy-rules-budget.json"
+rm -rf "$mg_dir"
+
 echo "OK test/scripts/ci_tooling_test.sh"
