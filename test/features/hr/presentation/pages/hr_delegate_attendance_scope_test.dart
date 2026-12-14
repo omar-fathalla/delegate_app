@@ -6,6 +6,7 @@ import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
@@ -59,6 +60,67 @@ class _DeniedFirestore extends FakeFirebaseFirestore {
         plugin: 'cloud_firestore',
         code: 'permission-denied',
         message: 'Missing or insufficient permissions.',
+      );
+}
+
+/// `organizationUID` queries are refused at `get()`, like the rules do;
+/// the rest are real (TAS-980 review).
+class _LegacyDeniedFirestore extends FakeFirebaseFirestore {
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _LegacyDeniedCollection(super.collection(path));
+
+  CollectionReference<Map<String, dynamic>> real(String path) =>
+      super.collection(path);
+}
+
+class _LegacyDeniedCollection extends Fake
+    implements CollectionReference<Map<String, dynamic>> {
+  _LegacyDeniedCollection(this._inner);
+  final CollectionReference<Map<String, dynamic>> _inner;
+
+  @override
+  Query<Map<String, dynamic>> where(
+    Object field, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) =>
+      field == 'organizationUID'
+          ? _DeniedQuery()
+          : _inner.where(field, isEqualTo: isEqualTo);
+}
+
+class _DeniedQuery extends Fake implements Query<Map<String, dynamic>> {
+  @override
+  Query<Map<String, dynamic>> where(
+    Object field, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) =>
+      this;
+
+  @override
+  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
+      Future.error(
+        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
       );
 }
 
@@ -196,6 +258,33 @@ void main() {
       );
       expect(docs.keys.toSet(), {'new', 'legacy-org-uid'});
     });
+  });
+
+  test('TAS-980 review: a refused organizationUID query keeps the others',
+      () async {
+    final fs = _LegacyDeniedFirestore();
+    await fs.real(kAttendanceCollection).doc('new').set({
+      'delegateId': 'fake-d1',
+      'organizationId': 'o-fake',
+    });
+    final docs = await fetchDelegateAttendanceDocs(
+      firestore: fs,
+      identifiers: const ['fake-d1'],
+      filters: const [
+        (field: 'organizationId', value: 'o-fake'),
+        (field: 'organizationUID', value: 'o-fake'),
+      ],
+    );
+    expect(docs.keys.toSet(), {'new'});
+  });
+
+  test('TAS-980 review: a claims failure shows the network message', () {
+    expect(
+      hrAttendanceLoadErrorMessage(const NetworkFailure('claims')),
+      hrAttendanceLoadErrorMessage(
+        FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+      ),
+    );
   });
 
   test('permission-denied becomes a clear Arabic message', () {

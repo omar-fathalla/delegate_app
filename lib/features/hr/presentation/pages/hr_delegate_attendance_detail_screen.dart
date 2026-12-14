@@ -4,6 +4,7 @@ import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/features/hr/data/hr_day_scope.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
@@ -390,7 +391,9 @@ List<HrDetailAttendanceFilter>? hrDetailAttendanceFilters(
 /// Reads a delegate's attendance logs with the viewer's [filters]
 /// ([hrDetailAttendanceFilters]). Returns the merged docs (by id) from the
 /// `delegateId` and legacy `userId` queries of every filter. An empty
-/// [filters] list sends unfiltered queries (global staff only).
+/// [filters] list sends unfiltered queries (global staff only). A refused
+/// `organizationUID` query (older logs only) is skipped, so it never hides
+/// the sessions the `organizationId` query did read (TAS-980 review).
 @visibleForTesting
 Future<Map<String, Map<String, dynamic>>> fetchDelegateAttendanceDocs({
   required FirebaseFirestore firestore,
@@ -402,19 +405,38 @@ Future<Map<String, Map<String, dynamic>>> fetchDelegateAttendanceDocs({
   final Query<Map<String, dynamic>> all = firestore.collection(
     kAttendanceCollection,
   );
-  final bases = filters.isEmpty
-      ? [all]
-      : [for (final f in filters) all.where(f.field, isEqualTo: f.value)];
+  Future<QuerySnapshot<Map<String, dynamic>>?> read(
+    Query<Map<String, dynamic>> q, {
+    required bool optional,
+  }) async {
+    try {
+      return await q.get();
+    } on FirebaseException catch (e) {
+      if (optional && e.code == 'permission-denied') return null;
+      rethrow;
+    }
+  }
+
+  final scoped = filters.isEmpty
+      ? [(query: all, optional: false)]
+      : [
+          for (final f in filters)
+            (
+              query: all.where(f.field, isEqualTo: f.value),
+              optional: f.field == 'organizationUID',
+            ),
+        ];
   final results = await Future.wait([
-    for (final base in bases) ...[
-      base.where('delegateId', whereIn: ids).get(),
+    for (final s in scoped) ...[
+      read(s.query.where('delegateId', whereIn: ids), optional: s.optional),
       // Legacy logs keyed by userId.
-      base.where('userId', whereIn: ids).get(),
+      read(s.query.where('userId', whereIn: ids), optional: s.optional),
     ],
   ]);
   return {
     for (final snap in results)
-      for (final doc in snap.docs) doc.id: doc.data(),
+      if (snap != null)
+        for (final doc in snap.docs) doc.id: doc.data(),
   };
 }
 
@@ -720,6 +742,8 @@ String hrAttendanceLoadErrorMessage(Object error, [AppLocalizations? l10n]) {
         return l.hrDetailErrNetwork;
     }
   }
+  // TAS-980: the viewer's claims could not be read (offline).
+  if (error is NetworkFailure) return l.hrDetailErrNetwork;
   return l.hrDetailErrGeneric;
 }
 
@@ -783,17 +807,29 @@ class _HRDelegateAttendanceDetailScreenState
   /// TAS-980: the signed-in viewer's scope from `users/{auth.uid}` + token
   /// claims (the source the rules read, as in TAS-852), not from
   /// [HRDelegateAttendanceDetailScreen.hrDelegate].
+  /// Cached per Auth uid, as in the attendance tab (TAS-980 review).
+  String? _viewerScopeUid;
+  AttendanceViewerScope? _viewerScope;
+
   Future<AttendanceViewerScope> _resolveViewerScope() async {
     final override = HRDelegateAttendanceDetailScreen.debugViewerScope;
     if (override != null) return override();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return AttendanceViewerScope.denied;
-    return resolveHrDayViewerScope(
+    if (_viewerScopeUid == user.uid && _viewerScope != null) {
+      return _viewerScope!;
+    }
+    final scope = await resolveHrDayViewerScope(
       readClaims: () async =>
           (await user.getIdTokenResult()).claims ?? const {},
       readUserDoc: () async =>
           (await _db.collection('users').doc(user.uid).get()).data(),
     );
+    if (scope != AttendanceViewerScope.denied) {
+      _viewerScopeUid = user.uid;
+      _viewerScope = scope;
+    }
+    return scope;
   }
 
   void _showLoadError(Object e) {
