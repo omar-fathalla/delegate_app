@@ -3,6 +3,7 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/presentation/offline_queue_sender.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,18 +17,21 @@ void main() {
   late Either<Failure, void> Function() answer;
   OfflineQueueSender? sender;
 
-  OfflineQueueSender make({List<Duration> retry = const []}) =>
-      sender = OfflineQueueSender(
-        delegateId: 'u1',
-        send: () async {
-          sends++;
-          return answer();
-        },
-        pendingCount: () => pending,
-        offline: offline,
-        onRejected: told.add,
-        retryDelays: retry,
-      );
+  OfflineQueueSender make({
+    List<Duration> retry = const [],
+    ValueListenable<int>? changes,
+  }) => sender = OfflineQueueSender(
+    delegateId: 'u1',
+    send: () async {
+      sends++;
+      return answer();
+    },
+    pendingCount: () => pending,
+    offline: offline,
+    onRejected: told.add,
+    retryDelays: retry,
+    queueChanges: changes,
+  );
 
   setUp(() {
     OfflineRejections.latest.value = null;
@@ -104,7 +108,7 @@ void main() {
     expect(OfflineRejections.latest.value?.userId, 'u2');
   });
 
-  test('resume and network back together: still at most 2 retries', () {
+  test('resume and network back together: one retry timer only', () {
     fakeAsync((async) {
       answer = () => const Left(NetworkFailure('retry'));
       offline.value = true;
@@ -114,26 +118,220 @@ void main() {
       offline.value = false;
       s.didChangeAppLifecycleState(AppLifecycleState.resumed);
       async.flushMicrotasks();
+      expect(async.pendingTimers.length, 1);
       final first = sends;
-      async.elapse(const Duration(minutes: 10));
-      expect(sends - first, lessThanOrEqualTo(2));
+      // A single chain: 15 s, then every 60 s (not two chains side by side).
+      async.elapse(const Duration(seconds: 15 + 60 * 4));
+      expect(sends - first, 5);
+      expect(async.pendingTimers.length, 1);
     });
   });
 
-  test('network failure: retried after the delays, then stops', () {
-    fakeAsync((async) {
-      answer = () => const Left(NetworkFailure('retry'));
-      make(
-        retry: const [Duration(seconds: 15), Duration(seconds: 60)],
-      ).attach();
-      async.flushMicrotasks();
-      expect(sends, 1);
-      async.elapse(const Duration(seconds: 15));
-      expect(sends, 2);
-      async.elapse(const Duration(seconds: 60));
-      expect(sends, 3);
-      async.elapse(const Duration(minutes: 5));
-      expect(sends, 3);
+  group('TAS-1009: weak network (no network event)', () {
+    const delays = [
+      Duration(seconds: 15),
+      Duration(seconds: 60),
+      Duration(minutes: 3),
+    ];
+    late ValueNotifier<int> changes;
+
+    setUp(() => changes = ValueNotifier(0));
+
+    /// An item saved offline while the phone says "online" (queue.add).
+    void queueOne() {
+      pending++;
+      changes.value++;
+    }
+
+    test('default delays: 15 s, 60 s, then every 3 minutes', () {
+      expect(OfflineQueueSender.defaultRetryDelays, delays);
+    });
+
+    test('saved while online: one try after the first delay, not before', () {
+      fakeAsync((async) {
+        pending = 0;
+        make(retry: delays, changes: changes).attach();
+        async.flushMicrotasks();
+        expect(sends, 0);
+        queueOne();
+        async.flushMicrotasks();
+        expect(sends, 0, reason: 'the server just failed: not right away');
+        async.elapse(const Duration(seconds: 14));
+        expect(sends, 0);
+        async.elapse(const Duration(seconds: 1));
+        expect(sends, 1);
+        expect(pending, 0);
+        expect(async.pendingTimers, isEmpty, reason: 'queue empty: stop');
+      });
+    });
+
+    test('server keeps failing past 75 s: keeps trying until it works', () {
+      fakeAsync((async) {
+        pending = 0;
+        answer = () => const Left(NetworkFailure('retry'));
+        make(retry: delays, changes: changes).attach();
+        queueOne();
+        async.elapse(const Duration(seconds: 15));
+        expect(sends, 1);
+        async.elapse(const Duration(seconds: 60));
+        expect(sends, 2);
+        async.elapse(const Duration(minutes: 3));
+        expect(sends, 3);
+        async.elapse(const Duration(minutes: 3));
+        expect(sends, 4, reason: 'the last delay repeats');
+        answer = () {
+          pending = 0;
+          return const Right(null);
+        };
+        async.elapse(const Duration(minutes: 3));
+        expect(sends, 5);
+        expect(pending, 0);
+        async.elapse(const Duration(minutes: 30));
+        expect(sends, 5, reason: 'queue empty: timer stopped');
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('queue emptied elsewhere (attendance tab): the timer stops', () {
+      fakeAsync((async) {
+        answer = () => const Left(NetworkFailure('retry'));
+        make(retry: delays, changes: changes).attach();
+        async.flushMicrotasks();
+        expect(sends, 1);
+        // The attendance tab's run sent it (queue.remove).
+        pending = 0;
+        changes.value++;
+        async.elapse(const Duration(minutes: 30));
+        expect(sends, 1);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('in the background: no tries, and resume sends right away', () {
+      fakeAsync((async) {
+        pending = 0;
+        answer = () => const Left(NetworkFailure('retry'));
+        final s = make(retry: delays, changes: changes)..attach();
+        queueOne();
+        expect(async.pendingTimers.length, 1);
+        s.didChangeAppLifecycleState(AppLifecycleState.inactive);
+        s.didChangeAppLifecycleState(AppLifecycleState.hidden);
+        s.didChangeAppLifecycleState(AppLifecycleState.paused);
+        expect(async.pendingTimers, isEmpty);
+        queueOne(); // saved from the background: still no timer
+        async.elapse(const Duration(minutes: 30));
+        expect(sends, 0);
+        s.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        async.flushMicrotasks();
+        expect(sends, 1);
+        expect(async.pendingTimers.length, 1);
+      });
+    });
+
+    test('goes offline: stops; network back starts again', () {
+      fakeAsync((async) {
+        answer = () => const Left(NetworkFailure('retry'));
+        make(retry: delays, changes: changes).attach();
+        async.flushMicrotasks();
+        expect(sends, 1);
+        offline.value = true;
+        async.elapse(const Duration(minutes: 30));
+        expect(sends, 1);
+        expect(async.pendingTimers, isEmpty);
+        offline.value = false;
+        async.flushMicrotasks();
+        expect(sends, 2);
+      });
+    });
+
+    test('disposed: no tries and no listener left', () {
+      fakeAsync((async) {
+        pending = 0;
+        answer = () => const Left(NetworkFailure('retry'));
+        final s = make(retry: delays, changes: changes)..attach();
+        queueOne();
+        expect(s.hasRetryScheduled, isTrue);
+        s.dispose();
+        expect(async.pendingTimers, isEmpty);
+        queueOne();
+        async.elapse(const Duration(minutes: 30));
+        expect(sends, 0);
+        // ignore: invalid_use_of_protected_member
+        expect(changes.hasListeners, isFalse);
+      });
+    });
+
+    test('a removal alone does not reset the backoff', () {
+      fakeAsync((async) {
+        pending = 2;
+        answer = () => const Left(NetworkFailure('retry'));
+        make(retry: delays, changes: changes).attach();
+        async.flushMicrotasks();
+        expect(sends, 1); // on open
+        async.elapse(const Duration(seconds: 15));
+        expect(sends, 2); // the next delay is 60 s
+        // One item answered (written or refused) by another run.
+        pending = 1;
+        changes.value++;
+        async.elapse(const Duration(seconds: 15));
+        expect(sends, 2, reason: 'not reset to the 15 s delay');
+        async.elapse(const Duration(seconds: 45));
+        expect(sends, 3, reason: 'the 60 s timer was kept');
+      });
+    });
+
+    test('a new item resets the backoff to the first delay', () {
+      fakeAsync((async) {
+        answer = () => const Left(NetworkFailure('retry'));
+        make(retry: delays, changes: changes).attach();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 15 + 60));
+        expect(sends, 3); // the next one is in 3 minutes
+        queueOne();
+        async.elapse(const Duration(seconds: 15));
+        expect(sends, 4);
+      });
+    });
+
+    test('send throws: retried like a failure', () {
+      fakeAsync((async) {
+        pending = 0;
+        var throws = true;
+        final s = sender = OfflineQueueSender(
+          delegateId: 'u1',
+          send: () async {
+            sends++;
+            if (throws) throw StateError('boom');
+            pending = 0;
+            return const Right(null);
+          },
+          pendingCount: () => pending,
+          offline: offline,
+          onRejected: told.add,
+          retryDelays: delays,
+          queueChanges: changes,
+        )..attach();
+        queueOne();
+        async.elapse(const Duration(seconds: 15));
+        expect(sends, 1);
+        expect(s.hasRetryScheduled, isTrue);
+        throws = false;
+        async.elapse(const Duration(seconds: 60));
+        expect(sends, 2);
+        expect(pending, 0);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test("another delegate's queue going up does not start a try", () {
+      fakeAsync((async) {
+        pending = 0;
+        make(retry: delays, changes: changes).attach();
+        changes.value++; // pendingCount('u1') is still 0
+        async.elapse(const Duration(minutes: 30));
+        expect(sends, 0);
+        expect(async.pendingTimers, isEmpty);
+      });
     });
   });
 
