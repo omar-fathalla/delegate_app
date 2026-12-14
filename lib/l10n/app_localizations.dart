@@ -98,6 +98,78 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'HR System'**
+  String get adminMenuHrSystem;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and photo permissions'**
+  String get adminMenuPhotosAndPermissions;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate sessions and forced logout'**
+  String get adminMenuSessionControl;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates — edit and suspend'**
+  String get adminMenuManageDelegates;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Manage suggestions'**
+  String get adminMenuFeedbacks;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new notification'**
+  String get adminMenuSendNotification;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions report'**
+  String get adminMenuPermissionsReport;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Collections and invoices'**
+  String get adminMenuCollections;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Wallets and dues'**
+  String get adminMenuWallets;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks management'**
+  String get adminMenuTasksManagement;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get adminMenuSearch;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Private Label Hub'**
+  String get adminMenuPrivateLabelHub;
+
   /// App title
   ///
   /// In en, this message translates to:
