@@ -198,52 +198,23 @@ void main() {
     }
   }
 
-  testWidgets('openHrNotificationsKeepingBell without sheetBloc: closing '
-      'with the snackbar up sends the delete once, lowers the bell, and '
-      'closes the sheet bloc cleanly', (t) async {
-    // The bell's read after closing has not answered yet, so the bell
-    // still shows what the sheet's bloc reported last.
-    final pending = StreamController<int>();
-    addTearDown(pending.close);
-    answers = [() => Stream.value(1), () => pending.stream];
-    final errors = <Object>[];
-    await runZonedGuarded(() async {
-      await pumpApp(
-        t,
-        hrHomeUnreadNotificationsHost(
-          delegate: _delegate,
-          child: Builder(
-            builder: (context) => Column(
-              children: [
-                Text('bell ${hrHomeUnreadCountOf(context)}'),
-                TextButton(
-                  onPressed: () =>
-                      openHrNotificationsKeepingBell(context, _delegate),
-                  child: const Text('open'),
-                ),
-              ],
-            ),
+  // No runZonedGuarded here: an error from a closed bloc (TAS-1016) is an
+  // uncaught async error in the test zone, which fails the test by itself,
+  // and a failing expect still reports its own message.
+  Widget bellPage() => hrHomeUnreadNotificationsHost(
+    delegate: _delegate,
+    child: Builder(
+      builder: (context) => Column(
+        children: [
+          Text('bell ${hrHomeUnreadCountOf(context)}'),
+          TextButton(
+            onPressed: () => openHrNotificationsKeepingBell(context, _delegate),
+            child: const Text('open'),
           ),
-        ),
-      );
-      expect(find.text('bell 1'), findsOneWidget);
-      await openSheet(t);
-      // The sheet built its own bloc from di.sl (ownsBloc = true).
-      expect(built, hasLength(2));
-      final sheetBloc = built[1];
-      await deleteFromMenu(t);
-      verifyNever(() => deleteOne(any()));
-      await closeSheet(t);
-      verify(() => deleteOne(any())).called(1);
-      expect(find.text('bell 0'), findsOneWidget);
-      expect(sheetBloc.isClosed, isTrue);
-      // The sheet's own snackbar went with it.
-      expect(find.text(_deleted), findsNothing);
-    }, (e, _) => errors.add(e));
-    expect(t.takeException(), isNull);
-    expect(errors, isEmpty);
-    verifyNever(() => deleteOne(any()));
-  });
+        ],
+      ),
+    ),
+  );
 
   Widget sheetOnlyPage() => Builder(
     builder: (context) => TextButton(
@@ -253,42 +224,82 @@ void main() {
     ),
   );
 
+  testWidgets('openHrNotificationsKeepingBell without sheetBloc: closing '
+      'with the snackbar up sends the delete once, lowers the bell, and '
+      'closes the sheet bloc cleanly', (t) async {
+    // The bell's read after closing has not answered yet, so the bell
+    // still shows what the sheet's bloc reported last.
+    final pending = StreamController<int>();
+    addTearDown(pending.close);
+    answers = [() => Stream.value(1), () => pending.stream];
+    await pumpApp(t, bellPage());
+    expect(find.text('bell 1'), findsOneWidget);
+    await openSheet(t);
+    // The sheet built its own bloc from di.sl (ownsBloc = true).
+    expect(built, hasLength(2));
+    final sheetBloc = built[1];
+    await deleteFromMenu(t);
+    verifyNever(() => deleteOne(any()));
+    await closeSheet(t);
+    verify(() => deleteOne(any())).called(1);
+    expect(find.text('bell 0'), findsOneWidget);
+    expect(sheetBloc.isClosed, isTrue);
+    // The sheet's own snackbar went with it.
+    expect(find.text(_deleted), findsNothing);
+    expect(t.takeException(), isNull);
+    verifyNever(() => deleteOne(any()));
+  });
+
   testWidgets('showHrNotificationsSideSheet without bloc and without '
       'onUnreadCount: the delete is sent once and the bloc closes', (t) async {
-    final errors = <Object>[];
-    await runZonedGuarded(() async {
-      await pumpApp(t, sheetOnlyPage());
-      expect(built, isEmpty);
-      await openSheet(t);
-      expect(built, hasLength(1));
-      final sheetBloc = built.single;
-      await deleteFromMenu(t);
-      await closeSheet(t);
-      verify(() => deleteOne(any())).called(1);
-      expect(sheetBloc.isClosed, isTrue);
-    }, (e, _) => errors.add(e));
+    await pumpApp(t, sheetOnlyPage());
+    expect(built, isEmpty);
+    await openSheet(t);
+    expect(built, hasLength(1));
+    final sheetBloc = built.single;
+    await deleteFromMenu(t);
+    await closeSheet(t);
+    verify(() => deleteOne(any())).called(1);
+    expect(sheetBloc.isClosed, isTrue);
     expect(t.takeException(), isNull);
-    expect(errors, isEmpty);
     verifyNever(() => deleteOne(any()));
   });
 
   testWidgets('a delete sent on close that fails: no error on a closed bloc, '
-      'and no failure message (known limit, TAS-1010)', (t) async {
+      'no failure message (known limit, TAS-1010), and the bell follows the '
+      'server read', (t) async {
     when(
       () => deleteOne(any()),
     ).thenAnswer((_) async => const Left(ServerFailure('permission-denied')));
-    final errors = <Object>[];
-    await runZonedGuarded(() async {
-      await pumpApp(t, sheetOnlyPage());
-      await openSheet(t);
-      final sheetBloc = built.single;
-      await deleteFromMenu(t);
-      await closeSheet(t);
-      verify(() => deleteOne(any())).called(1);
-      expect(sheetBloc.isClosed, isTrue);
-      expect(find.text(_failed), findsNothing);
-    }, (e, _) => errors.add(e));
+    // The notification is still there on the server: the read after
+    // closing says 1 again.
+    answers = [() => Stream.value(1), () => Stream.value(1)];
+    await pumpApp(t, bellPage());
+    await openSheet(t);
+    final sheetBloc = built[1];
+    await deleteFromMenu(t);
+    await closeSheet(t);
+    verify(() => deleteOne(any())).called(1);
+    expect(sheetBloc.isClosed, isTrue);
+    expect(find.text(_failed), findsNothing);
+    expect(find.text('bell 1'), findsOneWidget);
     expect(t.takeException(), isNull);
-    expect(errors, isEmpty);
+    verifyNever(() => deleteOne(any()));
+  });
+
+  testWidgets('the same failure without onUnreadCount: no error on a closed '
+      'bloc', (t) async {
+    when(
+      () => deleteOne(any()),
+    ).thenAnswer((_) async => const Left(ServerFailure('permission-denied')));
+    await pumpApp(t, sheetOnlyPage());
+    await openSheet(t);
+    final sheetBloc = built.single;
+    await deleteFromMenu(t);
+    await closeSheet(t);
+    verify(() => deleteOne(any())).called(1);
+    expect(sheetBloc.isClosed, isTrue);
+    expect(find.text(_failed), findsNothing);
+    expect(t.takeException(), isNull);
   });
 }

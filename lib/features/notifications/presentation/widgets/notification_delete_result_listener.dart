@@ -43,7 +43,7 @@ class NotificationDeleteResultListener extends StatelessWidget {
       },
       listener: (context, state) {
         final id = (state as NotificationLoaded).markAllReadFailureId!;
-        _ack(context, NotificationMarkAllReadFailureShown(id));
+        if (!_ack(context, NotificationMarkAllReadFailureShown(id))) return;
         showTashilSnackBar(
           context,
           AppLocalizations.of(context)!.markAllReadFailed,
@@ -53,13 +53,18 @@ class NotificationDeleteResultListener extends StatelessWidget {
     );
   }
 
-  /// Marks a one-time result as shown. TAS-1010: the HR web side sheet
-  /// closes a bloc it built as soon as its route is popped, but a delete
-  /// sent on close can answer while the sheet is still animating away; the
-  /// result then arrives on a closed bloc, which takes no more events.
-  static void _ack(BuildContext context, NotificationEvent event) {
+  /// Marks a one-time result as shown, and says whether to show it.
+  ///
+  /// TAS-1016: the HR web side sheet closes a bloc it built as soon as its
+  /// route is popped, but a delete sent on close can answer while the sheet
+  /// is still animating away. The result then arrives on a closed bloc,
+  /// which takes no more events, and the sheet's messenger is going away
+  /// too, so nothing is shown (the known limit in TAS-1010).
+  static bool _ack(BuildContext context, NotificationEvent event) {
     final bloc = context.read<NotificationBloc>();
-    if (!bloc.isClosed) bloc.add(event);
+    if (bloc.isClosed) return false;
+    bloc.add(event);
+    return true;
   }
 
   Widget _deleteListener() {
@@ -73,7 +78,7 @@ class NotificationDeleteResultListener extends StatelessWidget {
       },
       listener: (context, state) {
         final result = (state as NotificationLoaded).deleteResult!;
-        _ack(context, NotificationDeleteResultShown(result.id));
+        if (!_ack(context, NotificationDeleteResultShown(result.id))) return;
         if (result.succeeded && !showSuccess) return;
         final l10n = AppLocalizations.of(context)!;
         final single = result.kind == NotificationDeleteKind.single;
