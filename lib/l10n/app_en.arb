@@ -1984,6 +1984,7 @@
       "meters": {}
     }
   },
+  "attPickBranchTitle": "You are within range of more than one branch. Pick the branch you work at",
   "attOutsideBranchWithRadius": "You are outside the branch range ({meters} m). Allowed range: {radius} m.",
   "@attOutsideBranchWithRadius": {
     "placeholders": {
@@ -10074,6 +10075,10 @@
   "marketingPhotoPermissionsTab": "Photo permissions",
   "@marketingPhotoPermissionsTab": {
     "description": "TAS-854 marketing screens (English UI)"
+  },
+  "marketingPhotoPermissionsNavLabel": "Photos",
+  "@marketingPhotoPermissionsNavLabel": {
+    "description": "TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip"
   },
   "marketingAddBranch": "Add branch",
   "@marketingAddBranch": {

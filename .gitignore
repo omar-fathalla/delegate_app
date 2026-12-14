@@ -132,3 +132,5 @@ qa-screens/
 
 # Flutter golden failure output (TAS-845)
 **/failures/*.png
+# Golden failure diffs written by flutter test (never commit them).
+**/failures/

@@ -3626,6 +3626,12 @@ abstract class AppLocalizations {
   /// **'You are within range of {branch} ({meters} m)'**
   String attInsideBranchWithDistance(Object branch, Object meters);
 
+  /// No description provided for @attPickBranchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are within range of more than one branch. Pick the branch you work at'**
+  String get attPickBranchTitle;
+
   /// No description provided for @attOutsideBranchWithRadius.
   ///
   /// In en, this message translates to:
@@ -17805,6 +17811,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Photo permissions'**
   String get marketingPhotoPermissionsTab;
+
+  /// TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get marketingPhotoPermissionsNavLabel;
 
   /// TAS-854 marketing screens (English UI)
   ///

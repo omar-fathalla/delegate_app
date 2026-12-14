@@ -2018,6 +2018,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get attPickBranchTitle =>
+      'أنت داخل نطاق أكثر من فرع. اختر الفرع الذي تعمل فيه';
+
+  @override
   String attOutsideBranchWithRadius(Object meters, Object radius) {
     return 'أنت خارج نطاق الفرع ($meters متر). النطاق المسموح: $radius متر.';
   }
@@ -10542,6 +10546,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get marketingPhotoPermissionsTab => 'أذونات التصوير';
+
+  @override
+  String get marketingPhotoPermissionsNavLabel => 'التصوير';
 
   @override
   String get marketingAddBranch => 'إضافة فرع';

@@ -500,13 +500,16 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       true; // Table view is the primary default per user specification
 
   bool _isLoading = true;
-  String? _errorMessage;
+
+  /// TAS-830: the delegates' load error and the day's load error are kept
+  /// apart, so a later successful day clears its own error only.
+  final HrAttendanceErrors _errors = HrAttendanceErrors();
 
   /// A load failure kept raw, so its text is localized at build time (the
   /// first load can fail synchronously inside initState).
   Object? _loadError;
   String? get _errorText =>
-      _errorMessage ??
+      _errors.text ??
       (_loadError == null ? null : _l10n.hrAttLoadError('$_loadError'));
 
   List<Delegate> _companyDelegates = [];
@@ -637,7 +640,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     _dayLoads.begin();
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
+      _errors.reload();
       _loadError = null;
     });
 
@@ -669,7 +672,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
       delegatesResult.fold(
         (failure) {
-          _errorMessage = failure.message;
+          _errors.delegatesError = failure.message;
         },
         (page) {
           _companyDelegates = page.delegates;
@@ -691,7 +694,10 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
 
   Future<void> _fetchAttendanceForSelectedDate() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errors.dayLoadStarted();
+    });
     final l10n = _l10n;
     // TAS-819: the day is fixed when the load starts; a newer load (another
     // day, a refresh, a reload) makes this one stale, so it never writes
@@ -705,10 +711,11 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         _recordsDay = day;
         _availableBranches = r.branchNames;
         _populateAvailableChains();
+        _errors.dayLoaded();
         _isLoading = false;
       }),
       fail: (e) => setState(() {
-        _errorMessage = switch (e) {
+        _errors.dayError = switch (e) {
           _HrDayMessage(:final text) => text,
           NetworkFailure() => l10n.hrAttViewerCheckFailed,
           _ => l10n.hrAttRefreshError('$e'),
@@ -4788,4 +4795,29 @@ class _ExportMenuButtonState extends State<_ExportMenuButton> {
       ),
     );
   }
+}
+
+/// The attendance tab's two error sources (TAS-830). The delegates' load
+/// error stays until the next full reload; the day's load error is cleared
+/// when another day starts loading or loads.
+@visibleForTesting
+class HrAttendanceErrors {
+  /// Loading the company's delegates failed (only [reload] clears it).
+  String? delegatesError;
+
+  /// Loading the selected day failed.
+  String? dayError;
+
+  /// The message the tab shows, or null.
+  String? get text => delegatesError ?? dayError;
+
+  /// Retry / first load: everything is loaded again.
+  void reload() {
+    delegatesError = null;
+    dayError = null;
+  }
+
+  void dayLoadStarted() => dayError = null;
+
+  void dayLoaded() => dayError = null;
 }
