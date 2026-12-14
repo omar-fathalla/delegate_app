@@ -11050,6 +11050,163 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t apply the decision to some requests. Try again.';
 
   @override
+  String get adfFixErrors =>
+      'Complete the required details and fix the errors.';
+
+  @override
+  String get adfAlreadyInCompany =>
+      'This delegate is already registered in the company.';
+
+  @override
+  String get adfUploadProfilePhoto => 'Upload the delegate\'s personal photo.';
+
+  @override
+  String get adfUploadIdPhotos =>
+      'Upload the national ID card photos (front and back).';
+
+  @override
+  String get adfReceiptCodeFiveDigits =>
+      'The e-receipt code must be exactly 5 digits.';
+
+  @override
+  String get adfAttachBranchReceipt =>
+      'Attach the e-receipt photo from branch marketing.';
+
+  @override
+  String get adfAttachInstaPayReceipt =>
+      'Attach the transfer receipt or payment notice from the InstaPay app.';
+
+  @override
+  String get adfCheckoutFailedTitle => 'Couldn\'t start the online payment';
+
+  @override
+  String adfCheckoutFailedBody(String error) {
+    return '$error\n\nThe registration request was saved, but the payment didn\'t start. You can try again from the approvals screen.';
+  }
+
+  @override
+  String get adfBackToDelegates => 'Back to delegates';
+
+  @override
+  String get adfOpenApprovals => 'Open the approvals screen';
+
+  @override
+  String get adfSentFreePromotion =>
+      'The delegate registration request was sent (free under the promotion)! Waiting for management approval.';
+
+  @override
+  String get adfSentFreeChain =>
+      'The request was sent for free (base chain) and is waiting for management approval.';
+
+  @override
+  String get adfSentByCompany =>
+      'The request was sent to management. The delegate is activated after approval, and the amount is added to the company\'s account.';
+
+  @override
+  String get adfSentAwaitingPayment =>
+      'The registration request was sent. It waits for the online payment, then technical support approval.';
+
+  @override
+  String get adfSentTitle => 'Request sent';
+
+  @override
+  String get adfSentBody =>
+      'The delegate registration request was sent! You can now follow its approval status (pending / approved / rejected) on the approvals screen.';
+
+  @override
+  String get adfTitle => 'Add a delegate to a new organization';
+
+  @override
+  String get adfPersonalSection => 'Delegate\'s personal details';
+
+  @override
+  String get adfDocumentsSection => 'Attached documents and photos';
+
+  @override
+  String get adfPromoSectionTitle =>
+      'Subscription and linking (free until 31/12)';
+
+  @override
+  String get adfFreeChainSectionTitle => 'Subscription (free: base chain)';
+
+  @override
+  String adfPaidSectionTitle(String months, String fee) {
+    return 'Subscription and payment ($months months - $fee EGP)';
+  }
+
+  @override
+  String get adfBaseChainMissing =>
+      'Couldn\'t find the delegate\'s base chain. Try again or contact technical support.';
+
+  @override
+  String get adfLoadingCompany => 'Loading company details...';
+
+  @override
+  String adfBaseChainNote(String chain) {
+    return 'The delegate is registered in the company on $chain, and after approval is linked automatically to every chain added to the company. To add a new chain, use «Add chains to the company».';
+  }
+
+  @override
+  String get adfEnterPhone => 'Enter the phone number';
+
+  @override
+  String get adfInvalidPhone =>
+      'Enter a valid Egyptian phone number (11 digits starting with 01)';
+
+  @override
+  String get adfEnterNationalId => 'Enter the national ID';
+
+  @override
+  String get adfInvalidNationalId =>
+      'The national ID is 14 digits, or an Emirates ID is 15 digits starting with 784';
+
+  @override
+  String get adfProfilePhotoTitle => 'Delegate\'s personal photo *';
+
+  @override
+  String get adfProfilePhotoHint =>
+      'A clear photo of the face on a bright background';
+
+  @override
+  String get adfIdFrontTitle => 'National ID card (front) *';
+
+  @override
+  String get adfIdFrontHint => 'A clear photo of the card\'s front';
+
+  @override
+  String get adfIdBackTitle => 'National ID card (back) *';
+
+  @override
+  String get adfIdBackHint => 'A clear photo of the card\'s back';
+
+  @override
+  String get adfSummaryTitle => 'Request summary';
+
+  @override
+  String get adfBaseChain => 'Base chain';
+
+  @override
+  String get adfLinkedAfterApproval =>
+      'After approval the delegate is linked automatically to every company chain.';
+
+  @override
+  String get adfSummaryDelegate => 'Delegate';
+
+  @override
+  String get adfSummaryPhotos => 'Photos';
+
+  @override
+  String adfPhotosCount(int count, int total) {
+    return '$count of $total';
+  }
+
+  @override
+  String get adfSubscriptionCost => 'Subscription cost';
+
+  @override
+  String get adfFreeZero => 'Free, 0 EGP';
+
+  @override
   String get subFailDuplicateSameCompany =>
       'A delegate with this national ID or phone number is already registered in this company.';
 

@@ -10977,6 +10977,159 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
 
   @override
+  String get adfFixErrors => 'يرجى استكمال البيانات المطلوبة وتصحيح الأخطاء.';
+
+  @override
+  String get adfAlreadyInCompany => 'المندوب ده متسجل بالفعل في الشركة.';
+
+  @override
+  String get adfUploadProfilePhoto => 'يرجى رفع الصورة الشخصية للمندوب.';
+
+  @override
+  String get adfUploadIdPhotos =>
+      'يرجى رفع صورة بطاقة الرقم القومي (الوجه والظهر).';
+
+  @override
+  String get adfReceiptCodeFiveDigits =>
+      'كود الإيصال الإلكتروني يجب أن يتكون من 5 أرقام بالضبط.';
+
+  @override
+  String get adfAttachBranchReceipt =>
+      'يرجى إرفاق صورة الإيصال الإلكتروني من تسويق الفرع.';
+
+  @override
+  String get adfAttachInstaPayReceipt =>
+      'يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.';
+
+  @override
+  String get adfCheckoutFailedTitle => 'تعذر بدء الدفع الإلكتروني';
+
+  @override
+  String adfCheckoutFailedBody(String error) {
+    return '$error\n\nتم حفظ طلب التسجيل، لكن لم يبدأ الدفع. يمكنك إعادة المحاولة من شاشة الاعتمادات.';
+  }
+
+  @override
+  String get adfBackToDelegates => 'العودة للمناديب';
+
+  @override
+  String get adfOpenApprovals => 'عرض شاشة الاعتمادات';
+
+  @override
+  String get adfSentFreePromotion =>
+      'تم إرسال طلب تسجيل المندوب بنجاح (مجاناً ضمن العرض الترويجي)! بانتظار اعتماد الإدارة.';
+
+  @override
+  String get adfSentFreeChain =>
+      'الطلب اتبعت مجاناً (السلسلة الأساسية)، ومستني اعتماد الإدارة.';
+
+  @override
+  String get adfSentByCompany =>
+      'الطلب اتبعت للإدارة، وهيتفعّل المندوب بعد الموافقة، والمبلغ يتضاف على حساب الشركة.';
+
+  @override
+  String get adfSentAwaitingPayment =>
+      'تم إرسال طلب التسجيل بانتظار الدفع الإلكتروني، ثم اعتماد الدعم الفني.';
+
+  @override
+  String get adfSentTitle => 'تم إرسال الطلب بنجاح';
+
+  @override
+  String get adfSentBody =>
+      'تم إرسال طلب تسجيل المندوب بنجاح! يمكنك الآن متابعة حالة اعتماد المندوب (قيد الانتظار / تم الاعتماد / مرفوض) من شاشة الاعتمادات.';
+
+  @override
+  String get adfTitle => 'إضافة مندوب لمنظمة جديدة';
+
+  @override
+  String get adfPersonalSection => 'البيانات الشخصية للمندوب';
+
+  @override
+  String get adfDocumentsSection => 'المستندات والصور المرفقة';
+
+  @override
+  String get adfPromoSectionTitle => 'الاشتراك والربط (مجاناً حتى 31/12)';
+
+  @override
+  String get adfFreeChainSectionTitle => 'الاشتراك (مجاني: السلسلة الأساسية)';
+
+  @override
+  String adfPaidSectionTitle(String months, String fee) {
+    return 'الاشتراك والدفع ($months أشهر - $fee ج.م)';
+  }
+
+  @override
+  String get adfBaseChainMissing =>
+      'تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.';
+
+  @override
+  String get adfLoadingCompany => 'جاري تحميل بيانات الشركة...';
+
+  @override
+  String adfBaseChainNote(String chain) {
+    return 'المندوب هيتسجل في الشركة على $chain، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
+  }
+
+  @override
+  String get adfEnterPhone => 'يرجى إدخال رقم الهاتف';
+
+  @override
+  String get adfInvalidPhone =>
+      'يرجى إدخال رقم هاتف مصري صحيح (11 رقم يبدأ بـ 01)';
+
+  @override
+  String get adfEnterNationalId => 'يرجى إدخال الرقم القومي';
+
+  @override
+  String get adfInvalidNationalId =>
+      'الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784';
+
+  @override
+  String get adfProfilePhotoTitle => 'الصورة الشخصية للمندوب *';
+
+  @override
+  String get adfProfilePhotoHint => 'صورة واضحة للوجه بخلفية مضيئة';
+
+  @override
+  String get adfIdFrontTitle => 'بطاقة الرقم القومي (الوجه) *';
+
+  @override
+  String get adfIdFrontHint => 'صورة واضحة لوجه البطاقة القومية';
+
+  @override
+  String get adfIdBackTitle => 'بطاقة الرقم القومي (الظهر) *';
+
+  @override
+  String get adfIdBackHint => 'صورة واضحة لظهر البطاقة القومية';
+
+  @override
+  String get adfSummaryTitle => 'ملخص الطلب';
+
+  @override
+  String get adfBaseChain => 'السلسلة الأساسية';
+
+  @override
+  String get adfLinkedAfterApproval =>
+      'بعد الاعتماد يتربط المندوب تلقائياً بكل سلاسل الشركة.';
+
+  @override
+  String get adfSummaryDelegate => 'المندوب';
+
+  @override
+  String get adfSummaryPhotos => 'الصور';
+
+  @override
+  String adfPhotosCount(int count, int total) {
+    return '$count من $total';
+  }
+
+  @override
+  String get adfSubscriptionCost => 'تكلفة الاشتراك';
+
+  @override
+  String get adfFreeZero => 'مجاناً 0 ج.م';
+
+  @override
   String get subFailDuplicateSameCompany =>
       'يوجد مندوب بهذا الرقم القومي أو رقم الهاتف مسجل بالفعل في هذه الشركة.';
 

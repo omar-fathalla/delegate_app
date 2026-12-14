@@ -18502,6 +18502,270 @@ abstract class AppLocalizations {
   /// **'Couldn\'t apply the decision to some requests. Try again.'**
   String get chainReqDecisionFailed;
 
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the required details and fix the errors.'**
+  String get adfFixErrors;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is already registered in the company.'**
+  String get adfAlreadyInCompany;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Upload the delegate\'s personal photo.'**
+  String get adfUploadProfilePhoto;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Upload the national ID card photos (front and back).'**
+  String get adfUploadIdPhotos;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The e-receipt code must be exactly 5 digits.'**
+  String get adfReceiptCodeFiveDigits;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the e-receipt photo from branch marketing.'**
+  String get adfAttachBranchReceipt;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the transfer receipt or payment notice from the InstaPay app.'**
+  String get adfAttachInstaPayReceipt;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the online payment'**
+  String get adfCheckoutFailedTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'{error}\n\nThe registration request was saved, but the payment didn\'t start. You can try again from the approvals screen.'**
+  String adfCheckoutFailedBody(String error);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Back to delegates'**
+  String get adfBackToDelegates;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Open the approvals screen'**
+  String get adfOpenApprovals;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate registration request was sent (free under the promotion)! Waiting for management approval.'**
+  String get adfSentFreePromotion;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The request was sent for free (base chain) and is waiting for management approval.'**
+  String get adfSentFreeChain;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The request was sent to management. The delegate is activated after approval, and the amount is added to the company\'s account.'**
+  String get adfSentByCompany;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The registration request was sent. It waits for the online payment, then technical support approval.'**
+  String get adfSentAwaitingPayment;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get adfSentTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate registration request was sent! You can now follow its approval status (pending / approved / rejected) on the approvals screen.'**
+  String get adfSentBody;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Add a delegate to a new organization'**
+  String get adfTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate\'s personal details'**
+  String get adfPersonalSection;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Attached documents and photos'**
+  String get adfDocumentsSection;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription and linking (free until 31/12)'**
+  String get adfPromoSectionTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription (free: base chain)'**
+  String get adfFreeChainSectionTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription and payment ({months} months - {fee} EGP)'**
+  String adfPaidSectionTitle(String months, String fee);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find the delegate\'s base chain. Try again or contact technical support.'**
+  String get adfBaseChainMissing;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Loading company details...'**
+  String get adfLoadingCompany;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is registered in the company on {chain}, and after approval is linked automatically to every chain added to the company. To add a new chain, use «Add chains to the company».'**
+  String adfBaseChainNote(String chain);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the phone number'**
+  String get adfEnterPhone;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Egyptian phone number (11 digits starting with 01)'**
+  String get adfInvalidPhone;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the national ID'**
+  String get adfEnterNationalId;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The national ID is 14 digits, or an Emirates ID is 15 digits starting with 784'**
+  String get adfInvalidNationalId;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate\'s personal photo *'**
+  String get adfProfilePhotoTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'A clear photo of the face on a bright background'**
+  String get adfProfilePhotoHint;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (front) *'**
+  String get adfIdFrontTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'A clear photo of the card\'s front'**
+  String get adfIdFrontHint;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (back) *'**
+  String get adfIdBackTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'A clear photo of the card\'s back'**
+  String get adfIdBackHint;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Request summary'**
+  String get adfSummaryTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Base chain'**
+  String get adfBaseChain;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'After approval the delegate is linked automatically to every company chain.'**
+  String get adfLinkedAfterApproval;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get adfSummaryDelegate;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get adfSummaryPhotos;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total}'**
+  String adfPhotosCount(int count, int total);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription cost'**
+  String get adfSubscriptionCost;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Free, 0 EGP'**
+  String get adfFreeZero;
+
   /// TAS-917 subscription request failure reasons
   ///
   /// In en, this message translates to:
