@@ -1,7 +1,7 @@
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/services/push_route.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
-import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
+import 'package:delegate_app/features/auth/domain/usecases/refresh_cached_delegate.dart';
 import 'package:delegate_app/features/home/presentation/chain_auto_switch_session.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -27,7 +27,8 @@ String delegateChainLabel(Delegate copy) => copy.companyName.isNotEmpty
 /// keyed by chain and is disposed by the switch. When [context] is gone by
 /// the time the copy is saved (the page was left), nothing navigates and no
 /// snackbar shows, like the switcher did before. [persist] replaces the save
-/// (tests); the default is the app's `CacheDelegate`.
+/// (tests); the default is the app's `RefreshCachedDelegate`
+/// (TAS-831: a switch never remembers a user who skipped «تذكرني»).
 Future<void> switchDelegateChain(
   BuildContext context,
   Delegate copy, {
@@ -40,7 +41,7 @@ Future<void> switchDelegateChain(
   if (persist != null) {
     await persist(copy);
   } else {
-    await di.sl<CacheDelegate>()(copy);
+    await di.sl<RefreshCachedDelegate>()(copy);
   }
   if (!context.mounted) return;
   showTashilSnackBar(context, l10n.switchedToOrg(delegateChainLabel(copy)));

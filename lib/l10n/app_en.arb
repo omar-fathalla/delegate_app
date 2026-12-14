@@ -10513,5 +10513,86 @@
   "chainReqChainUnavailable": "The chain is not available (missing or hidden). Reject the request.",
   "@chainReqChainUnavailable": {"description": "TAS-900 company chain join requests panel (HR web)"},
   "chainReqDecisionFailed": "Couldn't apply the decision to some requests. Try again.",
-  "@chainReqDecisionFailed": {"description": "TAS-900 company chain join requests panel (HR web)"}
+  "@chainReqDecisionFailed": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "mktExportNoRecords": "No records match the selected options",
+  "@mktExportNoRecords": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportSuccess": "Excel sheet exported: {fileName}",
+  "@mktExportSuccess": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportFailed": "Export failed: {error}",
+  "@mktExportFailed": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportSheetTitle": "Export attendance sheet to Excel",
+  "@mktExportSheetTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportTargetBranch": "Target branch:",
+  "@mktExportTargetBranch": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportAllBranches": "All followed branches ({count})",
+  "@mktExportAllBranches": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportScope": "Export scope:",
+  "@mktExportScope": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportNotCheckedOutTitle": "Only delegates who have not checked out",
+  "@mktExportNotCheckedOutTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportPresentCount": "{count, plural, =1{1 present} other{{count} present}}",
+  "@mktExportPresentCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportNotCheckedOutBody": "Exports the company name, delegate, day and phone number of those still at the branch",
+  "@mktExportNotCheckedOutBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportFullTitle": "Full attendance sheet (all)",
+  "@mktExportFullTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportDelegateCount": "{count, plural, =1{1 delegate} other{{count} delegates}}",
+  "@mktExportDelegateCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportFullBody": "Includes every delegate who checked in or out during the day",
+  "@mktExportFullBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportButton": "Export Excel",
+  "@mktExportButton": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  }
 }

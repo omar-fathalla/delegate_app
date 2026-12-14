@@ -3131,6 +3131,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
   late bool _onlyNotCheckedOut;
   bool _isExporting = false;
 
+  // TAS-912: the sheet follows the app language. What _handleExport writes
+  // into the CSV (header, file name, share text) stays Arabic (TAS-854).
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   @override
   void initState() {
     super.initState();
@@ -3192,7 +3196,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     if (_isExporting) return;
     final records = _getTargetRecords();
     if (records.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد سجلات مطابقة للخيارات المحددة');
+      showTashilSnackBar(context, _l10n.mktExportNoRecords);
       return;
     }
 
@@ -3284,12 +3288,14 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        showTashilSnackBar(context, 'تم تصدير كشف Excel بنجاح: $fileName');
+        // The Arabic file name is isolated, so its date and `.csv` keep
+        // their order inside the English sentence.
+        showTashilSnackBar(context, _l10n.mktExportSuccess(Bidi.auto(fileName)));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isExporting = false);
-        showTashilSnackBar(context, 'حدث خطأ أثناء التصدير: $e');
+        showTashilSnackBar(context, _l10n.mktExportFailed('$e'));
       }
     }
   }
@@ -3351,7 +3357,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'تصدير كشف الحضور إلى Excel',
+                      _l10n.mktExportSheetTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -3377,7 +3383,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           if (widget.preselectedBranch == null &&
               widget.branches.length > 1) ...[
             Text(
-              'الفرع المستهدف:',
+              _l10n.mktExportTargetBranch,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface,
@@ -3400,7 +3406,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     DropdownMenuItem<String?>(
                       value: null,
                       child: Text(
-                        'جميع الفروع المتابعة (${widget.branches.length})',
+                        _l10n.mktExportAllBranches(widget.branches.length),
                       ),
                     ),
                     ...widget.branches.map(
@@ -3420,7 +3426,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           ],
 
           Text(
-            'نطاق التصدير:',
+            _l10n.mktExportScope,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface,
@@ -3470,13 +3476,17 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        LayoutBuilder(
+                          builder: (context, rowConstraints) {
+                            final rowWidth = rowConstraints.maxWidth;
+                            return Row(
                           children: [
                             // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis) and the count chip keeps its width.
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
                             Expanded(
                               child: Text(
-                                'المناديب الذين لم ينصرفوا فقط',
+                                _l10n.mktExportNotCheckedOutTitle,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodyMedium
@@ -3484,33 +3494,44 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                               ),
                             ),
                             const SizedBox(width: TashilSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                            // TAS-912: the chip never takes more than 40% of
+                            // the row; a long count («999 delegates» at x2.0)
+                            // wraps inside it instead of overflowing.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: rowWidth * 0.4,
                               ),
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFFE65100,
-                                ).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(
-                                  TashilRadius.medium,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                              ),
-                              child: Text(
-                                '$presentCount حاضر',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: Color(0xFFE65100),
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFFE65100,
+                                  ).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.medium,
+                                  ),
+                                ),
+                                child: Text(
+                                  _l10n.mktExportPresentCount(presentCount),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Color(0xFFE65100),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
                               ),
                             ),
                           ],
+                        );
+                          },
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'تصدير اسم الشركة، المندوب، اليوم، ورقم التليفون للمتواجدين بالفرع',
+                          _l10n.mktExportNotCheckedOutBody,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
@@ -3575,13 +3596,17 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        LayoutBuilder(
+                          builder: (context, rowConstraints) {
+                            final rowWidth = rowConstraints.maxWidth;
+                            return Row(
                           children: [
                             // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis) and the count chip keeps its width.
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
                             Expanded(
                               child: Text(
-                                'كشف الحضور الكامل (الكل)',
+                                _l10n.mktExportFullTitle,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodyMedium
@@ -3589,33 +3614,44 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                               ),
                             ),
                             const SizedBox(width: TashilSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                            // TAS-912: the chip never takes more than 40% of
+                            // the row; a long count («999 delegates» at x2.0)
+                            // wraps inside it instead of overflowing.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: rowWidth * 0.4,
                               ),
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFF2E7D32,
-                                ).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(
-                                  TashilRadius.medium,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                              ),
-                              child: Text(
-                                '$totalCount مندوب',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: Color(0xFF2E7D32),
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFF2E7D32,
+                                  ).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.medium,
+                                  ),
+                                ),
+                                child: Text(
+                                  _l10n.mktExportDelegateCount(totalCount),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Color(0xFF2E7D32),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
                               ),
                             ),
                           ],
+                        );
+                          },
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم',
+                          _l10n.mktExportFullBody,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
@@ -3651,9 +3687,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                 // زر التصدير
                 Expanded(
                   child: InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(24),
-                    ),
+                    // TAS-912: start/end, so the ripple follows LTR too.
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                      start: const Radius.circular(24),
+                    ).resolve(Directionality.of(context)),
                     onTap: _isExporting ? null : _handleExport,
                     child: Center(
                       child: _isExporting
@@ -3661,7 +3698,11 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                               size: 20,
                               color: Color(0xFF2E7D32),
                             )
-                          : Row(
+                          // TAS-912: shrinks to fit instead of overflowing
+                          // with a large font («Export Excel» at x2.0).
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -3672,7 +3713,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                 ),
                                 SizedBox(width: 6),
                                 Text(
-                                  'تصدير Excel',
+                                  _l10n.mktExportButton,
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         fontWeight: FontWeight.bold,
@@ -3680,6 +3721,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                       ),
                                 ),
                               ],
+                            ),
                             ),
                     ),
                   ),
@@ -3697,15 +3739,15 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                 // زر الإلغاء
                 Expanded(
                   child: InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(24),
-                    ),
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                      end: const Radius.circular(24),
+                    ).resolve(Directionality.of(context)),
                     onTap: _isExporting
                         ? null
                         : () => Navigator.of(context).pop(),
                     child: Center(
                       child: Text(
-                        'إلغاء',
+                        _l10n.cancel,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                           color: colorScheme.onSurface,
