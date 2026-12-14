@@ -18,6 +18,7 @@ import {
   nextClaims,
   ownDocs,
   parseRequest,
+  isProbeUid,
   probeUidFor,
   toE164,
 } from "./delegate_phone_change_logic";
@@ -97,10 +98,20 @@ async function upsertProbe(uid: string, e164: string, expiresAtMs: number): Prom
   const claims = {[PHONE_CHANGE_PROBE_CLAIM]: true, owner: uid, expiresAtMs};
   const write = async (): Promise<void> => {
     try {
+      // Fresh claims first, so the probe never holds the new number with an
+      // old (stale-looking) expiry.
+      await auth.setCustomUserClaims(probeUid, claims);
       await auth.updateUser(probeUid, {phoneNumber: e164, disabled: false});
     } catch (error) {
       if (authCode(error) !== "auth/user-not-found") throw error;
       await auth.createUser({uid: probeUid, phoneNumber: e164});
+      try {
+        await auth.setCustomUserClaims(probeUid, claims);
+      } catch (again) {
+        // Never leave a probe holding a number without its claims.
+        await auth.deleteUser(probeUid).catch(() => undefined);
+        throw again;
+      }
     }
   };
   try {
@@ -109,14 +120,14 @@ async function upsertProbe(uid: string, e164: string, expiresAtMs: number): Prom
     if (authCode(error) !== "auth/phone-number-already-exists") throw error;
     const holder = await auth.getUserByPhoneNumber(e164);
     const hc = (holder.customClaims || {}) as Record<string, unknown>;
-    const stale = hc[PHONE_CHANGE_PROBE_CLAIM] === true && Number(hc.expiresAtMs || 0) < Date.now();
+    // A probe past its TTL, or one left without claims, gives the number up.
+    const stale = isProbeUid(holder.uid) && Number(hc.expiresAtMs || 0) < Date.now();
     if (!stale) {
       fail({code: "already-exists", reason: "phone_taken", message: "This number belongs to another account."});
     }
     await auth.deleteUser(holder.uid);
     await write();
   }
-  await auth.setCustomUserClaims(probeUid, claims);
   return probeUid;
 }
 
@@ -293,6 +304,7 @@ async function confirmWithProbe(
     try {
       decoded = (await admin.auth().verifyIdToken(probeIdToken)) as unknown as Record<string, unknown>;
     } catch (error) {
+      console.warn("confirmDelegatePhoneChange probe token invalid", {uid, code: authCode(error)});
       decoded = null;
     }
     const check = decideProbeToken({decoded, callerUid: uid, pending});

@@ -127,8 +127,10 @@ class PhoneChangeOtpClient {
             finish(PhoneChangeSendResult.sent);
             return;
           }
-          // Even if the sheet closed meanwhile: the phone is on Auth now, so
-          // the server confirm must still run (the sheet does it without UI).
+          // Even if the sheet closed meanwhile: the phone is on Auth now (or,
+          // on the probe app, its token is kept and the server moves the
+          // number), so the server confirm must still run (the sheet does it
+          // without UI).
           onAutoVerified();
           finish(PhoneChangeSendResult.verified);
         } on FirebaseAuthException catch (e) {

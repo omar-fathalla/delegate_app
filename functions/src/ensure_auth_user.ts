@@ -130,12 +130,13 @@ export async function ensureDelegatePhone(
   if (holder.uid === uid) return "already";
   // TAS-1005: a phone-change probe user past its TTL gives the number up.
   const hc = holder.customClaims || {};
-  if (hc.phone_change_probe === true && Number(hc.expiresAtMs || 0) < Date.now() && auth.deleteUser) {
+  if (holder.uid.startsWith("phchg_") && Number(hc.expiresAtMs || 0) < Date.now() && auth.deleteUser) {
     try {
       await auth.deleteUser(holder.uid);
       await auth.updateUser(uid, {phoneNumber: phoneE164});
       return "moved";
     } catch (error) {
+      console.warn("ensureDelegatePhone stale probe move failed", {uid, code: codeOf(error)});
       throw new DelegatePhoneLinkError("otp_phone_unavailable");
     }
   }
