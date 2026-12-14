@@ -524,12 +524,6 @@ abstract class AppLocalizations {
   /// **'Duration: {hours}h {minutes}m'**
   String duration(String hours, String minutes);
 
-  /// Ongoing session indicator
-  ///
-  /// In en, this message translates to:
-  /// **'In progress...'**
-  String get inProgress;
-
   /// No description provided for @missingCheckOut.
   ///
   /// In en, this message translates to:
@@ -2677,12 +2671,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown branch'**
   String get unknownBranch;
-
-  /// No description provided for @onShift.
-  ///
-  /// In en, this message translates to:
-  /// **'On shift'**
-  String get onShift;
 
   /// No description provided for @durationHm.
   ///
@@ -18507,6 +18495,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t apply the decision to some requests. Try again.'**
   String get chainReqDecisionFailed;
+
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Connection error – reload the page'**
+  String get firestoreReloadMessage;
+
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Reload page'**
+  String get firestoreReloadButton;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No records match the selected options'**
+  String get mktExportNoRecords;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Excel sheet exported: {fileName}'**
+  String mktExportSuccess(String fileName);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String mktExportFailed(String error);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export attendance sheet to Excel'**
+  String get mktExportSheetTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Target branch:'**
+  String get mktExportTargetBranch;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All followed branches ({count})'**
+  String mktExportAllBranches(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export scope:'**
+  String get mktExportScope;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Only delegates who have not checked out'**
+  String get mktExportNotCheckedOutTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 present} other{{count} present}}'**
+  String mktExportPresentCount(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Exports the company name, delegate, day and phone number of those still at the branch'**
+  String get mktExportNotCheckedOutBody;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Full attendance sheet (all)'**
+  String get mktExportFullTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate} other{{count} delegates}}'**
+  String mktExportDelegateCount(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Includes every delegate who checked in or out during the day'**
+  String get mktExportFullBody;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export Excel'**
+  String get mktExportButton;
 }
 
 class _AppLocalizationsDelegate

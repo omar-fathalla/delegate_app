@@ -995,7 +995,10 @@ void main() {
           if (calls == 2) throw const AttendanceServerUncertain();
         };
         final first = await offlineRepo.syncPendingAttendance(userId: 'u1');
-        expect(first, const Left(NetworkFailure(kOfflineSyncRetryMessage)));
+        // TAS-843: still a failure (the check-out waits), with what reached
+        // the server before the stop.
+        expect(first, const Left(OfflineSyncStopped(sent: 1)));
+        expect(offlineSyncSentBefore(first.fold((f) => f, (_) => throw 0)), 1);
         expect(mockQueue.pending('u1').map((a) => a.id), ['key-1-0000_out']);
 
         mockRemote.sendOfflineActionStub = null;
@@ -1006,6 +1009,67 @@ void main() {
           'key-1-0000',
           'key-1-0000_out',
         ]);
+      },
+    );
+
+    test(
+      'TAS-843: one pass sends 2 of 3 and stops on the network: failure '
+      'with sent == 2, one item still queued',
+      () async {
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        await checkIn();
+        expect(mockQueue.pendingCount('u1'), 3);
+        online = true;
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          if (calls == 3) throw const ServerFailure('unavailable');
+        };
+        final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(result, const Left(OfflineSyncStopped(sent: 2)));
+        expect(result.fold((f) => f is NetworkFailure, (_) => false), isTrue);
+        expect(mockQueue.pendingCount('u1'), 1);
+      },
+    );
+
+    test(
+      'TAS-843: a first pass sends everything, the extra pass finds no '
+      'network: failure with the first pass\'s count',
+      () async {
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        online = true;
+        var calls = 0;
+        Future<Object?>? joined;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          if (calls == 1) {
+            // A record queued while the run sends, and a second sync that
+            // joins the run (it asks for one more pass).
+            online = false;
+            await checkIn();
+            online = true;
+            joined = offlineRepo.syncPendingAttendance(userId: 'u1');
+          }
+          if (calls == 2) online = false; // the network drops after it
+        };
+        final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(result, const Left(OfflineSyncStopped(sent: 2)));
+        expect(await joined, result);
+        expect(mockQueue.pendingCount('u1'), 1);
       },
     );
 

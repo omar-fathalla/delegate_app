@@ -348,11 +348,7 @@
       }
     }
   },
-  "inProgress": "جاري...",
   "missingCheckOut": "انصراف مش متسجل",
-  "@inProgress": {
-    "description": "Ongoing session indicator"
-  },
   "fullName": "الاسم الكامل",
   "@fullName": {
     "description": "Full name label"
@@ -1494,7 +1490,6 @@
   "recentBranchActivity": "آخر النشاط",
   "viewLog": "عرض السجل",
   "unknownBranch": "فرع غير محدد",
-  "onShift": "على رأس العمل",
   "durationHm": "{hours} س {minutes} د",
   "branchLabel": "الفرع: {cleanBranchName}",
   "homeRequestsSubtitle": "قدّم طلبات الإجازة والأعذار وتابع رصيدك",
@@ -5523,5 +5518,21 @@
   "chainReqApprovedMessage": "{count, plural, other{تمت الموافقة على {count} طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.}}",
   "chainReqRejectedMessage": "{count, plural, other{تم رفض {count} طلب ضم.}}",
   "chainReqChainUnavailable": "السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.",
-  "chainReqDecisionFailed": "تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى."
+  "chainReqDecisionFailed": "تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.",
+  "firestoreReloadMessage": "حدث خطأ في الاتصال – أعد تحميل الصفحة",
+  "firestoreReloadButton": "إعادة تحميل الصفحة",
+  "mktExportNoRecords": "لا توجد سجلات مطابقة للخيارات المحددة",
+  "mktExportSuccess": "تم تصدير كشف Excel بنجاح: {fileName}",
+  "mktExportFailed": "حدث خطأ أثناء التصدير: {error}",
+  "mktExportSheetTitle": "تصدير كشف الحضور إلى Excel",
+  "mktExportTargetBranch": "الفرع المستهدف:",
+  "mktExportAllBranches": "جميع الفروع المتابعة ({count})",
+  "mktExportScope": "نطاق التصدير:",
+  "mktExportNotCheckedOutTitle": "المناديب الذين لم ينصرفوا فقط",
+  "mktExportPresentCount": "{count} حاضر",
+  "mktExportNotCheckedOutBody": "تصدير اسم الشركة، المندوب، اليوم، ورقم التليفون للمتواجدين بالفرع",
+  "mktExportFullTitle": "كشف الحضور الكامل (الكل)",
+  "mktExportDelegateCount": "{count} مندوب",
+  "mktExportFullBody": "يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم",
+  "mktExportButton": "تصدير Excel"
 }

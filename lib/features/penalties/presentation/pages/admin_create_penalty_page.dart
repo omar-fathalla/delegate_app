@@ -1865,18 +1865,10 @@ class _CompanySearchBottomSheetState
       clipBehavior: Clip.antiAlias,
       child: Container(
         height: mediaQuery.size.height * 0.75,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        // TAS-625: the drag handle comes from the sheet theme.
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Column(
         children: [
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
           Row(
             children: [
               Text(

@@ -78,6 +78,12 @@ class MockAuthLocalDataSource implements AuthLocalDataSource {
   int clearCallCount = 0;
 
   @override
+  Future<void> refreshCachedDelegateData(
+    DelegateModel delegate, {
+    bool samePersonOnly = true,
+  }) async {}
+
+  @override
   Future<void> cacheDelegateData(DelegateModel delegate) async {
     cacheCallCount++;
     cachedDelegate = delegate;

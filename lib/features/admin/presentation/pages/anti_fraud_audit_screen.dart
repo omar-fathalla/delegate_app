@@ -684,22 +684,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Drag Handle
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 12, bottom: 8),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-
+                // TAS-625: the drag handle comes from the sheet theme.
                 // Sheet Header
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   child: Row(
                     children: [
                       Container(
