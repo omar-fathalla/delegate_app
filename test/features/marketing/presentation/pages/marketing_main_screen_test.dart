@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_main_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
@@ -222,7 +223,7 @@ void main() {
     // Verify 4 bottom navigation destinations scoped to NavigationBar
     expect(find.descendant(of: navBarFinder, matching: find.text('الرئيسية')), findsOneWidget);
     expect(find.descendant(of: navBarFinder, matching: find.text('الفروع')), findsOneWidget);
-    expect(find.descendant(of: navBarFinder, matching: find.text('أذونات التصوير')), findsOneWidget);
+    expect(find.descendant(of: navBarFinder, matching: find.text('التصوير')), findsOneWidget);
     expect(find.descendant(of: navBarFinder, matching: find.text('Private Label')), findsOneWidget);
 
     // Verify الغرامات is NOT in the bottom navigation bar
@@ -236,6 +237,51 @@ void main() {
 
     // Verify PrivateLabelHubScreen is mounted and visible
     expect(find.byType(PrivateLabelHubScreen), findsOneWidget);
+  });
+
+  // TAS-820: the branches tab's «إضافة فرع» FAB is drawn on this shell's
+  // Scaffold (ShellFabHost per tab + ShellFabOutlet), so a snackbar that
+  // stays until closed floats above it instead of covering it.
+  testWidgets('branches tab FAB is drawn on the shell Scaffold (marketing)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildTestApp(MarketingMainScreen(delegate: tDelegate)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final fab = find.byKey(const Key('branch_home_add_fab'));
+    expect(fab, findsNothing, reason: 'home tab has no FAB');
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('الفروع'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+
+    final shellScaffold = find.byType(Scaffold).first;
+    expect(
+      tester.widget<Scaffold>(shellScaffold).floatingActionButton,
+      isA<ShellFabOutlet>(),
+    );
+    expect(
+      find.descendant(of: find.byType(ShellFabOutlet), matching: fab),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Private Label'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(fab, findsNothing, reason: 'no add-branch FAB on another tab');
   });
 
   testWidgets('MarketingMainScreen popup menu contains المخالفات والغرامات directly above logout and no Private Label item', (tester) async {
@@ -278,14 +324,14 @@ void main() {
   testWidgets('bottom bar is English for the marketing list', (tester) async {
     expect(
       await navLabels(tester, UserRole.marketing, const Locale('en')),
-      ['Home', 'Branches', 'Photo permissions', 'Private Label'],
+      ['Home', 'Branches', 'Photos', 'Private Label'],
     );
   });
 
   testWidgets('bottom bar is Arabic for the marketing list', (tester) async {
     expect(
       await navLabels(tester, UserRole.marketing, const Locale('ar')),
-      ['الرئيسية', 'الفروع', 'أذونات التصوير', 'Private Label'],
+      ['الرئيسية', 'الفروع', 'التصوير', 'Private Label'],
     );
   });
 
@@ -294,7 +340,7 @@ void main() {
   ) async {
     expect(
       await navLabels(tester, UserRole.marketingPromotion, const Locale('en')),
-      ['Home', 'Photo permissions', 'Tasks', 'Private Label'],
+      ['Home', 'Photos', 'Tasks', 'Private Label'],
     );
   });
 
@@ -303,7 +349,125 @@ void main() {
   ) async {
     expect(
       await navLabels(tester, UserRole.marketingPromotion, const Locale('ar')),
-      ['الرئيسية', 'أذونات التصوير', 'المهام', 'Private Label'],
+      ['الرئيسية', 'التصوير', 'المهام', 'Private Label'],
     );
+  });
+
+  // TAS-936: the photo permissions tab label stays on one line, so its icon
+  // lines up with the other tabs. Checked on a 411dp phone with the normal
+  // font (all labels) and on a 320dp phone with the font at 130% (the photo
+  // tab against the Home tab), in both languages and both lists.
+  Future<Map<String, double>> labelHeights(
+    WidgetTester tester, {
+    required UserRole role,
+    required Locale locale,
+    required double width,
+    required double textScale,
+  }) async {
+    tester.view.physicalSize = Size(width, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // The promotion home body overflows at 320dp with a 130% font; that is
+    // tracked on its own ticket and is not what this test checks. Only that
+    // case is ignored: an overflow inside the bottom bar still fails.
+    if (textScale > 1) {
+      final originalOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        final text = details.toString();
+        if (text.contains('overflowed') &&
+            text.contains('marketing_promotion_home_screen.dart')) {
+          return;
+        }
+        originalOnError?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = originalOnError);
+    }
+    await tester.pumpWidget(
+      _buildTestApp(
+        MediaQuery(
+          data: MediaQueryData(
+            size: Size(width, 800),
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: MarketingMainScreen(delegate: _createDelegateWithRole(role)),
+        ),
+        locale: locale,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final navBar = find.byType(NavigationBar);
+    final bar = tester.widget<NavigationBar>(navBar);
+    return {
+      for (final d in bar.destinations.cast<NavigationDestination>())
+        d.label: tester
+            .getSize(
+              find.descendant(of: navBar, matching: find.text(d.label)).first,
+            )
+            .height,
+    };
+  }
+
+  for (final role in [UserRole.marketing, UserRole.marketingPromotion]) {
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      final name = '${role.name}, ${locale.languageCode}';
+
+      testWidgets('all bottom bar labels are one line at 411dp ($name)', (
+        tester,
+      ) async {
+        final heights = await labelHeights(
+          tester,
+          role: role,
+          locale: locale,
+          width: 411,
+          textScale: 1,
+        );
+        final home = heights.values.first;
+        heights.forEach((label, height) {
+          expect(height, home, reason: '"$label" wraps to a second line');
+        });
+      });
+
+      testWidgets(
+        'photo permissions label is one line at 320dp, 1.3x text ($name)',
+        (tester) async {
+          final heights = await labelHeights(
+            tester,
+            role: role,
+            locale: locale,
+            width: 320,
+            textScale: 1.3,
+          );
+          final photoLabel = heights.keys.firstWhere(
+            (l) =>
+                l == 'Photos' ||
+                l == 'التصوير' ||
+                l.contains('ermission') ||
+                l.contains('أذونات'),
+          );
+          expect(
+            heights[photoLabel],
+            heights.values.first,
+            reason: '"$photoLabel" wraps to a second line',
+          );
+        },
+      );
+    }
+  }
+
+  testWidgets('photo permissions tab keeps the full name as its tooltip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildTestApp(
+        MarketingMainScreen(delegate: tDelegate),
+        locale: const Locale('en'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    final photo = bar.destinations.cast<NavigationDestination>().firstWhere(
+      (d) => d.label == 'Photos',
+    );
+    expect(photo.tooltip, 'Photo permissions');
   });
 }

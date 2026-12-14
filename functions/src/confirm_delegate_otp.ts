@@ -1,13 +1,16 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {decideConfirmDelegateOtp} from "./delegate_login_logic";
+import {DELEGATE_OTP_SESSIONS, decideOtpSession, parseOtpSession} from "./delegate_otp_session_logic";
 
 /**
  * confirmDelegateOtp
  *
- * After the client links a Firebase Phone Auth credential to the custom-token
- * delegate user, this callable checks Admin Auth for a phoneNumber that matches
- * the phones claim from delegateLoginV2, then sets otp_verified=true.
+ * After the client proves the phone (reauthenticateWithCredential on the
+ * custom-token delegate user, whose phone delegateLoginV2 linked, TAS-896),
+ * this callable checks the open OTP session, the phone sign-in in the ID
+ * token, and an Auth phoneNumber that matches the phones claim, then sets
+ * otp_verified=true.
  *
  * Deploy with:
  *   firebase deploy --only functions:tashil-mobile-notifications:confirmDelegateOtp
@@ -86,6 +89,39 @@ async function handleConfirmDelegateOtp(
     });
   }
 
+  // TAS-896: the phone sign-in must come from the app's own login session
+  // (delegate_otp_sessions/{uid}, written by delegateLoginV2), not from a
+  // phone sign-in made outside it. Codes are ones older builds show as
+  // "try again" (they map failed-precondition / permission-denied to
+  // phone messages by code).
+  const token = (context.auth.token || {}) as {auth_time?: unknown; firebase?: {sign_in_provider?: unknown}};
+  const sessionRef = admin.firestore().collection(DELEGATE_OTP_SESSIONS).doc(uid);
+  let sessionData: Record<string, unknown> | undefined;
+  try {
+    sessionData = (await sessionRef.get()).data();
+  } catch (error) {
+    console.error("confirmDelegateOtp session read failed", uid);
+    throw new functions.https.HttpsError(
+      "internal",
+      "Phone confirmation is temporarily unavailable.",
+      {reason: "unavailable"},
+    );
+  }
+  const session = decideOtpSession({
+    session: parseOtpSession(sessionData),
+    signInProvider: token.firebase?.sign_in_provider,
+    authTime: token.auth_time,
+    nowMs: Date.now(),
+  });
+  if (!session.ok) {
+    console.warn("confirmDelegateOtp refused", {uid, reason: session.reason});
+    throw new functions.https.HttpsError(
+      "aborted",
+      "Sign in again to confirm the phone.",
+      {reason: session.reason},
+    );
+  }
+
   try {
     await admin.auth().setCustomUserClaims(uid, decision.nextClaims);
   } catch (error) {
@@ -95,6 +131,19 @@ async function handleConfirmDelegateOtp(
       "Phone confirmation is temporarily unavailable.",
       {reason: "unavailable"},
     );
+  }
+
+  if (!session.alreadyConsumed) {
+    // After the claims only: a failed claims write leaves the session open,
+    // so the app can retry with the same phone sign-in.
+    try {
+      await sessionRef.update({
+        consumedAuthTime: session.authTime,
+        consumedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } catch (error) {
+      console.error("confirmDelegateOtp session close failed", uid);
+    }
   }
 
   console.log("confirmDelegateOtp success", {uid});

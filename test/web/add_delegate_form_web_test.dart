@@ -542,4 +542,110 @@ void main() {
       expect(find.text('مطلوب'), findsNothing);
     });
   });
+
+  // TAS-924: with a large system font the three names sit one under the
+  // other and no field label is cut (the kit label is one line, never cut).
+  group('TAS-924 large font', () {
+    const nameKeys = [
+      'add_delegate_first_name_field',
+      'add_delegate_second_name_field',
+      'add_delegate_third_name_field',
+    ];
+    const fieldKeys = [
+      ...nameKeys,
+      'add_delegate_phone_field',
+      'add_delegate_national_id_field',
+    ];
+
+    Future<void> pumpScaled(
+      WidgetTester t,
+      Size size,
+      double scale, {
+      bool web = false,
+    }) async {
+      WebRuntimePolicy.debugIsWebOverride = web;
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final theme = AppTheme.lightTheme(const Color(0xFF6750A4));
+      await t.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(
+              textTheme: theme.textTheme.apply(fontFamily: 'Cairo'),
+            ),
+            locale: const Locale('ar'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AddDelegateFormScreen(
+              supervisor: _supervisor(),
+              debugOrganizationsLoader: _loader,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    double topOf(WidgetTester t, String key) =>
+        t.getTopLeft(find.byKey(Key(key))).dy;
+
+    void expectLabelsWhole(WidgetTester t) {
+      for (final key in fieldKeys) {
+        final label = find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(RequiredLabel),
+        );
+        expect(label, findsOneWidget, reason: key);
+        final paragraph = t.renderObject<RenderParagraph>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        );
+        expect(paragraph.text.toPlainText(), endsWith('*'), reason: key);
+        expect(paragraph.didExceedMaxLines, isFalse, reason: '$key is cut');
+      }
+    }
+
+    for (final width in const [360.0, 411.0]) {
+      for (final scale in const [1.3, 2.0]) {
+        testWidgets('${width.toInt()}dp x$scale: names stacked, labels whole', (
+          t,
+        ) async {
+          await pumpScaled(t, Size(width, 3000), scale);
+          expect(t.takeException(), isNull);
+          expect(topOf(t, nameKeys[1]), greaterThan(topOf(t, nameKeys[0])));
+          expect(topOf(t, nameKeys[2]), greaterThan(topOf(t, nameKeys[1])));
+          expectLabelsWhole(t);
+        });
+      }
+    }
+
+    testWidgets('411dp x1.0: labels whole', (t) async {
+      await pumpScaled(t, const Size(411, 3000), 1.0);
+      expect(t.takeException(), isNull);
+      expectLabelsWhole(t);
+    });
+
+    testWidgets('web form column x1.0: names stay side by side', (t) async {
+      await pumpScaled(t, const Size(1440, 3000), 1.0, web: true);
+      expect(topOf(t, nameKeys[1]), topOf(t, nameKeys[0]));
+      expect(topOf(t, nameKeys[2]), topOf(t, nameKeys[0]));
+      expectLabelsWhole(t);
+      // The error icon after a failed send still leaves room for the label.
+      t.state<FormState>(find.byType(Form).first).validate();
+      await t.pumpAndSettle();
+      expectLabelsWhole(t);
+    });
+
+    testWidgets('web form column x2.0: names stacked, labels whole', (
+      t,
+    ) async {
+      await pumpScaled(t, const Size(1440, 3000), 2.0, web: true);
+      expect(t.takeException(), isNull);
+      expect(topOf(t, nameKeys[1]), greaterThan(topOf(t, nameKeys[0])));
+      expectLabelsWhole(t);
+    });
+  });
 }

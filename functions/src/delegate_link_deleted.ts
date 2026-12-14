@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import {DELEGATE_OTP_SESSIONS} from "./delegate_otp_session_logic";
 import * as functions from "firebase-functions/v1";
 import {
   DELEGATE_NATIONAL_ID_FIELDS,
@@ -99,6 +100,17 @@ export const onDelegateLinkDeleted = functions.firestore
           } else {
             await admin.auth().setCustomUserClaims(authUid, null);
             await admin.auth().revokeRefreshTokens(authUid);
+            // TAS-896: delegateLoginV2 linked the login phone for the OTP
+            // step; free it with the claims, and close any OTP session.
+            // Best effort: never stop the cleanups after this loop.
+            try {
+              if (user.phoneNumber) await admin.auth().updateUser(authUid, {phoneNumber: null});
+              await db.collection(DELEGATE_OTP_SESSIONS).doc(authUid).delete();
+            } catch (cleanupError) {
+              functions.logger.error("onDelegateLinkDeleted otp phone cleanup failed", {
+                path: snap.ref.path, message: String(cleanupError),
+              });
+            }
           }
         } catch (error) {
           const code = (error as {code?: unknown})?.code;

@@ -85,13 +85,21 @@ class NotificationRepositoryImpl implements NotificationRepository {
   @override
   Future<Either<Failure, void>> markAllAsRead(
     String delegateUid,
-    String organizationId,
-  ) async {
+    String organizationId, {
+    required List<String> notificationIds,
+  }) async {
     try {
-      if (localDataSource != null) {
-        await localDataSource!.markAllAsReadInCache(delegateUid);
+      // TAS-825: same order as TAS-661's delete: the cache changes only
+      // after the remote accepted the write (server ack, or queued offline),
+      // and only for the ids it actually marked.
+      final marked = await remoteDataSource.markAllAsRead(
+        delegateUid,
+        organizationId,
+        notificationIds: notificationIds,
+      );
+      if (localDataSource != null && marked.isNotEmpty) {
+        await localDataSource!.markAllAsReadInCache(delegateUid, marked);
       }
-      await remoteDataSource.markAllAsRead(delegateUid, organizationId);
       return const Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));

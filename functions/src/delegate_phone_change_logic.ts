@@ -175,3 +175,45 @@ export function maskPhone(phone: string): string {
 export function dayKey(nowMs: number): string {
   return new Date(nowMs + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
+
+/**
+ * TAS-1005: with sign-up disabled (TAS-17) Firebase sends a code only to a
+ * number some Auth user holds, and the new number belongs to nobody yet.
+ * requestDelegatePhoneChange puts it on a short-lived probe user
+ * (phchg_<uid>); the app signs in to that user on a second FirebaseApp with
+ * the SMS code and sends its ID token to confirmDelegatePhoneChange, which
+ * then moves the number to the delegate. Rules refuse the probe role.
+ */
+/**
+ * Claim on the probe user. Deliberately no `role` claim: rules treat a token
+ * without a role like a self-registered account (knownIdentity() false), and
+ * staffToken() / storage refuse this claim (TAS-1005).
+ */
+export const PHONE_CHANGE_PROBE_CLAIM = "phone_change_probe";
+
+export function probeUidFor(uid: string): string {
+  return `phchg_${uid}`;
+}
+
+export function isProbeUid(uid: string): boolean {
+  return uid.startsWith("phchg_");
+}
+
+/** Checks the probe user's ID token against the pending change. */
+export function decideProbeToken(input: {
+  decoded: Record<string, unknown> | null;
+  callerUid: string;
+  pending: {newPhone: string; createdAtMs: number};
+}): {ok: true} | Denial {
+  const d = input.decoded;
+  const notVerified = deny("failed-precondition", "phone_not_verified", "Verify the new number with the code first.");
+  if (!d) return notVerified;
+  const firebase = (d.firebase || {}) as Record<string, unknown>;
+  if (d.uid !== probeUidFor(input.callerUid) || d.owner !== input.callerUid) return notVerified;
+  if (d[PHONE_CHANGE_PROBE_CLAIM] !== true || d.role !== undefined) return notVerified;
+  if (firebase.sign_in_provider !== "phone") return notVerified;
+  if (normalizePhone(String(d.phone_number || "")) !== input.pending.newPhone) return notVerified;
+  const authTime = typeof d.auth_time === "number" ? d.auth_time : NaN;
+  if (!(authTime >= Math.floor(input.pending.createdAtMs / 1000))) return notVerified;
+  return {ok: true};
+}

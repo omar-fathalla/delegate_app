@@ -9,6 +9,42 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get adminMenuHrSystem => 'HR System';
+
+  @override
+  String get adminMenuPhotosAndPermissions => 'Photos and photo permissions';
+
+  @override
+  String get adminMenuSessionControl => 'Delegate sessions and forced logout';
+
+  @override
+  String get adminMenuManageDelegates => 'Delegates — edit and suspend';
+
+  @override
+  String get adminMenuFeedbacks => 'Manage suggestions';
+
+  @override
+  String get adminMenuSendNotification => 'Send a new notification';
+
+  @override
+  String get adminMenuPermissionsReport => 'Photo permissions report';
+
+  @override
+  String get adminMenuCollections => 'Collections and invoices';
+
+  @override
+  String get adminMenuWallets => 'Wallets and dues';
+
+  @override
+  String get adminMenuTasksManagement => 'Tasks management';
+
+  @override
+  String get adminMenuSearch => 'Search';
+
+  @override
+  String get adminMenuPrivateLabelHub => 'Private Label Hub';
+
+  @override
   String get appTitle => 'Tashil';
 
   @override
@@ -72,6 +108,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tooManyLoginAttempts =>
       'Too many attempts. Please try again later.';
+
+  @override
+  String get loginOtpPhoneLinkedElsewhere =>
+      'This mobile number belongs to another account, so we can\'t send the verification code. Contact support.';
+
+  @override
+  String get loginOtpPhoneUnavailable =>
+      'Mobile verification is temporarily unavailable. Please try again.';
 
   @override
   String get loginTemporarilyUnavailable =>
@@ -247,9 +291,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String duration(String hours, String minutes) {
     return 'Duration: ${hours}h ${minutes}m';
   }
-
-  @override
-  String get inProgress => 'In progress...';
 
   @override
   String get missingCheckOut => 'Check-out not recorded';
@@ -1428,9 +1469,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unknownBranch => 'Unknown branch';
 
   @override
-  String get onShift => 'On shift';
-
-  @override
   String durationHm(Object hours, Object minutes) {
     return '${hours}h ${minutes}m';
   }
@@ -2011,6 +2049,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get attPickBranchTitle =>
+      'You are within range of more than one branch. Pick the branch you work at';
+
+  @override
   String attOutsideBranchWithRadius(Object meters, Object radius) {
     return 'You are outside the branch range ($meters m). Allowed range: $radius m.';
   }
@@ -2344,6 +2386,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get allNotificationsDeleteFailed =>
       'Couldn\'t delete the notifications. Try again.';
+
+  @override
+  String get markAllReadFailed =>
+      'Couldn\'t mark the notifications as read. Try again.';
 
   @override
   String get systemAdministration => 'System administration';
@@ -10599,6 +10645,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketingPhotoPermissionsTab => 'Photo permissions';
 
   @override
+  String get marketingPhotoPermissionsNavLabel => 'Photos';
+
+  @override
   String get marketingAddBranch => 'Add branch';
 
   @override
@@ -11043,4 +11092,748 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chainReqDecisionFailed =>
       'Couldn\'t apply the decision to some requests. Try again.';
+
+  @override
+  String get adfFixErrors =>
+      'Complete the required details and fix the errors.';
+
+  @override
+  String get adfAlreadyInCompany =>
+      'This delegate is already registered in the company.';
+
+  @override
+  String get adfUploadProfilePhoto => 'Upload the delegate\'s personal photo.';
+
+  @override
+  String get adfUploadIdPhotos =>
+      'Upload the national ID card photos (front and back).';
+
+  @override
+  String get adfReceiptCodeFiveDigits =>
+      'The e-receipt code must be exactly 5 digits.';
+
+  @override
+  String get adfAttachBranchReceipt =>
+      'Attach the e-receipt photo from branch marketing.';
+
+  @override
+  String get adfAttachInstaPayReceipt =>
+      'Attach the transfer receipt or payment notice from the InstaPay app.';
+
+  @override
+  String get adfCheckoutFailedTitle => 'Couldn\'t start the online payment';
+
+  @override
+  String adfCheckoutFailedBody(String error) {
+    return '$error\n\nThe registration request was saved, but the payment didn\'t start. You can try again from the approvals screen.';
+  }
+
+  @override
+  String get adfBackToDelegates => 'Back to delegates';
+
+  @override
+  String get adfOpenApprovals => 'Open the approvals screen';
+
+  @override
+  String get adfSentFreePromotion =>
+      'The delegate registration request was sent (free under the promotion)! Waiting for management approval.';
+
+  @override
+  String get adfSentFreeChain =>
+      'The request was sent for free (base chain) and is waiting for management approval.';
+
+  @override
+  String get adfSentByCompany =>
+      'The request was sent to management. The delegate is activated after approval, and the amount is added to the company\'s account.';
+
+  @override
+  String get adfSentAwaitingPayment =>
+      'The registration request was sent. It waits for the online payment, then technical support approval.';
+
+  @override
+  String get adfSentTitle => 'Request sent';
+
+  @override
+  String get adfSentBody =>
+      'The delegate registration request was sent! You can now follow its approval status (pending / approved / rejected) on the approvals screen.';
+
+  @override
+  String get adfTitle => 'Add a delegate to a new organization';
+
+  @override
+  String get adfPersonalSection => 'Delegate\'s personal details';
+
+  @override
+  String get adfDocumentsSection => 'Attached documents and photos';
+
+  @override
+  String get adfPromoSectionTitle =>
+      'Subscription and linking (free until 31/12)';
+
+  @override
+  String get adfFreeChainSectionTitle => 'Subscription (free: base chain)';
+
+  @override
+  String adfPaidSectionTitle(String months, String fee) {
+    return 'Subscription and payment ($months months - $fee EGP)';
+  }
+
+  @override
+  String get adfBaseChainMissing =>
+      'Couldn\'t find the delegate\'s base chain. Try again or contact technical support.';
+
+  @override
+  String get adfLoadingCompany => 'Loading company details...';
+
+  @override
+  String adfBaseChainNote(String chain) {
+    return 'The delegate is registered in the company on $chain, and after approval is linked automatically to every chain added to the company. To add a new chain, use «Add chains to the company».';
+  }
+
+  @override
+  String get adfEnterPhone => 'Enter the phone number';
+
+  @override
+  String get adfInvalidPhone =>
+      'Enter a valid Egyptian phone number (11 digits starting with 01)';
+
+  @override
+  String get adfEnterNationalId => 'Enter the national ID';
+
+  @override
+  String get adfInvalidNationalId =>
+      'The national ID is 14 digits, or an Emirates ID is 15 digits starting with 784';
+
+  @override
+  String get adfProfilePhotoTitle => 'Delegate\'s personal photo *';
+
+  @override
+  String get adfProfilePhotoHint =>
+      'A clear photo of the face on a bright background';
+
+  @override
+  String get adfIdFrontTitle => 'National ID card (front) *';
+
+  @override
+  String get adfIdFrontHint => 'A clear photo of the card\'s front';
+
+  @override
+  String get adfIdBackTitle => 'National ID card (back) *';
+
+  @override
+  String get adfIdBackHint => 'A clear photo of the card\'s back';
+
+  @override
+  String get adfSummaryTitle => 'Request summary';
+
+  @override
+  String get adfBaseChain => 'Base chain';
+
+  @override
+  String get adfLinkedAfterApproval =>
+      'After approval the delegate is linked automatically to every company chain.';
+
+  @override
+  String get adfSummaryDelegate => 'Delegate';
+
+  @override
+  String get adfSummaryPhotos => 'Photos';
+
+  @override
+  String adfPhotosCount(int count, int total) {
+    return '$count of $total';
+  }
+
+  @override
+  String get adfSubscriptionCost => 'Subscription cost';
+
+  @override
+  String get adfFreeZero => 'Free, 0 EGP';
+
+  @override
+  String get subFailDuplicateSameCompany =>
+      'A delegate with this national ID or phone number is already registered in this company.';
+
+  @override
+  String get subFailDuplicateOtherCompany =>
+      'Already registered in another company. Remove them from it first.';
+
+  @override
+  String subFailDuplicateOtherNamedCompany(String company) {
+    return 'Already registered in the company: $company. Remove them from it first.';
+  }
+
+  @override
+  String get subFailOrgAdminNoCompany =>
+      'A chain admin doesn\'t register delegates directly. Register the delegate from a supervisor or company admin account.';
+
+  @override
+  String get subFailNationalIdFormat => 'The national ID must be 14 digits.';
+
+  @override
+  String get subFailNoCompany => 'Choose the company first, then try again.';
+
+  @override
+  String get subFailRateLimited =>
+      'Too many check attempts. Try again in a little while.';
+
+  @override
+  String get subFailDuplicateCheckFailed =>
+      'Couldn\'t check the delegate\'s registration. Try again.';
+
+  @override
+  String get subFailReceiptCodeLength =>
+      'The 5-digit receipt code is required and must be exactly 5 digits.';
+
+  @override
+  String get subFailReceiptImageMissing =>
+      'Attach the e-receipt photo issued by branch marketing.';
+
+  @override
+  String get subFailInstaPayImageMissing =>
+      'Attach the transfer receipt or payment notice from the InstaPay app.';
+
+  @override
+  String get subFailReceiptCheckFailed =>
+      'Couldn\'t check the receipt number. Try again.';
+
+  @override
+  String get subFailReceiptCodeUsed =>
+      'This number was already used. Please contact management.';
+
+  @override
+  String subFailSaveDenied(String code) {
+    return 'Couldn\'t send the registration request: no permission to save it. Contact technical support. ($code)';
+  }
+
+  @override
+  String subFailSaveNetwork(String code) {
+    return 'Couldn\'t send the registration request: check your internet connection and try again. ($code)';
+  }
+
+  @override
+  String subFailSaveFailedCode(String code) {
+    return 'Couldn\'t send the registration request. Try again. ($code)';
+  }
+
+  @override
+  String get subFailSaveFailed =>
+      'Couldn\'t send the registration request. Try again.';
+
+  @override
+  String get mppActiveTitle => 'Active photo permissions';
+
+  @override
+  String get mppManageTitle => 'Manage and approve photo permissions';
+
+  @override
+  String get mppRefresh => 'Refresh data';
+
+  @override
+  String get mppTabPending => 'Pending requests';
+
+  @override
+  String get mppTabOngoing => 'Current permissions';
+
+  @override
+  String get mppFilterSheetTitle => 'Filter and pin departments';
+
+  @override
+  String get mppAllDepartments => 'All departments';
+
+  @override
+  String get mppFilterSheetHint =>
+      'You can pick more than one department to show and pin as the default:';
+
+  @override
+  String get mppPinOn => 'Filter pinned';
+
+  @override
+  String get mppPinAsDefault => 'Pin the filter as default';
+
+  @override
+  String get mppPinAllHint => 'The screen will always open on all departments';
+
+  @override
+  String mppPinSaveHint(String departments) {
+    return '$departments will be saved as the default when the app opens';
+  }
+
+  @override
+  String get mppShowAllDepartments => 'Show all departments';
+
+  @override
+  String mppApply(String departments) {
+    return 'Apply ($departments)';
+  }
+
+  @override
+  String mppPinnedOne(String department) {
+    return 'Department ($department) pinned as the default filter';
+  }
+
+  @override
+  String mppPinnedMany(String departments) {
+    return '$departments pinned as the default filter';
+  }
+
+  @override
+  String mppPinnedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count departments pinned as the default filter',
+      one: '1 department pinned as the default filter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppUnpinned => 'Filter unpinned';
+
+  @override
+  String get mppPickDepartmentFirst =>
+      'Pick one or more departments first to pin them as the default';
+
+  @override
+  String get mppUnpinFilter => 'Unpin filter';
+
+  @override
+  String get mppPinFilter => 'Pin filter';
+
+  @override
+  String get mppNoScope =>
+      'Photo permissions can\'t be shown without an organization or company linked to the account.';
+
+  @override
+  String get mppNoPendingInDepartments =>
+      'No pending photo requests in the selected departments';
+
+  @override
+  String get mppNoPending => 'No pending photo requests right now';
+
+  @override
+  String get mppLoadingData => 'Loading data...';
+
+  @override
+  String get mppSearchHint => 'Search by company code or company name';
+
+  @override
+  String get mppClearSearch => 'Clear search';
+
+  @override
+  String mppFilterExpiredRejected(int count) {
+    return 'Expired / rejected ($count)';
+  }
+
+  @override
+  String mppNoSearchResults(String query) {
+    return 'No results match \"$query\"';
+  }
+
+  @override
+  String get mppNoPermissionsInDepartments =>
+      'No photo permissions in the selected departments';
+
+  @override
+  String get mppNoActivePermissions => 'No active photo permissions right now';
+
+  @override
+  String get mppNoPermissions => 'No photo permissions right now';
+
+  @override
+  String get mppLoadingOngoing => 'Loading current permissions...';
+
+  @override
+  String mppCardDates(String start, String end, String days) {
+    return '$start → $end · $days';
+  }
+
+  @override
+  String mppDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mppBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppSupervisorEnabled => 'On for the supervisor';
+
+  @override
+  String get mppReject => 'Reject';
+
+  @override
+  String get mppApproveAction => 'Approve';
+
+  @override
+  String get mppFieldPhotos => 'Field photos';
+
+  @override
+  String get mppContactSupervisor => 'Contact the company supervisor';
+
+  @override
+  String get mppEditDuration => 'Edit duration';
+
+  @override
+  String get mppDeletePermission => 'Delete permission';
+
+  @override
+  String get mppPermissionOptions => 'Permission options';
+
+  @override
+  String get mppStatusAwaitingApproval => 'Awaiting approval';
+
+  @override
+  String get mppStatusExpired => 'Expired';
+
+  @override
+  String get mppStatusPaused => 'Paused';
+
+  @override
+  String get mppStatusActive => 'Active';
+
+  @override
+  String get mppNoBranches => 'No branches registered';
+
+  @override
+  String get mppSupervisorDetails => 'Company supervisor details';
+
+  @override
+  String get mppSupervisorLoading => 'Looking up the supervisor\'s details...';
+
+  @override
+  String get mppCompanySupervisor => 'Company supervisor';
+
+  @override
+  String get mppSupervisorName => 'Supervisor name:';
+
+  @override
+  String get mppPhoneNumber => 'Phone number:';
+
+  @override
+  String get mppPhoneNotRegistered => 'Not registered in the system';
+
+  @override
+  String get mppAllowedDepartment => 'Allowed department:';
+
+  @override
+  String get mppPhoneCall => 'Phone call';
+
+  @override
+  String get mppNoSupervisorPhone =>
+      'This supervisor has no registered phone number right now.';
+
+  @override
+  String get mppEditDurationTitle => 'Edit photo permission duration';
+
+  @override
+  String mppCompanyLabel(String company) {
+    return 'Company: $company';
+  }
+
+  @override
+  String get mppStartDate => 'Start date:';
+
+  @override
+  String get mppEndDate => 'End date:';
+
+  @override
+  String get mppQuickDurations => 'Quick durations:';
+
+  @override
+  String get mppSixMonths => '6 months';
+
+  @override
+  String get mppOneYear => '1 year';
+
+  @override
+  String get mppEndBeforeStart => 'The end date is before the start!';
+
+  @override
+  String get mppTotalDays => 'Total days:';
+
+  @override
+  String get mppSaveDuration => 'Save new duration';
+
+  @override
+  String mppDeleteQuestion(String company) {
+    return 'Delete the photo permission for \"$company\" for good?';
+  }
+
+  @override
+  String get mppDeleteWarning =>
+      'This permission and every field photo uploaded under it will be deleted permanently. This can\'t be undone.';
+
+  @override
+  String mppRequestedBranches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Requested branches for photos ($count)',
+      one: 'Requested branch for photos (1)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get firestoreReloadMessage => 'Connection error – reload the page';
+
+  @override
+  String get firestoreReloadButton => 'Reload page';
+
+  @override
+  String get mktExportNoRecords => 'No records match the selected options';
+
+  @override
+  String mktExportSuccess(String fileName) {
+    return 'Excel sheet exported: $fileName';
+  }
+
+  @override
+  String mktExportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get mktExportSheetTitle => 'Export attendance sheet to Excel';
+
+  @override
+  String get mktExportTargetBranch => 'Target branch:';
+
+  @override
+  String mktExportAllBranches(int count) {
+    return 'All followed branches ($count)';
+  }
+
+  @override
+  String get mktExportScope => 'Export scope:';
+
+  @override
+  String get mktExportNotCheckedOutTitle =>
+      'Only delegates who have not checked out';
+
+  @override
+  String mktExportPresentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count present',
+      one: '1 present',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mktExportNotCheckedOutBody =>
+      'Exports the company name, delegate, day and phone number of those still at the branch';
+
+  @override
+  String get mktExportFullTitle => 'Full attendance sheet (all)';
+
+  @override
+  String mktExportDelegateCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates',
+      one: '1 delegate',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mktExportFullBody =>
+      'Includes every delegate who checked in or out during the day';
+
+  @override
+  String get mktExportButton => 'Export Excel';
+
+  @override
+  String get adfFirstName => 'First name';
+
+  @override
+  String get adfFatherName => 'Father\'s name';
+
+  @override
+  String get adfFamilyName => 'Family name';
+
+  @override
+  String get adfPhoneLabel => 'Phone number';
+
+  @override
+  String get adfPhoneSupporting => 'Used to sign in, e.g. 01xxxxxxxxx';
+
+  @override
+  String get adfNationalIdLabel => 'ID number';
+
+  @override
+  String get adfNationalIdSupporting =>
+      'Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate\'s default sign-in password';
+
+  @override
+  String get adfBannerFreeTitle =>
+      'Free promotional offer until the end of the year';
+
+  @override
+  String get adfBannerPaidTitle => 'Current half-year subscription period';
+
+  @override
+  String adfBannerFreeBody(String date) {
+    return 'The service is completely free for all chains and organizations until $date';
+  }
+
+  @override
+  String adfCycleTitleH1(String year) {
+    return 'First-half period ($year) • 1 January to 30 June';
+  }
+
+  @override
+  String adfCycleTitleH2(String year) {
+    return 'Second-half period ($year) • 1 July to 31 December';
+  }
+
+  @override
+  String adfCycleShortH1(String year) {
+    return 'the first half of $year';
+  }
+
+  @override
+  String adfCycleShortH2(String year) {
+    return 'the second half of $year';
+  }
+
+  @override
+  String get adfPayOnline => 'Online payment';
+
+  @override
+  String get adfPayByCompany => 'Charged to the company';
+
+  @override
+  String get adfPayByCompanyTitle => 'Charged to the company account';
+
+  @override
+  String get adfPayPaymobTitle => 'Pay online with Paymob';
+
+  @override
+  String adfPaidMonthsUntil(int months, String cycle) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: 'A $months-month subscription until the end of $cycle.',
+      one: 'A $months-month subscription until the end of $cycle.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adfOneSubscriptionAllChains =>
+      'One subscription covers every chain.';
+
+  @override
+  String get adfPayByCompanyNote =>
+      'The request goes to the administration. The delegate is activated after its approval, and the amount is added to the company account.';
+
+  @override
+  String get adfPaymobNote =>
+      'The delegate is activated after the payment is confirmed and the documents are approved.';
+
+  @override
+  String get adfSubmitBusy =>
+      'Uploading the details and sending the request...';
+
+  @override
+  String get adfSubmitFree => 'Send the registration request (free)';
+
+  @override
+  String get adfSubmit => 'Send the registration request';
+
+  @override
+  String adfFreeOfferBadge(String date) {
+    return 'Special offer until $date';
+  }
+
+  @override
+  String adfFreeCardTitle(String date) {
+    return 'Subscription and tracking completely free until $date';
+  }
+
+  @override
+  String adfFreeCardNote(String date) {
+    return 'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until $date, with no subscription fees.';
+  }
+
+  @override
+  String get adfBenefitChainsTitle => 'Unlimited adding to all partner chains';
+
+  @override
+  String get adfBenefitChainsBody =>
+      'Register your delegates at Zahran Market, Gomla Market, Carrefour and Beit El Gomla.';
+
+  @override
+  String get adfBenefitAttendanceTitle =>
+      'Live check-in and check-out tracking';
+
+  @override
+  String get adfBenefitAttendanceBody =>
+      'Unified field reports to keep presence and working hours on track.';
+
+  @override
+  String get adfBenefitPhotosTitle => 'Field photo reports and permissions';
+
+  @override
+  String get adfBenefitPhotosBody =>
+      'Manage and activate monthly photo permissions and review the delegate\'s displays.';
+
+  @override
+  String get adfBenefitNoPaymentTitle => 'No payment or receipts';
+
+  @override
+  String get adfBenefitNoPaymentBody =>
+      'No payment and no receipts are needed during the offer.';
+
+  @override
+  String get adfFreeCardReassurance =>
+      'The delegate\'s account is approved and activated as soon as technical support reviews the documents.';
+
+  @override
+  String get adfFreeChainTitle => 'Free (base chain)';
+
+  @override
+  String get adfFreeChainBody =>
+      'The company is only in free chains, so the new delegate pays nothing. If the company joins a paid chain before approval, the request is rejected and you make a new request with payment.';
+
+  @override
+  String get kitRequiredFieldsNote => 'Fields marked * are required';
+
+  @override
+  String kitFieldRequiredSemantics(String label) {
+    return '$label, required';
+  }
+
+  @override
+  String get kitFieldError => 'Error';
+
+  @override
+  String get kitFieldValid => 'Valid';
+
+  @override
+  String get kitFieldClear => 'Clear';
+
+  @override
+  String get kitFieldReadOnly => 'Read only, can\'t be changed';
 }

@@ -157,3 +157,14 @@ describe("notifications (TAS-586)", () => {
     assert.ok(n.every((x) => x.type === "subscription_approved" && x.isRead === false));
   });
 });
+
+describe("receipt code claim (TAS-921)", () => {
+  it("marks a code no one holds, or one this request holds", () => {
+    assert.equal(L.canMarkReceiptApproved(false, "", "r1"), true);
+    assert.equal(L.canMarkReceiptApproved(true, "r1", "r1"), true);
+    assert.equal(L.canMarkReceiptApproved(true, "", "r1"), true);
+  });
+  it("never takes over a code another request holds", () => {
+    assert.equal(L.canMarkReceiptApproved(true, "other", "r1"), false);
+  });
+});

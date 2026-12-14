@@ -1,5 +1,53 @@
 {
   "@@locale": "en",
+  "adminMenuHrSystem": "HR System",
+  "@adminMenuHrSystem": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuPhotosAndPermissions": "Photos and photo permissions",
+  "@adminMenuPhotosAndPermissions": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuSessionControl": "Delegate sessions and forced logout",
+  "@adminMenuSessionControl": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuManageDelegates": "Delegates — edit and suspend",
+  "@adminMenuManageDelegates": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuFeedbacks": "Manage suggestions",
+  "@adminMenuFeedbacks": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuSendNotification": "Send a new notification",
+  "@adminMenuSendNotification": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuPermissionsReport": "Photo permissions report",
+  "@adminMenuPermissionsReport": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuCollections": "Collections and invoices",
+  "@adminMenuCollections": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuWallets": "Wallets and dues",
+  "@adminMenuWallets": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuTasksManagement": "Tasks management",
+  "@adminMenuTasksManagement": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuSearch": "Search",
+  "@adminMenuSearch": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuPrivateLabelHub": "Private Label Hub",
+  "@adminMenuPrivateLabelHub": {
+    "description": "TAS-953 admin header menu item"
+  },
   "appTitle": "Tashil",
   "@appTitle": {
     "description": "App title"
@@ -79,6 +127,14 @@
   "tooManyLoginAttempts": "Too many attempts. Please try again later.",
   "@tooManyLoginAttempts": {
     "description": "Delegate login lockout message"
+  },
+  "loginOtpPhoneLinkedElsewhere": "This mobile number belongs to another account, so we can't send the verification code. Contact support.",
+  "@loginOtpPhoneLinkedElsewhere": {
+    "description": "TAS-896: the delegate's phone sits on another Auth account (staff or another delegate)"
+  },
+  "loginOtpPhoneUnavailable": "Mobile verification is temporarily unavailable. Please try again.",
+  "@loginOtpPhoneUnavailable": {
+    "description": "TAS-896: the server could not prepare the phone step of the delegate login"
   },
   "loginTemporarilyUnavailable": "Sign-in is temporarily unavailable. Please try again.",
   "@loginTemporarilyUnavailable": {
@@ -340,11 +396,7 @@
       }
     }
   },
-  "inProgress": "In progress...",
   "missingCheckOut": "Check-out not recorded",
-  "@inProgress": {
-    "description": "Ongoing session indicator"
-  },
   "fullName": "Full Name",
   "@fullName": {
     "description": "Full name label"
@@ -1622,7 +1674,6 @@
   "recentBranchActivity": "Recent activity",
   "viewLog": "View history",
   "unknownBranch": "Unknown branch",
-  "onShift": "On shift",
   "durationHm": "{hours}h {minutes}m",
   "@durationHm": {
     "placeholders": {
@@ -1984,6 +2035,7 @@
       "meters": {}
     }
   },
+  "attPickBranchTitle": "You are within range of more than one branch. Pick the branch you work at",
   "attOutsideBranchWithRadius": "You are outside the branch range ({meters} m). Allowed range: {radius} m.",
   "@attOutsideBranchWithRadius": {
     "placeholders": {
@@ -2163,6 +2215,7 @@
   "notificationDeleted": "Notification deleted",
   "notificationDeleteFailed": "Couldn't delete the notification. Try again.",
   "allNotificationsDeleteFailed": "Couldn't delete the notifications. Try again.",
+  "markAllReadFailed": "Couldn't mark the notifications as read. Try again.",
   "systemAdministration": "System administration",
   "senderLine": "From: {name} ({role})",
   "@senderLine": {
@@ -10075,6 +10128,10 @@
   "@marketingPhotoPermissionsTab": {
     "description": "TAS-854 marketing screens (English UI)"
   },
+  "marketingPhotoPermissionsNavLabel": "Photos",
+  "@marketingPhotoPermissionsNavLabel": {
+    "description": "TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip"
+  },
   "marketingAddBranch": "Add branch",
   "@marketingAddBranch": {
     "description": "TAS-854 marketing screens (English UI)"
@@ -10491,5 +10548,448 @@
   "chainReqChainUnavailable": "The chain is not available (missing or hidden). Reject the request.",
   "@chainReqChainUnavailable": {"description": "TAS-900 company chain join requests panel (HR web)"},
   "chainReqDecisionFailed": "Couldn't apply the decision to some requests. Try again.",
-  "@chainReqDecisionFailed": {"description": "TAS-900 company chain join requests panel (HR web)"}
+  "@chainReqDecisionFailed": {"description": "TAS-900 company chain join requests panel (HR web)"},
+  "adfFixErrors": "Complete the required details and fix the errors.",
+  "@adfFixErrors": {"description": "TAS-925 add delegate form"},
+  "adfAlreadyInCompany": "This delegate is already registered in the company.",
+  "@adfAlreadyInCompany": {"description": "TAS-925 add delegate form"},
+  "adfUploadProfilePhoto": "Upload the delegate's personal photo.",
+  "@adfUploadProfilePhoto": {"description": "TAS-925 add delegate form"},
+  "adfUploadIdPhotos": "Upload the national ID card photos (front and back).",
+  "@adfUploadIdPhotos": {"description": "TAS-925 add delegate form"},
+  "adfReceiptCodeFiveDigits": "The e-receipt code must be exactly 5 digits.",
+  "@adfReceiptCodeFiveDigits": {"description": "TAS-925 add delegate form"},
+  "adfAttachBranchReceipt": "Attach the e-receipt photo from branch marketing.",
+  "@adfAttachBranchReceipt": {"description": "TAS-925 add delegate form"},
+  "adfAttachInstaPayReceipt": "Attach the transfer receipt or payment notice from the InstaPay app.",
+  "@adfAttachInstaPayReceipt": {"description": "TAS-925 add delegate form"},
+  "adfCheckoutFailedTitle": "Couldn't start the online payment",
+  "@adfCheckoutFailedTitle": {"description": "TAS-925 add delegate form"},
+  "adfCheckoutFailedBody": "{error}\n\nThe registration request was saved, but the payment didn't start. You can try again from the approvals screen.",
+  "@adfCheckoutFailedBody": {"description": "TAS-925 add delegate form", "placeholders": {"error": {"type": "String"}}},
+  "adfBackToDelegates": "Back to delegates",
+  "@adfBackToDelegates": {"description": "TAS-925 add delegate form"},
+  "adfOpenApprovals": "Open the approvals screen",
+  "@adfOpenApprovals": {"description": "TAS-925 add delegate form"},
+  "adfSentFreePromotion": "The delegate registration request was sent (free under the promotion)! Waiting for management approval.",
+  "@adfSentFreePromotion": {"description": "TAS-925 add delegate form"},
+  "adfSentFreeChain": "The request was sent for free (base chain) and is waiting for management approval.",
+  "@adfSentFreeChain": {"description": "TAS-925 add delegate form"},
+  "adfSentByCompany": "The request was sent to management. The delegate is activated after approval, and the amount is added to the company's account.",
+  "@adfSentByCompany": {"description": "TAS-925 add delegate form"},
+  "adfSentAwaitingPayment": "The registration request was sent. It waits for the online payment, then technical support approval.",
+  "@adfSentAwaitingPayment": {"description": "TAS-925 add delegate form"},
+  "adfSentTitle": "Request sent",
+  "@adfSentTitle": {"description": "TAS-925 add delegate form"},
+  "adfSentBody": "The delegate registration request was sent! You can now follow its approval status (pending / approved / rejected) on the approvals screen.",
+  "@adfSentBody": {"description": "TAS-925 add delegate form"},
+  "adfTitle": "Add a delegate to a new organization",
+  "@adfTitle": {"description": "TAS-925 add delegate form"},
+  "adfPersonalSection": "Delegate's personal details",
+  "@adfPersonalSection": {"description": "TAS-925 add delegate form"},
+  "adfDocumentsSection": "Attached documents and photos",
+  "@adfDocumentsSection": {"description": "TAS-925 add delegate form"},
+  "adfPromoSectionTitle": "Subscription and linking (free until 31/12)",
+  "@adfPromoSectionTitle": {"description": "TAS-925 add delegate form"},
+  "adfFreeChainSectionTitle": "Subscription (free: base chain)",
+  "@adfFreeChainSectionTitle": {"description": "TAS-925 add delegate form"},
+  "adfPaidSectionTitle": "Subscription and payment ({months} months - {fee} EGP)",
+  "@adfPaidSectionTitle": {"description": "TAS-925 add delegate form", "placeholders": {"months": {"type": "String"}, "fee": {"type": "String"}}},
+  "adfBaseChainMissing": "Couldn't find the delegate's base chain. Try again or contact technical support.",
+  "@adfBaseChainMissing": {"description": "TAS-925 add delegate form"},
+  "adfLoadingCompany": "Loading company details...",
+  "@adfLoadingCompany": {"description": "TAS-925 add delegate form"},
+  "adfBaseChainNote": "The delegate is registered in the company on {chain}, and after approval is linked automatically to every chain added to the company. To add a new chain, use «Add chains to the company».",
+  "@adfBaseChainNote": {"description": "TAS-925 add delegate form", "placeholders": {"chain": {"type": "String"}}},
+  "adfEnterPhone": "Enter the phone number",
+  "@adfEnterPhone": {"description": "TAS-925 add delegate form"},
+  "adfInvalidPhone": "Enter a valid Egyptian phone number (11 digits starting with 01)",
+  "@adfInvalidPhone": {"description": "TAS-925 add delegate form"},
+  "adfEnterNationalId": "Enter the national ID",
+  "@adfEnterNationalId": {"description": "TAS-925 add delegate form"},
+  "adfInvalidNationalId": "The national ID is 14 digits, or an Emirates ID is 15 digits starting with 784",
+  "@adfInvalidNationalId": {"description": "TAS-925 add delegate form"},
+  "adfProfilePhotoTitle": "Delegate's personal photo *",
+  "@adfProfilePhotoTitle": {"description": "TAS-925 add delegate form"},
+  "adfProfilePhotoHint": "A clear photo of the face on a bright background",
+  "@adfProfilePhotoHint": {"description": "TAS-925 add delegate form"},
+  "adfIdFrontTitle": "National ID card (front) *",
+  "@adfIdFrontTitle": {"description": "TAS-925 add delegate form"},
+  "adfIdFrontHint": "A clear photo of the card's front",
+  "@adfIdFrontHint": {"description": "TAS-925 add delegate form"},
+  "adfIdBackTitle": "National ID card (back) *",
+  "@adfIdBackTitle": {"description": "TAS-925 add delegate form"},
+  "adfIdBackHint": "A clear photo of the card's back",
+  "@adfIdBackHint": {"description": "TAS-925 add delegate form"},
+  "adfSummaryTitle": "Request summary",
+  "@adfSummaryTitle": {"description": "TAS-925 add delegate form"},
+  "adfBaseChain": "Base chain",
+  "@adfBaseChain": {"description": "TAS-925 add delegate form"},
+  "adfLinkedAfterApproval": "After approval the delegate is linked automatically to every company chain.",
+  "@adfLinkedAfterApproval": {"description": "TAS-925 add delegate form"},
+  "adfSummaryDelegate": "Delegate",
+  "@adfSummaryDelegate": {"description": "TAS-925 add delegate form"},
+  "adfSummaryPhotos": "Photos",
+  "@adfSummaryPhotos": {"description": "TAS-925 add delegate form"},
+  "adfPhotosCount": "{count} of {total}",
+  "@adfPhotosCount": {"description": "TAS-925 add delegate form", "placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
+  "adfSubscriptionCost": "Subscription cost",
+  "@adfSubscriptionCost": {"description": "TAS-925 add delegate form"},
+  "adfFreeZero": "Free, 0 EGP",
+  "@adfFreeZero": {"description": "TAS-925 add delegate form"},
+  "subFailDuplicateSameCompany": "A delegate with this national ID or phone number is already registered in this company.",
+  "@subFailDuplicateSameCompany": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailDuplicateOtherCompany": "Already registered in another company. Remove them from it first.",
+  "@subFailDuplicateOtherCompany": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailDuplicateOtherNamedCompany": "Already registered in the company: {company}. Remove them from it first.",
+  "@subFailDuplicateOtherNamedCompany": {"description": "TAS-917 subscription request failure reasons", "placeholders": {"company": {"type": "String"}}},
+  "subFailOrgAdminNoCompany": "A chain admin doesn't register delegates directly. Register the delegate from a supervisor or company admin account.",
+  "@subFailOrgAdminNoCompany": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailNationalIdFormat": "The national ID must be 14 digits.",
+  "@subFailNationalIdFormat": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailNoCompany": "Choose the company first, then try again.",
+  "@subFailNoCompany": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailRateLimited": "Too many check attempts. Try again in a little while.",
+  "@subFailRateLimited": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailDuplicateCheckFailed": "Couldn't check the delegate's registration. Try again.",
+  "@subFailDuplicateCheckFailed": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailReceiptCodeLength": "The 5-digit receipt code is required and must be exactly 5 digits.",
+  "@subFailReceiptCodeLength": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailReceiptImageMissing": "Attach the e-receipt photo issued by branch marketing.",
+  "@subFailReceiptImageMissing": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailInstaPayImageMissing": "Attach the transfer receipt or payment notice from the InstaPay app.",
+  "@subFailInstaPayImageMissing": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailReceiptCheckFailed": "Couldn't check the receipt number. Try again.",
+  "@subFailReceiptCheckFailed": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailReceiptCodeUsed": "This number was already used. Please contact management.",
+  "@subFailReceiptCodeUsed": {"description": "TAS-917 subscription request failure reasons"},
+  "subFailSaveDenied": "Couldn't send the registration request: no permission to save it. Contact technical support. ({code})",
+  "@subFailSaveDenied": {"description": "TAS-917 subscription request failure reasons", "placeholders": {"code": {"type": "String"}}},
+  "subFailSaveNetwork": "Couldn't send the registration request: check your internet connection and try again. ({code})",
+  "@subFailSaveNetwork": {"description": "TAS-917 subscription request failure reasons", "placeholders": {"code": {"type": "String"}}},
+  "subFailSaveFailedCode": "Couldn't send the registration request. Try again. ({code})",
+  "@subFailSaveFailedCode": {"description": "TAS-917 subscription request failure reasons", "placeholders": {"code": {"type": "String"}}},
+  "subFailSaveFailed": "Couldn't send the registration request. Try again.",
+  "@subFailSaveFailed": {"description": "TAS-917 subscription request failure reasons"},
+  "mppActiveTitle": "Active photo permissions",
+  "@mppActiveTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppManageTitle": "Manage and approve photo permissions",
+  "@mppManageTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppRefresh": "Refresh data",
+  "@mppRefresh": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppTabPending": "Pending requests",
+  "@mppTabPending": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppTabOngoing": "Current permissions",
+  "@mppTabOngoing": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFilterSheetTitle": "Filter and pin departments",
+  "@mppFilterSheetTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppAllDepartments": "All departments",
+  "@mppAllDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFilterSheetHint": "You can pick more than one department to show and pin as the default:",
+  "@mppFilterSheetHint": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinOn": "Filter pinned",
+  "@mppPinOn": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinAsDefault": "Pin the filter as default",
+  "@mppPinAsDefault": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinAllHint": "The screen will always open on all departments",
+  "@mppPinAllHint": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinSaveHint": "{departments} will be saved as the default when the app opens",
+  "@mppPinSaveHint": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"departments": {"type": "String"}}},
+  "mppShowAllDepartments": "Show all departments",
+  "@mppShowAllDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppApply": "Apply ({departments})",
+  "@mppApply": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"departments": {"type": "String"}}},
+  "mppPinnedOne": "Department ({department}) pinned as the default filter",
+  "@mppPinnedOne": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"department": {"type": "String"}}},
+  "mppPinnedMany": "{departments} pinned as the default filter",
+  "@mppPinnedMany": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"departments": {"type": "String"}}},
+  "mppPinnedCount": "{count, plural, =1{1 department pinned as the default filter} other{{count} departments pinned as the default filter}}",
+  "@mppPinnedCount": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppUnpinned": "Filter unpinned",
+  "@mppUnpinned": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPickDepartmentFirst": "Pick one or more departments first to pin them as the default",
+  "@mppPickDepartmentFirst": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppUnpinFilter": "Unpin filter",
+  "@mppUnpinFilter": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinFilter": "Pin filter",
+  "@mppPinFilter": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoScope": "Photo permissions can't be shown without an organization or company linked to the account.",
+  "@mppNoScope": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoPendingInDepartments": "No pending photo requests in the selected departments",
+  "@mppNoPendingInDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoPending": "No pending photo requests right now",
+  "@mppNoPending": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppLoadingData": "Loading data...",
+  "@mppLoadingData": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSearchHint": "Search by company code or company name",
+  "@mppSearchHint": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppClearSearch": "Clear search",
+  "@mppClearSearch": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFilterExpiredRejected": "Expired / rejected ({count})",
+  "@mppFilterExpiredRejected": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppNoSearchResults": "No results match \"{query}\"",
+  "@mppNoSearchResults": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"query": {"type": "String"}}},
+  "mppNoPermissionsInDepartments": "No photo permissions in the selected departments",
+  "@mppNoPermissionsInDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoActivePermissions": "No active photo permissions right now",
+  "@mppNoActivePermissions": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoPermissions": "No photo permissions right now",
+  "@mppNoPermissions": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppLoadingOngoing": "Loading current permissions...",
+  "@mppLoadingOngoing": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppCardDates": "{start} → {end} · {days}",
+  "@mppCardDates": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "days": {"type": "String"}}},
+  "mppDaysCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@mppDaysCount": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppBranchesCount": "{count, plural, =1{1 branch} other{{count} branches}}",
+  "@mppBranchesCount": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppSupervisorEnabled": "On for the supervisor",
+  "@mppSupervisorEnabled": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppReject": "Reject",
+  "@mppReject": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppApproveAction": "Approve",
+  "@mppApproveAction": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFieldPhotos": "Field photos",
+  "@mppFieldPhotos": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppContactSupervisor": "Contact the company supervisor",
+  "@mppContactSupervisor": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEditDuration": "Edit duration",
+  "@mppEditDuration": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppDeletePermission": "Delete permission",
+  "@mppDeletePermission": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPermissionOptions": "Permission options",
+  "@mppPermissionOptions": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusAwaitingApproval": "Awaiting approval",
+  "@mppStatusAwaitingApproval": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusExpired": "Expired",
+  "@mppStatusExpired": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusPaused": "Paused",
+  "@mppStatusPaused": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusActive": "Active",
+  "@mppStatusActive": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoBranches": "No branches registered",
+  "@mppNoBranches": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSupervisorDetails": "Company supervisor details",
+  "@mppSupervisorDetails": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSupervisorLoading": "Looking up the supervisor's details...",
+  "@mppSupervisorLoading": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppCompanySupervisor": "Company supervisor",
+  "@mppCompanySupervisor": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSupervisorName": "Supervisor name:",
+  "@mppSupervisorName": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPhoneNumber": "Phone number:",
+  "@mppPhoneNumber": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPhoneNotRegistered": "Not registered in the system",
+  "@mppPhoneNotRegistered": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppAllowedDepartment": "Allowed department:",
+  "@mppAllowedDepartment": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPhoneCall": "Phone call",
+  "@mppPhoneCall": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoSupervisorPhone": "This supervisor has no registered phone number right now.",
+  "@mppNoSupervisorPhone": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEditDurationTitle": "Edit photo permission duration",
+  "@mppEditDurationTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppCompanyLabel": "Company: {company}",
+  "@mppCompanyLabel": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"company": {"type": "String"}}},
+  "mppStartDate": "Start date:",
+  "@mppStartDate": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEndDate": "End date:",
+  "@mppEndDate": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppQuickDurations": "Quick durations:",
+  "@mppQuickDurations": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSixMonths": "6 months",
+  "@mppSixMonths": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppOneYear": "1 year",
+  "@mppOneYear": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEndBeforeStart": "The end date is before the start!",
+  "@mppEndBeforeStart": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppTotalDays": "Total days:",
+  "@mppTotalDays": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSaveDuration": "Save new duration",
+  "@mppSaveDuration": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppDeleteQuestion": "Delete the photo permission for \"{company}\" for good?",
+  "@mppDeleteQuestion": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"company": {"type": "String"}}},
+  "mppDeleteWarning": "This permission and every field photo uploaded under it will be deleted permanently. This can't be undone.",
+  "@mppDeleteWarning": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppRequestedBranches": "{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}",
+  "@mppRequestedBranches": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "firestoreReloadMessage": "Connection error – reload the page",
+  "@firestoreReloadMessage": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  },
+  "firestoreReloadButton": "Reload page",
+  "@firestoreReloadButton": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  },
+  "mktExportNoRecords": "No records match the selected options",
+  "@mktExportNoRecords": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportSuccess": "Excel sheet exported: {fileName}",
+  "@mktExportSuccess": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportFailed": "Export failed: {error}",
+  "@mktExportFailed": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportSheetTitle": "Export attendance sheet to Excel",
+  "@mktExportSheetTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportTargetBranch": "Target branch:",
+  "@mktExportTargetBranch": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportAllBranches": "All followed branches ({count})",
+  "@mktExportAllBranches": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportScope": "Export scope:",
+  "@mktExportScope": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportNotCheckedOutTitle": "Only delegates who have not checked out",
+  "@mktExportNotCheckedOutTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportPresentCount": "{count, plural, =1{1 present} other{{count} present}}",
+  "@mktExportPresentCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportNotCheckedOutBody": "Exports the company name, delegate, day and phone number of those still at the branch",
+  "@mktExportNotCheckedOutBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportFullTitle": "Full attendance sheet (all)",
+  "@mktExportFullTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportDelegateCount": "{count, plural, =1{1 delegate} other{{count} delegates}}",
+  "@mktExportDelegateCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportFullBody": "Includes every delegate who checked in or out during the day",
+  "@mktExportFullBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportButton": "Export Excel",
+  "@mktExportButton": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "adfFirstName": "First name",
+  "@adfFirstName": {"description": "TAS-962 add delegate form"},
+  "adfFatherName": "Father's name",
+  "@adfFatherName": {"description": "TAS-962 add delegate form"},
+  "adfFamilyName": "Family name",
+  "@adfFamilyName": {"description": "TAS-962 add delegate form"},
+  "adfPhoneLabel": "Phone number",
+  "@adfPhoneLabel": {"description": "TAS-962 add delegate form"},
+  "adfPhoneSupporting": "Used to sign in, e.g. 01xxxxxxxxx",
+  "@adfPhoneSupporting": {"description": "TAS-962 add delegate form"},
+  "adfNationalIdLabel": "ID number",
+  "@adfNationalIdLabel": {"description": "TAS-962 add delegate form"},
+  "adfNationalIdSupporting": "Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate's default sign-in password",
+  "@adfNationalIdSupporting": {"description": "TAS-962 add delegate form"},
+  "adfBannerFreeTitle": "Free promotional offer until the end of the year",
+  "@adfBannerFreeTitle": {"description": "TAS-962 add delegate form"},
+  "adfBannerPaidTitle": "Current half-year subscription period",
+  "@adfBannerPaidTitle": {"description": "TAS-962 add delegate form"},
+  "adfBannerFreeBody": "The service is completely free for all chains and organizations until {date}",
+  "@adfBannerFreeBody": {"description": "TAS-962 add delegate form", "placeholders": {"date": {"type": "String"}}},
+  "adfCycleTitleH1": "First-half period ({year}) • 1 January to 30 June",
+  "@adfCycleTitleH1": {"description": "TAS-962 add delegate form", "placeholders": {"year": {"type": "String"}}},
+  "adfCycleTitleH2": "Second-half period ({year}) • 1 July to 31 December",
+  "@adfCycleTitleH2": {"description": "TAS-962 add delegate form", "placeholders": {"year": {"type": "String"}}},
+  "adfCycleShortH1": "the first half of {year}",
+  "@adfCycleShortH1": {"description": "TAS-962 add delegate form", "placeholders": {"year": {"type": "String"}}},
+  "adfCycleShortH2": "the second half of {year}",
+  "@adfCycleShortH2": {"description": "TAS-962 add delegate form", "placeholders": {"year": {"type": "String"}}},
+  "adfPayOnline": "Online payment",
+  "@adfPayOnline": {"description": "TAS-962 add delegate form"},
+  "adfPayByCompany": "Charged to the company",
+  "@adfPayByCompany": {"description": "TAS-962 add delegate form"},
+  "adfPayByCompanyTitle": "Charged to the company account",
+  "@adfPayByCompanyTitle": {"description": "TAS-962 add delegate form"},
+  "adfPayPaymobTitle": "Pay online with Paymob",
+  "@adfPayPaymobTitle": {"description": "TAS-962 add delegate form"},
+  "adfPaidMonthsUntil": "{months, plural, =1{A {months}-month subscription until the end of {cycle}.} other{A {months}-month subscription until the end of {cycle}.}}",
+  "@adfPaidMonthsUntil": {"description": "TAS-962 add delegate form", "placeholders": {"months": {"type": "int"}, "cycle": {"type": "String"}}},
+  "adfOneSubscriptionAllChains": "One subscription covers every chain.",
+  "@adfOneSubscriptionAllChains": {"description": "TAS-962 add delegate form"},
+  "adfPayByCompanyNote": "The request goes to the administration. The delegate is activated after its approval, and the amount is added to the company account.",
+  "@adfPayByCompanyNote": {"description": "TAS-962 add delegate form"},
+  "adfPaymobNote": "The delegate is activated after the payment is confirmed and the documents are approved.",
+  "@adfPaymobNote": {"description": "TAS-962 add delegate form"},
+  "adfSubmitBusy": "Uploading the details and sending the request...",
+  "@adfSubmitBusy": {"description": "TAS-962 add delegate form"},
+  "adfSubmitFree": "Send the registration request (free)",
+  "@adfSubmitFree": {"description": "TAS-962 add delegate form"},
+  "adfSubmit": "Send the registration request",
+  "@adfSubmit": {"description": "TAS-962 add delegate form"},
+  "adfFreeOfferBadge": "Special offer until {date}",
+  "@adfFreeOfferBadge": {"description": "TAS-962 add delegate form", "placeholders": {"date": {"type": "String"}}},
+  "adfFreeCardTitle": "Subscription and tracking completely free until {date}",
+  "@adfFreeCardTitle": {"description": "TAS-962 add delegate form", "placeholders": {"date": {"type": "String"}}},
+  "adfFreeCardNote": "You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until {date}, with no subscription fees.",
+  "@adfFreeCardNote": {"description": "TAS-962 add delegate form", "placeholders": {"date": {"type": "String"}}},
+  "adfBenefitChainsTitle": "Unlimited adding to all partner chains",
+  "@adfBenefitChainsTitle": {"description": "TAS-962 add delegate form"},
+  "adfBenefitChainsBody": "Register your delegates at Zahran Market, Gomla Market, Carrefour and Beit El Gomla.",
+  "@adfBenefitChainsBody": {"description": "TAS-962 add delegate form"},
+  "adfBenefitAttendanceTitle": "Live check-in and check-out tracking",
+  "@adfBenefitAttendanceTitle": {"description": "TAS-962 add delegate form"},
+  "adfBenefitAttendanceBody": "Unified field reports to keep presence and working hours on track.",
+  "@adfBenefitAttendanceBody": {"description": "TAS-962 add delegate form"},
+  "adfBenefitPhotosTitle": "Field photo reports and permissions",
+  "@adfBenefitPhotosTitle": {"description": "TAS-962 add delegate form"},
+  "adfBenefitPhotosBody": "Manage and activate monthly photo permissions and review the delegate's displays.",
+  "@adfBenefitPhotosBody": {"description": "TAS-962 add delegate form"},
+  "adfBenefitNoPaymentTitle": "No payment or receipts",
+  "@adfBenefitNoPaymentTitle": {"description": "TAS-962 add delegate form"},
+  "adfBenefitNoPaymentBody": "No payment and no receipts are needed during the offer.",
+  "@adfBenefitNoPaymentBody": {"description": "TAS-962 add delegate form"},
+  "adfFreeCardReassurance": "The delegate's account is approved and activated as soon as technical support reviews the documents.",
+  "@adfFreeCardReassurance": {"description": "TAS-962 add delegate form"},
+  "adfFreeChainTitle": "Free (base chain)",
+  "@adfFreeChainTitle": {"description": "TAS-962 add delegate form"},
+  "adfFreeChainBody": "The company is only in free chains, so the new delegate pays nothing. If the company joins a paid chain before approval, the request is rejected and you make a new request with payment.",
+  "@adfFreeChainBody": {"description": "TAS-962 add delegate form"},
+  "kitRequiredFieldsNote": "Fields marked * are required",
+  "@kitRequiredFieldsNote": {"description": "TAS-962 design kit text field (every form)"},
+  "kitFieldRequiredSemantics": "{label}, required",
+  "@kitFieldRequiredSemantics": {"description": "TAS-962 design kit text field (every form)", "placeholders": {"label": {"type": "String"}}},
+  "kitFieldError": "Error",
+  "@kitFieldError": {"description": "TAS-962 design kit text field (every form)"},
+  "kitFieldValid": "Valid",
+  "@kitFieldValid": {"description": "TAS-962 design kit text field (every form)"},
+  "kitFieldClear": "Clear",
+  "@kitFieldClear": {"description": "TAS-962 design kit text field (every form)"},
+  "kitFieldReadOnly": "Read only, can't be changed",
+  "@kitFieldReadOnly": {"description": "TAS-962 design kit text field (every form)"}
 }

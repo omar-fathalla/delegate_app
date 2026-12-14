@@ -2,13 +2,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/entities/company.dart';
+import 'delegate_count_label.dart';
 
 /// List item widget for displaying company information
 class CompanyListItem extends StatelessWidget {
   final Company company;
   final VoidCallback? onTap;
 
-  const CompanyListItem({super.key, required this.company, this.onTap});
+  /// TAS-557: the live delegate count (from the search bloc's cache). The
+  /// stored `company.delegates` counter drifts, so it is never shown.
+  final Future<int>? delegateCount;
+
+  const CompanyListItem({
+    super.key,
+    required this.company,
+    this.onTap,
+    this.delegateCount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -131,12 +141,15 @@ class CompanyListItem extends StatelessWidget {
                   ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: _buildStatItem(
-                      context,
-                      icon: Icons.people_rounded,
-                      label: isArabic ? 'المندوبين' : 'Delegates',
-                      value: company.delegates.toString(),
-                      color: colorScheme.secondary,
+                    child: FutureBuilder<int>(
+                      future: delegateCount,
+                      builder: (context, snap) => _buildStatItem(
+                        context,
+                        icon: Icons.people_rounded,
+                        label: isArabic ? 'المندوبين' : 'Delegates',
+                        value: delegateCountLabel(snap),
+                        color: colorScheme.secondary,
+                      ),
                     ),
                   ),
                 ],

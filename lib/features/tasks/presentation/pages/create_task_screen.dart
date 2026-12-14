@@ -340,7 +340,6 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                               showModalBottomSheet(
                                 context: context,
                                 isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
                                 builder: (_) => _TaskAssigneeSelectionBottomSheet(
                                   currentSelectedId: _selectedAssignedTo,
                                   allDelegates: allDelegates,
@@ -743,26 +742,11 @@ class _TaskAssigneeSelectionBottomSheetState
           .toList();
     }
 
-    return Container(
+    // TAS-625: colour, shape and drag handle come from the sheet theme.
+    return SizedBox(
       height: MediaQuery.of(context).size.height * 0.85,
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
       child: Column(
         children: [
-          // Drag handle
-          const SizedBox(height: 12),
-          Container(
-            width: 44,
-            height: 5,
-            decoration: BoxDecoration(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          const SizedBox(height: 16),
-
           // Title & Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
