@@ -121,6 +121,7 @@ void main() {
   late _MockRepo repo;
   late List<Delegate> persisted;
   late bool Function() savedHasUser;
+  var persistFails = false;
 
   setUpAll(() => registerFallbackValue(<Delegate>[]));
 
@@ -170,6 +171,7 @@ void main() {
       () => repo.cacheAllDelegates(any()),
     ).thenAnswer((_) async => const Right(null));
     persisted = [];
+    persistFails = false;
   });
 
   tearDown(() async {
@@ -213,6 +215,7 @@ void main() {
           fetchTask: fetch ?? (ref) => ref.get(),
           authRepository: repo,
           persistDelegate: (copy) async {
+            if (persistFails) throw StateError('save failed');
             persisted.add(copy);
             CurrentSession.set(copy);
           },
@@ -450,6 +453,92 @@ void main() {
 
     expect(find.byKey(const Key('task_loader_switch_chain')), findsOneWidget);
     verifyNever(() => repo.cacheAllDelegates(any()));
+  });
+
+  testWidgets('saved copies unreadable: the refresh is not written over them', (
+    tester,
+  ) async {
+    final o1 = _copy(uid: 'd-o1', org: 'o1');
+    final o3 = _copy(uid: 'd-o3', org: 'o3');
+    when(
+      () => repo.getCachedAllDelegates(),
+    ).thenAnswer((_) async => const Left(CacheFailure('read failed')));
+    when(() => repo.refreshDelegateProfiles(any())).thenAnswer(
+      (_) async =>
+          Right(DelegateProfilesRefresh(delegates: [o3], fromServer: false)),
+    );
+    await seed('o3', 't3', _task(assignedTo: 'd-o3'));
+    final r = router('/tasks/t3?org=o3', extra: o1);
+    addTearDown(r.dispose);
+    await tester.pumpWidget(app(r));
+    await _settle(tester);
+
+    expect(find.byKey(const Key('task_loader_switch_chain')), findsOneWidget);
+    verifyNever(() => repo.cacheAllDelegates(any()));
+  });
+
+  testWidgets('staff with a copy of the same role there: switch to it', (
+    tester,
+  ) async {
+    final a1 = _copy(uid: 'a-o1', org: 'o1', role: UserRole.admin);
+    final a2 = _copy(uid: 'a-o2', org: 'o2', role: UserRole.admin);
+    when(
+      () => repo.getCachedAllDelegates(),
+    ).thenAnswer((_) async => Right([a1, a2]));
+    await seed('o2', 't2', _task(assignedTo: 'some-delegate'));
+    final r = router('/tasks/t2?org=o2', extra: a1);
+    addTearDown(r.dispose);
+    await tester.pumpWidget(app(r));
+    await _settle(tester);
+
+    expect(find.byKey(const Key('task_loader_switch_chain')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('task_loader_switch_button')));
+    await _settle(tester);
+    expect(persisted.map((d) => d.uid), ['a-o2']);
+    expect(details(tester).organizationId, 'o2');
+    expect(details(tester).isAdmin, isTrue);
+  });
+
+  testWidgets('super admin sees every chain: opens from org, no switch', (
+    tester,
+  ) async {
+    final sa = _copy(uid: 'sa', org: 'o1', role: UserRole.superAdmin);
+    await seed('o2', 't2', _task(assignedTo: 'some-delegate'));
+    final r = router('/tasks/t2?org=o2', extra: sa);
+    addTearDown(r.dispose);
+    await tester.pumpWidget(app(r));
+    await _settle(tester);
+
+    expect(find.byKey(const Key('task_loader_switch_chain')), findsNothing);
+    expect(details(tester).organizationId, 'o2');
+    verifyNever(() => repo.getCachedAllDelegates());
+  });
+
+  testWidgets('the switch fails: error with retry, not a stuck button', (
+    tester,
+  ) async {
+    final o1 = _copy(uid: 'd-o1', org: 'o1');
+    final o2 = _copy(uid: 'd-o2', org: 'o2');
+    when(
+      () => repo.getCachedAllDelegates(),
+    ).thenAnswer((_) async => Right([o1, o2]));
+    await seed('o2', 't2', _task(assignedTo: 'd-o2'));
+    persistFails = true;
+    final r = router('/tasks/t2?org=o2', extra: o1);
+    addTearDown(r.dispose);
+    await tester.pumpWidget(app(r));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const Key('task_loader_switch_button')));
+    await _settle(tester);
+    expect(find.byKey(const Key('task_loader_error')), findsOneWidget);
+    expect(find.byType(TaskDetailsScreen), findsNothing);
+    expect(persisted, isEmpty);
+
+    persistFails = false;
+    await tester.tap(find.widgetWithText(FilledButton, 'إعادة المحاولة'));
+    await _settle(tester);
+    expect(find.byKey(const Key('task_loader_switch_chain')), findsOneWidget);
   });
 
   testWidgets('read refused in the other chain: «not available»', (

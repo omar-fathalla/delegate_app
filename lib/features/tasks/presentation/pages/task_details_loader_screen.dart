@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
@@ -47,6 +48,31 @@ Delegate? taskOwnerCopy(
   }
   return null;
 }
+
+/// TAS-532: a staff copy of the same [role] in chain [org] (a sender or a
+/// supervisor opening a task alert of another chain), in the task's
+/// [companyId] when both have one. Null for a field delegate.
+Delegate? taskStaffCopy(
+  Iterable<Delegate> copies, {
+  required String org,
+  required UserRole role,
+  required String companyId,
+}) {
+  if (role == UserRole.delegate) return null;
+  final company = companyId.trim();
+  for (final d in copies) {
+    if (d.role != role || d.organizationUID != org) continue;
+    if (company.isEmpty || d.companyUID.isEmpty || d.companyUID == company) {
+      return d;
+    }
+  }
+  return null;
+}
+
+/// TAS-532: roles that see every chain (rules: global staff), so a task of
+/// another chain opens as it is, without a switch.
+bool _seesEveryChain(UserRole role) =>
+    role == UserRole.superAdmin || role == UserRole.technicalSupport;
 
 /// Loads a task by id (used by `/tasks/:taskId` from a notification).
 ///
@@ -104,6 +130,10 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
   Delegate? _switchTo;
   bool _switching = false;
 
+  /// TAS-532: the chain the shown task was read from, when it is not the
+  /// copy's own (global roles only).
+  String? _readOrg;
+
   /// How long the one refresh of the phone's copies may take.
   static const _refreshTimeout = Duration(seconds: 10);
 
@@ -154,6 +184,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       _missing = false;
       _chainUnavailable = false;
       _switchTo = null;
+      _readOrg = null;
     });
     try {
       final ref = _db
@@ -172,6 +203,13 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
         return;
       }
       final task = TaskModel.fromFirestore(snap);
+      if (otherChain && _seesEveryChain(delegate.role)) {
+        setState(() {
+          _readOrg = org;
+          _task = task;
+        });
+        return;
+      }
       if (otherChain) {
         final copy = await _ownerCopy(delegate, org, task);
         if (!mounted) return;
@@ -220,16 +258,27 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
     String org,
     TaskModel task,
   ) async {
-    Delegate? pick(Iterable<Delegate> copies) => taskOwnerCopy(
-      copies,
-      org: org,
-      assignedTo: task.assignedTo,
-      companyId: task.companyId,
-    );
+    Delegate? pick(Iterable<Delegate> copies) =>
+        taskOwnerCopy(
+          copies,
+          org: org,
+          assignedTo: task.assignedTo,
+          companyId: task.companyId,
+        ) ??
+        taskStaffCopy(
+          copies,
+          org: org,
+          role: current.role,
+          companyId: task.companyId,
+        );
 
     final repo = _repo;
     var cached = const <Delegate>[];
-    (await repo.getCachedAllDelegates()).fold((_) {}, (l) => cached = l);
+    var cacheRead = false;
+    (await repo.getCachedAllDelegates()).fold((_) {}, (l) {
+      cached = l;
+      cacheRead = true;
+    });
     final found = pick(cached);
     if (found != null) return found;
     final phone = current.phoneNumber.trim();
@@ -254,7 +303,9 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
     );
     // Like MainScreen, only a field delegate rewrites the saved list: other
     // roles keep copies of other roles there that this read does not return.
-    if (current.role == UserRole.delegate && merged.isNotEmpty) {
+    // Never when the saved list could not be read: the merge would then keep
+    // only this read, which may be one chain (TAS-681).
+    if (current.role == UserRole.delegate && cacheRead && merged.isNotEmpty) {
       await repo.cacheAllDelegates(merged);
     }
     return pick(merged);
@@ -263,13 +314,24 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
   Future<void> _switchAndOpen(Delegate copy) async {
     if (_switching) return;
     setState(() => _switching = true);
-    await switchDelegateChain(
-      context,
-      copy,
-      openTaskId: widget.taskId.trim(),
-      persist: widget.persistDelegate,
-    );
-    if (mounted) setState(() => _switching = false);
+    try {
+      await switchDelegateChain(
+        context,
+        copy,
+        openTaskId: widget.taskId.trim(),
+        persist: widget.persistDelegate,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e;
+          _switchTo = null;
+          _task = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
   }
 
   Delegate? _delegateFromAuth() {
@@ -296,7 +358,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       final details = TaskDetailsScreen(
         task: task,
         isAdmin: taskNotificationOpensAsAdmin(delegate.role),
-        organizationId: delegate.organizationUID,
+        organizationId: _readOrg ?? delegate.organizationUID,
         currentUserId: delegate.uid,
         currentUserRole: delegate.role.name,
         currentUserCompanyId: delegate.companyUID,
@@ -337,12 +399,12 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Symbols.swap_horiz_rounded, size: 48),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TashilSpacing.md),
                     Text(
                       l10n.taskInOtherChain(delegateChainLabel(switchTo)),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: TashilSpacing.lg),
                     FilledButton(
                       key: const Key('task_loader_switch_button'),
                       onPressed: _switching
@@ -359,7 +421,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Symbols.task_alt_rounded, size: 48),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: TashilSpacing.md),
                     Text(
                       l10n.taskChainUnavailable,
                       textAlign: TextAlign.center,

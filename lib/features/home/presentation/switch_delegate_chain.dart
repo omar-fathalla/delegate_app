@@ -23,10 +23,11 @@ String delegateChainLabel(Delegate copy) => copy.companyName.isNotEmpty
 /// With [openTaskId] it opens that task on top of the new home, with [copy]
 /// in `extra`, so «back» lands on the new chain's home.
 ///
-/// The router and messenger are taken from [context] before any `await`:
-/// `MainScreen` is keyed by chain and is disposed by the switch. The
-/// snackbar shows only while [context] is still mounted. [persist] replaces
-/// the save (tests); the default is the app's `CacheDelegate`.
+/// The router is taken from [context] before the `await`: `MainScreen` is
+/// keyed by chain and is disposed by the switch. When [context] is gone by
+/// the time the copy is saved (the page was left), nothing navigates and no
+/// snackbar shows, like the switcher did before. [persist] replaces the save
+/// (tests); the default is the app's `CacheDelegate`.
 Future<void> switchDelegateChain(
   BuildContext context,
   Delegate copy, {
@@ -41,9 +42,8 @@ Future<void> switchDelegateChain(
   } else {
     await di.sl<CacheDelegate>()(copy);
   }
-  if (context.mounted) {
-    showTashilSnackBar(context, l10n.switchedToOrg(delegateChainLabel(copy)));
-  }
+  if (!context.mounted) return;
+  showTashilSnackBar(context, l10n.switchedToOrg(delegateChainLabel(copy)));
   router.go(homePathForRole(copy.role), extra: copy);
   if (openTaskId != null && openTaskId.isNotEmpty) {
     router.push(
