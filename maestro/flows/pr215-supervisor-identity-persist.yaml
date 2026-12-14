@@ -7,8 +7,10 @@ appId: com.tashil.delegate.dev
     clearState: true
     clearKeychain: true
 
+# TAS-831: the relaunch below expects to stay signed in, which needs
+# «تذكرني» (opening the profile no longer remembers the user by itself).
 - runFlow:
-    file: ../subflows/login-staff.yaml
+    file: ../subflows/login-staff-remember.yaml
 
 - tapOn:
     id: "tashil_main_menu_button"
