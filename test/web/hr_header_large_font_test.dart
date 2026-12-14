@@ -180,6 +180,27 @@ void main() {
     expect(h2, greaterThan(kHrHeaderBaseHeight));
   });
 
+  testWidgets('a non-linear scaler grows each line from its own size', (
+    t,
+  ) async {
+    // Like Android: small text grows a lot, big text less.
+    late double h;
+    await t.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: _SteppedScaler()),
+        child: Builder(
+          builder: (c) {
+            h = hrHeaderHeight(c);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    // bodySmall 12 -> 24 and titleLarge 22 -> 26: at least 12 + 4 more.
+    // Scaling one 48px block would give only +4 (48 -> 52).
+    expect(h, greaterThanOrEqualTo(kHrHeaderBaseHeight + 16));
+  });
+
   for (final width in const [1440.0, 1024.0]) {
     for (final scale in const [1.0, 1.3, 2.0]) {
       for (final locale in const [Locale('ar'), Locale('en')]) {
@@ -296,7 +317,11 @@ void main() {
           final headerOverflows = overflows
               .where(
                 (s) =>
-                    s.contains('hr_desktop_sidebar.dart') || _inPageHeader(s),
+                    s.contains('hr_desktop_sidebar.dart') ||
+                    // The bell and the account button sit in the header.
+                    s.contains('hr_web_header_bridge.dart') ||
+                    s.contains('hr_web_account_button.dart') ||
+                    _inPageHeader(s),
               )
               .toList();
           expect(headerOverflows, isEmpty, reason: headerOverflows.join('\n'));
@@ -304,4 +329,16 @@ void main() {
       }
     }
   }
+}
+
+/// Doubles text up to 14px and adds only 4px above it (a non-linear scaler).
+class _SteppedScaler extends TextScaler {
+  const _SteppedScaler();
+
+  @override
+  double scale(double fontSize) => fontSize <= 14 ? fontSize * 2 : fontSize + 4;
+
+  // ignore: deprecated_member_use
+  @override
+  double get textScaleFactor => 2;
 }
