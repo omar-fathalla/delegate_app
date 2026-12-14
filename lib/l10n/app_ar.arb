@@ -5534,5 +5534,17 @@
   "mktExportFullTitle": "كشف الحضور الكامل (الكل)",
   "mktExportDelegateCount": "{count} مندوب",
   "mktExportFullBody": "يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم",
-  "mktExportButton": "تصدير Excel"
+  "mktExportButton": "تصدير Excel",
+  "adminMenuHrSystem": "نظام HR (HR System)",
+  "adminMenuPhotosAndPermissions": "الصور وأذونات التصوير",
+  "adminMenuSessionControl": "إدارة جلسات المناديب والخروج الإجباري",
+  "adminMenuManageDelegates": "المناديب — تعديل وإيقاف",
+  "adminMenuFeedbacks": "إدارة المقترحات",
+  "adminMenuSendNotification": "إرسال إشعار جديد",
+  "adminMenuPermissionsReport": "تقرير أذونات التصوير",
+  "adminMenuCollections": "التحصيلات والفواتير",
+  "adminMenuWallets": "إدارة المحافظ والمستحقات",
+  "adminMenuTasksManagement": "إدارة المهام",
+  "adminMenuSearch": "الاستعلامات والبحث",
+  "adminMenuPrivateLabelHub": "مركز العلامة الخاصة (Private Label)"
 }

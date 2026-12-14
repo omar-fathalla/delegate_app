@@ -10580,5 +10580,53 @@
   "mktExportButton": "Export Excel",
   "@mktExportButton": {
     "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "adminMenuHrSystem": "HR System",
+  "@adminMenuHrSystem": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuPhotosAndPermissions": "Photos and photo permissions",
+  "@adminMenuPhotosAndPermissions": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuSessionControl": "Delegate sessions and forced logout",
+  "@adminMenuSessionControl": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuManageDelegates": "Delegates — edit and suspend",
+  "@adminMenuManageDelegates": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuFeedbacks": "Manage suggestions",
+  "@adminMenuFeedbacks": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuSendNotification": "Send a new notification",
+  "@adminMenuSendNotification": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuPermissionsReport": "Photo permissions report",
+  "@adminMenuPermissionsReport": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuCollections": "Collections and invoices",
+  "@adminMenuCollections": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuWallets": "Wallets and dues",
+  "@adminMenuWallets": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuTasksManagement": "Tasks management",
+  "@adminMenuTasksManagement": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuSearch": "Search",
+  "@adminMenuSearch": {
+    "description": "TAS-953 admin header menu item"
+  },
+  "adminMenuPrivateLabelHub": "Private Label Hub",
+  "@adminMenuPrivateLabelHub": {
+    "description": "TAS-953 admin header menu item"
   }
 }

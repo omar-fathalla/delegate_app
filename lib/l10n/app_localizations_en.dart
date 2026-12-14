@@ -11117,4 +11117,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mktExportButton => 'Export Excel';
+
+  @override
+  String get adminMenuHrSystem => 'HR System';
+
+  @override
+  String get adminMenuPhotosAndPermissions => 'Photos and photo permissions';
+
+  @override
+  String get adminMenuSessionControl => 'Delegate sessions and forced logout';
+
+  @override
+  String get adminMenuManageDelegates => 'Delegates — edit and suspend';
+
+  @override
+  String get adminMenuFeedbacks => 'Manage suggestions';
+
+  @override
+  String get adminMenuSendNotification => 'Send a new notification';
+
+  @override
+  String get adminMenuPermissionsReport => 'Photo permissions report';
+
+  @override
+  String get adminMenuCollections => 'Collections and invoices';
+
+  @override
+  String get adminMenuWallets => 'Wallets and dues';
+
+  @override
+  String get adminMenuTasksManagement => 'Tasks management';
+
+  @override
+  String get adminMenuSearch => 'Search';
+
+  @override
+  String get adminMenuPrivateLabelHub => 'Private Label Hub';
 }
