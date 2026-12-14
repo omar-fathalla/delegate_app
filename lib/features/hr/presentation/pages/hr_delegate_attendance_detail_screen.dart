@@ -279,18 +279,26 @@ Future<Delegate?> loadHrDelegateForDetailUrl({
     try {
       final doc = await firestore.collection('users').doc(id).get();
       final data = doc.data();
-      if (!doc.exists || data == null) return null;
-      final orgs = <String>{
-        data['organizationUID']?.toString().trim() ?? '',
-        if (data['organizationUIDs'] is List)
-          for (final o in data['organizationUIDs'] as List) o.toString().trim(),
-      };
-      if (!orgs.contains(org)) return null;
-      return DelegateModel.fromJson(Map<String, dynamic>.from(data), doc.id);
+      if (doc.exists && data != null) {
+        final orgs = <String>{
+          data['organizationUID']?.toString().trim() ?? '',
+          if (data['organizationUIDs'] is List)
+            for (final o in data['organizationUIDs'] as List)
+              o.toString().trim(),
+        };
+        if (orgs.contains(org)) {
+          return DelegateModel.fromJson(
+            {...Map<String, dynamic>.from(data), 'organizationUID': org},
+            id,
+          );
+        }
+      }
     } catch (_) {
-      // Another chain's profile is denied by the rules: same empty state.
-      return null;
+      // The rules refuse users/{id} when the delegate's main chain is
+      // another one (linked to this chain by organizationUIDs only, TAS-991):
+      // fall back to the delegate's copy in this chain below.
     }
+    return _chainDelegateCopy(firestore: firestore, delegateId: id, org: org);
   }
   if (org.isNotEmpty && org != 'all') {
     try {
@@ -325,6 +333,46 @@ Future<Delegate?> loadHrDelegateForDetailUrl({
     return DelegateModel.fromJson(Map<String, dynamic>.from(data), doc.id);
   } catch (_) {
     // Another company's profile is denied by the rules: same empty state.
+    return null;
+  }
+}
+
+/// TAS-991: the delegate's copy in the chain admin's chain
+/// (`organizations/{org}/companies/{c}/delegates/{id}`), read through
+/// `collectionGroup('delegates')` with `organizationUID == org` and
+/// `uid == id`, which `cgDelegateStaffReadOk` proves for a chain admin. The
+/// copy under `organizations/$org/companies/` wins over other paths the
+/// group also covers, in a stable order (by path), so a reload shows the same
+/// one. Built with the requested [delegateId] and this chain, so the screen's
+/// branches and a manual edit stay in the admin's chain. Null when there is
+/// no such copy (e.g. a copy without `uid`) or the read fails.
+Future<Delegate?> _chainDelegateCopy({
+  required FirebaseFirestore firestore,
+  required String delegateId,
+  required String org,
+}) async {
+  try {
+    final snap = await firestore
+        .collectionGroup('delegates')
+        .where('organizationUID', isEqualTo: org)
+        .where('uid', isEqualTo: delegateId)
+        .limit(5)
+        .get();
+    if (snap.docs.isEmpty) return null;
+    final nested = 'organizations/$org/companies/';
+    final docs = [...snap.docs]
+      ..sort((a, b) {
+        final an = a.reference.path.startsWith(nested) ? 0 : 1;
+        final bn = b.reference.path.startsWith(nested) ? 0 : 1;
+        return an != bn
+            ? an.compareTo(bn)
+            : a.reference.path.compareTo(b.reference.path);
+      });
+    return DelegateModel.fromJson(
+      {...docs.first.data(), 'organizationUID': org},
+      delegateId,
+    );
+  } catch (_) {
     return null;
   }
 }

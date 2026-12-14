@@ -205,6 +205,76 @@ void main() {
     );
   });
 
+  test('TAS-991: a chain admin opens a delegate linked only by '
+      'organizationUIDs from its copy in the chain', () async {
+    final fs = await _store();
+    final chain = fs.collection('organizations').doc('o-chain');
+    // No readable users/{id} (the rules refuse it for this admin): only the
+    // copies. A top-level copy too, which must lose to the nested one.
+    await fs.collection('delegates').doc('d-copy').set({
+      ..._delegateDoc('نسخة قديمة', company: 'co-old'),
+      'uid': 'd-copy',
+      'organizationUID': 'o-chain',
+    });
+    await chain
+        .collection('companies')
+        .doc('co-gamma')
+        .collection('delegates')
+        .doc('d-copy')
+        .set({
+          ..._delegateDoc('مندوب نسخة السلسلة', company: 'co-gamma'),
+          'uid': 'd-copy',
+          'organizationUID': 'o-chain',
+          'nationalityID': '29900000000991',
+        });
+    // A copy without uid and a copy in another chain: not found.
+    await chain
+        .collection('companies')
+        .doc('co-gamma')
+        .collection('delegates')
+        .doc('d-no-uid')
+        .set({
+          ..._delegateDoc('من غير uid', company: 'co-gamma'),
+          'organizationUID': 'o-chain',
+        });
+    await fs
+        .collection('organizations')
+        .doc('o-other')
+        .collection('companies')
+        .doc('co-gamma')
+        .collection('delegates')
+        .doc('d-other-copy')
+        .set({
+          ..._delegateDoc('سلسلة تانية', company: 'co-gamma'),
+          'uid': 'd-other-copy',
+          'organizationUID': 'o-other',
+        });
+    final chainAdmin = _hr(org: 'o-chain', company: '');
+
+    final d = await loadHrDelegateForDetailUrl(
+      firestore: fs,
+      delegateId: 'd-copy',
+      hrDelegate: chainAdmin,
+    );
+    expect(d?.uid, 'd-copy');
+    expect(d?.fullName, 'مندوب نسخة السلسلة');
+    expect(d?.organizationUID, 'o-chain');
+    expect(d?.companyUID, 'co-gamma');
+    expect(d?.nationalityID, '29900000000991');
+
+    for (final id in ['d-no-uid', 'd-other-copy']) {
+      expect(
+        await loadHrDelegateForDetailUrl(
+          firestore: fs,
+          delegateId: id,
+          hrDelegate: chainAdmin,
+        ),
+        isNull,
+        reason: id,
+      );
+    }
+  });
+
   group('openHrDelegateAttendanceDetailById', () {
     Future<void> pumpOpener(WidgetTester t, String id) async {
       WebRuntimePolicy.debugIsWebOverride = true;
