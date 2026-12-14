@@ -46,6 +46,12 @@ const int _kPageSize = 15;
 ///
 /// [onUnreadCount] gets the sheet's unread count while it is open, so the
 /// header bell can follow «تعليم الكل»، القراءة والحذف at once (TAS-957).
+///
+/// Known limit (TAS-1010, option أ): a delete sent because the sheet closed
+/// with its undo snackbar still up has no place to show a failure. The
+/// failure snackbar lives in the sheet, and a bloc the sheet built is closed
+/// right after the pop, so the error is lost; the card simply comes back the
+/// next time the sheet opens. No data is lost.
 Future<void> showHrNotificationsSideSheet(
   BuildContext context, {
   required Delegate delegate,
@@ -293,6 +299,9 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
 
   /// The sheet is closing (barrier, ×, Esc, opening a notification): send
   /// every delete whose undo snackbar is still up.
+  ///
+  /// Known limit (TAS-1010): a failure of a delete sent here is not shown,
+  /// see [showHrNotificationsSideSheet].
   void _sendPendingDeletes() {
     for (final send in _deleteOnClose.values.toList()) {
       send();
@@ -876,7 +885,10 @@ class _OverflowMenuState extends State<_OverflowMenu> {
           ),
         PopupMenuItem(
           value: 'delete',
-          child: _MenuRow(icon: Icons.delete_rounded, label: AppLocalizations.of(context)!.delete),
+          child: _MenuRow(
+            icon: Icons.delete_rounded,
+            label: AppLocalizations.of(context)!.delete,
+          ),
         ),
       ],
     );

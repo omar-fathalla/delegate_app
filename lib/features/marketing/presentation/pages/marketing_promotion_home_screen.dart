@@ -292,9 +292,12 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
   ) {
     final l10n = AppLocalizations.of(context)!;
     final delegate = widget.delegate;
+    // TAS-998: an account with no name shows its role, never «Admin».
     final displayName = delegate.firstName.isNotEmpty
         ? delegate.firstName
-        : delegate.fullName;
+        : delegate.fullName.isNotEmpty
+        ? delegate.fullName
+        : l10n.roleMarketingPromotion;
 
     return Container(
       width: double.infinity,

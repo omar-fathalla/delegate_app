@@ -150,11 +150,13 @@ class UniversalAppHeader extends StatelessWidget
 
   /// اسم العرض في الهيدر بنفس ترتيب شاشة الملف الشخصي:
   /// fullName من المستند ← اسم الجلسة ← name/displayName من المستند.
+  /// TAS-998: [fallback] (l10n `defaultUserName`) when every name is empty.
   @visibleForTesting
   static String resolveDisplayName(
     Delegate del,
-    Map<String, dynamic>? userData,
-  ) {
+    Map<String, dynamic>? userData, {
+    String fallback = 'مستخدم',
+  }) {
     String? clean(Object? v) {
       final t = (v is String) ? v.trim() : '';
       return t.isEmpty ? null : t;
@@ -165,7 +167,7 @@ class UniversalAppHeader extends StatelessWidget
         clean(del.firstName) ??
         clean(userData?['name']) ??
         clean(userData?['displayName']) ??
-        'مستخدم';
+        fallback;
   }
 
   /// Raw chain name, trimmed. The build localizes it once with
@@ -348,7 +350,12 @@ class UniversalAppHeader extends StatelessWidget
                 final photoUrl = _resolvePhotoUrl(delegate, userData);
 
                 // حل الاسم
-                final resolvedName = resolveDisplayName(delegate, userData);
+                final resolvedName = resolveDisplayName(
+                  delegate,
+                  userData,
+                  fallback:
+                      AppLocalizations.of(context)?.defaultUserName ?? 'مستخدم',
+                );
                 final displayName = nameForLocale(
                   resolvedName,
                   resolvedName,
