@@ -15,6 +15,10 @@ import 'package:material_ui/material_ui.dart';
 ///   [AppLocalizations.allNotificationsDeleteFailed]; the bloc has already
 ///   put the card back.
 ///
+/// TAS-825: it also shows a «تعليم الكل كمقروء» failure once
+/// ([AppLocalizations.markAllReadFailed]); the bloc has already put the
+/// unread list back. Both the page and the HR web side sheet use it.
+///
 /// The snackbar goes to the nearest [ScaffoldMessenger] above this widget.
 class NotificationDeleteResultListener extends StatelessWidget {
   final Widget child;
@@ -28,6 +32,27 @@ class NotificationDeleteResultListener extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return BlocListener<NotificationBloc, NotificationState>(
+      listenWhen: (previous, current) {
+        if (current is! NotificationLoaded ||
+            current.markAllReadFailureId == null) {
+          return false;
+        }
+        return previous is! NotificationLoaded ||
+            previous.markAllReadFailureId != current.markAllReadFailureId;
+      },
+      listener: (context, state) {
+        final id = (state as NotificationLoaded).markAllReadFailureId!;
+        context.read<NotificationBloc>().add(
+          NotificationMarkAllReadFailureShown(id),
+        );
+        showTashilSnackBar(context, AppLocalizations.of(context)!.markAllReadFailed);
+      },
+      child: _deleteListener(),
+    );
+  }
+
+  Widget _deleteListener() {
     return BlocListener<NotificationBloc, NotificationState>(
       listenWhen: (previous, current) {
         if (current is! NotificationLoaded || current.deleteResult == null) {

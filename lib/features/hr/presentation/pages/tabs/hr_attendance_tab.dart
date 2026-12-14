@@ -1,4 +1,5 @@
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -43,92 +44,11 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Model representing a delegate's attendance record on a specific date for HR
 
-/// TAS-576: same calendar day.
-bool hrSameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// TAS-576: check-in time on the HR card / table. A session carried over
-/// from the day before says so, so "8:00 م" under today is not misread.
-///
-/// [l10n] gives the language (TAS-731); without it the label stays Arabic.
-String hrCheckInLabel(
-  DateTime checkIn,
-  DateTime selectedDay, [
-  AppLocalizations? l10n,
-]) {
-  final time = DateFormat('hh:mm a', l10n?.localeName ?? 'ar').format(checkIn);
-  if (hrSameDay(checkIn, selectedDay)) return time;
-  return l10n?.hrAttFromYesterday(time) ?? 'من الأمس $time';
-}
-
-/// TAS-576: the logs of one delegate that belong to [day] in the HR
-/// attendance tab, from all of the delegate's logs.
-///
-/// * The day's own logs (timestamp inside the day; a log with no timestamp
-///   stays, as before).
-/// * A check-out after midnight paired with a check-in of [day] (by
-///   `relatedCheckInId` / `checkOutDocId`, or the old same-day fallback):
-///   kept, so the past day is not auto-closed by mistake.
-/// * A check-out of [day] whose check-in is from the day before: dropped, so
-///   it does not stand alone on the next day.
-/// * A check-in from the day before with no check-out that is still running
-///   (`MissingCheckOutRule.isRunning`): added, so the delegate shows present.
-List<Map<String, dynamic>> logsForHrDay(
-  Iterable<Map<String, dynamic>> logs,
-  DateTime day,
-  DateTime now,
-) {
-  final start = DateTime(day.year, day.month, day.day);
-  final end = DateTime(day.year, day.month, day.day, 23, 59, 59);
-  final prevStart = start.subtract(const Duration(days: 1));
-  final lateEnd = end.add(kAttendanceAutoCloseAfter);
-
-  DateTime? at(Map<String, dynamic> log) {
-    final ts = log['timestamp'];
-    return ts is Timestamp ? ts.toDate() : null;
-  }
-
-  bool inDay(DateTime t) => !t.isBefore(start) && !t.isAfter(end);
-
-  final window = <Map<String, dynamic>>[];
-  final out = <Map<String, dynamic>>[];
-  for (final log in logs) {
-    final t = at(log);
-    if (t == null) {
-      out.add(log);
-      continue;
-    }
-    if (!t.isBefore(prevStart) && !t.isAfter(lateEnd)) window.add(log);
-  }
-
-  final add = <Map<String, dynamic>>{};
-  final drop = <Map<String, dynamic>>{};
-  for (final s in pairAttendanceSessions(window)) {
-    final inT = s.checkInTime;
-    final outLog = s.checkOut;
-    final outT = s.checkOutTime;
-    if (inDay(inT)) {
-      if (outLog != null && outT != null && outT.isAfter(end)) add.add(outLog);
-    } else if (inT.isBefore(start)) {
-      if (outLog != null && outT != null && inDay(outT)) drop.add(outLog);
-      if (outT == null &&
-          MissingCheckOutRule.isRunning(checkIn: inT, now: now)) {
-        add.add(s.checkIn);
-      }
-    }
-  }
-
-  for (final log in window) {
-    final t = at(log)!;
-    if (drop.contains(log)) continue;
-    if (inDay(t) || add.contains(log)) out.add(log);
-  }
-  return out;
-}
-
 /// TAS-819: one day's built records and the branch names seen in them.
-typedef _HrDayLoad =
-    ({List<HRAttendanceRecord> records, Set<String> branchNames});
+typedef _HrDayLoad = ({
+  List<HRAttendanceRecord> records,
+  Set<String> branchNames,
+});
 
 /// TAS-852: a day load that stops with a message shown as is (no scope, a
 /// failed read that would make the day look clean).
@@ -436,6 +356,11 @@ class HRAttendanceTab extends StatefulWidget {
     this.viewBuilder,
   });
 
+  /// Tests only: replaces the signed-in viewer's scope lookup
+  /// (`users/{auth.uid}` + claims), so the tab can be pumped without Firebase.
+  @visibleForTesting
+  static Future<AttendanceViewerScope> Function()? debugViewerScopeOverride;
+
   @override
   State<HRAttendanceTab> createState() => _HRAttendanceTabState();
 }
@@ -524,6 +449,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   /// TAS-819: only the newest day load writes its result.
   final LatestLoadGate _dayLoads = LatestLoadGate();
 
+  /// TAS-940: generation of [_loadInitialData] (a newer reload wins).
+  int _initialLoads = 0;
+
   /// TAS-852: the signed-in viewer's scope, cached per Auth uid.
   String? _viewerScopeUid;
   AttendanceViewerScope? _viewerScope;
@@ -531,6 +459,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   /// The viewer's scope from `users/{auth.uid}` + token claims, the source
   /// the rules read (TAS-852 review). Not from [HRAttendanceTab.hrDelegate].
   Future<AttendanceViewerScope> _resolveViewerScope() async {
+    final override = HRAttendanceTab.debugViewerScopeOverride;
+    if (override != null) return override();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return AttendanceViewerScope.denied;
     if (_viewerScopeUid == user.uid && _viewerScope != null) {
@@ -638,12 +568,45 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     // TAS-819 review: a reload makes any running day load stale at once
     // (its own day load takes the newest ticket later).
     _dayLoads.begin();
+    // TAS-940 review: its own counter, so a day load started meanwhile (a
+    // date arrow, a refresh) never cancels the branches/delegates load.
+    final initialLoad = ++_initialLoads;
     setState(() {
       _isLoading = true;
       _errors.reload();
       _loadError = null;
     });
 
+    // TAS-940: a viewer with no company or chain (a super admin from «HR
+    // System») gets no day query anyway, so stop here with the message. The
+    // delegates read below has no scope for them and scans every chain and
+    // company one by one: on the web the spinner stayed for 50s+ before the
+    // message, and every open paid for that scan. Only that case stops here:
+    // «denied» (also a session not restored yet) keeps the old path.
+    HrDayQueryPlan? plan;
+    try {
+      plan = hrDayQueryPlan(await _resolveViewerScope());
+    } catch (_) {
+      // Claims read failed: the day load below retries it and shows the
+      // retry message (unchanged path).
+    }
+    if (!mounted || initialLoad != _initialLoads) return;
+    if (plan?.blocked == HrDayBlockReason.pickCompanyOrChain) {
+      final l10n = _l10n;
+      setState(() {
+        _populateAvailableChains();
+        // TAS-830 split the tab's error: «pick a scope» blocks the whole
+        // load like a delegates error, so only a reload clears it.
+        _errors.delegatesError = l10n.hrAttPickCompanyOrChain;
+        _isLoading = false;
+      });
+      return;
+    }
+    return _loadDelegatesAndDay();
+  }
+
+  /// Branches, the company's delegates, then the selected day.
+  Future<void> _loadDelegatesAndDay() async {
     try {
       // 1. Load branches to calculate geofence distances accurately.
       // TAS-259: the full list is needed (name/substring/nearest-500m
@@ -809,8 +772,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           final end = endTs is Timestamp ? endTs.toDate() : start;
           final startCal = DateTime(start.year, start.month, start.day);
           final endCal = DateTime(end.year, end.month, end.day, 23, 59, 59);
-          if (!selectedCal.isBefore(startCal) &&
-              !selectedCal.isAfter(endCal)) {
+          if (!selectedCal.isBefore(startCal) && !selectedCal.isAfter(endCal)) {
             final delId = (data['delegateUid'] ?? data['delegateUID'] ?? '')
                 .toString();
             if (delId.isNotEmpty) {
@@ -837,7 +799,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     final Set<String> branchNames = {};
 
     // TAS-576: keep every log of the delegate, then pick the selected
-    // day's logs with logsForHrDay (a session still running from the day
+    // day's logs with logsForDay (a session still running from the day
     // before counts today, a check-out after midnight stays on its day).
     final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
     for (final doc in snapshot.docs) {
@@ -853,7 +815,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     }
     final nowForDay = DateTime.now();
     allLogsByDelegate.forEach((delegateId, all) {
-      final dayLogs = logsForHrDay(all, day, nowForDay);
+      final dayLogs = logsForDay(all, day, nowForDay);
       if (dayLogs.isEmpty) return;
       logsByDelegate[delegateId] = dayLogs;
       for (final log in dayLogs) {
@@ -872,8 +834,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final isOnLeave = leaveData != null;
       final leaveReason = leaveData?['reason']?.toString();
       final leaveType =
-          leaveData?['type']?.toString() ??
-          leaveData?['leaveType']?.toString();
+          leaveData?['type']?.toString() ?? leaveData?['leaveType']?.toString();
       DateTime? checkIn;
       DateTime? checkOut;
       String? branch;
@@ -980,9 +941,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             now: DateTime.now(),
           )) {
         final now = DateTime.now();
-        final isPastDate = day.isBefore(
-          DateTime(now.year, now.month, now.day),
-        );
+        final isPastDate = day.isBefore(DateTime(now.year, now.month, now.day));
         final isElapsedAutoClose =
             now.difference(checkIn) >= kAttendanceAutoCloseAfter;
 
@@ -1268,7 +1227,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             // TAS-576: a session carried over from the day before shows its date.
             final checkIn = r.checkInTime != null
                 ? DateFormat(
-                    hrSameDay(r.checkInTime!, recordsDay)
+                    sameDay(r.checkInTime!, recordsDay)
                         ? 'HH:mm:ss'
                         : 'yyyy-MM-dd HH:mm:ss',
                   ).format(r.checkInTime!)
@@ -3811,7 +3770,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: Text(
-                        hrCheckInLabel(
+                        checkInLabelForDay(
                           record.checkInTime!,
                           _recordsDay ?? _selectedDate,
                           _l10n,
@@ -4199,7 +4158,7 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     final hasLocation = record.latitude != null && record.longitude != null;
 
     final checkInStr = record.checkInTime != null
-        ? hrCheckInLabel(record.checkInTime!, widget.selectedDate, l10n)
+        ? checkInLabelForDay(record.checkInTime!, widget.selectedDate, l10n)
         : '—';
 
     final checkOutStr = record.checkOutTime != null

@@ -198,7 +198,6 @@ class _CompanyPenaltiesSettingsPageState
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -217,25 +216,13 @@ class _CompanyPenaltiesSettingsPageState
                 (tempSelection.length == _availableBranches.length &&
                     _availableBranches.isNotEmpty);
 
+            // TAS-625: colour, shape and drag handle come from the sheet theme.
             return Material(
-              color: colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(28),
-              ),
-              clipBehavior: Clip.antiAlias,
+              type: MaterialType.transparency,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
                   children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 10, bottom: 6),
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,

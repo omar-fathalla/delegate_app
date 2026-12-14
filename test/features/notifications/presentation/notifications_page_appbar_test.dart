@@ -82,6 +82,9 @@ void main() {
       ),
     );
     sl.allowReassignment = true;
+    // TAS-626: registered first so it runs last (tear-downs run in reverse):
+    // the bloc is unregistered, then reassignment is switched off again.
+    addTearDown(() => sl.allowReassignment = false);
     sl.registerFactory<NotificationBloc>(() => bloc);
     addTearDown(() => sl.unregister<NotificationBloc>());
     t.view.physicalSize = const Size(360, 800);

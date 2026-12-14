@@ -46,8 +46,22 @@ class HeaderNotificationsButton extends StatelessWidget {
                 child: const Icon(Symbols.notifications_rounded),
               ),
               tooltip: AppLocalizations.of(context)?.notifications,
-              onPressed: () =>
-                  context.push('/notifications', extra: delegate),
+              // TAS-825: the count is read once, so read it again when the
+              // notifications page closes («تعليم الكل», a read, a delete).
+              onPressed: () async {
+                final bloc = context.read<NotificationBloc>();
+                await context.push('/notifications', extra: delegate);
+                if (bloc.isClosed) return;
+                bloc.add(
+                  SubscribeToUnreadCount(
+                    delegateUid: delegate.uid,
+                    organizationId: delegate.organizationUID,
+                    phoneNumber: delegate.phoneNumber,
+                    userRole: delegate.role.name,
+                    accountCreatedAt: delegate.createdAt,
+                  ),
+                );
+              },
             ),
           );
         },

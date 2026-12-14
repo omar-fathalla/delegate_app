@@ -83,6 +83,9 @@ Future<T?> showActionSheet<T>({
     isScrollControlled: true,
     useSafeArea: true,
     clipBehavior: Clip.antiAlias,
+    // TAS-625: SheetFrame draws its own handle (it also resizes the sheet on
+    // tap), so the theme's handle stays off here.
+    showDragHandle: false,
     builder: (sheetContext) => _ModalSheet(
       initial: initial,
       long: long,

@@ -340,11 +340,7 @@
       }
     }
   },
-  "inProgress": "In progress...",
   "missingCheckOut": "Check-out not recorded",
-  "@inProgress": {
-    "description": "Ongoing session indicator"
-  },
   "fullName": "Full Name",
   "@fullName": {
     "description": "Full name label"
@@ -1622,7 +1618,6 @@
   "recentBranchActivity": "Recent activity",
   "viewLog": "View history",
   "unknownBranch": "Unknown branch",
-  "onShift": "On shift",
   "durationHm": "{hours}h {minutes}m",
   "@durationHm": {
     "placeholders": {
@@ -2164,6 +2159,7 @@
   "notificationDeleted": "Notification deleted",
   "notificationDeleteFailed": "Couldn't delete the notification. Try again.",
   "allNotificationsDeleteFailed": "Couldn't delete the notifications. Try again.",
+  "markAllReadFailed": "Couldn't mark the notifications as read. Try again.",
   "systemAdministration": "System administration",
   "senderLine": "From: {name} ({role})",
   "@senderLine": {
@@ -10530,5 +10526,236 @@
   "subFailSaveFailedCode": "Couldn't send the registration request. Try again. ({code})",
   "@subFailSaveFailedCode": {"description": "TAS-917 subscription request failure reasons", "placeholders": {"code": {"type": "String"}}},
   "subFailSaveFailed": "Couldn't send the registration request. Try again.",
-  "@subFailSaveFailed": {"description": "TAS-917 subscription request failure reasons"}
+  "@subFailSaveFailed": {"description": "TAS-917 subscription request failure reasons"},
+  "mppActiveTitle": "Active photo permissions",
+  "@mppActiveTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppManageTitle": "Manage and approve photo permissions",
+  "@mppManageTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppRefresh": "Refresh data",
+  "@mppRefresh": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppTabPending": "Pending requests",
+  "@mppTabPending": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppTabOngoing": "Current permissions",
+  "@mppTabOngoing": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFilterSheetTitle": "Filter and pin departments",
+  "@mppFilterSheetTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppAllDepartments": "All departments",
+  "@mppAllDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFilterSheetHint": "You can pick more than one department to show and pin as the default:",
+  "@mppFilterSheetHint": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinOn": "Filter pinned",
+  "@mppPinOn": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinAsDefault": "Pin the filter as default",
+  "@mppPinAsDefault": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinAllHint": "The screen will always open on all departments",
+  "@mppPinAllHint": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinSaveHint": "{departments} will be saved as the default when the app opens",
+  "@mppPinSaveHint": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"departments": {"type": "String"}}},
+  "mppShowAllDepartments": "Show all departments",
+  "@mppShowAllDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppApply": "Apply ({departments})",
+  "@mppApply": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"departments": {"type": "String"}}},
+  "mppPinnedOne": "Department ({department}) pinned as the default filter",
+  "@mppPinnedOne": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"department": {"type": "String"}}},
+  "mppPinnedMany": "{departments} pinned as the default filter",
+  "@mppPinnedMany": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"departments": {"type": "String"}}},
+  "mppPinnedCount": "{count, plural, =1{1 department pinned as the default filter} other{{count} departments pinned as the default filter}}",
+  "@mppPinnedCount": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppUnpinned": "Filter unpinned",
+  "@mppUnpinned": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPickDepartmentFirst": "Pick one or more departments first to pin them as the default",
+  "@mppPickDepartmentFirst": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppUnpinFilter": "Unpin filter",
+  "@mppUnpinFilter": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPinFilter": "Pin filter",
+  "@mppPinFilter": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoScope": "Photo permissions can't be shown without an organization or company linked to the account.",
+  "@mppNoScope": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoPendingInDepartments": "No pending photo requests in the selected departments",
+  "@mppNoPendingInDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoPending": "No pending photo requests right now",
+  "@mppNoPending": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppLoadingData": "Loading data...",
+  "@mppLoadingData": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSearchHint": "Search by company code or company name",
+  "@mppSearchHint": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppClearSearch": "Clear search",
+  "@mppClearSearch": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFilterExpiredRejected": "Expired / rejected ({count})",
+  "@mppFilterExpiredRejected": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppNoSearchResults": "No results match \"{query}\"",
+  "@mppNoSearchResults": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"query": {"type": "String"}}},
+  "mppNoPermissionsInDepartments": "No photo permissions in the selected departments",
+  "@mppNoPermissionsInDepartments": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoActivePermissions": "No active photo permissions right now",
+  "@mppNoActivePermissions": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoPermissions": "No photo permissions right now",
+  "@mppNoPermissions": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppLoadingOngoing": "Loading current permissions...",
+  "@mppLoadingOngoing": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppCardDates": "{start} → {end} · {days}",
+  "@mppCardDates": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "days": {"type": "String"}}},
+  "mppDaysCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@mppDaysCount": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppBranchesCount": "{count, plural, =1{1 branch} other{{count} branches}}",
+  "@mppBranchesCount": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mppSupervisorEnabled": "On for the supervisor",
+  "@mppSupervisorEnabled": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppReject": "Reject",
+  "@mppReject": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppApproveAction": "Approve",
+  "@mppApproveAction": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppFieldPhotos": "Field photos",
+  "@mppFieldPhotos": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppContactSupervisor": "Contact the company supervisor",
+  "@mppContactSupervisor": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEditDuration": "Edit duration",
+  "@mppEditDuration": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppDeletePermission": "Delete permission",
+  "@mppDeletePermission": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPermissionOptions": "Permission options",
+  "@mppPermissionOptions": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusAwaitingApproval": "Awaiting approval",
+  "@mppStatusAwaitingApproval": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusExpired": "Expired",
+  "@mppStatusExpired": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusPaused": "Paused",
+  "@mppStatusPaused": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppStatusActive": "Active",
+  "@mppStatusActive": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoBranches": "No branches registered",
+  "@mppNoBranches": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSupervisorDetails": "Company supervisor details",
+  "@mppSupervisorDetails": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSupervisorLoading": "Looking up the supervisor's details...",
+  "@mppSupervisorLoading": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppCompanySupervisor": "Company supervisor",
+  "@mppCompanySupervisor": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSupervisorName": "Supervisor name:",
+  "@mppSupervisorName": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPhoneNumber": "Phone number:",
+  "@mppPhoneNumber": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPhoneNotRegistered": "Not registered in the system",
+  "@mppPhoneNotRegistered": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppAllowedDepartment": "Allowed department:",
+  "@mppAllowedDepartment": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppPhoneCall": "Phone call",
+  "@mppPhoneCall": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppNoSupervisorPhone": "This supervisor has no registered phone number right now.",
+  "@mppNoSupervisorPhone": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEditDurationTitle": "Edit photo permission duration",
+  "@mppEditDurationTitle": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppCompanyLabel": "Company: {company}",
+  "@mppCompanyLabel": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"company": {"type": "String"}}},
+  "mppStartDate": "Start date:",
+  "@mppStartDate": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEndDate": "End date:",
+  "@mppEndDate": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppQuickDurations": "Quick durations:",
+  "@mppQuickDurations": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSixMonths": "6 months",
+  "@mppSixMonths": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppOneYear": "1 year",
+  "@mppOneYear": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppEndBeforeStart": "The end date is before the start!",
+  "@mppEndBeforeStart": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppTotalDays": "Total days:",
+  "@mppTotalDays": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppSaveDuration": "Save new duration",
+  "@mppSaveDuration": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppDeleteQuestion": "Delete the photo permission for \"{company}\" for good?",
+  "@mppDeleteQuestion": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"company": {"type": "String"}}},
+  "mppDeleteWarning": "This permission and every field photo uploaded under it will be deleted permanently. This can't be undone.",
+  "@mppDeleteWarning": {"description": "TAS-906 marketing photo permissions screen"},
+  "mppRequestedBranches": "{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}",
+  "@mppRequestedBranches": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "firestoreReloadMessage": "Connection error – reload the page",
+  "@firestoreReloadMessage": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  },
+  "firestoreReloadButton": "Reload page",
+  "@firestoreReloadButton": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  },
+  "mktExportNoRecords": "No records match the selected options",
+  "@mktExportNoRecords": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportSuccess": "Excel sheet exported: {fileName}",
+  "@mktExportSuccess": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportFailed": "Export failed: {error}",
+  "@mktExportFailed": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportSheetTitle": "Export attendance sheet to Excel",
+  "@mktExportSheetTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportTargetBranch": "Target branch:",
+  "@mktExportTargetBranch": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportAllBranches": "All followed branches ({count})",
+  "@mktExportAllBranches": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportScope": "Export scope:",
+  "@mktExportScope": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportNotCheckedOutTitle": "Only delegates who have not checked out",
+  "@mktExportNotCheckedOutTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportPresentCount": "{count, plural, =1{1 present} other{{count} present}}",
+  "@mktExportPresentCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportNotCheckedOutBody": "Exports the company name, delegate, day and phone number of those still at the branch",
+  "@mktExportNotCheckedOutBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportFullTitle": "Full attendance sheet (all)",
+  "@mktExportFullTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportDelegateCount": "{count, plural, =1{1 delegate} other{{count} delegates}}",
+  "@mktExportDelegateCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportFullBody": "Includes every delegate who checked in or out during the day",
+  "@mktExportFullBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportButton": "Export Excel",
+  "@mktExportButton": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  }
 }

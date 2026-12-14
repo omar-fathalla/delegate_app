@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/core/services/review_service.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
@@ -60,209 +61,214 @@ class SettingsScreen extends StatelessWidget {
       // TAS-387 (user review 27 Nov 2026): sections as cards with a title
       // above each (same as the profile), the appearance choices on the page
       // itself (no sheet), and the playground's contrast level.
+      // TAS-844: the logout row is the last item; a snackbar that stays from
+      // another screen (TAS-593) would cover it without the clearance.
       body: SafeArea(
-        child: ListView(
-          key: const Key('settings_list'),
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            TashilSpacing.page,
-            TashilSpacing.sm,
-            TashilSpacing.page,
-            TashilSpacing.xl,
-          ),
-          children: [
-            _buildSectionHeader(context, l10n.settingsAppearance),
-            _card([
-              _choice(
-                context,
-                icon: Symbols.translate_rounded,
-                title: l10n.language,
-                child: ButtonGroup<String>(
-                  key: const Key('settings_language'),
-                  variant: ButtonGroupVariant.connected,
-                  expand: true,
-                  selected: {isArabic ? 'ar' : 'en'},
-                  onSelectionChanged: (v) {
-                    if ((v.first == 'ar') != isArabic) {
-                      _toggleLanguage(context);
-                    }
-                  },
-                  items: [
-                    ButtonGroupItem(value: 'ar', label: l10n.arabic),
-                    ButtonGroupItem(value: 'en', label: l10n.english),
-                  ],
-                ),
-              ),
-              _choice(
-                context,
-                icon: Symbols.contrast_rounded,
-                title: l10n.themeModeTitle,
-                child: ButtonGroup<ThemeMode>(
-                  key: const Key('settings_theme_mode'),
-                  variant: ButtonGroupVariant.connected,
-                  expand: true,
-                  selected: {context.watch<ThemeCubit>().state.themeMode},
-                  onSelectionChanged: (v) =>
-                      context.read<ThemeCubit>().setThemeMode(v.first),
-                  items: [
-                    ButtonGroupItem(
-                      value: ThemeMode.system,
-                      label: l10n.settingsAuto,
-                      icon: Symbols.brightness_auto_rounded,
-                    ),
-                    ButtonGroupItem(
-                      value: ThemeMode.light,
-                      label: l10n.themeModeLight,
-                      icon: Symbols.light_mode_rounded,
-                    ),
-                    ButtonGroupItem(
-                      value: ThemeMode.dark,
-                      label: l10n.themeModeDark,
-                      icon: Symbols.dark_mode_rounded,
-                    ),
-                  ],
-                ),
-              ),
-              _choice(
-                context,
-                icon: Symbols.tonality_rounded,
-                title: l10n.settingsContrast,
-                subtitle: l10n.settingsContrastHint,
-                child: ButtonGroup<TashilContrast>(
-                  key: const Key('settings_contrast'),
-                  variant: ButtonGroupVariant.connected,
-                  expand: true,
-                  selected: {context.watch<ThemeCubit>().state.contrast},
-                  onSelectionChanged: (v) =>
-                      context.read<ThemeCubit>().setContrast(v.first),
-                  items: [
-                    ButtonGroupItem(
-                      value: TashilContrast.standard,
-                      label: l10n.settingsContrastStandard,
-                    ),
-                    ButtonGroupItem(
-                      value: TashilContrast.medium,
-                      label: l10n.settingsContrastMedium,
-                    ),
-                    ButtonGroupItem(
-                      value: TashilContrast.high,
-                      label: l10n.settingsContrastHigh,
-                    ),
-                  ],
-                ),
-              ),
-              _choice(
-                context,
-                icon: Symbols.palette_rounded,
-                title: l10n.appColor,
-                subtitle: l10n.settingsColorHint,
-                child: Wrap(
-                  key: const Key('settings_colors'),
-                  spacing: TashilSpacing.sm,
-                  runSpacing: TashilSpacing.sm,
-                  children: AppColorSchemes.seedColors
-                      .map((c) => _buildColorOption(context, c))
-                      .toList(),
-                ),
-              ),
-            ]),
-            const SizedBox(height: TashilSpacing.xl),
-            _buildSectionHeader(context, l10n.settingsGeneral),
-            _card([
-              if (delegate.role == UserRole.delegate)
-                _buildSettingsTile(
-                  context: context,
-                  icon: Symbols.photo_camera_rounded,
-                  title: l10n.offerPhotosTitle,
-                  onTap: () => context.push(
-                    '/photo-permissions/delegate',
-                    extra: delegate,
-                  ),
-                ),
-              _buildSettingsTile(
-                context: context,
-                icon: Symbols.rate_review_rounded,
-                title: l10n.sendFeedback,
-                // Inner page inside the web HR shell (TAS-157).
-                onTap: () => HrAccountPages.openSendFeedback(context, delegate),
-              ),
-              _buildSettingsTile(
-                context: context,
-                icon: Symbols.history_rounded,
-                title: delegate.role == UserRole.superAdmin
-                    ? l10n.manageFeedback
-                    : l10n.myFeedback,
-                onTap: () {
-                  if (delegate.role == UserRole.superAdmin) {
-                    context.push('/admin/feedbacks');
-                  } else {
-                    context.push('/my-feedbacks', extra: delegate);
-                  }
-                },
-              ),
-              // TAS-683: usage statistics (Firebase Analytics, store
-              // builds only). The app on a phone; the web sends nothing.
-              if (!WebRuntimePolicy.isWeb) const _UsageAnalyticsTile(),
-              // Store rating has no meaning in a browser (TAS-158).
-              if (!WebRuntimePolicy.isWeb)
-                _buildSettingsTile(
-                  context: context,
-                  icon: Symbols.star_rounded,
-                  title: l10n.rateTheApp,
-                  onTap: () => sl<ReviewService>().requestManualReview(),
-                ),
-            ]),
-            const SizedBox(height: TashilSpacing.xl),
-            _buildSectionHeader(context, l10n.settingsAbout),
-            _card([
-              _buildSettingsTile(
-                context: context,
-                icon: Symbols.privacy_tip_rounded,
-                title: l10n.privacyPolicy,
-                onTap: () => context.push('/privacy-policy'),
-              ),
-              // TAS-383: the m3-kit component playground, dev builds only
-              // (never in a store build).
-              if (AppEnv.isDev)
-                _buildSettingsTile(
-                  context: context,
-                  icon: Symbols.widgets_rounded,
-                  title: 'مكونات التصميم (نسخة المطورين)',
-                  onTap: () => PlaygroundLauncher.open(context),
-                ),
-              FutureBuilder<PackageInfo>(
-                future: PackageInfo.fromPlatform(),
-                builder: (context, snapshot) {
-                  final version = snapshot.hasData
-                      ? snapshot.data!.version
-                      : '…';
-                  return ListTile(
-                    key: const Key('settings_version'),
-                    leading: Icon(Symbols.info_rounded, color: cs.primary),
-                    // The web isn't the «مندوب تسهيل» app (TAS-158).
-                    title: Text(
-                      WebRuntimePolicy.isWeb
-                          ? l10n.webVersion(version)
-                          : l10n.version(version),
-                    ),
-                  );
-                },
-              ),
-            ]),
-            if (showLogout) ...[
-              const SizedBox(height: TashilSpacing.xl),
+        child: SnackBarClearance(
+          builder: (context, clearance) => ListView(
+            key: const Key('settings_list'),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              TashilSpacing.page,
+              TashilSpacing.sm,
+              TashilSpacing.page,
+              TashilSpacing.xl + clearance,
+            ),
+            children: [
+              _buildSectionHeader(context, l10n.settingsAppearance),
               _card([
-                ListTile(
-                  key: const Key('settings_logout'),
-                  leading: Icon(Symbols.logout_rounded, color: cs.error),
-                  title: Text(
-                    l10n.logout,
-                    style: tt.bodyLarge?.copyWith(color: cs.error),
+                _choice(
+                  context,
+                  icon: Symbols.translate_rounded,
+                  title: l10n.language,
+                  child: ButtonGroup<String>(
+                    key: const Key('settings_language'),
+                    variant: ButtonGroupVariant.connected,
+                    expand: true,
+                    selected: {isArabic ? 'ar' : 'en'},
+                    onSelectionChanged: (v) {
+                      if ((v.first == 'ar') != isArabic) {
+                        _toggleLanguage(context);
+                      }
+                    },
+                    items: [
+                      ButtonGroupItem(value: 'ar', label: l10n.arabic),
+                      ButtonGroupItem(value: 'en', label: l10n.english),
+                    ],
                   ),
-                  onTap: () => _showLogoutConfirmation(context),
+                ),
+                _choice(
+                  context,
+                  icon: Symbols.contrast_rounded,
+                  title: l10n.themeModeTitle,
+                  child: ButtonGroup<ThemeMode>(
+                    key: const Key('settings_theme_mode'),
+                    variant: ButtonGroupVariant.connected,
+                    expand: true,
+                    selected: {context.watch<ThemeCubit>().state.themeMode},
+                    onSelectionChanged: (v) =>
+                        context.read<ThemeCubit>().setThemeMode(v.first),
+                    items: [
+                      ButtonGroupItem(
+                        value: ThemeMode.system,
+                        label: l10n.settingsAuto,
+                        icon: Symbols.brightness_auto_rounded,
+                      ),
+                      ButtonGroupItem(
+                        value: ThemeMode.light,
+                        label: l10n.themeModeLight,
+                        icon: Symbols.light_mode_rounded,
+                      ),
+                      ButtonGroupItem(
+                        value: ThemeMode.dark,
+                        label: l10n.themeModeDark,
+                        icon: Symbols.dark_mode_rounded,
+                      ),
+                    ],
+                  ),
+                ),
+                _choice(
+                  context,
+                  icon: Symbols.tonality_rounded,
+                  title: l10n.settingsContrast,
+                  subtitle: l10n.settingsContrastHint,
+                  child: ButtonGroup<TashilContrast>(
+                    key: const Key('settings_contrast'),
+                    variant: ButtonGroupVariant.connected,
+                    expand: true,
+                    selected: {context.watch<ThemeCubit>().state.contrast},
+                    onSelectionChanged: (v) =>
+                        context.read<ThemeCubit>().setContrast(v.first),
+                    items: [
+                      ButtonGroupItem(
+                        value: TashilContrast.standard,
+                        label: l10n.settingsContrastStandard,
+                      ),
+                      ButtonGroupItem(
+                        value: TashilContrast.medium,
+                        label: l10n.settingsContrastMedium,
+                      ),
+                      ButtonGroupItem(
+                        value: TashilContrast.high,
+                        label: l10n.settingsContrastHigh,
+                      ),
+                    ],
+                  ),
+                ),
+                _choice(
+                  context,
+                  icon: Symbols.palette_rounded,
+                  title: l10n.appColor,
+                  subtitle: l10n.settingsColorHint,
+                  child: Wrap(
+                    key: const Key('settings_colors'),
+                    spacing: TashilSpacing.sm,
+                    runSpacing: TashilSpacing.sm,
+                    children: AppColorSchemes.seedColors
+                        .map((c) => _buildColorOption(context, c))
+                        .toList(),
+                  ),
                 ),
               ]),
+              const SizedBox(height: TashilSpacing.xl),
+              _buildSectionHeader(context, l10n.settingsGeneral),
+              _card([
+                if (delegate.role == UserRole.delegate)
+                  _buildSettingsTile(
+                    context: context,
+                    icon: Symbols.photo_camera_rounded,
+                    title: l10n.offerPhotosTitle,
+                    onTap: () => context.push(
+                      '/photo-permissions/delegate',
+                      extra: delegate,
+                    ),
+                  ),
+                _buildSettingsTile(
+                  context: context,
+                  icon: Symbols.rate_review_rounded,
+                  title: l10n.sendFeedback,
+                  // Inner page inside the web HR shell (TAS-157).
+                  onTap: () =>
+                      HrAccountPages.openSendFeedback(context, delegate),
+                ),
+                _buildSettingsTile(
+                  context: context,
+                  icon: Symbols.history_rounded,
+                  title: delegate.role == UserRole.superAdmin
+                      ? l10n.manageFeedback
+                      : l10n.myFeedback,
+                  onTap: () {
+                    if (delegate.role == UserRole.superAdmin) {
+                      context.push('/admin/feedbacks');
+                    } else {
+                      context.push('/my-feedbacks', extra: delegate);
+                    }
+                  },
+                ),
+                // TAS-683: usage statistics (Firebase Analytics, store
+                // builds only). The app on a phone; the web sends nothing.
+                if (!WebRuntimePolicy.isWeb) const _UsageAnalyticsTile(),
+                // Store rating has no meaning in a browser (TAS-158).
+                if (!WebRuntimePolicy.isWeb)
+                  _buildSettingsTile(
+                    context: context,
+                    icon: Symbols.star_rounded,
+                    title: l10n.rateTheApp,
+                    onTap: () => sl<ReviewService>().requestManualReview(),
+                  ),
+              ]),
+              const SizedBox(height: TashilSpacing.xl),
+              _buildSectionHeader(context, l10n.settingsAbout),
+              _card([
+                _buildSettingsTile(
+                  context: context,
+                  icon: Symbols.privacy_tip_rounded,
+                  title: l10n.privacyPolicy,
+                  onTap: () => context.push('/privacy-policy'),
+                ),
+                // TAS-383: the m3-kit component playground, dev builds only
+                // (never in a store build).
+                if (AppEnv.isDev)
+                  _buildSettingsTile(
+                    context: context,
+                    icon: Symbols.widgets_rounded,
+                    title: 'مكونات التصميم (نسخة المطورين)',
+                    onTap: () => PlaygroundLauncher.open(context),
+                  ),
+                FutureBuilder<PackageInfo>(
+                  future: PackageInfo.fromPlatform(),
+                  builder: (context, snapshot) {
+                    final version = snapshot.hasData
+                        ? snapshot.data!.version
+                        : '…';
+                    return ListTile(
+                      key: const Key('settings_version'),
+                      leading: Icon(Symbols.info_rounded, color: cs.primary),
+                      // The web isn't the «مندوب تسهيل» app (TAS-158).
+                      title: Text(
+                        WebRuntimePolicy.isWeb
+                            ? l10n.webVersion(version)
+                            : l10n.version(version),
+                      ),
+                    );
+                  },
+                ),
+              ]),
+              if (showLogout) ...[
+                const SizedBox(height: TashilSpacing.xl),
+                _card([
+                  ListTile(
+                    key: const Key('settings_logout'),
+                    leading: Icon(Symbols.logout_rounded, color: cs.error),
+                    title: Text(
+                      l10n.logout,
+                      style: tt.bodyLarge?.copyWith(color: cs.error),
+                    ),
+                    onTap: () => _showLogoutConfirmation(context),
+                  ),
+                ]),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -35,6 +35,7 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/features/admin/data/services/company_subscription_terms.dart';
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_header_height.dart';
 
 class AddDelegateFormScreen extends StatefulWidget {
   final Delegate supervisor;
@@ -747,11 +748,14 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       children: [
         Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+        // TAS-924: wraps instead of overflowing with a large font.
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
         ),
       ],
     );
@@ -778,9 +782,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     return TashilTextFormField(
       key: const Key('add_delegate_phone_field'),
       controller: _phoneController,
-      label: 'رقم الهاتف (لتسجيل الدخول)',
+      // TAS-924: a short label that is never cut at 200% text; «for login»
+      // moves to the supporting text, same meaning.
+      label: 'رقم الهاتف',
       isRequired: true,
-      supportingText: 'مثال: 01xxxxxxxxx',
+      supportingText: 'يُستخدم لتسجيل الدخول، مثال: 01xxxxxxxxx',
       keyboardType: TextInputType.phone,
       textDirection: TextDirection.ltr,
       textInputAction: TextInputAction.next,
@@ -803,7 +809,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       // TAS-640 (Grok note 5): a short label that is never cut at 200% text;
       // the 14 / 15 digits and the default-password note move to the
       // supporting text, same meaning.
-      label: 'الرقم القومي أو الهوية',
+      // TAS-924: shorter still, it was cut at 200% on a 411dp phone.
+      label: 'رقم الهوية',
       isRequired: true,
       supportingText:
           'الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب',
@@ -825,35 +832,79 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   }
 
   /// Name, father's name and family name side by side, then phone and ID.
+  ///
+  /// TAS-924: the names go one under the other when the system font is
+  /// large (130% or more) or when a third of the width cannot hold the longest
+  /// name label (the kit label is one line and must never be cut).
   List<Widget> _personalFields() => [
     const RequiredFieldsNote(),
-    Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _buildNameField(
+    LayoutBuilder(
+      builder: (context, constraints) {
+        const labels = ['الاسم الأول', 'اسم الأب', 'اللقب'];
+        final names = [
+          _buildNameField(
             _firstNameController,
-            'الاسم الأول',
+            labels[0],
             key: const Key('add_delegate_first_name_field'),
           ),
-        ),
-        const SizedBox(width: TashilSpacing.sm),
-        Expanded(
-          child: _buildNameField(
+          _buildNameField(
             _secondNameController,
-            'اسم الأب',
+            labels[1],
             key: const Key('add_delegate_second_name_field'),
           ),
-        ),
-        const SizedBox(width: TashilSpacing.sm),
-        Expanded(
-          child: _buildNameField(
+          _buildNameField(
             _thirdNameController,
-            'اللقب',
+            labels[2],
             key: const Key('add_delegate_third_name_field'),
           ),
-        ),
-      ],
+        ];
+        final scaler = MediaQuery.textScalerOf(context);
+        // The style the outlined field draws its resting label with.
+        final theme = Theme.of(context);
+        final style = theme.textTheme.bodyLarge?.merge(
+          theme.inputDecorationTheme.labelStyle,
+        );
+        var widestLabel = 0.0;
+        for (final label in labels) {
+          final painter = TextPainter(
+            text: TextSpan(text: '$label *', style: style),
+            textDirection: Directionality.of(context),
+            locale: Localizations.localeOf(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          if (painter.width > widestLabel) widestLabel = painter.width;
+          painter.dispose();
+        }
+        // The outlined field's start and end padding around its label, plus
+        // the 48dp error icon the kit field shows after a failed validate.
+        const fieldChrome = 2 * TashilSpacing.lg + TashilSpacing.sm + 48;
+        final perField = (constraints.maxWidth - 2 * TashilSpacing.sm) / 3;
+        final stacked =
+            scaler.scale(1) >= 1.3 || perField < widestLabel + fieldChrome;
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              names[0],
+              const SizedBox(height: TashilSpacing.lg),
+              names[1],
+              const SizedBox(height: TashilSpacing.lg),
+              names[2],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: names[0]),
+            const SizedBox(width: TashilSpacing.sm),
+            Expanded(child: names[1]),
+            const SizedBox(width: TashilSpacing.sm),
+            Expanded(child: names[2]),
+          ],
+        );
+      },
     ),
     _buildPhoneField(),
     _buildNationalIdField(),
@@ -1099,7 +1150,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     final l10n = AppLocalizations.of(context);
     final bridge = HrShellLink.bridge;
     return Container(
-      height: 64,
+      height: hrHeaderHeight(context), // TAS-949: grows with the font
       padding: const EdgeInsetsDirectional.only(start: 8, end: 20),
       decoration: BoxDecoration(
         color: colorScheme.surface,

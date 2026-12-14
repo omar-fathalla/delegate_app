@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Tabular figures so times and counts do not shift while they update.
@@ -141,6 +142,13 @@ class HrChainTint {
   }
 }
 
+/// TAS-941: [chains] (raw names) in the order of their shown, translated
+/// names, so the list reads alphabetically in the app language.
+List<String> hrChainsByLabel(Iterable<String> chains, AppLocalizations? l10n) =>
+    chains.toList()..sort(
+      (a, b) => localizeChainName(a, l10n).compareTo(localizeChainName(b, l10n)),
+    );
+
 String hrChainLetter(String chain) {
   final t = chain.trim();
   return t.isEmpty ? '؟' : String.fromCharCode(t.runes.first);
@@ -162,7 +170,9 @@ class HrChainAvatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(color: tint.background, shape: BoxShape.circle),
       child: Text(
-        hrChainLetter(chain),
+        // TAS-941: the letter follows the shown (translated) name; the tint
+        // stays on the raw name so the colour never changes with the language.
+        hrChainLetter(localizeChainName(chain, AppLocalizations.of(context))),
         style: TextStyle(
           // Never below the 12 minimum, even on the 24 chip avatar (TAS-141).
           fontSize: math.max(size * 0.44, HrFont.labelMedium),
@@ -390,7 +400,7 @@ class HrHomeChainsCard extends StatelessWidget {
                   spacing: gap,
                   runSpacing: gap,
                   children: [
-                    for (final chain in chains)
+                    for (final chain in hrChainsByLabel(chains, l10n))
                       _ChainGridChip(
                         chain: chain,
                         minWidth: itemWidth,
@@ -452,7 +462,7 @@ class HrHomeChainsCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            name,
+                            localizeChainName(name, l10n),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -540,6 +550,9 @@ class _ChainGridChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final fg = selected ? cs.onSecondaryContainer : cs.onSurface;
+    // TAS-941: shown translated; [chain] (raw) stays the key and the value
+    // sent to [onSelected], so the filter keeps matching the data.
+    final label = localizeChainName(chain, AppLocalizations.of(context));
     final chip = Material(
       color: selected ? cs.secondaryContainer : cs.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
@@ -560,7 +573,7 @@ class _ChainGridChip extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  chain,
+                  label,
                   key: ValueKey('hr_home_chain_chip_label_$chain'),
                   maxLines: 1,
                   softWrap: false,
@@ -580,9 +593,9 @@ class _ChainGridChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: chain,
+      label: label,
       child: Tooltip(
-        message: chain,
+        message: label,
         excludeFromSemantics: true,
         child: ConstrainedBox(
           key: ValueKey('hr_home_chain_chip_$chain'),
