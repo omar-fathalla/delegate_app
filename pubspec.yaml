@@ -125,6 +125,18 @@ dev_dependencies:
   flutter_native_splash: ^2.4.7
   patrol: ^4.12.0
   fake_async: ^1.3.3
+  sqflite_common_ffi: 2.4.0+3
+
+# TAS-646: sqlite3 (dev-only, via sqflite_common_ffi for the queue tests) must
+# not bundle its native library into the APK / IPA; tests use the system one.
+# So `flutter test` needs SQLite from the OS: macOS has it, Ubuntu needs
+# libsqlite3-dev (libsqlite3.so), Windows loads winsqlite3.dll (no sqlite3.dll).
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: winsqlite3
+      name: sqlite3
 
 patrol:
   app_name: Delegate

@@ -2180,6 +2180,24 @@ abstract class AppLocalizations {
   /// **'This task does not exist or is no longer available to you.'**
   String get taskNotFound;
 
+  /// TAS-532 task opened from a notification belongs to another chain of the same phone
+  ///
+  /// In en, this message translates to:
+  /// **'This task is in the {chain} chain.'**
+  String taskInOtherChain(String chain);
+
+  /// TAS-532 button: switch chain, then open the task
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to this chain and open the task'**
+  String get taskSwitchChainAndOpen;
+
+  /// TAS-532 task of another chain the account has no copy in
+  ///
+  /// In en, this message translates to:
+  /// **'This task is in a chain that is not available on your account.'**
+  String get taskChainUnavailable;
+
   /// TAS-404 read-only action of the selected violation
   ///
   /// In en, this message translates to:

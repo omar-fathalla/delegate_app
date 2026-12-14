@@ -761,12 +761,29 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ? UserRole.branchesMarketingManager
         : UserRole.admin;
 
+    // TAS-998: displayName / fullName / name, then firstName + lastName. A
+    // marketing account with no name stays empty (its screens show the role
+    // name, and «Check» writes «مشرف الصالة»); other staff keep «Admin».
     final displayName = _stringField(userData, const [
       'displayName',
       'fullName',
       'name',
     ]);
-    final resolvedName = displayName.isEmpty ? 'Admin' : displayName;
+    final joinedName = [
+      _stringField(userData, const ['firstName']),
+      _stringField(userData, const ['lastName']),
+    ].where((part) => part.isNotEmpty).join(' ');
+    final isMarketingRole =
+        mappedRole == UserRole.marketing ||
+        mappedRole == UserRole.marketingPromotion ||
+        mappedRole == UserRole.branchesMarketingManager;
+    final resolvedName = displayName.isNotEmpty
+        ? displayName
+        : joinedName.isNotEmpty
+        ? joinedName
+        : isMarketingRole
+        ? ''
+        : 'Admin';
 
     return DelegateModel(
       uid: uid,
