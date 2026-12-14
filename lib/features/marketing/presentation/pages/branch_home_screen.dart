@@ -22,6 +22,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/widgets/app_loading_indicator.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -645,48 +646,22 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           body = _buildLoadingSkeletons(colorScheme);
         }
 
-        final content = Stack(
-          children: [
-            body,
-            // ─── FAB: إضافة فرع ───────────────────────────────────────────
-            // TAS-403: hidden while the keyboard is open, so it never sits
-            // on the row actions («فحص»، اتصال، الضغطة الطويلة على الحالة).
-            // The 100dp gap at the end of the list keeps the last row clear
-            // of it once the keyboard closes.
-            Positioned(
-              bottom: 16,
-              left: 16,
-              child: Builder(
-                builder: (context) {
-                  final keyboardOpen = _keyboardOpen;
-                  return IgnorePointer(
-                    ignoring: keyboardOpen,
-                    child: AnimatedScale(
-                      key: const Key('branch_home_add_fab_scale'),
-                      scale: keyboardOpen ? 0 : 1,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : (keyboardOpen
-                                ? AppMotionDurations.short3
-                                : AppMotionDurations.short4),
-                      curve: keyboardOpen
-                          ? AppMotionCurves.emphasizedAccelerate
-                          : AppMotionCurves.emphasizedDecelerate,
-                      child: FloatingActionButton.extended(
-                        key: const Key('branch_home_add_fab'),
-                        heroTag: null,
-                        onPressed: () => _showBranchPicker(context),
-                        icon: const Icon(Icons.add_location_alt_rounded),
-                        label: Text(_l10n.marketingAddBranch),
-                        elevation: 3,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
+        // TAS-820: inside a shell (AdminMainScreen / MarketingMainScreen)
+        // the FAB is drawn on the shell's Scaffold through ShellFab, so a
+        // snackbar that stays until closed (TAS-593) floats above it. On its
+        // own: the route with an app bar (branch_attendance, never in a
+        // shell) uses its own Scaffold's FAB, and the bare screen (no
+        // Scaffold) keeps the FAB in a Stack as before.
+        final shellHosted = ShellFabHost.maybeOf(context) != null;
+        final fab = _addBranchFab();
+        final Widget content = widget.showAppBar || shellHosted
+            ? body
+            : Stack(
+                children: [
+                  body,
+                  Positioned(bottom: 16, left: 16, child: fab),
+                ],
+              );
 
         if (widget.showAppBar) {
           return Scaffold(
@@ -740,11 +715,47 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               ],
             ),
             body: content,
+            floatingActionButton: fab,
           );
         }
 
-        return content;
+        return ShellFab(fab: shellHosted ? fab : null, child: content);
       },
+    );
+  }
+
+  // ─── FAB: إضافة فرع ─────────────────────────────────────────────────────
+  // TAS-403: hidden while the keyboard is open, so it never sits on the row
+  // actions («فحص»، اتصال، الضغطة الطويلة على الحالة). The 100dp gap at the
+  // end of the list keeps the last row clear of it once the keyboard closes.
+  // TAS-820: built with this State's context (below the screen's
+  // BlocProvider), never a context of where it is drawn: on the shell it
+  // sits outside the BlocProvider, so context.read<MarketingBloc>() there
+  // would throw ProviderNotFound.
+  Widget _addBranchFab() {
+    final keyboardOpen = _keyboardOpen;
+    return IgnorePointer(
+      ignoring: keyboardOpen,
+      child: AnimatedScale(
+        key: const Key('branch_home_add_fab_scale'),
+        scale: keyboardOpen ? 0 : 1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : (keyboardOpen
+                  ? AppMotionDurations.short3
+                  : AppMotionDurations.short4),
+        curve: keyboardOpen
+            ? AppMotionCurves.emphasizedAccelerate
+            : AppMotionCurves.emphasizedDecelerate,
+        child: FloatingActionButton.extended(
+          key: const Key('branch_home_add_fab'),
+          heroTag: null,
+          onPressed: () => _showBranchPicker(context),
+          icon: const Icon(Icons.add_location_alt_rounded),
+          label: Text(_l10n.marketingAddBranch),
+          elevation: 3,
+        ),
+      ),
     );
   }
 

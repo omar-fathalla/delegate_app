@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_main_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
@@ -236,6 +237,51 @@ void main() {
 
     // Verify PrivateLabelHubScreen is mounted and visible
     expect(find.byType(PrivateLabelHubScreen), findsOneWidget);
+  });
+
+  // TAS-820: the branches tab's «إضافة فرع» FAB is drawn on this shell's
+  // Scaffold (ShellFabHost per tab + ShellFabOutlet), so a snackbar that
+  // stays until closed floats above it instead of covering it.
+  testWidgets('branches tab FAB is drawn on the shell Scaffold (marketing)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _buildTestApp(MarketingMainScreen(delegate: tDelegate)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final fab = find.byKey(const Key('branch_home_add_fab'));
+    expect(fab, findsNothing, reason: 'home tab has no FAB');
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('الفروع'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+
+    final shellScaffold = find.byType(Scaffold).first;
+    expect(
+      tester.widget<Scaffold>(shellScaffold).floatingActionButton,
+      isA<ShellFabOutlet>(),
+    );
+    expect(
+      find.descendant(of: find.byType(ShellFabOutlet), matching: fab),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Private Label'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(fab, findsNothing, reason: 'no add-branch FAB on another tab');
   });
 
   testWidgets('MarketingMainScreen popup menu contains المخالفات والغرامات directly above logout and no Private Label item', (tester) async {

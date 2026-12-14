@@ -1757,9 +1757,16 @@ service cloud.firestore {
               && d.get('companyUID', '') == compId
               && d.get('organizationUID', '') == orgId;
           }
+          // TAS-910: requestedBy is the creator itself. It becomes the
+          // notification's delegateUid on review, and onNotificationCreated
+          // broadcasts 'all' / 'supervisor_<co>' / 'phone_<n>'. Staff: the
+          // auth uid (cheap compare before the users/{uid} get). Delegate:
+          // one of its own ids, after the scope checks (same membership doc).
           allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
-            ? staffTargetOk(orgId, compId, true)
-            : (delegateInOrg(orgId) && delegateInCompany(compId)));
+            ? (request.resource.data.get('requestedBy', '') == request.auth.uid
+              && staffTargetOk(orgId, compId, true))
+            : (delegateInOrg(orgId) && delegateInCompany(compId)
+              && ownsDelegateId(request.resource.data.get('requestedBy', ''))));
           // Approving or toggling isSupervisorEnabled is super-admin,
           // technical support, or marketing-promotion (Mohamed 2026-11-10
           // 22:14), with marketing-promotion scoped to their org and to
@@ -2993,7 +3000,24 @@ service cloud.firestore {
           ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
           : resource.data.get('delegateUid', '') in roleBroadcastTargets()
             ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-            : canReadNotificationGeneral());
+            : staffToken() && isOrgScopedStaff() && !orgScoped()
+              ? canReadNotificationOtherChain()
+              : canReadNotificationGeneral());
+      }
+
+      // TAS-853: an org admin or marketing token on a doc of another chain.
+      // Once 'all'/'delegates' and the role broadcasts are decided above,
+      // canReadNotificationGeneral grants it only its own phone number, so
+      // decide that here: another chain's doc is refused by this condition,
+      // not by the 1000-expression budget. Its own chain's docs still go
+      // through canReadNotificationGeneral, unchanged. Only a real phone on
+      // the users doc matches: an empty or null one would match a doc with
+      // no phoneNumber, '' or null.
+      function canReadNotificationOtherChain() {
+        let p = userDoc().get('phoneNumber', '');
+        return !isPrivilegedStaffAlert() && userExists()
+          && p is string && p != ''
+          && resource.data.get('phoneNumber', '') == p;
       }
 
       // TAS-339: repeated helpers are bound once with let (lazy, same values),

@@ -141,7 +141,7 @@ class HrHomeOverviewWeb extends StatelessWidget {
         context.push('/notifications', extra: delegate);
         return;
       }
-      showHrNotificationsSideSheet(context, delegate: delegate);
+      openHrNotificationsKeepingBell(context, delegate);
     },
     // Inner page inside the shell (TAS-157).
     onOpenProfile: () => HrAccountPages.openProfile(context, delegate),
@@ -311,6 +311,40 @@ class _PendingChainRequestsScope extends InheritedWidget {
       !listEquals(old.names, names);
 }
 
+/// Opens the HR notifications side sheet and keeps the header bell in step
+/// (TAS-957): the bell shows the sheet's own unread count while it is open
+/// («تعليم الكل»، فتح إشعار، حذف)، then asks the server again once it closes.
+/// [sheetBloc] is for tests, like [showHrNotificationsSideSheet]'s `bloc`.
+@visibleForTesting
+Future<void> openHrNotificationsKeepingBell(
+  BuildContext context,
+  Delegate delegate, {
+  NotificationBloc? sheetBloc,
+}) async {
+  // Looked up before the await: the page may be gone when the sheet closes.
+  final bell = _UnreadNotifications.of(context);
+  await showHrNotificationsSideSheet(
+    context,
+    delegate: delegate,
+    bloc: sheetBloc,
+    onUnreadCount: bell?.showLive,
+  );
+  bell?.refresh();
+}
+
+/// Test hook: [_UnreadNotifications] around [child], so a test can read the
+/// bell count with [hrHomeUnreadCountOf] without the attendance page.
+@visibleForTesting
+Widget hrHomeUnreadNotificationsHost({
+  required Delegate delegate,
+  required Widget child,
+}) => _UnreadNotifications(delegate: delegate, child: child);
+
+/// Test hook: the bell count the overview shows.
+@visibleForTesting
+int hrHomeUnreadCountOf(BuildContext context) =>
+    _UnreadNotifications.countOf(context);
+
 /// Unread count from the same NotificationBloc subscription the supervisor
 /// app bar uses. Zero when the bloc is not registered (tests).
 class _UnreadNotifications extends StatefulWidget {
@@ -325,57 +359,104 @@ class _UnreadNotifications extends StatefulWidget {
     return scope?.count ?? 0;
   }
 
+  static _UnreadNotificationsState? of(BuildContext context) => context
+      .getInheritedWidgetOfExactType<_UnreadNotificationsScope>()
+      ?.state;
+
   @override
   State<_UnreadNotifications> createState() => _UnreadNotificationsState();
 }
 
 class _UnreadNotificationsState extends State<_UnreadNotifications> {
   NotificationBloc? _bloc;
+  StreamSubscription<NotificationState>? _blocSub;
+
+  /// The last count read from the server.
+  int _count = 0;
+
+  /// The side sheet's count while it is open (TAS-957). Shown until the
+  /// next server read after the sheet closes.
+  int? _live;
 
   @override
   void initState() {
     super.initState();
-    if (di.sl.isRegistered<NotificationBloc>()) {
-      final d = widget.delegate;
-      _bloc = di.sl<NotificationBloc>()
-        ..add(
-          SubscribeToUnreadCount(
-            delegateUid: d.uid,
-            organizationId: d.organizationUID,
-            phoneNumber: d.phoneNumber,
-            userRole: d.role.name,
-            accountCreatedAt: d.createdAt,
-          ),
-        );
-    }
+    _listen();
+  }
+
+  /// One bell bloc per server read: its first [NotificationLoaded] is that
+  /// read's answer, even when the number did not change (an equal state
+  /// would not be emitted again by a reused bloc, and the sheet's count
+  /// would then stay on the bell for good).
+  void _listen() {
+    if (!di.sl.isRegistered<NotificationBloc>()) return;
+    final d = widget.delegate;
+    final bloc = di.sl<NotificationBloc>();
+    _bloc = bloc;
+    _blocSub = bloc.stream.listen((state) {
+      if (!mounted || state is! NotificationLoaded) return;
+      setState(() {
+        _count = state.unreadCount;
+        _live = null;
+      });
+    });
+    bloc.add(
+      SubscribeToUnreadCount(
+        delegateUid: d.uid,
+        organizationId: d.organizationUID,
+        phoneNumber: d.phoneNumber,
+        userRole: d.role.name,
+        accountCreatedAt: d.createdAt,
+      ),
+    );
+  }
+
+  Future<void> _stop() async {
+    final sub = _blocSub;
+    final bloc = _bloc;
+    _blocSub = null;
+    _bloc = null;
+    await sub?.cancel();
+    await bloc?.close();
+  }
+
+  /// The sheet's unread count, shown at once while the sheet is open.
+  void showLive(int count) {
+    if (!mounted || _live == count) return;
+    setState(() => _live = count);
+  }
+
+  /// Reads the count from the server again (after the sheet closed). The
+  /// sheet's count stays on the bell until that answer arrives.
+  void refresh() {
+    if (!mounted || _bloc == null) return;
+    _stop();
+    _listen();
   }
 
   @override
   void dispose() {
-    _bloc?.close();
+    _stop();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final bloc = _bloc;
-    if (bloc == null) {
-      return _UnreadNotificationsScope(count: 0, child: widget.child);
-    }
-    return BlocBuilder<NotificationBloc, NotificationState>(
-      bloc: bloc,
-      builder: (context, state) => _UnreadNotificationsScope(
-        count: state is NotificationLoaded ? state.unreadCount : 0,
-        child: widget.child,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _UnreadNotificationsScope(
+    state: this,
+    count: _live ?? _count,
+    child: widget.child,
+  );
 }
 
 class _UnreadNotificationsScope extends InheritedWidget {
+  final _UnreadNotificationsState state;
   final int count;
 
-  const _UnreadNotificationsScope({required this.count, required super.child});
+  const _UnreadNotificationsScope({
+    required this.state,
+    required this.count,
+    required super.child,
+  });
 
   @override
   bool updateShouldNotify(_UnreadNotificationsScope old) => old.count != count;
@@ -541,9 +622,7 @@ class _HrHomeOverviewViewState extends State<HrHomeOverviewView> {
           onAddDelegate: widget.actions.onAddDelegate,
           onHowToLink: widget.actions.onHowToLink,
         );
-        final duties = HrHomeDutiesCard(
-          duties: adminHomeDuties(widget.data.delegate, isArabic: true),
-        );
+        final duties = HrHomeDutiesCard(delegate: widget.data.delegate);
 
         final Widget body;
         if (twoColumns) {

@@ -29,6 +29,7 @@ import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'admin_create_penalty_page.dart';
 import 'penalty_rules_settings_page.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 
 class AdminPenaltiesListPage extends StatefulWidget {
   final Delegate adminDelegate;
@@ -2300,9 +2301,14 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                   children: [
                     Icon(Icons.badge_rounded, size: 13, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
-                    Flexible(
+                    // TAS-845: the name takes all the free space up to the
+                    // date (no Spacer sharing it) and ends with «…». The
+                    // hand-made «اتصال» chip is gone: the card's one call
+                    // button is the IconButton.filled in the action row.
+                    Expanded(
                       child: Text(
                         AppLocalizations.of(context)!.editorName(widget.penalty.createdByName),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
@@ -2310,33 +2316,6 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    InkWell(
-                      onTap: () => _callCreator(context, widget.penalty),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: colorScheme.primary.withValues(alpha: 0.35)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.phone_in_talk_rounded, size: 11, color: colorScheme.primary),
-                            const SizedBox(width: 3),
-                            Text(
-                              AppLocalizations.of(context)!.callAction,
-                              style: HrFont.labelSmallOf(context)?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
                     Icon(Icons.schedule_rounded, size: 13, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
@@ -2411,13 +2390,22 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     // Call creator action button
                     // TAS-384 (Grok note 3): every icon button on the card
                     // is the same filled primary button.
-                    IconButton.filled(
-                      style: IconButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
+                    // TAS-845: the card's only call button. Same key / Maestro
+                    // id as the company page card (TAS-622). `compact` on
+                    // purpose, like the edit / delete buttons in this row.
+                    tashilMaestroDevSemantics(
+                      identifier: 'penalty_call_${widget.penalty.penaltyId}',
+                      label: AppLocalizations.of(context)!.callAction,
+                      button: true,
+                      child: IconButton.filled(
+                        key: ValueKey('penalty_call_${widget.penalty.penaltyId}'),
+                        style: IconButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
+                        tooltip: AppLocalizations.of(context)!.penCallIssuer(widget.penalty.createdByName),
+                        onPressed: () => _callCreator(context, widget.penalty),
                       ),
-                      icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
-                      tooltip: AppLocalizations.of(context)!.penCallIssuer(widget.penalty.createdByName),
-                      onPressed: () => _callCreator(context, widget.penalty),
                     ),
 
                     if (!widget.isReadOnly &&

@@ -487,7 +487,7 @@ class AddDelegateImageSlot extends StatelessWidget {
                   ),
                   onPressed: onRemove,
                   icon: const Icon(Symbols.close_rounded, size: 18),
-                  label: const Text('حذف'),
+                  label: Text(AppLocalizations.of(context)!.delete),
                 )
               else
                 OutlinedButton.icon(
@@ -496,7 +496,7 @@ class AddDelegateImageSlot extends StatelessWidget {
                   ),
                   onPressed: onPick,
                   icon: const Icon(Symbols.add_photo_alternate_rounded, size: 18),
-                  label: const Text('اختيار'),
+                  label: Text(AppLocalizations.of(context)!.editDlgChoose),
                 ),
             ],
           ),

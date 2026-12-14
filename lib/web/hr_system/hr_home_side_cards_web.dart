@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -734,10 +735,13 @@ class HrHomeFeatureCard extends StatelessWidget {
 }
 
 /// «دليل المهام والمسؤوليات»: the existing duty texts as collapsed items.
+///
+/// The card picks the duty texts in the app language itself (TAS-948), like
+/// [AdminHomeDutiesGuide], so no caller can pin it to one language.
 class HrHomeDutiesCard extends StatelessWidget {
-  final List<AdminHomeDuty> duties;
+  final Delegate delegate;
 
-  const HrHomeDutiesCard({super.key, required this.duties});
+  const HrHomeDutiesCard({super.key, required this.delegate});
 
   static String _cleanTitle(String title) {
     final t = title.trim();
@@ -747,6 +751,10 @@ class HrHomeDutiesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final duties = adminHomeDuties(
+      delegate,
+      isArabic: Localizations.localeOf(context).languageCode == 'ar',
+    );
     const tileShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(HrRadius.card)),
     );

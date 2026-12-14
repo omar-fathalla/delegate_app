@@ -592,6 +592,13 @@ official `SnackBar` and `ScaffoldMessenger`). Live: playground tab
 - Floating from the theme: above the FAB and the navigation bar, never
   in front of them. On compact it spans the width with margins; from
   600dp it is centred, at most 560dp wide, never flush to an edge.
+- A floating snackbar is drawn over the body; it does not push it up. A
+  scroll page whose last item is an action and that has no FAB or
+  navigation bar under it (Settings with "تسجيل الخروج") wraps its scroll
+  view in `SnackBarClearance` and adds the `clearance` it gets
+  (`kTashilSnackBarClearance` while a snackbar is up, `0` otherwise) to its
+  bottom padding, so the last item scrolls clear of the bar and stays
+  tappable (TAS-844). Don't hand-pad one page instead.
 - Also show the result where the action happened (the save button turns
   into "اتحفظ"), so people who miss the snackbar still see it.
 

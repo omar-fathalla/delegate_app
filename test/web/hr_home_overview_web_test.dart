@@ -504,6 +504,59 @@ void main() {
       expect(find.text(duties[1].desc), findsOneWidget);
       expect(find.text(duties[0].desc), findsNothing);
     });
+
+    testWidgets(
+      'duties guide follows the app language, also when it changes (TAS-948)',
+      (t) async {
+        await _pumpView(
+          t,
+          const Size(1440, 2400),
+          _data(),
+          locale: const Locale('en'),
+        );
+        final card = find.byKey(const ValueKey('hr_home_duties_card'));
+        final arabic = RegExp(r'[\u0600-\u06FF]');
+        final en = adminHomeDuties(_supervisor, isArabic: false);
+        // The trailing ':' is dropped from the English titles too.
+        expect(
+          find.descendant(
+            of: card,
+            matching: find.text('1. Delegate Attendance & Compliance Tracking'),
+          ),
+          findsOneWidget,
+        );
+        await t.tap(find.text('2. Manage & Activate Photo Permissions'));
+        await t.pumpAndSettle();
+        expect(find.text(en[1].desc), findsOneWidget);
+        final texts = t
+            .widgetList<Text>(
+              find.descendant(of: card, matching: find.byType(Text)),
+            )
+            .map((w) => w.data ?? w.textSpan?.toPlainText() ?? '')
+            .where(arabic.hasMatch)
+            .toList();
+        expect(texts, isEmpty, reason: 'no Arabic in the English card');
+
+        // Switch to Arabic while the page is open.
+        await t.pumpWidget(
+          _app(
+            Scaffold(
+              body: HrHomeOverviewView(
+                data: _data(),
+                actions: _actions(),
+                clock: () => _clockNow,
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('2. إدارة وتفعيل أذونات التصوير'), findsOneWidget);
+        expect(
+          find.text('2. Manage & Activate Photo Permissions'),
+          findsNothing,
+        );
+      },
+    );
   });
 
   group('table, filters and search', () {

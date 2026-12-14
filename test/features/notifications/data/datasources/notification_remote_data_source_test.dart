@@ -10,7 +10,6 @@ class MockDocumentReference<T> extends Mock implements DocumentReference<T> {}
 class MockQuery<T> extends Mock implements Query<T> {}
 class MockQuerySnapshot<T> extends Mock implements QuerySnapshot<T> {}
 class MockQueryDocumentSnapshot<T> extends Mock implements QueryDocumentSnapshot<T> {}
-class MockWriteBatch extends Mock implements WriteBatch {}
 
 void main() {
   late NotificationRemoteDataSourceImpl dataSource;
@@ -20,7 +19,6 @@ void main() {
   late MockQuery<Map<String, dynamic>> mockQuery;
   late MockQuerySnapshot<Map<String, dynamic>> mockQuerySnapshot;
   late MockQueryDocumentSnapshot<Map<String, dynamic>> mockQueryDoc;
-  late MockWriteBatch mockWriteBatch;
 
   setUpAll(() {
     registerFallbackValue(MockDocumentReference<Map<String, dynamic>>());
@@ -33,7 +31,6 @@ void main() {
     mockQuery = MockQuery();
     mockQuerySnapshot = MockQuerySnapshot();
     mockQueryDoc = MockQueryDocumentSnapshot();
-    mockWriteBatch = MockWriteBatch();
 
     dataSource = NotificationRemoteDataSourceImpl(firestore: mockFirestore);
 
@@ -151,26 +148,8 @@ void main() {
     });
   });
 
-  group('markAllAsRead', () {
-    test('should update isRead to true for all unread notifications', () async {
-      when(() => mockCollection.where('delegateUid', isEqualTo: any(named: 'isEqualTo'))).thenReturn(mockQuery);
-      when(() => mockQuery.where('organizationId', isEqualTo: any(named: 'isEqualTo'))).thenReturn(mockQuery);
-      when(() => mockQuery.where('isRead', isEqualTo: any(named: 'isEqualTo'))).thenReturn(mockQuery);
-      when(() => mockQuery.get()).thenAnswer((_) async => mockQuerySnapshot);
-      when(() => mockQuerySnapshot.docs).thenReturn([mockQueryDoc, mockQueryDoc]);
-      when(() => mockQueryDoc.reference).thenReturn(mockDocument);
-
-      when(() => mockFirestore.batch()).thenReturn(mockWriteBatch);
-      when(() => mockWriteBatch.update(any(), any())).thenReturn(null);
-      when(() => mockWriteBatch.commit()).thenAnswer((_) async => []);
-
-      await dataSource.markAllAsRead('delegate123', 'org123');
-
-      verify(() => mockFirestore.batch()).called(1);
-      verify(() => mockWriteBatch.update<Object?>(mockDocument, any())).called(2);
-      verify(() => mockWriteBatch.commit()).called(1);
-    });
-  });
+  // TAS-825: markAllAsRead is covered on fake Firestore in
+  // notification_mark_all_read_test.dart.
 
   group('queryAllSettled', () {
     test('keeps successful results when one query fails (N-3)', () async {
