@@ -408,6 +408,26 @@ void main() {
       await client.confirmCode('222222');
       expect(linked.single.verificationId, 'id-b');
     });
+
+    test('an instant verification of A that finishes after a send to B does '
+        'not report verified', () async {
+      final link = Completer<UserCredential>();
+      when(() => user.linkWithCredential(any())).thenAnswer((inv) {
+        linked.add(inv.positionalArguments.first as PhoneAuthCredential);
+        return link.future;
+      });
+      stubVerify((cb) async => cb.completed(_FakeCredential()));
+      var autoVerified = 0;
+      final sendA = client.sendCode(
+          e164Phone: '+201000000002', onAutoVerified: () => autoVerified++, onFailed: (_) {});
+      await Future<void>.delayed(Duration.zero);
+      stubVerify((cb) async => cb.sent('id-b', 2));
+      await client.sendCode(e164Phone: '+201000000003', onAutoVerified: () {}, onFailed: (_) {});
+      link.complete(_FakeUserCredential());
+      expect(await sendA, PhoneChangeSendResult.sent);
+      expect(autoVerified, 0);
+      expect(client.isApplied, isFalse, reason: 'B is not on Auth yet');
+    });
   });
 }
 

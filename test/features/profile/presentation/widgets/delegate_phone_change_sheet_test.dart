@@ -26,6 +26,8 @@ class _FakeOtp implements PhoneChangeOtp {
   String? sendFailWith;
   bool autoVerify = false;
   bool cancelled = false;
+  @override
+  bool isApplied = false;
   final sends = <bool>[];
   @override
   Future<PhoneChangeSendResult> sendCode({
@@ -41,6 +43,7 @@ class _FakeOtp implements PhoneChangeOtp {
       return PhoneChangeSendResult.failed;
     }
     if (autoVerify) {
+      isApplied = true;
       onAutoVerified();
       return PhoneChangeSendResult.verified;
     }
@@ -51,6 +54,7 @@ class _FakeOtp implements PhoneChangeOtp {
   Future<void> confirmCode(String smsCode) async {
     if (failWith != null) throw FirebaseAuthException(code: failWith!);
     confirmed = smsCode;
+    isApplied = true;
   }
 
   @override
@@ -273,10 +277,14 @@ void main() {
     expect(confirms, 1);
     expect(_primaryEnabled(tester), isFalse);
     await tester.tap(find.byKey(const Key('phone_change_primary')), warnIfMissed: false);
-    await tester.tap(find.text('إعادة إرسال الكود'), warnIfMissed: false);
+    // TAS-928: the number is on Auth, so the secondary button is «إلغاء»
+    // (off while the confirm runs), not «إعادة الإرسال».
+    expect(find.text('إعادة إرسال الكود'), findsNothing);
+    await tester.tap(find.text('إلغاء'), warnIfMissed: false);
     await tester.pump();
     expect(confirms, 1);
     expect(otp.sends, [false]);
+    expect(result, isNull);
 
     confirm.complete({'phoneNumber': '01000000002'});
     await tester.pumpAndSettle();
@@ -347,8 +355,8 @@ void main() {
 
   // TAS-928 (Grok round 3): once the number is on Auth only the server
   // confirm is left, so «إعادة الإرسال» is off (a new SMS would be wasted).
-  testWidgets('after the number is applied a failed confirm turns resend off '
-      'and «تأكيد» retries', (tester) async {
+  testWidgets('after the number is applied a failed confirm turns resend into '
+      'إلغاء and «تأكيد» retries', (tester) async {
     var confirms = 0;
     final api = DelegatePhoneChangeApi(call: (name, data) async {
       if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
@@ -370,9 +378,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('phone_change_error')), findsOneWidget);
 
-    await tester.tap(find.text('إعادة إرسال الكود'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(otp.sends, [false], reason: 'resend is off once the number is applied');
+    expect(find.text('إعادة إرسال الكود'), findsNothing,
+        reason: 'resend is off once the number is applied');
+    expect(find.text('إلغاء'), findsOneWidget, reason: 'the delegate can still leave');
+    expect(otp.sends, [false]);
 
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();

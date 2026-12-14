@@ -103,6 +103,12 @@ class PhoneChangeOtpClient {
         }
         try {
           await _applyOnce(credential, e164Phone);
+          if (stale()) {
+            // A send to another number started while this one was applying:
+            // the pending request is not this number, so no server confirm.
+            finish(PhoneChangeSendResult.sent);
+            return;
+          }
           // Even if the sheet closed meanwhile: the phone is on Auth now, so
           // the server confirm must still run (the sheet does it without UI).
           onAutoVerified();

@@ -22,6 +22,10 @@ abstract class PhoneChangeOtp {
 
   /// TAS-929: the sheet is gone; later callbacks must do nothing.
   void cancel();
+
+  /// TAS-928: the number of the last send is already on Auth, so only the
+  /// server confirm is left.
+  bool get isApplied;
 }
 
 class FirebasePhoneChangeOtp implements PhoneChangeOtp {
@@ -48,6 +52,9 @@ class FirebasePhoneChangeOtp implements PhoneChangeOtp {
 
   @override
   void cancel() => _client.cancel();
+
+  @override
+  bool get isApplied => _client.isApplied;
 }
 
 Future<String?> showDelegatePhoneChangeSheet(
@@ -102,10 +109,6 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   // TAS-929: one server confirm at a time (instant verification and a typed
   // code can both finish).
   Future<void>? _finishing;
-  // TAS-928: the new number is on Auth already (instant verification or a
-  // typed code). Only «تأكيد» (the server confirm) is left, so «إعادة
-  // الإرسال» is off: a new SMS would never be used.
-  bool _numberApplied = false;
 
   @override
   void dispose() {
@@ -178,10 +181,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       final result = await _otp.sendCode(
         e164Phone: _e164,
         resend: resend,
-        onAutoVerified: () {
-          _numberApplied = true;
-          _finish();
-        },
+        onAutoVerified: _finish,
         onFailed: (code) {
           if (mounted) setState(() => _error = _authErrorText(l10n, code));
         },
@@ -210,7 +210,6 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     });
     try {
       await _otp.confirmCode(_code.text);
-      _numberApplied = true;
       await _finish();
     } on FirebaseAuthException catch (e) {
       if (mounted) setState(() => _error = _authErrorText(l10n, e.code));
@@ -271,7 +270,6 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
             _requestedFor = null;
             _requestedAt = null;
             _e164 = '';
-            _numberApplied = false;
             _step = _Step.form;
           }
         });
@@ -289,6 +287,10 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    // TAS-928: once the number is on Auth only «تأكيد» (the server confirm)
+    // is left. A new SMS would never be used, so «إعادة الإرسال» gives way to
+    // «إلغاء» (the delegate is never stuck on the code step).
+    final resendOff = _step == _Step.code && _otp.isApplied;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
@@ -366,13 +368,13 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
             ],
             const SizedBox(height: 20),
             _ActionPair(
-              secondaryLabel: _step == _Step.form
+              secondaryLabel: _step == _Step.form || resendOff
                   // TAS-355: «إلغاء» like the rest of the app, not «الإلغاء».
                   ? l10n.cancel
                   : l10n.phoneChangeResend,
-              onSecondary: _busy || (_step == _Step.code && _numberApplied)
+              onSecondary: _busy
                   ? null
-                  : (_step == _Step.form
+                  : (_step == _Step.form || resendOff
                       ? () => Navigator.of(context).pop()
                       : () => _send(resend: true)),
               primaryLabel: _step == _Step.form ? l10n.phoneChangeSendCode : l10n.phoneChangeConfirm,
