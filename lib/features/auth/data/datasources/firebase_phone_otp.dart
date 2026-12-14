@@ -57,12 +57,13 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
     // Android: Play Services instant verification, or SMS Retriever when the
     // SMS contains this build's app hash. See SmartAuthSmsRetriever.
     //
-    // iOS: a silent APNs push. TODO(ios-apns): this callback does not run
-    // until APNs is configured for the iOS app — upload the APNs auth key in
-    // Firebase Console → Project settings → Cloud Messaging, enable Push
-    // Notifications on the Apple target, and register the iOS app. Until
-    // then iOS falls through to `codeSent` and the QuickType one-time-code
-    // bar. Do not block the build on that setup.
+    // iOS: a silent APNs push (APNs is set up on tashil-dev since TAS-334).
+    // When the push does not arrive (simulator, Background App Refresh off,
+    // slow network), Firebase falls back to a reCAPTCHA web page that
+    // returns to the app on the APP_URL_SCHEME URL. That URL belongs to the
+    // Firebase plugin, not the router: `FlutterDeepLinkingEnabled` is false
+    // in ios/Runner/Info.plist (TAS-1014), so GoRouter never shows «page not
+    // found» for it.
     //
     // `codeAutoRetrievalTimeout` is not a failure. Android stops waiting for
     // the SMS, and iOS stops waiting for the silent push. The typed / QuickType
