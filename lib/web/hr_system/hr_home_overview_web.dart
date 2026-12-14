@@ -541,9 +541,7 @@ class _HrHomeOverviewViewState extends State<HrHomeOverviewView> {
           onAddDelegate: widget.actions.onAddDelegate,
           onHowToLink: widget.actions.onHowToLink,
         );
-        final duties = HrHomeDutiesCard(
-          duties: adminHomeDuties(widget.data.delegate, isArabic: true),
-        );
+        final duties = HrHomeDutiesCard(delegate: widget.data.delegate);
 
         final Widget body;
         if (twoColumns) {
