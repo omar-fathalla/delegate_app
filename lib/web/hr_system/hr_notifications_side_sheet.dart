@@ -43,10 +43,14 @@ const int _kPageSize = 15;
 /// No-ops unless [WebRuntimePolicy.isWeb] is true, so a mobile call cannot
 /// replace [NotificationsPage]. [bloc] is for previews; the app builds one
 /// from the same factory the notifications page uses.
+///
+/// [onUnreadCount] gets the sheet's unread count while it is open, so the
+/// header bell can follow «تعليم الكل»، القراءة والحذف at once (TAS-957).
 Future<void> showHrNotificationsSideSheet(
   BuildContext context, {
   required Delegate delegate,
   NotificationBloc? bloc,
+  ValueChanged<int>? onUnreadCount,
 }) async {
   if (!WebRuntimePolicy.isWeb) return;
 
@@ -73,6 +77,13 @@ Future<void> showHrNotificationsSideSheet(
   final scrim = Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32);
   final direction = Directionality.of(context);
   bridge?.setSheetOpen(true);
+  final unreadSub = onUnreadCount == null
+      ? null
+      : resolved.stream
+            .where((s) => s is NotificationLoaded)
+            .map((s) => (s as NotificationLoaded).unreadCount)
+            .distinct()
+            .listen(onUnreadCount);
   try {
     await Navigator.of(context).push<void>(
       _HrNotificationsSheetRoute(
@@ -91,6 +102,12 @@ Future<void> showHrNotificationsSideSheet(
     );
   } finally {
     bridge?.setSheetOpen(false);
+    if (unreadSub != null) {
+      // A delete sent on pop (undo snackbar still up) lowers the count in
+      // the bloc a few microtasks later; let it reach the bell first.
+      await Future<void>.delayed(Duration.zero);
+      await unreadSub.cancel();
+    }
     if (ownsBloc) await resolved.close();
     final node = bridge?.notificationsFocus;
     if (node != null && node.context != null) {
