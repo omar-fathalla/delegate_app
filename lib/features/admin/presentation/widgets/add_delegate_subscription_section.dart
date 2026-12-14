@@ -247,6 +247,9 @@ class AddDelegateSubmitButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+    // TAS-962 review: the label keeps the page direction, so an English
+    // label is not laid out RTL (its «...» / «)» would jump to the left).
+    final pageDirection = Directionality.of(context);
     // Force RTL so IconAlignment.start places the send icon on the right
     // (RTL start), even when the ambient app direction is LTR (F12).
     return Directionality(
@@ -277,6 +280,7 @@ class AddDelegateSubmitButton extends StatelessWidget {
             isBusy
                 ? l10n.adfSubmitBusy
                 : (isFree ? l10n.adfSubmitFree : l10n.adfSubmit),
+            textDirection: pageDirection,
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),

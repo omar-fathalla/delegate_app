@@ -19696,41 +19696,41 @@ abstract class AppLocalizations {
   /// **'The company is only in free chains, so the new delegate pays nothing. If the company joins a paid chain before approval, the request is rejected and you make a new request with payment.'**
   String get adfFreeChainBody;
 
-  /// TAS-962 add delegate form
+  /// TAS-962 design kit text field (every form)
   ///
   /// In en, this message translates to:
   /// **'Fields marked * are required'**
-  String get adfRequiredFieldsNote;
+  String get kitRequiredFieldsNote;
 
-  /// TAS-962 add delegate form
+  /// TAS-962 design kit text field (every form)
   ///
   /// In en, this message translates to:
   /// **'{label}, required'**
-  String adfFieldRequiredSemantics(String label);
+  String kitFieldRequiredSemantics(String label);
 
-  /// TAS-962 add delegate form
+  /// TAS-962 design kit text field (every form)
   ///
   /// In en, this message translates to:
   /// **'Error'**
-  String get adfFieldError;
+  String get kitFieldError;
 
-  /// TAS-962 add delegate form
+  /// TAS-962 design kit text field (every form)
   ///
   /// In en, this message translates to:
   /// **'Valid'**
-  String get adfFieldValid;
+  String get kitFieldValid;
 
-  /// TAS-962 add delegate form
+  /// TAS-962 design kit text field (every form)
   ///
   /// In en, this message translates to:
   /// **'Clear'**
-  String get adfFieldClear;
+  String get kitFieldClear;
 
-  /// TAS-962 add delegate form
+  /// TAS-962 design kit text field (every form)
   ///
   /// In en, this message translates to:
   /// **'Read only, can\'t be changed'**
-  String get adfFieldReadOnly;
+  String get kitFieldReadOnly;
 }
 
 class _AppLocalizationsDelegate

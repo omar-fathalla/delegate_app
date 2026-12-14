@@ -142,7 +142,7 @@ class _TashilTextFieldState extends State<TashilTextField> {
       return Icon(
         Icons.error,
         color: scheme.error,
-        semanticLabel: _l10n?.adfFieldError ?? 'خطأ',
+        semanticLabel: _l10n?.kitFieldError ?? 'خطأ',
       );
     }
     if (widget.valid) {
@@ -151,7 +151,7 @@ class _TashilTextFieldState extends State<TashilTextField> {
         color:
             Theme.of(context).extension<TashilSemanticColors>()?.success ??
             TashilColors.success,
-        semanticLabel: _l10n?.adfFieldValid ?? 'صحيح',
+        semanticLabel: _l10n?.kitFieldValid ?? 'صحيح',
       );
     }
     if (widget.clearable &&
@@ -159,7 +159,7 @@ class _TashilTextFieldState extends State<TashilTextField> {
         widget.enabled &&
         _c.text.isNotEmpty) {
       return IconButton(
-        tooltip: _l10n?.adfFieldClear ?? 'مسح',
+        tooltip: _l10n?.kitFieldClear ?? 'مسح',
         icon: const Icon(Icons.cancel_outlined),
         onPressed: () {
           _c.clear();
@@ -178,7 +178,7 @@ class _TashilTextFieldState extends State<TashilTextField> {
     final supporting =
         w.supportingText ??
         (w.readOnly
-            ? (_l10n?.adfFieldReadOnly ?? 'للقراءة بس، مش بيتعدّل')
+            ? (_l10n?.kitFieldReadOnly ?? 'للقراءة بس، مش بيتعدّل')
             : null);
     final (minLines, maxLines) = switch (w.lines) {
       TextFieldLines.single => (1, 1),
@@ -356,7 +356,7 @@ class RequiredLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label:
-        AppLocalizations.of(context)?.adfFieldRequiredSemantics(text) ??
+        AppLocalizations.of(context)?.kitFieldRequiredSemantics(text) ??
         '$text، مطلوب',
     excludeSemantics: true,
     child: Text('$text *', maxLines: 1),
@@ -372,7 +372,7 @@ class RequiredFieldsNote extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: TashilSpacing.md),
     child: Text(
-      AppLocalizations.of(context)?.adfRequiredFieldsNote ??
+      AppLocalizations.of(context)?.kitRequiredFieldsNote ??
           'العلامة * معناها إن الحقل مطلوب',
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,

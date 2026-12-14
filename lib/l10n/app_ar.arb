@@ -5719,10 +5719,10 @@
   "adfFreeCardReassurance": "سيتم اعتماد وتفعيل حساب المندوب فور مراجعة المستندات من الدعم الفني.",
   "adfFreeChainTitle": "مجاني (السلسلة الأساسية)",
   "adfFreeChainBody": "الشركة مسجّلة في سلاسل مجانية بس، فالمندوب الجديد مش هيدفع حاجة. لو الشركة دخلت سلسلة مدفوعة قبل الاعتماد، الطلب هيترفض وتعمل طلب جديد بالدفع.",
-  "adfRequiredFieldsNote": "العلامة * معناها إن الحقل مطلوب",
-  "adfFieldRequiredSemantics": "{label}، مطلوب",
-  "adfFieldError": "خطأ",
-  "adfFieldValid": "صحيح",
-  "adfFieldClear": "مسح",
-  "adfFieldReadOnly": "للقراءة بس، مش بيتعدّل"
+  "kitRequiredFieldsNote": "العلامة * معناها إن الحقل مطلوب",
+  "kitFieldRequiredSemantics": "{label}، مطلوب",
+  "kitFieldError": "خطأ",
+  "kitFieldValid": "صحيح",
+  "kitFieldClear": "مسح",
+  "kitFieldReadOnly": "للقراءة بس، مش بيتعدّل"
 }

@@ -11712,22 +11712,22 @@ class AppLocalizationsAr extends AppLocalizations {
       'الشركة مسجّلة في سلاسل مجانية بس، فالمندوب الجديد مش هيدفع حاجة. لو الشركة دخلت سلسلة مدفوعة قبل الاعتماد، الطلب هيترفض وتعمل طلب جديد بالدفع.';
 
   @override
-  String get adfRequiredFieldsNote => 'العلامة * معناها إن الحقل مطلوب';
+  String get kitRequiredFieldsNote => 'العلامة * معناها إن الحقل مطلوب';
 
   @override
-  String adfFieldRequiredSemantics(String label) {
+  String kitFieldRequiredSemantics(String label) {
     return '$label، مطلوب';
   }
 
   @override
-  String get adfFieldError => 'خطأ';
+  String get kitFieldError => 'خطأ';
 
   @override
-  String get adfFieldValid => 'صحيح';
+  String get kitFieldValid => 'صحيح';
 
   @override
-  String get adfFieldClear => 'مسح';
+  String get kitFieldClear => 'مسح';
 
   @override
-  String get adfFieldReadOnly => 'للقراءة بس، مش بيتعدّل';
+  String get kitFieldReadOnly => 'للقراءة بس، مش بيتعدّل';
 }

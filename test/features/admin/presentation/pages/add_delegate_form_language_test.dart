@@ -414,6 +414,42 @@ void main() {
       });
     }
 
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets(
+        'TAS-962 review: submit label follows the page direction '
+        '(${locale.languageCode})',
+        (t) async {
+          await pumpAlone(
+            t,
+            locale,
+            const Column(
+              children: [
+                AddDelegateSubmitButton(isFree: false, isBusy: false),
+                AddDelegateSubmitButton(isFree: true, isBusy: false),
+                AddDelegateSubmitButton(isFree: false, isBusy: true),
+              ],
+            ),
+          );
+          final want = locale.languageCode == 'en'
+              ? TextDirection.ltr
+              : TextDirection.rtl;
+          final labels = find.descendant(
+            of: find.byType(AddDelegateSubmitButton),
+            matching: find.byType(Text),
+          );
+          expect(labels, findsNWidgets(3));
+          for (final e in labels.evaluate()) {
+            final rich = find
+                .descendant(of: find.byWidget(e.widget), matching: find.byType(RichText))
+                .evaluate()
+                .single
+                .widget as RichText;
+            expect(rich.textDirection, want, reason: (e.widget as Text).data);
+          }
+        },
+      );
+    }
+
     testWidgets('Arabic company deduction: the old texts are unchanged', (
       t,
     ) async {

@@ -11810,22 +11810,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'The company is only in free chains, so the new delegate pays nothing. If the company joins a paid chain before approval, the request is rejected and you make a new request with payment.';
 
   @override
-  String get adfRequiredFieldsNote => 'Fields marked * are required';
+  String get kitRequiredFieldsNote => 'Fields marked * are required';
 
   @override
-  String adfFieldRequiredSemantics(String label) {
+  String kitFieldRequiredSemantics(String label) {
     return '$label, required';
   }
 
   @override
-  String get adfFieldError => 'Error';
+  String get kitFieldError => 'Error';
 
   @override
-  String get adfFieldValid => 'Valid';
+  String get kitFieldValid => 'Valid';
 
   @override
-  String get adfFieldClear => 'Clear';
+  String get kitFieldClear => 'Clear';
 
   @override
-  String get adfFieldReadOnly => 'Read only, can\'t be changed';
+  String get kitFieldReadOnly => 'Read only, can\'t be changed';
 }
