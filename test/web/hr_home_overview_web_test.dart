@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
@@ -972,6 +973,11 @@ void main() {
     ) async {
       t.view.physicalSize = const Size(1440, 2000);
       t.view.devicePixelRatio = 1;
+      // TAS-940: the tab checks the viewer's scope before any read; no user
+      // is signed in here, so give it the supervisor's company scope.
+      HRAttendanceTab.debugViewerScopeOverride = () async =>
+          const AttendanceViewerScope.company('comp-alpha');
+      addTearDown(() => HRAttendanceTab.debugViewerScopeOverride = null);
       await t.pumpWidget(
         _app(
           Scaffold(
@@ -1057,9 +1063,10 @@ void main() {
                 delegate: _supervisor,
                 // Record the requested tab at the moment the shell switches,
                 // so a kept-alive page already sees it.
-                onNavigateToTab: (i) => navigated.add(
-                  (i, DelegateSubscriptionRequestsWeb.requestedTab.value),
-                ),
+                onNavigateToTab: (i) => navigated.add((
+                  i,
+                  DelegateSubscriptionRequestsWeb.requestedTab.value,
+                )),
               ),
             ),
           ),
