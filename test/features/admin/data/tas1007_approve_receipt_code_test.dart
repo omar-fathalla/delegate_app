@@ -2,6 +2,7 @@
 // `approved` in used_receipt_codes (also when it has no entry yet), refuses
 // the approval when another request holds the code (same as the web), and
 // writes the real delegate uid. Fake data only.
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/utils/receipt_code.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
@@ -12,6 +13,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockStorage extends Mock implements FirebaseStorage {}
+
+/// The create of a missing code fails: when [racer] is set, another request
+/// reserved the code first; otherwise the rules refused it.
+class _CreateFailsFirestore extends FakeFirebaseFirestore {
+  _CreateFailsFirestore({this.racer});
+  final String? racer;
+  @override
+  Future<T> runTransaction<T>(TransactionHandler<T> transactionHandler,
+      {Duration timeout = const Duration(seconds: 30), int maxAttempts = 5}) async {
+    if (racer != null) {
+      await doc('used_receipt_codes/$_code').set({
+        'receiptCode': _code,
+        'requestId': racer,
+        'companyUID': _co,
+        'organizationUID': _org,
+        'status': 'reserved',
+      });
+    }
+    throw FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+  }
+}
 
 const _code = '54321';
 const _rid = 'seed-fake-tas1007-r1';
@@ -45,8 +67,9 @@ Map<String, dynamic> _reqMap({String? existingDelegateUid}) => {
 Future<FakeFirebaseFirestore> _seed({
   Map<String, dynamic>? receiptEntry,
   String? existingDelegateUid,
+  FakeFirebaseFirestore? into,
 }) async {
-  final db = FakeFirebaseFirestore();
+  final db = into ?? FakeFirebaseFirestore();
   await db.doc('organizations/$_org').set({'name': 'O'});
   await db.doc('organizations/$_org/companies/$_co').set({'name': 'C', 'organizationUID': _org});
   await db.doc('delegate_requests/$_rid').set(_reqMap(existingDelegateUid: existingDelegateUid));
@@ -163,5 +186,23 @@ void main() {
     final db = await _seed(existingDelegateUid: existing, receiptEntry: owned);
     final entry = await _approve(db, existingDelegateUid: existing, onResult: (r) => expect(r.isRight(), isTrue));
     expect(entry, owned);
+  });
+
+  test('a code reserved by another request between the check and the create refuses the approval', () async {
+    final db = await _seed(into: _CreateFailsFirestore(racer: 'seed-fake-tas1007-racer'));
+    final entry = await _approve(db, onResult: (r) {
+      final f = r.fold((f) => f, (_) => null);
+      expect((f as SubscriptionDecisionFailure).reason, SubscriptionDecisionReason.receiptCodeTaken);
+    });
+    expect(entry!['requestId'], 'seed-fake-tas1007-racer');
+    expect(entry['status'], 'reserved');
+    expect((await db.doc('delegate_requests/$_rid').get()).data()!['status'], 'pending');
+  });
+
+  test('a create the rules refuse is logged and the approval goes on', () async {
+    final db = await _seed(into: _CreateFailsFirestore());
+    final entry = await _approve(db, onResult: (r) => expect(r.isRight(), isTrue));
+    expect(entry, isNull);
+    expect((await db.doc('delegate_requests/$_rid').get()).data()!['status'], 'approved');
   });
 }
