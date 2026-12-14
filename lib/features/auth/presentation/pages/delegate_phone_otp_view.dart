@@ -49,15 +49,23 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
   String? _verificationId;
   int? _resendToken;
 
-  /// Error as a function of the current locale, so a language switch while
+  /// Errors as functions of the current locale, so a language switch while
   /// the message is visible re-renders it (TAS-746).
-  String Function(AppLocalizations l10n)? _error;
+  ///
+  /// TAS-897: a send error stays until a later send succeeds (typing does
+  /// not clear it), so the screen never looks normal while no code was
+  /// sent. A confirm error clears as soon as the user edits the code.
+  String Function(AppLocalizations l10n)? _sendError;
+  String Function(AppLocalizations l10n)? _confirmError;
   String? _pendingAutoCode;
   bool _sending = true;
   bool _confirming = false;
   bool _finished = false;
   int _secondsLeft = 0;
   int _inputGeneration = 0;
+  // TAS-920: callbacks of an older send (e.g. its auto-retrieval timeout)
+  // must not end the send that is running now.
+  int _sendGeneration = 0;
   Timer? _ticker;
 
   @override
@@ -99,12 +107,28 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
     });
   }
 
+  /// TAS-897: after a failed send, "resend" opens after a short cooldown.
+  void _onSendFailed(String Function(AppLocalizations l10n) message) {
+    setState(() {
+      _sending = false;
+      _sendError = message;
+      _secondsLeft = DelegateOtpConfig.sendFailureCooldown.inSeconds;
+    });
+    _armCooldownTicker();
+  }
+
   Future<void> _send({bool resend = false}) async {
     final client = _client;
     if (client == null || _finished) return;
+    // A failure before this attempt's codeSent is a send failure; after it,
+    // the auto-link of that code failed (TAS-897).
+    var codeSent = false;
+    final generation = ++_sendGeneration;
+    bool stale() => generation != _sendGeneration;
     setState(() {
       _sending = true;
-      _error = null;
+      // The old send error stays next to the spinner until codeSent.
+      _confirmError = null;
       if (resend) {
         _pendingAutoCode = null;
         _codeController.clear();
@@ -117,11 +141,13 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
         e164Phone: widget.phoneE164,
         forceResendingToken: resend ? _resendToken : null,
         onCodeSent: (sent) {
-          if (!mounted || _finished) return;
+          if (!mounted || _finished || stale()) return;
+          codeSent = true;
           setState(() {
             _verificationId = sent.verificationId;
             _resendToken = sent.resendToken ?? _resendToken;
             _sending = false;
+            _sendError = null;
             _secondsLeft = DelegateOtpConfig.resendCooldown.inSeconds;
           });
           _armCooldownTicker();
@@ -138,36 +164,45 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
         onAutoRetrievalTimeout: () {
           // Automatic retrieval stopped. Keep the field for typing, paste,
           // or the iOS QuickType one-time-code suggestion.
-          if (!mounted || _finished) return;
+          if (!mounted || _finished || stale()) return;
           setState(() => _sending = false);
         },
         onFailed: (error) {
-          if (!mounted || _finished) return;
-          setState(() {
-            _sending = false;
-            final failure = error.failure;
-            _error = (l10n) =>
-                localizedPhoneOtpFailure(l10n, failure, sending: true);
-          });
-          if (error.failure == PhoneOtpLinkFailure.expired) {
+          if (!mounted || _finished || stale()) return;
+          final failure = error.failure;
+          if (!codeSent) {
+            // No code reached the phone (also an instant verification whose
+            // link failed before codeSent): resend is the only way on.
+            _onSendFailed(
+              (l10n) => localizedPhoneOtpFailure(l10n, failure, sending: true),
+            );
+          } else {
+            // The code was sent; its auto-link failed. The sent code is
+            // still valid, so the cooldown is left as it is.
+            setState(() {
+              _sending = false;
+              _confirmError = (l10n) => localizedPhoneOtpFailure(l10n, failure);
+            });
+          }
+          if (failure == PhoneOtpLinkFailure.expired) {
             _ticker?.cancel();
             setState(() => _secondsLeft = 0);
           }
         },
       );
     } catch (_) {
-      if (!mounted || _finished) return;
-      setState(() {
-        _sending = false;
-        _error = (l10n) => l10n.phoneOtpSendFailed;
-      });
+      if (!mounted || _finished || stale()) return;
+      _onSendFailed((l10n) => l10n.phoneOtpSendFailed);
     }
   }
 
   void _onPinCompleted(String pin) {
     if (pin.length != _codeLength || _finished) return;
     if (_verificationId == null) {
-      _pendingAutoCode = pin;
+      // While a send is running, keep the code for codeSent (SMS Retriever
+      // may fill it first). After a failed send there is nothing to confirm
+      // yet: the send error stays visible instead (TAS-897).
+      if (_sending) _pendingAutoCode = pin;
       return;
     }
     _confirm();
@@ -181,12 +216,21 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       return;
     }
     if (code.length != _codeLength) {
-      setState(() => _error = (l10n) => l10n.phoneOtpEnterCode);
+      setState(() => _confirmError = (l10n) => l10n.phoneOtpEnterCode);
+      return;
+    }
+    // TAS-920: while a resend waits for its codeSent, the old verificationId
+    // is still set. A code typed, pasted or filled now is most likely from
+    // the new SMS (the field was cleared for the resend), so it is kept and
+    // confirmed on the new id after codeSent instead of on the old one. If
+    // the resend fails, the code stays in the field for «تأكيد» on the old id.
+    if (_sending) {
+      _pendingAutoCode = code;
       return;
     }
     setState(() {
       _confirming = true;
-      _error = null;
+      _confirmError = null;
     });
     try {
       await client.confirmCode(verificationId: verificationId, smsCode: code);
@@ -196,7 +240,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       setState(() {
         _confirming = false;
         final failure = error.failure;
-        _error = (l10n) => localizedPhoneOtpFailure(l10n, failure);
+        _confirmError = (l10n) => localizedPhoneOtpFailure(l10n, failure);
         if (error.failure == PhoneOtpLinkFailure.expired) {
           _secondsLeft = 0;
         }
@@ -208,7 +252,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
       if (!mounted || _finished) return;
       setState(() {
         _confirming = false;
-        _error = (l10n) => l10n.phoneOtpGeneric;
+        _confirmError = (l10n) => l10n.phoneOtpGeneric;
       });
     }
   }
@@ -244,12 +288,14 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final l10n = AppLocalizations.of(context)!;
-    final error = _error?.call(l10n);
-    final canResend =
-        !_sending &&
-        !_confirming &&
-        _secondsLeft == 0 &&
-        _verificationId != null;
+    // The confirm error wins while it is set: after a failed resend the
+    // earlier code can still be confirmed, and its result must show. It
+    // clears on typing, and the send error shows again.
+    final error = (_confirmError ?? _sendError)?.call(l10n);
+    // TAS-897: no `_verificationId` condition, so a failed first send can be
+    // retried. `_secondsLeft` only goes up on codeSent (60 s) or a failed
+    // send (10 s), so a normal send still waits the full cooldown.
+    final canResend = !_sending && !_confirming && _secondsLeft == 0;
 
     // TAS-746: no forced direction; the screen follows the app language.
     return Scaffold(
@@ -369,9 +415,16 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                               forceErrorState: error != null,
                               separatorBuilder: (_) => const SizedBox(width: 8),
                               onChanged: (value) {
-                                if (_error != null &&
+                                // TAS-920: an edited code is no longer the
+                                // one held for codeSent.
+                                if (value.length < _codeLength) {
+                                  _pendingAutoCode = null;
+                                }
+                                // Only a confirm error clears on edit; a
+                                // send error stays (TAS-897).
+                                if (_confirmError != null &&
                                     value.length < _codeLength) {
-                                  setState(() => _error = null);
+                                  setState(() => _confirmError = null);
                                 }
                               },
                               onCompleted: _onPinCompleted,
@@ -439,13 +492,16 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                                         : () => context.read<AuthBloc>().add(
                                             const PhoneOtpCancelled(),
                                           ),
-                                    child: Text(
-                                      l10n.cancel,
-                                      style: TextStyle(
-                                        color: colorScheme.onSurfaceVariant,
+                                    // Colour on the button, not the Text, so
+                                    // the disabled state shows (TAS-897).
+                                    style: TextButton.styleFrom(
+                                      foregroundColor:
+                                          colorScheme.onSurfaceVariant,
+                                      textStyle: textTheme.labelLarge?.copyWith(
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
+                                    child: Text(l10n.cancel),
                                   ),
                                 ),
                                 VerticalDivider(
@@ -460,6 +516,12 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                                             _verificationId == null)
                                         ? null
                                         : _confirm,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: colorScheme.primary,
+                                      textStyle: textTheme.labelLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                     child: _confirming
                                         ? SizedBox(
                                             width: 18,
@@ -469,13 +531,7 @@ class _DelegatePhoneOtpViewState extends State<DelegatePhoneOtpView>
                                               color: colorScheme.primary,
                                             ),
                                           )
-                                        : Text(
-                                            l10n.otpConfirm,
-                                            style: TextStyle(
-                                              color: colorScheme.primary,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
+                                        : Text(l10n.otpConfirm),
                                   ),
                                 ),
                               ],

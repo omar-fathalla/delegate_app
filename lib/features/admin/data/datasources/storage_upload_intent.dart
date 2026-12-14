@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/core/messages/problem_report.dart';
+import 'package:flutter/foundation.dart';
 
 /// Asks the [ensureStorageUploadIntent] callable to bind
 /// `storage_upload_intents/{folderId}` to the folder's owning company
@@ -38,9 +42,43 @@ const kIntentTaskNotAllowed = 'intent_task_not_allowed';
 const kIntentNoPermission = 'intent_no_permission';
 const kIntentFailed = 'intent_failed';
 
+/// TAS-903: the callable could not be reached (no internet, timeout,
+/// `unavailable`, `deadline-exceeded`). An ordinary condition, so it never
+/// gets a problem number.
+const kIntentNetwork = 'intent_network';
+
+/// TAS-903: the outcome of [ensureStorageUploadIntentResult]. [reason] is
+/// null when the intent is ready, else one of the `kIntent*` codes.
+/// [problemCode] is set only for an unknown failure ([kIntentFailed]) that
+/// went to Crashlytics, so the screen can show the number.
+@immutable
+class StorageIntentResult {
+  const StorageIntentResult.ok() : reason = null, problemCode = null;
+  const StorageIntentResult.failed(String this.reason, {this.problemCode});
+
+  final String? reason;
+  final String? problemCode;
+
+  bool get isOk => reason == null;
+}
+
+/// TAS-903: thrown by uploads that cannot return a result (task images), so
+/// the screen can still tell the reason apart.
+class StorageIntentException implements Exception {
+  const StorageIntentException(this.reason, {this.problemCode});
+
+  final String reason;
+  final String? problemCode;
+
+  @override
+  String toString() => 'StorageIntentException($reason)';
+}
+
 /// Same call as [ensureStorageUploadIntent], but a failure is a reason code
 /// (one of the `kIntent*` constants), not text, so the caller can show it in
-/// the app language (TAS-882). Null when the intent is ready.
+/// the app language (TAS-882). Null when the intent is ready. [where] names
+/// the caller in logs. Unknown failures are not reported from here (no
+/// number to show): see [ensureStorageUploadIntentResult] (TAS-903).
 Future<String?> ensureStorageUploadIntentReason({
   required String folderId,
   required String companyUID,
@@ -48,11 +86,56 @@ Future<String?> ensureStorageUploadIntentReason({
   String? organizationId,
   String? taskId,
   FirebaseFunctions? functions,
+  String? where,
+}) async => (await ensureStorageUploadIntentResult(
+  folderId: folderId,
+  companyUID: companyUID,
+  purpose: purpose,
+  organizationId: organizationId,
+  taskId: taskId,
+  functions: functions,
+  where: where,
+  // A reason alone cannot carry a problem number, so nothing is reported
+  // here (a number nobody sees cannot be traced). Callers that can show it
+  // use [ensureStorageUploadIntentResult].
+  report: _noReport,
+)).reason;
+
+String _noReport(Object error, StackTrace stack, String where) => '';
+
+/// TAS-903: the full outcome. Network failures become [kIntentNetwork] with
+/// no problem number; only an unknown failure ([kIntentFailed]) is sent to
+/// Crashlytics under `storageIntent:<where>` and carries its number.
+Future<StorageIntentResult> ensureStorageUploadIntentResult({
+  required String folderId,
+  required String companyUID,
+  String? purpose,
+  String? organizationId,
+  String? taskId,
+  FirebaseFunctions? functions,
+  String? where,
+  @visibleForTesting
+  String Function(Object error, StackTrace stack, String where)? report,
 }) async {
   final id = folderId.trim();
   final company = companyUID.trim();
-  if (id.isEmpty) return kIntentFolderRequired;
-  if (company.isEmpty) return kIntentCompanyRequired;
+  if (id.isEmpty) {
+    return const StorageIntentResult.failed(kIntentFolderRequired);
+  }
+  if (company.isEmpty) {
+    return const StorageIntentResult.failed(kIntentCompanyRequired);
+  }
+  StorageIntentResult unknown(Object e, StackTrace st) {
+    final kind = (where ?? '').trim().isNotEmpty
+        ? where!.trim()
+        : ((purpose ?? '').trim().isNotEmpty ? purpose!.trim() : 'unknown');
+    final code = (report ?? reportProblemCode)(e, st, 'storageIntent:$kind');
+    return StorageIntentResult.failed(
+      kIntentFailed,
+      problemCode: code.isEmpty ? null : code,
+    );
+  }
+
   try {
     final callable =
         (functions ?? FirebaseFunctions.instanceFor(region: 'us-central1'))
@@ -65,13 +148,35 @@ Future<String?> ensureStorageUploadIntentReason({
     final task = taskId?.trim() ?? '';
     if (task.isNotEmpty) payload['taskId'] = task;
     await callable.call(payload);
-    return null;
-  } on FirebaseFunctionsException catch (e) {
-    return _intentErrorReason(e);
-  } catch (_) {
-    return kIntentFailed;
+    return const StorageIntentResult.ok();
+  } on FirebaseFunctionsException catch (e, st) {
+    final reason = _intentErrorReason(e);
+    if (reason == kIntentFailed) return unknown(e, st);
+    return StorageIntentResult.failed(reason);
+  } catch (e, st) {
+    if (_isNetworkError(e)) {
+      return const StorageIntentResult.failed(kIntentNetwork);
+    }
+    return unknown(e, st);
   }
 }
+
+/// No internet or a timeout, without importing `dart:io` (web build):
+/// `SocketException` (and its private subclasses) and http's
+/// `ClientException` are matched on their text.
+bool _isNetworkError(Object e) {
+  if (e is TimeoutException) return true;
+  final text = e.toString();
+  return text.contains('SocketException') || text.contains('ClientException');
+}
+
+final _offlineText = RegExp(
+  r'network|offline|internet|connection (?:refused|reset|closed|abort)|'
+  r'timed out|unable to resolve host|failed host lookup|no address associated',
+  caseSensitive: false,
+);
+
+bool _looksOffline(String text) => _offlineText.hasMatch(text);
 
 String _intentErrorReason(FirebaseFunctionsException e) {
   final reason =
@@ -99,8 +204,16 @@ String _intentErrorReason(FirebaseFunctionsException e) {
     case 'folder_id_required':
       return kIntentFolderRequired;
     default:
-      if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
-        return kIntentNoPermission;
+      // An expired session is «sign in», not «no permission» (TAS-903).
+      if (e.code == 'unauthenticated') return kIntentSignIn;
+      if (e.code == 'permission-denied') return kIntentNoPermission;
+      if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
+        return kIntentNetwork;
+      }
+      // Offline on iOS / Android can arrive as `internal` with the platform's
+      // network message.
+      if (e.code == 'internal' && _looksOffline('${e.message} ${e.details}')) {
+        return kIntentNetwork;
       }
       return kIntentFailed;
   }
@@ -122,6 +235,8 @@ String storageUploadIntentArabicText(String reason) {
       return 'لا يمكن إرفاق إثبات لهذه المهمة.';
     case kIntentNoPermission:
       return 'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
+    case kIntentNetwork:
+      return 'تعذر الاتصال. اتأكد من النت وجرّب تاني.';
     default:
       return 'تعذر تجهيز مجلد المستندات. أعد المحاولة.';
   }

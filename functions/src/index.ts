@@ -1,6 +1,6 @@
 import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
-import {photoPermissionNotifyUserIds} from "./photo_permission_notify_logic";
+import {photoPermissionNotifyUserIds, photoReviewNotifyTarget} from "./photo_permission_notify_logic";
 import {pushDataFor} from "./notification_push_logic";
 import {
   sendMulticastAndPrune,
@@ -132,8 +132,16 @@ export const onPhotoPermissionUpdated = functions.firestore
         return null;
       }
 
-      const requestedBy = after.requestedBy;
-      if (!requestedBy) return null;
+      // TAS-910: never a broadcast target (all, supervisor_*, phone_*, roles).
+      const requestedBy = photoReviewNotifyTarget(after.requestedBy);
+      if (!requestedBy) {
+        if (after.requestedBy) {
+          console.warn("onPhotoPermissionUpdated: requestedBy is a broadcast form, no notification", {
+            organizationId, companyId, permissionId,
+          });
+        }
+        return null;
+      }
 
       let notificationTitle = "تحديث إذن التصوير";
       let notificationBody = `تم تحديث حالة إذن التصوير لشركة ${after.companyName || ""}`;
@@ -387,6 +395,7 @@ export {remindPendingLeaves} from "./leave_reminders";
 export {onLeaveRequestDecided, onUnbindRequestDecided} from "./request_decision_notify";
 export {onBranchLocationReportWritten} from "./branch_location_report_notify";
 export {delegateCheckIn, delegateCheckOut, branchAttendanceQr} from "./attendance_callables";
+export {requestPhotoPermission} from "./photo_permission_request";
 export {hrAddManualAttendance} from "./hr_manual_attendance";
 export {requestDelegatePhoneChange, confirmDelegatePhoneChange} from "./delegate_phone_change";
 export {onDelegateStatsWrite} from "./delegate_stats";

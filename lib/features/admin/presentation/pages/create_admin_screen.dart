@@ -832,19 +832,11 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
               maxChildSize: 0.95,
               expand: false,
               builder: (scrollCtx, scrollController) {
+                // TAS-625: the drag handle comes from the sheet theme.
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Column(
                     children: [
-                      Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: colorScheme.outlineVariant,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
                       Row(
                         children: [
                           Icon(Icons.business_rounded, color: colorScheme.primary),

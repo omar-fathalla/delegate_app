@@ -8,6 +8,7 @@ import 'package:delegate_app/features/marketing/presentation/pages/branch_home_s
 import 'package:delegate_app/features/marketing_search/presentation/pages/marketing_search_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/widgets/universal_app_header.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -36,6 +37,25 @@ class MarketingMainScreen extends StatefulWidget {
 
 class _MarketingMainScreenState extends State<MarketingMainScreen> {
   int _currentIndex = 0;
+
+  /// TAS-820: one FAB slot per tab index (the tab widgets are rebuilt in
+  /// every build). A tab's FAB («إضافة فرع» on the branches tab, «إنشاء
+  /// مهمة» on the promoter's tasks tab) is drawn on this shell's Scaffold,
+  /// so a snackbar that stays until closed (TAS-593) floats above it instead
+  /// of covering it. Both role layouts have 4 tabs.
+  static const _tabCount = 4;
+  final List<ShellFabSlot> _fabSlots = List.generate(
+    _tabCount,
+    (_) => ShellFabSlot(),
+  );
+
+  @override
+  void dispose() {
+    for (final slot in _fabSlots) {
+      slot.dispose();
+    }
+    super.dispose();
+  }
 
   void _onMenuSelected(String value) {
     final delegate = widget.delegate;
@@ -107,10 +127,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       case 'settings':
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SettingsScreen(
-              delegate: widget.delegate,
-              showAppBar: true,
-            ),
+            builder: (_) =>
+                SettingsScreen(delegate: widget.delegate, showAppBar: true),
           ),
         );
         break;
@@ -174,6 +192,11 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             ),
           ];
 
+    assert(
+      screens.length == _fabSlots.length,
+      'TAS-820: one FAB slot per tab; update _tabCount with the tabs',
+    );
+
     PopupMenuItem<String> buildPopupItem({
       required String value,
       required IconData icon,
@@ -230,8 +253,20 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
                   child: IconButton(
                     icon: const Icon(Icons.notifications_rounded),
                     tooltip: l10n.notifications,
-                    onPressed: () {
-                      context.push('/notifications', extra: delegate);
+                    // TAS-825: read the count again when the page closes.
+                    onPressed: () async {
+                      final bloc = context.read<NotificationBloc>();
+                      await context.push('/notifications', extra: delegate);
+                      if (bloc.isClosed) return;
+                      bloc.add(
+                        SubscribeToUnreadCount(
+                          delegateUid: delegate.uid,
+                          organizationId: delegate.organizationUID,
+                          phoneNumber: delegate.phoneNumber,
+                          userRole: delegate.role.name,
+                          accountCreatedAt: delegate.createdAt,
+                        ),
+                      );
                     },
                   ),
                 );
@@ -289,7 +324,16 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       body: M3FadeThroughIndexedStack(
         index: _currentIndex,
         lazy: true,
-        children: screens,
+        children: [
+          for (var i = 0; i < screens.length; i++)
+            ShellFabHost(slot: _fabSlots[i], child: screens[i]),
+        ],
+      ),
+      // Keyed by tab so the Scaffold runs its FAB switch transition and never
+      // keeps the old tab's FAB (same as AdminMainScreen, TAS-627).
+      floatingActionButton: ShellFabOutlet(
+        key: ValueKey('shellFab$_currentIndex'),
+        slot: _fabSlots[_currentIndex],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -305,47 +349,50 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           backgroundColor: colorScheme.surfaceContainer,
           elevation: 0,
           selectedIndex: _currentIndex,
-          onDestinationSelected: (index) => setState(() => _currentIndex = index),
+          onDestinationSelected: (index) =>
+              setState(() => _currentIndex = index),
           destinations: isPromotionOnly
-              ? const [
+              ? [
                   NavigationDestination(
-                    icon: Icon(Icons.home_rounded),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'الرئيسية',
+                    icon: const Icon(Icons.home_rounded),
+                    selectedIcon: const Icon(Icons.home_rounded),
+                    label: l10n.home,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.marketingPhotoPermissionsNavLabel,
+                    tooltip: l10n.marketingPhotoPermissionsTab,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.task_alt_rounded),
-                    selectedIcon: Icon(Icons.task_alt_rounded),
-                    label: 'المهام',
+                    icon: const Icon(Icons.task_alt_rounded),
+                    selectedIcon: const Icon(Icons.task_alt_rounded),
+                    label: l10n.tasks,
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
                     icon: Icon(Icons.sell_outlined),
                     selectedIcon: Icon(Icons.sell_rounded),
                     label: 'Private Label',
                   ),
                 ]
-              : const [
+              : [
                   NavigationDestination(
-                    icon: Icon(Icons.home_rounded),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'الرئيسية',
+                    icon: const Icon(Icons.home_rounded),
+                    selectedIcon: const Icon(Icons.home_rounded),
+                    label: l10n.home,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.store_rounded),
-                    selectedIcon: Icon(Icons.store_rounded),
-                    label: 'الفروع',
+                    icon: const Icon(Icons.store_rounded),
+                    selectedIcon: const Icon(Icons.store_rounded),
+                    label: l10n.branches,
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.marketingPhotoPermissionsNavLabel,
+                    tooltip: l10n.marketingPhotoPermissionsTab,
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
                     icon: Icon(Icons.sell_outlined),
                     selectedIcon: Icon(Icons.sell_rounded),
                     label: 'Private Label',

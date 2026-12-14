@@ -1,5 +1,5 @@
 import 'package:delegate_app/core/messages/problem_report.dart';
-import 'package:delegate_app/features/admin/data/datasources/storage_upload_intent.dart';
+import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -16,9 +16,20 @@ String supervisorDocFailureText(
   StackTrace? stack,
 ]) {
   final failure = supervisorDocFailure(error, stack);
+  // TAS-903: upload intent reasons share one helper with the other callers.
+  if (isStorageIntentReason(failure.reason)) {
+    return storageIntentFailureText(
+      l10n,
+      failure.reason,
+      problemCode: failure.problemCode,
+    );
+  }
   switch (failure.reason) {
     case 'caller_not_staff':
     case 'caller_not_supervisor':
+    // TAS-902: the privileged callable's names for the same refusal.
+    case 'caller_not_privileged_staff':
+    case 'caller_not_found':
       return l10n.docReplaceErrNotAllowed;
     case 'out_of_scope':
       return l10n.docReplaceErrOutOfScope;
@@ -28,8 +39,30 @@ String supervisorDocFailureText(
       return l10n.docReplaceErrSignInAgain;
     case 'missing_fields':
       return l10n.docReplaceErrMissingFields;
+    // TAS-902: the Storage reasons, grouped like the server's sentences.
     case 'invalid_storage_path':
+    case 'path_traversal':
+    case 'wrong_delegate_folder':
+    case 'url_path_mismatch':
       return l10n.docReplaceErrInvalidPath;
+    case 'missing_url':
+    case 'invalid_image_url':
+    case 'invalid_storage_url':
+      return l10n.docReplaceErrInvalidLink;
+    case 'wrong_bucket':
+      return l10n.docReplaceErrOtherBucket;
+    case 'object_not_found':
+      return l10n.docReplaceErrFileMissing;
+    case 'delegate_not_editable':
+      return l10n.docReplaceErrDelegateNotEditable;
+    case 'rejection_reason_required':
+      return l10n.docReplaceErrRejectionReasonRequired;
+    case 'doc_not_found':
+      return l10n.docReplaceErrDocNotFound;
+    case 'already_approved':
+      return l10n.docReplaceErrAlreadyApproved;
+    case 'not_pending':
+      return l10n.docReplaceErrStateChanged;
     case 'unknown_doc_type':
       return l10n.docReplaceErrUnknownDocType;
     case 'delegate_not_active':
@@ -44,20 +77,6 @@ String supervisorDocFailureText(
       return l10n.docReplaceErrUploadCanceled;
     case kDocReplaceStorageNetwork:
       return l10n.docReplaceErrUploadNetwork;
-    case kIntentFolderRequired:
-      return l10n.docReplaceErrFolderRequired;
-    case kIntentCompanyRequired:
-      return l10n.docReplaceErrCompanyRequired;
-    case kIntentOtherCompany:
-      return l10n.docReplaceErrOtherCompanyFolder;
-    case kIntentSignIn:
-      return l10n.docReplaceErrSignInFirst;
-    case kIntentTaskNotAllowed:
-      return l10n.docReplaceErrTaskNotAllowed;
-    case kIntentNoPermission:
-      return l10n.docReplaceErrFolderNoPermission;
-    case kIntentFailed:
-      return l10n.docReplaceErrFolderFailed;
     case kDocReplaceServerText:
       return _serverText(l10n, failure, error, stack);
     case kDocReplaceUnexpected:
@@ -75,9 +94,10 @@ String supervisorDocFailureText(
   );
 }
 
-/// An Arabic sentence from `privilegedReuploadDelegateDocument`: shown as is
-/// in Arabic; in English a general text for its Functions code (the server
-/// sends no reason code there yet, TAS-882 scope), else a problem number.
+/// An Arabic sentence from `privilegedReuploadDelegateDocument` with no
+/// reason this app knows (an older server, or a newer reason, TAS-902):
+/// shown as is in Arabic; in English a general text for its Functions code,
+/// else a problem number.
 String _serverText(
   AppLocalizations l10n,
   SupervisorDocReuploadException failure,

@@ -16,7 +16,7 @@ import 'package:delegate_app/features/attendance/presentation/pages/attendance_s
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart'
-    show OfflineAttendanceRejected;
+    show OfflineAttendanceRejected, OfflineSyncStopped;
 import 'package:mocktail/mocktail.dart';
 
 class MockCheckIn extends Mock implements CheckIn {}
@@ -472,6 +472,51 @@ void main() {
       // A failed quiet sync does not read the history again.
       verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
     );
+
+    test(
+      'TAS-843: a quiet sync that stopped on the network after sending '
+      'records: «failed», and the cached history is read again',
+      () async {
+        when(() => mockGetHistoryPaginated(any())).thenAnswer(
+          (_) async => Right(
+            AttendancePaginationResult(items: tHistory, hasReachedMax: true),
+          ),
+        );
+        when(
+          () => mockSyncAttendance(any()),
+        ).thenAnswer((_) async => const Left(OfflineSyncStopped(sent: 3)));
+        bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        clearInteractions(mockGetHistoryPaginated);
+
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final state = bloc.state as AttendanceHistoryLoaded;
+        expect(state.lastSync?.status, SyncStatus.failure);
+        // The three records that arrived show as sent.
+        verify(() => mockGetHistoryPaginated(any())).called(1);
+      },
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-843: with no cached history the partial sync does not reload '
+      '(no error screen while offline)',
+      build: () {
+        when(
+          () => mockSyncAttendance(any()),
+        ).thenAnswer((_) async => const Left(OfflineSyncStopped(sent: 3)));
+        return bloc;
+      },
+      seed: () => AttendanceHistoryLoaded(
+        history: tHistory,
+        activeAttendance: tAttendance,
+      ),
+      act: (bloc) async {
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
+    );
   });
 
   // TAS-628: «تمت المزامنة» lives in the state (lastSync), not in a flag on
@@ -616,15 +661,142 @@ void main() {
       await settle();
       await sub.cancel();
       expect(said(states), [AttendanceSyncNotice.done]);
-      final loaded = states.whereType<AttendanceHistoryLoaded>();
-      expect(
-        loaded.map((s) => s.lastSync).whereType<AttendanceSyncResult>(),
-        everyElement(
-          predicate<AttendanceSyncResult>(
-            (r) => r.announce == (r.id == 2),
-            'only the pull (id 2) announces',
-          ),
+      // TAS-823: one result for the two overlapping syncs, announced
+      // because the pull asked to.
+      final results = states
+          .whereType<AttendanceHistoryLoaded>()
+          .map((s) => s.lastSync)
+          .whereType<AttendanceSyncResult>()
+          .toSet();
+      expect(results, {
+        const AttendanceSyncResult(
+          id: 1,
+          status: SyncStatus.success,
+          announce: true,
         ),
+      });
+    });
+
+    group('TAS-823: overlapping syncs that share one run say it once', () {
+      const quietSync = SyncRequested(userId: 'u1');
+      const networkBack = SyncRequested(
+        userId: 'u1',
+        reloadHistory: true,
+        announce: true,
+      );
+
+      /// Both syncs get the same future, as when the repository merges
+      /// them into one run (`running.rerun = true; return running.done`).
+      Future<List<AttendanceState>> shared(
+        SyncRequested first,
+        SyncRequested second,
+        Either<Failure, AttendanceSyncOutcome> result,
+      ) async {
+        when(
+          () => mockGetHistoryPaginated(any()),
+        ).thenAnswer((_) async => Right(page));
+        final run = Completer<Either<Failure, AttendanceSyncOutcome>>();
+        when(() => mockSyncAttendance(any())).thenAnswer((_) => run.future);
+        bloc.emit(AttendanceHistoryLoaded(history: tHistory));
+        final states = <AttendanceState>[];
+        final sub = bloc.stream.listen(states.add);
+        bloc.add(first);
+        await settle();
+        bloc.add(second);
+        await settle();
+        run.complete(result);
+        await settle();
+        await sub.cancel();
+        return states;
+      }
+
+      const offline = Left<Failure, AttendanceSyncOutcome>(
+        ServerFailure('offline'),
+      );
+
+      test('(a) quiet first, the pull joins, offline with a queued record: '
+          '«فشل المزامنة» once', () async {
+        final states = await shared(quietSync, pull, offline);
+        expect(said(states), [AttendanceSyncNotice.failed]);
+        final last = bloc.state as AttendanceHistoryLoaded;
+        expect(last.syncStatus, SyncStatus.failure);
+        expect(last.lastSync?.announce, isTrue);
+      });
+
+      test('(b) the pull first, quiet joins: «فشل المزامنة» once', () async {
+        final states = await shared(pull, quietSync, offline);
+        expect(said(states), [AttendanceSyncNotice.failed]);
+      });
+
+      test(
+        '(c) pull + network back (both announce), online: «تمت» once',
+        () async {
+          final states = await shared(
+            pull,
+            networkBack,
+            const Right(AttendanceSyncOutcome.nothing),
+          );
+          expect(said(states), [AttendanceSyncNotice.done]);
+        },
+      );
+
+      test('(c) pull + network back, failed: «فشل المزامنة» once', () async {
+        final states = await shared(pull, networkBack, offline);
+        expect(said(states), [AttendanceSyncNotice.failed]);
+      });
+
+      test('(d) the quiet sync alone offline: «فشل المزامنة» once', () async {
+        when(
+          () => mockGetHistoryPaginated(any()),
+        ).thenAnswer((_) async => Right(page));
+        when(() => mockSyncAttendance(any())).thenAnswer((_) async => offline);
+        bloc.emit(AttendanceHistoryLoaded(history: tHistory));
+        final states = <AttendanceState>[];
+        final sub = bloc.stream.listen(states.add);
+        bloc.add(quietSync);
+        await settle();
+        await sub.cancel();
+        expect(said(states), [AttendanceSyncNotice.failed]);
+        expect(bloc.state, isA<AttendanceHistoryLoaded>());
+        expect(
+          (bloc.state as AttendanceHistoryLoaded).lastSync?.announce,
+          isFalse,
+        );
+      });
+
+      test('(g) a refused record inside a group: no «فشل», the history is '
+          'read again for each sync', () async {
+        final states = await shared(
+          quietSync,
+          pull,
+          const Left(OfflineAttendanceRejected('اترفض')),
+        );
+        expect(said(states), isEmpty);
+        expect(states.whereType<AttendanceError>(), isEmpty);
+        final last = bloc.state as AttendanceHistoryLoaded;
+        expect(last.syncStatus, SyncStatus.rejected);
+        // Reload (and cache drop) stay per call: one read per sync.
+        verify(() => mockGetHistoryPaginated(any())).called(2);
+      });
+
+      test(
+        'a later group gets its own result (the announce does not leak)',
+        () async {
+          final states = await shared(
+            pull,
+            quietSync,
+            const Right(AttendanceSyncOutcome.nothing),
+          );
+          expect(said(states), [AttendanceSyncNotice.done]);
+          when(
+            () => mockSyncAttendance(any()),
+          ).thenAnswer((_) async => offline);
+          bloc.add(quietSync);
+          await settle();
+          final last = bloc.state as AttendanceHistoryLoaded;
+          expect(last.lastSync?.id, 2);
+          expect(last.lastSync?.announce, isFalse);
+        },
       );
     });
 

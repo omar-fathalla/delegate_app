@@ -46,10 +46,30 @@ bool _defaultHasAuthUser() {
 /// below; a test checks each code here has its own message.
 const kFirestoreCodesWithMessage = {
   'permission-denied',
+  ...kFirestoreUnreachableCodes,
+};
+
+/// Codes that mean the server was not reached, so nothing was read or
+/// written. Callers that can fall back to an offline path (the branch check
+/// before check-in, TAS-895) test against this one list.
+const kFirestoreUnreachableCodes = {
   'unavailable',
   'network-request-failed',
   'deadline-exceeded',
 };
+
+/// The message [throwFirestoreFailure] shows for a code in
+/// [kFirestoreUnreachableCodes], or null for any other code.
+String? firestoreUnreachableMessage(String code) {
+  switch (code) {
+    case 'unavailable':
+    case 'network-request-failed':
+      return 'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.';
+    case 'deadline-exceeded':
+      return 'استغرق الاتصال بالخادم وقتاً أطول من المعتاد. يرجى التحقق من جودة الشبكة وإعادة المحاولة.';
+  }
+  return null;
+}
 
 /// Handles Firestore-related exceptions and throws the appropriate [ServerFailure].
 ///
@@ -72,11 +92,9 @@ Never throwFirestoreFailure(FirebaseException e, String message) {
       throw ServerFailure(sessionLostPermissionMessage(firestoreSessionRole()));
     }
     throw CodedServerFailure('$message (خطأ في الصلاحيات)', e.code);
-  } else if (e.code == 'unavailable' || e.code == 'network-request-failed') {
-    throw const ServerFailure('لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.');
-  } else if (e.code == 'deadline-exceeded') {
-    throw const ServerFailure('استغرق الاتصال بالخادم وقتاً أطول من المعتاد. يرجى التحقق من جودة الشبكة وإعادة المحاولة.');
   }
+  final unreachable = firestoreUnreachableMessage(e.code);
+  if (unreachable != null) throw ServerFailure(unreachable);
   final codeDetails = e.code.isNotEmpty ? ' [رمز الخطأ: ${e.code}]' : '';
   // TAS-554: the code travels with the failure (photo queue retry limit).
   throw CodedServerFailure('$message$codeDetails', e.code);

@@ -137,6 +137,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             )
           : null,
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
+        // TAS-932: a refused duplicate request is a snackbar plus a reload,
+        // not a load failure: keep the list instead of the error view.
+        buildWhen: (_, state) =>
+            !(state is PhotoPermissionError && state.alreadyExists),
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
             showTashilSnackBar(
@@ -796,23 +800,11 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
 
   void _showCreateRequestSheet(BuildContext context) {
     if (widget.supervisorDelegate.role == UserRole.organizationAdmin) return;
-    final state = context.read<PhotoPermissionBloc>().state;
-    if (state is PhotoPermissionsLoaded) {
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      final hasActiveOrPending = state.permissions.any((p) {
-        final isPending = p.status.toLowerCase() == 'pending';
-        final isActive = p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart);
-        return isPending || isActive;
-      });
-
-      if (hasActiveOrPending) {
-        showTashilSnackBar(context, _l10n.sppAlreadyActive);
-        return;
-      }
-    }
-
+    // TAS-932: no check on the loaded list here. The list is a one-time
+    // snapshot of the company's permissions and may be stale (a request
+    // refused meanwhile still shows as pending), so requestPhotoPermission
+    // decides: it checks the company across chains in a transaction, and an
+    // `already-exists` answer shows the message and reloads the list.
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1281,6 +1273,10 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
   }
 }
 
+/// `approvedBy` written for a tech-support account with no name
+/// (`MarketingPermissionsScreen._approverText`). Stored data: stays Arabic.
+const String kTechSupportApproverText = 'الدعم الفني';
+
 class ApproverNameText extends StatefulWidget {
   final String approvedBy;
   final TextStyle? style;
@@ -1531,8 +1527,15 @@ class _ApproverNameTextState extends State<ApproverNameText> {
     }
 
     final name = _resolvedName ?? widget.approvedBy;
+    final l10n = AppLocalizations.of(context)!;
+    // TAS-906: an unnamed tech-support approval is stored as the Arabic
+    // «الدعم الفني» (kept in Firestore); outside Arabic it is shown
+    // translated. Arabic shows the stored text as before.
     final displayName = name.trim().isEmpty
-        ? AppLocalizations.of(context)!.approverChainAdministration
+        ? l10n.approverChainAdministration
+        : (name.trim() == kTechSupportApproverText &&
+              Localizations.localeOf(context).languageCode != 'ar')
+        ? l10n.roleTechSupport
         : name;
     return Text(
       '${widget.prefix}$displayName',

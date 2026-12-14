@@ -9,6 +9,42 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get adminMenuHrSystem => 'نظام HR (HR System)';
+
+  @override
+  String get adminMenuPhotosAndPermissions => 'الصور وأذونات التصوير';
+
+  @override
+  String get adminMenuSessionControl => 'إدارة جلسات المناديب والخروج الإجباري';
+
+  @override
+  String get adminMenuManageDelegates => 'المناديب — تعديل وإيقاف';
+
+  @override
+  String get adminMenuFeedbacks => 'إدارة المقترحات';
+
+  @override
+  String get adminMenuSendNotification => 'إرسال إشعار جديد';
+
+  @override
+  String get adminMenuPermissionsReport => 'تقرير أذونات التصوير';
+
+  @override
+  String get adminMenuCollections => 'التحصيلات والفواتير';
+
+  @override
+  String get adminMenuWallets => 'إدارة المحافظ والمستحقات';
+
+  @override
+  String get adminMenuTasksManagement => 'إدارة المهام';
+
+  @override
+  String get adminMenuSearch => 'الاستعلامات والبحث';
+
+  @override
+  String get adminMenuPrivateLabelHub => 'مركز العلامة الخاصة (Private Label)';
+
+  @override
   String get appTitle => 'تسهيل';
 
   @override
@@ -72,6 +108,14 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get tooManyLoginAttempts =>
       'تم تجاوز عدد المحاولات. يرجى المحاولة لاحقاً.';
+
+  @override
+  String get loginOtpPhoneLinkedElsewhere =>
+      'رقم الجوال مرتبط بحساب آخر، فلا يمكن إرسال رمز التحقق. تواصل مع الدعم الفني.';
+
+  @override
+  String get loginOtpPhoneUnavailable =>
+      'تعذر تجهيز التحقق من رقم الجوال. يرجى المحاولة مرة أخرى.';
 
   @override
   String get loginTemporarilyUnavailable =>
@@ -247,9 +291,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String duration(String hours, String minutes) {
     return 'المدة: $hours س $minutes د';
   }
-
-  @override
-  String get inProgress => 'جاري...';
 
   @override
   String get missingCheckOut => 'انصراف مش متسجل';
@@ -1430,9 +1471,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get unknownBranch => 'فرع غير محدد';
 
   @override
-  String get onShift => 'على رأس العمل';
-
-  @override
   String durationHm(Object hours, Object minutes) {
     return '$hours س $minutes د';
   }
@@ -2018,6 +2056,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get attPickBranchTitle =>
+      'أنت داخل نطاق أكثر من فرع. اختر الفرع الذي تعمل فيه';
+
+  @override
   String attOutsideBranchWithRadius(Object meters, Object radius) {
     return 'أنت خارج نطاق الفرع ($meters متر). النطاق المسموح: $radius متر.';
   }
@@ -2349,6 +2391,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get allNotificationsDeleteFailed =>
       'تعذّر حذف الإشعارات. حاول مرة أخرى.';
+
+  @override
+  String get markAllReadFailed =>
+      'تعذّر تعليم الإشعارات كمقروءة. حاول مرة أخرى.';
 
   @override
   String get systemAdministration => 'إدارة النظام';
@@ -10541,6 +10587,122 @@ class AppLocalizationsAr extends AppLocalizations {
   String get totpEnable => 'تفعيل';
 
   @override
+  String get marketingPhotoPermissionsTab => 'أذونات التصوير';
+
+  @override
+  String get marketingPhotoPermissionsNavLabel => 'التصوير';
+
+  @override
+  String get marketingAddBranch => 'إضافة فرع';
+
+  @override
+  String marketingPinnedDepartments(int count) {
+    return 'أقسام مثبتة ($count)';
+  }
+
+  @override
+  String get mktFloorStatusTitle => 'تحديد حالة التواجد بالصالة';
+
+  @override
+  String get mktTheDelegate => 'المندوب';
+
+  @override
+  String get mktFloorPresentVerified => 'متواجد بالصالة (تم التحقق)';
+
+  @override
+  String get mktFloorPresentHint => 'المندوب حاضر ومتواجد في مكانه/الستاند';
+
+  @override
+  String get mktFloorMissing => 'غير متواجد بالصالة';
+
+  @override
+  String get mktFloorMissingHint =>
+      'مسجل حضور في التطبيق لكنه غير متواجد فعلياً';
+
+  @override
+  String get mktFloorReset => 'إعادة تعيين (لم يتم المرور بعد)';
+
+  @override
+  String get mktBranchAttendanceTitle => 'متابعة حضور الفروع';
+
+  @override
+  String get mktExpandAll => 'فتح الكل';
+
+  @override
+  String get mktCollapseAll => 'طي الكل';
+
+  @override
+  String get mktChangeDate => 'تغيير التاريخ';
+
+  @override
+  String get mktRefresh => 'تحديث';
+
+  @override
+  String get mktNoBranchesYet => 'لم تضف أي فرع بعد';
+
+  @override
+  String get mktAddBranchesHint => 'أضف فروعك لمتابعة الحضور اليومي';
+
+  @override
+  String get mktLoadingNamesPhotos => 'جاري استكمال الأسماء والصور…';
+
+  @override
+  String mktLastSyncAt(String time) {
+    return 'آخر مزامنة ناجحة مع السيرفر: $time';
+  }
+
+  @override
+  String get mktSearchDelegateOrCompany => 'ابحث باسم المندوب أو الشركة';
+
+  @override
+  String get mktClearSearch => 'مسح البحث';
+
+  @override
+  String mktFollowedBranches(int count) {
+    return 'الفروع المتابعة ($count)';
+  }
+
+  @override
+  String get mktNoAttendance => 'مفيش حضور';
+
+  @override
+  String mktBranchSummary(
+    int present,
+    int checkedOut,
+    int verified,
+    int total,
+  ) {
+    return '$present حاضر • $checkedOut منصرف • اتراجع $verified من $total';
+  }
+
+  @override
+  String get mktExportBranchSheet => 'تصدير كشف الفرع (Excel)';
+
+  @override
+  String get mktRemoveBranchFromList => 'إزالة الفرع من القائمة';
+
+  @override
+  String get mktBranchOptions => 'خيارات الفرع';
+
+  @override
+  String get mktLoadingBranchData => 'جاري تحميل بيانات الفرع...';
+
+  @override
+  String get mktNoDelegateMatchesSearch =>
+      'لا يوجد مندوب مطابق للبحث في هذا الفرع';
+
+  @override
+  String get mktNoAttendanceToday => 'لا يوجد حضور اليوم';
+
+  @override
+  String get mktFloorRounds => 'المرور على المناديب';
+
+  @override
+  String mktCheckedOfTotal(int verified, int total, String percent) {
+    return '$verified من $total ($percent)';
+  }
+
+  @override
   String get docReplaceErrNotAllowed =>
       'حسابك مش مسموحله يبدّل مستندات المناديب.';
 
@@ -10589,28 +10751,29 @@ class AppLocalizationsAr extends AppLocalizations {
       'الصورة ماترفعتش. اتأكد من النت وجرّب تاني';
 
   @override
-  String get docReplaceErrFolderRequired => 'تعذر تحديد مجلد المستندات.';
+  String get uploadIntentErrFolderRequired => 'تعذر تحديد مجلد المستندات.';
 
   @override
-  String get docReplaceErrCompanyRequired =>
+  String get uploadIntentErrCompanyRequired =>
       'اختر الشركة أولاً ثم أعد المحاولة.';
 
   @override
-  String get docReplaceErrOtherCompanyFolder =>
+  String get uploadIntentErrOtherCompany =>
       'لا يمكن رفع المستندات لمجلد يخص شركة أخرى.';
 
   @override
-  String get docReplaceErrSignInFirst => 'يجب تسجيل الدخول أولاً.';
+  String get uploadIntentErrSignIn => 'يجب تسجيل الدخول أولاً.';
 
   @override
-  String get docReplaceErrTaskNotAllowed => 'لا يمكن إرفاق إثبات لهذه المهمة.';
+  String get uploadIntentErrTaskNotAllowed =>
+      'لا يمكن إرفاق إثبات لهذه المهمة.';
 
   @override
-  String get docReplaceErrFolderNoPermission =>
+  String get uploadIntentErrNoPermission =>
       'ليس لديك صلاحية رفع مستندات لهذا المجلد.';
 
   @override
-  String get docReplaceErrFolderFailed =>
+  String get uploadIntentErrFailed =>
       'تعذر تجهيز مجلد المستندات. أعد المحاولة.';
 
   @override
@@ -10621,6 +10784,126 @@ class AppLocalizationsAr extends AppLocalizations {
   String docReplaceErrProblem(String code) {
     return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
   }
+
+  @override
+  String get mktFilterAll => 'الكل';
+
+  @override
+  String get mktFilterNotCheckedOut => 'لم ينصرف';
+
+  @override
+  String get mktFilterRemaining => 'المتبقي للمرور';
+
+  @override
+  String get mktFilterChecked => 'اتراجع';
+
+  @override
+  String get mktFilterMissing => 'غير متواجد';
+
+  @override
+  String get mktFilterCheckedOut => 'منصرف';
+
+  @override
+  String get mktPresent => 'حاضر';
+
+  @override
+  String get mktAllChecked => 'اكتمل المرور على جميع مناديب الفرع!';
+
+  @override
+  String mktCheckedDelegates(int count) {
+    return 'تم التحقق من $count مندوب';
+  }
+
+  @override
+  String mktMissingSuffix(int count) {
+    return ' ورصد $count غير متواجد';
+  }
+
+  @override
+  String get mktShowAllDelegates => 'عرض جميع المناديب';
+
+  @override
+  String get mktEmptyNoMatch => 'لا توجد عناصر مطابقة';
+
+  @override
+  String get mktEmptyAllCheckedOut =>
+      'جميع المناديب في هذا الفرع قاموا بتسجيل الانصراف';
+
+  @override
+  String get mktEmptyNoneCheckedOut => 'لم يقم أي مندوب بتسجيل الانصراف بعد';
+
+  @override
+  String get mktEmptyNoneChecked => 'لم يتم التحقق من أي مندوب بعد';
+
+  @override
+  String get mktEmptyNoneMissing => 'لا يوجد أي مندوب رُصد كغير متواجد';
+
+  @override
+  String get mktShowAll => 'عرض الكل';
+
+  @override
+  String get mktDelegateFallback => 'مندوب';
+
+  @override
+  String mktCheckedAt(String time) {
+    return 'اتراجع $time';
+  }
+
+  @override
+  String mktMissingAt(String time) {
+    return 'غير متواجد $time';
+  }
+
+  @override
+  String get mktCheckDone => 'تم المرور';
+
+  @override
+  String get mktCheck => 'فحص';
+
+  @override
+  String get mktTapToUndo => 'اضغط للإلغاء، أو ضغطة مطولة لتغيير الحالة';
+
+  @override
+  String get mktTapToConfirm =>
+      'اضغط لتأكيد التواجد بالصالة، أو ضغطة مطولة للخيارات';
+
+  @override
+  String get mktNoDelegateData => 'لا توجد بيانات للمندوب';
+
+  @override
+  String get mktCannotOpenAttendance => 'تعذّر فتح سجل الحضور';
+
+  @override
+  String get mktCannotShowImage => 'تعذّر عرض الصورة';
+
+  @override
+  String get mktRemoveBranchTitle => 'حذف الفرع';
+
+  @override
+  String mktRemoveBranchConfirm(String branch) {
+    return 'هل تريد إزالة \"$branch\" من قائمة فروعك المتابعة؟';
+  }
+
+  @override
+  String get mktNoBranchesToExport => 'لا توجد فروع لتصدير بياناتها';
+
+  @override
+  String get mktLoadBranchesFailed => 'فشل في جلب الفروع';
+
+  @override
+  String get mktChooseChain => 'اختر السلسلة / المنظمة';
+
+  @override
+  String get mktSearchBranch => 'ابحث عن فرع...';
+
+  @override
+  String get mktNoBranchesForChain => 'لا توجد فروع مطابقة لهذه السلسلة';
+
+  @override
+  String get mktBranchFallback => 'فرع';
+
+  @override
+  String get mktAdded => 'مضاف';
 
   @override
   String get docReplaceErrServerDenied =>
@@ -10635,6 +10918,32 @@ class AppLocalizationsAr extends AppLocalizations {
       'المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.';
 
   @override
+  String get docReplaceErrInvalidLink =>
+      'رابط المستند مش صالح. ارفع الصورة تاني.';
+
+  @override
+  String get docReplaceErrOtherBucket =>
+      'رابط المستند من برّه تخزين التطبيق. ارفع الصورة تاني.';
+
+  @override
+  String get docReplaceErrFileMissing =>
+      'الملف مش موجود في التخزين. ارفعه تاني وجرّب.';
+
+  @override
+  String get docReplaceErrDelegateNotEditable =>
+      'المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.';
+
+  @override
+  String get docReplaceErrRejectionReasonRequired => 'اكتب سبب الرفض.';
+
+  @override
+  String get docReplaceErrDocNotFound =>
+      'المندوب ده مالوش المستند ده. حدّث الصفحة وجرّب تاني.';
+
+  @override
+  String get docReplaceErrAlreadyApproved => 'المستند ده معتمد خلاص.';
+
+  @override
   String get marketingLockedChainFallback => 'السلسلة';
 
   @override
@@ -10645,4 +10954,788 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileStatusLabel => 'حالة الملف';
+
+  @override
+  String get uploadIntentErrNetwork =>
+      'تعذر الاتصال. اتأكد من النت وجرّب تاني.';
+
+  @override
+  String uploadIntentErrProblem(String code) {
+    return 'حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم $code';
+  }
+
+  @override
+  String chainReqPanelTitle(int count) {
+    return 'طلبات ضم سلاسل ($count)';
+  }
+
+  @override
+  String chainReqCompanyLine(int count, String supervisor) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'طلب ضم $count سلسلة',
+    );
+    return '$_temp0 · $supervisor';
+  }
+
+  @override
+  String get chainReqApproveAll => 'موافقة على الكل';
+
+  @override
+  String get chainReqApprove => 'موافقة';
+
+  @override
+  String get chainReqReject => 'رفض';
+
+  @override
+  String get chainReqReasonHint => 'اكتب السبب (اختياري)';
+
+  @override
+  String chainReqApprovedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'تمت الموافقة على $count طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chainReqRejectedMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم رفض $count طلب ضم.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chainReqChainUnavailable =>
+      'السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.';
+
+  @override
+  String get chainReqDecisionFailed =>
+      'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
+
+  @override
+  String get adfFixErrors => 'يرجى استكمال البيانات المطلوبة وتصحيح الأخطاء.';
+
+  @override
+  String get adfAlreadyInCompany => 'المندوب ده متسجل بالفعل في الشركة.';
+
+  @override
+  String get adfUploadProfilePhoto => 'يرجى رفع الصورة الشخصية للمندوب.';
+
+  @override
+  String get adfUploadIdPhotos =>
+      'يرجى رفع صورة بطاقة الرقم القومي (الوجه والظهر).';
+
+  @override
+  String get adfReceiptCodeFiveDigits =>
+      'كود الإيصال الإلكتروني يجب أن يتكون من 5 أرقام بالضبط.';
+
+  @override
+  String get adfAttachBranchReceipt =>
+      'يرجى إرفاق صورة الإيصال الإلكتروني من تسويق الفرع.';
+
+  @override
+  String get adfAttachInstaPayReceipt =>
+      'يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.';
+
+  @override
+  String get adfCheckoutFailedTitle => 'تعذر بدء الدفع الإلكتروني';
+
+  @override
+  String adfCheckoutFailedBody(String error) {
+    return '$error\n\nتم حفظ طلب التسجيل، لكن لم يبدأ الدفع. يمكنك إعادة المحاولة من شاشة الاعتمادات.';
+  }
+
+  @override
+  String get adfBackToDelegates => 'العودة للمناديب';
+
+  @override
+  String get adfOpenApprovals => 'عرض شاشة الاعتمادات';
+
+  @override
+  String get adfSentFreePromotion =>
+      'تم إرسال طلب تسجيل المندوب بنجاح (مجاناً ضمن العرض الترويجي)! بانتظار اعتماد الإدارة.';
+
+  @override
+  String get adfSentFreeChain =>
+      'الطلب اتبعت مجاناً (السلسلة الأساسية)، ومستني اعتماد الإدارة.';
+
+  @override
+  String get adfSentByCompany =>
+      'الطلب اتبعت للإدارة، وهيتفعّل المندوب بعد الموافقة، والمبلغ يتضاف على حساب الشركة.';
+
+  @override
+  String get adfSentAwaitingPayment =>
+      'تم إرسال طلب التسجيل بانتظار الدفع الإلكتروني، ثم اعتماد الدعم الفني.';
+
+  @override
+  String get adfSentTitle => 'تم إرسال الطلب بنجاح';
+
+  @override
+  String get adfSentBody =>
+      'تم إرسال طلب تسجيل المندوب بنجاح! يمكنك الآن متابعة حالة اعتماد المندوب (قيد الانتظار / تم الاعتماد / مرفوض) من شاشة الاعتمادات.';
+
+  @override
+  String get adfTitle => 'إضافة مندوب لمنظمة جديدة';
+
+  @override
+  String get adfPersonalSection => 'البيانات الشخصية للمندوب';
+
+  @override
+  String get adfDocumentsSection => 'المستندات والصور المرفقة';
+
+  @override
+  String get adfPromoSectionTitle => 'الاشتراك والربط (مجاناً حتى 31/12)';
+
+  @override
+  String get adfFreeChainSectionTitle => 'الاشتراك (مجاني: السلسلة الأساسية)';
+
+  @override
+  String adfPaidSectionTitle(String months, String fee) {
+    return 'الاشتراك والدفع ($months أشهر - $fee ج.م)';
+  }
+
+  @override
+  String get adfBaseChainMissing =>
+      'تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.';
+
+  @override
+  String get adfLoadingCompany => 'جاري تحميل بيانات الشركة...';
+
+  @override
+  String adfBaseChainNote(String chain) {
+    return 'المندوب هيتسجل في الشركة على $chain، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
+  }
+
+  @override
+  String get adfEnterPhone => 'يرجى إدخال رقم الهاتف';
+
+  @override
+  String get adfInvalidPhone =>
+      'يرجى إدخال رقم هاتف مصري صحيح (11 رقم يبدأ بـ 01)';
+
+  @override
+  String get adfEnterNationalId => 'يرجى إدخال الرقم القومي';
+
+  @override
+  String get adfInvalidNationalId =>
+      'الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784';
+
+  @override
+  String get adfProfilePhotoTitle => 'الصورة الشخصية للمندوب *';
+
+  @override
+  String get adfProfilePhotoHint => 'صورة واضحة للوجه بخلفية مضيئة';
+
+  @override
+  String get adfIdFrontTitle => 'بطاقة الرقم القومي (الوجه) *';
+
+  @override
+  String get adfIdFrontHint => 'صورة واضحة لوجه البطاقة القومية';
+
+  @override
+  String get adfIdBackTitle => 'بطاقة الرقم القومي (الظهر) *';
+
+  @override
+  String get adfIdBackHint => 'صورة واضحة لظهر البطاقة القومية';
+
+  @override
+  String get adfSummaryTitle => 'ملخص الطلب';
+
+  @override
+  String get adfBaseChain => 'السلسلة الأساسية';
+
+  @override
+  String get adfLinkedAfterApproval =>
+      'بعد الاعتماد يتربط المندوب تلقائياً بكل سلاسل الشركة.';
+
+  @override
+  String get adfSummaryDelegate => 'المندوب';
+
+  @override
+  String get adfSummaryPhotos => 'الصور';
+
+  @override
+  String adfPhotosCount(int count, int total) {
+    return '$count من $total';
+  }
+
+  @override
+  String get adfSubscriptionCost => 'تكلفة الاشتراك';
+
+  @override
+  String get adfFreeZero => 'مجاناً 0 ج.م';
+
+  @override
+  String get subFailDuplicateSameCompany =>
+      'يوجد مندوب بهذا الرقم القومي أو رقم الهاتف مسجل بالفعل في هذه الشركة.';
+
+  @override
+  String get subFailDuplicateOtherCompany =>
+      'مسجل بالفعل في شركة أخرى. يرجى حذفه منها أولاً.';
+
+  @override
+  String subFailDuplicateOtherNamedCompany(String company) {
+    return 'مسجل بالفعل في شركة: $company. يرجى حذفه منها أولاً.';
+  }
+
+  @override
+  String get subFailOrgAdminNoCompany =>
+      'مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.';
+
+  @override
+  String get subFailNationalIdFormat => 'الرقم القومي يجب أن يكون 14 رقماً.';
+
+  @override
+  String get subFailNoCompany => 'اختر الشركة أولاً ثم أعد المحاولة.';
+
+  @override
+  String get subFailRateLimited =>
+      'تم تجاوز عدد محاولات التحقق. حاول مرة أخرى بعد قليل.';
+
+  @override
+  String get subFailDuplicateCheckFailed =>
+      'تعذر التحقق من تسجيل المندوب. حاول مرة أخرى.';
+
+  @override
+  String get subFailReceiptCodeLength =>
+      'كود الإيصال الخماسي مطلوب ويجب أن يتكون من 5 أرقام بالضبط.';
+
+  @override
+  String get subFailReceiptImageMissing =>
+      'يرجى إرفاق صورة الإيصال الإلكتروني الصادر من تسويق الفرع.';
+
+  @override
+  String get subFailInstaPayImageMissing =>
+      'يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.';
+
+  @override
+  String get subFailReceiptCheckFailed =>
+      'تعذر التحقق من رقم الإيصال، حاول تاني';
+
+  @override
+  String get subFailReceiptCodeUsed =>
+      'الرقم ده مستخدم قبل كده، برجاء التواصل مع الإدارة';
+
+  @override
+  String subFailSaveDenied(String code) {
+    return 'تعذر إرسال طلب التسجيل: لا توجد صلاحية لحفظ الطلب. تواصل مع الدعم الفني. ($code)';
+  }
+
+  @override
+  String subFailSaveNetwork(String code) {
+    return 'تعذر إرسال طلب التسجيل: تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى. ($code)';
+  }
+
+  @override
+  String subFailSaveFailedCode(String code) {
+    return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى. ($code)';
+  }
+
+  @override
+  String get subFailSaveFailed => 'تعذر إرسال طلب التسجيل. حاول مرة أخرى.';
+
+  @override
+  String get mppActiveTitle => 'أذونات التصوير النشطة';
+
+  @override
+  String get mppManageTitle => 'إدارة واعتماد أذونات التصوير';
+
+  @override
+  String get mppRefresh => 'تحديث البيانات';
+
+  @override
+  String get mppTabPending => 'طلبات معلقة';
+
+  @override
+  String get mppTabOngoing => 'الأذونات الجارية';
+
+  @override
+  String get mppFilterSheetTitle => 'تصفية وتثبيت الأقسام';
+
+  @override
+  String get mppAllDepartments => 'كل الأقسام';
+
+  @override
+  String get mppFilterSheetHint =>
+      'يمكنك اختيار أكثر من قسم معاً لعرضها وتثبيتها كفلتر افتراضي:';
+
+  @override
+  String get mppPinOn => 'تثبيت الفلتر مفعل';
+
+  @override
+  String get mppPinAsDefault => 'تثبيت الفلتر كافتراضي';
+
+  @override
+  String get mppPinAllHint => 'سيتم فتح الشاشة دائماً على كل الأقسام';
+
+  @override
+  String mppPinSaveHint(String departments) {
+    return 'سيتم حفظ $departments كافتراضي عند فتح التطبيق';
+  }
+
+  @override
+  String get mppShowAllDepartments => 'عرض كل الأقسام';
+
+  @override
+  String mppApply(String departments) {
+    return 'تطبيق ($departments)';
+  }
+
+  @override
+  String mppPinnedOne(String department) {
+    return 'تم تثبيت قسم ($department) كفلتر افتراضي';
+  }
+
+  @override
+  String mppPinnedMany(String departments) {
+    return 'تم تثبيت $departments كفلتر افتراضي';
+  }
+
+  @override
+  String mppPinnedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تثبيت ($count) قسم كفلتر افتراضي',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppUnpinned => 'تم إلغاء تثبيت الفلتر';
+
+  @override
+  String get mppPickDepartmentFirst =>
+      'يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي';
+
+  @override
+  String get mppUnpinFilter => 'إلغاء تثبيت الفلتر';
+
+  @override
+  String get mppPinFilter => 'تثبيت الفلتر';
+
+  @override
+  String get mppNoScope =>
+      'لا يمكن عرض أذونات التصوير بدون منظمة أو شركة مرتبطة بالحساب.';
+
+  @override
+  String get mppNoPendingInDepartments =>
+      'لا توجد طلبات تصوير معلقة في الأقسام المحددة';
+
+  @override
+  String get mppNoPending => 'لا توجد طلبات تصوير معلقة حالياً';
+
+  @override
+  String get mppLoadingData => 'جاري تحميل البيانات...';
+
+  @override
+  String get mppSearchHint => 'البحث بكود الشركة أو اسم الشركة';
+
+  @override
+  String get mppClearSearch => 'مسح البحث';
+
+  @override
+  String mppFilterExpiredRejected(int count) {
+    return 'المنتهية / المرفوضة ($count)';
+  }
+
+  @override
+  String mppNoSearchResults(String query) {
+    return 'لا توجد نتائج تطابق \"$query\"';
+  }
+
+  @override
+  String get mppNoPermissionsInDepartments =>
+      'لا توجد أذونات تصوير في الأقسام المحددة';
+
+  @override
+  String get mppNoActivePermissions =>
+      'لا توجد أذونات تصوير نشطة في الوقت الحالي';
+
+  @override
+  String get mppNoPermissions => 'لا توجد أذونات تصوير في الوقت الحالي';
+
+  @override
+  String get mppLoadingOngoing => 'جاري تحميل الأذونات الجارية...';
+
+  @override
+  String mppCardDates(String start, String end, String days) {
+    return '$start ← $end · $days';
+  }
+
+  @override
+  String mppDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mppBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فروع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppSupervisorEnabled => 'مفعّل للمشرف';
+
+  @override
+  String get mppReject => 'رفض';
+
+  @override
+  String get mppApproveAction => 'موافقة';
+
+  @override
+  String get mppFieldPhotos => 'الصور الميدانية';
+
+  @override
+  String get mppContactSupervisor => 'تواصل مع مشرف الشركة';
+
+  @override
+  String get mppEditDuration => 'تعديل المدة';
+
+  @override
+  String get mppDeletePermission => 'حذف الإذن';
+
+  @override
+  String get mppPermissionOptions => 'خيارات الإذن';
+
+  @override
+  String get mppStatusAwaitingApproval => 'في انتظار الاعتماد';
+
+  @override
+  String get mppStatusExpired => 'منتهي';
+
+  @override
+  String get mppStatusPaused => 'معطل مؤقتاً';
+
+  @override
+  String get mppStatusActive => 'نشط';
+
+  @override
+  String get mppNoBranches => 'لا توجد فروع مسجلة';
+
+  @override
+  String get mppSupervisorDetails => 'بيانات مشرف الشركة';
+
+  @override
+  String get mppSupervisorLoading => 'جاري البحث عن بيانات المشرف...';
+
+  @override
+  String get mppCompanySupervisor => 'مشرف الشركة';
+
+  @override
+  String get mppSupervisorName => 'اسم المشرف:';
+
+  @override
+  String get mppPhoneNumber => 'رقم الهاتف:';
+
+  @override
+  String get mppPhoneNotRegistered => 'غير مسجل بالمنظومة';
+
+  @override
+  String get mppAllowedDepartment => 'القسم المصرح:';
+
+  @override
+  String get mppPhoneCall => 'اتصال هاتف';
+
+  @override
+  String get mppNoSupervisorPhone =>
+      'لا يتوفر رقم هاتف مسجل لهذا المشرف في الوقت الحالي.';
+
+  @override
+  String get mppEditDurationTitle => 'تعديل مدة إذن التصوير';
+
+  @override
+  String mppCompanyLabel(String company) {
+    return 'الشركة: $company';
+  }
+
+  @override
+  String get mppStartDate => 'تاريخ البداية:';
+
+  @override
+  String get mppEndDate => 'تاريخ النهاية:';
+
+  @override
+  String get mppQuickDurations => 'مدد سريعة محددة:';
+
+  @override
+  String get mppSixMonths => '6 شهور';
+
+  @override
+  String get mppOneYear => 'سنة';
+
+  @override
+  String get mppEndBeforeStart => 'تاريخ النهاية يسبق البداية!';
+
+  @override
+  String get mppTotalDays => 'إجمالي عدد الأيام:';
+
+  @override
+  String get mppSaveDuration => 'حفظ المدة الجديدة';
+
+  @override
+  String mppDeleteQuestion(String company) {
+    return 'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"$company\" نهائياً؟';
+  }
+
+  @override
+  String get mppDeleteWarning =>
+      'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.';
+
+  @override
+  String mppRequestedBranches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'الفروع المطلوبة للتصوير ($count)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get firestoreReloadMessage => 'حدث خطأ في الاتصال – أعد تحميل الصفحة';
+
+  @override
+  String get firestoreReloadButton => 'إعادة تحميل الصفحة';
+
+  @override
+  String get mktExportNoRecords => 'لا توجد سجلات مطابقة للخيارات المحددة';
+
+  @override
+  String mktExportSuccess(String fileName) {
+    return 'تم تصدير كشف Excel بنجاح: $fileName';
+  }
+
+  @override
+  String mktExportFailed(String error) {
+    return 'حدث خطأ أثناء التصدير: $error';
+  }
+
+  @override
+  String get mktExportSheetTitle => 'تصدير كشف الحضور إلى Excel';
+
+  @override
+  String get mktExportTargetBranch => 'الفرع المستهدف:';
+
+  @override
+  String mktExportAllBranches(int count) {
+    return 'جميع الفروع المتابعة ($count)';
+  }
+
+  @override
+  String get mktExportScope => 'نطاق التصدير:';
+
+  @override
+  String get mktExportNotCheckedOutTitle => 'المناديب الذين لم ينصرفوا فقط';
+
+  @override
+  String mktExportPresentCount(int count) {
+    return '$count حاضر';
+  }
+
+  @override
+  String get mktExportNotCheckedOutBody =>
+      'تصدير اسم الشركة، المندوب، اليوم، ورقم التليفون للمتواجدين بالفرع';
+
+  @override
+  String get mktExportFullTitle => 'كشف الحضور الكامل (الكل)';
+
+  @override
+  String mktExportDelegateCount(int count) {
+    return '$count مندوب';
+  }
+
+  @override
+  String get mktExportFullBody =>
+      'يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم';
+
+  @override
+  String get mktExportButton => 'تصدير Excel';
+
+  @override
+  String get adfFirstName => 'الاسم الأول';
+
+  @override
+  String get adfFatherName => 'اسم الأب';
+
+  @override
+  String get adfFamilyName => 'اللقب';
+
+  @override
+  String get adfPhoneLabel => 'رقم الهاتف';
+
+  @override
+  String get adfPhoneSupporting => 'يُستخدم لتسجيل الدخول، مثال: 01xxxxxxxxx';
+
+  @override
+  String get adfNationalIdLabel => 'رقم الهوية';
+
+  @override
+  String get adfNationalIdSupporting =>
+      'الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب';
+
+  @override
+  String get adfBannerFreeTitle => 'عرض ترويجي مجاني ممتد لنهاية العام';
+
+  @override
+  String get adfBannerPaidTitle => 'دورة الاشتراك النصف سنوية المطبقة';
+
+  @override
+  String adfBannerFreeBody(String date) {
+    return 'الخدمة مجانية بالكامل لجميع السلاسل والمنظمات حتى $date';
+  }
+
+  @override
+  String adfCycleTitleH1(String year) {
+    return 'دورة النصف الأول ($year) • 1 يناير حتى 30 يونيو';
+  }
+
+  @override
+  String adfCycleTitleH2(String year) {
+    return 'دورة النصف الثاني ($year) • 1 يوليو حتى 31 ديسمبر';
+  }
+
+  @override
+  String adfCycleShortH1(String year) {
+    return 'النصف الأول $year';
+  }
+
+  @override
+  String adfCycleShortH2(String year) {
+    return 'النصف الثاني $year';
+  }
+
+  @override
+  String get adfPayOnline => 'دفع إلكتروني';
+
+  @override
+  String get adfPayByCompany => 'يخصم من الشركة';
+
+  @override
+  String get adfPayByCompanyTitle => 'يخصم من حساب الشركة';
+
+  @override
+  String get adfPayPaymobTitle => 'الدفع إلكترونيًا عبر Paymob';
+
+  @override
+  String adfPaidMonthsUntil(int months, String cycle) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: 'اشتراك $months أشهر حتى نهاية $cycle.',
+      one: 'اشتراك $months شهر حتى نهاية $cycle.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adfOneSubscriptionAllChains => 'الاشتراك الواحد يغطي كل السلاسل.';
+
+  @override
+  String get adfPayByCompanyNote =>
+      'الطلب يروح للإدارة، ويتفعّل المندوب بعد موافقتها، والمبلغ يتضاف على حساب الشركة.';
+
+  @override
+  String get adfPaymobNote =>
+      'يتم تفعيل المندوب بعد تأكيد الدفع واعتماد المستندات.';
+
+  @override
+  String get adfSubmitBusy => 'جاري رفع البيانات وإرسال الطلب...';
+
+  @override
+  String get adfSubmitFree => 'إرسال طلب التسجيل (مجاناً)';
+
+  @override
+  String get adfSubmit => 'إرسال طلب التسجيل';
+
+  @override
+  String adfFreeOfferBadge(String date) {
+    return 'عرض خاص حتى $date';
+  }
+
+  @override
+  String adfFreeCardTitle(String date) {
+    return 'اشتراك ومتابعة مجاناً بالكامل حتى $date';
+  }
+
+  @override
+  String adfFreeCardNote(String date) {
+    return 'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى $date بدون أي رسوم اشتراك.';
+  }
+
+  @override
+  String get adfBenefitChainsTitle => 'إضافة غير محدودة لكافة السلاسل الشريكة';
+
+  @override
+  String get adfBenefitChainsBody =>
+      'سجل مناديبك في زهران ماركت، جملة ماركت، كارفور، وبيت الجملة.';
+
+  @override
+  String get adfBenefitAttendanceTitle => 'متابعة لحظية للحضور والانصراف';
+
+  @override
+  String get adfBenefitAttendanceBody =>
+      'تقارير ميدانية موحدة لضبط التواجد والالتزام بساعات العمل.';
+
+  @override
+  String get adfBenefitPhotosTitle => 'رفع تقارير وأذونات التصوير الميداني';
+
+  @override
+  String get adfBenefitPhotosBody =>
+      'إدارة وتفعيل أذونات التصوير الشهرية ومراجعة معروضات المندوب.';
+
+  @override
+  String get adfBenefitNoPaymentTitle => 'بدون أي إجراء مالي أو إيصالات';
+
+  @override
+  String get adfBenefitNoPaymentBody =>
+      'لا يلزم سداد أي مبالغ أو إرفاق إيصالات دفع خلال فترة العرض.';
+
+  @override
+  String get adfFreeCardReassurance =>
+      'سيتم اعتماد وتفعيل حساب المندوب فور مراجعة المستندات من الدعم الفني.';
+
+  @override
+  String get adfFreeChainTitle => 'مجاني (السلسلة الأساسية)';
+
+  @override
+  String get adfFreeChainBody =>
+      'الشركة مسجّلة في سلاسل مجانية بس، فالمندوب الجديد مش هيدفع حاجة. لو الشركة دخلت سلسلة مدفوعة قبل الاعتماد، الطلب هيترفض وتعمل طلب جديد بالدفع.';
+
+  @override
+  String get kitRequiredFieldsNote => 'العلامة * معناها إن الحقل مطلوب';
+
+  @override
+  String kitFieldRequiredSemantics(String label) {
+    return '$label، مطلوب';
+  }
+
+  @override
+  String get kitFieldError => 'خطأ';
+
+  @override
+  String get kitFieldValid => 'صحيح';
+
+  @override
+  String get kitFieldClear => 'مسح';
+
+  @override
+  String get kitFieldReadOnly => 'للقراءة بس، مش بيتعدّل';
 }

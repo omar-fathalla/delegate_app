@@ -503,7 +503,6 @@ class _HRMainScreenState extends State<HRMainScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) => HRMoreBottomSheet(
         hrDelegate: widget.delegate,
         currentIndex: _currentIndex,

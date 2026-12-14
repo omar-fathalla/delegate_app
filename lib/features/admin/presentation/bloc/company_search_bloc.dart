@@ -1,5 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../data/company_delegate_count.dart';
+import '../../domain/entities/company.dart';
 import '../../domain/usecases/search_companies_by_code.dart';
 import 'company_search_event.dart';
 import 'company_search_state.dart';
@@ -8,12 +10,23 @@ import 'company_search_state.dart';
 class CompanySearchBloc extends Bloc<CompanySearchEvent, CompanySearchState> {
   final SearchCompaniesByCode searchCompaniesByCode;
 
+  /// TAS-557: live «عدد المناديب» of a company (see company_delegate_count.dart).
+  final CompanyDelegateCountFn countDelegates;
+
+  /// TAS-557: one count per company in the results (key `org/company`), so a
+  /// card rebuilt on scroll does not query again. Cleared on a new search,
+  /// a refresh and a clear.
+  final Map<String, Future<int>> _delegateCounts = {};
+
   // Current search parameters
   String? _currentOrganizationUID;
   String? _currentSearchQuery;
 
-  CompanySearchBloc({required this.searchCompaniesByCode})
-    : super(const CompanySearchInitial()) {
+  CompanySearchBloc({
+    required this.searchCompaniesByCode,
+    CompanyDelegateCountFn? countDelegates,
+  }) : countDelegates = countDelegates ?? firestoreCompanyDelegateCount,
+       super(const CompanySearchInitial()) {
     on<SearchCompaniesRequested>(_onSearchCompaniesRequested);
     on<LoadMoreCompaniesRequested>(_onLoadMoreCompaniesRequested);
     on<ClearSearchRequested>(_onClearSearchRequested);
@@ -25,6 +38,7 @@ class CompanySearchBloc extends Bloc<CompanySearchEvent, CompanySearchState> {
     SearchCompaniesRequested event,
     Emitter<CompanySearchState> emit,
   ) async {
+    _delegateCounts.clear();
     // Store current search parameters
     _currentOrganizationUID = event.organizationUID;
     _currentSearchQuery = event.companyCode;
@@ -119,6 +133,7 @@ class CompanySearchBloc extends Bloc<CompanySearchEvent, CompanySearchState> {
   ) {
     _currentOrganizationUID = null;
     _currentSearchQuery = null;
+    _delegateCounts.clear();
     emit(const CompanySearchInitial());
   }
 
@@ -136,4 +151,12 @@ class CompanySearchBloc extends Bloc<CompanySearchEvent, CompanySearchState> {
       );
     }
   }
+
+  /// TAS-557: the cached live delegate count of [company]. A failed count
+  /// stays cached too (the card shows «—»), so rebuilds do not query again;
+  /// pull to refresh or a new search counts again.
+  Future<int> delegateCountFor(Company company) => _delegateCounts.putIfAbsent(
+    '${company.organizationUID}/${company.uid}',
+    () => countDelegates(company.organizationUID, company.uid),
+  );
 }

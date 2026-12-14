@@ -431,6 +431,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
   /// Quick access: one card style and one icon colour for every destination
   /// (no per-card tertiary / error tints).
   Widget _buildQuickOperations(BuildContext context, bool isArabic) {
+    final l10n = AppLocalizations.of(context)!;
     void openPenalties() {
       Navigator.of(context).push(
         MaterialPageRoute(
@@ -466,7 +467,7 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
       (
         const Key('marketing_quick_permissions'),
         Icons.photo_library_rounded,
-        isArabic ? 'أذونات التصوير' : 'Photo permissions',
+        l10n.marketingPhotoPermissionsTab,
         isArabic ? 'تصاريح الشركات' : 'Company permits',
         () => widget.onNavigateTab(2),
       ),
@@ -506,9 +507,8 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
                 in items.indexed)
               SizedBox(
                 // An odd last card takes the whole row on phones.
-                width: columns == 2 &&
-                        items.length.isOdd &&
-                        i == items.length - 1
+                width:
+                    columns == 2 && items.length.isOdd && i == items.length - 1
                     ? constraints.maxWidth
                     : width,
                 child: _buildActionCard(

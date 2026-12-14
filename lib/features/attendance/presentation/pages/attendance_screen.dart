@@ -22,6 +22,7 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/core/design/widgets/sheets.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/tracking_resume.dart';
@@ -30,6 +31,7 @@ import 'package:delegate_app/features/attendance/data/datasources/offline_branch
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
 import 'package:delegate_app/features/attendance/presentation/l10n/attendance_message_l10n.dart';
 import 'package:delegate_app/features/attendance/domain/monthly_attendance_stats.dart';
+import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 import 'package:delegate_app/features/attendance/domain/usecases/get_history_for_month.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
 import 'package:delegate_app/features/attendance/presentation/attendance_action_lock.dart';
@@ -67,7 +69,6 @@ import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/services/security_audit_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:delegate_app/features/attendance/domain/session_duration_label.dart';
 
 /// What the attendance tab says after a sync (TAS-619).
 enum AttendanceSyncNotice { none, done, failed }
@@ -456,6 +457,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   /// Set in build from the bloc state (TAS-681).
   bool _hasOpenShift = false;
   Branch? _matchedBranch;
+
+  /// Result of the last geofence check (TAS-734): which branches contain the
+  /// delegate and whether the pick is ambiguous.
+  BranchFenceResult _fenceResult = const BranchFenceResult(
+    outcome: BranchFenceOutcome.none,
+  );
   Branch? _nearestBranch;
   double? _distanceToNearest;
   bool _isInsideGeofence = false;
@@ -2321,7 +2328,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     Branch? closest;
     double minDistance = double.infinity;
-    Branch? matched;
 
     for (final branch in _orgBranches) {
       if (branch.latitude == 0.0 && branch.longitude == 0.0) continue;
@@ -2337,11 +2343,43 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         minDistance = dist;
         closest = branch;
       }
-
-      if (dist <= allowedGeofenceRadius(branch)) {
-        matched = branch;
-      }
     }
+
+    // TAS-734: the open session's branch wins when it is inside the fence,
+    // else the nearest branch inside the fence (not the last one in the
+    // list). Two branches closer together than the GPS can tell apart are
+    // "ambiguous" and the delegate picks one at check-in.
+    // Only a session opened today counts: a session left open from an
+    // earlier day must not pull today's check-in to its branch. A session
+    // with no branch on it matches nothing (_isSameBranchAsActive would say
+    // "same" for every branch).
+    final active = _resolveActiveAttendance(null);
+    final now = _getTrustedNow();
+    final activeToday =
+        active != null &&
+        active.checkInTime.year == now.year &&
+        active.checkInTime.month == now.month &&
+        active.checkInTime.day == now.day &&
+        ((active.branchName ?? '').trim().isNotEmpty ||
+            (active.branchId ?? '').trim().isNotEmpty);
+    final fence = pickBranchInFence(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      branches: _orgBranches,
+      accuracy: position.accuracy,
+      isActiveBranch: !activeToday
+          ? null
+          : (b) => _isSameBranchAsActive(
+              active,
+              AttendanceBranchRef.fromBranch(
+                b,
+                fallbackOrganizationUID: widget.delegate.organizationUID,
+              ),
+            ),
+    );
+    final ambiguous = fence.outcome == BranchFenceOutcome.ambiguous;
+    final matched = fence.best?.branch;
+    final matchedDistance = fence.best?.distance;
 
     final weakSignal =
         matched == null &&
@@ -2358,9 +2396,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       _nearestBranch = closest;
       _distanceToNearest = minDistance.isFinite ? minDistance : null;
       _matchedBranch = matched;
+      _fenceResult = fence;
       _isInsideGeofence = matched != null;
 
-      if (matched != null) {
+      if (ambiguous) {
+        // TAS-734: do not name one branch; the delegate picks at the tap.
+        _locationStatusMessage = AppLocalizations.of(
+          context,
+        )!.attPickBranchTitle;
+      } else if (matched != null) {
         final branchLabel = BranchDisplayCache.instance.displayName(
           matched.branchName,
         );
@@ -2399,12 +2443,17 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
 
     if (showSnackBar && mounted) {
-      if (_isInsideGeofence && matched != null) {
+      if (_isInsideGeofence && ambiguous) {
+        AppSnackBar.showSuccess(
+          context,
+          AppLocalizations.of(context)!.attPickBranchTitle,
+        );
+      } else if (_isInsideGeofence && matched != null) {
         AppSnackBar.showSuccess(
           context,
           AppLocalizations.of(context)!.attInsideBranchWithDistance(
             BranchDisplayCache.instance.displayName(matched.branchName),
-            minDistance.toInt(),
+            (matchedDistance ?? minDistance).toInt(),
           ),
         );
       } else if (weakSignal) {
@@ -2733,8 +2782,22 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       return;
     }
 
-    final branchToUse = _matchedBranch ?? _nearestBranch;
-    if (!_isInsideGeofence || branchToUse == null) {
+    // Read the fix once: a re-detect while the branch sheet is open must not
+    // change what this tap acts on.
+    final fence = _fenceResult;
+    final insideGeofence = _isInsideGeofence;
+    var branchToUse = _matchedBranch ?? _nearestBranch;
+    if (insideGeofence && fence.outcome == BranchFenceOutcome.ambiguous) {
+      // TAS-734: two branches too close for the GPS to tell apart. The
+      // delegate picks the branch; dismissing the sheet cancels the action.
+      final picked = await _pickAmbiguousBranch(
+        parentContext,
+        fence.candidates,
+      );
+      if (picked == null || !parentContext.mounted) return;
+      branchToUse = picked;
+    }
+    if (!insideGeofence || branchToUse == null) {
       // TAS-456 (message 3.16): a check-out away from the branch is never
       // refused. The delegate confirms, delegateCheckOut records it and marks
       // it checkOutOutsideBranch for the supervisor. Check-in stays refused.
@@ -2956,6 +3019,32 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         AppSnackBar.showError(parentContext, l10n.invalidQRCode);
       }
     });
+  }
+
+  /// Asks the delegate which branch they are at when several branches
+  /// contain them and the GPS cannot tell which (TAS-734).
+  Future<Branch?> _pickAmbiguousBranch(
+    BuildContext context,
+    List<BranchInFence> candidates,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    return showActionSheet<Branch>(
+      context: context,
+      title: l10n.attPickBranchTitle,
+      groups: [
+        [
+          for (final c in candidates)
+            SheetAction<Branch>(
+              label: BranchDisplayCache.instance.displayName(
+                c.branch.branchName,
+              ),
+              supportingText: l10n.distanceMeters(c.distance.toInt()),
+              icon: Icons.storefront_rounded,
+              value: c.branch,
+            ),
+        ],
+      ],
+    );
   }
 
   bool _isSameBranchAsActive(Attendance active, AttendanceBranchRef target) {

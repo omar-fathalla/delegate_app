@@ -979,10 +979,15 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
             .orderBy('createdAt', descending: false)
             .getResilient(forceServer: true);
         if (seeded.docs.isNotEmpty) {
-          return seeded.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)).toList();
+          // TAS-930: the seeder gives every rule the same createdAt.
+          return sortPenaltyRules(
+            seeded.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+          );
         }
       } else {
-        return snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)).toList();
+        return sortPenaltyRules(
+          snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+        );
       }
 
       // Fallback if empty

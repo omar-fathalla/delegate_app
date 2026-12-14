@@ -794,7 +794,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     // tab can tell «not sent» apart from «all done, one refused».
     final stillQueued = offlineQueue.pendingCount(uid) > 0;
     return Left(
-      OfflineAttendanceRejected(failure.message, stillQueued: stillQueued),
+      OfflineAttendanceRejected(
+        failure.message,
+        stillQueued: stillQueued,
+        sent: failure.sent,
+      ),
     );
   }
 
@@ -809,11 +813,31 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       final pass = await _syncPendingOnce(uid);
       // TAS-841: what every pass sent, not only the last one; «offline»
       // only when the whole run sent nothing.
-      sent += pass.fold((_) => 0, (o) => o.sent);
-      final r = pass.map(
-        (o) =>
-            AttendanceSyncOutcome(sent: sent, offline: o.offline && sent == 0),
-      );
+      // TAS-843: a pass that stopped on the network or a refusal still
+      // counts what it delivered before stopping.
+      sent += pass.fold(offlineSyncSentBefore, (o) => o.sent);
+      final total = sent;
+      final r = pass
+          .map(
+            (o) => AttendanceSyncOutcome(
+              sent: total,
+              offline: o.offline && total == 0,
+            ),
+          )
+          .leftMap(
+            (f) => switch (f) {
+              // Includes a later pass that found no network (it sent 0).
+              NetworkFailure() when total > 0 => OfflineSyncStopped(
+                sent: total,
+              ),
+              OfflineAttendanceRejected() => OfflineAttendanceRejected(
+                f.message,
+                stillQueued: f.stillQueued,
+                sent: total,
+              ),
+              _ => f,
+            },
+          );
       final isRejection = r.fold(
         (f) => f is OfflineAttendanceRejected,
         (_) => false,
@@ -821,12 +845,26 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       if (isRejection) rejection ??= r;
       // A refusal already took items off the queue: keep it, the delegate
       // must hear it even if a later pass hits the network.
-      if (r.isLeft() && !isRejection) return rejection ?? r;
+      if (r.isLeft() && !isRejection) return _withSent(rejection, sent) ?? r;
       if (!run.rerun || offlineQueue.pendingCount(uid) == 0) {
-        return rejection ?? r;
+        return _withSent(rejection, sent) ?? r;
       }
     }
   }
+
+  /// TAS-843: a refusal kept from an earlier pass, with the run's total.
+  static Either<Failure, AttendanceSyncOutcome>? _withSent(
+    Either<Failure, AttendanceSyncOutcome>? rejection,
+    int sent,
+  ) => rejection?.leftMap(
+    (f) => f is OfflineAttendanceRejected
+        ? OfflineAttendanceRejected(
+            f.message,
+            stillQueued: f.stillQueued,
+            sent: sent,
+          )
+        : f,
+  );
 
   Future<Either<Failure, AttendanceSyncOutcome>> _syncPendingOnce(
     String uid,
@@ -845,11 +883,17 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     var sent = 0;
     // TAS-790: a refusal already took an item off the queue, so it must be
     // returned even when a later item stops the pass on the network.
+    // TAS-843: keeps how many items this pass already delivered.
     Either<Failure, AttendanceSyncOutcome> stop() => rejected.isEmpty
-        ? const Left(NetworkFailure(kOfflineSyncRetryMessage))
+        ? Left(
+            sent == 0
+                ? const NetworkFailure(kOfflineSyncRetryMessage)
+                : OfflineSyncStopped(sent: sent),
+          )
         : Left(
             OfflineAttendanceRejected(
               offlineRecordRejectedMessage(rejected.first),
+              sent: sent,
             ),
           );
     for (final (i, a) in items.indexed) {
@@ -890,7 +934,10 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     }
     if (rejected.isNotEmpty) {
       return Left(
-        OfflineAttendanceRejected(offlineRecordRejectedMessage(rejected.first)),
+        OfflineAttendanceRejected(
+          offlineRecordRejectedMessage(rejected.first),
+          sent: sent,
+        ),
       );
     }
     return Right(AttendanceSyncOutcome(sent: sent));
@@ -930,15 +977,40 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
 /// TAS-363: a record saved offline was refused by the server when sent.
 class OfflineAttendanceRejected extends ServerFailure {
-  const OfflineAttendanceRejected(super.message, {this.stillQueued = false});
+  const OfflineAttendanceRejected(
+    super.message, {
+    this.stillQueued = false,
+    this.sent = 0,
+  });
 
   /// TAS-790: other records are still waiting to be sent (the run stopped
   /// on the network after the refusal).
   final bool stillQueued;
 
+  /// TAS-843: records the run delivered before it stopped.
+  final int sent;
+
   @override
-  List<Object> get props => [message, stillQueued];
+  List<Object> get props => [message, stillQueued, sent];
 }
+
+/// TAS-843: the sync stopped on the network (the run still failed, a record
+/// is waiting), after [sent] records already reached the server.
+class OfflineSyncStopped extends NetworkFailure {
+  const OfflineSyncStopped({this.sent = 0}) : super(kOfflineSyncRetryMessage);
+
+  final int sent;
+
+  @override
+  List<Object> get props => [message, sent];
+}
+
+/// TAS-843: how many records a failed sync delivered before it stopped.
+int offlineSyncSentBefore(Failure failure) => switch (failure) {
+  OfflineSyncStopped(:final sent) => sent,
+  OfflineAttendanceRejected(:final sent) => sent,
+  _ => 0,
+};
 
 class _SyncRun {
   late Future<Either<Failure, AttendanceSyncOutcome>> done;

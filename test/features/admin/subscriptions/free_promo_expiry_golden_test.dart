@@ -109,7 +109,6 @@ Widget _homeCard({required bool isFree}) {
         ),
         padding: const EdgeInsets.all(18),
         child: CompanyExclusiveCardIntro(
-          isArabic: true,
           isFreePromotion: isFree,
         ),
       );

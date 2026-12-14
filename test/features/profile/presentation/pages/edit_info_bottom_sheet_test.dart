@@ -182,7 +182,9 @@ void main() {
 
     expect(find.byType(EditInfoBottomSheet), findsNothing);
     expect(find.text('تم تحديث رقم الجوال'), findsOneWidget);
-    verify(() => bloc.add(any(that: isA<CheckAutoLoginRequested>()))).called(1);
+    // TAS-831: no auto-login (it signed out a user without «تذكرني»).
+    verify(() => bloc.add(any(that: isA<AuthDelegateUpdated>()))).called(1);
+    verifyNever(() => bloc.add(any(that: isA<CheckAutoLoginRequested>())));
   });
 
   group('email (TAS-510)', () {

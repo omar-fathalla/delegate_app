@@ -30,4 +30,17 @@ void main() {
       },
     );
   }
+
+  // TAS-896: the phone step of the delegate login could not be prepared.
+  for (final locale in const [Locale('ar'), Locale('en')]) {
+    test('localizedAuthError knows the TAS-896 codes (${locale.languageCode})',
+        () async {
+      final l = await AppLocalizations.delegate.load(locale);
+      String text(String code) =>
+          localizedAuthError(l, message: 'fallback', code: code);
+      expect(text('phone_linked_elsewhere'), l.loginOtpPhoneLinkedElsewhere);
+      expect(text('otp_phone_unavailable'), l.loginOtpPhoneUnavailable);
+      expect(text('phone_linked_elsewhere'), isNot(text('otp_phone_unavailable')));
+    });
+  }
 }

@@ -77,7 +77,8 @@ Future<String> resolveDelegateDocumentFolder(String profileUid) async {
 /// display text. The screen turns it into the app language with
 /// `supervisorDocFailureText` (presentation/utils).
 ///
-/// Reasons: a known callable reason ([kSupervisorDocCallableReasons]), an
+/// Reasons: a known callable reason ([kSupervisorDocCallableReasons], or
+/// [kPrivilegedDocCallableReasons] from `details.reason`, TAS-902), an
 /// intent reason (`intent_*` from `ensureStorageUploadIntentReason`),
 /// [kDocReplaceStorageCanceled], [kDocReplaceStorageNetwork],
 /// [kDocReplaceServerUpdateFailed], [kDocReplaceReviewUpdateFailed],
@@ -155,13 +156,58 @@ SupervisorDocReuploadException supervisorDocFailure(
 
 final _arabic = RegExp(r'[\u0600-\u06FF]');
 
+/// `details.reason` codes `privilegedReuploadDelegateDocument` sends next to
+/// its Arabic sentence (TAS-902). Names shared with the supervisor callable
+/// ([kSupervisorDocCallableReasons]) mean the same thing.
+const kPrivilegedDocCallableReasons = {
+  'caller_not_found',
+  'caller_not_privileged_staff',
+  'delegate_not_editable',
+  'rejection_reason_required',
+  'doc_not_found',
+  'already_approved',
+  'not_pending',
+  'object_not_found',
+  'missing_url',
+  'invalid_image_url',
+  'invalid_storage_url',
+  'wrong_bucket',
+  'path_traversal',
+  'wrong_delegate_folder',
+  'url_path_mismatch',
+};
+
+/// The `details.reason` of a callable error, when this app version knows it.
+String? _knownDetailsReason(Object? details) {
+  if (details is! Map) return null;
+  final reason = details['reason'];
+  if (reason is! String) return null;
+  return kSupervisorDocCallableReasons.contains(reason) ||
+          kPrivilegedDocCallableReasons.contains(reason)
+      ? reason
+      : null;
+}
+
 /// A reupload / review callable error: a known reason, the server's Arabic
 /// sentence (shown as is in Arabic only), or a problem number.
+///
+/// TAS-902: a known `details.reason` comes first, in both languages. An
+/// unknown one (a newer server) falls through to the message, so the Arabic
+/// sentence and the per-code English text still apply; no `details` (an
+/// older server) is the same path as before.
 SupervisorDocReuploadException supervisorDocCallableFailure(
   FirebaseFunctionsException e, [
   StackTrace? stack,
 ]) {
   final serverText = (e.message ?? '').trim();
+  final detailsReason = _knownDetailsReason(e.details);
+  if (detailsReason != null) {
+    return SupervisorDocReuploadException(
+      detailsReason,
+      functionsCode: e.code,
+      serverText: serverText.isEmpty ? null : serverText,
+    );
+  }
   if (kSupervisorDocCallableReasons.contains(serverText)) {
     return SupervisorDocReuploadException(serverText, functionsCode: e.code);
   }
@@ -223,13 +269,30 @@ Future<String> uploadDelegateDocumentFile({
 }) async {
   if (!callerOwnsDocumentFolder(folderId, callerUid: callerUid)) {
     // TAS-882: [ensureIntent] returns an intent reason code, not text.
-    final intentReason = await (ensureIntent ?? _defaultEnsureIntent)(
-      folderId: folderId,
-      companyUID: companyUID,
-      functions: functions,
-    );
-    if (intentReason != null) {
-      throw SupervisorDocReuploadException(intentReason);
+    // TAS-903: the default path keeps an unknown failure's problem number.
+    if (ensureIntent != null) {
+      final intentReason = await ensureIntent(
+        folderId: folderId,
+        companyUID: companyUID,
+        functions: functions,
+      );
+      if (intentReason != null) {
+        throw SupervisorDocReuploadException(intentReason);
+      }
+    } else {
+      final intent = await ensureStorageUploadIntentResult(
+        folderId: folderId,
+        companyUID: companyUID,
+        functions: functions,
+        where: 'docReplace',
+      );
+      final reason = intent.reason;
+      if (reason != null) {
+        throw SupervisorDocReuploadException(
+          reason,
+          problemCode: intent.problemCode,
+        );
+      }
     }
   }
   try {
@@ -283,25 +346,31 @@ Future<String> _uploadAfterIntent({
   ensureIntent,
 }) async {
   // TAS-882: [ensureIntent] returns an intent reason code, not text.
-  final intentReason = await (ensureIntent ?? _defaultEnsureIntent)(
+  if (ensureIntent != null) {
+    final intentReason = await ensureIntent(
+      folderId: folderId,
+      companyUID: companyUID,
+    );
+    if (intentReason != null) {
+      throw SupervisorDocReuploadException(intentReason);
+    }
+    return uploadFile(path, file);
+  }
+  // TAS-903: an unknown failure keeps its problem number for the screen.
+  final intent = await ensureStorageUploadIntentResult(
     folderId: folderId,
     companyUID: companyUID,
+    where: 'docReplace',
   );
-  if (intentReason != null) {
-    throw SupervisorDocReuploadException(intentReason);
+  final reason = intent.reason;
+  if (reason != null) {
+    throw SupervisorDocReuploadException(
+      reason,
+      problemCode: intent.problemCode,
+    );
   }
   return uploadFile(path, file);
 }
-
-Future<String?> _defaultEnsureIntent({
-  required String folderId,
-  required String companyUID,
-  FirebaseFunctions? functions,
-}) => ensureStorageUploadIntentReason(
-  folderId: folderId,
-  companyUID: companyUID,
-  functions: functions,
-);
 
 /// Server-side supervisor active→pending document replace (Mohamed 2026-11-15).
 class SupervisorDelegateDocReuploadRemote {

@@ -4,13 +4,16 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     // ==================== HELPER FUNCTIONS ====================
+    // TAS-1005: the phone-change probe user's token opens nothing.
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
     // Anonymous tokens count as authenticated. Use this to close that hole.
     function isNonAnonymous() {
       return request.auth != null
-        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
 
     function isStorageGlobalRole(role) {

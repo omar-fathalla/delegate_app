@@ -44,6 +44,7 @@ LoadCompanyDelegates loadCompanyDelegatesFor(Delegate admin) =>
       organizationUID: admin.companyUID.isNotEmpty ? '' : admin.organizationUID,
       companyUID: admin.companyUID,
       preferOrganizationUID: admin.organizationUID,
+      keepListOnReload: true,
     );
 
 class AdminDelegatesScreen extends StatelessWidget {
@@ -140,6 +141,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
     final selectedOrgKey = selectedOrgRaw == null
         ? null
         : chainCompareKey(selectedOrgRaw);
+    // TAS-922: the menu shows one entry per chain, so the choice covers every
+    // org doc of that chain (a delegate may match only by its doc id).
+    final selectedGroup = selectedOrgRaw == null
+        ? null
+        : _chainGroupOf(_selectedOrgUID!, selectedOrgRaw);
+    final selectedIds = <String>{
+      if (selectedGroup != null)
+        for (final e in orgsMap.entries)
+          if (_chainGroupOf(e.key, e.value) == selectedGroup) e.key,
+    };
 
     return delegates.where((delegate) {
       final matchesName =
@@ -151,7 +162,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
       final matchesOrg =
           _selectedOrgUID == null ||
           delegate.organizationUID == _selectedOrgUID ||
+          selectedIds.contains(delegate.organizationUID) ||
           (selectedOrgKey != null &&
+              selectedOrgKey.isNotEmpty &&
               (chainCompareKey(delegate.organizationName) == selectedOrgKey ||
                   delegate.allOrganizationNames.any(
                     (o) => chainCompareKey(o) == selectedOrgKey,
@@ -167,19 +180,7 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
 
     return BlocBuilder<AdminDelegatesBloc, AdminDelegatesState>(
       builder: (context, state) {
-        if (state is AdminDelegatesLoading) {
-          // TAS-601: skeleton cards while the list loads (P-08).
-          return ListView(
-            padding: const EdgeInsets.all(TashilSpacing.lg),
-            physics: const NeverScrollableScrollPhysics(),
-            children: const [
-              SummaryCardSkeleton(),
-              SummaryCardSkeleton(),
-              SummaryCardSkeleton(),
-              SummaryCardSkeleton(),
-            ],
-          );
-        } else if (state is AdminDelegatesError) {
+        if (state is AdminDelegatesError) {
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -207,9 +208,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
               ],
             ),
           );
-        } else if (state is AdminDelegatesLoaded) {
-          final allDelegates = state.delegates;
-          final fetchWarning = state.warning;
+        } else {
+          // TAS-894: loading (first open) draws the same Scaffold with the
+          // search, filters and FAB, and skeleton cards in place of the list.
+          // Opened as its own route (super admin) this Scaffold is the only
+          // one, so a snackbar shown meanwhile is not held back until the
+          // load ends.
+          final loaded = state is AdminDelegatesLoaded ? state : null;
+          final isLoading = loaded == null;
+          final allDelegates = loaded?.delegates ?? const <Delegate>[];
+          final fetchWarning = loaded?.warning;
 
           // Build dynamic map of organizations from fetched orgs + loaded
           // delegates. TAS-881: values are raw names (localized when drawn).
@@ -253,6 +261,11 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           final scaffold = Scaffold(
             body: Column(
               children: [
+                // TAS-894: a reload behind the list (after an edit / suspend).
+                if (loaded?.refreshing ?? false)
+                  const LinearProgressIndicator(
+                    key: Key('admin_delegates_refreshing'),
+                  ),
                 if (fetchWarning != null && fetchWarning.isNotEmpty)
                   MaterialBanner(
                     content: Text(fetchWarning),
@@ -395,56 +408,73 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                 // ── Compact Delegate List ──
                 Expanded(
                   // TAS-601: the kit's pull to refresh (P-09).
-                  child: PullToRefresh(
-                    onRefresh: () async {
-                      AdminDelegatesBloc.clearCache();
-                      context.read<AdminDelegatesBloc>().add(
-                        loadCompanyDelegatesFor(widget.adminDelegate),
-                      );
-                      await _loadOrganizations();
-                    },
-                    child: filteredDelegates.isEmpty
-                        ? SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            child: SizedBox(
-                              height: MediaQuery.of(context).size.height * 0.5,
-                              child: _NoResultsView(
-                                isSearching:
-                                    _searchController.text.isNotEmpty ||
-                                    _selectedStatus != null ||
-                                    _selectedOrgUID != null,
-                                allEmpty: allDelegates.isEmpty,
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.only(
-                              left: 14,
-                              right: 14,
-                              top: 8,
-                              bottom: 88,
-                            ),
-                            itemCount: filteredDelegates.length,
-                            separatorBuilder: (context, index) =>
-                                const SizedBox(height: 6),
-                            itemBuilder: (context, index) {
-                              final delegate = filteredDelegates[index];
-                              return _CompactDelegateTile(
-                                delegate: delegate,
-                                adminDelegate: widget.adminDelegate,
-                                onRefresh: () {
-                                  AdminDelegatesBloc.clearCache();
-                                  context.read<AdminDelegatesBloc>().add(
-                                    loadCompanyDelegatesFor(
-                                      widget.adminDelegate,
+                  child: isLoading
+                      // TAS-601: skeleton cards while the list loads (P-08).
+                      ? ListView(
+                          key: const Key('admin_delegates_skeleton'),
+                          padding: const EdgeInsets.all(TashilSpacing.lg),
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: const [
+                            SummaryCardSkeleton(),
+                            SummaryCardSkeleton(),
+                            SummaryCardSkeleton(),
+                            SummaryCardSkeleton(),
+                          ],
+                        )
+                      : PullToRefresh(
+                          onRefresh: () async {
+                            AdminDelegatesBloc.clearCache();
+                            context.read<AdminDelegatesBloc>().add(
+                              loadCompanyDelegatesFor(widget.adminDelegate),
+                            );
+                            await _loadOrganizations();
+                          },
+                          child: filteredDelegates.isEmpty
+                              ? SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: SizedBox(
+                                    height:
+                                        MediaQuery.of(context).size.height *
+                                        0.5,
+                                    child: _NoResultsView(
+                                      isSearching:
+                                          _searchController.text.isNotEmpty ||
+                                          _selectedStatus != null ||
+                                          _selectedOrgUID != null,
+                                      allEmpty: allDelegates.isEmpty,
                                     ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                  ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.only(
+                                    left: 14,
+                                    right: 14,
+                                    top: 8,
+                                    bottom: 88,
+                                  ),
+                                  itemCount: filteredDelegates.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(height: 6),
+                                  itemBuilder: (context, index) {
+                                    final delegate = filteredDelegates[index];
+                                    return _CompactDelegateTile(
+                                      delegate: delegate,
+                                      adminDelegate: widget.adminDelegate,
+                                      onRefresh: () {
+                                        AdminDelegatesBloc.clearCache();
+                                        context.read<AdminDelegatesBloc>().add(
+                                          loadCompanyDelegatesFor(
+                                            widget.adminDelegate,
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
+                        ),
                 ),
               ],
             ),
@@ -452,7 +482,6 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
           );
           return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
         }
-        return const SizedBox();
       },
     );
   }
@@ -472,6 +501,13 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
         return l10n.pendingStatus;
     }
   }
+}
+
+/// TAS-922: the chain an org doc belongs to in the chain filter. A doc with
+/// a blank name has no chain, so it stays on its own entry.
+String _chainGroupOf(String docId, String raw) {
+  final key = chainCompareKey(raw);
+  return key.isEmpty ? 'doc:$docId' : key;
 }
 
 /// Value of the «all chains» entry in [_ChainFilterMenu]. A fixed value
@@ -496,15 +532,18 @@ class _ChainFilterMenu extends StatelessWidget {
   final ValueChanged<String?> onSelected;
 
   // TAS-881: compare chains by identity (chainCompareKey), not by the
-  // display text, which follows the app language.
-  int _countFor(MapEntry<String, String> entry) {
-    final entryKey = chainCompareKey(entry.value);
+  // display text, which follows the app language. TAS-922: [groupIds] are
+  // all the org docs of that chain.
+  int _countFor(String chainKey, Set<String> groupIds) {
     return allDelegates
         .where(
           (d) =>
-              d.organizationUID == entry.key ||
-              chainCompareKey(d.organizationName) == entryKey ||
-              d.allOrganizationNames.any((o) => chainCompareKey(o) == entryKey),
+              groupIds.contains(d.organizationUID) ||
+              (chainKey.isNotEmpty &&
+                  (chainCompareKey(d.organizationName) == chainKey ||
+                      d.allOrganizationNames.any(
+                        (o) => chainCompareKey(o) == chainKey,
+                      ))),
         )
         .length;
   }
@@ -512,17 +551,34 @@ class _ChainFilterMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final selection = selectedOrgUID ?? _kAllChains;
+    // TAS-922: one entry per chain. Two org docs of one chain (e.g.
+    // «فتح الله (تجريبي)» and «فتح الله ماركت (تجريبي)») showed as two
+    // identical entries with the same count, although the count and the
+    // filter already treat them as one chain. The first doc is the value.
+    final firstIdOfChain = <String, String>{};
+    final idsOfChain = <String, Set<String>>{};
+    for (final entry in orgsMap.entries) {
+      final group = _chainGroupOf(entry.key, entry.value);
+      firstIdOfChain.putIfAbsent(group, () => entry.key);
+      idsOfChain.putIfAbsent(group, () => <String>{}).add(entry.key);
+    }
+    var selection = selectedOrgUID ?? _kAllChains;
+    final selectedRaw = orgsMap[selection];
+    if (selectedRaw != null) {
+      selection =
+          firstIdOfChain[_chainGroupOf(selection, selectedRaw)] ?? selection;
+    }
     final entries = [
       DropdownMenuEntry(
         value: _kAllChains,
         label: l10n.supDelAllChainsCount(allDelegates.length),
       ),
-      for (final entry in orgsMap.entries)
+      for (final MapEntry(key: group, value: id) in firstIdOfChain.entries)
         DropdownMenuEntry(
-          value: entry.key,
+          value: id,
           label:
-              '${localizeChainName(entry.value, l10n)} (${_countFor(entry)})',
+              '${localizeChainName(orgsMap[id]!, l10n)} '
+              '(${_countFor(chainCompareKey(orgsMap[id]!), idsOfChain[group]!)})',
         ),
     ];
     final selectedLabel = entries
@@ -536,8 +592,8 @@ class _ChainFilterMenu extends StatelessWidget {
       ),
       initialSelection: selection,
       expandedInsets: EdgeInsets.zero,
-      enableFilter: orgsMap.length > 6,
-      requestFocusOnTap: orgsMap.length > 6,
+      enableFilter: firstIdOfChain.length > 6,
+      requestFocusOnTap: firstIdOfChain.length > 6,
       leadingIcon: const Icon(Icons.storefront_rounded),
       label: Text(l10n.attChainLabel),
       dropdownMenuEntries: entries,
@@ -946,7 +1002,8 @@ class _CompactDelegateTile extends StatelessWidget {
               ? l10n.supDelForceLogoutSingleCopy(delegate.fullName)
               : l10n.supDelForceLogoutDone(delegate.fullName),
         );
-        onRefresh?.call();
+        // TAS-894: no reload here. The card shows neither requireReLogin
+        // nor forceLogoutAt, so a reload of every chain changed nothing.
       }
     }
   }
@@ -1042,24 +1099,12 @@ class _CompactDelegateTile extends StatelessWidget {
       builder: (ctx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            // TAS-625: the drag handle comes from the sheet theme.
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Handle bar
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
                 // Title row
                 Row(
                   children: [

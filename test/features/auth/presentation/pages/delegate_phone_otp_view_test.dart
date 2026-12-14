@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -89,6 +92,84 @@ class _FakeOtpClient implements DelegatePhoneOtpClient {
   }
 }
 
+/// One scripted [DelegatePhoneOtpClient.sendCode] call (TAS-897).
+typedef _SendStep =
+    Future<void> Function({
+      required void Function(OtpCodeDispatch sent) onCodeSent,
+      required void Function(PhoneOtpLinkException error) onFailed,
+    });
+
+/// Runs one [_SendStep] per send, in order; the last one repeats.
+class _ScriptedOtpClient implements DelegatePhoneOtpClient {
+  _ScriptedOtpClient(this.steps);
+
+  final List<_SendStep> steps;
+  final List<int?> resendTokens = [];
+  String? confirmedCode;
+  final List<String> confirmedIds = [];
+  final List<void Function()?> timeouts = [];
+  PhoneOtpLinkException? confirmError;
+
+  int get sendCount => resendTokens.length;
+
+  @override
+  Future<void> sendCode({
+    required String e164Phone,
+    int? forceResendingToken,
+    required void Function(OtpCodeDispatch sent) onCodeSent,
+    required void Function() onAutoVerified,
+    required void Function(PhoneOtpLinkException error) onFailed,
+    void Function()? onAutoRetrievalTimeout,
+  }) {
+    final index = resendTokens.length;
+    resendTokens.add(forceResendingToken);
+    timeouts.add(onAutoRetrievalTimeout);
+    final step = steps[index < steps.length ? index : steps.length - 1];
+    return step(onCodeSent: onCodeSent, onFailed: onFailed);
+  }
+
+  @override
+  Future<void> confirmCode({
+    required String verificationId,
+    required String smsCode,
+  }) async {
+    confirmedCode = smsCode;
+    confirmedIds.add(verificationId);
+    final error = confirmError;
+    if (error != null) throw error;
+  }
+}
+
+const _otherFailure = PhoneOtpLinkException(
+  PhoneOtpLinkFailure.other,
+  'arabic fallback',
+);
+
+Future<void> _failWith({
+  required void Function(OtpCodeDispatch sent) onCodeSent,
+  required void Function(PhoneOtpLinkException error) onFailed,
+}) async => onFailed(_otherFailure);
+
+Future<void> _throwOnSend({
+  required void Function(OtpCodeDispatch sent) onCodeSent,
+  required void Function(PhoneOtpLinkException error) onFailed,
+}) async => throw StateError('verifyPhoneNumber failed');
+
+Future<void> _codeSent({
+  required void Function(OtpCodeDispatch sent) onCodeSent,
+  required void Function(PhoneOtpLinkException error) onFailed,
+}) async => onCodeSent(
+  const OtpCodeDispatch(verificationId: 'verification-2', resendToken: 9),
+);
+
+_SendStep _codeSentThenFailed(PhoneOtpLinkFailure failure) =>
+    ({required onCodeSent, required onFailed}) async {
+      onCodeSent(
+        const OtpCodeDispatch(verificationId: 'verification-3', resendToken: 7),
+      );
+      onFailed(PhoneOtpLinkException(failure, 'arabic fallback'));
+    };
+
 void main() {
   late MockAuthBloc bloc;
 
@@ -103,7 +184,7 @@ void main() {
   });
 
   Widget host(
-    _FakeOtpClient client, {
+    DelegatePhoneOtpClient client, {
     Locale locale = const Locale('ar'),
     SmsRetriever? smsRetriever,
   }) {
@@ -481,5 +562,335 @@ void main() {
         expect(find.text(l10n.phoneOtpEnterCode), findsOneWidget);
       });
     }
+  });
+
+  group('TAS-897 a failed send can be retried', () {
+    final ar = AppLocalizationsAr();
+    final en = AppLocalizationsEn();
+
+    TextButton resendButton(WidgetTester tester) => tester.widget<TextButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.refresh_rounded),
+        matching: find.byWidgetPredicate((w) => w is TextButton),
+      ),
+    );
+
+    String? shownError(WidgetTester tester) {
+      final finder = find.byKey(const ValueKey('phone_otp_error'));
+      if (finder.evaluate().isEmpty) return null;
+      return tester.widget<Text>(finder).data;
+    }
+
+    final failures = <String, _SendStep>{
+      'onFailed': _failWith,
+      'a thrown error': _throwOnSend,
+    };
+    failures.forEach((name, failedSend) {
+      testWidgets('after $name: resend opens in 10 s, typing keeps the '
+          'message, the second send confirms', (tester) async {
+        final client = _ScriptedOtpClient([failedSend, _codeSent]);
+        await tester.pumpWidget(host(client));
+        await tester.pump();
+        await tester.pump();
+
+        expect(shownError(tester), ar.phoneOtpSendFailed);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(resendButton(tester).onPressed, isNull);
+        expect(find.text(ar.phoneOtpResendIn(10)), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 9));
+        expect(resendButton(tester).onPressed, isNull);
+        await tester.pump(const Duration(seconds: 1));
+        expect(resendButton(tester).onPressed, isNotNull);
+
+        // Typing does not hide the send error or lock resend.
+        await tester.enterText(find.byType(EditableText), '123');
+        await tester.pump();
+        expect(shownError(tester), ar.phoneOtpSendFailed);
+        expect(resendButton(tester).onPressed, isNotNull);
+
+        // A full code with nothing sent is not kept in silence: the message
+        // stays, and neither completion nor Done confirms anything.
+        await tester.enterText(find.byType(EditableText), '123456');
+        await tester.pump();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(client.confirmedCode, isNull);
+        expect(shownError(tester), ar.phoneOtpSendFailed);
+
+        await tester.tap(find.text(ar.phoneOtpResend));
+        await tester.pump();
+        await tester.pump();
+
+        expect(client.sendCount, 2);
+        expect(client.resendTokens.last, isNull);
+        expect(shownError(tester), isNull);
+        expect(find.text(ar.phoneOtpResendIn(60)), findsOneWidget);
+
+        await tester.enterText(find.byType(EditableText), '654321');
+        await tester.pump();
+        expect(client.confirmedCode, '654321');
+        verify(() => bloc.add(const PhoneOtpVerified())).called(1);
+      });
+    });
+
+    testWidgets('confirm and cancel colours come from the button, so a '
+        'disabled confirm looks disabled', (tester) async {
+      await tester.pumpWidget(host(_ScriptedOtpClient([_failWith])));
+      await tester.pump();
+      await tester.pump();
+
+      final confirm = find.widgetWithText(TextButton, ar.otpConfirm);
+      expect(tester.widget<TextButton>(confirm).onPressed, isNull);
+      final primary = Theme.of(tester.element(confirm)).colorScheme.primary;
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text(ar.otpConfirm),
+      );
+      expect(paragraph.text.style?.color, isNot(primary));
+    });
+
+    testWidgets('resend: the old message stays next to the spinner, and a '
+        'code typed before codeSent is confirmed after it', (tester) async {
+      final release = Completer<void>();
+      final client = _ScriptedOtpClient([
+        _failWith,
+        ({required onCodeSent, required onFailed}) async {
+          await release.future;
+          onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
+        },
+      ]);
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+
+      await tester.tap(find.text(ar.phoneOtpResend));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(shownError(tester), ar.phoneOtpSendFailed);
+
+      await tester.enterText(find.byType(EditableText), '777888');
+      await tester.pump();
+      expect(client.confirmedCode, isNull);
+
+      release.complete();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(shownError(tester), isNull);
+      expect(client.confirmedCode, '777888');
+      verify(() => bloc.add(const PhoneOtpVerified())).called(1);
+    });
+
+    for (final locale in const [Locale('ar'), Locale('en')]) {
+      final l10n = locale.languageCode == 'en' ? en : ar;
+      final cases = <PhoneOtpLinkFailure, String>{
+        PhoneOtpLinkFailure.credentialAlreadyInUse: l10n.phoneOtpAlreadyInUse,
+        PhoneOtpLinkFailure.other: l10n.phoneOtpGeneric,
+      };
+      cases.forEach((failure, text) {
+        testWidgets('a failed auto-link after codeSent (${failure.name}, '
+            '${locale.languageCode}) keeps the 60 s cooldown and clears on '
+            'typing', (tester) async {
+          final client = _ScriptedOtpClient([_codeSentThenFailed(failure)]);
+          await tester.pumpWidget(host(client, locale: locale));
+          await tester.pump();
+          await tester.pump();
+
+          expect(shownError(tester), text);
+          expect(shownError(tester), isNot(l10n.phoneOtpSendFailed));
+          expect(find.text(l10n.phoneOtpResendIn(60)), findsOneWidget);
+          await tester.pump(const Duration(seconds: 10));
+          expect(resendButton(tester).onPressed, isNull);
+
+          await tester.enterText(find.byType(EditableText), '1');
+          await tester.pump();
+          expect(shownError(tester), isNull);
+        });
+      });
+    }
+
+    testWidgets('after a failed resend, a wrong earlier code shows the confirm '
+        'error, and the send error comes back on typing', (tester) async {
+      final client = _ScriptedOtpClient([_codeSent, _failWith])
+        ..confirmError = const PhoneOtpLinkException(
+          PhoneOtpLinkFailure.invalidCode,
+          'arabic fallback',
+        );
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 60));
+
+      await tester.tap(find.text(ar.phoneOtpResend));
+      await tester.pump();
+      await tester.pump();
+      expect(shownError(tester), ar.phoneOtpSendFailed);
+
+      // The first code is still valid; its result must show.
+      await tester.enterText(find.byType(EditableText), '000000');
+      await tester.pump();
+      expect(client.confirmedCode, '000000');
+      expect(shownError(tester), ar.phoneOtpInvalidCode);
+
+      await tester.enterText(find.byType(EditableText), '0');
+      await tester.pump();
+      expect(shownError(tester), ar.phoneOtpSendFailed);
+    });
+
+    // TAS-920: during a resend the old verificationId is still set. A code
+    // entered before the new codeSent must be confirmed on the NEW id.
+    for (final how in const ['typed', 'submitted', 'retriever']) {
+      testWidgets('resend after codeSent: a $how code before the new codeSent '
+          'is confirmed on the new id', (tester) async {
+        final release = Completer<void>();
+        final client = _ScriptedOtpClient([
+          _codeSent,
+          ({required onCodeSent, required onFailed}) async {
+            await release.future;
+            onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
+          },
+        ]);
+        await tester.pumpWidget(host(
+          client,
+          // The second listen starts with the resend's new Pinput.
+          smsRetriever: how == 'retriever'
+              ? _ScriptedSmsRetriever(const [null, '777888'])
+              : null,
+        ));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 60));
+
+        await tester.tap(find.text(ar.phoneOtpResend));
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+        if (how != 'retriever') {
+          await tester.enterText(find.byType(EditableText), '777888');
+        }
+        if (how == 'submitted') {
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+        }
+        await tester.pump();
+        await tester.pump();
+        expect(client.confirmedIds, isEmpty);
+
+        release.complete();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+
+        expect(client.confirmedIds, ['verification-4']);
+        expect(client.confirmedCode, '777888');
+        verify(() => bloc.add(const PhoneOtpVerified())).called(1);
+      });
+    }
+
+    testWidgets('an old send\'s auto-retrieval timeout does not end the '
+        'resend, so a new code still waits for the new id', (tester) async {
+      final release = Completer<void>();
+      final client = _ScriptedOtpClient([
+        _codeSent,
+        ({required onCodeSent, required onFailed}) async {
+          await release.future;
+          onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
+        },
+      ]);
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 60));
+      await tester.tap(find.text(ar.phoneOtpResend));
+      await tester.pump();
+
+      client.timeouts.first!();
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText), '777888');
+      await tester.pump();
+      expect(client.confirmedIds, isEmpty);
+      release.complete();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(client.confirmedIds, ['verification-4']);
+    });
+
+    testWidgets('a held code that the user edits is not confirmed at codeSent',
+        (tester) async {
+      final release = Completer<void>();
+      final client = _ScriptedOtpClient([
+        _codeSent,
+        ({required onCodeSent, required onFailed}) async {
+          await release.future;
+          onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
+        },
+      ]);
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 60));
+      await tester.tap(find.text(ar.phoneOtpResend));
+      await tester.pump();
+
+      await tester.enterText(find.byType(EditableText), '777889');
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), '77788');
+      await tester.pump();
+      release.complete();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(client.confirmedIds, isEmpty);
+    });
+
+    testWidgets('a code entered during a resend that then fails stays for '
+        '«تأكيد» on the old id', (tester) async {
+      final release = Completer<void>();
+      final client = _ScriptedOtpClient([
+        _codeSent,
+        ({required onCodeSent, required onFailed}) async {
+          await release.future;
+          onFailed(_otherFailure);
+        },
+      ]);
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 60));
+
+      await tester.tap(find.text(ar.phoneOtpResend));
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), '123456');
+      await tester.pump();
+      release.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(client.confirmedIds, isEmpty);
+      expect(shownError(tester), ar.phoneOtpSendFailed);
+
+      await tester.tap(find.text(ar.otpConfirm));
+      await tester.pump();
+      await tester.pump();
+      expect(client.confirmedIds, ['verification-2']);
+      expect(client.confirmedCode, '123456');
+    });
+
+    testWidgets('an expired session after codeSent opens resend at once', (
+      tester,
+    ) async {
+      final client = _ScriptedOtpClient([
+        _codeSentThenFailed(PhoneOtpLinkFailure.expired),
+      ]);
+      await tester.pumpWidget(host(client));
+      await tester.pump();
+      await tester.pump();
+
+      expect(shownError(tester), ar.phoneOtpExpired);
+      expect(resendButton(tester).onPressed, isNotNull);
+    });
   });
 }
