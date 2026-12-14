@@ -17,7 +17,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
-const {doc, setDoc, getDoc, getDocs, updateDoc, collection, query, where, Timestamp} = require("firebase/firestore");
+const {doc, setDoc, getDoc, getDocs, updateDoc, collection, collectionGroup, query, where, limit, Timestamp} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas980-org";
 const OTHER_ORG = "seed-fake-tas980-org-other";
@@ -48,6 +48,18 @@ before(async () => {
     });
     await setDoc(doc(db, `users/${OTHER_DEL}`), {
       role: "delegate", companyUID: "seed-fake-tas980-co-other", organizationUID: OTHER_ORG, fake: true,
+    });
+    // TAS-991: a delegate whose main chain is OTHER_ORG, linked to ORG by
+    // organizationUIDs, with a copy under ORG.
+    await setDoc(doc(db, "users/seed-fake-tas991-del"), {
+      role: "delegate", companyUID: "seed-fake-tas980-co-other", organizationUID: OTHER_ORG,
+      organizationUIDs: [OTHER_ORG, ORG], fake: true,
+    });
+    await setDoc(doc(db, `organizations/${ORG}/companies/seed-fake-tas980-co-other/delegates/seed-fake-tas991-del`), {
+      uid: "seed-fake-tas991-del", organizationUID: ORG, companyUID: "seed-fake-tas980-co-other", fake: true,
+    });
+    await setDoc(doc(db, `organizations/${OTHER_ORG}/companies/seed-fake-tas980-co-other/delegates/seed-fake-tas991-del`), {
+      uid: "seed-fake-tas991-del", organizationUID: OTHER_ORG, companyUID: "seed-fake-tas980-co-other", fake: true,
     });
     const at = Timestamp.fromDate(new Date(2026, 11, 9, 10));
     await setDoc(doc(db, "attendance_logs/new"), {
@@ -106,6 +118,22 @@ describe("TAS-980 chain admin (empty companyUID) on the delegate detail", () => 
     await assertSucceeds(getDoc(doc(asStaff("oa"), `users/${DEL}`)));
     await assertFails(getDoc(doc(asStaff("oa"), `users/${OTHER_DEL}`)));
   });
+});
+
+describe("TAS-991 chain admin opens a delegate linked by organizationUIDs", () => {
+  const copies = (db, org) => getDocs(query(collectionGroup(db, "delegates"),
+    where("organizationUID", "==", org), where("uid", "==", "seed-fake-tas991-del"), limit(5)));
+
+  test("users/{id} stays refused (rules unchanged)", () =>
+    assertFails(getDoc(doc(asStaff("oa"), "users/seed-fake-tas991-del"))));
+
+  test("the copy in its chain is readable by the collection-group query", async () => {
+    const snap = await assertSucceeds(copies(asStaff("oa"), ORG));
+    if (snap.size !== 1) throw new Error(`expected 1 copy, got ${snap.size}`);
+  });
+
+  test("the same query for another chain is refused", () =>
+    assertFails(copies(asStaff("oa"), OTHER_ORG)));
 });
 
 describe("TAS-980 regression: company admin and super admin", () => {
