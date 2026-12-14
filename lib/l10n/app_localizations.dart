@@ -19384,6 +19384,18 @@ abstract class AppLocalizations {
   /// **'Connection error – reload the page'**
   String get firestoreReloadMessage;
 
+  /// TAS-528 a deferred web screen failed to load after a new deploy
+  ///
+  /// In en, this message translates to:
+  /// **'A new version is available'**
+  String get deferredUpdateTitle;
+
+  /// TAS-528 a deferred web screen failed to load after a new deploy
+  ///
+  /// In en, this message translates to:
+  /// **'This page was updated. Reload the page to open the new version.'**
+  String get deferredUpdateMessage;
+
   /// TAS-916 Firestore web client reload banner and add-branch sheet
   ///
   /// In en, this message translates to:

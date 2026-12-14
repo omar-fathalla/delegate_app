@@ -55,6 +55,15 @@
         ]
       },
       {
+        "source": "/main.dart.js*",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate, s-maxage=31536000"
+          }
+        ]
+      },
+      {
         "source": "/@(favicon.ico|favicon.png|apple-touch-icon.png|og-image.png|og-image-512.png)",
         "headers": [
           {

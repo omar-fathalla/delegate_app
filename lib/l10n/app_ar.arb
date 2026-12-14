@@ -5673,6 +5673,8 @@
   "mppDeleteWarning": "سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.",
   "mppRequestedBranches": "{count, plural, other{الفروع المطلوبة للتصوير ({count})}}",
   "firestoreReloadMessage": "حدث خطأ في الاتصال – أعد تحميل الصفحة",
+  "deferredUpdateTitle": "فيه نسخة جديدة من النظام",
+  "deferredUpdateMessage": "الصفحة دي اتحدثت. أعد تحميل الصفحة علشان تفتح النسخة الجديدة.",
   "firestoreReloadButton": "إعادة تحميل الصفحة",
   "mktExportNoRecords": "لا توجد سجلات مطابقة للخيارات المحددة",
   "mktExportSuccess": "تم تصدير كشف Excel بنجاح: {fileName}",

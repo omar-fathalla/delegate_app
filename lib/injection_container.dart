@@ -15,18 +15,9 @@ import 'package:delegate_app/features/admin/domain/usecases/add_branch.dart';
 import 'package:delegate_app/features/admin/domain/usecases/delete_branch.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_branches.dart';
 import 'package:delegate_app/features/admin/domain/usecases/update_branch.dart';
-import 'package:delegate_app/features/admin/domain/usecases/create_admin.dart';
-import 'package:delegate_app/features/admin/domain/usecases/delete_admin_user.dart';
-import 'package:delegate_app/features/admin/domain/usecases/get_admins.dart';
-import 'package:delegate_app/features/admin/domain/usecases/get_organizations.dart';
-import 'package:delegate_app/features/admin/domain/usecases/get_companies_for_org.dart';
-import 'package:delegate_app/features/admin/domain/usecases/suspend_admin_user.dart';
-import 'package:delegate_app/features/admin/domain/usecases/update_admin_user.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_dashboard_summary.dart';
-import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
 import 'package:delegate_app/features/admin/domain/usecases/search_companies_by_code.dart';
-import 'package:delegate_app/features/admin/domain/usecases/get_companies.dart';
 import 'package:delegate_app/features/admin/domain/repositories/company_repository.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
 import 'package:delegate_app/features/admin/data/repositories/company_repository_impl.dart';
@@ -35,9 +26,6 @@ import 'package:delegate_app/features/admin/data/datasources/company_remote_data
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_dashboard_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
-import 'package:delegate_app/features/admin/presentation/bloc/create_admin_bloc.dart';
-import 'package:delegate_app/features/admin/presentation/bloc/manage_admins_bloc.dart';
-import 'package:delegate_app/features/admin/presentation/bloc/manage_marketing_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/company_search_bloc.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
@@ -46,18 +34,10 @@ import 'package:delegate_app/features/marketing/data/datasources/marketing_remot
 import 'package:delegate_app/features/marketing/data/repositories/marketing_repository_impl.dart';
 import 'package:delegate_app/features/marketing/data/services/branch_preference_service.dart';
 import 'package:delegate_app/features/marketing/data/services/delegate_profile_cache.dart';
-import 'package:delegate_app/features/marketing/data/services/floor_verification_service.dart';
 import 'package:delegate_app/features/marketing/domain/repositories/marketing_repository.dart';
 import 'package:delegate_app/features/marketing/domain/usecases/get_marketing_companies.dart';
 import 'package:delegate_app/features/marketing/domain/usecases/get_marketing_delegates.dart';
 import 'package:delegate_app/features/marketing/presentation/bloc/marketing_bloc.dart';
-import 'package:delegate_app/features/marketing_search/data/datasources/marketing_search_remote_datasource.dart';
-import 'package:delegate_app/features/marketing_search/data/repositories/marketing_search_repository_impl.dart';
-import 'package:delegate_app/features/marketing_search/domain/repositories/marketing_search_repository.dart';
-import 'package:delegate_app/features/marketing_search/domain/usecases/search_company_by_code.dart';
-import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_phone.dart';
-import 'package:delegate_app/features/marketing_search/domain/usecases/search_delegate_by_name.dart';
-import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
@@ -134,13 +114,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:delegate_app/features/feedback/feedback_injection.dart';
-import 'package:delegate_app/features/private_label/private_label_injection.dart';
 import 'package:delegate_app/core/services/trusted_time_service.dart';
 import 'package:delegate_app/core/services/trusted_time_anchor.dart';
 import 'package:delegate_app/core/services/subscription_promo_config.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/core/utils/promo_clock_binding.dart';
 import 'package:get_it/get_it.dart';
+import 'package:delegate_app/config/routes/role_shells/role_dependencies_hook.dart';
 
 // Photo Permission Feature Imports
 import 'package:delegate_app/core/services/sync_manager.dart';
@@ -354,25 +334,6 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     ),
   );
 
-  // Create Admin BLoC
-  sl.registerFactory(
-    () => CreateAdminBloc(
-      createAdmin: sl(),
-      getOrganizations: sl(),
-      getCompaniesForOrg: sl(),
-    ),
-  );
-
-  // Manage Admins BLoC
-  sl.registerFactory(
-    () => ManageAdminsBloc(
-      getAdmins: sl(),
-      deleteAdminUser: sl(),
-      suspendAdminUser: sl(),
-      updateAdminUser: sl(),
-    ),
-  );
-
   // Admin Delegates BLoC
   sl.registerFactory(() => AdminDelegatesBloc(getCompanyDelegates: sl()));
 
@@ -382,31 +343,14 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   // Company Search BLoC
   sl.registerFactory(() => CompanySearchBloc(searchCompaniesByCode: sl()));
 
-  // Manage Marketing BLoC
-  sl.registerFactory(
-    () => ManageMarketingBloc(
-      getMarketingEmployees: sl(),
-      adminRepository: sl(),
-    ),
-  );
-
   // Use cases
   sl.registerLazySingleton(() => GetBranches(sl()));
   sl.registerLazySingleton(() => AddBranch(sl()));
   sl.registerLazySingleton(() => UpdateBranch(sl()));
   sl.registerLazySingleton(() => DeleteBranch(sl()));
-  sl.registerLazySingleton(() => CreateAdmin(sl()));
-  sl.registerLazySingleton(() => GetAdmins(sl()));
-  sl.registerLazySingleton(() => GetOrganizations(sl()));
-  sl.registerLazySingleton(() => GetCompaniesForOrg(sl()));
-  sl.registerLazySingleton(() => DeleteAdminUser(sl()));
-  sl.registerLazySingleton(() => SuspendAdminUser(sl()));
-  sl.registerLazySingleton(() => UpdateAdminUser(sl()));
   sl.registerLazySingleton(() => GetCompanyDelegates(sl()));
   sl.registerLazySingleton(() => GetDashboardSummary(sl()));
-  sl.registerLazySingleton(() => GetMarketingEmployees(sl()));
   sl.registerLazySingleton(() => SearchCompaniesByCode(sl()));
-  sl.registerLazySingleton(() => GetCompanies(sl()));
 
   // Repository
   sl.registerLazySingleton<AdminRepository>(
@@ -528,15 +472,13 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
   // ! Features - Feedback
   initFeedbackDependencies();
 
-  // ! Features - Private Label (توثيق يومي + KPI شهري)
-  initPrivateLabelDependencies();
+  // ! Role shells deferred on web (admin tools, private label, marketing
+  // search): registered here on mobile, after loadLibrary() on web (TAS-528).
+  registerRoleDependenciesEagerly();
 
   // ! Features - Marketing
   sl.registerLazySingleton(
     () => BranchPreferenceService(prefs: sl()),
-  );
-  sl.registerLazySingleton(
-    () => FloorVerificationService(prefs: sl(), firestore: sl()),
   );
   sl.registerLazySingleton(
     () => DelegateProfileCache(prefs: sl()),
@@ -564,41 +506,6 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
     () => MarketingRemoteDataSourceImpl(
       firestore: sl(),
       profileCache: sl(),
-      // TAS-484: company-bound marketing stays on its company.
-      // TAS-548: the current session first; the saved copy only exists
-      // with «تذكرني».
-      companyScope: () => marketingCompanyScope(
-        CurrentSession.orFallback(
-          () => sl<AuthLocalDataSource>().getCachedDelegateData(),
-        ),
-      ),
-    ),
-  );
-
-  // ! Features - Marketing Search
-  // Bloc
-  sl.registerFactory(
-    () => MarketingSearchBloc(
-      searchCompanyByCode: sl(),
-      searchDelegateByPhone: sl(),
-      searchDelegateByName: sl(),
-    ),
-  );
-
-  // Use cases
-  sl.registerLazySingleton(() => SearchCompanyByCode(sl()));
-  sl.registerLazySingleton(() => SearchDelegateByPhone(sl()));
-  sl.registerLazySingleton(() => SearchDelegateByName(sl()));
-
-  // Repository
-  sl.registerLazySingleton<MarketingSearchRepository>(
-    () => MarketingSearchRepositoryImpl(remoteDataSource: sl()),
-  );
-
-  // Data source
-  sl.registerLazySingleton<MarketingSearchRemoteDataSource>(
-    () => MarketingSearchRemoteDataSourceImpl(
-      firestore: sl(),
       // TAS-484: company-bound marketing stays on its company.
       // TAS-548: the current session first; the saved copy only exists
       // with «تذكرني».

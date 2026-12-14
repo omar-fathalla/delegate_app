@@ -11594,6 +11594,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get firestoreReloadMessage => 'Connection error – reload the page';
 
   @override
+  String get deferredUpdateTitle => 'A new version is available';
+
+  @override
+  String get deferredUpdateMessage =>
+      'This page was updated. Reload the page to open the new version.';
+
+  @override
   String get firestoreReloadButton => 'Reload page';
 
   @override
