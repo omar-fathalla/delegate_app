@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 // TAS-917: every refusal of `submitSubscriptionRequest` carries a reason the
 // add-delegate screen shows in the app language. Arabic is the text the
 // repository returned before; English has no Arabic letter; an unexpected
@@ -189,6 +192,32 @@ void main() {
     expect(f.problemCode, isNull);
     expect(subscriptionFailureText(_en, f), _en.uploadIntentErrNetwork);
     expect(subscriptionFailureText(_ar, f), _ar.uploadIntentErrNetwork);
+  });
+
+  test('a socket or timeout error counts as network', () {
+    for (final e in [
+      const SocketException('offline'),
+      TimeoutException('slow'),
+    ]) {
+      expect(
+        unexpectedSubmitFailure(e, StackTrace.current).reason,
+        kSubmitNetwork,
+      );
+    }
+  });
+
+  test('a save error with an empty code: same text in both forms', () {
+    final f = submitBatchFailure(
+      _fe(''),
+      submitRequestBatchErrorMessage(_fe('')),
+    );
+    expect(f.code, isNull);
+    expect(subscriptionFailureText(_en, f), _en.subFailSaveFailed);
+  });
+
+  test('an unknown reason falls back to its own message', () {
+    const f = SubscriptionSubmitFailure('رسالة', reason: 'future_reason');
+    expect(subscriptionFailureText(_en, f), 'رسالة');
   });
 
   test('every failure is still a ServerFailure for old callers', () {

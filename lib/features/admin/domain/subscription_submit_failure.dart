@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -134,7 +137,11 @@ SubscriptionSubmitFailure submitBatchFailure(Object error, String message) {
         : (code == 'unavailable' || code == 'deadline-exceeded')
         ? kSubmitSaveNetwork
         : kSubmitSaveFailed;
-    return SubscriptionSubmitFailure(message, reason: reason, code: code);
+    return SubscriptionSubmitFailure(
+      message,
+      reason: reason,
+      code: code.isEmpty ? null : code,
+    );
   }
   return SubscriptionSubmitFailure(message, reason: kSubmitSaveFailed);
 }
@@ -148,7 +155,13 @@ const _networkCodes = {
 /// Anything unexpected: a network error says so; anything else is reported
 /// and shown as a problem number, never the raw exception text (TAS-917).
 SubscriptionSubmitFailure unexpectedSubmitFailure(Object error, StackTrace st) {
-  if (error is FirebaseException && _networkCodes.contains(error.code)) {
+  final network =
+      error is SocketException ||
+      error is TimeoutException ||
+      (error is FirebaseException && _networkCodes.contains(error.code)) ||
+      (error is FirebaseFunctionsException &&
+          _networkCodes.contains(error.code));
+  if (network) {
     return const SubscriptionSubmitFailure(
       'تعذر الاتصال. اتأكد من النت وجرّب تاني.',
       reason: kSubmitNetwork,

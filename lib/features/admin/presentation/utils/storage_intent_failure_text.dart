@@ -105,9 +105,9 @@ String subscriptionSubmitFailureText(
       return l10n.uploadIntentErrNetwork;
   }
   final problem = f.problemCode?.trim() ?? '';
-  return problem.isNotEmpty
-      ? l10n.uploadIntentErrProblem(problem)
-      : l10n.subFailSaveFailed;
+  if (problem.isNotEmpty) return l10n.uploadIntentErrProblem(problem);
+  // A reason this switch does not know yet: its own message, not a wrong one.
+  return f.message;
 }
 
 /// True for the `kIntent*` codes [storageIntentFailureText] knows.
