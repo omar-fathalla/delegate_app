@@ -21,6 +21,7 @@ import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bl
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
+import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
 
 class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionRepository {
   final FirebaseFirestore _firestore;
@@ -102,25 +103,22 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         });
         final raw = result.data;
         final data = raw is Map ? Map<dynamic, dynamic>.from(raw) : <dynamic, dynamic>{};
-        final duplicate = DelegateDuplicateResult.fromMap(data);
-        final message = duplicate.message();
-        if (message != null) {
-          return Left(ServerFailure(message));
-        }
+        // TAS-917: a reason the screen shows in the app language.
+        final duplicate = duplicateFailure(DelegateDuplicateResult.fromMap(data));
+        if (duplicate != null) return Left(duplicate);
       } on FirebaseFunctionsException catch (e) {
         if (e.code == 'already-exists' || e.code == 'failed-precondition') {
           final details = e.details;
           if (details is Map) {
-            final duplicate = DelegateDuplicateResult.fromMap(
-              Map<dynamic, dynamic>.from(details),
+            final duplicate = duplicateFailure(
+              DelegateDuplicateResult.fromMap(
+                Map<dynamic, dynamic>.from(details),
+              ),
             );
-            final message = duplicate.message();
-            if (message != null) {
-              return Left(ServerFailure(message));
-            }
+            if (duplicate != null) return Left(duplicate);
           }
         }
-        return Left(ServerFailure(_duplicateCheckErrorMessage(e)));
+        return Left(duplicateCheckFailure(e));
       }
 
       // 0b. Payment method & receipt validation
@@ -128,10 +126,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         final cleanCode = normalizeReceiptCode(receiptCode) ?? '';
         receiptCode = cleanCode;
         if (cleanCode.length != 5) {
-          return const Left(ServerFailure('كود الإيصال الخماسي مطلوب ويجب أن يتكون من 5 أرقام بالضبط.'));
+          return Left(submitFailure(kSubmitReceiptCodeLength, kSubmitReceiptCodeLengthMessage));
         }
         if (receiptImage == null) {
-          return const Left(ServerFailure('يرجى إرفاق صورة الإيصال الإلكتروني الصادر من تسويق الفرع.'));
+          return Left(submitFailure(kSubmitReceiptImageMissing, kSubmitReceiptImageMissingMessage));
         }
         final checkUsed = await isReceiptCodeUsed(
           cleanCode,
@@ -141,14 +139,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         final checkFailed = checkUsed.isLeft();
         final isUsed = checkUsed.fold((_) => false, (used) => used);
         if (checkFailed) {
-          return const Left(ServerFailure(kReceiptCodeCheckFailedMessage));
+          return const Left(receiptCheckFailedFailure);
         }
         if (isUsed) {
-          return const Left(ServerFailure(kReceiptCodeUsedMessage));
+          return const Left(receiptCodeUsedFailure);
         }
       } else if (paymentMethod == SubscriptionPaymentMethod.instaPay) {
         if (receiptImage == null) {
-          return const Left(ServerFailure('يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.'));
+          return Left(submitFailure(kSubmitInstaPayImageMissing, kSubmitInstaPayImageMissingMessage));
         }
       }
 
@@ -232,7 +230,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       ];
 
       if (companyUID.trim().isEmpty) {
-        return const Left(ServerFailure('اختر الشركة أولاً ثم أعد المحاولة.'));
+        return Left(submitFailure(kSubmitNoCompany, kSubmitNoCompanyMessage));
       }
       // Any company may request any chain; approval registers the company
       // in chains it is not in yet. Only missing/hidden chains are refused.
@@ -242,7 +240,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         orgIds: resolveOrgs,
       );
       if (chainCheck.bad != null) {
-        return const Left(ServerFailure(kRequestChainUnavailableMessage));
+        return const Left(chainUnavailableFailure);
       }
 
       final request = DelegateSubscriptionRequest(
@@ -431,14 +429,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         if (receiptRef != null) {
           try {
             final taken = await receiptRef.get();
-            if (taken.exists) return const Left(ServerFailure(kReceiptCodeUsedMessage));
+            if (taken.exists) return const Left(receiptCodeUsedFailure);
           } catch (_) {
             // Fall through to the batch's own message.
           }
         }
         // TAS-509: the batch (request + receipt code + placeholders) fails
         // as a whole, so the message names no chain.
-        return Left(ServerFailure(submitRequestBatchErrorMessage(e)));
+        return Left(submitBatchFailure(e, submitRequestBatchErrorMessage(e)));
       }
 
       // 8. Notify Technical Support and Super Admins ONLY (Restricted Targeting)
@@ -532,8 +530,9 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
 
       return Right(requestId);
-    } catch (e) {
-      return Left(ServerFailure('فشل إرسال طلب تسجيل المندوب: $e'));
+    } catch (e, st) {
+      // TAS-917: never the raw exception text (it can hold paths).
+      return Left(unexpectedSubmitFailure(e, st));
     }
   }
 
@@ -1895,26 +1894,6 @@ String submitRequestBatchErrorMessage(Object error) {
     return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى. ($code)';
   }
   return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى.';
-}
-
-String _duplicateCheckErrorMessage(FirebaseFunctionsException e) {
-  final code = e.code;
-  final message = (e.message ?? '').toLowerCase();
-  if (code == 'failed-precondition' && message.contains('org-admin-no-company')) {
-    // Matches the web: org-admins review requests; company staff register
-    // delegates. Do not silently allow an org-admin to register.
-    return 'مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.';
-  }
-  if (code == 'invalid-argument' && message.contains('nationalid-format')) {
-    return 'الرقم القومي يجب أن يكون 14 رقماً.';
-  }
-  if (code == 'invalid-argument' && message.contains('companyuid')) {
-    return 'اختر الشركة أولاً ثم أعد المحاولة.';
-  }
-  if (code == 'resource-exhausted') {
-    return 'تم تجاوز عدد محاولات التحقق. حاول مرة أخرى بعد قليل.';
-  }
-  return 'تعذر التحقق من تسجيل المندوب. حاول مرة أخرى.';
 }
 
 /// Shown when the approval batch is denied. Nothing was written. Known causes:
