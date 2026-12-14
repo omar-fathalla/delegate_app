@@ -74,39 +74,41 @@ const appShape = (extra = {}) => ({
   ...extra,
 });
 
+// TAS-910: requestedBy is the creator's own id.
 const creators = [
-  ["supervisor (delegate token)", () => supervisor()],
-  ["HR (staff)", () => as("hr-a")],
-  ["company admin (staff)", () => as("admin-a")],
-  ["super admin", () => as("sa")],
-  ["technical support", () => as("tech")],
+  ["supervisor (delegate token)", () => supervisor(), "d1"],
+  ["HR (staff)", () => as("hr-a"), "hr-a"],
+  ["company admin (staff)", () => as("admin-a"), "admin-a"],
+  ["super admin", () => as("sa"), "sa"],
+  ["technical support", () => as("tech"), "tech"],
 ];
 
 describe("TAS-909 photo permission create is pending only", () => {
-  for (const [name, db] of creators) {
+  for (const [name, db, rb] of creators) {
+    const shape = (extra = {}) => appShape({requestedBy: rb, ...extra});
     test(`${name}: the app shape (pending, approvedBy null) still works`, async () => {
-      await assertSucceeds(setDoc(permRef(db()), appShape()));
-      await assertSucceeds(setDoc(permRef(db()), appShape({department: "Fake Dept"})));
+      await assertSucceeds(setDoc(permRef(db()), shape()));
+      await assertSucceeds(setDoc(permRef(db()), shape({department: "Fake Dept"})));
     });
 
     test(`${name}: created approved or rejected is refused`, async () => {
-      await assertDeniedByRule(setDoc(permRef(db()), appShape({status: "approved"})));
-      await assertDeniedByRule(setDoc(permRef(db()), appShape({status: "rejected"})));
-      await assertDeniedByRule(setDoc(permRef(db()), appShape({status: null})));
+      await assertDeniedByRule(setDoc(permRef(db()), shape({status: "approved"})));
+      await assertDeniedByRule(setDoc(permRef(db()), shape({status: "rejected"})));
+      await assertDeniedByRule(setDoc(permRef(db()), shape({status: null})));
     });
 
     test(`${name}: review fields on create are refused`, async () => {
-      await assertDeniedByRule(setDoc(permRef(db()), appShape({approvedBy: "sa"})));
+      await assertDeniedByRule(setDoc(permRef(db()), shape({approvedBy: "sa"})));
       for (const key of ["approvedAt", "approvedByName", "rejectedBy", "rejectedAt",
         "reviewedBy", "reviewedAt", "rejectionReason"]) {
-        await assertDeniedByRule(setDoc(permRef(db()), appShape({[key]: "x"})));
+        await assertDeniedByRule(setDoc(permRef(db()), shape({[key]: "x"})));
       }
     });
 
     test(`${name}: company or chain other than the path is refused`, async () => {
-      await assertDeniedByRule(setDoc(permRef(db()), appShape({companyUID: CO_B})));
-      await assertDeniedByRule(setDoc(permRef(db()), appShape({organizationUID: ORG_B})));
-      const noScope = appShape();
+      await assertDeniedByRule(setDoc(permRef(db()), shape({companyUID: CO_B})));
+      await assertDeniedByRule(setDoc(permRef(db()), shape({organizationUID: ORG_B})));
+      const noScope = shape();
       delete noScope.companyUID;
       await assertDeniedByRule(setDoc(permRef(db()), noScope));
     });
