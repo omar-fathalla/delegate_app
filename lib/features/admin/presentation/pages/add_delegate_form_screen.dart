@@ -950,6 +950,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
               icon: Icons.account_circle_rounded,
               file: _profileImage,
               onPick: () => _pickImage((f) => _profileImage = f),
+              actionKey: const ValueKey('add_delegate_pick_profile'),
               onRemove: () => setState(() => _profileImage = null),
             ),
             const Divider(height: 20),
@@ -959,6 +960,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
               icon: Icons.featured_play_list_rounded,
               file: _nationalIdFront,
               onPick: () => _pickImage((f) => _nationalIdFront = f),
+              actionKey: const ValueKey('add_delegate_pick_id_front'),
               onRemove: () => setState(() => _nationalIdFront = null),
             ),
             const Divider(height: 20),
@@ -968,6 +970,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
               icon: Icons.flip_rounded,
               file: _nationalIdBack,
               onPick: () => _pickImage((f) => _nationalIdBack = f),
+              actionKey: const ValueKey('add_delegate_pick_id_back'),
               onRemove: () => setState(() => _nationalIdBack = null),
             ),
           ],
@@ -983,9 +986,36 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     required File? file,
     required VoidCallback onPick,
     required VoidCallback onRemove,
+    Key? actionKey,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Row(
+    // TAS-977: with a large font (same switch as the name fields, TAS-924) the
+    // button goes under the text, so long words keep the whole row width and
+    // are not broken in the middle («Delegate' / s»). Same pattern as TAS-811.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final Widget action = file != null
+        ? IconButton(
+            key: actionKey,
+            icon: Icon(Icons.close_rounded, color: colorScheme.error, size: 20),
+            onPressed: onRemove,
+            tooltip: AppLocalizations.of(context)!.delete,
+          )
+        : OutlinedButton.icon(
+            key: actionKey,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: onPick,
+            icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
+            label: Text(
+              AppLocalizations.of(context)!.editDlgChoose,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          );
+    final content = Row(
       children: [
         if (file != null)
           ClipRRect(
@@ -1023,27 +1053,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
             ],
           ),
         ),
-        if (file != null)
-          IconButton(
-            icon: Icon(Icons.close_rounded, color: colorScheme.error, size: 20),
-            onPressed: onRemove,
-            tooltip: AppLocalizations.of(context)!.delete,
-          )
-        else
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: onPick,
-            icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: Text(
-              AppLocalizations.of(context)!.editDlgChoose,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
+        if (!stacked) action,
+      ],
+    );
+    if (!stacked) return content;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        content,
+        const SizedBox(height: 8),
+        Align(alignment: AlignmentDirectional.centerEnd, child: action),
       ],
     );
   }
