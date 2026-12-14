@@ -127,6 +127,13 @@ dev_dependencies:
   fake_async: ^1.3.3
   sqflite_common_ffi: 2.4.0+3
 
+# TAS-646: sqlite3 (dev-only, via sqflite_common_ffi for the queue tests) must
+# not bundle its native library into the APK / IPA; tests use the system one.
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+
 patrol:
   app_name: Delegate
   flavor: dev
