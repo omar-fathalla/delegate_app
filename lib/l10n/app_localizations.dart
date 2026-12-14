@@ -18507,6 +18507,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t apply the decision to some requests. Try again.'**
   String get chainReqDecisionFailed;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'A delegate with this national ID or phone number is already registered in this company.'**
+  String get subFailDuplicateSameCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Already registered in another company. Remove them from it first.'**
+  String get subFailDuplicateOtherCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Already registered in the company: {company}. Remove them from it first.'**
+  String subFailDuplicateOtherNamedCompany(String company);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'A chain admin doesn\'t register delegates directly. Register the delegate from a supervisor or company admin account.'**
+  String get subFailOrgAdminNoCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'The national ID must be 14 digits.'**
+  String get subFailNationalIdFormat;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the company first, then try again.'**
+  String get subFailNoCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Too many check attempts. Try again in a little while.'**
+  String get subFailRateLimited;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the delegate\'s registration. Try again.'**
+  String get subFailDuplicateCheckFailed;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'The 5-digit receipt code is required and must be exactly 5 digits.'**
+  String get subFailReceiptCodeLength;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the e-receipt photo issued by branch marketing.'**
+  String get subFailReceiptImageMissing;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the transfer receipt or payment notice from the InstaPay app.'**
+  String get subFailInstaPayImageMissing;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the receipt number. Try again.'**
+  String get subFailReceiptCheckFailed;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'This number was already used. Please contact management.'**
+  String get subFailReceiptCodeUsed;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request: no permission to save it. Contact technical support. ({code})'**
+  String subFailSaveDenied(String code);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request: check your internet connection and try again. ({code})'**
+  String subFailSaveNetwork(String code);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request. Try again. ({code})'**
+  String subFailSaveFailedCode(String code);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request. Try again.'**
+  String get subFailSaveFailed;
 }
 
 class _AppLocalizationsDelegate
