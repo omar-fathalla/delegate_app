@@ -104,6 +104,7 @@
     "test:e2e:tas860-deleted-requests": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore,auth --project demo-tas743 \"node --test --test-concurrency=1 functions/test/deleted_delegate_requests.emulator.test.js\"",
     "test:e2e:tas905-photo-request": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas905 \"node --test functions/test/photo_permission_request.emulator.test.js\"",
     "test:rules:tas666-delete-request": "bash scripts/emulators_exec.sh --only firestore --project demo-tas666-rules \"node --test test/rules/tas666-delete-request.test.js\"",
+    "test:rules:tas667": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas667 \"node --test test/rules/tas667-profile-delete-steps.test.js\"",
     "test:e2e:tas818-nid-dash": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas818 \"node --test functions/test/national_id_update_dash.emulator.test.js\"",
     "test:e2e:tas492-admins": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas492 \"node --test functions/test/approve_delegate_documents_admins.emulator.test.js\"",
     "test:e2e:tas511-claim-scope": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only auth,firestore --project demo-tas511 \"node --test functions/test/claim_invite_scope.emulator.test.js\"",
@@ -142,6 +143,7 @@
     "test:rules:tas685": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas685 \"node --test test/rules/tas685-staging-web-upload.test.js\"",
     "test:rules:tas901": "bash scripts/emulators_exec.sh --only firestore --project demo-tas901 \"node --test test/rules/tas901-bulk-logout-chains.test.js\"",
     "test:rules:tas909": "bash scripts/emulators_exec.sh --only firestore --project demo-tas909 \"node --test test/rules/tas909-photo-permission-create-pending.test.js\"",
+    "test:rules:tas910": "bash scripts/emulators_exec.sh --only firestore --project demo-tas910 \"node --test test/rules/tas910-photo-permission-requested-by.test.js\"",
     "test:rules:tas719": "bash scripts/emulators_exec.sh --only firestore --project demo-tas719 \"node --test test/rules/tas719-truncated-claims-helpers.test.js\""
   },
   "devDependencies": {

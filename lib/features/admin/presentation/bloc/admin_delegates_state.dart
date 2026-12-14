@@ -16,10 +16,18 @@ class AdminDelegatesLoaded extends AdminDelegatesState {
   final List<Delegate> delegates;
   final String? warning;
 
-  const AdminDelegatesLoaded({required this.delegates, this.warning});
+  /// TAS-894: a reload is running behind the list. The list stays on screen
+  /// (no skeleton) so the screen keeps its Scaffold, search and filters.
+  final bool refreshing;
+
+  const AdminDelegatesLoaded({
+    required this.delegates,
+    this.warning,
+    this.refreshing = false,
+  });
 
   @override
-  List<Object?> get props => [delegates, warning];
+  List<Object?> get props => [delegates, warning, refreshing];
 }
 
 class AdminDelegatesError extends AdminDelegatesState {

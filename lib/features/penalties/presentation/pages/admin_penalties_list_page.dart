@@ -289,7 +289,6 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -304,25 +303,13 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
             final isAllSelected = _selectedViolationTitle == null || _selectedViolationTitle == 'all';
 
+            // TAS-625: colour, shape and drag handle come from the sheet theme.
             return Material(
-              color: colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              clipBehavior: Clip.antiAlias,
+              type: MaterialType.transparency,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
                 children: [
-                  // Drag Handle
-                  Container(
-                    margin: const EdgeInsets.only(top: 10, bottom: 6),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-
                   // Header
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -536,7 +523,6 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -554,25 +540,13 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                 (tempSelection.length == _availableBranches.length &&
                     _availableBranches.isNotEmpty);
 
+            // TAS-625: colour, shape and drag handle come from the sheet theme.
             return Material(
-              color: colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              clipBehavior: Clip.antiAlias,
+              type: MaterialType.transparency,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
                 children: [
-                  // Drag Handle
-                  Container(
-                    margin: const EdgeInsets.only(top: 10, bottom: 6),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-
                   // Header
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),

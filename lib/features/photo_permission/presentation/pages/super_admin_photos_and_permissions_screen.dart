@@ -1155,9 +1155,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         builder: (ctx) => StatefulBuilder(
+          // TAS-625: the drag handle comes from the sheet theme.
           builder: (ctx, modalSetState) => Padding(
             padding: EdgeInsets.only(
-              top: 16,
               left: 16,
               right: 16,
               bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
@@ -1166,15 +1166,6 @@ class _SuperAdminPhotosAndPermissionsScreenState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
                   buildPickerContent(modalSetState),
                 ],
               ),
@@ -1905,20 +1896,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
+        // TAS-625: the drag handle comes from the sheet theme.
         builder: (ctx) => Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
               Icon(confirmIcon, color: confirmColor, size: 36),
               const SizedBox(height: 10),
               Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),

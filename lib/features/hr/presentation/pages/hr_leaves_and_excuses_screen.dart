@@ -147,19 +147,10 @@ class _HRLeavesAndExcusesScreenState extends State<HRLeavesAndExcusesScreen> {
               builder: (_, scrollController) {
                 return Column(
                   children: [
-                    // Drag Handle
-                    Container(
-                      margin: const EdgeInsets.only(top: 12, bottom: 8),
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+                    // TAS-625: the drag handle comes from the sheet theme.
                     // Header
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                       child: Row(
                         children: [
                           Container(

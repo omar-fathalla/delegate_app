@@ -99,7 +99,8 @@ describe("TAS-56 photo creates", () => {
   });
   test("the delegate still creates one in its own company", async () => {
     await assertSucceeds(setDoc(doc(delegate(), `organizations/${ORG}/companies/${CO}/photo_permissions/p-ok`), {
-      organizationUID: ORG, companyUID: CO, delegateUID: "d1", status: "pending",
+      // TAS-910: requestedBy is the creator.
+      organizationUID: ORG, companyUID: CO, delegateUID: "d1", status: "pending", requestedBy: "d1",
     }));
   });
 });

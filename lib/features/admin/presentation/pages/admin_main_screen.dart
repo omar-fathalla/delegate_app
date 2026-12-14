@@ -946,8 +946,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                   child: IconButton(
                     icon: const Icon(Icons.notifications_rounded),
                     tooltip: l10n.notifications,
-                    onPressed: () {
-                      context.push('/notifications', extra: delegate);
+                    // TAS-825: read the count again when the page closes.
+                    onPressed: () async {
+                      final bloc = context.read<NotificationBloc>();
+                      await context.push('/notifications', extra: delegate);
+                      if (bloc.isClosed) return;
+                      bloc.add(
+                        SubscribeToUnreadCount(
+                          delegateUid: delegate.uid,
+                          organizationId: delegate.organizationUID,
+                          phoneNumber: delegate.phoneNumber,
+                          userRole: delegate.role.name,
+                          accountCreatedAt: delegate.createdAt,
+                        ),
+                      );
                     },
                   ),
                 );

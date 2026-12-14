@@ -40,7 +40,11 @@ const _fullTitle = 'كشف الحضور الكامل (الكل)';
 const _longBranch =
     'فرع سوبر ماركت فتح الله الرئيسي - شارع جمال عبد الناصر - سيدي بشر قبلي';
 
-Widget _app(Widget home, {double textScale = 1.0}) {
+Widget _app(
+  Widget home, {
+  double textScale = 1.0,
+  Locale locale = const Locale('ar'),
+}) {
   return MaterialApp(
     theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
@@ -50,7 +54,7 @@ Widget _app(Widget home, {double textScale = 1.0}) {
       GlobalCupertinoLocalizations.delegate,
     ],
     supportedLocales: const [Locale('ar'), Locale('en')],
-    locale: const Locale('ar'),
+    locale: locale,
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(
         context,
@@ -125,6 +129,7 @@ void main() {
       required double width,
       required double textScale,
       required bool onlyNotCheckedOut,
+      Locale locale = const Locale('ar'),
     }) async {
       _setScreen(tester, width, height: 1400);
       await tester.pumpWidget(
@@ -141,13 +146,39 @@ void main() {
             ),
           ),
           textScale: textScale,
+          locale: locale,
         ),
       );
       await tester.pumpAndSettle();
     }
 
+    // TAS-912: the English texts are longer; same widths, plus x2.0.
     for (final width in [320.0, 360.0]) {
-      for (final scale in [1.0, 1.3]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        for (final selected in [true, false]) {
+          testWidgets('English: no overflow at ${width.toInt()}dp, text '
+              'x$scale, ${selected ? 'first' : 'second'} card selected', (
+            tester,
+          ) async {
+            final catcher = _OverflowCatcher();
+            await pumpSheet(
+              tester,
+              width: width,
+              textScale: scale,
+              onlyNotCheckedOut: selected,
+              locale: const Locale('en'),
+            );
+
+            expect(catcher.stop(), isEmpty);
+            expect(find.text('999 present'), findsOneWidget);
+            expect(find.text('999 delegates'), findsOneWidget);
+          });
+        }
+      }
+    }
+
+    for (final width in [320.0, 360.0]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
         for (final selected in [true, false]) {
           testWidgets('no overflow at ${width.toInt()}dp, text x$scale, '
               '${selected ? 'first' : 'second'} card selected', (tester) async {
