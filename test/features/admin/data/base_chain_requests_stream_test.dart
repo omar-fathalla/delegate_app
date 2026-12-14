@@ -7,8 +7,9 @@ import 'package:mocktail/mocktail.dart';
 class _MockStorage extends Mock implements FirebaseStorage {}
 
 /// TAS-254: requests on the base (free) chain are reviewed by super admins
-/// only. The base chain's org admin (org filter, no company filter) gets an
-/// empty list instead of a denied query; other chains are unchanged.
+/// only. The base chain's org admin (org filter, no company filter) does not
+/// run the denied chain query; other chains are unchanged. TAS-858: it gets
+/// the delete requests the server listed its chain in.
 void main() {
   late FakeFirebaseFirestore db;
   late DelegateSubscriptionRepositoryImpl repo;
@@ -25,9 +26,28 @@ void main() {
     }
   });
 
-  test('base chain org admin sees no requests', () async {
+  test('base chain org admin sees none of its chain requests', () async {
     final list = await repo.getSubscriptionRequestsStream(organizationUID: 'base').first;
     expect(list, isEmpty);
+  });
+
+  // TAS-858 (user decision 2026-12-12): a delete request whose
+  // deleteApproverOrgUids lists the base chain shows for its admin, and only
+  // through that list (the chain query stays off: the rules deny it).
+  test('base chain org admin sees the delete requests listed for it', () async {
+    await db.doc('delegate_requests/d1').set({
+      'requestType': 'delete_delegate', 'status': 'pending', 'organizationUID': 'paid',
+      'companyUID': 'co-a', 'deleteApproverOrgUids': ['base', 'paid'], 'deleteCheck': 'ok',
+      'createdAt': DateTime(2026, 12, 12).toIso8601String(),
+    });
+    await db.doc('delegate_requests/d2').set({
+      'requestType': 'delete_delegate', 'status': 'pending', 'organizationUID': 'paid',
+      'companyUID': 'co-b', 'deleteApproverOrgUids': ['paid'], 'deleteCheck': 'ok',
+      'createdAt': DateTime(2026, 12, 12).toIso8601String(),
+    });
+    final list = await repo.getSubscriptionRequestsStream(organizationUID: 'base').first;
+    expect(list.map((r) => r.id), ['d1']);
+    expect(list.single.deleteApproverOrgUids, contains('base'));
   });
 
   test('another chain org admin sees its own requests', () async {

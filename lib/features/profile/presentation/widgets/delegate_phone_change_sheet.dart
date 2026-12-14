@@ -5,6 +5,7 @@ import 'package:delegate_app/core/widgets/phone_country_picker.dart';
 import 'package:delegate_app/features/auth/domain/phone_country.dart';
 import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_otp_client.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_probe_auth.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,22 +13,42 @@ import 'package:flutter/services.dart';
 
 /// Abstracts the OTP step so widget tests do not need Firebase Auth.
 abstract class PhoneChangeOtp {
-  Future<void> sendCode({
+  Future<PhoneChangeSendResult> sendCode({
     required String e164Phone,
     bool resend,
     required void Function() onAutoVerified,
     required void Function(String code) onFailed,
   });
   Future<void> confirmCode(String smsCode);
+
+  /// TAS-929: the sheet is gone; later callbacks must do nothing.
+  void cancel();
+
+  /// TAS-928: the number of the last send is already on Auth, so only the
+  /// server confirm is left.
+  bool get isApplied;
 }
 
-class FirebasePhoneChangeOtp implements PhoneChangeOtp {
+/// TAS-1005: an OTP that proves the number on the server's probe user.
+abstract class PhoneChangeProbe {
+  bool get usesProbe;
+  String? get probeIdToken;
+}
+
+class FirebasePhoneChangeOtp implements PhoneChangeOtp, PhoneChangeProbe {
   FirebasePhoneChangeOtp([PhoneChangeOtpClient? client])
-      : _client = client ?? PhoneChangeOtpClient(FirebaseAuth.instance);
+      : _client = client ??
+            PhoneChangeOtpClient(FirebaseAuth.instance, probeAuth: phoneChangeProbeAuth);
   final PhoneChangeOtpClient _client;
 
   @override
-  Future<void> sendCode({
+  bool get usesProbe => _client.usesProbe;
+
+  @override
+  String? get probeIdToken => _client.probeIdToken;
+
+  @override
+  Future<PhoneChangeSendResult> sendCode({
     required String e164Phone,
     bool resend = false,
     required void Function() onAutoVerified,
@@ -42,6 +63,12 @@ class FirebasePhoneChangeOtp implements PhoneChangeOtp {
 
   @override
   Future<void> confirmCode(String smsCode) => _client.confirmCode(smsCode);
+
+  @override
+  void cancel() => _client.cancel();
+
+  @override
+  bool get isApplied => _client.isApplied;
 }
 
 Future<String?> showDelegatePhoneChangeSheet(
@@ -72,9 +99,17 @@ class DelegatePhoneChangeSheet extends StatefulWidget {
 
 enum _Step { form, code }
 
+/// TAS-928: below the server's 15 min TTL (PHONE_CHANGE_TTL_MS), so a reused
+/// request is still pending when the code is confirmed.
+const _requestReuseWindow = Duration(minutes: 10);
+
 class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   late final DelegatePhoneChangeApi _api = widget.api ?? DelegatePhoneChangeApi();
   late final PhoneChangeOtp _otp = widget.otp ?? FirebasePhoneChangeOtp();
+  PhoneChangeProbe? get _probeOtp {
+    final otp = _otp;
+    return otp is PhoneChangeProbe ? otp as PhoneChangeProbe : null;
+  }
   final _phone = TextEditingController();
   final _nationalId = TextEditingController();
   final _code = TextEditingController();
@@ -82,11 +117,20 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   _Step _step = _Step.form;
   PhoneCountry _country = PhoneCountry.egypt;
   String _e164 = '';
+  // TAS-928: the number + ID the server accepted for [_e164]. A send that
+  // failed on the Firebase side retries with the same values without a new
+  // server request (each one counts toward the daily limit).
+  String? _requestedFor;
+  DateTime? _requestedAt;
   bool _busy = false;
   String? _error;
+  // TAS-929: one server confirm at a time (instant verification and a typed
+  // code can both finish).
+  Future<void>? _finishing;
 
   @override
   void dispose() {
+    _otp.cancel();
     _phone.dispose();
     _nationalId.dispose();
     _code.dispose();
@@ -140,12 +184,23 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     });
     try {
       if (!resend) {
-        _e164 = await _api.request(
-          newPhone: composePhone(_country, _phone.text),
-          nationalId: _nationalId.text,
-        );
+        final newPhone = composePhone(_country, _phone.text);
+        final key = '$newPhone|${_nationalId.text}';
+        final requestedAt = _requestedAt;
+        final fresh = requestedAt != null &&
+            DateTime.now().difference(requestedAt) < _requestReuseWindow;
+        if (_e164.isEmpty || _requestedFor != key || !fresh) {
+          _requestedFor = null;
+          _e164 = await _api.request(
+            newPhone: newPhone,
+            nationalId: _nationalId.text,
+            probe: _probeOtp?.usesProbe ?? false,
+          );
+          _requestedFor = key;
+          _requestedAt = DateTime.now();
+        }
       }
-      await _otp.sendCode(
+      final result = await _otp.sendCode(
         e164Phone: _e164,
         resend: resend,
         onAutoVerified: _finish,
@@ -153,13 +208,19 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
           if (mounted) setState(() => _error = _authErrorText(l10n, code));
         },
       );
-      if (mounted) setState(() => _step = _Step.code);
+      // TAS-928: a failed first send stays on the form, so the number can be
+      // fixed. A sent code (or an instant verification, whose confirm can be
+      // retried with «تأكيد») moves to the code step.
+      if (mounted && result != PhoneChangeSendResult.failed) {
+        setState(() => _step = _Step.code);
+      }
     } on PhoneChangeException catch (e) {
       if (mounted) setState(() => _error = _failureText(l10n, e.failure));
     } catch (_) {
       if (mounted) setState(() => _error = l10n.phoneChangeErrGeneric);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      // TAS-929: an instant verification may still be confirming.
+      if (mounted) setState(() => _busy = _finishing != null);
     }
   }
 
@@ -177,25 +238,69 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     } catch (_) {
       if (mounted) setState(() => _error = l10n.phoneChangeErrGeneric);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = _finishing != null);
     }
   }
 
-  Future<void> _finish() async {
-    final l10n = AppLocalizations.of(context)!;
+  /// TAS-929: single flight. Instant verification and «تأكيد» share one
+  /// server confirm; after a failure the next call tries again. If the
+  /// sheet is already closed, the phone is on Auth anyway, so the confirm
+  /// still runs (no UI) to keep Auth and the profile on the same number.
+  Future<void> _finish() {
+    if (!mounted) return _finishing ??= _confirmWithoutUi();
+    return _finishing ??= _doFinish();
+  }
+
+  // Read in initState so it also works after dispose.
+  late final Future<void> Function() _refreshToken;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshToken = widget.refreshToken ??
+        () async => FirebaseAuth.instance.currentUser?.getIdToken(true);
+  }
+
+  Future<void> _confirmWithoutUi() async {
     try {
-      final phone = await _api.confirm();
+      await _api.confirm(probeIdToken: _probeOtp?.probeIdToken);
+      await _refreshToken();
+    } catch (e) {
+      debugPrint('phone change confirm after the sheet closed failed: $e');
+    }
+  }
+
+  Future<void> _doFinish() async {
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final phone = await _api.confirm(probeIdToken: _probeOtp?.probeIdToken);
       try {
-        final refresh = widget.refreshToken;
-        if (refresh != null) {
-          await refresh();
-        } else {
-          await FirebaseAuth.instance.currentUser?.getIdToken(true);
-        }
+        await _refreshToken();
       } catch (_) {}
       if (mounted) Navigator.of(context).pop(phone);
     } on PhoneChangeException catch (e) {
-      if (mounted) setState(() => _error = _failureText(l10n, e.failure));
+      _finishing = null;
+      if (mounted) {
+        setState(() {
+          _error = _failureText(l10n, e.failure);
+          // TAS-928: the server request is gone; start again from the form.
+          if (e.failure == PhoneChangeFailure.expired) {
+            _requestedFor = null;
+            _requestedAt = null;
+            _e164 = '';
+            _step = _Step.form;
+          }
+        });
+      }
+    } catch (_) {
+      _finishing = null;
+      if (mounted) setState(() => _error = l10n.phoneChangeErrGeneric);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -204,6 +309,10 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    // TAS-928: once the number is on Auth only «تأكيد» (the server confirm)
+    // is left. A new SMS would never be used, so «إعادة الإرسال» gives way to
+    // «إلغاء» (the delegate is never stuck on the code step).
+    final resendOff = _step == _Step.code && _otp.isApplied;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
@@ -227,6 +336,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 controller: _phone,
                 keyboardType: TextInputType.phone,
                 textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
                 decoration: InputDecoration(
                   labelText: l10n.phoneChangeNewPhone,
@@ -246,6 +356,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 controller: _nationalId,
                 keyboardType: TextInputType.number,
                 textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   labelText: l10n.phoneChangeNationalId,
@@ -259,6 +370,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 controller: _code,
                 keyboardType: TextInputType.number,
                 textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [
                   FilteringTextInputFormatter.digitsOnly,
@@ -278,13 +390,13 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
             ],
             const SizedBox(height: 20),
             _ActionPair(
-              secondaryLabel: _step == _Step.form
+              secondaryLabel: _step == _Step.form || resendOff
                   // TAS-355: «إلغاء» like the rest of the app, not «الإلغاء».
                   ? l10n.cancel
                   : l10n.phoneChangeResend,
               onSecondary: _busy
                   ? null
-                  : (_step == _Step.form
+                  : (_step == _Step.form || resendOff
                       ? () => Navigator.of(context).pop()
                       : () => _send(resend: true)),
               primaryLabel: _step == _Step.form ? l10n.phoneChangeSendCode : l10n.phoneChangeConfirm,

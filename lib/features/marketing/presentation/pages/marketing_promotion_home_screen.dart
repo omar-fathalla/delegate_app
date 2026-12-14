@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,8 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
         .listen((p) {
       if (mounted) {
         setState(() => _permissions = p);
+        // TAS-683: true / false only, never a brand or company name.
+        AnalyticsService.setPrivateLabel(_hasPrivateLabelAccess);
       }
     });
   }
@@ -154,7 +157,7 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                         Icon(Icons.push_pin_rounded, size: 12, color: colorScheme.tertiary),
                         const SizedBox(width: 4),
                         Text(
-                          'أقسام مثبتة (${_pinnedDepartments.length})',
+                          AppLocalizations.of(context)!.marketingPinnedDepartments(_pinnedDepartments.length),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,

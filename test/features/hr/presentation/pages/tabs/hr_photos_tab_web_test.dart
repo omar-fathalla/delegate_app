@@ -7,6 +7,7 @@
 // * «التقرير الشهري» opens as an inner page of the shell without its own
 //   app bar.
 // * The shell can switch the page to its permissions view.
+// * TAS-950: the toolbar and the app header never overflow.
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -16,6 +17,9 @@ import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_photos_tab.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_toolbar_line.dart';
+import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
+import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -26,7 +30,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
-class _MockPhotoBloc extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
+class _MockPhotoBloc
+    extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
     implements PhotoPermissionBloc {}
 
 class _MockBranchBloc extends MockBloc<BranchEvent, BranchState>
@@ -118,9 +123,12 @@ void main() {
     bool inShell = false,
     HrPhotosView initialView = HrPhotosView.photos,
     HrPhotosViewController? controller,
+    Size size = const Size(1440, 900),
+    Locale locale = const Locale('ar'),
+    double textScale = 1,
   }) async {
     WebRuntimePolicy.debugIsWebOverride = web;
-    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -145,9 +153,15 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        locale: const Locale('ar'),
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: body,
       ),
     );
@@ -162,9 +176,7 @@ void main() {
   }
 
   group('web toolbar', () {
-    testWidgets('one line, same order and place on both views', (
-      tester,
-    ) async {
+    testWidgets('one line, same order and place on both views', (tester) async {
       await pumpPage(tester);
       states.add(const CapturedPhotosLoaded(photos: []));
       await tester.pump();
@@ -199,12 +211,186 @@ void main() {
       expect(tester.getSize(toolbar).height, lessThanOrEqualTo(48));
     });
 
+    // TAS-950: the toolbar never overflows; it is one line when there is
+    // room and drops the two buttons to a second line when there is not.
+    for (final inShell in const [false, true]) {
+      for (final width in const [800.0, 1024.0, 1100.0, 1280.0, 1440.0]) {
+        for (final locale in const [Locale('ar'), Locale('en')]) {
+          for (final view in HrPhotosView.values) {
+            testWidgets(
+              'fits: ${inShell ? 'shell' : 'page'} ${width.toInt()}px '
+              '${locale.languageCode} ${view.name}',
+              (tester) async {
+                await pumpPage(
+                  tester,
+                  inShell: inShell,
+                  initialView: view,
+                  size: Size(width, 900),
+                  locale: locale,
+                );
+                if (view == HrPhotosView.permissions) {
+                  await showPermissions(tester);
+                } else {
+                  states.add(const CapturedPhotosLoaded(photos: []));
+                  await tester.pump();
+                  await tester.pump();
+                }
+                expect(tester.takeException(), isNull);
+                final toolbar = find.byKey(const ValueKey('hr_photos_toolbar'));
+                expect(toolbar, findsOneWidget);
+                final oneLine = tester
+                    .renderObject<RenderHrToolbarLine>(toolbar)
+                    .isOneLine;
+                // One line at 1440 (the test font is wider than Cairo, so
+                // narrower windows may take two lines here).
+                if (width >= 1440) expect(oneLine, isTrue);
+                expect(
+                  tester.getSize(toolbar).height,
+                  lessThanOrEqualTo(oneLine ? 48 : 48 + 8 + 48),
+                );
+                // Both buttons stay inside the toolbar and the window.
+                final bar = tester.getRect(toolbar);
+                for (final key in const [
+                  'hr_photos_monthly_report',
+                  'hr_photos_request_permission',
+                  'hr_photos_view_switch',
+                ]) {
+                  final r = tester.getRect(find.byKey(ValueKey(key)));
+                  expect(r.left, greaterThanOrEqualTo(bar.left - 0.5));
+                  expect(r.right, lessThanOrEqualTo(bar.right + 0.5));
+                }
+              },
+            );
+          }
+        }
+      }
+    }
+
+    // TAS-950: the app (not web) header on a tablet and on a narrow phone
+    // with large text does not run past the edge either.
+    for (final (width, scale) in const [
+      (768.0, 1.0),
+      (800.0, 1.0),
+      (800.0, 1.5),
+      (1024.0, 1.0),
+      (1024.0, 2.0),
+      (360.0, 1.3),
+      (360.0, 2.0),
+    ]) {
+      for (final locale in const [Locale('ar'), Locale('en')]) {
+        // The photos view on a narrow phone with large text is TAS-970.
+        for (final view in [
+          if (width >= 768) HrPhotosView.photos,
+          HrPhotosView.permissions,
+        ]) {
+          testWidgets('app header fits: ${width.toInt()}px x$scale '
+              '${locale.languageCode} ${view.name}', (tester) async {
+            await pumpPage(
+              tester,
+              web: false,
+              initialView: view,
+              size: Size(width, 900),
+              locale: locale,
+              textScale: scale,
+            );
+            if (view == HrPhotosView.permissions) {
+              await showPermissions(tester);
+            } else {
+              states.add(const CapturedPhotosLoaded(photos: []));
+              await tester.pump();
+              await tester.pump();
+            }
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
+
     testWidgets('mobile keeps its own two-row header', (tester) async {
       await pumpPage(tester, web: false);
       expect(find.byKey(const ValueKey('hr_photos_toolbar')), findsNothing);
       expect(find.text('طلب إذن تصوير'), findsOneWidget);
       expect(find.text('التقرير الشهري'), findsOneWidget);
     });
+  });
+
+  // TAS-856 (PR 2): the server's «already has a permission» refusal shows
+  // the HR text, never the raw code.
+  testWidgets('an existing permission shows hrTabsPhotoPermissionExists', (
+    tester,
+  ) async {
+    await pumpPage(tester, initialView: HrPhotosView.permissions);
+    states.add(
+      const PhotoPermissionError(
+        message: kPhotoPermissionExistsCode,
+        alreadyExists: true,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final l10n = lookupAppLocalizations(const Locale('ar'));
+    // TAS-932: the snackbar only; the list stays (no error view) while it
+    // reloads.
+    expect(find.text(l10n.hrTabsPhotoPermissionExists), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(l10n.hrTabsPhotoPermissionExists),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(kPhotoPermissionExistsCode), findsNothing);
+  });
+
+  // TAS-856: a pending or rejected request lists the requested branches;
+  // only an approved one says «approved».
+  group('permission card branch label (TAS-856)', () {
+    PhotoPermission perm(String id, String status, List<String> names) {
+      final now = DateTime.now();
+      return PhotoPermission(
+        uid: id,
+        organizationUID: 'seed-fake-org',
+        companyUID: 'seed-fake-co-alpha',
+        companyName: 'شركة تجريبية',
+        branchIds: [for (var i = 0; i < names.length; i++) 'b$i'],
+        branchNames: names,
+        startDate: now,
+        endDate: now.add(const Duration(days: 30)),
+        status: status,
+        requestedBy: 'seed-fake-hr',
+        createdAt: now,
+        updatedAt: now,
+        isSupervisorEnabled: status == 'approved',
+      );
+    }
+
+    for (final (status, names, label) in [
+      ('pending', ['فرع 1', 'فرع 2'], 'الفروع المطلوبة (2):'),
+      ('pending', <String>[], 'الفروع المطلوبة (0):'),
+      ('rejected', ['فرع 1'], 'الفروع المطلوبة (1):'),
+      ('approved', ['فرع 1'], 'الفروع المعتمدة (1):'),
+    ]) {
+      testWidgets('$status with ${names.length} branches: $label', (
+        tester,
+      ) async {
+        // The test font draws every glyph 1em wide: a wide view keeps the
+        // card's action row on screen.
+        await pumpPage(
+          tester,
+          initialView: HrPhotosView.permissions,
+          size: const Size(2600, 1400),
+        );
+        states.add(
+          PhotoPermissionsLoaded(permissions: [perm('p1', status, names)]),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(label), findsOneWidget);
+        if (status != 'approved') {
+          expect(find.textContaining('الفروع المعتمدة'), findsNothing);
+        }
+      });
+    }
   });
 
   group('permissions view (TAS-149)', () {
@@ -297,7 +483,9 @@ void main() {
       await pumpPage(tester, initialView: HrPhotosView.permissions);
       await showPermissions(tester);
 
-      await tester.tap(find.byKey(const ValueKey('hr_photos_request_permission')));
+      await tester.tap(
+        find.byKey(const ValueKey('hr_photos_request_permission')),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(Dialog), findsOneWidget);
@@ -307,6 +495,36 @@ void main() {
         'طلب إذن تصوير',
       );
       expect(find.text('القسم المطلوب للتصوير:'), findsOneWidget);
+    });
+
+    testWidgets('both buttons still work on the second line (TAS-950)', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        inShell: true,
+        initialView: HrPhotosView.permissions,
+        size: const Size(640, 900),
+      );
+      await showPermissions(tester);
+      final toolbar = find.byKey(const ValueKey('hr_photos_toolbar'));
+      expect(
+        tester.renderObject<RenderHrToolbarLine>(toolbar).isOneLine,
+        isFalse,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('hr_photos_request_permission')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('hr_photos_monthly_report')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(MonthlyPhotoReportScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('«طلب إذن تصوير» stays a bottom sheet on mobile', (
@@ -368,6 +586,157 @@ void main() {
         ),
         findsNothing,
       );
+    });
+  });
+
+  // TAS-942: the permission cards on the wide layout take their content's
+  // height, so the buttons and an expanded branch list stay inside the card.
+  group('permission cards fit their content (TAS-942)', () {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    PhotoPermission perm(
+      String id,
+      String status,
+      int branches, {
+      int ago = 0,
+    }) => PhotoPermission(
+      uid: id,
+      organizationUID: 'seed-fake-org',
+      companyUID: 'seed-fake-co-alpha',
+      companyName: 'شركة تجريبية',
+      branchIds: [for (var i = 0; i < branches; i++) 'b$i'],
+      branchNames: [
+        for (var i = 0; i < branches; i++) 'فرع تجريبي رقم ${i + 1} - المعادي',
+      ],
+      startDate: today.subtract(Duration(days: ago)),
+      endDate: today.add(Duration(days: 30 - ago)),
+      status: status,
+      requestedBy: 'seed-fake-hr',
+      createdAt: today.subtract(Duration(days: ago + 1)),
+      updatedAt: today.subtract(Duration(days: ago)),
+      isSupervisorEnabled: true,
+      department: 'قسم التجربة',
+    );
+    final permissions = [
+      perm('p-pending', 'pending', 12),
+      perm('p-rejected', 'rejected', 2),
+      perm('p-active', 'approved', 5, ago: 3),
+      perm('p-active-2', 'approved', 1, ago: 1),
+    ];
+
+    void expectEverythingInsideItsCard(WidgetTester tester) {
+      final cards = find.descendant(
+        of: find.byType(HRPhotosTab),
+        matching: find.byType(Card),
+      );
+      expect(cards, findsNWidgets(permissions.length));
+      for (final card in cards.evaluate()) {
+        final cardRect = tester.getRect(find.byWidget(card.widget));
+        final inside = find.descendant(
+          of: find.byWidget(card.widget),
+          matching: find.byWidgetPredicate(
+            (w) => w is Text || w is ButtonStyleButton,
+          ),
+        );
+        for (final e in inside.evaluate()) {
+          final r = tester.getRect(find.byWidget(e.widget).first);
+          expect(
+            r.bottom,
+            lessThanOrEqualTo(cardRect.bottom + 0.5),
+            reason: '${e.widget} runs past the bottom of its card',
+          );
+          expect(
+            r.left >= cardRect.left - 0.5 && r.right <= cardRect.right + 0.5,
+            isTrue,
+            reason: '${e.widget} runs past the side of its card',
+          );
+        }
+      }
+    }
+
+    for (final width in const [800.0, 1100.0, 1440.0]) {
+      for (final locale in const [Locale('ar'), Locale('en')]) {
+        testWidgets('${width.toInt()}px ${locale.languageCode}', (
+          tester,
+        ) async {
+          await pumpPage(
+            tester,
+            initialView: HrPhotosView.permissions,
+            size: Size(width, 1600),
+            locale: locale,
+          );
+          states.add(PhotoPermissionsLoaded(permissions: permissions));
+          await tester.pump();
+          await tester.pump();
+
+          // The toolbar fits at every width since TAS-950.
+          expect(tester.takeException(), isNull);
+          expectEverythingInsideItsCard(tester);
+
+          // «view photos» sits at the end edge of every card, and a pending
+          // card's «cancel» sits right before it (or stacked at the end).
+          final l10nNow = AppLocalizations.of(
+            tester.element(find.byType(HRPhotosTab)),
+          )!;
+          final rtl = locale.languageCode == 'ar';
+          for (final card
+              in find
+                  .descendant(
+                    of: find.byType(HRPhotosTab),
+                    matching: find.byType(Card),
+                  )
+                  .evaluate()) {
+            final cardRect = tester.getRect(find.byWidget(card.widget));
+            final view = find.descendant(
+              of: find.byWidget(card.widget),
+              matching: find.text(l10nNow.hrTabsViewPermissionPhotos),
+            );
+            final viewRect = tester.getRect(
+              find.ancestor(of: view, matching: find.byType(FilledButton)),
+            );
+            final endGap = rtl
+                ? viewRect.left - cardRect.left
+                : cardRect.right - viewRect.right;
+            expect(endGap, lessThan(24), reason: 'view photos not at the end');
+            final cancel = find.descendant(
+              of: find.byWidget(card.widget),
+              matching: find.text(l10nNow.hrTabsCancelRequest),
+            );
+            if (cancel.evaluate().isNotEmpty) {
+              final cancelRect = tester.getRect(
+                find.ancestor(of: cancel, matching: find.byType(TextButton)),
+              );
+              // Same line: right before «view photos»; stacked: at the end.
+              final sameLine =
+                  (cancelRect.center.dy - viewRect.center.dy).abs() < 1;
+              final cancelEndGap = rtl
+                  ? cancelRect.left -
+                        (sameLine ? viewRect.right : cardRect.left)
+                  : (sameLine ? viewRect.left : cardRect.right) -
+                        cancelRect.right;
+              expect(cancelEndGap, lessThan(24), reason: 'cancel not at end');
+            }
+          }
+
+          // «show more» on the 12-branch card makes it taller, still inside.
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(HRPhotosTab)),
+          )!;
+          final more = find.text(l10n.hrTabsShowMoreBranches(12));
+          expect(more, findsOneWidget);
+          await tester.tap(more);
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expectEverythingInsideItsCard(tester);
+        });
+      }
+    }
+
+    test('same column count as the old 550px grid', () {
+      expect(permissionGridColumns(800), 2);
+      expect(permissionGridColumns(1100), 2);
+      expect(permissionGridColumns(1440), 3);
+      expect(permissionGridColumns(2000), 4);
     });
   });
 }

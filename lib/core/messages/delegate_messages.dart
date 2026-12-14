@@ -57,6 +57,11 @@ enum DelegateMessage {
   /// there is one, shows under the fixed title.
   signInAgain,
 
+  /// TAS-875: a supervisor replaced the ID card, so the session closed and
+  /// the card waits for the administration's review (server code
+  /// `forceLogoutCode: id_card_changed`).
+  idCardChanged,
+
   /// 2.4: the app could not read this phone's id.
   deviceUnreadable,
 
@@ -245,6 +250,12 @@ DelegateMessageText delegateMessageText(
       return DelegateMessageText(
         title: l.delegateMsgSignInAgainTitle,
         body: reason.isEmpty ? l.delegateMsgSignInAgainBody : reason,
+        actions: const [DelegateMessageAction.ok],
+      );
+    case DelegateMessage.idCardChanged:
+      return DelegateMessageText(
+        title: l.delegateMsgSignInAgainTitle,
+        body: l.delegateMsgIdCardChangedBody,
         actions: const [DelegateMessageAction.ok],
       );
     case DelegateMessage.deviceUnreadable:

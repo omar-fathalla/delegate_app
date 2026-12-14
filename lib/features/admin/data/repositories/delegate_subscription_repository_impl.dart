@@ -10,6 +10,8 @@ import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/core/notifications/list_global_notify_staff_parse.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/admin/domain/services/delegate_duplicate.dart';
+import 'package:delegate_app/core/utils/receipt_code.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
@@ -20,6 +22,7 @@ import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bl
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
+import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
 
 class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionRepository {
   final FirebaseFirestore _firestore;
@@ -101,60 +104,71 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         });
         final raw = result.data;
         final data = raw is Map ? Map<dynamic, dynamic>.from(raw) : <dynamic, dynamic>{};
-        final duplicate = DelegateDuplicateResult.fromMap(data);
-        final message = duplicate.message();
-        if (message != null) {
-          return Left(ServerFailure(message));
-        }
+        // TAS-917: a reason the screen shows in the app language.
+        final duplicate = duplicateFailure(DelegateDuplicateResult.fromMap(data));
+        if (duplicate != null) return Left(duplicate);
       } on FirebaseFunctionsException catch (e) {
         if (e.code == 'already-exists' || e.code == 'failed-precondition') {
           final details = e.details;
           if (details is Map) {
-            final duplicate = DelegateDuplicateResult.fromMap(
-              Map<dynamic, dynamic>.from(details),
+            final duplicate = duplicateFailure(
+              DelegateDuplicateResult.fromMap(
+                Map<dynamic, dynamic>.from(details),
+              ),
             );
-            final message = duplicate.message();
-            if (message != null) {
-              return Left(ServerFailure(message));
-            }
+            if (duplicate != null) return Left(duplicate);
           }
         }
-        return Left(ServerFailure(_duplicateCheckErrorMessage(e)));
+        return Left(duplicateCheckFailure(e));
       }
 
       // 0b. Payment method & receipt validation
       if (paymentMethod == SubscriptionPaymentMethod.branchReceipt) {
-        final cleanCode = (receiptCode ?? '').trim();
+        final cleanCode = normalizeReceiptCode(receiptCode) ?? '';
+        receiptCode = cleanCode;
         if (cleanCode.length != 5) {
-          return const Left(ServerFailure('كود الإيصال الخماسي مطلوب ويجب أن يتكون من 5 أرقام بالضبط.'));
+          return Left(submitFailure(kSubmitReceiptCodeLength, kSubmitReceiptCodeLengthMessage));
         }
         if (receiptImage == null) {
-          return const Left(ServerFailure('يرجى إرفاق صورة الإيصال الإلكتروني الصادر من تسويق الفرع.'));
+          return Left(submitFailure(kSubmitReceiptImageMissing, kSubmitReceiptImageMissingMessage));
         }
         final checkUsed = await isReceiptCodeUsed(
           cleanCode,
           companyUID: companyUID,
         );
+        // TAS-921: a failed check stops the request instead of letting it through.
+        final checkFailed = checkUsed.isLeft();
         final isUsed = checkUsed.fold((_) => false, (used) => used);
+        if (checkFailed) {
+          return const Left(receiptCheckFailedFailure);
+        }
         if (isUsed) {
-          return Left(ServerFailure(
-            'كود الإيصال الخماسي ($cleanCode) مستخدم مسبقاً في النظام ولا يمكن تكراره.',
-          ));
+          return const Left(receiptCodeUsedFailure);
         }
       } else if (paymentMethod == SubscriptionPaymentMethod.instaPay) {
         if (receiptImage == null) {
-          return const Left(ServerFailure('يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.'));
+          return Left(submitFailure(kSubmitInstaPayImageMissing, kSubmitInstaPayImageMissingMessage));
         }
       }
 
       // 1. Bind the storage folder to this company, then upload images.
-      final intentError = await ensureStorageUploadIntent(
+      final intent = await ensureStorageUploadIntentResult(
         functions: _functions,
         folderId: requestId,
         companyUID: companyUID,
+        where: 'subscription',
       );
-      if (intentError != null) {
-        return Left(ServerFailure(intentError));
+      final intentReason = intent.reason;
+      if (intentReason != null) {
+        // TAS-903: the reason travels with the failure; the message keeps
+        // the Arabic text for callers that show it as is.
+        return Left(
+          StorageIntentFailure(
+            storageUploadIntentArabicText(intentReason),
+            reason: intentReason,
+            problemCode: intent.problemCode,
+          ),
+        );
       }
 
       // 2. Upload Profile Image. TAS-331: each file is stored by its
@@ -217,7 +231,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       ];
 
       if (companyUID.trim().isEmpty) {
-        return const Left(ServerFailure('اختر الشركة أولاً ثم أعد المحاولة.'));
+        return Left(submitFailure(kSubmitNoCompany, kSubmitNoCompanyMessage));
       }
       // Any company may request any chain; approval registers the company
       // in chains it is not in yet. Only missing/hidden chains are refused.
@@ -227,7 +241,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         orgIds: resolveOrgs,
       );
       if (chainCheck.bad != null) {
-        return const Left(ServerFailure(kRequestChainUnavailableMessage));
+        return const Left(chainUnavailableFailure);
       }
 
       final request = DelegateSubscriptionRequest(
@@ -411,9 +425,19 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         }
         await submitBatch.commit();
       } catch (e) {
+        // TAS-921: the rules refuse a set on a code someone else holds, so a
+        // code taken between the check and the commit fails the whole batch.
+        if (receiptRef != null) {
+          try {
+            final taken = await receiptRef.get();
+            if (taken.exists) return const Left(receiptCodeUsedFailure);
+          } catch (_) {
+            // Fall through to the batch's own message.
+          }
+        }
         // TAS-509: the batch (request + receipt code + placeholders) fails
         // as a whole, so the message names no chain.
-        return Left(ServerFailure(submitRequestBatchErrorMessage(e)));
+        return Left(submitBatchFailure(e, submitRequestBatchErrorMessage(e)));
       }
 
       // 8. Notify Technical Support and Super Admins ONLY (Restricted Targeting)
@@ -507,8 +531,9 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
 
       return Right(requestId);
-    } catch (e) {
-      return Left(ServerFailure('فشل إرسال طلب تسجيل المندوب: $e'));
+    } catch (e, st) {
+      // TAS-917: never the raw exception text (it can hold paths).
+      return Left(unexpectedSubmitFailure(e, st));
     }
   }
 
@@ -645,21 +670,24 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     required String companyUID,
   }) async {
     try {
-      final cleanCode = receiptCode.trim();
-      if (cleanCode.length != 5) {
+      // TAS-921: any code, in the one registry shared with the web. A failed
+      // read is a failure, never "not used".
+      final cleanCode = normalizeReceiptCode(receiptCode);
+      if (cleanCode == null) {
         return const Right(false);
       }
 
       // 1. Check used_receipt_codes collection (O(1) doc get)
       try {
         final usedDoc = await _firestore.collection('used_receipt_codes').doc(cleanCode).get();
+        // Any entry is used: the rules refuse taking over an existing code
+        // whatever its status.
         if (usedDoc.exists) {
-          final data = usedDoc.data();
-          if (data?['status'] != 'rejected') {
-            return const Right(true);
-          }
+          return const Right(true);
         }
-      } catch (_) {}
+      } on FirebaseException catch (e) {
+        return Left(ServerFailure('$kReceiptCodeCheckFailedMessage (${e.code})'));
+      }
 
       // 2. Check delegate_requests where receiptCode == cleanCode and status != 'rejected'
       try {
@@ -733,10 +761,11 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
     if (org.isNotEmpty && tenantCompany.isEmpty) {
       // TAS-254: requests on the base (free) chain come from every company and
       // only super admins / tech support review them. The rules deny that
-      // chain's org admin, so show an empty list instead of an error.
+      // chain's org admin the chain query, so it is not run for that chain.
       // TAS-666: plus the delete requests this chain reviews
-      // (deleteApproverOrgUids, written by the server; the base chain is
-      // never in it). No orderBy, so no composite index.
+      // (deleteApproverOrgUids, written by the server). TAS-858: the base
+      // chain is in that list when it holds the delegate, so its admin gets
+      // those delete requests only. No orderBy, so no composite index.
       Query deletes = _firestore
           .collection('delegate_requests')
           .where('deleteApproverOrgUids', arrayContains: org);
@@ -746,7 +775,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       if (limit != null && limit > 0) deletes = deletes.limit(limit);
       return Stream.fromFuture(_isBaseChainOrg(org)).asyncExpand(
         (isBase) => isBase
-            ? Stream.value(const <DelegateSubscriptionRequest>[])
+            ? _requestsFromQuery(deletes, tenantCompany)
             : mergeRequestStreams(
                 _requestsFromQuery(query, tenantCompany),
                 _requestsFromQuery(deletes, tenantCompany),
@@ -801,11 +830,21 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       return const Right(null);
     } on FirebaseFunctionsException catch (e) {
       final message = (e.message ?? '').trim();
-      return Left(ServerFailure(
-        message.isNotEmpty ? message : 'تعذر اعتماد طلب الخصم من الشركة.',
-      ));
+      return Left(message.isNotEmpty
+          ? SubscriptionDecisionFailure(
+              message,
+              SubscriptionDecisionReason.serverMessage,
+            )
+          : const SubscriptionDecisionFailure(
+              'تعذر اعتماد طلب الخصم من الشركة.',
+              SubscriptionDecisionReason.companyDeductionFailed,
+            ));
     } catch (e) {
-      return Left(ServerFailure('تعذر اعتماد طلب الخصم من الشركة: $e'));
+      debugPrint('approveCompanyDeduction failed: $e');
+      return const Left(SubscriptionDecisionFailure(
+        'تعذر اعتماد طلب الخصم من الشركة.',
+        SubscriptionDecisionReason.companyDeductionFailed,
+      ));
     }
   }
 
@@ -841,14 +880,16 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
 
       // Renewals are approved by the server when Paymob confirms payment.
       if (request.isRenewalRequest) {
-        return const Left(ServerFailure(
+        return const Left(SubscriptionDecisionFailure(
           'طلبات التجديد تُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني (Paymob)، ولا تحتاج اعتماداً يدوياً.',
+          SubscriptionDecisionReason.renewalAutoApproved,
         ));
       }
       // From 2027 a new delegate can be activated only after a verified payment.
       if (request.isNewDelegateRequest && !request.isPaymentSettled) {
-        return const Left(ServerFailure(
+        return const Left(SubscriptionDecisionFailure(
           'لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).',
+          SubscriptionDecisionReason.paymentNotSettled,
         ));
       }
 
@@ -861,7 +902,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         final live = await _firestore.collection('delegate_requests').doc(request.id).get();
         final blocked = approvalStampBlocks(live.data());
         if (blocked) {
-          return const Left(ServerFailure(kRequestChainUnavailableMessage));
+          return const Left(SubscriptionDecisionFailure(
+            kRequestChainUnavailableMessage,
+            SubscriptionDecisionReason.chainUnavailable,
+          ));
         }
         final badOrg = await firstInvalidRequestChain(
           firestore: _firestore,
@@ -869,7 +913,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           orgIds: request.resolvedOrganizationUIDs,
         );
         if (badOrg != null) {
-          return const Left(ServerFailure(kRequestChainUnavailableMessage));
+          return const Left(SubscriptionDecisionFailure(
+            kRequestChainUnavailableMessage,
+            SubscriptionDecisionReason.chainUnavailable,
+          ));
         }
       }
 
@@ -887,6 +934,34 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               request.existingDelegateUid!.trim().isNotEmpty)
           ? request.existingDelegateUid!.trim()
           : request.id;
+
+      // TAS-1007: a receipt code held by another request or delegate stops
+      // the approval before anything is written, as the web functions do
+      // (`already-exists`, same message). A code with no entry yet is
+      // reserved for this request here, before the batch, so two approvals
+      // of the same code cannot both go through.
+      final approvedCode = normalizeReceiptCode(request.receiptCode);
+      if (approvedCode != null) {
+        final Map<String, dynamic>? holder;
+        try {
+          holder = await _reserveReceiptCodeForApproval(approvedCode, request);
+        } catch (e, st) {
+          debugPrint('approve: used_receipt_codes $approvedCode check failed: $e');
+          unawaited(CrashlyticsService.recordError(e, st,
+              reason: 'TAS-1007 approve: receipt code $approvedCode of request ${request.id} could not be checked'));
+          return const Left(SubscriptionDecisionFailure(
+            kReceiptCodeCheckFailedMessage,
+            SubscriptionDecisionReason.receiptCheckFailed,
+          ));
+        }
+        if (receiptCodeTakenByOther(holder, requestId: request.id, delegateUid: targetDelegateUid)) {
+          _recordReceiptCodeTaken(approvedCode, request.id, holder);
+          return const Left(SubscriptionDecisionFailure(
+            kReceiptCodeUsedMessage,
+            SubscriptionDecisionReason.receiptCodeTaken,
+          ));
+        }
+      }
 
       // N-9: add_organization must use the live national ID, not a stale
       // copy left on the request after a later NID approval.
@@ -919,9 +994,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           companyUID: request.companyUID,
         );
         if (source == null) {
-          return const Left(ServerFailure(
+          return const Left(SubscriptionDecisionFailure(
             'لا يمكن اعتماد ربط سلسلة إضافية إلا لمندوب له اشتراك نشط في الشركة. '
             'التغطية واحدة: جدّد الاشتراك مرة واحدة ثم أضف السلسلة بدون رسوم.',
+            SubscriptionDecisionReason.addOrgNeedsSubscription,
           ));
         }
         final sub = source['subscription'];
@@ -1091,7 +1167,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           );
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied') {
-            return const Left(ServerFailure(kRegisterCompanyInChainDeniedMessage));
+            return const Left(SubscriptionDecisionFailure(
+              kRegisterCompanyInChainDeniedMessage,
+              SubscriptionDecisionReason.registerCompanyDenied,
+            ));
           }
           rethrow;
         }
@@ -1187,7 +1266,12 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           existing: [for (final s in snaps) s.exists ? s.data() : null],
           reviewerUid: reviewerUid,
         );
-        if (blocked != null) return Left(ServerFailure(blocked));
+        if (blocked != null) {
+          return Left(SubscriptionDecisionFailure(
+            blocked,
+            SubscriptionDecisionReason.serverMessage,
+          ));
+        }
         // TAS-491 (Grok review 3): an add_organization target already
         // active by the server's autoLink only gets the request binding
         // stamped by the callable; the profile merge below must skip it
@@ -1223,13 +1307,19 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
                   await ref.set(data);
                 } on FirebaseException catch (e2) {
                   if (e2.code == 'permission-denied') {
-                    return const Left(ServerFailure(approvalBatchDeniedMessage));
+                    return const Left(SubscriptionDecisionFailure(
+                      approvalBatchDeniedMessage,
+                      SubscriptionDecisionReason.approvalDenied,
+                    ));
                   }
                   rethrow;
                 }
               } else if (!techPlaceholderUsable(again.data(), request.id,
                   addOrganization: request.isAddOrganizationRequest)) {
-                return const Left(ServerFailure(approvalBatchDeniedMessage));
+                return const Left(SubscriptionDecisionFailure(
+                  approvalBatchDeniedMessage,
+                  SubscriptionDecisionReason.approvalDenied,
+                ));
               } else if (isAutoLinkedStampTarget(again.data(), request.id,
                   addOrganization: request.isAddOrganizationRequest)) {
                 stampOnly.add(ref.path);
@@ -1248,7 +1338,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
             'reviewerName': reviewerName,
           });
         } on FirebaseFunctionsException catch (e) {
-          return Left(ServerFailure(approveDocumentsCallableMessage(e)));
+          return Left(SubscriptionDecisionFailure(
+            approveDocumentsCallableMessage(e),
+            SubscriptionDecisionReason.serverMessage,
+          ));
         }
         for (final a in activations) {
           if (stampOnly.contains(a.$1.path)) continue;
@@ -1267,7 +1360,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           await b.commit();
         } on FirebaseException catch (e) {
           if (e.code == 'permission-denied') {
-            return const Left(ServerFailure(approvalBatchDeniedMessage));
+            return const Left(SubscriptionDecisionFailure(
+              approvalBatchDeniedMessage,
+              SubscriptionDecisionReason.approvalDenied,
+            ));
           }
           rethrow;
         }
@@ -1290,10 +1386,15 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               && requestId.isNotEmpty
               && liveId.isNotEmpty
               && requestId != liveId;
-          final message = staleAddOrgId
-              ? addOrgStaleIdDeniedMessage
-              : approvalBatchDeniedMessage;
-          return Left(ServerFailure(message));
+          return Left(staleAddOrgId
+              ? const SubscriptionDecisionFailure(
+                  addOrgStaleIdDeniedMessage,
+                  SubscriptionDecisionReason.addOrgStaleId,
+                )
+              : const SubscriptionDecisionFailure(
+                  approvalBatchDeniedMessage,
+                  SubscriptionDecisionReason.approvalDenied,
+                ));
         }
         rethrow;
       }
@@ -1359,7 +1460,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               return const Right(null);
             } catch (e) {
               debugPrint('approveSubscriptionRequest follow-up retry failed: $e');
-              return const Left(ServerFailure('تعذّر إكمال بيانات حساب المندوب، حاول مرة أخرى.'));
+              return const Left(SubscriptionDecisionFailure(
+                'تعذّر إكمال بيانات حساب المندوب، حاول مرة أخرى.',
+                SubscriptionDecisionReason.followUpRetryFailed,
+              ));
             }
           },
         );
@@ -1384,15 +1488,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         } catch (_) {}
       }
 
-      // 3b. Update used_receipt_codes if branch receipt
-      if (request.receiptCode != null && request.receiptCode!.trim().isNotEmpty) {
-        try {
-          await _firestore.collection('used_receipt_codes').doc(request.receiptCode!.trim()).set({
-            'status': 'approved',
-            'approvedAt': FieldValue.serverTimestamp(),
-            'approvedBy': reviewerName,
-          }, SetOptions(merge: true));
-        } catch (_) {}
+      // 3b. Mark the receipt code approved (branch receipt).
+      if (approvedCode != null) {
+        await _approveReceiptCode(
+          code: approvedCode,
+          request: request,
+          delegateUid: targetDelegateUid,
+          reviewerName: reviewerName,
+        );
       }
 
       // 4. Send notification to supervisor and delegate
@@ -1435,7 +1538,113 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       if (followUpFailure != null) return Left(followUpFailure);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure('فشل اعتماد طلب المندوب: $e'));
+      debugPrint('approveSubscriptionRequest failed: $e');
+      return const Left(SubscriptionDecisionFailure(
+        'فشل اعتماد طلب المندوب. حاول مرة أخرى.',
+        SubscriptionDecisionReason.approveFailed,
+      ));
+    }
+  }
+
+  /// TAS-1007: logs (non-fatal) a receipt code held by someone else. Only the
+  /// code and the request ids go out, never a national ID or a phone.
+  void _recordReceiptCodeTaken(
+    String code,
+    String requestId,
+    Map<String, dynamic>? holder,
+  ) {
+    final heldBy = holder?['requestId']?.toString() ?? '';
+    final reason = 'TAS-1007 approve: receipt code $code of request $requestId '
+        'is held by request ${heldBy.isEmpty ? '(none)' : heldBy}';
+    debugPrint(reason);
+    unawaited(CrashlyticsService.recordError(
+      StateError('receipt code held by another request'),
+      StackTrace.current,
+      reason: reason,
+    ));
+  }
+
+  /// TAS-1007: the registry entry of [code] before the approval. A code with
+  /// no entry (a request sent before the registry reset) is created here for
+  /// this request, with the same shape as the reservation at submit: the
+  /// rules let a non-global reviewer create only a `reserved` entry for one
+  /// request, with its company and chain. A transaction, so a code someone
+  /// reserved in between is never overwritten (a set would be an update for
+  /// global staff). If the create fails, the re-read decides: someone else
+  /// took it (the caller refuses), or it is still missing (logged; the
+  /// approval goes on, as before). A failed read throws.
+  Future<Map<String, dynamic>?> _reserveReceiptCodeForApproval(
+    String code,
+    DelegateSubscriptionRequest request,
+  ) async {
+    final ref = _firestore.collection('used_receipt_codes').doc(code);
+    final data = (await ref.get()).data();
+    if (data != null) return data;
+    Object? createError;
+    StackTrace? createStack;
+    try {
+      await _firestore.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (snap.exists) return;
+        tx.set(ref, <String, dynamic>{
+          'receiptCode': code,
+          'requestId': request.id,
+          'supervisorUid': request.supervisorUid,
+          'supervisorName': request.supervisorName,
+          'companyUID': request.companyUID,
+          'companyName': request.companyName,
+          'organizationUID': request.organizationUID,
+          'organizationName': request.organizationName,
+          'status': 'reserved',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (e, st) {
+      createError = e;
+      createStack = st;
+    }
+    final after = (await ref.get()).data();
+    if (after == null && createError != null) {
+      debugPrint('approve: used_receipt_codes $code could not be registered: $createError');
+      unawaited(CrashlyticsService.recordError(createError, createStack,
+          reason: 'TAS-1007 approve: receipt code $code of request ${request.id} could not be registered'));
+    }
+    return after;
+  }
+
+  /// TAS-921 / TAS-1007: after the approval batch, this request's
+  /// reservation moves to `approved` (the only change the rules allow), with
+  /// the real delegate uid. The delegate's own code (approved before, e.g.
+  /// from the web) is left as is; anyone else's is left and logged. A
+  /// failure here never undoes the approval; it is logged.
+  Future<void> _approveReceiptCode({
+    required String code,
+    required DelegateSubscriptionRequest request,
+    required String delegateUid,
+    required String reviewerName,
+  }) async {
+    final ref = _firestore.collection('used_receipt_codes').doc(code);
+    try {
+      final data = (await ref.get()).data();
+      if (receiptCodeHeldBy(data, request.id)) {
+        if (data!['status'] != 'approved') {
+          await ref.update({
+            'status': 'approved',
+            'approvedAt': FieldValue.serverTimestamp(),
+            'approvedBy': reviewerName,
+            'delegateUID': delegateUid,
+          });
+        }
+      } else if (receiptCodeTakenByOther(data, requestId: request.id, delegateUid: delegateUid)) {
+        _recordReceiptCodeTaken(code, request.id, data);
+      } else {
+        // The delegate's own code, or no entry (its create failure is logged).
+        debugPrint('approve: used_receipt_codes $code left as is');
+      }
+    } catch (e, st) {
+      debugPrint('approve: used_receipt_codes $code not marked approved: $e');
+      unawaited(CrashlyticsService.recordError(e, st,
+          reason: 'TAS-1007 approve: receipt code $code of request ${request.id} not marked approved'));
     }
   }
 
@@ -1495,15 +1704,28 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       });
 
       // 4. Release used receipt code so it can be corrected or reused
-      if (request.receiptCode != null && request.receiptCode!.trim().isNotEmpty) {
+      // TAS-921: only this request's own reservation is released, never a
+      // code another request holds.
+      final rejectedCode = normalizeReceiptCode(request.receiptCode);
+      if (rejectedCode != null) {
         try {
-          await _firestore.collection('used_receipt_codes').doc(request.receiptCode!.trim()).delete();
-        } catch (_) {}
+          final codeRef = _firestore.collection('used_receipt_codes').doc(rejectedCode);
+          final held = await codeRef.get();
+          if (receiptCodeHeldBy(held.data(), request.id)) {
+            await codeRef.delete();
+          }
+        } catch (e) {
+          debugPrint('reject: used_receipt_codes $rejectedCode not released: $e');
+        }
       }
 
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure('فشل رفض الطلب: $e'));
+      debugPrint('rejectSubscriptionRequest failed: $e');
+      return const Left(SubscriptionDecisionFailure(
+        'فشل رفض الطلب. حاول مرة أخرى.',
+        SubscriptionDecisionReason.rejectFailed,
+      ));
     }
   }
 
@@ -1528,11 +1750,21 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       if (approve) AdminDelegatesBloc.clearCache();
       return const Right(null);
     } on FirebaseFunctionsException catch (e) {
-      return Left(ServerFailure(deleteDecisionCallableMessage(e, approve: approve)));
-    } catch (e) {
-      return Left(ServerFailure(
-        approve ? 'فشل حذف المندوب: $e' : 'فشل رفض طلب الحذف: $e',
+      return Left(SubscriptionDecisionFailure(
+        deleteDecisionCallableMessage(e, approve: approve),
+        SubscriptionDecisionReason.serverMessage,
       ));
+    } catch (e) {
+      debugPrint('decideDeleteRequest failed: $e');
+      return Left(approve
+          ? const SubscriptionDecisionFailure(
+              'فشل حذف المندوب. حاول مرة أخرى.',
+              SubscriptionDecisionReason.deleteFailed,
+            )
+          : const SubscriptionDecisionFailure(
+              'فشل رفض طلب الحذف. حاول مرة أخرى.',
+              SubscriptionDecisionReason.deleteRejectFailed,
+            ));
     }
   }
 
@@ -1795,26 +2027,6 @@ String submitRequestBatchErrorMessage(Object error) {
     return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى. ($code)';
   }
   return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى.';
-}
-
-String _duplicateCheckErrorMessage(FirebaseFunctionsException e) {
-  final code = e.code;
-  final message = (e.message ?? '').toLowerCase();
-  if (code == 'failed-precondition' && message.contains('org-admin-no-company')) {
-    // Matches the web: org-admins review requests; company staff register
-    // delegates. Do not silently allow an org-admin to register.
-    return 'مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.';
-  }
-  if (code == 'invalid-argument' && message.contains('nationalid-format')) {
-    return 'الرقم القومي يجب أن يكون 14 رقماً.';
-  }
-  if (code == 'invalid-argument' && message.contains('companyuid')) {
-    return 'اختر الشركة أولاً ثم أعد المحاولة.';
-  }
-  if (code == 'resource-exhausted') {
-    return 'تم تجاوز عدد محاولات التحقق. حاول مرة أخرى بعد قليل.';
-  }
-  return 'تعذر التحقق من تسجيل المندوب. حاول مرة أخرى.';
 }
 
 /// Shown when the approval batch is denied. Nothing was written. Known causes:
@@ -2152,6 +2364,13 @@ List<(int, int)> approvalWriteChunks(int count, {int size = kApprovalDocsPerBatc
 
 /// Marks the pending delegate doc of a rejected request, only if it exists.
 /// Returns true when a doc was updated.
+///
+/// TAS-887: reads the doc first and never updates a missing one. The rules
+/// answer an update on a missing doc with permission-denied (not not-found),
+/// so the old "update and catch not-found" turned a rejection that had
+/// already succeeded into «فشل رفض الطلب» and skipped the supervisor
+/// notification and the receipt release. Any other error is still thrown, so a
+/// refused update on an existing pending doc is not hidden.
 Future<bool> markRejectedDelegateDocIfExists({
   required FirebaseFirestore firestore,
   required String organizationUID,
@@ -2163,24 +2382,25 @@ Future<bool> markRejectedDelegateDocIfExists({
   final co = companyUID.trim();
   final id = docId.trim();
   if (org.isEmpty || co.isEmpty || id.isEmpty) return false;
+  final ref = firestore
+      .collection('organizations').doc(org)
+      .collection('companies').doc(co)
+      .collection('delegates').doc(id);
+  // From the server: an empty cache must not stand in for a missing doc.
+  final snap = await ref.get(const GetOptions(source: Source.server));
+  if (!snap.exists) return false;
   try {
-    await firestore
-        .collection('organizations').doc(org)
-        .collection('companies').doc(co)
-        .collection('delegates').doc(id)
-        .update({
+    await ref.update({
       'status': 'rejected',
       'statusReason': reason,
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    return true;
   } on FirebaseException catch (e) {
+    // Deleted between the read and the update (e.g. the copy was cancelled).
     if (e.code == 'not-found') return false;
     rethrow;
-  } catch (_) {
-    // fake_cloud_firestore throws a non-Firebase error for a missing doc.
-    return false;
   }
+  return true;
 }
 
 /// TAS-331: top-level Storage path fields copied from a request (only the

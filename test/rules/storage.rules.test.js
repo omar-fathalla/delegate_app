@@ -136,6 +136,45 @@ describe("storage.rules", () => {
     await assertSucceeds(getBytes(path(sup, "delegate_documents/dlgA/profile.jpg")));
   });
 
+  test("TAS-883: chain admin reads (only) web ID docs of companies in its own chain", async () => {
+    const file = "organizations/o1/companies/coA/delegates/folderA/id.jpg";
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "organizations/o1"), {name: "o1"});
+      await setDoc(doc(db, "organizations/o1/companies/coA"), {name: "coA"});
+      await setDoc(doc(db, "organizations/o2/companies/coB"), {name: "coB"});
+      await setDoc(doc(db, "users/oaA"), {role: "organization-admin", organizationUID: "o1", companyUID: ""});
+      await setDoc(doc(db, "users/oaLegacy"), {role: "org-admin", organizationUID: "o1"});
+      await setDoc(doc(db, "users/oaB"), {role: "organization-admin", organizationUID: "o2", companyUID: ""});
+      await setDoc(doc(db, "users/mkOrg"), {role: "marketing", organizationUID: "o1", companyUID: ""});
+      await setDoc(doc(db, "users/accOrg"), {role: "accountant", organizationUID: "o1", companyUID: ""});
+      await uploadBytes(ref(ctx.storage(), file), bytes);
+      await uploadBytes(ref(ctx.storage(), "organizations/o2/companies/coA/delegates/folderA/id.jpg"), bytes);
+      await uploadBytes(ref(ctx.storage(), "organizations/o1/companies/coGone/delegates/folderA/id.jpg"), bytes);
+    });
+    // Own chain: read (get, metadata, list) yes; delete / upload no.
+    await assertSucceeds(getBytes(path(storage("oaA"), file)));
+    await assertSucceeds(getMetadata(path(storage("oaA"), file)));
+    await assertSucceeds(listAll(path(storage("oaA"), "organizations/o1/companies/coA/delegates/folderA")));
+    await assertSucceeds(getBytes(path(storage("oaLegacy"), file)));
+    await assertFails(deleteObject(path(storage("oaA"), file)));
+    await assertFails(uploadBytes(path(storage("oaA"), "organizations/o1/companies/coA/delegates/folderA/new.jpg"), bytes));
+    // Another chain, a forged orgId in the path, or a company that is not in the chain: no.
+    await assertFails(getBytes(path(storage("oaB"), file)));
+    await assertFails(getBytes(path(storage("oaB"), "organizations/o2/companies/coA/delegates/folderA/id.jpg")));
+    await assertFails(getBytes(path(storage("oaA"), "organizations/o2/companies/coA/delegates/folderA/id.jpg")));
+    await assertFails(getBytes(path(storage("oaA"), "organizations/o1/companies/coGone/delegates/folderA/id.jpg")));
+    // Chain-level marketing / accountant stay out of ID docs.
+    await assertFails(getBytes(path(storage("mkOrg"), file)));
+    await assertFails(getBytes(path(storage("accOrg"), file)));
+    await assertFails(getBytes(path(storage("mkA"), file)));
+    await assertFails(getBytes(path(storage("accA"), file)));
+    // Unchanged: same-company staff read and delete, other company does not.
+    await assertSucceeds(getBytes(path(storage("hrA"), file)));
+    await assertFails(getBytes(path(storage("hrB"), file)));
+    await assertSucceeds(deleteObject(path(storage("hrA"), file)));
+  });
+
   test("company file paths are tenant-scoped", async () => {
     const hrA = storage("hrA");
     const hrB = storage("hrB");

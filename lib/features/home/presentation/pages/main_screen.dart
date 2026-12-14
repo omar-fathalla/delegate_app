@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
@@ -26,7 +28,7 @@ import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
-import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
+import 'package:delegate_app/features/auth/domain/usecases/refresh_cached_delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
@@ -35,6 +37,7 @@ import 'package:delegate_app/features/penalties/presentation/pages/company_penal
 import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules_catalog_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/admin/presentation/pages/manage_organizations_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -46,6 +49,26 @@ import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+/// TAS-787 / TAS-1009: the shell's sender for what was saved offline. It
+/// listens to the queue's [AttendanceOfflineQueue.changes], so a check-in or
+/// check-out saved on a weak network (no network event) is retried while
+/// the app stays open.
+@visibleForTesting
+OfflineQueueSender offlineQueueSenderFor({
+  required String delegateId,
+  required AttendanceRepository repository,
+  required AttendanceOfflineQueue queue,
+  required ValueListenable<bool> offline,
+  required void Function(String message) onRejected,
+}) => OfflineQueueSender(
+  delegateId: delegateId,
+  send: () => repository.syncPendingAttendance(userId: delegateId),
+  pendingCount: () => queue.pendingCount(delegateId),
+  offline: offline,
+  onRejected: onRejected,
+  queueChanges: queue.changes,
+);
+
 /// The copy of [current] in [latest] whose organization or company name
 /// differs from the cached one, or null when nothing changed.
 Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
@@ -166,11 +189,10 @@ class _MainScreenState extends State<MainScreen> {
     final uid = widget.delegate.uid;
     final queue = di.sl<AttendanceOfflineQueue>();
     ConnectivityStatus.instance.start();
-    _queueSender = OfflineQueueSender(
+    _queueSender = offlineQueueSenderFor(
       delegateId: uid,
-      send: () =>
-          di.sl<AttendanceRepository>().syncPendingAttendance(userId: uid),
-      pendingCount: () => queue.pendingCount(uid),
+      repository: di.sl<AttendanceRepository>(),
+      queue: queue,
       offline: ConnectivityStatus.instance.isOffline,
       onRejected: (message) {
         if (!mounted) return;
@@ -293,7 +315,8 @@ class _MainScreenState extends State<MainScreen> {
     final match = freshProfileFor(current, latest);
     if (match == null || !mounted) return;
     setState(() => _fresh = match);
-    di.sl<CacheDelegate>()(match);
+    // TAS-831: refresh only; never remembers a user without «تذكرني».
+    di.sl<RefreshCachedDelegate>()(match);
   }
 
   void _showLogoutDialog(BuildContext context) {
@@ -310,6 +333,7 @@ class _MainScreenState extends State<MainScreen> {
           if (value == 'profile') {
             context.push('/user-profile', extra: delegate);
           } else if (value == 'penalties') {
+            AnalyticsService.logEvent(AnalyticsEvents.penaltyViewed); // TAS-683
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => BlocProvider(
@@ -488,8 +512,8 @@ class _MainScreenState extends State<MainScreen> {
         target.companyUID == previous.companyUID) {
       return;
     }
-    final cacheDelegate = di.sl<CacheDelegate>();
-    await cacheDelegate(target);
+    final refreshDelegate = di.sl<RefreshCachedDelegate>();
+    await refreshDelegate(target);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -525,7 +549,7 @@ class _MainScreenState extends State<MainScreen> {
                 // This MainScreen is already gone (keyed by org): use the
                 // router captured before the switch.
                 ChainAutoSwitchSession.pause(previous.uid);
-                await cacheDelegate(previous);
+                await refreshDelegate(previous);
                 ChainAutoSwitchSession.openTabAfterSwitch(1);
                 router.go(homePathForRole(previous.role), extra: previous);
               },
@@ -540,8 +564,8 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _switchToOrganization(Delegate delegate) async {
     // A chain picked by hand wins over location for this login (TAS-245).
     ChainAutoSwitchSession.pause(delegate.uid);
-    final cacheDelegate = di.sl<CacheDelegate>();
-    await cacheDelegate(delegate);
+    final refreshDelegate = di.sl<RefreshCachedDelegate>();
+    await refreshDelegate(delegate);
     if (mounted) {
       final orgLabel = delegate.companyName.isNotEmpty
           ? '${delegate.organizationName} - ${delegate.companyName}'

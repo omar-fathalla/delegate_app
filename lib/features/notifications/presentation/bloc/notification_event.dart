@@ -88,14 +88,20 @@ class MarkAllAsRead extends NotificationEvent {
   final String organizationId;
   final String? phoneNumber;
 
+  /// TAS-825: the unread notifications on screen (own and shared), so the
+  /// shared ones get `readBy` too.
+  final List<String> notificationIds;
+
   const MarkAllAsRead({
     required this.delegateUid,
     required this.organizationId,
     this.phoneNumber,
+    required this.notificationIds,
   });
 
   @override
-  List<Object?> get props => [delegateUid, organizationId, phoneNumber];
+  List<Object?> get props =>
+      [delegateUid, organizationId, phoneNumber, notificationIds];
 }
 
 class DeleteNotificationRequested extends NotificationEvent {
@@ -143,4 +149,14 @@ class NotificationDeleteResultShown extends NotificationEvent {
 
   @override
   List<Object?> get props => [resultId];
+}
+
+/// TAS-825: the screen showed the «تعليم الكل كمقروء» failure with this id.
+class NotificationMarkAllReadFailureShown extends NotificationEvent {
+  final int failureId;
+
+  const NotificationMarkAllReadFailureShown(this.failureId);
+
+  @override
+  List<Object?> get props => [failureId];
 }

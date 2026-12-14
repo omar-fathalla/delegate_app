@@ -550,16 +550,20 @@ class _DelegateCameraCaptureScreenState
           i < perm.branchNames.length && perm.branchNames[i].trim().isNotEmpty
           ? perm.branchNames[i].trim()
           : AppLocalizations.of(context)!.branchWithId(id);
+      // A loaded chain list decides by branch id only (TAS-758): another
+      // chain's branch with a look-alike name is not this chain's branch.
+      // No list (unknown chain, failed or partial read) hides nothing.
       final map = _orgBranchesMap;
-      if (map != null && map.isNotEmpty) {
-        final inChain =
-            map.containsKey(id) ||
-            map.values.any((n) => n.trim().toLowerCase() == name.toLowerCase());
-        if (!inChain) continue;
-      }
+      if (map != null && map.isNotEmpty && !map.containsKey(id)) continue;
       unique.putIfAbsent(id, () => _orgBranchesMap?[id] ?? name);
     }
-    if (unique.isEmpty && (_orgBranchesMap?.isNotEmpty ?? false)) {
+    // Only a permission that lists no branch ids falls back to the whole
+    // chain; one whose ids were all filtered out (another chain's) shows
+    // none, not every branch of this chain (TAS-758).
+    final listsIds = perm.branchIds.any((id) => id.trim().isNotEmpty);
+    if (unique.isEmpty &&
+        !listsIds &&
+        (_orgBranchesMap?.isNotEmpty ?? false)) {
       unique.addAll(_orgBranchesMap!);
     }
     return unique.entries.toList()..sort((a, b) => a.value.compareTo(b.value));

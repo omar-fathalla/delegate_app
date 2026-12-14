@@ -1,4 +1,6 @@
 import 'package:delegate_app/core/l10n/full_day_date.dart';
+import 'package:delegate_app/core/l10n/short_time.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
@@ -20,6 +22,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/widgets/app_loading_indicator.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -83,6 +86,8 @@ class _BranchHomeView extends StatefulWidget {
 
 class _BranchHomeViewState extends State<_BranchHomeView>
     with WidgetsBindingObserver {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   List<String> _favoriteBranches = [];
   bool _prefsLoaded = false;
   DateTime _selectedDate = DateTime.now();
@@ -297,7 +302,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final delegateId = record['delegateId'] as String? ?? '';
     final branchName = (record['branchName'] as String? ?? fallbackBranch ?? '')
         .trim();
-    final fullName = record['fullName'] as String? ?? 'المندوب';
+    final fullName = record['fullName'] as String? ?? _l10n.mktTheDelegate;
     if (delegateId.isEmpty || branchName.isEmpty) return;
 
     final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
@@ -321,7 +326,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'تحديد حالة التواجد بالصالة',
+                  _l10n.mktFloorStatusTitle,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.cairo(
                     fontSize: 16,
@@ -359,14 +364,14 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     size: 26,
                   ),
                   title: Text(
-                    'متواجد بالصالة (تم التحقق)',
+                    _l10n.mktFloorPresentVerified,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF1B5E20),
                     ),
                   ),
                   subtitle: Text(
-                    'المندوب حاضر ومتواجد في مكانه/الستاند',
+                    _l10n.mktFloorPresentHint,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   trailing: currentItem?.isVerified == true
@@ -414,14 +419,14 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     size: 26,
                   ),
                   title: Text(
-                    'غير متواجد بالصالة',
+                    _l10n.mktFloorMissing,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: Color(0xFFB71C1C),
                     ),
                   ),
                   subtitle: Text(
-                    'مسجل حضور في التطبيق لكنه غير متواجد فعلياً',
+                    _l10n.mktFloorMissingHint,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   trailing: currentItem?.isMissing == true
@@ -462,7 +467,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       size: 24,
                     ),
                     title: Text(
-                      'إعادة تعيين (لم يتم المرور بعد)',
+                      _l10n.mktFloorReset,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -555,7 +560,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       initialDate: _selectedDate,
       firstDate: DateTime(2025),
       lastDate: DateTime.now().add(const Duration(days: 365)),
-      locale: const Locale('ar'),
     );
     if (picked != null && picked != _selectedDate) {
       if (!mounted) return;
@@ -642,48 +646,22 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           body = _buildLoadingSkeletons(colorScheme);
         }
 
-        final content = Stack(
-          children: [
-            body,
-            // ─── FAB: إضافة فرع ───────────────────────────────────────────
-            // TAS-403: hidden while the keyboard is open, so it never sits
-            // on the row actions («فحص»، اتصال، الضغطة الطويلة على الحالة).
-            // The 100dp gap at the end of the list keeps the last row clear
-            // of it once the keyboard closes.
-            Positioned(
-              bottom: 16,
-              left: 16,
-              child: Builder(
-                builder: (context) {
-                  final keyboardOpen = _keyboardOpen;
-                  return IgnorePointer(
-                    ignoring: keyboardOpen,
-                    child: AnimatedScale(
-                      key: const Key('branch_home_add_fab_scale'),
-                      scale: keyboardOpen ? 0 : 1,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : (keyboardOpen
-                              ? AppMotionDurations.short3
-                              : AppMotionDurations.short4),
-                      curve: keyboardOpen
-                          ? AppMotionCurves.emphasizedAccelerate
-                          : AppMotionCurves.emphasizedDecelerate,
-                      child: FloatingActionButton.extended(
-                        key: const Key('branch_home_add_fab'),
-                        heroTag: null,
-                        onPressed: () => _showBranchPicker(context),
-                        icon: const Icon(Icons.add_location_alt_rounded),
-                        label: const Text('إضافة فرع'),
-                        elevation: 3,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
+        // TAS-820: inside a shell (AdminMainScreen / MarketingMainScreen)
+        // the FAB is drawn on the shell's Scaffold through ShellFab, so a
+        // snackbar that stays until closed (TAS-593) floats above it. On its
+        // own: the route with an app bar (branch_attendance, never in a
+        // shell) uses its own Scaffold's FAB, and the bare screen (no
+        // Scaffold) keeps the FAB in a Stack as before.
+        final shellHosted = ShellFabHost.maybeOf(context) != null;
+        final fab = _addBranchFab();
+        final Widget content = widget.showAppBar || shellHosted
+            ? body
+            : Stack(
+                children: [
+                  body,
+                  Positioned(bottom: 16, left: 16, child: fab),
+                ],
+              );
 
         if (widget.showAppBar) {
           return Scaffold(
@@ -695,7 +673,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 bottom: BorderSide(color: colorScheme.outlineVariant, width: 1),
               ),
               title: Text(
-                'متابعة حضور الفروع',
+                _l10n.mktBranchAttendanceTitle,
                 style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
               ),
               centerTitle: false,
@@ -709,8 +687,8 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     ),
                     tooltip:
                         _collapsedBranches.length >= _favoriteBranches.length
-                        ? 'فتح الكل'
-                        : 'طي الكل',
+                        ? _l10n.mktExpandAll
+                        : _l10n.mktCollapseAll,
                     onPressed: () {
                       if (_collapsedBranches.length >=
                           _favoriteBranches.length) {
@@ -722,12 +700,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                   ),
                 IconButton(
                   icon: const Icon(Icons.calendar_month_rounded),
-                  tooltip: 'تغيير التاريخ',
+                  tooltip: _l10n.mktChangeDate,
                   onPressed: _selectDate,
                 ),
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded),
-                  tooltip: 'تحديث',
+                  tooltip: _l10n.mktRefresh,
                   onPressed: () => _loadAllBranches(
                     context,
                     _favoriteBranches,
@@ -737,11 +715,47 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               ],
             ),
             body: content,
+            floatingActionButton: fab,
           );
         }
 
-        return content;
+        return ShellFab(fab: shellHosted ? fab : null, child: content);
       },
+    );
+  }
+
+  // ─── FAB: إضافة فرع ─────────────────────────────────────────────────────
+  // TAS-403: hidden while the keyboard is open, so it never sits on the row
+  // actions («فحص»، اتصال، الضغطة الطويلة على الحالة). The 100dp gap at the
+  // end of the list keeps the last row clear of it once the keyboard closes.
+  // TAS-820: built with this State's context (below the screen's
+  // BlocProvider), never a context of where it is drawn: on the shell it
+  // sits outside the BlocProvider, so context.read<MarketingBloc>() there
+  // would throw ProviderNotFound.
+  Widget _addBranchFab() {
+    final keyboardOpen = _keyboardOpen;
+    return IgnorePointer(
+      ignoring: keyboardOpen,
+      child: AnimatedScale(
+        key: const Key('branch_home_add_fab_scale'),
+        scale: keyboardOpen ? 0 : 1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : (keyboardOpen
+                  ? AppMotionDurations.short3
+                  : AppMotionDurations.short4),
+        curve: keyboardOpen
+            ? AppMotionCurves.emphasizedAccelerate
+            : AppMotionCurves.emphasizedDecelerate,
+        child: FloatingActionButton.extended(
+          key: const Key('branch_home_add_fab'),
+          heroTag: null,
+          onPressed: () => _showBranchPicker(context),
+          icon: const Icon(Icons.add_location_alt_rounded),
+          label: Text(_l10n.marketingAddBranch),
+          elevation: 3,
+        ),
+      ),
     );
   }
 
@@ -765,7 +779,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           ),
           const SizedBox(height: 24),
           Text(
-            'لم تضف أي فرع بعد',
+            _l10n.mktNoBranchesYet,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface,
@@ -773,14 +787,14 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           ),
           const SizedBox(height: 8),
           Text(
-            'أضف فروعك لمتابعة الحضور اليومي',
+            _l10n.mktAddBranchesHint,
             style: TextStyle(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () => _showBranchPicker(context),
             icon: const Icon(Icons.add_location_alt_rounded),
-            label: const Text('إضافة فرع'),
+            label: Text(_l10n.marketingAddBranch),
           ),
         ],
       ),
@@ -819,7 +833,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           const SizedBox(height: 16),
           FilledButton.tonal(
             onPressed: () => _loadAllBranches(context, _favoriteBranches),
-            child: const Text('إعادة المحاولة'),
+            child: Text(_l10n.retry),
           ),
         ],
       ),
@@ -855,7 +869,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'جاري استكمال الأسماء والصور…',
+                      _l10n.mktLoadingNamesPhotos,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -898,14 +912,15 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                           forceRefresh: true,
                         );
                       },
-                      child: const Text('اليوم'),
+                      child: Text(_l10n.today),
                     ),
                   ],
                   const Spacer(),
                   if (_lastSyncTime != null)
                     Tooltip(
-                      message:
-                          'آخر مزامنة ناجحة مع السيرفر: ${DateFormat('h:mm:ss a', 'ar').format(_lastSyncTime!)}',
+                      message: _l10n.mktLastSyncAt(
+                        shortTime(context, _lastSyncTime!, seconds: true),
+                      ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -916,7 +931,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                           ),
                           const SizedBox(width: TashilSpacing.xs),
                           Text(
-                            DateFormat('h:mm a', 'ar').format(_lastSyncTime!),
+                            shortTime(context, _lastSyncTime!),
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(color: colorScheme.onSurfaceVariant),
                           ),
@@ -940,14 +955,14 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               child: SearchBar(
                 key: const Key('branch_home_search'),
                 controller: _searchController,
-                hintText: 'ابحث باسم المندوب أو الشركة',
+                hintText: _l10n.mktSearchDelegateOrCompany,
                 leading: const Icon(Icons.search_rounded),
                 elevation: const WidgetStatePropertyAll(0),
                 trailing: [
                   if (_searchQuery.isNotEmpty)
                     IconButton(
                       icon: const Icon(Icons.close_rounded),
-                      tooltip: 'مسح البحث',
+                      tooltip: _l10n.mktClearSearch,
                       onPressed: () {
                         // TAS-403: drop the focus too, or the keyboard comes
                         // back when the next dialog or sheet closes.
@@ -979,14 +994,21 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       color: colorScheme.primary,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'الفروع المتابعة (${state.favoriteBranches.length})',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurfaceVariant,
+                    // TAS-848: the label gives way to the expand button.
+                    Expanded(
+                      child: Text(
+                        _l10n.mktFollowedBranches(
+                          state.favoriteBranches.length,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: TashilSpacing.sm),
                     InkWell(
                       borderRadius: BorderRadius.circular(TashilRadius.small),
                       onTap: () {
@@ -1017,8 +1039,8 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                             Text(
                               _collapsedBranches.length >=
                                       state.favoriteBranches.length
-                                  ? 'فتح الكل'
-                                  : 'طي الكل',
+                                  ? _l10n.mktExpandAll
+                                  : _l10n.mktCollapseAll,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     fontWeight: FontWeight.bold,
@@ -1163,8 +1185,13 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                         ),
                         Text(
                           totalCount == 0
-                              ? 'مفيش حضور'
-                              : '$presentCount حاضر • $checkedOutCount منصرف • اتراجع $verifiedCount من $totalCount',
+                              ? _l10n.mktNoAttendance
+                              : _l10n.mktBranchSummary(
+                                  presentCount,
+                                  checkedOutCount,
+                                  verifiedCount,
+                                  totalCount,
+                                ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -1185,7 +1212,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                           initialOnlyNotCheckedOut:
                               currentFilter == 'not_checked_out',
                         ),
-                        child: const Text('تصدير كشف الفرع (Excel)'),
+                        child: Text(_l10n.mktExportBranchSheet),
                       ),
                       MenuItemButton(
                         leadingIcon: Icon(
@@ -1195,7 +1222,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                         onPressed: () =>
                             _confirmRemoveBranch(context, branchName),
                         child: Text(
-                          'إزالة الفرع من القائمة',
+                          _l10n.mktRemoveBranchFromList,
                           style: TextStyle(color: colorScheme.error),
                         ),
                       ),
@@ -1203,7 +1230,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     builder: (context, controller, _) => IconButton(
                       key: ValueKey('branch_menu_$branchName'),
                       icon: const Icon(Icons.more_vert_rounded),
-                      tooltip: 'خيارات الفرع',
+                      tooltip: _l10n.mktBranchOptions,
                       onPressed: () => controller.isOpen
                           ? controller.close()
                           : controller.open(),
@@ -1374,7 +1401,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
             ),
             const SizedBox(width: 12),
             Text(
-              'جاري تحميل بيانات الفرع...',
+              _l10n.mktLoadingBranchData,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
@@ -1409,8 +1436,8 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           const SizedBox(height: 8),
           Text(
             query.isNotEmpty
-                ? 'لا يوجد مندوب مطابق للبحث في هذا الفرع'
-                : 'لا يوجد حضور اليوم',
+                ? _l10n.mktNoDelegateMatchesSearch
+                : _l10n.mktNoAttendanceToday,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -1466,15 +1493,24 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 children: [
                   Row(
                     children: [
-                      Text(
-                        'المرور على المناديب',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                      // TAS-848: the title gives way, the counter keeps
+                      // its width.
+                      Expanded(
+                        child: Text(
+                          _l10n.mktFloorRounds,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: TashilSpacing.sm),
                       Text(
-                        '$verifiedCount من $totalCount (${Bidi.ltr('${(verifiedPercent * 100).toInt()}%')})',
+                        _l10n.mktCheckedOfTotal(
+                          verifiedCount,
+                          totalCount,
+                          Bidi.ltr('${(verifiedPercent * 100).toInt()}%'),
+                        ),
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: verifiedCount == totalCount
@@ -1497,19 +1533,34 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     child: Row(
                       children: [
                         for (final (key, label, count, show) in [
-                          ('all', 'الكل', totalCount, true),
-                          ('not_checked_out', 'لم ينصرف', presentCount, true),
-                          ('remaining', 'المتبقي للمرور', remainingCount, true),
-                          ('verified', 'اتراجع', verifiedCount, true),
+                          ('all', _l10n.mktFilterAll, totalCount, true),
+                          (
+                            'not_checked_out',
+                            _l10n.mktFilterNotCheckedOut,
+                            presentCount,
+                            true,
+                          ),
+                          (
+                            'remaining',
+                            _l10n.mktFilterRemaining,
+                            remainingCount,
+                            true,
+                          ),
+                          (
+                            'verified',
+                            _l10n.mktFilterChecked,
+                            verifiedCount,
+                            true,
+                          ),
                           (
                             'missing',
-                            'غير متواجد',
+                            _l10n.mktFilterMissing,
                             missingCount,
                             missingCount > 0 || currentFilter == 'missing',
                           ),
                           (
                             'checked_out',
-                            'منصرف',
+                            _l10n.mktFilterCheckedOut,
                             checkedOutCount,
                             checkedOutCount > 0 ||
                                 currentFilter == 'checked_out',
@@ -1609,7 +1660,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
             ),
             const SizedBox(height: 12),
             Text(
-              'اكتمل المرور على جميع مناديب الفرع!',
+              _l10n.mktAllChecked,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF1B5E20),
@@ -1617,7 +1668,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
             ),
             const SizedBox(height: 4),
             Text(
-              'تم التحقق من $verifiedCount مندوب${missingCount > 0 ? " ورصد $missingCount غير متواجد" : ""}',
+              '${_l10n.mktCheckedDelegates(verifiedCount)}${missingCount > 0 ? _l10n.mktMissingSuffix(missingCount) : ''}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -1631,26 +1682,26 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 });
               },
               icon: const Icon(Icons.people_outline_rounded, size: 18),
-              label: const Text('عرض جميع المناديب'),
+              label: Text(_l10n.mktShowAllDelegates),
             ),
           ],
         ),
       );
     }
 
-    String msg = 'لا توجد عناصر مطابقة';
+    String msg = _l10n.mktEmptyNoMatch;
     IconData icon = Icons.info_outline_rounded;
     if (filter == 'not_checked_out') {
-      msg = 'جميع المناديب في هذا الفرع قاموا بتسجيل الانصراف';
+      msg = _l10n.mktEmptyAllCheckedOut;
       icon = Icons.check_circle_outline_rounded;
     } else if (filter == 'checked_out') {
-      msg = 'لم يقم أي مندوب بتسجيل الانصراف بعد';
+      msg = _l10n.mktEmptyNoneCheckedOut;
       icon = Icons.access_time_rounded;
     } else if (filter == 'verified') {
-      msg = 'لم يتم التحقق من أي مندوب بعد';
+      msg = _l10n.mktEmptyNoneChecked;
       icon = Icons.check_circle_outline_rounded;
     } else if (filter == 'missing') {
-      msg = 'لا يوجد أي مندوب رُصد كغير متواجد';
+      msg = _l10n.mktEmptyNoneMissing;
       icon = Icons.check_circle_outline_rounded;
     }
 
@@ -1674,7 +1725,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 _branchFilter[branchName] = 'all';
               });
             },
-            child: const Text('عرض الكل'),
+            child: Text(_l10n.mktShowAll),
           ),
         ],
       ),
@@ -1709,7 +1760,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final bool incomplete = record['profileIncomplete'] == true;
     final String fullName = rawName.isNotEmpty
         ? rawName
-        : (incomplete ? '…' : 'مندوب');
+        : (incomplete ? '…' : _l10n.mktDelegateFallback);
     final String companyName = record['companyName'] as String? ?? '';
     final String? imageUrl =
         record['personalPhotoURL'] as String? ?? record['imageUrl'] as String?;
@@ -1718,10 +1769,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final bool hasCheckOut = checkOut != null;
 
     final checkInStr = checkIn != null
-        ? DateFormat('hh:mm a', 'ar').format(checkIn.toDate())
+        ? shortTime(context, checkIn.toDate())
         : '--:--';
     final checkOutStr = checkOut != null
-        ? DateFormat('hh:mm a', 'ar').format(checkOut.toDate())
+        ? shortTime(context, checkOut.toDate())
         : '--:--';
 
     final hasPhoto = imageUrl != null && imageUrl.isNotEmpty;
@@ -1798,7 +1849,9 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       const SizedBox(width: TashilSpacing.sm),
                       // Status: a compact label, never a tinted row.
                       Text(
-                        hasCheckOut ? 'منصرف' : 'حاضر',
+                        hasCheckOut
+                            ? _l10n.mktFilterCheckedOut
+                            : _l10n.mktPresent,
                         style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: hasCheckOut
@@ -1829,7 +1882,13 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                             time(Icons.logout_rounded, checkOutStr),
                             if (vItem != null)
                               Text(
-                                '${isVerified ? 'اتراجع' : 'غير متواجد'} ${DateFormat('hh:mm a', 'ar').format(vItem.timestamp)}',
+                                isVerified
+                                    ? _l10n.mktCheckedAt(
+                                        shortTime(context, vItem.timestamp),
+                                      )
+                                    : _l10n.mktMissingAt(
+                                        shortTime(context, vItem.timestamp),
+                                      ),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: isVerified
                                       ? semantic.success
@@ -1870,12 +1929,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
   ]) {
     final isVerified = vItem?.isVerified == true;
     final isMissing = vItem?.isMissing == true;
-    final label = isVerified ? 'تم المرور' : (isMissing ? 'غير متواجد' : 'فحص');
+    final label = isVerified
+        ? _l10n.mktCheckDone
+        : (isMissing ? _l10n.mktFilterMissing : _l10n.mktCheck);
 
     return Tooltip(
-      message: isVerified
-          ? 'اضغط للإلغاء، أو ضغطة مطولة لتغيير الحالة'
-          : 'اضغط لتأكيد التواجد بالصالة، أو ضغطة مطولة للخيارات',
+      message: isVerified ? _l10n.mktTapToUndo : _l10n.mktTapToConfirm,
       child: GestureDetector(
         onLongPress: () =>
             _showFloorVerificationDialog(context, record, branchName),
@@ -1900,7 +1959,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final delegateData = record['delegateData'] as Map<String, dynamic>?;
     final delegateId = record['delegateId'] as String? ?? '';
     if (delegateId.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد بيانات للمندوب');
+      showTashilSnackBar(context, _l10n.mktNoDelegateData);
       return;
     }
     try {
@@ -1925,7 +1984,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
         ),
       );
     } catch (_) {
-      showTashilSnackBar(context, 'تعذّر فتح سجل الحضور');
+      showTashilSnackBar(context, _l10n.mktCannotOpenAttendance);
     }
   }
 
@@ -1991,7 +2050,9 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                         Icons.close_rounded,
                         color: Colors.white,
                       ),
-                      tooltip: 'إغلاق',
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -2023,21 +2084,21 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                             ),
                           ),
                         ),
-                        errorWidget: (context, url, error) => const Center(
+                        errorWidget: (context, url, error) => Center(
                           child: Padding(
-                            padding: EdgeInsets.all(40),
+                            padding: const EdgeInsets.all(40),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.broken_image_rounded,
                                   color: Colors.white54,
                                   size: 48,
                                 ),
-                                SizedBox(height: 8),
+                                const SizedBox(height: 8),
                                 Text(
-                                  'تعذّر عرض الصورة',
-                                  style: TextStyle(color: Colors.white70),
+                                  _l10n.mktCannotShowImage,
+                                  style: const TextStyle(color: Colors.white70),
                                 ),
                               ],
                             ),
@@ -2093,9 +2154,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
     Widget buildConfirmContent(BuildContext modalContext) {
       return Padding(
+        // TAS-625: on the mobile sheet the drag handle comes from the theme.
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           24 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -2103,26 +2165,13 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isDesktop) ...[
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
             Row(
               children: [
                 Icon(Icons.delete_rounded, color: colorScheme.error, size: 24),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'حذف الفرع',
+                    _l10n.mktRemoveBranchTitle,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -2132,7 +2181,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
             ),
             const SizedBox(height: 12),
             Text(
-              'هل تريد إزالة "$branchName" من قائمة فروعك المتابعة؟',
+              _l10n.mktRemoveBranchConfirm(branchName),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 20),
@@ -2154,7 +2203,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                         onTap: () => Navigator.pop(modalContext),
                         child: Center(
                           child: Text(
-                            'إلغاء',
+                            _l10n.cancel,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
@@ -2199,7 +2248,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  'حذف',
+                                  _l10n.delete,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
@@ -2287,7 +2336,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               : _favoriteBranches);
 
     if (branches.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد فروع لتصدير بياناتها');
+      showTashilSnackBar(context, _l10n.mktNoBranchesToExport);
       return;
     }
 
@@ -2318,7 +2367,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.transparent,
         builder: (sheetCtx) => _ExportExcelBottomSheet(
           selectedDate: _selectedDate,
           branches: branches,
@@ -2364,14 +2412,20 @@ class _BranchSectionSkeleton extends StatelessWidget {
                 size: 20,
               ),
               const SizedBox(width: 10),
-              Text(
-                branchName,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onPrimaryContainer,
+              // TAS-848: a long branch name ends with an ellipsis instead of
+              // pushing the spinner off the header.
+              Expanded(
+                child: Text(
+                  branchName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: TashilSpacing.sm),
               SizedBox(
                 width: 16,
                 height: 16,
@@ -2424,13 +2478,22 @@ class BranchPickerBottomSheet extends StatefulWidget {
 }
 
 class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   final TextEditingController _searchController = TextEditingController();
   List<Map<String, dynamic>> _allBranches = [];
   List<Map<String, dynamic>> _filtered = [];
   List<Map<String, String>> _organizations = [];
   String? _selectedOrgUID;
   bool _loading = true;
-  String? _error;
+  /// TAS-916: set when the Firestore web client died; the reload message is
+  /// resolved in `build` like [_loadFailed].
+  bool _clientDead = false;
+
+  /// Set when loading failed with a generic error. The text is resolved in
+  /// `build`, because `_loadData` may throw synchronously from `initState`,
+  /// where `AppLocalizations.of` must not be read.
+  bool _loadFailed = false;
 
   bool get isSuperAdminOrTechSupport {
     final r = widget.userRole;
@@ -2448,14 +2511,14 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
     return (org.isEmpty || org == 'all') ? 'PiioBFgxaHAeuRdjlDgj' : org;
   }
 
-  /// Arabic display name of the locked organization.
+  /// Display name of the locked organization in the app language (TAS-881).
   String get _lockedOrgName {
     final found = _organizations.firstWhere(
       (o) => o['uid'] == _lockedOrgUID,
       orElse: () => {'name': _fallbackOrgName(_lockedOrgUID)},
     );
-    final name = chainDisplayName(found['name'] ?? '');
-    return name.isNotEmpty ? name : 'السلسلة';
+    final name = localizeChainName(found['name'] ?? '', _l10n);
+    return name.isNotEmpty ? name : _l10n.marketingLockedChainFallback;
   }
 
   static String _fallbackOrgName(String orgUID) =>
@@ -2582,12 +2645,15 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       }
     } catch (e, st) {
       debugPrint('AddBranchPicker: failed to load branches: $e\n$st');
-      FirestoreClientHealth.report(e);
+      // TAS-916: report() is true on web only, where a page reload exists.
+      final clientDead = FirestoreClientHealth.report(e);
       if (mounted) {
         setState(() {
-          _error = FirestoreClientHealth.isClientDeadError(e)
-              ? FirestoreClientHealth.reloadMessage
-              : 'فشل في جلب الفروع';
+          if (clientDead) {
+            _clientDead = true;
+          } else {
+            _loadFailed = true;
+          }
           _loading = false;
         });
       }
@@ -2750,7 +2816,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'إضافة فرع',
+                  _l10n.marketingAddBranch,
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
@@ -2803,7 +2869,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                 dropdownColor: colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(TashilRadius.large),
                 decoration: InputDecoration(
-                  labelText: 'اختر السلسلة / المنظمة',
+                  labelText: _l10n.mktChooseChain,
                   labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: colorScheme.primary,
                     fontWeight: FontWeight.w500,
@@ -2850,7 +2916,10 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          chainDisplayName(org['name']!),
+                          localizeChainName(
+                            org['name']!,
+                            AppLocalizations.of(context),
+                          ),
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
                                 fontWeight: isSelected
@@ -2884,7 +2953,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
               controller: _searchController,
               onChanged: _onSearch,
               decoration: InputDecoration(
-                hintText: 'ابحث عن فرع...',
+                hintText: _l10n.mktSearchBranch,
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -2909,7 +2978,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null
+                : _clientDead || _loadFailed
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2920,17 +2989,29 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           color: colorScheme.error,
                         ),
                         const SizedBox(height: 8),
-                        Text(_error!),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _loading = true;
-                              _error = null;
-                            });
-                            _loadData();
-                          },
-                          child: const Text('إعادة المحاولة'),
+                        Text(
+                          _clientDead
+                              ? _l10n.firestoreReloadMessage
+                              : _l10n.mktLoadBranchesFailed,
                         ),
+                        // TAS-916: a dead web client fails every retry
+                        // until the page reloads, so offer the reload.
+                        if (_clientDead)
+                          TextButton(
+                            onPressed: FirestoreClientHealth.reloadPage,
+                            child: Text(_l10n.firestoreReloadButton),
+                          )
+                        else
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _loading = true;
+                                _loadFailed = false;
+                              });
+                              _loadData();
+                            },
+                            child: Text(_l10n.retry),
+                          ),
                       ],
                     ),
                   )
@@ -2939,7 +3020,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                     child: Padding(
                       padding: EdgeInsets.all(24.0),
                       child: Text(
-                        'لا توجد فروع مطابقة لهذه السلسلة',
+                        _l10n.mktNoBranchesForChain,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w500,
                         ),
@@ -2955,7 +3036,12 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                     ),
                     itemBuilder: (context, index) {
                       final branch = _filtered[index];
-                      final name = branch['branchName'] as String? ?? 'فرع';
+                      // The raw name is data (favourites compare and store
+                      // it), so its fallback stays the stored Arabic value;
+                      // only the shown label follows the app language.
+                      final rawName = branch['branchName'] as String?;
+                      final name = rawName ?? 'فرع';
+                      final shownName = rawName ?? _l10n.mktBranchFallback;
                       final isAlreadyAdded = widget.currentFavorites.contains(
                         name,
                       );
@@ -2980,7 +3066,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           ),
                         ),
                         title: Text(
-                          name,
+                          shownName,
                           style: TextStyle(
                             fontWeight: isAlreadyAdded
                                 ? FontWeight.bold
@@ -2997,7 +3083,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'مضاف',
+                                    _l10n.mktAdded,
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(color: colorScheme.primary),
                                   ),
@@ -3056,6 +3142,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
   late String? _selectedBranch;
   late bool _onlyNotCheckedOut;
   bool _isExporting = false;
+
+  // TAS-912: the sheet follows the app language. What _handleExport writes
+  // into the CSV (header, file name, share text) stays Arabic (TAS-854).
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   @override
   void initState() {
@@ -3118,7 +3208,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     if (_isExporting) return;
     final records = _getTargetRecords();
     if (records.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد سجلات مطابقة للخيارات المحددة');
+      showTashilSnackBar(context, _l10n.mktExportNoRecords);
       return;
     }
 
@@ -3210,12 +3300,14 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        showTashilSnackBar(context, 'تم تصدير كشف Excel بنجاح: $fileName');
+        // The Arabic file name is isolated, so its date and `.csv` keep
+        // their order inside the English sentence.
+        showTashilSnackBar(context, _l10n.mktExportSuccess(Bidi.auto(fileName)));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isExporting = false);
-        showTashilSnackBar(context, 'حدث خطأ أثناء التصدير: $e');
+        showTashilSnackBar(context, _l10n.mktExportFailed('$e'));
       }
     }
   }
@@ -3227,10 +3319,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     final presentCount = _getPresentCount();
     final totalCount = _getTotalCount();
 
-    final contentWidget = Padding(
+    // TAS-625: on the mobile sheet the colour, shape and drag handle come
+    // from the sheet theme.
+    return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
-        widget.isDesktop ? 20 : 12,
+        widget.isDesktop ? 20 : 0,
         20,
         widget.isDesktop ? 20 : (20 + MediaQuery.of(context).viewInsets.bottom),
       ),
@@ -3238,21 +3332,6 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Drag handle for mobile
-          if (!widget.isDesktop) ...[
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-
           // Title & Icon Header
           Row(
             children: [
@@ -3277,7 +3356,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'تصدير كشف الحضور إلى Excel',
+                      _l10n.mktExportSheetTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -3303,7 +3382,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           if (widget.preselectedBranch == null &&
               widget.branches.length > 1) ...[
             Text(
-              'الفرع المستهدف:',
+              _l10n.mktExportTargetBranch,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface,
@@ -3326,7 +3405,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     DropdownMenuItem<String?>(
                       value: null,
                       child: Text(
-                        'جميع الفروع المتابعة (${widget.branches.length})',
+                        _l10n.mktExportAllBranches(widget.branches.length),
                       ),
                     ),
                     ...widget.branches.map(
@@ -3346,7 +3425,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           ],
 
           Text(
-            'نطاق التصدير:',
+            _l10n.mktExportScope,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface,
@@ -3396,41 +3475,62 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        LayoutBuilder(
+                          builder: (context, rowConstraints) {
+                            final rowWidth = rowConstraints.maxWidth;
+                            return Row(
                           children: [
-                            Text(
-                              'المناديب الذين لم ينصرفوا فقط',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFFE65100,
-                                ).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(
-                                  TashilRadius.medium,
-                                ),
-                              ),
+                            // TAS-848: the title shrinks (2 lines, then
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
+                            Expanded(
                               child: Text(
-                                '$presentCount حاضر',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: Color(0xFFE65100),
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                _l10n.mktExportNotCheckedOutTitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(width: TashilSpacing.sm),
+                            // TAS-912: the chip never takes more than 40% of
+                            // the row; a long count («999 delegates» at x2.0)
+                            // wraps inside it instead of overflowing.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: rowWidth * 0.4,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFFE65100,
+                                  ).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.medium,
+                                  ),
+                                ),
+                                child: Text(
+                                  _l10n.mktExportPresentCount(presentCount),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Color(0xFFE65100),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
                               ),
                             ),
                           ],
+                        );
+                          },
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'تصدير اسم الشركة، المندوب، اليوم، ورقم التليفون للمتواجدين بالفرع',
+                          _l10n.mktExportNotCheckedOutBody,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
@@ -3495,41 +3595,62 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        LayoutBuilder(
+                          builder: (context, rowConstraints) {
+                            final rowWidth = rowConstraints.maxWidth;
+                            return Row(
                           children: [
-                            Text(
-                              'كشف الحضور الكامل (الكل)',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFF2E7D32,
-                                ).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(
-                                  TashilRadius.medium,
-                                ),
-                              ),
+                            // TAS-848: the title shrinks (2 lines, then
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
+                            Expanded(
                               child: Text(
-                                '$totalCount مندوب',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: Color(0xFF2E7D32),
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                _l10n.mktExportFullTitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(width: TashilSpacing.sm),
+                            // TAS-912: the chip never takes more than 40% of
+                            // the row; a long count («999 delegates» at x2.0)
+                            // wraps inside it instead of overflowing.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: rowWidth * 0.4,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFF2E7D32,
+                                  ).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.medium,
+                                  ),
+                                ),
+                                child: Text(
+                                  _l10n.mktExportDelegateCount(totalCount),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Color(0xFF2E7D32),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
                               ),
                             ),
                           ],
+                        );
+                          },
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم',
+                          _l10n.mktExportFullBody,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
@@ -3565,9 +3686,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                 // زر التصدير
                 Expanded(
                   child: InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(24),
-                    ),
+                    // TAS-912: start/end, so the ripple follows LTR too.
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                      start: const Radius.circular(24),
+                    ).resolve(Directionality.of(context)),
                     onTap: _isExporting ? null : _handleExport,
                     child: Center(
                       child: _isExporting
@@ -3575,7 +3697,11 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                               size: 20,
                               color: Color(0xFF2E7D32),
                             )
-                          : Row(
+                          // TAS-912: shrinks to fit instead of overflowing
+                          // with a large font («Export Excel» at x2.0).
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -3586,7 +3712,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                 ),
                                 SizedBox(width: 6),
                                 Text(
-                                  'تصدير Excel',
+                                  _l10n.mktExportButton,
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         fontWeight: FontWeight.bold,
@@ -3594,6 +3720,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                       ),
                                 ),
                               ],
+                            ),
                             ),
                     ),
                   ),
@@ -3611,15 +3738,15 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                 // زر الإلغاء
                 Expanded(
                   child: InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(24),
-                    ),
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                      end: const Radius.circular(24),
+                    ).resolve(Directionality.of(context)),
                     onTap: _isExporting
                         ? null
                         : () => Navigator.of(context).pop(),
                     child: Center(
                       child: Text(
-                        'إلغاء',
+                        _l10n.cancel,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                           color: colorScheme.onSurface,
@@ -3634,18 +3761,29 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
         ],
       ),
     );
-
-    if (widget.isDesktop) {
-      return contentWidget;
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: colorScheme.outlineVariant, width: 0.8),
-      ),
-      child: contentWidget,
-    );
   }
 }
+
+/// Builds the Excel export sheet on its own, for layout tests (TAS-848).
+@visibleForTesting
+Widget exportExcelSheetForTest({
+  required DateTime selectedDate,
+  required Map<String, List<Map<String, dynamic>>> branchRecords,
+  String? preselectedBranch,
+  bool onlyNotCheckedOut = false,
+}) => _ExportExcelBottomSheet(
+  selectedDate: selectedDate,
+  branches: branchRecords.keys.toList(),
+  branchRecords: branchRecords,
+  preselectedBranch: preselectedBranch,
+  initialOnlyNotCheckedOut: onlyNotCheckedOut,
+  floorVerifications: const {},
+  isDesktop: false,
+);
+
+/// Builds the loading skeleton of one branch, for layout tests (TAS-848).
+@visibleForTesting
+Widget branchSectionSkeletonForTest({
+  required String branchName,
+  required ColorScheme colorScheme,
+}) => _BranchSectionSkeleton(branchName: branchName, colorScheme: colorScheme);

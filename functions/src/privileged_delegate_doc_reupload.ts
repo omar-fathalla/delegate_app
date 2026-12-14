@@ -64,13 +64,24 @@ function storageErrorMessage(reason: string): string {
   }
 }
 
+/**
+ * TAS-902: every refusal keeps its Arabic sentence (old app builds show it)
+ * and carries `details.reason`, a fixed code the app maps to the person's
+ * language. Reason names reuse the supervisor callable's where the meaning
+ * is the same, else the internal decision / review / storage reason.
+ */
+export function refusal(
+  code: functions.https.FunctionsErrorCode,
+  message: string,
+  reason: string,
+): functions.https.HttpsError {
+  return new functions.https.HttpsError(code, message, {reason});
+}
+
 async function loadCaller(uid: string, token: unknown) {
   const snap = await admin.firestore().collection("users").doc(uid).get();
   if (!snap.exists) {
-    throw new functions.https.HttpsError(
-      "permission-denied",
-      "تعذر التحقق من صلاحيات المستخدم.",
-    );
+    throw refusal("permission-denied", "تعذر التحقق من صلاحيات المستخدم.", "caller_not_found");
   }
   // TAS-23: role and scope from the token claims, not the users doc.
   const d = claimBackedCaller(snap.data(), token);
@@ -85,10 +96,7 @@ async function assertStorageObjectExists(objectPath: string) {
   } catch {
     const [exists] = await file.exists();
     if (!exists) {
-      throw new functions.https.HttpsError(
-        "failed-precondition",
-        storageErrorMessage("object_not_found"),
-      );
+      throw refusal("failed-precondition", storageErrorMessage("object_not_found"), "object_not_found");
     }
   }
 }
@@ -98,7 +106,7 @@ export const privilegedReuploadDelegateDocument = functions
   .runWith(opts)
   .https.onCall(async (data, ctx) => {
     if (!ctx.auth || ctx.auth.token.firebase?.sign_in_provider === "anonymous") {
-      throw new functions.https.HttpsError("unauthenticated", "يجب تسجيل الدخول أولاً.");
+      throw refusal("unauthenticated", "يجب تسجيل الدخول أولاً.", "sign_in_required");
     }
     const p = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
     const delegateUid = str(p.uid);
@@ -110,13 +118,13 @@ export const privilegedReuploadDelegateDocument = functions
     // TAS-331: the Storage path of the uploaded file (new clients).
     const newPath = str(p.newPath);
     if (!delegateUid || !organizationUID || !companyUID || !docType) {
-      throw new functions.https.HttpsError("invalid-argument", "بيانات الطلب غير مكتملة.");
+      throw refusal("invalid-argument", "بيانات الطلب غير مكتملة.", "missing_fields");
     }
     if (!isKnownSupervisorReuploadDocType(docType)) {
-      throw new functions.https.HttpsError("invalid-argument", "نوع المستند غير مدعوم.");
+      throw refusal("invalid-argument", "نوع المستند غير مدعوم.", "unknown_doc_type");
     }
     if (!reviewMode && !newUrl && !newPath) {
-      throw new functions.https.HttpsError("invalid-argument", "بيانات الطلب غير مكتملة.");
+      throw refusal("invalid-argument", "بيانات الطلب غير مكتملة.", "missing_fields");
     }
 
     const caller = await loadCaller(ctx.auth.uid, ctx.auth.token);
@@ -130,7 +138,7 @@ export const privilegedReuploadDelegateDocument = functions
       .doc(delegateUid);
     const snap = await delegateRef.get();
     if (!snap.exists) {
-      throw new functions.https.HttpsError("not-found", "لم يتم العثور على المندوب.");
+      throw refusal("not-found", "لم يتم العثور على المندوب.", "delegate_not_found");
     }
     const delegateData = snap.data() || {};
     const decision = decidePrivilegedDocReupload(
@@ -149,7 +157,7 @@ export const privilegedReuploadDelegateDocument = functions
         : decision.reason === "out_of_scope"
           ? "المندوب خارج نطاق الشركة أو المؤسسة المحددة."
           : "لا يمكن تعديل مستندات هذا المندوب.";
-      throw new functions.https.HttpsError("permission-denied", msg);
+      throw refusal("permission-denied", msg, decision.reason);
     }
 
     const at = new Date().toISOString();
@@ -178,7 +186,7 @@ export const privilegedReuploadDelegateDocument = functions
     const freshDelegate = async (tx: FirebaseFirestore.Transaction) => {
       const fresh = await tx.get(delegateRef);
       if (!fresh.exists) {
-        throw new functions.https.HttpsError("not-found", "لم يتم العثور على المندوب.");
+        throw refusal("not-found", "لم يتم العثور على المندوب.", "delegate_not_found");
       }
       const cur = fresh.data() || {};
       const again = decidePrivilegedDocReupload(
@@ -192,7 +200,7 @@ export const privilegedReuploadDelegateDocument = functions
         {organizationUID, companyUID},
       );
       if (!again.ok) {
-        throw new functions.https.HttpsError("permission-denied", "لا يمكن تعديل مستندات هذا المندوب.");
+        throw refusal("permission-denied", "لا يمكن تعديل مستندات هذا المندوب.", again.reason);
       }
       return cur;
     };
@@ -201,7 +209,7 @@ export const privilegedReuploadDelegateDocument = functions
       const approve = p.approve as boolean;
       const rejectionReason = str(p.rejectionReason);
       if (!approve && !rejectionReason) {
-        throw new functions.https.HttpsError("invalid-argument", "سبب الرفض مطلوب.");
+        throw refusal("invalid-argument", "سبب الرفض مطلوب.", "rejection_reason_required");
       }
       const out = await db.runTransaction(async (tx) => {
         const cur = await freshDelegate(tx);
@@ -229,7 +237,7 @@ export const privilegedReuploadDelegateDocument = functions
               ? "هذا المستند معتمد مسبقاً."
               : "لا يمكن مراجعة هذا المستند في حالته الحالية.";
           const code = review.reason === "not_found" ? "not-found" : "failed-precondition";
-          throw new functions.https.HttpsError(code, reviewMsg);
+          throw refusal(code, reviewMsg, review.reason === "not_found" ? "doc_not_found" : review.reason);
         }
         // TAS-373: approving the ID card a supervisor replaced restores the
         // delegate; a rejection leaves it pending with its reason.
@@ -303,7 +311,7 @@ export const privilegedReuploadDelegateDocument = functions
       defaultBucket,
     );
     if (!resolved.ok) {
-      throw new functions.https.HttpsError("invalid-argument", storageErrorMessage(resolved.reason));
+      throw refusal("invalid-argument", storageErrorMessage(resolved.reason), resolved.reason);
     }
     await assertStorageObjectExists(resolved.objectPath);
 

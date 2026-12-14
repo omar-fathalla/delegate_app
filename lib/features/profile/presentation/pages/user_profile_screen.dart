@@ -223,7 +223,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             }
             final updated = DelegateModel.fromJson(json, docSnap.id);
             _delegate = updated;
-            di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+            di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
           } catch (_) {}
         }
       }
@@ -480,10 +480,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           json['profileImagePath'] = photoPath;
           final updated = DelegateModel.fromJson(json, effectiveUid);
           _delegate = updated;
-          di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+          di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
         }
 
-        context.read<AuthBloc>().add(CheckAutoLoginRequested());
+        // TAS-831: not CheckAutoLoginRequested, which needs the saved copy.
+        context.read<AuthBloc>().add(AuthDelegateUpdated(_delegate));
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoUpdated);
       }
     } catch (e, st) {
@@ -569,10 +570,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           json.remove('photoURL');
           final updated = DelegateModel.fromJson(json, effectiveUid);
           _delegate = updated;
-          di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+          di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
         }
 
-        context.read<AuthBloc>().add(CheckAutoLoginRequested());
+        context.read<AuthBloc>().add(AuthDelegateUpdated(_delegate));
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoDeleted);
       }
     } catch (e, st) {
@@ -1276,7 +1277,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               final uid = _delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth) ?? '';
               final updated = DelegateModel.fromJson(json, uid);
               _delegate = updated;
-              di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+              di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
             }
           });
         },
@@ -1502,8 +1503,9 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
                       ? AppLocalizations.of(context)!.emailUpdated
                       : AppLocalizations.of(context)!.phoneUpdated));
 
-        // Trigger auth reload
-        context.read<AuthBloc>().add(CheckAutoLoginRequested());
+        // TAS-831: the screen's onUpdated already moved the session; no
+        // auto-login (it signed out a user without «تذكرني»).
+        context.read<AuthBloc>().add(const AuthDelegateUpdated());
       }
     } catch (e, st) {
       if (mounted) {
@@ -1902,7 +1904,9 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       UserCredential? resolved;
       final ok = await showTotpCodeSheet(
         context,
-        subtitle: '$totpCodeHint\nمطلوب لتأكيد تغيير كلمة المرور.',
+        subtitle:
+            '${AppLocalizations.of(context)!.totpCodeHint}\n'
+            '${AppLocalizations.of(context)!.totpPasswordChangeSubtitle}',
         onSubmit: (code) async {
           resolved = await resolveTotpSignIn(resolver, code);
         },

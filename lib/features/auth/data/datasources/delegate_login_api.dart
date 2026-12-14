@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 class DelegateLoginResponse {
@@ -192,6 +193,9 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
         'deviceId': deviceId,
         if (deviceModel.isNotEmpty) 'deviceModel': deviceModel,
         if (legacyDeviceId.isNotEmpty) 'legacyDeviceId': legacyDeviceId,
+        // TAS-896: this build runs the phone step after login, so the server
+        // links the phone and opens the OTP session first.
+        if (DelegateOtpConfig.enabled) 'otpStep': true,
       });
       final raw = result.data;
       if (raw is! Map) {
@@ -234,6 +238,9 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
       // TAS-373: the ID card was replaced and waits for the admin review.
       if (detailed == 'id_under_review') return 'id_under_review';
       if (detailed == 'rate_limited') return 'rate_limited';
+      // TAS-896: the phone step could not be prepared on the server.
+      if (detailed == 'phone_linked_elsewhere') return 'phone_linked_elsewhere';
+      if (detailed == 'otp_phone_unavailable') return 'otp_phone_unavailable';
       if (detailed == 'missing_phone' || detailed == 'invalid_phone') {
         return 'invalid_phone';
       }
@@ -313,6 +320,9 @@ class FirebaseConfirmDelegateOtpApi implements ConfirmDelegateOtpApi {
         case 'phone_mismatch':
         case 'not_delegate':
         case 'not_signed_in':
+        // TAS-896: no open OTP session for this phone sign-in.
+        case 'otp_session_missing':
+        case 'stale_phone_auth':
           return detailed;
         default:
           break;

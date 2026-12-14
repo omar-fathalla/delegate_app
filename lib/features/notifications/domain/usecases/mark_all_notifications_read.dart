@@ -12,7 +12,11 @@ class MarkAllNotificationsRead
 
   @override
   Future<Either<Failure, void>> call(MarkAllNotificationsReadParams params) {
-    return repository.markAllAsRead(params.delegateUid, params.organizationId);
+    return repository.markAllAsRead(
+      params.delegateUid,
+      params.organizationId,
+      notificationIds: params.notificationIds,
+    );
   }
 }
 
@@ -20,11 +24,15 @@ class MarkAllNotificationsReadParams extends Equatable {
   final String delegateUid;
   final String organizationId;
 
+  /// TAS-825: the unread notifications the user sees (own and shared).
+  final List<String> notificationIds;
+
   const MarkAllNotificationsReadParams({
     required this.delegateUid,
     required this.organizationId,
+    required this.notificationIds,
   });
 
   @override
-  List<Object?> get props => [delegateUid, organizationId];
+  List<Object?> get props => [delegateUid, organizationId, notificationIds];
 }

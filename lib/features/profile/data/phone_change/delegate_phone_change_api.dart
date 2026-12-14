@@ -78,10 +78,16 @@ class DelegatePhoneChangeApi {
   }
 
   /// Returns the new number in E.164 (+201xxxxxxxxx) to send the code to.
-  Future<String> request({required String newPhone, required String nationalId}) async {
+  Future<String> request({
+    required String newPhone,
+    required String nationalId,
+    bool probe = false,
+  }) async {
     final data = await _run('requestDelegatePhoneChange', {
       'newPhone': newPhone.trim(),
       'nationalId': nationalId.trim(),
+      // TAS-1005: the server puts the number on a probe user for this build.
+      if (probe) 'probe': true,
     });
     final e164 = data is Map ? data['e164'] : null;
     if (e164 is! String || e164.isEmpty) {
@@ -91,8 +97,11 @@ class DelegatePhoneChangeApi {
   }
 
   /// Applies the change; returns the stored number (01xxxxxxxxx).
-  Future<String> confirm() async {
-    final data = await _run('confirmDelegatePhoneChange', const {});
+  Future<String> confirm({String? probeIdToken}) async {
+    final data = await _run('confirmDelegatePhoneChange', {
+      // TAS-1005: the probe user's ID token proves the new number.
+      if (probeIdToken != null && probeIdToken.isNotEmpty) 'probeIdToken': probeIdToken,
+    });
     final phone = data is Map ? data['phoneNumber'] : null;
     if (phone is! String || phone.isEmpty) {
       throw const PhoneChangeException(PhoneChangeFailure.other);

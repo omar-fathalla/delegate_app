@@ -10,6 +10,7 @@ import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/empty_state.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -23,6 +24,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_profile_edit_access.dart';
 import 'package:delegate_app/features/admin/presentation/pages/edit_delegate_profile_screen.dart';
+import 'package:delegate_app/features/admin/presentation/utils/subscription_decision_failure_text.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'super_admin_subscription_financial_report_screen.dart';
 
 class DelegateSubscriptionRequestsPage extends StatefulWidget {
@@ -79,6 +82,7 @@ class _DelegateSubscriptionRequestsPageState
     }
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final repo = sl<DelegateSubscriptionRepository>();
 
     return Scaffold(
@@ -87,8 +91,8 @@ class _DelegateSubscriptionRequestsPageState
         titleSpacing: 0,
         title: Text(
           widget.currentAdmin.role == UserRole.admin
-              ? 'متابعة اعتمادات وطلبات المناديب'
-              : 'طلبات تسجيل واشتراك المناديب',
+              ? l10n.dsrTitleAdmin
+              : l10n.dsrTitleStaff,
           style: Theme.of(
             context,
           ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -101,7 +105,7 @@ class _DelegateSubscriptionRequestsPageState
           if (widget.currentAdmin.role == UserRole.superAdmin)
             IconButton(
               icon: const Icon(Icons.analytics_rounded),
-              tooltip: 'التقرير المالي والجرد',
+              tooltip: l10n.dsrFinancialReportTooltip,
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -117,7 +121,7 @@ class _DelegateSubscriptionRequestsPageState
             IconButton(
               key: const Key('open_company_billing'),
               icon: const Icon(Icons.account_balance_wallet_rounded),
-              tooltip: CompanyBillingPage.title,
+              tooltip: l10n.dsrCompanyBillingTooltip,
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const CompanyBillingPage()),
               ),
@@ -148,6 +152,9 @@ class _DelegateSubscriptionRequestsPageState
           }
 
           if (snapshot.hasError) {
+            debugPrint(
+              'subscription requests stream failed: ${snapshot.error}',
+            );
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -161,7 +168,7 @@ class _DelegateSubscriptionRequestsPageState
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'حدث خطأ أثناء تحميل الطلبات: ${snapshot.error}',
+                      l10n.dsrLoadError,
                       style: TextStyle(
                         color: colorScheme.error,
                         fontWeight: FontWeight.w600,
@@ -180,8 +187,9 @@ class _DelegateSubscriptionRequestsPageState
           // and the technical support only.
           if (widget.currentAdmin.role != UserRole.superAdmin &&
               widget.currentAdmin.role != UserRole.technicalSupport) {
-            allRequests =
-                allRequests.where((r) => !r.isDocReuploadRequest).toList();
+            allRequests = allRequests
+                .where((r) => !r.isDocReuploadRequest)
+                .toList();
           }
 
           // Dual-layer company isolation
@@ -278,6 +286,7 @@ class _DelegateSubscriptionRequestsPageState
     int totalCount,
   ) {
     final isWide = MediaQuery.of(context).size.width >= 768;
+    final l10n = AppLocalizations.of(context)!;
 
     final searchWidget = _buildSearchField(colorScheme);
     final countBadge = _buildSummaryCountBadge(colorScheme, totalCount);
@@ -292,19 +301,19 @@ class _DelegateSubscriptionRequestsPageState
       items: [
         ButtonGroupItem<SubscriptionRequestStatus?>(
           value: null,
-          label: 'الكل ${Bidi.ltr('$totalCount')}',
+          label: l10n.dsrFilterAll(Bidi.ltr('$totalCount')),
         ),
         ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.pending,
-          label: 'قيد الانتظار ${Bidi.ltr('$pendingCount')}',
+          label: l10n.dsrFilterPending(Bidi.ltr('$pendingCount')),
         ),
         ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.approved,
-          label: 'المعتمدة ${Bidi.ltr('$approvedCount')}',
+          label: l10n.dsrFilterApproved(Bidi.ltr('$approvedCount')),
         ),
         ButtonGroupItem<SubscriptionRequestStatus?>(
           value: SubscriptionRequestStatus.rejected,
-          label: 'المرفوضة ${Bidi.ltr('$rejectedCount')}',
+          label: l10n.dsrFilterRejected(Bidi.ltr('$rejectedCount')),
         ),
       ],
     );
@@ -375,7 +384,7 @@ class _DelegateSubscriptionRequestsPageState
           color: colorScheme.onSurface,
         ),
         decoration: InputDecoration(
-          hintText: 'البحث باسم المندوب، الشركة، أو الهاتف...',
+          hintText: AppLocalizations.of(context)!.dsrSearchHint,
           hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
@@ -392,7 +401,9 @@ class _DelegateSubscriptionRequestsPageState
             switchOutCurve: AppMotionCurves.standardAccelerate,
             child: _searchQuery.isNotEmpty
                 ? IconButton(
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).closeButtonTooltip,
                     key: const ValueKey('clear_search_btn'),
                     icon: Icon(
                       Icons.close_rounded,
@@ -436,7 +447,7 @@ class _DelegateSubscriptionRequestsPageState
           Icon(Icons.how_to_reg_rounded, size: 16, color: colorScheme.primary),
           const SizedBox(width: 6),
           Text(
-            'الإجمالي: $totalCount',
+            AppLocalizations.of(context)!.dsrTotal('$totalCount'),
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.primary,
@@ -448,91 +459,54 @@ class _DelegateSubscriptionRequestsPageState
   }
 
   Widget _buildEmptyState(BuildContext context, ColorScheme colorScheme) {
+    final l10n = AppLocalizations.of(context)!;
     IconData icon;
     String title;
     String subtitle;
 
     if (_searchQuery.isNotEmpty) {
       icon = Icons.search_off_rounded;
-      title = 'لا توجد نتائج مطابقة للبحث';
-      subtitle = 'جرب البحث باسم آخر أو رقم هاتف مختلف';
+      title = l10n.dsrEmptySearchTitle;
+      subtitle = l10n.dsrEmptySearchSubtitle;
     } else if (_statusFilter == SubscriptionRequestStatus.pending) {
       icon = Icons.assignment_turned_in_rounded;
-      title = 'لا توجد طلبات اشتراك معلقة حالياً';
-      subtitle = 'تمت مراجعة واعتماد كافة طلبات المناديب المسجلة بنجاح';
+      title = l10n.dsrEmptyPendingTitle;
+      subtitle = l10n.dsrEmptyPendingSubtitle;
     } else if (_statusFilter == SubscriptionRequestStatus.approved) {
       icon = Icons.verified_user_outlined;
-      title = 'لا توجد طلبات معتمدة';
-      subtitle = 'لم يتم اعتماد أي طلبات في هذه الدورة حتى الآن';
+      title = l10n.dsrEmptyApprovedTitle;
+      subtitle = l10n.dsrEmptyApprovedSubtitle;
     } else if (_statusFilter == SubscriptionRequestStatus.rejected) {
       icon = Icons.cancel_outlined;
-      title = 'لا توجد طلبات مرفوضة';
-      subtitle = 'سجل الطلبات المرفوضة فارغ تماماً';
+      title = l10n.dsrEmptyRejectedTitle;
+      subtitle = l10n.dsrEmptyRejectedSubtitle;
     } else {
       icon = Icons.inbox_rounded;
-      title = 'لا توجد طلبات اشتراك';
-      subtitle = 'لم يتم تقديم أي طلبات تسجيل حتى الآن';
+      title = l10n.dsrEmptyAllTitle;
+      subtitle = l10n.dsrEmptyAllSubtitle;
     }
 
+    // TAS-640: the kit's EmptyState (P-06) instead of a hand-made circle
+    // with an alpha border; same texts and the same reset action.
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Icon(icon, size: 38, color: colorScheme.primary),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            if (_searchQuery.isNotEmpty || _statusFilter != null) ...[
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  side: BorderSide(color: colorScheme.outlineVariant),
-                ),
-                onPressed: () {
-                  setState(() {
-                    _searchController.clear();
-                    _searchQuery = '';
-                    _statusFilter = null;
-                  });
-                },
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: Text(
-                  'عرض جميع الطلبات',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ],
-          ],
+      child: SingleChildScrollView(
+        child: EmptyState(
+          icon: icon,
+          title: title,
+          message: subtitle,
+          action: (_searchQuery.isNotEmpty || _statusFilter != null)
+              ? OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _searchController.clear();
+                      _searchQuery = '';
+                      _statusFilter = null;
+                    });
+                  },
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(l10n.dsrShowAll),
+                )
+              : null,
         ),
       ),
     );
@@ -549,16 +523,25 @@ class _DelegateSubscriptionRequestsPageState
     });
   }
 
+  /// TAS-838: a review callable's own error ([DelegateProfileEditIssue.failed])
+  /// or a server text, in the app language.
+  String _reviewFailureText(DelegateProfileEditException e) {
+    final l10n = AppLocalizations.of(context)!;
+    if (e.issue != null) return l10n.dsrReviewFailed;
+    return arabicServerTextOr(l10n, e.message, l10n.dsrReviewFailed);
+  }
+
   Future<bool?> _handleNationalIdReview(
     DelegateSubscriptionRequest request, {
     required bool approve,
   }) async {
+    final l10n = AppLocalizations.of(context)!;
     final reasonController = TextEditingController();
     final confirm = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          approve ? 'اعتماد تعديل الرقم القومي' : 'رفض تعديل الرقم القومي',
+          approve ? l10n.dsrApproveNid : l10n.dsrRejectNid,
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -569,16 +552,23 @@ class _DelegateSubscriptionRequestsPageState
           children: [
             Text(
               approve
-                  ? 'اعتماد تغيير الرقم القومي للمندوب "${request.fullName}" من ${request.nationalId} إلى ${request.proposedNationalId}؟ سيتم التحديث في كل سجلات الشركة بعد التحقق من عدم التكرار.'
-                  : 'رفض طلب تعديل الرقم القومي للمندوب "${request.fullName}" (المقترح: ${request.proposedNationalId}).',
+                  ? l10n.dsrNidApproveBody(
+                      request.fullName,
+                      Bidi.ltr(request.nationalId),
+                      Bidi.ltr(request.proposedNationalId),
+                    )
+                  : l10n.dsrNidRejectBody(
+                      request.fullName,
+                      Bidi.ltr(request.proposedNationalId),
+                    ),
             ),
             if (!approve) ...[
               const SizedBox(height: 10),
               TextField(
                 controller: reasonController,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  hintText: 'اكتب سبب الرفض هنا...',
+                decoration: InputDecoration(
+                  hintText: l10n.dsrRejectReasonHint,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -588,7 +578,7 @@ class _DelegateSubscriptionRequestsPageState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(l10n.dsrCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -598,12 +588,14 @@ class _DelegateSubscriptionRequestsPageState
             ),
             onPressed: () {
               if (!approve && reasonController.text.trim().isEmpty) {
-                AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
+                AppSnackBar.showError(ctx, l10n.dsrRejectReasonRequired);
                 return;
               }
               Navigator.pop(ctx, true);
             },
-            child: Text(approve ? 'اعتماد التعديل' : 'تأكيد الرفض'),
+            child: Text(
+              approve ? l10n.dsrApproveChange : l10n.dsrConfirmReject,
+            ),
           ),
         ],
       ),
@@ -618,27 +610,29 @@ class _DelegateSubscriptionRequestsPageState
     DelegateSubscriptionRequest request, {
     required bool approve,
   }) async {
+    final l10n = AppLocalizations.of(context)!;
+    final docs = request.localizedDocReuploadLabel(l10n);
     final reasonController = TextEditingController();
     final confirm = await showTashilDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(approve ? 'اعتماد المستندات' : 'رفض المستندات'),
+        title: Text(approve ? l10n.dsrApproveDocs : l10n.dsrRejectDocs),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               approve
-                  ? 'اعتماد ${request.docReuploadLabel} للمندوب "${request.fullName}". لو البطاقة اتغيرت، المندوب هيقدر يدخل تاني.'
-                  : 'رفض ${request.docReuploadLabel} للمندوب "${request.fullName}". المشرف يقدر يرفع غيرها.',
+                  ? l10n.dsrDocsApproveBody(docs, request.fullName)
+                  : l10n.dsrDocsRejectBody(docs, request.fullName),
             ),
             if (!approve) ...[
               const SizedBox(height: TashilSpacing.sm),
               TextField(
                 controller: reasonController,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'سبب الرفض',
+                decoration: InputDecoration(
+                  labelText: l10n.dsrRejectReasonLabel,
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -648,17 +642,17 @@ class _DelegateSubscriptionRequestsPageState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(l10n.dsrCancel),
           ),
           TextButton(
             onPressed: () {
               if (!approve && reasonController.text.trim().isEmpty) {
-                AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
+                AppSnackBar.showError(ctx, l10n.dsrRejectReasonRequired);
                 return;
               }
               Navigator.pop(ctx, true);
             },
-            child: Text(approve ? 'اعتماد المستندات' : 'رفض المستندات'),
+            child: Text(approve ? l10n.dsrApproveDocs : l10n.dsrRejectDocs),
           ),
         ],
       ),
@@ -682,23 +676,26 @@ class _DelegateSubscriptionRequestsPageState
         lastUploadAt: request.lastUploadAt,
       );
       if (!mounted) return false;
+      final l10n = AppLocalizations.of(context)!;
       AppSnackBar.showSuccess(
         context,
-        approve ? 'تم اعتماد المستندات.' : 'تم رفض المستندات.',
+        approve ? l10n.dsrDocsApproved : l10n.dsrDocsRejected,
       );
       return true;
     } on DelegateProfileEditException catch (e) {
       if (!mounted) return false;
       _showDecisionFailure(
-        e.message,
-        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+        _reviewFailureText(e),
+        () =>
+            _submitDocReuploadReview(request, approve: approve, reason: reason),
       );
       return false;
     } catch (_) {
       if (!mounted) return false;
       _showDecisionFailure(
-        'تعذر إتمام المراجعة. حاول مرة أخرى.',
-        () => _submitDocReuploadReview(request, approve: approve, reason: reason),
+        AppLocalizations.of(context)!.dsrReviewFailed,
+        () =>
+            _submitDocReuploadReview(request, approve: approve, reason: reason),
       );
       return false;
     }
@@ -716,17 +713,16 @@ class _DelegateSubscriptionRequestsPageState
         rejectionReason: approve ? null : reason,
       );
       if (!mounted) return false;
+      final l10n = AppLocalizations.of(context)!;
       AppSnackBar.showSuccess(
         context,
-        approve
-            ? 'تم اعتماد الرقم القومي الجديد وتحديثه في كل السلاسل.'
-            : 'تم رفض طلب تعديل الرقم القومي.',
+        approve ? l10n.dsrNidApproved : l10n.dsrNidRejected,
       );
       return true;
     } on DelegateProfileEditException catch (e) {
       if (!mounted) return false;
       _showDecisionFailure(
-        e.message,
+        _reviewFailureText(e),
         () =>
             _submitNationalIdReview(request, approve: approve, reason: reason),
       );
@@ -734,7 +730,7 @@ class _DelegateSubscriptionRequestsPageState
     } catch (_) {
       if (!mounted) return false;
       _showDecisionFailure(
-        'تعذر إتمام المراجعة. حاول مرة أخرى.',
+        AppLocalizations.of(context)!.dsrReviewFailed,
         () =>
             _submitNationalIdReview(request, approve: approve, reason: reason),
       );
@@ -750,6 +746,14 @@ class _DelegateSubscriptionRequestsPageState
       return _handleDocReuploadReview(request, approve: true);
     }
     final isDelete = request.requestType == 'delete_delegate';
+    final l10n = AppLocalizations.of(context)!;
+    final amount = l10n.dsrAmountEgp(
+      SubscriptionCycleHelper.formatEgp(request.fee),
+    );
+    final paymentLine =
+        '${l10n.dsrPaymentMethodLine(request.paymentMethod.localizedName(l10n))}'
+        '${request.receiptCode != null ? l10n.dsrReceiptCodeSuffix(Bidi.ltr(request.receiptCode!)) : ''}';
+    final deleteReason = request.rejectionReason;
 
     final confirm = await showTashilDialog<bool>(
       context: context,
@@ -766,7 +770,9 @@ class _DelegateSubscriptionRequestsPageState
             ),
             const SizedBox(width: 8),
             Text(
-              isDelete ? 'تأكيد حذف المندوب نهائياً' : 'تأكيد الاعتماد',
+              isDelete
+                  ? l10n.dsrDeleteConfirmTitle
+                  : l10n.dsrApproveConfirmTitle,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -775,22 +781,41 @@ class _DelegateSubscriptionRequestsPageState
         ),
         content: Text(
           isDelete
-              ? 'هل أنت متأكد من الموافقة على طلب الحذف للمندوب "${request.fullName}" المقدم من المشرف ${request.supervisorName}؟\n\n'
-                    '⚠️ تحذير: سيتم حذف المندوب وكافة بياناته وسجلاته نهائياً من قاعدة البيانات والمنظومة، ولا يمكن التراجع عن هذا الإجراء.\n\n'
-                    '${request.rejectionReason?.isNotEmpty == true ? "سبب طلب الحذف: ${request.rejectionReason}" : ""}'
+              ? l10n.dsrDeleteConfirmBody(
+                      request.fullName,
+                      request.supervisorName,
+                    ) +
+                    (deleteReason?.isNotEmpty == true
+                        ? l10n.dsrDeleteReason(deleteReason!)
+                        : '')
               : request.isAwaitingCompanyDeductionApproval
-              ? 'اعتماد ${request.isRenewalRequest ? "تجديد ${request.fullName}" : "المندوب \"${request.fullName}\""} بالخصم من حساب الشركة ${request.companyName}؟\n\n'
-                    'المبلغ التقريبي ${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م لدورة ${request.subscriptionCycle}، والخادم بيحسب المبلغ النهائي بالتناسب ويضيفه على مستحقات الشركة. المندوب بيتفعّل بعد الاعتماد على طول.'
+              ? l10n.dsrCompanyDeductionConfirmBody(
+                  request.isRenewalRequest
+                      ? l10n.dsrSubjectRenewal(request.fullName)
+                      : l10n.dsrSubjectDelegate(request.fullName),
+                  request.companyName,
+                  amount,
+                  request.subscriptionCycle,
+                )
               : request.requestType == 'add_organization'
-              ? 'هل أنت متأكد من الموافقة على ربط المندوب "${request.fullName}" بسلسلة "${request.organizationName}"؟ (بدون رسوم: الاشتراك الواحد يغطي كل السلاسل)\n\n'
-                    'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}'
-              : 'هل أنت متأكد من اعتماد المندوب "${request.fullName}" وتفعيل اشتراكه بقيمة ${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} أشهر، ${request.paymentStatusLabel}) حتى نهاية دورة ${request.subscriptionCycle}؟\n\n'
-                    'طريقة الدفع: ${request.paymentMethod.displayName}${request.receiptCode != null ? " (كود: ${request.receiptCode})" : ""}',
+              ? l10n.dsrAddOrgConfirmBody(
+                      request.fullName,
+                      request.organizationName,
+                    ) +
+                    paymentLine
+              : l10n.dsrApproveConfirmBody(
+                      request.fullName,
+                      amount,
+                      l10n.dsrMonthsCount(request.remainingMonths),
+                      request.localizedPaymentStatusLabel(l10n),
+                      request.subscriptionCycle,
+                    ) +
+                    paymentLine,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(l10n.dsrCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -801,10 +826,10 @@ class _DelegateSubscriptionRequestsPageState
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               isDelete
-                  ? 'تأكيد الحذف النهائي'
+                  ? l10n.dsrConfirmDelete
                   : request.isAwaitingCompanyDeductionApproval
-                  ? 'اعتماد الخصم من الشركة'
-                  : 'اعتماد وتفعيل',
+                  ? l10n.dsrApproveCompanyDeduction
+                  : l10n.dsrApproveActivate,
             ),
           ),
         ],
@@ -828,6 +853,7 @@ class _DelegateSubscriptionRequestsPageState
     );
 
     if (!mounted) return false;
+    final l10n = AppLocalizations.of(context)!;
 
     final failure = result.fold((f) => f, (_) => null);
     if (failure is ApprovalFollowUpFailure) {
@@ -837,7 +863,11 @@ class _DelegateSubscriptionRequestsPageState
     return result.fold(
       (failure) {
         _showDecisionFailure(
-          failure.message,
+          subscriptionDecisionFailureText(
+            l10n,
+            failure,
+            fallback: isDelete ? l10n.dsrFailDelete : l10n.dsrFailApprove,
+          ),
           () => _submitApprove(request, isDelete: isDelete),
         );
         return false;
@@ -848,13 +878,13 @@ class _DelegateSubscriptionRequestsPageState
           isDelete
               ? (WebRuntimePolicy.isWeb
                     ? subscriptionDecisionSuccessMessage(request, deleted: true)
-                    : 'تم حذف المندوب ${request.fullName} نهائياً من المنظومة بنجاح.')
+                    : l10n.dsrDeletedSuccess(request.fullName))
               : (WebRuntimePolicy.isWeb
                     ? subscriptionDecisionSuccessMessage(
                         request,
                         deleted: false,
                       )
-                    : 'تم اعتماد المندوب ${request.fullName} بنجاح وتفعيل حسابه!'),
+                    : l10n.dsrApprovedSuccess(request.fullName)),
         );
         return true;
       },
@@ -865,22 +895,27 @@ class _DelegateSubscriptionRequestsPageState
   /// offering a retry of the follow-up writes until they succeed or the
   /// reviewer closes the dialog.
   Future<void> _retryApprovalFollowUps(ApprovalFollowUpFailure failure) async {
-    var message = failure.message;
+    final l10n = AppLocalizations.of(context)!;
+    var message = subscriptionDecisionFailureText(
+      l10n,
+      failure,
+      fallback: l10n.dsrFailFollowUpRetry,
+    );
     while (mounted) {
       final retry = await showTashilDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          title: const Text('إكمال اعتماد المندوب'),
+          title: Text(l10n.dsrFollowUpTitle),
           content: Text(message),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إغلاق'),
+              child: Text(l10n.dsrClose),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('إعادة المحاولة'),
+              child: Text(l10n.dsrRetry),
             ),
           ],
         ),
@@ -890,10 +925,14 @@ class _DelegateSubscriptionRequestsPageState
       if (!mounted) return;
       final f = r.fold((f) => f, (_) => null);
       if (f == null) {
-        AppSnackBar.showSuccess(context, 'تم إكمال بيانات حساب المندوب بنجاح.');
+        AppSnackBar.showSuccess(context, l10n.dsrFollowUpDone);
         return;
       }
-      message = f.message;
+      message = subscriptionDecisionFailureText(
+        l10n,
+        f,
+        fallback: l10n.dsrFailFollowUpRetry,
+      );
     }
   }
 
@@ -905,6 +944,7 @@ class _DelegateSubscriptionRequestsPageState
       return _handleDocReuploadReview(request, approve: false);
     }
     final isDelete = request.requestType == 'delete_delegate';
+    final l10n = AppLocalizations.of(context)!;
     final reasonController = TextEditingController();
     final confirm = await showTashilDialog<bool>(
       context: context,
@@ -917,7 +957,7 @@ class _DelegateSubscriptionRequestsPageState
             ),
             const SizedBox(width: 8),
             Text(
-              isDelete ? 'رفض طلب حذف المندوب' : 'رفض طلب المندوب',
+              isDelete ? l10n.dsrRejectDeleteTitle : l10n.dsrRejectRequestTitle,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -930,15 +970,15 @@ class _DelegateSubscriptionRequestsPageState
           children: [
             Text(
               isDelete
-                  ? 'يرجى توضيح سبب رفض طلب حذف المندوب "${request.fullName}":'
-                  : 'يرجى توضيح سبب رفض طلب المندوب "${request.fullName}":',
+                  ? l10n.dsrRejectDeleteBody(request.fullName)
+                  : l10n.dsrRejectRequestBody(request.fullName),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: reasonController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'اكتب سبب الرفض هنا...',
+              decoration: InputDecoration(
+                hintText: l10n.dsrRejectReasonHint,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -947,7 +987,7 @@ class _DelegateSubscriptionRequestsPageState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(l10n.dsrCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -955,12 +995,12 @@ class _DelegateSubscriptionRequestsPageState
             ),
             onPressed: () {
               if (reasonController.text.trim().isEmpty) {
-                AppSnackBar.showError(ctx, 'يرجى إدخال سبب الرفض');
+                AppSnackBar.showError(ctx, l10n.dsrRejectReasonRequired);
                 return;
               }
               Navigator.pop(ctx, true);
             },
-            child: const Text('تأكيد الرفض'),
+            child: Text(l10n.dsrConfirmReject),
           ),
         ],
       ),
@@ -985,11 +1025,16 @@ class _DelegateSubscriptionRequestsPageState
     );
 
     if (!mounted) return false;
+    final l10n = AppLocalizations.of(context)!;
 
     return result.fold(
       (failure) {
         _showDecisionFailure(
-          failure.message,
+          subscriptionDecisionFailureText(
+            l10n,
+            failure,
+            fallback: isDelete ? l10n.dsrFailDeleteReject : l10n.dsrFailReject,
+          ),
           () => _submitReject(request, reason: reason, isDelete: isDelete),
         );
         return false;
@@ -998,8 +1043,8 @@ class _DelegateSubscriptionRequestsPageState
         AppSnackBar.showSuccess(
           context,
           isDelete
-              ? 'تم رفض طلب حذف المندوب ${request.fullName}.'
-              : 'تم رفض الطلب وإشعار المشرف بالسبب.',
+              ? l10n.dsrDeleteRejectedSuccess(request.fullName)
+              : l10n.dsrRejectedSuccess,
         );
         return true;
       },
@@ -1038,6 +1083,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
@@ -1077,7 +1123,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                       size: 20,
                       color: colorScheme.onSurfaceVariant,
                     ),
-                    tooltip: 'إغلاق',
+                    tooltip: l10n.dsrClose,
                     onPressed: () => Navigator.pop(ctx),
                   ),
                 ],
@@ -1113,7 +1159,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'فشل تحميل الصورة',
+                              l10n.dsrImageLoadFailed,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
@@ -1138,9 +1184,17 @@ class SubscriptionRequestListCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isWide = MediaQuery.sizeOf(context).width >= 768;
-    final dateStr = DateFormat(
-      'yyyy/MM/dd • hh:mm a',
-    ).format(request.createdAt);
+    final l10n = AppLocalizations.of(context)!;
+    // TAS-838: AM/PM in English, ص/م in Arabic; Western digits in both.
+    final dateStr = Bidi.ltr(
+      (DateFormat(
+        'yyyy/MM/dd • hh:mm a',
+        l10n.localeName,
+      )..useNativeDigits = false).format(request.createdAt),
+    );
+    final reviewedBy = request.reviewedBy != null
+        ? ' (${request.reviewedBy})'
+        : '';
 
     final Color statusColor;
     if (request.requestType == 'delete_delegate') {
@@ -1228,7 +1282,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'طلب حذف مندوب نهائياً من المنظومة',
+                                l10n.dsrDeleteBanner,
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.bold,
@@ -1267,7 +1321,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                request.renewalCardHeadline,
+                                request.localizedRenewalHeadline(l10n),
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.bold,
@@ -1280,14 +1334,22 @@ class SubscriptionRequestListCard extends StatelessWidget {
                       ),
                     ] else if (request.isDocReuploadRequest) ...[
                       Padding(
-                        padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
+                        padding: const EdgeInsetsDirectional.only(
+                          bottom: TashilSpacing.sm,
+                        ),
                         child: Row(
                           children: [
-                            Icon(Icons.assignment_returned_outlined, size: 16, color: colorScheme.primary),
+                            Icon(
+                              Icons.assignment_returned_outlined,
+                              size: 16,
+                              color: colorScheme.primary,
+                            ),
                             const SizedBox(width: TashilSpacing.sm),
                             Expanded(
                               child: Text(
-                                'المشرف غيّر ${request.docReuploadLabel}، ومستنية المراجعة',
+                                l10n.dsrDocReuploadBanner(
+                                  request.localizedDocReuploadLabel(l10n),
+                                ),
                                 style: Theme.of(context).textTheme.labelLarge,
                               ),
                             ),
@@ -1322,7 +1384,10 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'طلب تعديل الرقم القومي: ${request.nationalId} إلى ${request.proposedNationalId}',
+                                l10n.dsrNidBanner(
+                                  Bidi.ltr(request.nationalId),
+                                  Bidi.ltr(request.proposedNationalId),
+                                ),
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.bold,
@@ -1360,7 +1425,13 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                'طلب ربط بسلسلة إضافية: ${request.currentOrganizationName?.isNotEmpty == true ? request.currentOrganizationName! : "المنظمة الحالية"} ➔ ${request.organizationName}',
+                                l10n.dsrAddOrgBanner(
+                                  request.currentOrganizationName?.isNotEmpty ==
+                                          true
+                                      ? request.currentOrganizationName!
+                                      : l10n.dsrCurrentOrg,
+                                  request.organizationName,
+                                ),
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.bold,
@@ -1383,7 +1454,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                         GestureDetector(
                           onTap: () => _showImageDialog(
                             context,
-                            'الصورة الشخصية - ${request.fullName}',
+                            l10n.dsrProfilePhotoOf(request.fullName),
                             request.profileImageDisplay,
                           ),
                           child: ClipRRect(
@@ -1506,8 +1577,10 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                               request.rejectionReason!
                                                   .trim()
                                                   .isNotEmpty
-                                          ? 'سبب طلب الحذف: ${request.rejectionReason}'
-                                          : 'طلب حذف مقدم من المشرف بدون سبب إضافي',
+                                          ? l10n.dsrDeleteReason(
+                                              request.rejectionReason!,
+                                            )
+                                          : l10n.dsrDeleteNoReason,
                                       style: Theme.of(context)
                                           .textTheme
                                           .labelMedium
@@ -1536,14 +1609,14 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                       minHeight: 32,
                                     ),
                                     padding: EdgeInsets.zero,
-                                    tooltip: 'وجه البطاقة',
+                                    tooltip: l10n.dsrIdFront,
                                     icon: const Icon(
                                       Icons.badge_outlined,
                                       size: 16,
                                     ),
                                     onPressed: () => _showImageDialog(
                                       context,
-                                      'بطاقة الرقم القومي (الوجه) - ${request.fullName}',
+                                      l10n.dsrIdFrontOf(request.fullName),
                                       request.nationalIdFrontDisplay,
                                     ),
                                   ),
@@ -1557,14 +1630,14 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                       minHeight: 32,
                                     ),
                                     padding: EdgeInsets.zero,
-                                    tooltip: 'ظهر البطاقة',
+                                    tooltip: l10n.dsrIdBack,
                                     icon: const Icon(
                                       Icons.flip_rounded,
                                       size: 16,
                                     ),
                                     onPressed: () => _showImageDialog(
                                       context,
-                                      'بطاقة الرقم القومي (الظهر) - ${request.fullName}',
+                                      l10n.dsrIdBackOf(request.fullName),
                                       request.nationalIdBackDisplay,
                                     ),
                                   ),
@@ -1584,42 +1657,44 @@ class SubscriptionRequestListCard extends StatelessWidget {
                           spacing: TashilSpacing.xs,
                           runSpacing: TashilSpacing.xs,
                           children: [
+                            // (stable key id, tooltip, icon, dialog title, file)
                             for (final doc in [
                               (
-                                'وجه البطاقة',
+                                'front',
+                                l10n.dsrIdFront,
                                 Icons.badge_outlined,
-                                'بطاقة الرقم القومي (الوجه)',
+                                l10n.dsrIdFrontOf(request.fullName),
                                 request.nationalIdFrontDisplay,
                               ),
                               (
-                                'ظهر البطاقة',
+                                'back',
+                                l10n.dsrIdBack,
                                 Icons.flip_rounded,
-                                'بطاقة الرقم القومي (الظهر)',
+                                l10n.dsrIdBackOf(request.fullName),
                                 request.nationalIdBackDisplay,
                               ),
                               (
-                                'الصورة الشخصية',
+                                'photo',
+                                l10n.dsrProfilePhoto,
                                 Icons.person_outline_rounded,
-                                'الصورة الشخصية',
+                                l10n.dsrProfilePhotoOf(request.fullName),
                                 request.profileImageDisplay,
                               ),
                               (
-                                'إيصال الدفع',
+                                'receipt',
+                                l10n.dsrPaymentReceipt,
                                 Icons.receipt_long_rounded,
-                                'إيصال الدفع',
+                                l10n.dsrPaymentReceiptOf(request.fullName),
                                 request.receiptImageDisplay,
                               ),
                             ])
-                              if (doc.$4.trim().isNotEmpty)
+                              if (doc.$5.trim().isNotEmpty)
                                 IconButton.outlined(
                                   key: ValueKey('doc_reupload_${doc.$1}'),
-                                  tooltip: doc.$1,
-                                  icon: Icon(doc.$2, size: 18),
-                                  onPressed: () => _showImageDialog(
-                                    context,
-                                    '${doc.$3} - ${request.fullName}',
-                                    doc.$4,
-                                  ),
+                                  tooltip: doc.$2,
+                                  icon: Icon(doc.$3, size: 18),
+                                  onPressed: () =>
+                                      _showImageDialog(context, doc.$4, doc.$5),
                                 ),
                           ],
                         ),
@@ -1645,14 +1720,14 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                   minHeight: 32,
                                 ),
                                 padding: EdgeInsets.zero,
-                                tooltip: 'وجه البطاقة',
+                                tooltip: l10n.dsrIdFront,
                                 icon: const Icon(
                                   Icons.badge_outlined,
                                   size: 16,
                                 ),
                                 onPressed: () => _showImageDialog(
                                   context,
-                                  'بطاقة الرقم القومي (الوجه) - ${request.fullName}',
+                                  l10n.dsrIdFrontOf(request.fullName),
                                   request.nationalIdFrontDisplay,
                                 ),
                               ),
@@ -1663,11 +1738,11 @@ class SubscriptionRequestListCard extends StatelessWidget {
                                   minHeight: 32,
                                 ),
                                 padding: EdgeInsets.zero,
-                                tooltip: 'ظهر البطاقة',
+                                tooltip: l10n.dsrIdBack,
                                 icon: const Icon(Icons.flip_rounded, size: 16),
                                 onPressed: () => _showImageDialog(
                                   context,
-                                  'بطاقة الرقم القومي (الظهر) - ${request.fullName}',
+                                  l10n.dsrIdBackOf(request.fullName),
                                   request.nationalIdBackDisplay,
                                 ),
                               ),
@@ -1691,7 +1766,10 @@ class SubscriptionRequestListCard extends StatelessWidget {
                       // TAS-609: the company pays (again) from the request card:
                       // the first checkout did not start, failed, expired, or
                       // Paymob refunded it before the approval.
-                      if (RequestPayNowButton.visibleFor(request, currentAdmin.role)) ...[
+                      if (RequestPayNowButton.visibleFor(
+                        request,
+                        currentAdmin.role,
+                      )) ...[
                         const SizedBox(height: 8),
                         RequestPayNowButton(
                           request: request,
@@ -1721,7 +1799,7 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             }
                           },
                           icon: const Icon(Icons.edit_rounded, size: 16),
-                          label: const Text('تعديل بيانات الطلب'),
+                          label: Text(l10n.dsrEditRequest),
                         ),
                       ],
                     ] else if (request.status ==
@@ -1766,12 +1844,12 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 request.requestType == 'delete_delegate'
-                                    ? 'تم تنفيذ الحذف النهائي للمندوب بنجاح${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}!'
+                                    ? l10n.dsrStatusDeleteDone(reviewedBy)
                                     : request.isNationalIdUpdateRequest
-                                    ? 'تم اعتماد الرقم القومي الجديد${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
+                                    ? l10n.dsrStatusNidApproved(reviewedBy)
                                     : request.isDocReuploadRequest
-                                    ? 'تم اعتماد المستندات${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
-                                    : 'تم اعتماد وتفعيل المندوب بنجاح${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}!',
+                                    ? l10n.dsrStatusDocsApproved(reviewedBy)
+                                    : l10n.dsrStatusActivated(reviewedBy),
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color:
@@ -1819,8 +1897,16 @@ class SubscriptionRequestListCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 request.requestType == 'delete_delegate'
-                                    ? 'تم رفض طلب الحذف: ${request.rejectionReason ?? "بدون سبب"}${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}'
-                                    : 'تم رفض الطلب: ${request.rejectionReason ?? "بدون سبب"}${request.reviewedBy != null ? " (${request.reviewedBy})" : ""}',
+                                    ? l10n.dsrStatusDeleteRejected(
+                                        request.rejectionReason ??
+                                            l10n.dsrNoReason,
+                                        reviewedBy,
+                                      )
+                                    : l10n.dsrStatusRejected(
+                                        request.rejectionReason ??
+                                            l10n.dsrNoReason,
+                                        reviewedBy,
+                                      ),
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color: colorScheme.onErrorContainer,
@@ -1846,10 +1932,17 @@ class SubscriptionRequestListCard extends StatelessWidget {
 /// TAS-609: starts the Paymob checkout of a pending new-delegate request (the
 /// server quotes the amount) and opens the payment page.
 Future<void> startRequestPayment(BuildContext context, String requestId) async {
-  final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(requestId: requestId);
-  if (!context.mounted) return;
-  checkout.fold(
-    (f) => AppSnackBar.showError(context, f.message),
-    (c) => launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication),
+  final checkout = await sl<SubscriptionPaymentGateway>().startCheckout(
+    requestId: requestId,
   );
+  if (!context.mounted) return;
+  checkout.fold((f) {
+    // TAS-838: the gateway's own Arabic reasons (already paid, checkout in
+    // progress, expired…) in Arabic; a fixed text in other languages.
+    final l10n = AppLocalizations.of(context)!;
+    AppSnackBar.showError(
+      context,
+      arabicServerTextOr(l10n, f.message, l10n.dsrPaymentStartFailed),
+    );
+  }, (c) => launchUrl(c.checkoutUrl, mode: LaunchMode.externalApplication));
 }

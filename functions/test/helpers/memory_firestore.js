@@ -159,25 +159,51 @@ class MemRef {
 }
 
 class MemCol {
-  constructor(db, path, filters = [], groupName = null) {
+  constructor(db, path, filters = [], groupName = null, page = {}) {
     this._db = db;
     this.path = path.replace(/^\/+|\/+$/g, "");
     this._filters = filters;
     this._groupName = groupName;
+    // TAS-807: orderBy(documentId) / limit / startAfter(snapshot), enough for
+    // delegateLoginV2's paged lookups. Ordered by full path.
+    this._page = page;
+  }
+  _with(page) {
+    return new MemCol(this._db, this.path, this._filters, this._groupName, {...this._page, ...page});
   }
   doc(id) {
     return new MemRef(this._db, `${this.path}/${id || autoId()}`);
   }
+  async add(data) {
+    const ref = this.doc();
+    await ref.set(data);
+    return ref;
+  }
   where(field, op, value) {
-    return new MemCol(this._db, this.path, [...this._filters, {field, op, value}], this._groupName);
+    return new MemCol(this._db, this.path, [...this._filters, {field, op, value}], this._groupName, this._page);
+  }
+  orderBy() {
+    return this._with({ordered: true});
+  }
+  limit(n) {
+    return this._with({limit: n});
+  }
+  startAfter(snap) {
+    return this._with({after: snap && snap.ref ? snap.ref.path : String(snap)});
   }
   async get() {
-    const docs = [];
+    if (this._db._failQuery) this._db._failQuery(this);
+    let docs = [];
     for (const [path, data] of this._db._store) {
       if (!this._matchesPath(path)) continue;
       if (!this._matchesFilters(data)) continue;
       docs.push(new MemSnap(new MemRef(this._db, path), data));
     }
+    if (this._page.ordered || this._page.after !== undefined) {
+      docs.sort((a, b) => (a.ref.path < b.ref.path ? -1 : a.ref.path > b.ref.path ? 1 : 0));
+    }
+    if (this._page.after !== undefined) docs = docs.filter((d) => d.ref.path > this._page.after);
+    if (typeof this._page.limit === "number") docs = docs.slice(0, this._page.limit);
     return {docs, size: docs.length, empty: docs.length === 0};
   }
   _matchesPath(path) {

@@ -6,7 +6,8 @@ abstract class NotificationLocalDataSource {
   Future<List<NotificationModel>> getCachedNotifications(String userKey);
   Future<void> cacheNotifications(String userKey, List<NotificationModel> notifications);
   Future<void> markAsReadInCache(String userKey, String notificationId);
-  Future<void> markAllAsReadInCache(String userKey);
+  /// TAS-825: marks only [notificationIds] read, not the whole cache.
+  Future<void> markAllAsReadInCache(String userKey, Set<String> notificationIds);
   Future<void> deleteNotificationInCache(String userKey, String notificationId);
   Future<void> clearAllNotificationsInCache(String userKey);
 }
@@ -55,10 +56,16 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
   }
 
   @override
-  Future<void> markAllAsReadInCache(String userKey) async {
+  Future<void> markAllAsReadInCache(
+    String userKey,
+    Set<String> notificationIds,
+  ) async {
+    if (notificationIds.isEmpty) return;
     try {
       final cached = await getCachedNotifications(userKey);
-      final updated = cached.map((n) => n.copyWith(isRead: true)).toList();
+      final updated = cached
+          .map((n) => notificationIds.contains(n.id) ? n.copyWith(isRead: true) : n)
+          .toList();
       await cacheNotifications(userKey, updated);
     } catch (_) {}
   }

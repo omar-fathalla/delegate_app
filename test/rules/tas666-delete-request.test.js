@@ -13,7 +13,7 @@
 const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
-const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
+const {initializeTestEnvironment, assertSucceeds, assertFails, assertDeniedByRule} = require("./_rules_testing");
 const {collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where} = require("firebase/firestore");
 
 const BASE = "seed-fake-tas666-base";
@@ -31,6 +31,14 @@ const users = {
   "oa1": {role: "organizationAdmin", organizationUID: O1},
   "oa3": {role: "organizationAdmin", organizationUID: O3},
   "oabase": {role: "organizationAdmin", organizationUID: BASE},
+  // TAS-853: marketing in O3, and an O3 admin with a phone number.
+  "mk3": {role: "marketing", organizationUID: O3},
+  "oa3p": {role: "organizationAdmin", organizationUID: O3, phoneNumber: "01000008530"},
+  // TAS-853 (Grok round 2): older staff docs with an empty phone.
+  "oa3e": {role: "organizationAdmin", organizationUID: O3, phoneNumber: ""},
+  "mk3e": {role: "marketing", organizationUID: O3, phoneNumber: ""},
+  "mk3p": {role: "marketing", organizationUID: O3, phoneNumber: "01000008531"},
+  "oa3n": {role: "organizationAdmin", organizationUID: O3, phoneNumber: null},
 };
 
 // The app's delete request (submitDeleteDelegateRequest), trimmed.
@@ -66,6 +74,41 @@ before(async () => {
       organizationUIDs: [BASE, O3], deleteApproverOrgUids: [O1], deleteCheck: "ok",
     }));
     await setDoc(doc(db, "delegate_requests/del2"), deleteRequest({deleteApproverOrgUids: [], deleteCheck: "not_in_company"}));
+    // TAS-858: the delegate also has a copy on the base chain in CO, so the
+    // trigger lists the base chain too. And a new-delegate request on the
+    // base chain, which its admin still must not read (TAS-254).
+    await setDoc(doc(db, "delegate_requests/del4"), deleteRequest({
+      existingDelegateUid: "d4", organizationUID: O1, deleteApproverOrgUids: [BASE, O1], deleteCheck: "ok",
+    }));
+    await setDoc(doc(db, "delegate_requests/new-base"), deleteRequest({
+      requestType: "new_delegate", existingDelegateUid: "", fake: true,
+    }));
+    // TAS-851: the trigger's chain-admin alerts (chainAdminNotifications):
+    // del1 for O1's admin, and one for O3's admin on another request (del3).
+    for (const [req, uid, org] of [["del1", "oa1", O1], ["del3", "oa3", O3], ["del4", "oabase", BASE]]) {
+      await setDoc(doc(db, `notifications/delete_request_${req}_${uid}`), {
+        delegateUid: uid, title: "طلب حذف مندوب", body: "Fake", type: "delegate_delete_request",
+        requestId: req, organizationUID: org, organizationId: org, companyUID: CO, isRead: false, fake: true,
+      });
+    }
+    // TAS-853: broadcasts an org admin must keep reading.
+    await setDoc(doc(db, "notifications/tas853-all"), {delegateUid: "all", title: "Fake", fake: true});
+    await setDoc(doc(db, "notifications/tas853-role"), {delegateUid: "organizationAdmin", title: "Fake", fake: true});
+    await setDoc(doc(db, "notifications/tas853-mk-role"), {delegateUid: "marketing", title: "Fake", fake: true});
+    await setDoc(doc(db, "notifications/tas853-phone"), {
+      delegateUid: "someone", phoneNumber: "01000008530", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
+    // Other chain's docs with an explicit empty / null phone (the app can
+    // write '' when a delegate has no phone).
+    await setDoc(doc(db, "notifications/tas853-empty-phone"), {
+      delegateUid: "someone", phoneNumber: "", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
+    await setDoc(doc(db, "notifications/tas853-null-phone"), {
+      delegateUid: "someone", phoneNumber: null, organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
+    await setDoc(doc(db, "notifications/tas853-mk-phone"), {
+      delegateUid: "someone", phoneNumber: "01000008531", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
   });
 });
 
@@ -178,13 +221,60 @@ describe("chain admin reads through deleteApproverOrgUids only", () => {
     const snap = await assertSucceeds(getDocs(byApprover("oa3", O3)));
     if (snap.docs.some((d) => d.id === "del1")) throw new Error("del1 leaked to O3");
   });
-  test("DENY the base chain's admin (never an approver)", () =>
+  test("DENY the base chain's admin when the base chain is not listed", () =>
     assertFails(getDoc(doc(as("oabase"), "delegate_requests/del1"))));
   test("DENY a chain admin reads a not_in_company request", () =>
     assertFails(getDoc(doc(as("oa1"), "delegate_requests/del2"))));
   test("DENY the chain admin approves from the client", () =>
     assertFails(updateDoc(doc(as("oa1"), "delegate_requests/del1"),
       {status: "approved", reviewedBy: "oa1", reviewedAt: "2026-12-10T00:00:00.000Z"})));
+});
+
+// TAS-858 (user decision 2026-12-12): the base chain's admin reviews a delete
+// request when the base chain holds the delegate in the request's company
+// (listed by the server). Its other base-chain requests stay hidden (TAS-254).
+describe("base chain admin reads a delete request listed for it (TAS-858)", () => {
+  test("ALLOW the base chain's admin reads a request that lists the base chain", () =>
+    assertSucceeds(getDoc(doc(as("oabase"), "delegate_requests/del4"))));
+  test("ALLOW the base chain's admin lists with array-contains, only what lists it", async () => {
+    const snap = await assertSucceeds(getDocs(byApprover("oabase", BASE)));
+    const ids = snap.docs.map((d) => d.id);
+    if (!ids.includes("del4")) throw new Error("del4 missing from the list");
+    if (ids.some((id) => id !== "del4")) throw new Error(`leaked: ${ids.join()}`);
+  });
+  test("DENY the base chain's admin reads a new-delegate request on the base chain", () =>
+    assertFails(getDoc(doc(as("oabase"), "delegate_requests/new-base"))));
+  test("DENY the base chain's admin lists its chain's requests by organizationUID", () =>
+    assertFails(getDocs(query(collection(as("oabase"), "delegate_requests"), where("organizationUID", "==", BASE)))));
+  test("DENY the base chain's admin approves from the client", () =>
+    assertFails(updateDoc(doc(as("oabase"), "delegate_requests/del4"),
+      {status: "approved", reviewedBy: "oabase", reviewedAt: "2026-12-12T00:00:00.000Z"})));
+  test("DENY another chain's admin (not listed) reads it", () =>
+    assertFails(getDoc(doc(as("oa3"), "delegate_requests/del4"))));
+  test("ALLOW the base chain's admin gets its alert with the app's query", async () => {
+    const snap = await assertSucceeds(getDocs(query(collection(as("oabase"), "notifications"),
+      where("delegateUid", "==", "oabase"), where("organizationId", "==", BASE))));
+    const ids = snap.docs.map((d) => d.id);
+    if (ids.join() !== "delete_request_del4_oabase") throw new Error(`got ${ids.join()}`);
+  });
+});
+
+describe("chain admin sees its delete-request alert (TAS-851)", () => {
+  // The app's org-admin notifications query (notification_remote_data_source.dart).
+  const appQuery = (uid, org) => query(collection(as(uid), "notifications"),
+    where("delegateUid", "==", uid), where("organizationId", "==", org));
+  test("ALLOW the chain admin runs the app's query and gets its own alert only", async () => {
+    const snap = await assertSucceeds(getDocs(appQuery("oa1", O1)));
+    const ids = snap.docs.map((d) => d.id);
+    if (ids.join() !== "delete_request_del1_oa1") throw new Error(`got ${ids.join()}`);
+  });
+  // This query filters delegateUid == oa3, so it cannot prove a DENY on oa1's
+  // alert; the explicit DENY is in the TAS-853 block below.
+  test("another chain's admin gets its own alert, not oa1's", async () => {
+    const snap = await assertSucceeds(getDocs(appQuery("oa3", O3)));
+    const ids = snap.docs.map((d) => d.id);
+    if (ids.join() !== "delete_request_del3_oa3") throw new Error(`got ${ids.join()}`);
+  });
 });
 
 describe("global roles keep their paths", () => {
@@ -194,4 +284,57 @@ describe("global roles keep their paths", () => {
     assertSucceeds(deleteDoc(doc(as("oa1"), "delegates/dz"))));
   test("ALLOW super admin deletes the delegate's users doc", () =>
     assertSucceeds(deleteDoc(doc(as("sa"), "users/d1"))));
+});
+
+// TAS-853: another chain's org admin (or marketing) reading oa1's alert was
+// refused by the 1000-expression budget, not by a rule. Now a cheap branch
+// decides org-scoped staff tokens on another chain's docs (only a phone
+// match is granted there, as in the general helper). Same-chain docs are
+// not touched by this change: another admin / marketing of the same chain is
+// still refused by the budget, not by a rule (follow-up TAS-969).
+describe("org-scoped staff of another chain is refused by a rule (TAS-853)", () => {
+  const alert = (uid) => doc(as(uid), "notifications/delete_request_del1_oa1");
+  const theirQuery = (uid) => query(collection(as(uid), "notifications"),
+    where("delegateUid", "==", "oa1"), where("organizationId", "==", O1));
+  test("DENY oa3 gets oa1's alert (rule, not budget)", () => assertDeniedByRule(getDoc(alert("oa3"))));
+  test("DENY oa3 runs oa1's query (rule, not budget)", () => assertDeniedByRule(getDocs(theirQuery("oa3"))));
+  test("DENY marketing of another chain gets oa1's alert (rule, not budget)", () =>
+    assertDeniedByRule(getDoc(alert("mk3"))));
+  test("DENY oa3 with a phone on its users doc, doc without phoneNumber (rule, not error)", () =>
+    assertDeniedByRule(getDoc(alert("oa3p"))));
+  test("ALLOW oa3 reads another chain's doc sent to its own phone number", () =>
+    assertSucceeds(getDoc(doc(as("oa3p"), "notifications/tas853-phone"))));
+  // Grok round 2: an empty phone on the users doc must not match a doc
+  // without phoneNumber ('' == '').
+  test("DENY org admin with an empty phone gets oa1's alert (no phoneNumber on it)", () =>
+    assertDeniedByRule(getDoc(alert("oa3e"))));
+  test("DENY marketing with an empty phone gets oa1's alert (no phoneNumber on it)", () =>
+    assertDeniedByRule(getDoc(alert("mk3e"))));
+  test("DENY empty / null phones on another chain's docs with phoneNumber '' or null", async () => {
+    for (const uid of ["oa3e", "mk3e", "oa3n"]) {
+      for (const id of ["tas853-empty-phone", "tas853-null-phone"]) {
+        await assertDeniedByRule(getDoc(doc(as(uid), `notifications/${id}`)));
+      }
+    }
+    await assertDeniedByRule(getDoc(alert("oa3n")));
+  });
+  // The app's phone query (notification_remote_data_source.dart) is a list,
+  // not a get: it must still pass the !orgScoped() branch.
+  test("ALLOW org admin's phone query (list) returns its phone doc", async () => {
+    const snap = await assertSucceeds(getDocs(query(collection(as("oa3p"), "notifications"),
+      where("phoneNumber", "==", "01000008530"))));
+    if (!snap.docs.map((d) => d.id).includes("tas853-phone")) throw new Error("phone doc missing");
+  });
+  test("ALLOW marketing's phone query (list) returns its phone doc", async () => {
+    const snap = await assertSucceeds(getDocs(query(collection(as("mk3p"), "notifications"),
+      where("phoneNumber", "==", "01000008531"))));
+    if (!snap.docs.map((d) => d.id).includes("tas853-mk-phone")) throw new Error("phone doc missing");
+  });
+  test("ALLOW oa1 still reads its own alert", () => assertSucceeds(getDoc(alert("oa1"))));
+  test("ALLOW org admin and marketing keep the 'all' and role broadcasts", async () => {
+    await assertSucceeds(getDoc(doc(as("oa3"), "notifications/tas853-all")));
+    await assertSucceeds(getDoc(doc(as("oa3"), "notifications/tas853-role")));
+    await assertSucceeds(getDoc(doc(as("mk3"), "notifications/tas853-all")));
+    await assertSucceeds(getDoc(doc(as("mk3"), "notifications/tas853-mk-role")));
+  });
 });

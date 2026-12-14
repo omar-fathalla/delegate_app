@@ -139,17 +139,10 @@ void main() {
 
   for (final withDocs in [false, true]) {
     testWidgets('long creator name (docs: $withDocs): IconButton.filled with '
-        'the call tooltip, 48dp, and the name takes the free space', (
-      t,
-    ) async {
-      // With documents the row (date + «المستندات») needs more than a
-      // 360dp card already on dev (6px over before this change, 5.7 after):
-      // TAS-822, so that case runs at the M31 width.
-      await _pump(
-        t,
-        _penalty(id: 'seed-fake-pen-622', withDocs: withDocs),
-        width: withDocs ? 411 : 360,
-      );
+        'the call tooltip, 48dp, and the name takes the free space', (t) async {
+      // TAS-822: the documents button left this row, so the case with
+      // documents runs at 360dp too (it ran at 411 before).
+      await _pump(t, _penalty(id: 'seed-fake-pen-622', withDocs: withDocs));
 
       final call = find.byKey(const ValueKey('penalty_call_seed-fake-pen-622'));
       expect(call, findsOneWidget);
@@ -162,9 +155,7 @@ void main() {
       final scheme = Theme.of(t.element(call)).colorScheme;
       final style = t
           .widget<Material>(
-            find
-                .descendant(of: call, matching: find.byType(Material))
-                .first,
+            find.descendant(of: call, matching: find.byType(Material)).first,
           )
           .color;
       expect(style, scheme.primary);
@@ -209,8 +200,8 @@ void main() {
     expect(text.overflow, TextOverflow.ellipsis);
   });
 
-  testWidgets('no creator name: no call button, date and docs keep their '
-      'places', (t) async {
+  testWidgets('no creator name: no call button, the date keeps its place, '
+      'the documents button is in the documents header (TAS-822)', (t) async {
     await _pump(
       t,
       _penalty(id: 'seed-fake-pen-622e', creator: '', withDocs: true),
@@ -221,21 +212,21 @@ void main() {
     );
     expect(find.textContaining('المحرر: '), findsNothing);
     final date = find.byIcon(Icons.calendar_today_rounded);
-    final row = find
-        .ancestor(of: date, matching: find.byType(Row))
-        .first;
+    final row = find.ancestor(of: date, matching: find.byType(Row)).first;
     expect(
       find.descendant(of: row, matching: find.byType(Spacer)),
       findsOneWidget,
     );
-    // RTL: the date at the start (right), the docs button at the end (left).
+    // RTL: the date at the start (right); nothing else in the row.
     final rowBox = t.getRect(row);
-    final docs = find.descendant(
-      of: row,
-      matching: find.byType(OutlinedButton),
-    );
-    expect(docs, findsOneWidget);
     expect(t.getRect(date).right, greaterThan(rowBox.center.dx));
-    expect(t.getRect(docs).left, lessThan(rowBox.center.dx));
+    expect(
+      find.descendant(of: row, matching: find.byType(ButtonStyleButton)),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('penalty_docs_seed-fake-pen-622e')),
+      findsOneWidget,
+    );
   });
 }

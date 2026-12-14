@@ -4,13 +4,16 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     // ==================== HELPER FUNCTIONS ====================
+    // TAS-1005: the phone-change probe user's token opens nothing.
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
     // Anonymous tokens count as authenticated. Use this to close that hole.
     function isNonAnonymous() {
       return request.auth != null
-        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
 
     function isStorageGlobalRole(role) {
@@ -574,12 +577,29 @@ service firebase.storage {
       allow delete: if isNonAnonymous() && storageIsSelf(uploaderUid);
     }
 
+    // TAS-883: the chain admin (no companyUID) reads the web ID-doc folders of
+    // the companies in its own chain. Read only, and never marketing / the
+    // accountant: unlike orgStaffOwnsCompany it is tied to the orgId in the
+    // path and to organization-admin roles only.
+    function orgAdminOwnsCompany(orgId, compId) {
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      return isNonAnonymous()
+        && storageOrgAdminRole(u.get('role', ''))
+        && orgId != ''
+        && u.get('organizationUID', '') == orgId
+        && firestore.exists(/databases/(default)/documents/organizations/$(orgId)/companies/$(compId));
+    }
+
     // Web stores ID documents at
     // organizations/{org}/companies/{co}/delegates/{uid}/...
     // Tenant-scope by the company segment so those paths stay usable
     // without an intent (the web repo is not changed in this PR).
     match /organizations/{orgId}/companies/{compId}/delegates/{delegateUid}/{allPaths=**} {
-      allow read, delete: if (canAccessWebIdDocs(compId)
+      // TAS-883: read and delete are two rules so the chain admin gets read only.
+      allow read: if (canAccessWebIdDocs(compId)
+        || orgAdminOwnsCompany(orgId, compId)
+        || (isNonAnonymous() && storageIsSelf(delegateUid)));
+      allow delete: if (canAccessWebIdDocs(compId)
         || (isNonAnonymous() && storageIsSelf(delegateUid)));
       allow create, update: if (canAccessWebIdDocs(compId)
         || (isNonAnonymous() && storageIsSelf(delegateUid)))

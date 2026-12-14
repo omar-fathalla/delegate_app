@@ -41,28 +41,37 @@ class NotificationLoaded extends NotificationState {
   /// TAS-661: one-time delete outcome; null once it was shown.
   final NotificationDeleteResult? deleteResult;
 
+  /// TAS-825: one-time «تعليم الكل كمقروء» failure (a unique id per
+  /// failure); null once it was shown. A success shows nothing: the list
+  /// and the button already changed.
+  final int? markAllReadFailureId;
+
   const NotificationLoaded({
     required this.notifications,
     required this.unreadCount,
     this.deleteResult,
+    this.markAllReadFailureId,
   });
 
-  /// [deleteResult] is not carried over: any later state drops it, so the
-  /// outcome is delivered once.
+  /// [deleteResult] and [markAllReadFailureId] are not carried over: any
+  /// later state drops them, so each outcome is delivered once.
   NotificationLoaded copyWith({
     List<NotificationEntity>? notifications,
     int? unreadCount,
     NotificationDeleteResult? deleteResult,
+    int? markAllReadFailureId,
   }) {
     return NotificationLoaded(
       notifications: notifications ?? this.notifications,
       unreadCount: unreadCount ?? this.unreadCount,
       deleteResult: deleteResult,
+      markAllReadFailureId: markAllReadFailureId,
     );
   }
 
   @override
-  List<Object?> get props => [notifications, unreadCount, deleteResult];
+  List<Object?> get props =>
+      [notifications, unreadCount, deleteResult, markAllReadFailureId];
 }
 
 class NotificationError extends NotificationState {

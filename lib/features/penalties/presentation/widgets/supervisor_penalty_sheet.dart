@@ -103,7 +103,6 @@ class SupervisorPenaltySheet extends StatefulWidget {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) =>
           SupervisorPenaltySheet(delegate: delegate, supervisor: supervisor),
     );
@@ -381,34 +380,14 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
         child: SingleChildScrollView(child: body),
       );
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+    // TAS-625: colour, shape and drag handle come from the sheet theme.
+    return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 10,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 38,
-              height: 4.5,
-              margin: const EdgeInsets.only(bottom: 14),
-              decoration: BoxDecoration(
-                color: cs.outlineVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            body,
-          ],
-        ),
-      ),
+      child: SingleChildScrollView(child: body),
     );
   }
 }
