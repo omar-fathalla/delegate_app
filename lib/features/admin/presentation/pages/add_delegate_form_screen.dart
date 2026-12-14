@@ -25,7 +25,6 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 
 import 'package:url_launcher/url_launcher.dart';
-import 'package:delegate_app/core/utils/receipt_code.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/core/utils/promo_clock_binding.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -326,7 +325,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         return;
       }
       if (_isReceiptCodeValid == false) {
-        AppSnackBar.showError(context, kReceiptCodeUsedMessage);
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCodeUsed);
         return;
       }
       if (_receiptImage == null) {
@@ -360,7 +359,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       if (checkResult.isLeft()) {
         if (!mounted) return;
         setState(() => _isSubmitting = false);
-        AppSnackBar.showError(context, kReceiptCodeCheckFailedMessage);
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCheckFailed);
         return;
       }
       final isUsed = checkResult.fold((_) => false, (used) => used);
@@ -370,7 +369,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           _isSubmitting = false;
           _isReceiptCodeValid = false;
         });
-        AppSnackBar.showError(context, kReceiptCodeUsedMessage);
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCodeUsed);
         return;
       }
     }

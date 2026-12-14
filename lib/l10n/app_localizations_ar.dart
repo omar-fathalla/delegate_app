@@ -10977,6 +10977,75 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
 
   @override
+  String get subFailDuplicateSameCompany =>
+      'يوجد مندوب بهذا الرقم القومي أو رقم الهاتف مسجل بالفعل في هذه الشركة.';
+
+  @override
+  String get subFailDuplicateOtherCompany =>
+      'مسجل بالفعل في شركة أخرى. يرجى حذفه منها أولاً.';
+
+  @override
+  String subFailDuplicateOtherNamedCompany(String company) {
+    return 'مسجل بالفعل في شركة: $company. يرجى حذفه منها أولاً.';
+  }
+
+  @override
+  String get subFailOrgAdminNoCompany =>
+      'مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.';
+
+  @override
+  String get subFailNationalIdFormat => 'الرقم القومي يجب أن يكون 14 رقماً.';
+
+  @override
+  String get subFailNoCompany => 'اختر الشركة أولاً ثم أعد المحاولة.';
+
+  @override
+  String get subFailRateLimited =>
+      'تم تجاوز عدد محاولات التحقق. حاول مرة أخرى بعد قليل.';
+
+  @override
+  String get subFailDuplicateCheckFailed =>
+      'تعذر التحقق من تسجيل المندوب. حاول مرة أخرى.';
+
+  @override
+  String get subFailReceiptCodeLength =>
+      'كود الإيصال الخماسي مطلوب ويجب أن يتكون من 5 أرقام بالضبط.';
+
+  @override
+  String get subFailReceiptImageMissing =>
+      'يرجى إرفاق صورة الإيصال الإلكتروني الصادر من تسويق الفرع.';
+
+  @override
+  String get subFailInstaPayImageMissing =>
+      'يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.';
+
+  @override
+  String get subFailReceiptCheckFailed =>
+      'تعذر التحقق من رقم الإيصال، حاول تاني';
+
+  @override
+  String get subFailReceiptCodeUsed =>
+      'الرقم ده مستخدم قبل كده، برجاء التواصل مع الإدارة';
+
+  @override
+  String subFailSaveDenied(String code) {
+    return 'تعذر إرسال طلب التسجيل: لا توجد صلاحية لحفظ الطلب. تواصل مع الدعم الفني. ($code)';
+  }
+
+  @override
+  String subFailSaveNetwork(String code) {
+    return 'تعذر إرسال طلب التسجيل: تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى. ($code)';
+  }
+
+  @override
+  String subFailSaveFailedCode(String code) {
+    return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى. ($code)';
+  }
+
+  @override
+  String get subFailSaveFailed => 'تعذر إرسال طلب التسجيل. حاول مرة أخرى.';
+
+  @override
   String get mppActiveTitle => 'أذونات التصوير النشطة';
 
   @override

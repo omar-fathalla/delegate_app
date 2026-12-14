@@ -11050,6 +11050,76 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t apply the decision to some requests. Try again.';
 
   @override
+  String get subFailDuplicateSameCompany =>
+      'A delegate with this national ID or phone number is already registered in this company.';
+
+  @override
+  String get subFailDuplicateOtherCompany =>
+      'Already registered in another company. Remove them from it first.';
+
+  @override
+  String subFailDuplicateOtherNamedCompany(String company) {
+    return 'Already registered in the company: $company. Remove them from it first.';
+  }
+
+  @override
+  String get subFailOrgAdminNoCompany =>
+      'A chain admin doesn\'t register delegates directly. Register the delegate from a supervisor or company admin account.';
+
+  @override
+  String get subFailNationalIdFormat => 'The national ID must be 14 digits.';
+
+  @override
+  String get subFailNoCompany => 'Choose the company first, then try again.';
+
+  @override
+  String get subFailRateLimited =>
+      'Too many check attempts. Try again in a little while.';
+
+  @override
+  String get subFailDuplicateCheckFailed =>
+      'Couldn\'t check the delegate\'s registration. Try again.';
+
+  @override
+  String get subFailReceiptCodeLength =>
+      'The 5-digit receipt code is required and must be exactly 5 digits.';
+
+  @override
+  String get subFailReceiptImageMissing =>
+      'Attach the e-receipt photo issued by branch marketing.';
+
+  @override
+  String get subFailInstaPayImageMissing =>
+      'Attach the transfer receipt or payment notice from the InstaPay app.';
+
+  @override
+  String get subFailReceiptCheckFailed =>
+      'Couldn\'t check the receipt number. Try again.';
+
+  @override
+  String get subFailReceiptCodeUsed =>
+      'This number was already used. Please contact management.';
+
+  @override
+  String subFailSaveDenied(String code) {
+    return 'Couldn\'t send the registration request: no permission to save it. Contact technical support. ($code)';
+  }
+
+  @override
+  String subFailSaveNetwork(String code) {
+    return 'Couldn\'t send the registration request: check your internet connection and try again. ($code)';
+  }
+
+  @override
+  String subFailSaveFailedCode(String code) {
+    return 'Couldn\'t send the registration request. Try again. ($code)';
+  }
+
+  @override
+  String get subFailSaveFailed =>
+      'Couldn\'t send the registration request. Try again.';
+
+  @override
   String get mppActiveTitle => 'Active photo permissions';
 
   @override
