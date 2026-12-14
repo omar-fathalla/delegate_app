@@ -283,6 +283,8 @@ final appRouter = GoRouter(
           child: TaskDetailsLoaderScreen(
             taskId: taskId,
             delegate: delegate,
+            // TAS-532: the chain the task lives in (push / notification).
+            org: taskOrgParam(state.uri.queryParameters['org']),
           ),
         );
       },

@@ -1489,6 +1489,23 @@
   "@taskNotFound": {
     "description": "TAS-359 task opened from a notification is missing"
   },
+  "taskInOtherChain": "This task is in the {chain} chain.",
+  "@taskInOtherChain": {
+    "description": "TAS-532 task opened from a notification belongs to another chain of the same phone",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "taskSwitchChainAndOpen": "Switch to this chain and open the task",
+  "@taskSwitchChainAndOpen": {
+    "description": "TAS-532 button: switch chain, then open the task"
+  },
+  "taskChainUnavailable": "This task is in a chain that is not available on your account.",
+  "@taskChainUnavailable": {
+    "description": "TAS-532 task of another chain the account has no copy in"
+  },
   "prescribedActionLabel": "Action in the schedule",
   "@prescribedActionLabel": {
     "description": "TAS-404 read-only action of the selected violation"

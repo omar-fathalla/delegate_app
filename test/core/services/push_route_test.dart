@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/services/push_navigation.dart';
 import 'package:delegate_app/core/services/push_route.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -88,6 +89,53 @@ void main() {
       }, viewer: _viewer(UserRole.delegate));
       expect(t!.location, '/tasks/t1');
       expect(t.push, isFalse);
+    });
+
+    // TAS-532: the task's chain rides along, so the loader reads from it.
+    test('a task push carries its chain as ?org=', () {
+      final t = pushTargetFor({
+        'type': 'task',
+        'taskId': 't1',
+        'organizationId': 'o2',
+      });
+      expect(t!.location, '/tasks/t1?org=o2');
+      expect(t.push, isFalse);
+    });
+
+    test('no / empty / "null" / bad organizationId: plain /tasks/<id>', () {
+      for (final org in [null, '', '  ', 'null', 'a/b']) {
+        final t = pushTargetFor({
+          'type': 'task',
+          'taskId': 't1',
+          'organizationId': ?org,
+        });
+        expect(t!.location, '/tasks/t1', reason: '$org');
+      }
+    });
+
+    test('the chain id is encoded', () {
+      final t = pushTargetFor({
+        'type': 'task',
+        'taskId': 't1',
+        'organizationId': 'o 2&x=1',
+      });
+      expect(t!.location, '/tasks/t1?org=o+2%26x%3D1');
+      expect(Uri.parse(t.location).queryParameters['org'], 'o 2&x=1');
+    });
+
+    test('the old type|taskId|organizationId payload keeps its chain', () {
+      final t = pushTargetFor(decodePushPayload('task|t1|o2')!);
+      expect(t!.location, '/tasks/t1?org=o2');
+      final none = pushTargetFor(decodePushPayload('task|t1|null')!);
+      expect(none!.location, '/tasks/t1');
+    });
+
+    test('taskOrgParam trims and drops empty, "null" and slashes', () {
+      expect(taskOrgParam(' o2 '), 'o2');
+      expect(taskOrgParam(null), isNull);
+      expect(taskOrgParam(''), isNull);
+      expect(taskOrgParam('null'), isNull);
+      expect(taskOrgParam('o/2'), isNull);
     });
 
     test('taskId "null" (old local payload) is not a task', () {
