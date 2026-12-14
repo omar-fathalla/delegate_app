@@ -38,6 +38,8 @@ import {DelegateLookupFailedError} from "./delegate_login_logic";
 // requireReLogin clear after a successful token.
 import {matchDelegatePerson} from "./delegate_person_match";
 import {clearReLoginFlags} from "./force_logout_person";
+// TAS-884: membership + stored claims fail closed.
+import {persistDelegateSession} from "./delegate_login_persist";
 import {personCopies} from "./force_logout_logic";
 // TAS-507: one pending unbind request per (uid, device).
 import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequestsInTransaction} from "./delegate_login_logic";
@@ -296,36 +298,21 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       profiles: ids.length,
     });
   }
-  try {
-    await admin.firestore()
+  // TAS-884: both writes must land, or the sign-in fails closed (no token,
+  // no failed attempt recorded).
+  await persistDelegateSession({
+    delegateId: decision.primary.id,
+    bytes: fitted.bytes,
+    writeMembership: () => admin.firestore()
       .collection(DELEGATE_MEMBERSHIPS_COLLECTION)
       .doc(decision.primary.id)
       .set({
         ...buildDelegateMembership(profiles, ids),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         source: "delegateLoginV2",
-      });
-  } catch (error) {
-    console.error("delegateLoginV2 membership write failed", {
-      delegateId: decision.primary.id,
-      message: String((error as Error)?.message ?? error),
-    });
-  }
-
-  try {
-    // TAS-303: create the Auth user on the first login so the claims are
-    // stored on it, not only in this session's custom token.
-    await storeDelegateClaims(admin.auth(), uid, claims);
-  } catch (error) {
-    // TAS-674: never silent. A failed set leaves the stored user without
-    // claims, and the next ID token refresh drops role/orgId/companyId.
-    console.error("delegateLoginV2 claims update failed", {
-      delegateId: decision.primary.id,
-      bytes: fitted.bytes,
-      code: String((error as {code?: unknown})?.code ?? ""),
-      message: String((error as Error)?.message ?? error),
-    });
-  }
+      }),
+    storeClaims: () => storeDelegateClaims(admin.auth(), uid, claims),
+  });
   // TAS-541: the OTP-linked phone follows the account this build uses, both
   // ways (dlg_ build after a legacy one, and an older build after dlg_).
   try {

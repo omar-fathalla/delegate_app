@@ -1,3 +1,7 @@
+import 'package:delegate_app/core/services/crashlytics_service.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
+import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -1775,6 +1779,14 @@ class _AttendanceDetailsBottomSheetState
     final now = DateTime.now();
     final startOfDay = DateTime(now.year, now.month, now.day);
     final endOfDay = startOfDay.add(const Duration(days: 1));
+    // TAS-585: a session from last night that is still running counts
+    // today, so yesterday's logs are read too and logsForDay picks today's.
+    final readFrom = startOfDay.subtract(const Duration(days: 1));
+    // Without the rule's start date, isRunning only accepts same-day
+    // check-ins (same as the HR tab, TAS-576).
+    try {
+      await MissingCheckOutRule.ensureLoaded(firestore);
+    } catch (_) {}
 
     // TAS-739: same leave set as the «Today's Overview» card.
     final onLeaveFuture = loadTodayOnLeaveDelegateIds(
@@ -1970,35 +1982,47 @@ class _AttendanceDetailsBottomSheetState
         attendanceSnapshot = await baseAttendanceQuery
             .where(
               'timestamp',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay),
+              isGreaterThanOrEqualTo: Timestamp.fromDate(readFrom),
             )
             .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay))
             .getResilient(
               timeout: const Duration(seconds: 4),
               forceServer: false,
             );
-      } catch (_) {
+      } catch (e, st) {
+        // TAS-585: the range needs the (companyId|organizationId, timestamp)
+        // index. Until it exists, read the scope and filter here (a limit
+        // without orderBy would return an arbitrary slice without today's
+        // logs), and report it so a missing index is seen.
+        CrashlyticsService.recordError(
+          e,
+          st,
+          reason: 'TAS-585 admin home attendance range query failed',
+        ).ignore();
         attendanceSnapshot = await baseAttendanceQuery.getResilient(
-          timeout: const Duration(seconds: 4),
-          forceServer: false,
-        );
+              timeout: const Duration(seconds: 4),
+              forceServer: false,
+            );
       }
 
-      final Map<String, List<Map<String, dynamic>>> logsByDelegate = {};
+      // TAS-585: every log of the delegate with its doc id (TAS-574), then
+      // today's logs with logsForDay, like the HR attendance tab.
+      final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
       for (var doc in attendanceSnapshot.docs) {
         final data = doc.data();
-        final timestamp = data['timestamp'];
-        if (timestamp is Timestamp) {
-          final date = timestamp.toDate();
-          if (date.isBefore(startOfDay) || date.isAfter(endOfDay)) continue;
-        }
-
         final delegateId =
             (data['delegateId'] ?? data['userId'] ?? '').toString();
         if (delegateId.isNotEmpty) {
-          logsByDelegate.putIfAbsent(delegateId, () => []).add(data);
+          allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
+            ...data,
+            kAttendanceDocIdKey: doc.id,
+          });
         }
       }
+      final Map<String, List<Map<String, dynamic>>> logsByDelegate = {
+        for (final e in allLogsByDelegate.entries)
+          e.key: logsForDay(e.value, startOfDay, now),
+      };
 
       final onLeaveIds = await onLeaveFuture;
       final List<_DelegateAttendanceData> list = [];
@@ -2604,7 +2628,12 @@ class _AttendanceDetailsBottomSheetState
                                             Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
                                             const SizedBox(width: 6),
                                             Text(
-                                              l10n.adminAttSheetCheckIn(Bidi.ltr(timeFormat.format(item.checkInTime!))),
+                                              l10n.adminAttSheetCheckIn(
+                                                // TAS-585: a session from last night says «from yesterday».
+                                                sameDay(item.checkInTime!, DateTime.now())
+                                                    ? Bidi.ltr(timeFormat.format(item.checkInTime!))
+                                                    : l10n.hrAttFromYesterday(Bidi.ltr(timeFormat.format(item.checkInTime!))),
+                                              ),
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                               ),

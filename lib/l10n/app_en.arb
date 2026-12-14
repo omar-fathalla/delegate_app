@@ -1984,6 +1984,7 @@
       "meters": {}
     }
   },
+  "attPickBranchTitle": "You are within range of more than one branch. Pick the branch you work at",
   "attOutsideBranchWithRadius": "You are outside the branch range ({meters} m). Allowed range: {radius} m.",
   "@attOutsideBranchWithRadius": {
     "placeholders": {
@@ -10075,6 +10076,10 @@
   "@marketingPhotoPermissionsTab": {
     "description": "TAS-854 marketing screens (English UI)"
   },
+  "marketingPhotoPermissionsNavLabel": "Photos",
+  "@marketingPhotoPermissionsNavLabel": {
+    "description": "TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip"
+  },
   "marketingAddBranch": "Add branch",
   "@marketingAddBranch": {
     "description": "TAS-854 marketing screens (English UI)"
@@ -10633,5 +10638,86 @@
   "mppDeleteWarning": "This permission and every field photo uploaded under it will be deleted permanently. This can't be undone.",
   "@mppDeleteWarning": {"description": "TAS-906 marketing photo permissions screen"},
   "mppRequestedBranches": "{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}",
-  "@mppRequestedBranches": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}}
+  "@mppRequestedBranches": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "mktExportNoRecords": "No records match the selected options",
+  "@mktExportNoRecords": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportSuccess": "Excel sheet exported: {fileName}",
+  "@mktExportSuccess": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportFailed": "Export failed: {error}",
+  "@mktExportFailed": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "mktExportSheetTitle": "Export attendance sheet to Excel",
+  "@mktExportSheetTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportTargetBranch": "Target branch:",
+  "@mktExportTargetBranch": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportAllBranches": "All followed branches ({count})",
+  "@mktExportAllBranches": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportScope": "Export scope:",
+  "@mktExportScope": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportNotCheckedOutTitle": "Only delegates who have not checked out",
+  "@mktExportNotCheckedOutTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportPresentCount": "{count, plural, =1{1 present} other{{count} present}}",
+  "@mktExportPresentCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportNotCheckedOutBody": "Exports the company name, delegate, day and phone number of those still at the branch",
+  "@mktExportNotCheckedOutBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportFullTitle": "Full attendance sheet (all)",
+  "@mktExportFullTitle": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportDelegateCount": "{count, plural, =1{1 delegate} other{{count} delegates}}",
+  "@mktExportDelegateCount": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mktExportFullBody": "Includes every delegate who checked in or out during the day",
+  "@mktExportFullBody": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  },
+  "mktExportButton": "Export Excel",
+  "@mktExportButton": {
+    "description": "TAS-912 marketing Excel export sheet (English UI)"
+  }
 }

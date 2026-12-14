@@ -2018,6 +2018,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get attPickBranchTitle =>
+      'أنت داخل نطاق أكثر من فرع. اختر الفرع الذي تعمل فيه';
+
+  @override
   String attOutsideBranchWithRadius(Object meters, Object radius) {
     return 'أنت خارج نطاق الفرع ($meters متر). النطاق المسموح: $radius متر.';
   }
@@ -10544,6 +10548,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get marketingPhotoPermissionsTab => 'أذونات التصوير';
 
   @override
+  String get marketingPhotoPermissionsNavLabel => 'التصوير';
+
+  @override
   String get marketingAddBranch => 'إضافة فرع';
 
   @override
@@ -11237,4 +11244,58 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get mktExportNoRecords => 'لا توجد سجلات مطابقة للخيارات المحددة';
+
+  @override
+  String mktExportSuccess(String fileName) {
+    return 'تم تصدير كشف Excel بنجاح: $fileName';
+  }
+
+  @override
+  String mktExportFailed(String error) {
+    return 'حدث خطأ أثناء التصدير: $error';
+  }
+
+  @override
+  String get mktExportSheetTitle => 'تصدير كشف الحضور إلى Excel';
+
+  @override
+  String get mktExportTargetBranch => 'الفرع المستهدف:';
+
+  @override
+  String mktExportAllBranches(int count) {
+    return 'جميع الفروع المتابعة ($count)';
+  }
+
+  @override
+  String get mktExportScope => 'نطاق التصدير:';
+
+  @override
+  String get mktExportNotCheckedOutTitle => 'المناديب الذين لم ينصرفوا فقط';
+
+  @override
+  String mktExportPresentCount(int count) {
+    return '$count حاضر';
+  }
+
+  @override
+  String get mktExportNotCheckedOutBody =>
+      'تصدير اسم الشركة، المندوب، اليوم، ورقم التليفون للمتواجدين بالفرع';
+
+  @override
+  String get mktExportFullTitle => 'كشف الحضور الكامل (الكل)';
+
+  @override
+  String mktExportDelegateCount(int count) {
+    return '$count مندوب';
+  }
+
+  @override
+  String get mktExportFullBody =>
+      'يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم';
+
+  @override
+  String get mktExportButton => 'تصدير Excel';
 }

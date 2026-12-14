@@ -28,7 +28,7 @@ import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
-import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
+import 'package:delegate_app/features/auth/domain/usecases/refresh_cached_delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
@@ -295,7 +295,8 @@ class _MainScreenState extends State<MainScreen> {
     final match = freshProfileFor(current, latest);
     if (match == null || !mounted) return;
     setState(() => _fresh = match);
-    di.sl<CacheDelegate>()(match);
+    // TAS-831: refresh only; never remembers a user without «تذكرني».
+    di.sl<RefreshCachedDelegate>()(match);
   }
 
   void _showLogoutDialog(BuildContext context) {
@@ -491,8 +492,8 @@ class _MainScreenState extends State<MainScreen> {
         target.companyUID == previous.companyUID) {
       return;
     }
-    final cacheDelegate = di.sl<CacheDelegate>();
-    await cacheDelegate(target);
+    final refreshDelegate = di.sl<RefreshCachedDelegate>();
+    await refreshDelegate(target);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -528,7 +529,7 @@ class _MainScreenState extends State<MainScreen> {
                 // This MainScreen is already gone (keyed by org): use the
                 // router captured before the switch.
                 ChainAutoSwitchSession.pause(previous.uid);
-                await cacheDelegate(previous);
+                await refreshDelegate(previous);
                 ChainAutoSwitchSession.openTabAfterSwitch(1);
                 router.go(homePathForRole(previous.role), extra: previous);
               },
@@ -543,8 +544,8 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _switchToOrganization(Delegate delegate) async {
     // A chain picked by hand wins over location for this login (TAS-245).
     ChainAutoSwitchSession.pause(delegate.uid);
-    final cacheDelegate = di.sl<CacheDelegate>();
-    await cacheDelegate(delegate);
+    final refreshDelegate = di.sl<RefreshCachedDelegate>();
+    await refreshDelegate(delegate);
     if (mounted) {
       final orgLabel = delegate.companyName.isNotEmpty
           ? '${delegate.organizationName} - ${delegate.companyName}'

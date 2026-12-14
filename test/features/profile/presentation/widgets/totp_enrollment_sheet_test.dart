@@ -1,5 +1,6 @@
 // TAS-207: «التحقق بخطوتين» in the profile is for super admins only, and
 // the sheet enrolls TOTP through an injected client (no Firebase here).
+import 'package:delegate_app/core/services/sensitive_clipboard.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -149,21 +150,34 @@ void main() {
 
     Future<void> openSheet(WidgetTester tester) async {
       copied = <String>[];
+      // TAS-829: on Android (the test default) the secret goes through the
+      // sensitive channel; Clipboard.setData must not see it.
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         (call) async {
           if (call.method == 'Clipboard.setData') {
-            copied.add((call.arguments as Map)['text'] as String);
+            fail('the TOTP secret must use the sensitive clipboard');
           }
           return null;
         },
       );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SensitiveClipboard.channel,
+        (call) async {
+          copied.add((call.arguments as Map)['text'] as String);
+          return null;
+        },
+      );
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           SystemChannels.platform,
           null,
-        ),
-      );
+        );
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SensitiveClipboard.channel,
+          null,
+        );
+      });
       await tester.pumpWidget(
         _host(
           TwoStepVerificationButton(
@@ -192,6 +206,15 @@ void main() {
       await tester.pump();
 
       expect(copied, ['JBSWY3DPEHPK3PXP']);
+      // TAS-829: no SelectableText, so the system «Copy» cannot bypass it.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('totp_secret')),
+          matching: find.byType(EditableText),
+        ),
+        findsNothing,
+      );
+      expect(find.byType(SelectableText), findsNothing);
       expect(copyIcon(Icons.check_rounded), findsOneWidget);
       expect(find.byTooltip('تم النسخ'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
