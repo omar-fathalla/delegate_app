@@ -38,6 +38,7 @@ const users = {
   "oa3e": {role: "organizationAdmin", organizationUID: O3, phoneNumber: ""},
   "mk3e": {role: "marketing", organizationUID: O3, phoneNumber: ""},
   "mk3p": {role: "marketing", organizationUID: O3, phoneNumber: "01000008531"},
+  "oa3n": {role: "organizationAdmin", organizationUID: O3, phoneNumber: null},
 };
 
 // The app's delete request (submitDeleteDelegateRequest), trimmed.
@@ -96,6 +97,14 @@ before(async () => {
     await setDoc(doc(db, "notifications/tas853-mk-role"), {delegateUid: "marketing", title: "Fake", fake: true});
     await setDoc(doc(db, "notifications/tas853-phone"), {
       delegateUid: "someone", phoneNumber: "01000008530", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
+    // Other chain's docs with an explicit empty / null phone (the app can
+    // write '' when a delegate has no phone).
+    await setDoc(doc(db, "notifications/tas853-empty-phone"), {
+      delegateUid: "someone", phoneNumber: "", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
+    await setDoc(doc(db, "notifications/tas853-null-phone"), {
+      delegateUid: "someone", phoneNumber: null, organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
     });
     await setDoc(doc(db, "notifications/tas853-mk-phone"), {
       delegateUid: "someone", phoneNumber: "01000008531", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
@@ -300,6 +309,14 @@ describe("org-scoped staff of another chain is refused by a rule (TAS-853)", () 
     assertDeniedByRule(getDoc(alert("oa3e"))));
   test("DENY marketing with an empty phone gets oa1's alert (no phoneNumber on it)", () =>
     assertDeniedByRule(getDoc(alert("mk3e"))));
+  test("DENY empty / null phones on another chain's docs with phoneNumber '' or null", async () => {
+    for (const uid of ["oa3e", "mk3e", "oa3n"]) {
+      for (const id of ["tas853-empty-phone", "tas853-null-phone"]) {
+        await assertDeniedByRule(getDoc(doc(as(uid), `notifications/${id}`)));
+      }
+    }
+    await assertDeniedByRule(getDoc(alert("oa3n")));
+  });
   // The app's phone query (notification_remote_data_source.dart) is a list,
   // not a get: it must still pass the !orgScoped() branch.
   test("ALLOW org admin's phone query (list) returns its phone doc", async () => {

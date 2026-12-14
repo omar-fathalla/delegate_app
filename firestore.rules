@@ -3003,13 +3003,14 @@ service cloud.firestore {
       // canReadNotificationGeneral grants it only its own phone number, so
       // decide that here: another chain's doc is refused by this condition,
       // not by the 1000-expression budget. Its own chain's docs still go
-      // through canReadNotificationGeneral, unchanged. An empty phone on the
-      // users doc never matches (a doc without phoneNumber would be '' too),
-      // same guard as staffUsersListOk.
+      // through canReadNotificationGeneral, unchanged. Only a real phone on
+      // the users doc matches: an empty or null one would match a doc with
+      // no phoneNumber, '' or null.
       function canReadNotificationOtherChain() {
+        let p = userDoc().get('phoneNumber', '');
         return !isPrivilegedStaffAlert() && userExists()
-          && userDoc().get('phoneNumber', '') != ''
-          && resource.data.get('phoneNumber', '') == userDoc().phoneNumber;
+          && p is string && p != ''
+          && resource.data.get('phoneNumber', '') == p;
       }
 
       // TAS-339: repeated helpers are bound once with let (lazy, same values),

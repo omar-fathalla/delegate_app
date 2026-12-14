@@ -1886,9 +1886,10 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 : canReadNotificationGeneral());
 }
 function canReadNotificationOtherChain() {
+let p = userDoc().get('phoneNumber', '');
 return !isPrivilegedStaffAlert() && userExists()
-&& userDoc().get('phoneNumber', '') != ''
-&& resource.data.get('phoneNumber', '') == userDoc().phoneNumber;
+&& p is string && p != ''
+&& resource.data.get('phoneNumber', '') == p;
 }
 function canReadNotificationGeneral() {
 let co = callerCompany();
