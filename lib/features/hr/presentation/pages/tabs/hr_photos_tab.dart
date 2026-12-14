@@ -28,6 +28,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_toolbar_line.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// The two views of the «الصور» page.
@@ -639,6 +640,23 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       height: 36,
                     );
 
+                    Widget scrollable(Widget child) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: child,
+                    );
+                    Widget wrapLine(Widget group, Widget dropdown) => SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: TashilSpacing.md,
+                        runSpacing: TashilSpacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          scrollable(group),
+                          SizedBox(width: 240, child: dropdown),
+                        ],
+                      ),
+                    );
+
                     if (_selectedView == 0) {
                       // TAB 0: الصور الميدانية
                       // Row 1: طلب إذن تصوير + التقرير الشهري مع جميع الفروع
@@ -647,27 +665,12 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                actionButtonsGroup,
-                                const SizedBox(width: 12),
-                                SizedBox(
-                                  width: 240,
-                                  child: branchDropdown,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                buttonGroup,
-                                const SizedBox(width: 12),
-                                SizedBox(
-                                  width: 240,
-                                  child: delegateDropdown,
-                                ),
-                              ],
-                            ),
+                            // TAS-950: a dropdown that does not fit next to
+                            // its group goes under it; a group wider than the
+                            // header scrolls sideways.
+                            wrapLine(actionButtonsGroup, branchDropdown),
+                            const SizedBox(height: TashilSpacing.sm),
+                            wrapLine(buttonGroup, delegateDropdown),
                           ],
                         );
                       }
@@ -694,30 +697,30 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       );
                     } else {
                       // TAB 1: أذونات التصوير
+                      // TAS-950: the two groups sit at both ends when they
+                      // fit, and the buttons drop to a second line at the
+                      // end when not (same as the web toolbar).
                       if (isDesktop) {
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            buttonGroup,
-                            actionButtonsGroup,
-                          ],
+                        return HrToolbarLine(
+                          minFiltersWidth: 0,
+                          lead: scrollable(buttonGroup),
+                          filters: const SizedBox.shrink(),
+                          trailing: scrollable(actionButtonsGroup),
                         );
                       }
 
+                      // Narrow phone with large text: scroll sideways
+                      // instead of running past the edge.
+                      Widget line(Widget child) => Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: scrollable(child),
+                      );
                       return Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              actionButtonsGroup,
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              buttonGroup,
-                            ],
-                          ),
+                          line(actionButtonsGroup),
+                          const SizedBox(height: TashilSpacing.sm),
+                          line(buttonGroup),
                         ],
                       );
                     }
@@ -1184,35 +1187,39 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       ];
     }
 
-    return Row(
+    // TAS-950: one line (view switch and filters at the start, the two
+    // buttons at the end) when the toolbar's own width has room for it;
+    // otherwise the buttons drop to a second line at the end. The width is
+    // the toolbar's, not the window's, so the shell's sidebar counts.
+    return HrToolbarLine(
       key: const ValueKey('hr_photos_toolbar'),
-      children: [
-        viewSwitch,
-        const SizedBox(width: 12),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(mainAxisSize: MainAxisSize.min, children: filters),
-            ),
+      lead: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: viewSwitch,
+      ),
+      filters: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(mainAxisSize: MainAxisSize.min, children: filters),
+      ),
+      trailing: Wrap(
+        spacing: TashilSpacing.sm,
+        runSpacing: TashilSpacing.sm,
+        alignment: WrapAlignment.end,
+        children: [
+          OutlinedButton.icon(
+            key: const ValueKey('hr_photos_monthly_report'),
+            onPressed: _openMonthlyReport,
+            icon: const Icon(Icons.calendar_month_rounded, size: 18),
+            label: Text(_l10n.hrTabsMonthlyReport),
           ),
-        ),
-        const SizedBox(width: 12),
-        OutlinedButton.icon(
-          key: const ValueKey('hr_photos_monthly_report'),
-          onPressed: _openMonthlyReport,
-          icon: const Icon(Icons.calendar_month_rounded, size: 18),
-          label: Text(_l10n.hrTabsMonthlyReport),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          key: const ValueKey('hr_photos_request_permission'),
-          onPressed: () => _showCreateRequestSheet(context),
-          icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-          label: Text(_l10n.hrTabsRequestPhotoPermission),
-        ),
-      ],
+          FilledButton.icon(
+            key: const ValueKey('hr_photos_request_permission'),
+            onPressed: () => _showCreateRequestSheet(context),
+            icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+            label: Text(_l10n.hrTabsRequestPhotoPermission),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1599,11 +1606,15 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     },
                   );
 
+                  // TAS-950: large text on a tablet scrolls sideways
+                  // instead of running past the edge.
                   if (isDesktop) {
-                    return Row(
-                      children: [
-                        filterGroup,
-                      ],
+                    return Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: filterGroup,
+                      ),
                     );
                   }
 

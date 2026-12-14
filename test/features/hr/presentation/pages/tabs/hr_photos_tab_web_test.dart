@@ -7,6 +7,7 @@
 // * «التقرير الشهري» opens as an inner page of the shell without its own
 //   app bar.
 // * The shell can switch the page to its permissions view.
+// * TAS-950: the toolbar and the app header never overflow.
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -16,6 +17,7 @@ import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_photos_tab.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_toolbar_line.dart';
 import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
@@ -123,6 +125,7 @@ void main() {
     HrPhotosViewController? controller,
     Size size = const Size(1440, 900),
     Locale locale = const Locale('ar'),
+    double textScale = 1,
   }) async {
     WebRuntimePolicy.debugIsWebOverride = web;
     tester.view.physicalSize = size;
@@ -153,6 +156,12 @@ void main() {
         locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: body,
       ),
     );
@@ -201,6 +210,101 @@ void main() {
       expect(at('hr_photos_request_permission'), requestAt);
       expect(tester.getSize(toolbar).height, lessThanOrEqualTo(48));
     });
+
+    // TAS-950: the toolbar never overflows; it is one line when there is
+    // room and drops the two buttons to a second line when there is not.
+    for (final inShell in const [false, true]) {
+      for (final width in const [800.0, 1024.0, 1100.0, 1280.0, 1440.0]) {
+        for (final locale in const [Locale('ar'), Locale('en')]) {
+          for (final view in HrPhotosView.values) {
+            testWidgets(
+              'fits: ${inShell ? 'shell' : 'page'} ${width.toInt()}px '
+              '${locale.languageCode} ${view.name}',
+              (tester) async {
+                await pumpPage(
+                  tester,
+                  inShell: inShell,
+                  initialView: view,
+                  size: Size(width, 900),
+                  locale: locale,
+                );
+                if (view == HrPhotosView.permissions) {
+                  await showPermissions(tester);
+                } else {
+                  states.add(const CapturedPhotosLoaded(photos: []));
+                  await tester.pump();
+                  await tester.pump();
+                }
+                expect(tester.takeException(), isNull);
+                final toolbar = find.byKey(const ValueKey('hr_photos_toolbar'));
+                expect(toolbar, findsOneWidget);
+                final oneLine = tester
+                    .renderObject<RenderHrToolbarLine>(toolbar)
+                    .isOneLine;
+                // One line at 1440 (the test font is wider than Cairo, so
+                // narrower windows may take two lines here).
+                if (width >= 1440) expect(oneLine, isTrue);
+                expect(
+                  tester.getSize(toolbar).height,
+                  lessThanOrEqualTo(oneLine ? 48 : 48 + 8 + 48),
+                );
+                // Both buttons stay inside the toolbar and the window.
+                final bar = tester.getRect(toolbar);
+                for (final key in const [
+                  'hr_photos_monthly_report',
+                  'hr_photos_request_permission',
+                  'hr_photos_view_switch',
+                ]) {
+                  final r = tester.getRect(find.byKey(ValueKey(key)));
+                  expect(r.left, greaterThanOrEqualTo(bar.left - 0.5));
+                  expect(r.right, lessThanOrEqualTo(bar.right + 0.5));
+                }
+              },
+            );
+          }
+        }
+      }
+    }
+
+    // TAS-950: the app (not web) header on a tablet and on a narrow phone
+    // with large text does not run past the edge either.
+    for (final (width, scale) in const [
+      (768.0, 1.0),
+      (800.0, 1.0),
+      (800.0, 1.5),
+      (1024.0, 1.0),
+      (1024.0, 2.0),
+      (360.0, 1.3),
+      (360.0, 2.0),
+    ]) {
+      for (final locale in const [Locale('ar'), Locale('en')]) {
+        // The photos view on a narrow phone with large text is TAS-970.
+        for (final view in [
+          if (width >= 768) HrPhotosView.photos,
+          HrPhotosView.permissions,
+        ]) {
+          testWidgets('app header fits: ${width.toInt()}px x$scale '
+              '${locale.languageCode} ${view.name}', (tester) async {
+            await pumpPage(
+              tester,
+              web: false,
+              initialView: view,
+              size: Size(width, 900),
+              locale: locale,
+              textScale: scale,
+            );
+            if (view == HrPhotosView.permissions) {
+              await showPermissions(tester);
+            } else {
+              states.add(const CapturedPhotosLoaded(photos: []));
+              await tester.pump();
+              await tester.pump();
+            }
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
 
     testWidgets('mobile keeps its own two-row header', (tester) async {
       await pumpPage(tester, web: false);
@@ -393,6 +497,36 @@ void main() {
       expect(find.text('القسم المطلوب للتصوير:'), findsOneWidget);
     });
 
+    testWidgets('both buttons still work on the second line (TAS-950)', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        inShell: true,
+        initialView: HrPhotosView.permissions,
+        size: const Size(640, 900),
+      );
+      await showPermissions(tester);
+      final toolbar = find.byKey(const ValueKey('hr_photos_toolbar'));
+      expect(
+        tester.renderObject<RenderHrToolbarLine>(toolbar).isOneLine,
+        isFalse,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('hr_photos_request_permission')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('hr_photos_monthly_report')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(MonthlyPhotoReportScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('«طلب إذن تصوير» stays a bottom sheet on mobile', (
       tester,
     ) async {
@@ -535,11 +669,8 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          // Below ~1200px the toolbar above the list overflows on its own
-          // (TAS-950, not the cards), so the exception check is at 1440 only;
-          // the cards are checked by their geometry at every width.
-          final error = tester.takeException();
-          if (width >= 1440) expect(error, isNull);
+          // The toolbar fits at every width since TAS-950.
+          expect(tester.takeException(), isNull);
           expectEverythingInsideItsCard(tester);
 
           // «view photos» sits at the end edge of every card, and a pending
@@ -595,8 +726,7 @@ void main() {
           expect(more, findsOneWidget);
           await tester.tap(more);
           await tester.pump();
-          final after = tester.takeException();
-          if (width >= 1440) expect(after, isNull);
+          expect(tester.takeException(), isNull);
           expectEverythingInsideItsCard(tester);
         });
       }
