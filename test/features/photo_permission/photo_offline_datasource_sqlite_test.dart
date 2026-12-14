@@ -67,10 +67,14 @@ Map<String, Object?> _row(int id) => {
   'timestamp': id,
 };
 
-Future<List<String>> _columns(Database db) async => [
-  for (final c in await db.rawQuery('PRAGMA table_info($_table)'))
-    c['name']! as String,
-];
+/// Every column with its declared type, NOT NULL flag and default, so a
+/// migration that adds a column with the wrong type or without
+/// `NOT NULL DEFAULT 0` fails (`_onUpgrade` swallows SQL errors).
+Future<Map<String, (Object?, Object?, Object?)>> _columns(Database db) async =>
+    {
+      for (final c in await db.rawQuery('PRAGMA table_info($_table)'))
+        c['name']! as String: (c['type'], c['notnull'], c['dflt_value']),
+    };
 
 void main() {
   final factory = databaseFactoryFfiNoIsolate;
@@ -106,7 +110,7 @@ void main() {
   test('a fresh database has the current schema', () async {
     db = await PhotoOfflineDataSource.openForTest(factory);
     expect(await db!.getVersion(), PhotoOfflineDataSource.schemaVersion);
-    expect(await _columns(db!), contains('timeTrusted'));
+    expect((await _columns(db!)).keys, contains('timeTrusted'));
   });
 
   group('migration on a file', () {
@@ -126,15 +130,15 @@ void main() {
       if (await dir.exists()) await dir.delete(recursive: true);
     });
 
-    /// The columns of a brand new database (`_createDB`), sorted: the
-    /// upgrade appends columns, so only the set has to match.
-    Future<List<String>> currentColumns() async {
+    /// The columns of a brand new database (`_createDB`), by name: the
+    /// upgrade appends columns, so the order does not have to match.
+    Future<Map<String, (Object?, Object?, Object?)>> currentColumns() async {
       final ref = await PhotoOfflineDataSource.openForTest(
         factory,
         path: p.join(dir.path, 'ref.db'),
         asQueue: false,
       );
-      final cols = (await _columns(ref))..sort();
+      final cols = await _columns(ref);
       await ref.close();
       return cols;
     }
@@ -163,7 +167,7 @@ void main() {
           await seedOld(version, ddl, _row(7));
           db = await PhotoOfflineDataSource.openForTest(factory, path: path);
           expect(await db!.getVersion(), PhotoOfflineDataSource.schemaVersion);
-          expect((await _columns(db!))..sort(), want);
+          expect(await _columns(db!), want);
           final row = (await db!.query(_table)).single;
           expect(row['id'], 7);
           expect(row['delegateUID'], 'seed-fake-del');
@@ -172,6 +176,7 @@ void main() {
           expect(row['claimedBy'], isNull);
           expect(row['timeTrusted'], isNull);
           expect(row['attempts'], 0);
+          expect(row['watermarkFailed'], 0);
           // The migrated row can be claimed like a new one.
           expect(
             await PhotoOfflineDataSource().claimRow(7, 9000, 'fg', nowMs: 1000),
@@ -190,7 +195,7 @@ void main() {
         await half.execute('ALTER TABLE $_table ADD COLUMN photoId TEXT');
         await half.close();
         db = await PhotoOfflineDataSource.openForTest(factory, path: path);
-        expect((await _columns(db!))..sort(), want);
+        expect(await _columns(db!), want);
         expect((await db!.query(_table)).single['id'], 8);
       },
     );
