@@ -20,6 +20,7 @@ void main() {
   OfflineQueueSender make({
     List<Duration> retry = const [],
     ValueListenable<int>? changes,
+    int maxRetries = OfflineQueueSender.defaultMaxRetries,
   }) => sender = OfflineQueueSender(
     delegateId: 'u1',
     send: () async {
@@ -31,6 +32,7 @@ void main() {
     onRejected: told.add,
     retryDelays: retry,
     queueChanges: changes,
+    maxRetries: maxRetries,
   );
 
   setUp(() {
@@ -234,10 +236,11 @@ void main() {
         make(retry: delays, changes: changes).attach();
         async.flushMicrotasks();
         expect(sends, 1);
+        expect(async.pendingTimers.length, 1);
         offline.value = true;
+        expect(async.pendingTimers, isEmpty, reason: 'cancelled at once');
         async.elapse(const Duration(minutes: 30));
         expect(sends, 1);
-        expect(async.pendingTimers, isEmpty);
         offline.value = false;
         async.flushMicrotasks();
         expect(sends, 2);
@@ -319,6 +322,41 @@ void main() {
         async.elapse(const Duration(seconds: 60));
         expect(sends, 2);
         expect(pending, 0);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('server fails for another reason: stops after the max tries; '
+        'resume and a new item start again', () {
+      fakeAsync((async) {
+        answer = () => const Left(ServerFailure('internal'));
+        final s = make(retry: delays, changes: changes, maxRetries: 3)
+          ..attach();
+        async.flushMicrotasks();
+        expect(sends, 1); // on open
+        async.elapse(const Duration(hours: 2));
+        expect(sends, 4, reason: '3 timed tries, then stop');
+        expect(async.pendingTimers, isEmpty);
+        s.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        async.flushMicrotasks();
+        expect(sends, 5);
+        async.elapse(const Duration(hours: 2));
+        expect(sends, 8);
+        queueOne();
+        async.elapse(const Duration(seconds: 15));
+        expect(sends, 9, reason: 'a new item starts the tries again');
+      });
+    });
+
+    test('default max tries cover about an hour of weak network', () {
+      fakeAsync((async) {
+        answer = () => const Left(NetworkFailure('retry'));
+        make(retry: delays, changes: changes).attach();
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 50));
+        expect(async.pendingTimers.length, 1, reason: 'still trying at 50 min');
+        async.elapse(const Duration(hours: 2));
+        expect(sends, 1 + OfflineQueueSender.defaultMaxRetries);
         expect(async.pendingTimers, isEmpty);
       });
     });

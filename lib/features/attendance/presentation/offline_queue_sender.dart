@@ -29,6 +29,7 @@ class OfflineQueueSender with WidgetsBindingObserver {
     required this.onRejected,
     this.queueChanges,
     this.retryDelays = defaultRetryDelays,
+    this.maxRetries = defaultMaxRetries,
   });
 
   /// TAS-1009: 15 s, 60 s, then every 3 minutes (the last delay repeats).
@@ -37,6 +38,10 @@ class OfflineQueueSender with WidgetsBindingObserver {
     Duration(seconds: 60),
     Duration(minutes: 3),
   ];
+
+  /// About an hour of tries (15 s + 60 s + 18 x 3 min). An item the server
+  /// keeps failing for another reason must not call it all shift long.
+  static const int defaultMaxRetries = 20;
 
   final String delegateId;
   final Future<Either<Failure, void>> Function() send;
@@ -57,12 +62,17 @@ class OfflineQueueSender with WidgetsBindingObserver {
   /// foreground; the last delay repeats until the queue is empty.
   final List<Duration> retryDelays;
 
+  /// Timed tries in a row before they stop; resume, network back or a new
+  /// saved item start them again.
+  final int maxRetries;
+
   bool _attached = false;
   bool _disposed = false;
   bool _wasOffline = false;
   bool _foreground = true;
   int _lastPending = 0;
   int _retryIndex = 0;
+  int _retries = 0;
   Timer? _retry;
 
   void attach() {
@@ -94,6 +104,8 @@ class OfflineQueueSender with WidgetsBindingObserver {
     final now = offline.value;
     final back = _wasOffline && !now;
     _wasOffline = now;
+    // Offline: no timer; the network-back event starts again.
+    if (now) _cancelRetry();
     if (back) _fresh();
   }
 
@@ -106,7 +118,7 @@ class OfflineQueueSender with WidgetsBindingObserver {
     final grew = now > _lastPending;
     _lastPending = now;
     if (!grew || offline.value || !_foreground) return;
-    _retryIndex = 0;
+    _resetBackoff();
     _scheduleRetry();
   }
 
@@ -116,15 +128,21 @@ class OfflineQueueSender with WidgetsBindingObserver {
       _foreground = true;
       _fresh();
     } else if (_isBackground(state)) {
-      // Resume sends again (`_fresh`); no retries from the background.
+      // No timed retries from the background; resume sends again
+      // (`_fresh`). A network-back event still sends once, as before.
       _foreground = false;
       _cancelRetry();
     }
   }
 
   void _fresh() {
-    _retryIndex = 0;
+    _resetBackoff();
     unawaited(trigger());
+  }
+
+  void _resetBackoff() {
+    _retryIndex = 0;
+    _retries = 0;
   }
 
   void _cancelRetry() {
@@ -136,6 +154,8 @@ class OfflineQueueSender with WidgetsBindingObserver {
   void _scheduleRetry() {
     _cancelRetry();
     if (_disposed || !_foreground || retryDelays.isEmpty) return;
+    if (_retries >= maxRetries) return;
+    _retries++;
     final last = retryDelays.length - 1;
     final delay = retryDelays[_retryIndex < last ? _retryIndex : last];
     if (_retryIndex < last) _retryIndex++;
