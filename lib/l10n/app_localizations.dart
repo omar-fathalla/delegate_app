@@ -290,6 +290,18 @@ abstract class AppLocalizations {
   /// **'Too many attempts. Please try again later.'**
   String get tooManyLoginAttempts;
 
+  /// TAS-896: the delegate's phone sits on another Auth account (staff or another delegate)
+  ///
+  /// In en, this message translates to:
+  /// **'This mobile number belongs to another account, so we can\'t send the verification code. Contact support.'**
+  String get loginOtpPhoneLinkedElsewhere;
+
+  /// TAS-896: the server could not prepare the phone step of the delegate login
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile verification is temporarily unavailable. Please try again.'**
+  String get loginOtpPhoneUnavailable;
+
   /// Delegate login service unavailable
   ///
   /// In en, this message translates to:

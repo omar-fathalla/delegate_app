@@ -81,3 +81,68 @@ export async function moveDelegatePhone(
   }
   return "moved";
 }
+
+/**
+ * TAS-896: with sign-up disabled (TAS-17), Firebase refuses to send an SMS
+ * code to a number that no Auth user holds (17085). Before the app's OTP step
+ * the server puts the delegate's phone on the Auth user it signs in, so the
+ * code goes to a number of an existing user and the app proves possession
+ * with reauthenticateWithCredential. The number comes from the login input
+ * (`validated.phone`), the same number the app sends the code to.
+ */
+export interface DelegatePhoneAuthLike extends PhoneAuthLike {
+  getUserByPhoneNumber(phoneNumber: string): Promise<{uid: string; customClaims?: Record<string, unknown> | null}>;
+}
+
+export type DelegatePhoneLinkFailure = "phone_linked_elsewhere" | "otp_phone_unavailable";
+
+export class DelegatePhoneLinkError extends Error {
+  constructor(readonly reason: DelegatePhoneLinkFailure) {
+    super(reason);
+    this.name = "DelegatePhoneLinkError";
+  }
+}
+
+export async function ensureDelegatePhone(
+  auth: DelegatePhoneAuthLike,
+  uid: string,
+  siblingUids: readonly string[],
+  phoneE164: string,
+): Promise<"already" | "linked" | "moved"> {
+  if (!uid || !phoneE164) throw new DelegatePhoneLinkError("otp_phone_unavailable");
+  try {
+    const me = await auth.getUser(uid);
+    if (me.phoneNumber === phoneE164) return "already";
+    await auth.updateUser(uid, {phoneNumber: phoneE164});
+    return "linked";
+  } catch (error) {
+    if (codeOf(error) !== "auth/phone-number-already-exists") {
+      throw new DelegatePhoneLinkError("otp_phone_unavailable");
+    }
+  }
+  let holder: {uid: string; customClaims?: Record<string, unknown> | null};
+  try {
+    holder = await auth.getUserByPhoneNumber(phoneE164);
+  } catch (error) {
+    throw new DelegatePhoneLinkError("otp_phone_unavailable");
+  }
+  if (holder.uid === uid) return "already";
+  // Only the other account of the same delegate (legacy uid or dlg_, TAS-541)
+  // gives the number up. A staff account or another delegate keeps it.
+  if (!siblingUids.includes(holder.uid) || holder.customClaims?.role !== "delegate") {
+    throw new DelegatePhoneLinkError("phone_linked_elsewhere");
+  }
+  try {
+    await auth.updateUser(holder.uid, {phoneNumber: null});
+  } catch (error) {
+    throw new DelegatePhoneLinkError("otp_phone_unavailable");
+  }
+  try {
+    await auth.updateUser(uid, {phoneNumber: phoneE164});
+  } catch (error) {
+    // Put it back so the delegate keeps a linked phone somewhere.
+    await auth.updateUser(holder.uid, {phoneNumber: phoneE164}).catch(() => undefined);
+    throw new DelegatePhoneLinkError("otp_phone_unavailable");
+  }
+  return "moved";
+}

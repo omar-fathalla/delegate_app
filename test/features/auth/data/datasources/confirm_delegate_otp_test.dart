@@ -131,4 +131,61 @@ void main() {
       );
     });
   }
+
+  // TAS-896: delegateLoginV2 links the login phone before the OTP step.
+  group('server-linked phone (TAS-896)', () {
+    test('reauthenticates instead of linking, refreshes, then confirms', () async {
+      stubToken(otpRequired: true);
+      when(() => user.phoneNumber).thenReturn('+201500000003');
+      when(
+        () => user.reauthenticateWithCredential(any()),
+      ).thenAnswer((_) async => userCredential);
+      final calls = <String>[];
+      when(() => user.getIdToken(true)).thenAnswer((_) async {
+        calls.add('refresh');
+        return 'refreshed';
+      });
+      when(() => confirmApi.confirm()).thenAnswer((_) async {
+        calls.add('confirm');
+      });
+
+      await client.confirmCode(verificationId: 'vid', smsCode: '123456');
+
+      verify(() => user.reauthenticateWithCredential(any())).called(1);
+      verifyNever(() => user.linkWithCredential(any()));
+      expect(calls, ['refresh', 'confirm', 'refresh']);
+    });
+
+    test('a wrong code on reauthenticate is the invalid-code failure', () async {
+      stubToken(otpRequired: true);
+      when(() => user.phoneNumber).thenReturn('+201500000003');
+      when(() => user.reauthenticateWithCredential(any())).thenThrow(
+        FirebaseAuthException(code: 'invalid-verification-code'),
+      );
+
+      await expectLater(
+        client.confirmCode(verificationId: 'vid', smsCode: '000000'),
+        throwsA(
+          isA<PhoneOtpLinkException>().having(
+            (e) => e.failure,
+            'failure',
+            PhoneOtpLinkFailure.invalidCode,
+          ),
+        ),
+      );
+      verifyNever(() => confirmApi.confirm());
+    });
+
+    for (final reason in ['otp_session_missing', 'stale_phone_auth']) {
+      test('$reason sends the delegate back to sign in', () {
+        expect(failureForConfirmReason(reason), PhoneOtpLinkFailure.notSignedIn);
+      });
+    }
+
+    test('the code goes to the phone the server linked', () {
+      expect(otpTargetPhone('+201500000003', '+201000000000'), '+201500000003');
+      expect(otpTargetPhone(null, '+201000000000'), '+201000000000');
+      expect(otpTargetPhone('  ', '+201000000000'), '+201000000000');
+    });
+  });
 }

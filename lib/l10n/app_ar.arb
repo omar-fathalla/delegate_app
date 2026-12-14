@@ -100,6 +100,14 @@
   "@tooManyLoginAttempts": {
     "description": "Delegate login lockout message"
   },
+  "loginOtpPhoneLinkedElsewhere": "رقم الجوال مرتبط بحساب آخر، فلا يمكن إرسال رمز التحقق. تواصل مع الدعم الفني.",
+  "@loginOtpPhoneLinkedElsewhere": {
+    "description": "TAS-896: the delegate's phone sits on another Auth account (staff or another delegate)"
+  },
+  "loginOtpPhoneUnavailable": "تعذر تجهيز التحقق من رقم الجوال. يرجى المحاولة مرة أخرى.",
+  "@loginOtpPhoneUnavailable": {
+    "description": "TAS-896: the server could not prepare the phone step of the delegate login"
+  },
   "loginTemporarilyUnavailable": "تعذر تسجيل الدخول حالياً. يرجى المحاولة مرة أخرى.",
   "@loginTemporarilyUnavailable": {
     "description": "Delegate login service unavailable"

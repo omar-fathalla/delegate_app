@@ -110,6 +110,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Too many attempts. Please try again later.';
 
   @override
+  String get loginOtpPhoneLinkedElsewhere =>
+      'This mobile number belongs to another account, so we can\'t send the verification code. Contact support.';
+
+  @override
+  String get loginOtpPhoneUnavailable =>
+      'Mobile verification is temporarily unavailable. Please try again.';
+
+  @override
   String get loginTemporarilyUnavailable =>
       'Sign-in is temporarily unavailable. Please try again.';
 

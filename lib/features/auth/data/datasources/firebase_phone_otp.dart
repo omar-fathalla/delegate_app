@@ -68,7 +68,7 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
     // the SMS, and iOS stops waiting for the silent push. The typed / QuickType
     // field stays available.
     final verifying = auth.verifyPhoneNumber(
-      phoneNumber: e164Phone,
+      phoneNumber: otpTargetPhone(auth.currentUser?.phoneNumber, e164Phone),
       timeout: DelegateOtpConfig.resendCooldown,
       forceResendingToken: forceResendingToken,
       verificationCompleted: (credential) async {
@@ -169,6 +169,22 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
       );
     }
 
+    // TAS-896: delegateLoginV2 linked the login phone on this user (sign-up
+    // is disabled, so the code can only go to a number a user holds). Prove
+    // possession with a phone sign-in on the same uid; the fresh ID token
+    // (sign_in_provider phone) is what confirmDelegateOtp checks.
+    if (linkedPhoneOf(user.phoneNumber) != null) {
+      try {
+        await user.reauthenticateWithCredential(credential);
+        // The callable must carry the phone sign-in's token, not a cached one.
+        await user.getIdToken(true);
+      } on FirebaseAuthException catch (again) {
+        throw phoneOtpExceptionForCode(again.code);
+      }
+      await _confirmServerPossession();
+      return;
+    }
+
     try {
       await user.linkWithCredential(credential);
     } on FirebaseAuthException catch (error) {
@@ -240,8 +256,27 @@ PhoneOtpLinkFailure failureForConfirmReason(String reason) {
     case 'phone_mismatch':
       return PhoneOtpLinkFailure.credentialAlreadyInUse;
     case 'not_signed_in':
+    // TAS-896: the login's OTP session is gone (used or 10 minutes old):
+    // only a new sign-in opens another one.
+    case 'otp_session_missing':
+    case 'stale_phone_auth':
       return PhoneOtpLinkFailure.notSignedIn;
     default:
       return PhoneOtpLinkFailure.other;
   }
 }
+
+/// TAS-896: the linked phone on the signed-in user, or null.
+@visibleForTesting
+String? linkedPhoneOf(String? phoneNumber) {
+  final phone = phoneNumber?.trim() ?? '';
+  return phone.isEmpty ? null : phone;
+}
+
+/// TAS-896: the number the code goes to. The server linked the login phone
+/// on the user (the same E.164 rules as [egyptianPhoneToE164]); when it did,
+/// send to exactly that number, so the code never goes to a number no user
+/// holds (17085 with sign-up disabled).
+@visibleForTesting
+String otpTargetPhone(String? linkedPhone, String typedE164) =>
+    linkedPhoneOf(linkedPhone) ?? typedE164;
