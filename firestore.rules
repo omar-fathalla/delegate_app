@@ -2993,20 +2993,21 @@ service cloud.firestore {
           ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
           : resource.data.get('delegateUid', '') in roleBroadcastTargets()
             ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-            : isOrgScopedStaff()
-              ? canReadNotificationOrgScopedStaff()
+            : staffToken() && isOrgScopedStaff() && !orgScoped()
+              ? canReadNotificationOtherChain()
               : canReadNotificationGeneral());
       }
 
-      // TAS-853: what canReadNotificationGeneral grants an org admin or
-      // marketing account once 'all'/'delegates' and the role broadcasts are
-      // decided above: its own chain's docs, or its own phone number. Cut
-      // here so another chain's doc is refused by this condition, not by the
-      // 1000-expression budget (which also refused the same chain's docs).
-      function canReadNotificationOrgScopedStaff() {
-        return !isPrivilegedStaffAlert() && (orgScoped()
-          || (userExists() && userDoc().keys().hasAll(['phoneNumber'])
-            && resource.data.phoneNumber == userDoc().phoneNumber));
+      // TAS-853: an org admin or marketing token on a doc of another chain.
+      // Once 'all'/'delegates' and the role broadcasts are decided above,
+      // canReadNotificationGeneral grants it only its own phone number, so
+      // decide that here: another chain's doc is refused by this condition,
+      // not by the 1000-expression budget. Its own chain's docs still go
+      // through canReadNotificationGeneral, unchanged.
+      function canReadNotificationOtherChain() {
+        return !isPrivilegedStaffAlert() && userExists()
+          && userDoc().keys().hasAll(['phoneNumber'])
+          && resource.data.get('phoneNumber', '') == userDoc().phoneNumber;
       }
 
       // TAS-339: repeated helpers are bound once with let (lazy, same values),

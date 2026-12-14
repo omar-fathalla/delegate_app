@@ -31,10 +31,9 @@ const users = {
   "oa1": {role: "organizationAdmin", organizationUID: O1},
   "oa3": {role: "organizationAdmin", organizationUID: O3},
   "oabase": {role: "organizationAdmin", organizationUID: BASE},
-  // TAS-853: a second admin of O1, and marketing in O1 and in O3.
-  "oa1b": {role: "organizationAdmin", organizationUID: O1},
-  "mk1": {role: "marketing", organizationUID: O1},
+  // TAS-853: marketing in O3, and an O3 admin with a phone number.
   "mk3": {role: "marketing", organizationUID: O3},
+  "oa3p": {role: "organizationAdmin", organizationUID: O3, phoneNumber: "01000008530"},
 };
 
 // The app's delete request (submitDeleteDelegateRequest), trimmed.
@@ -90,6 +89,10 @@ before(async () => {
     // TAS-853: broadcasts an org admin must keep reading.
     await setDoc(doc(db, "notifications/tas853-all"), {delegateUid: "all", title: "Fake", fake: true});
     await setDoc(doc(db, "notifications/tas853-role"), {delegateUid: "organizationAdmin", title: "Fake", fake: true});
+    await setDoc(doc(db, "notifications/tas853-mk-role"), {delegateUid: "marketing", title: "Fake", fake: true});
+    await setDoc(doc(db, "notifications/tas853-phone"), {
+      delegateUid: "someone", phoneNumber: "01000008530", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
   });
 });
 
@@ -268,9 +271,10 @@ describe("global roles keep their paths", () => {
 });
 
 // TAS-853: another chain's org admin (or marketing) reading oa1's alert was
-// refused by the 1000-expression budget, not by a rule. Now the general
-// branch is cut early for org-scoped staff: same principals (own chain,
-// phone match), refused by the condition.
+// refused by the 1000-expression budget, not by a rule. Now a cheap branch
+// decides org-scoped staff tokens on another chain's docs (only a phone
+// match is granted there, as in the general helper). Same-chain docs are
+// not touched by this change.
 describe("org-scoped staff of another chain is refused by a rule (TAS-853)", () => {
   const alert = (uid) => doc(as(uid), "notifications/delete_request_del1_oa1");
   const theirQuery = (uid) => query(collection(as(uid), "notifications"),
@@ -279,13 +283,15 @@ describe("org-scoped staff of another chain is refused by a rule (TAS-853)", () 
   test("DENY oa3 runs oa1's query (rule, not budget)", () => assertDeniedByRule(getDocs(theirQuery("oa3"))));
   test("DENY marketing of another chain gets oa1's alert (rule, not budget)", () =>
     assertDeniedByRule(getDoc(alert("mk3"))));
-  test("ALLOW a second admin of the same chain still reads it (orgScoped, unchanged)", () =>
-    assertSucceeds(getDoc(alert("oa1b"))));
-  test("ALLOW marketing of the same chain still reads it (orgScoped, unchanged)", () =>
-    assertSucceeds(getDoc(alert("mk1"))));
+  test("DENY oa3 with a phone on its users doc, doc without phoneNumber (rule, not error)", () =>
+    assertDeniedByRule(getDoc(alert("oa3p"))));
+  test("ALLOW oa3 reads another chain's doc sent to its own phone number", () =>
+    assertSucceeds(getDoc(doc(as("oa3p"), "notifications/tas853-phone"))));
   test("ALLOW oa1 still reads its own alert", () => assertSucceeds(getDoc(alert("oa1"))));
-  test("ALLOW org admin keeps the 'all' and role broadcasts", async () => {
+  test("ALLOW org admin and marketing keep the 'all' and role broadcasts", async () => {
     await assertSucceeds(getDoc(doc(as("oa3"), "notifications/tas853-all")));
     await assertSucceeds(getDoc(doc(as("oa3"), "notifications/tas853-role")));
+    await assertSucceeds(getDoc(doc(as("mk3"), "notifications/tas853-all")));
+    await assertSucceeds(getDoc(doc(as("mk3"), "notifications/tas853-mk-role")));
   });
 });

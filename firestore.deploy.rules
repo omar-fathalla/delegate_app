@@ -1881,14 +1881,14 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
 : resource.data.get('delegateUid', '') in roleBroadcastTargets()
 ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-: isOrgScopedStaff()
-? canReadNotificationOrgScopedStaff()
+: staffToken() && isOrgScopedStaff() && !orgScoped()
+? canReadNotificationOtherChain()
 : canReadNotificationGeneral());
 }
-function canReadNotificationOrgScopedStaff() {
-return !isPrivilegedStaffAlert() && (orgScoped()
-|| (userExists() && userDoc().keys().hasAll(['phoneNumber'])
-&& resource.data.phoneNumber == userDoc().phoneNumber));
+function canReadNotificationOtherChain() {
+return !isPrivilegedStaffAlert() && userExists()
+&& userDoc().keys().hasAll(['phoneNumber'])
+&& resource.data.get('phoneNumber', '') == userDoc().phoneNumber;
 }
 function canReadNotificationGeneral() {
 let co = callerCompany();
