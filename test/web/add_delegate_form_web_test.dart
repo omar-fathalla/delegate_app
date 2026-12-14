@@ -642,21 +642,7 @@ void main() {
     testWidgets('web form column x2.0: names stacked, labels whole', (
       t,
     ) async {
-      // The desktop header and the HR sidebar have a fixed height and
-      // overflow at 200% (TAS-949); that is not what this test checks.
-      final original = FlutterError.onError;
-      FlutterError.onError = (details) {
-        final text = details.toString();
-        if (text.contains('overflowed') &&
-            (text.contains('hr_desktop_sidebar.dart') ||
-                text.contains('add_delegate_form_screen.dart:1173:'))) {
-          return;
-        }
-        original?.call(details);
-      };
-      addTearDown(() => FlutterError.onError = original);
       await pumpScaled(t, const Size(1440, 3000), 2.0, web: true);
-      FlutterError.onError = original;
       expect(t.takeException(), isNull);
       expect(topOf(t, nameKeys[1]), greaterThan(topOf(t, nameKeys[0])));
       expectLabelsWhole(t);
