@@ -254,9 +254,10 @@ class AddDelegateSubmitButton extends StatelessWidget {
     // (RTL start), even when the ambient app direction is LTR (F12).
     return Directionality(
       textDirection: TextDirection.rtl,
+      // TAS-1001: no fixed height; minimumSize keeps 56, and the button grows
+      // when a large font wraps the label to two lines.
       child: SizedBox(
         width: double.infinity,
-        height: 56,
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
