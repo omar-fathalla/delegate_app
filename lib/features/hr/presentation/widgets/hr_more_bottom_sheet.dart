@@ -49,136 +49,106 @@ class HRMoreBottomSheet extends StatelessWidget {
     final textTheme = theme.textTheme;
     final l10n = AppLocalizations.of(context)!;
 
-    final items = WebRuntimePolicy.isWeb
-        ? _webItems(l10n)
-        : _mobileItems(l10n);
+    final items = WebRuntimePolicy.isWeb ? _webItems(l10n) : _mobileItems(l10n);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
-        border: Border(
-          top: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-            width: 1.0,
-          ),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // M3 Drag Handle
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
-                  width: 36,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(HrRadius.chip),
+    // TAS-625: colour, shape and drag handle come from the sheet theme.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Bottom Sheet Header
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.7,
+                      ),
+                      borderRadius: BorderRadius.circular(HrRadius.card),
+                    ),
+                    child: Icon(
+                      Icons.grid_view_rounded,
+                      color: colorScheme.onPrimaryContainer,
+                      size: 22,
+                    ),
                   ),
-                ),
-              ),
-
-              // Bottom Sheet Header
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 4,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer.withValues(
-                          alpha: 0.7,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.hrShellMoreTitle,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(HrRadius.card),
-                      ),
-                      child: Icon(
-                        Icons.grid_view_rounded,
-                        color: colorScheme.onPrimaryContainer,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.hrShellMoreTitle,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSurface,
-                            ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.hrShellMoreSubtitle,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.hrShellMoreSubtitle,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      tooltip: l10n.closeAction,
-                      style: IconButton.styleFrom(
-                        backgroundColor: colorScheme.surfaceContainerHigh,
-                        foregroundColor: colorScheme.onSurfaceVariant,
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 8),
-              Divider(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                height: 1,
-                thickness: 0.8,
-              ),
-              const SizedBox(height: 8),
-
-              // List of More Items
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
                   ),
-                  itemCount: items.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    final isSelected = currentIndex == item.index;
-
-                    return _buildMoreItemTile(
-                      context: context,
-                      item: item,
-                      isSelected: isSelected,
-                      colorScheme: colorScheme,
-                      textTheme: textTheme,
-                    );
-                  },
-                ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    tooltip: l10n.closeAction,
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceContainerHigh,
+                      foregroundColor: colorScheme.onSurfaceVariant,
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+
+            const SizedBox(height: 8),
+            Divider(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+              height: 1,
+              thickness: 0.8,
+            ),
+            const SizedBox(height: 8),
+
+            // List of More Items
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                itemCount: items.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  final isSelected = currentIndex == item.index;
+
+                  return _buildMoreItemTile(
+                    context: context,
+                    item: item,
+                    isSelected: isSelected,
+                    colorScheme: colorScheme,
+                    textTheme: textTheme,
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -367,7 +337,10 @@ class HRMoreBottomSheet extends StatelessWidget {
             isLabelVisible: count > 0,
             label: Text(
               '$count',
-              style: const TextStyle(fontSize: HrFont.labelSmall, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: HrFont.labelSmall,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             backgroundColor: colorScheme.error,
             textColor: colorScheme.onError,

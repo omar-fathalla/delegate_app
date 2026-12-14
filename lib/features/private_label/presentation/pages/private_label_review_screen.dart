@@ -126,20 +126,9 @@ class _ReviewView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!isDesktop)
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 8, bottom: 12),
-                width: 38,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: cs.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
+          // TAS-625: on the mobile sheet the drag handle comes from the theme.
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: EdgeInsets.fromLTRB(20, isDesktop ? 8 : 0, 20, 8),
             child: Row(
               children: [
                 Icon(Icons.calendar_month_rounded, color: cs.primary, size: 22),
