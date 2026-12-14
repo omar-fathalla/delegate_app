@@ -9,6 +9,42 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get adminMenuHrSystem => 'نظام HR (HR System)';
+
+  @override
+  String get adminMenuPhotosAndPermissions => 'الصور وأذونات التصوير';
+
+  @override
+  String get adminMenuSessionControl => 'إدارة جلسات المناديب والخروج الإجباري';
+
+  @override
+  String get adminMenuManageDelegates => 'المناديب — تعديل وإيقاف';
+
+  @override
+  String get adminMenuFeedbacks => 'إدارة المقترحات';
+
+  @override
+  String get adminMenuSendNotification => 'إرسال إشعار جديد';
+
+  @override
+  String get adminMenuPermissionsReport => 'تقرير أذونات التصوير';
+
+  @override
+  String get adminMenuCollections => 'التحصيلات والفواتير';
+
+  @override
+  String get adminMenuWallets => 'إدارة المحافظ والمستحقات';
+
+  @override
+  String get adminMenuTasksManagement => 'إدارة المهام';
+
+  @override
+  String get adminMenuSearch => 'الاستعلامات والبحث';
+
+  @override
+  String get adminMenuPrivateLabelHub => 'مركز العلامة الخاصة (Private Label)';
+
+  @override
   String get appTitle => 'تسهيل';
 
   @override
@@ -11031,40 +11067,4 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mktExportButton => 'تصدير Excel';
-
-  @override
-  String get adminMenuHrSystem => 'نظام HR (HR System)';
-
-  @override
-  String get adminMenuPhotosAndPermissions => 'الصور وأذونات التصوير';
-
-  @override
-  String get adminMenuSessionControl => 'إدارة جلسات المناديب والخروج الإجباري';
-
-  @override
-  String get adminMenuManageDelegates => 'المناديب — تعديل وإيقاف';
-
-  @override
-  String get adminMenuFeedbacks => 'إدارة المقترحات';
-
-  @override
-  String get adminMenuSendNotification => 'إرسال إشعار جديد';
-
-  @override
-  String get adminMenuPermissionsReport => 'تقرير أذونات التصوير';
-
-  @override
-  String get adminMenuCollections => 'التحصيلات والفواتير';
-
-  @override
-  String get adminMenuWallets => 'إدارة المحافظ والمستحقات';
-
-  @override
-  String get adminMenuTasksManagement => 'إدارة المهام';
-
-  @override
-  String get adminMenuSearch => 'الاستعلامات والبحث';
-
-  @override
-  String get adminMenuPrivateLabelHub => 'مركز العلامة الخاصة (Private Label)';
 }
