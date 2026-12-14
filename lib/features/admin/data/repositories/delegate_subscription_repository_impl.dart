@@ -11,6 +11,7 @@ import 'package:delegate_app/core/notifications/list_global_notify_staff_parse.d
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/admin/domain/services/delegate_duplicate.dart';
 import 'package:delegate_app/core/utils/receipt_code.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
@@ -934,6 +935,34 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
           ? request.existingDelegateUid!.trim()
           : request.id;
 
+      // TAS-1007: a receipt code held by another request or delegate stops
+      // the approval before anything is written, as the web functions do
+      // (`already-exists`, same message). A code with no entry yet is
+      // reserved for this request here, before the batch, so two approvals
+      // of the same code cannot both go through.
+      final approvedCode = normalizeReceiptCode(request.receiptCode);
+      if (approvedCode != null) {
+        final Map<String, dynamic>? holder;
+        try {
+          holder = await _reserveReceiptCodeForApproval(approvedCode, request);
+        } catch (e, st) {
+          debugPrint('approve: used_receipt_codes $approvedCode check failed: $e');
+          unawaited(CrashlyticsService.recordError(e, st,
+              reason: 'TAS-1007 approve: receipt code $approvedCode of request ${request.id} could not be checked'));
+          return const Left(SubscriptionDecisionFailure(
+            kReceiptCodeCheckFailedMessage,
+            SubscriptionDecisionReason.receiptCheckFailed,
+          ));
+        }
+        if (receiptCodeTakenByOther(holder, requestId: request.id, delegateUid: targetDelegateUid)) {
+          _recordReceiptCodeTaken(approvedCode, request.id, holder);
+          return const Left(SubscriptionDecisionFailure(
+            kReceiptCodeUsedMessage,
+            SubscriptionDecisionReason.receiptCodeTaken,
+          ));
+        }
+      }
+
       // N-9: add_organization must use the live national ID, not a stale
       // copy left on the request after a later NID approval.
       final nationalId = request.isAddOrganizationRequest
@@ -1459,28 +1488,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         } catch (_) {}
       }
 
-      // 3b. Update used_receipt_codes if branch receipt
-      final approvedCode = normalizeReceiptCode(request.receiptCode);
+      // 3b. Mark the receipt code approved (branch receipt).
       if (approvedCode != null) {
-        try {
-          // TAS-921: only this request's own reservation moves to approved
-          // (the rules allow only that change). A code another request holds
-          // is left as it is.
-          final codeRef = _firestore.collection('used_receipt_codes').doc(approvedCode);
-          final held = await codeRef.get();
-          if (receiptCodeHeldBy(held.data(), request.id)) {
-            await codeRef.update({
-              'status': 'approved',
-              'approvedAt': FieldValue.serverTimestamp(),
-              'approvedBy': reviewerName,
-              'delegateUID': request.id,
-            });
-          } else {
-            debugPrint('approve: used_receipt_codes $approvedCode is not held by ${request.id}, left as is');
-          }
-        } catch (e) {
-          debugPrint('approve: used_receipt_codes $approvedCode not marked approved: $e');
-        }
+        await _approveReceiptCode(
+          code: approvedCode,
+          request: request,
+          delegateUid: targetDelegateUid,
+          reviewerName: reviewerName,
+        );
       }
 
       // 4. Send notification to supervisor and delegate
@@ -1528,6 +1543,108 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         'فشل اعتماد طلب المندوب. حاول مرة أخرى.',
         SubscriptionDecisionReason.approveFailed,
       ));
+    }
+  }
+
+  /// TAS-1007: logs (non-fatal) a receipt code held by someone else. Only the
+  /// code and the request ids go out, never a national ID or a phone.
+  void _recordReceiptCodeTaken(
+    String code,
+    String requestId,
+    Map<String, dynamic>? holder,
+  ) {
+    final heldBy = holder?['requestId']?.toString() ?? '';
+    final reason = 'TAS-1007 approve: receipt code $code of request $requestId '
+        'is held by request ${heldBy.isEmpty ? '(none)' : heldBy}';
+    debugPrint(reason);
+    unawaited(CrashlyticsService.recordError(
+      StateError('receipt code held by another request'),
+      StackTrace.current,
+      reason: reason,
+    ));
+  }
+
+  /// TAS-1007: the registry entry of [code] before the approval. A code with
+  /// no entry (a request sent before the registry reset) is created here for
+  /// this request, with the same shape as the reservation at submit: the
+  /// rules let a non-global reviewer create only a `reserved` entry for one
+  /// request, with its company and chain. A transaction, so a code someone
+  /// reserved in between is never overwritten (a set would be an update for
+  /// global staff). If the create fails, the re-read decides: someone else
+  /// took it (the caller refuses), or it is still missing (logged; the
+  /// approval goes on, as before). A failed read throws.
+  Future<Map<String, dynamic>?> _reserveReceiptCodeForApproval(
+    String code,
+    DelegateSubscriptionRequest request,
+  ) async {
+    final ref = _firestore.collection('used_receipt_codes').doc(code);
+    final data = (await ref.get()).data();
+    if (data != null) return data;
+    Object? createError;
+    StackTrace? createStack;
+    try {
+      await _firestore.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (snap.exists) return;
+        tx.set(ref, <String, dynamic>{
+          'receiptCode': code,
+          'requestId': request.id,
+          'supervisorUid': request.supervisorUid,
+          'supervisorName': request.supervisorName,
+          'companyUID': request.companyUID,
+          'companyName': request.companyName,
+          'organizationUID': request.organizationUID,
+          'organizationName': request.organizationName,
+          'status': 'reserved',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (e, st) {
+      createError = e;
+      createStack = st;
+    }
+    final after = (await ref.get()).data();
+    if (after == null && createError != null) {
+      debugPrint('approve: used_receipt_codes $code could not be registered: $createError');
+      unawaited(CrashlyticsService.recordError(createError, createStack,
+          reason: 'TAS-1007 approve: receipt code $code of request ${request.id} could not be registered'));
+    }
+    return after;
+  }
+
+  /// TAS-921 / TAS-1007: after the approval batch, this request's
+  /// reservation moves to `approved` (the only change the rules allow), with
+  /// the real delegate uid. The delegate's own code (approved before, e.g.
+  /// from the web) is left as is; anyone else's is left and logged. A
+  /// failure here never undoes the approval; it is logged.
+  Future<void> _approveReceiptCode({
+    required String code,
+    required DelegateSubscriptionRequest request,
+    required String delegateUid,
+    required String reviewerName,
+  }) async {
+    final ref = _firestore.collection('used_receipt_codes').doc(code);
+    try {
+      final data = (await ref.get()).data();
+      if (receiptCodeHeldBy(data, request.id)) {
+        if (data!['status'] != 'approved') {
+          await ref.update({
+            'status': 'approved',
+            'approvedAt': FieldValue.serverTimestamp(),
+            'approvedBy': reviewerName,
+            'delegateUID': delegateUid,
+          });
+        }
+      } else if (receiptCodeTakenByOther(data, requestId: request.id, delegateUid: delegateUid)) {
+        _recordReceiptCodeTaken(code, request.id, data);
+      } else {
+        // The delegate's own code, or no entry (its create failure is logged).
+        debugPrint('approve: used_receipt_codes $code left as is');
+      }
+    } catch (e, st) {
+      debugPrint('approve: used_receipt_codes $code not marked approved: $e');
+      unawaited(CrashlyticsService.recordError(e, st,
+          reason: 'TAS-1007 approve: receipt code $code of request ${request.id} not marked approved'));
     }
   }
 

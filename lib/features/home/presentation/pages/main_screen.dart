@@ -37,6 +37,7 @@ import 'package:delegate_app/features/penalties/presentation/pages/company_penal
 import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules_catalog_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/admin/presentation/pages/manage_organizations_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -48,6 +49,26 @@ import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+/// TAS-787 / TAS-1009: the shell's sender for what was saved offline. It
+/// listens to the queue's [AttendanceOfflineQueue.changes], so a check-in or
+/// check-out saved on a weak network (no network event) is retried while
+/// the app stays open.
+@visibleForTesting
+OfflineQueueSender offlineQueueSenderFor({
+  required String delegateId,
+  required AttendanceRepository repository,
+  required AttendanceOfflineQueue queue,
+  required ValueListenable<bool> offline,
+  required void Function(String message) onRejected,
+}) => OfflineQueueSender(
+  delegateId: delegateId,
+  send: () => repository.syncPendingAttendance(userId: delegateId),
+  pendingCount: () => queue.pendingCount(delegateId),
+  offline: offline,
+  onRejected: onRejected,
+  queueChanges: queue.changes,
+);
+
 /// The copy of [current] in [latest] whose organization or company name
 /// differs from the cached one, or null when nothing changed.
 Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
@@ -168,11 +189,10 @@ class _MainScreenState extends State<MainScreen> {
     final uid = widget.delegate.uid;
     final queue = di.sl<AttendanceOfflineQueue>();
     ConnectivityStatus.instance.start();
-    _queueSender = OfflineQueueSender(
+    _queueSender = offlineQueueSenderFor(
       delegateId: uid,
-      send: () =>
-          di.sl<AttendanceRepository>().syncPendingAttendance(userId: uid),
-      pendingCount: () => queue.pendingCount(uid),
+      repository: di.sl<AttendanceRepository>(),
+      queue: queue,
       offline: ConnectivityStatus.instance.isOffline,
       onRejected: (message) {
         if (!mounted) return;
