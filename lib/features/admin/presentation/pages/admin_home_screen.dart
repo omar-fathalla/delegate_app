@@ -1406,9 +1406,10 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
           // TAS-600 review: the «إدارة الشركات» button had no action
           // (`onPressed: () {}`), so it is gone; company search stays.
           FilledButton.tonalIcon(
-            onPressed: () {
-              Navigator.pushNamed(context, '/admin/company-search');
-            },
+            key: const Key('admin_quick_company_search'),
+            // TAS-979: the app is `MaterialApp.router`, so open the go_router
+            // route; `Navigator.pushNamed` had no route table and never opened.
+            onPressed: () => context.push('/admin/company-search'),
             icon: const Icon(Icons.search_rounded),
             label: Text(AppLocalizations.of(context)!.searchCompanies),
           ),
@@ -1462,6 +1463,21 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
                   create: (_) => sl<PhotoPermissionBloc>(),
                   child: DelegateCameraCaptureScreen(delegate: adminDelegate),
                 ),
+              ),
+        ),
+      // TAS-979: a chain admin reaches company search (TAS-557 delegate
+      // counts) scoped to their own organization.
+      if (isOrgAdmin)
+        (
+          const Key('admin_quick_company_search'),
+          const AdminHomePrimaryIcon(Icons.search_rounded),
+          AppLocalizations.of(context)!.searchCompanies,
+          isArabic ? 'شركات السلسلة' : 'Chain companies',
+          () => context.push(
+                '/admin/company-search',
+                extra: adminDelegate.organizationUID.isNotEmpty
+                    ? adminDelegate.organizationUID
+                    : null,
               ),
         ),
       (
