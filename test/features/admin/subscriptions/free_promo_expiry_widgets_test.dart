@@ -8,6 +8,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../support/promo_screenshot_harness.dart';
 
@@ -366,10 +367,18 @@ void main() {
   testWidgets(
     'F12: send icon sits on the right even when ambient direction is LTR',
     (tester) async {
+      // TAS-962: Arabic texts from the ARB files; the ambient direction
+      // stays LTR so the test still checks the forced RTL (F12).
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: AddDelegateSubmitButton(isFree: false, isBusy: false),
+        MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: Scaffold(
+              body: AddDelegateSubmitButton(isFree: false, isBusy: false),
+            ),
           ),
         ),
       );

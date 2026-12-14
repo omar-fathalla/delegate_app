@@ -3,7 +3,43 @@ import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_symbols_icons/symbols.dart';
+
+/// TAS-962: the period title in the app language, for example
+/// «دورة النصف الأول (2027) • 1 يناير حتى 30 يونيو» in Arabic (the same text
+/// as [SubscriptionCycleHelper.getCycleTitleArabic]). [date] as in
+/// [SubscriptionCycleHelper.cairoTime] (default: now).
+String localizedCycleTitle(AppLocalizations l10n, [DateTime? date]) {
+  final d = SubscriptionCycleHelper.cairoTime(date);
+  final year = '${d.year}';
+  return d.month <= 6 ? l10n.adfCycleTitleH1(year) : l10n.adfCycleTitleH2(year);
+}
+
+/// TAS-962: the short period name used inside a sentence, for example
+/// «النصف الأول 2027» (same Arabic as
+/// [SubscriptionCycleHelper.getCycleShortTitleArabic]).
+String localizedCycleShortTitle(AppLocalizations l10n, [DateTime? date]) {
+  final d = SubscriptionCycleHelper.cairoTime(date);
+  final year = '${d.year}';
+  return d.month <= 6 ? l10n.adfCycleShortH1(year) : l10n.adfCycleShortH2(year);
+}
+
+/// TAS-962: the last free day as «31 ديسمبر 2026» / "31 December 2026"
+/// (Western digits in Arabic too).
+String _promoLastDayLong(BuildContext context) {
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  return (DateFormat('d MMMM yyyy', locale)..useNativeDigits = false).format(
+    SubscriptionCycleHelper.freePromotionLastDay,
+  );
+}
+
+/// TAS-962: the last free day as «31/12».
+String _promoLastDayShort() {
+  final d = SubscriptionCycleHelper.freePromotionLastDay;
+  return '${d.day}/${d.month}';
+}
 
 /// Subscription cycle banner, payment cards, and submit CTA used by
 /// [AddDelegateFormScreen]. Kept public so tests and screenshots pump the
@@ -21,7 +57,8 @@ class AddDelegateCycleBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = colorScheme ?? Theme.of(context).colorScheme;
-    final cycleTitle = SubscriptionCycleHelper.getCycleTitleArabic();
+    final l10n = AppLocalizations.of(context)!;
+    final cycleTitle = localizedCycleTitle(l10n);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -58,9 +95,7 @@ class AddDelegateCycleBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isFree
-                      ? 'عرض ترويجي مجاني ممتد لنهاية العام'
-                      : 'دورة الاشتراك النصف سنوية المطبقة',
+                  isFree ? l10n.adfBannerFreeTitle : l10n.adfBannerPaidTitle,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: isFree
@@ -71,7 +106,7 @@ class AddDelegateCycleBanner extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   isFree
-                      ? 'الخدمة مجانية بالكامل لجميع السلاسل والمنظمات حتى 31 ديسمبر 2026'
+                      ? l10n.adfBannerFreeBody(_promoLastDayLong(context))
                       : cycleTitle,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: isFree
@@ -110,6 +145,7 @@ class AddDelegatePaymobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = colorScheme ?? Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final months = SubscriptionCycleHelper.getRemainingMonthsInCycle();
     final fee = SubscriptionCycleHelper.getProratedSubscriptionFee(
       null,
@@ -134,17 +170,17 @@ class AddDelegatePaymobCard extends StatelessWidget {
                 expand: true,
                 selected: {method},
                 onSelectionChanged: (v) => onMethodChanged!(v.first),
-                items: const [
+                items: [
                   ButtonGroupItem(
-                    key: Key('add_delegate_payment_paymob'),
+                    key: const Key('add_delegate_payment_paymob'),
                     value: SubscriptionPaymentMethod.paymob,
-                    label: 'دفع إلكتروني',
+                    label: l10n.adfPayOnline,
                     icon: Symbols.credit_card_rounded,
                   ),
                   ButtonGroupItem(
-                    key: Key('add_delegate_payment_company'),
+                    key: const Key('add_delegate_payment_company'),
                     value: SubscriptionPaymentMethod.companyDeduction,
-                    label: 'يخصم من الشركة',
+                    label: l10n.adfPayByCompany,
                     icon: Symbols.domain_rounded,
                   ),
                 ],
@@ -163,15 +199,15 @@ class AddDelegatePaymobCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     _byCompany
-                        ? 'يخصم من حساب الشركة'
-                        : 'الدفع إلكترونيًا عبر Paymob',
+                        ? l10n.adfPayByCompanyTitle
+                        : l10n.adfPayPaymobTitle,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 Text(
-                  '${SubscriptionCycleHelper.formatEgp(fee)} ج.م',
+                  l10n.amountEgp(SubscriptionCycleHelper.formatEgp(fee)),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: cs.primary,
@@ -181,9 +217,9 @@ class AddDelegatePaymobCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'اشتراك $months ${months == 1 ? 'شهر' : 'أشهر'} حتى نهاية ${SubscriptionCycleHelper.getCycleShortTitleArabic()}. '
-              'الاشتراك الواحد يغطي كل السلاسل. '
-              '${_byCompany ? 'الطلب يروح للإدارة، ويتفعّل المندوب بعد موافقتها، والمبلغ يتضاف على حساب الشركة.' : 'يتم تفعيل المندوب بعد تأكيد الدفع واعتماد المستندات.'}',
+              '${l10n.adfPaidMonthsUntil(months, localizedCycleShortTitle(l10n))} '
+              '${l10n.adfOneSubscriptionAllChains} '
+              '${_byCompany ? l10n.adfPayByCompanyNote : l10n.adfPaymobNote}',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -210,6 +246,7 @@ class AddDelegateSubmitButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     // Force RTL so IconAlignment.start places the send icon on the right
     // (RTL start), even when the ambient app direction is LTR (F12).
     return Directionality(
@@ -238,8 +275,8 @@ class AddDelegateSubmitButton extends StatelessWidget {
               : const Icon(Symbols.send_rounded, size: 24, fill: 0),
           label: Text(
             isBusy
-                ? 'جاري رفع البيانات وإرسال الطلب...'
-                : (isFree ? 'إرسال طلب التسجيل (مجاناً)' : 'إرسال طلب التسجيل'),
+                ? l10n.adfSubmitBusy
+                : (isFree ? l10n.adfSubmitFree : l10n.adfSubmit),
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -329,6 +366,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = colorScheme ?? Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
 
     return Container(
       decoration: BoxDecoration(
@@ -389,7 +427,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                     // TAS-924: wraps instead of overflowing with a large font.
                     Flexible(
                       child: Text(
-                        'عرض خاص حتى 31 ديسمبر 2026',
+                        l10n.adfFreeOfferBadge(_promoLastDayLong(context)),
                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: isDark
@@ -422,7 +460,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                     ),
                     SizedBox(width: 4),
                     Text(
-                      'مجاناً 0 ج.م',
+                      l10n.adfFreeZero,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
@@ -457,7 +495,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'اشتراك ومتابعة مجاناً بالكامل حتى 31/12',
+                  l10n.adfFreeCardTitle(_promoLastDayShort()),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: isDark
@@ -493,7 +531,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.',
+                    l10n.adfFreeCardNote(_promoLastDayShort()),
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: cs.onSurface,
@@ -509,36 +547,32 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
           _AddDelegatePromotionBenefitItem(
             cs,
             icon: Icons.storefront_rounded,
-            title: 'إضافة غير محدودة لكافة السلاسل الشريكة',
-            subtitle:
-                'سجل مناديبك في زهران ماركت، جملة ماركت، كارفور، وبيت الجملة.',
+            title: l10n.adfBenefitChainsTitle,
+            subtitle: l10n.adfBenefitChainsBody,
             isDark: isDark,
           ),
           const SizedBox(height: 8),
           _AddDelegatePromotionBenefitItem(
             cs,
             icon: Icons.access_time_filled_rounded,
-            title: 'متابعة لحظية للحضور والانصراف',
-            subtitle:
-                'تقارير ميدانية موحدة لضبط التواجد والالتزام بساعات العمل.',
+            title: l10n.adfBenefitAttendanceTitle,
+            subtitle: l10n.adfBenefitAttendanceBody,
             isDark: isDark,
           ),
           const SizedBox(height: 8),
           _AddDelegatePromotionBenefitItem(
             cs,
             icon: Icons.camera_alt_rounded,
-            title: 'رفع تقارير وأذونات التصوير الميداني',
-            subtitle:
-                'إدارة وتفعيل أذونات التصوير الشهرية ومراجعة معروضات المندوب.',
+            title: l10n.adfBenefitPhotosTitle,
+            subtitle: l10n.adfBenefitPhotosBody,
             isDark: isDark,
           ),
           const SizedBox(height: 8),
           _AddDelegatePromotionBenefitItem(
             cs,
             icon: Icons.money_off_rounded,
-            title: 'بدون أي إجراء مالي أو إيصالات',
-            subtitle:
-                'لا يلزم سداد أي مبالغ أو إرفاق إيصالات دفع خلال فترة العرض.',
+            title: l10n.adfBenefitNoPaymentTitle,
+            subtitle: l10n.adfBenefitNoPaymentBody,
             isDark: isDark,
           ),
           const SizedBox(height: 12),
@@ -561,7 +595,7 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'سيتم اعتماد وتفعيل حساب المندوب فور مراجعة المستندات من الدعم الفني.',
+                    l10n.adfFreeCardReassurance,
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -651,6 +685,7 @@ class AddDelegateFreeChainCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
     return Card.filled(
       key: const ValueKey('add_delegate_free_chain_card'),
       margin: EdgeInsets.zero,
@@ -669,11 +704,10 @@ class AddDelegateFreeChainCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('مجاني (السلسلة الأساسية)', style: text.titleMedium),
+                  Text(l10n.adfFreeChainTitle, style: text.titleMedium),
                   const SizedBox(height: TashilSpacing.xs),
                   Text(
-                    'الشركة مسجّلة في سلاسل مجانية بس، فالمندوب الجديد مش هيدفع حاجة. '
-                    'لو الشركة دخلت سلسلة مدفوعة قبل الاعتماد، الطلب هيترفض وتعمل طلب جديد بالدفع.',
+                    l10n.adfFreeChainBody,
                     style: text.bodyMedium?.copyWith(
                       color: cs.onSurfaceVariant,
                     ),

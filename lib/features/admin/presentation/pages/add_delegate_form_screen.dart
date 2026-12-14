@@ -789,9 +789,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       controller: _phoneController,
       // TAS-924: a short label that is never cut at 200% text; «for login»
       // moves to the supporting text, same meaning.
-      label: 'رقم الهاتف',
+      label: AppLocalizations.of(context)!.adfPhoneLabel,
       isRequired: true,
-      supportingText: 'يُستخدم لتسجيل الدخول، مثال: 01xxxxxxxxx',
+      supportingText: AppLocalizations.of(context)!.adfPhoneSupporting,
       keyboardType: TextInputType.phone,
       textDirection: TextDirection.ltr,
       textInputAction: TextInputAction.next,
@@ -815,10 +815,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       // the 14 / 15 digits and the default-password note move to the
       // supporting text, same meaning.
       // TAS-924: shorter still, it was cut at 200% on a 411dp phone.
-      label: 'رقم الهوية',
+      label: AppLocalizations.of(context)!.adfNationalIdLabel,
       isRequired: true,
-      supportingText:
-          'الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب',
+      supportingText: AppLocalizations.of(context)!.adfNationalIdSupporting,
       keyboardType: TextInputType.number,
       textDirection: TextDirection.ltr,
       leadingIcon: Symbols.credit_card_rounded,
@@ -845,7 +844,12 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     const RequiredFieldsNote(),
     LayoutBuilder(
       builder: (context, constraints) {
-        const labels = ['الاسم الأول', 'اسم الأب', 'اللقب'];
+        final l10n = AppLocalizations.of(context)!;
+        final labels = [
+          l10n.adfFirstName,
+          l10n.adfFatherName,
+          l10n.adfFamilyName,
+        ];
         final names = [
           _buildNameField(
             _firstNameController,

@@ -11654,4 +11654,178 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mktExportButton => 'Export Excel';
+
+  @override
+  String get adfFirstName => 'First name';
+
+  @override
+  String get adfFatherName => 'Father\'s name';
+
+  @override
+  String get adfFamilyName => 'Family name';
+
+  @override
+  String get adfPhoneLabel => 'Phone number';
+
+  @override
+  String get adfPhoneSupporting => 'Used to sign in, e.g. 01xxxxxxxxx';
+
+  @override
+  String get adfNationalIdLabel => 'ID number';
+
+  @override
+  String get adfNationalIdSupporting =>
+      'Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate\'s default sign-in password';
+
+  @override
+  String get adfBannerFreeTitle =>
+      'Free promotional offer until the end of the year';
+
+  @override
+  String get adfBannerPaidTitle => 'Current half-year subscription period';
+
+  @override
+  String adfBannerFreeBody(String date) {
+    return 'The service is completely free for all chains and organizations until $date';
+  }
+
+  @override
+  String adfCycleTitleH1(String year) {
+    return 'First-half period ($year) • 1 January to 30 June';
+  }
+
+  @override
+  String adfCycleTitleH2(String year) {
+    return 'Second-half period ($year) • 1 July to 31 December';
+  }
+
+  @override
+  String adfCycleShortH1(String year) {
+    return 'the first half of $year';
+  }
+
+  @override
+  String adfCycleShortH2(String year) {
+    return 'the second half of $year';
+  }
+
+  @override
+  String get adfPayOnline => 'Online payment';
+
+  @override
+  String get adfPayByCompany => 'Charged to the company';
+
+  @override
+  String get adfPayByCompanyTitle => 'Charged to the company account';
+
+  @override
+  String get adfPayPaymobTitle => 'Pay online with Paymob';
+
+  @override
+  String adfPaidMonthsUntil(int months, String cycle) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: 'A $months-month subscription until the end of $cycle.',
+      one: 'A $months-month subscription until the end of $cycle.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adfOneSubscriptionAllChains =>
+      'One subscription covers every chain.';
+
+  @override
+  String get adfPayByCompanyNote =>
+      'The request goes to the administration. The delegate is activated after its approval, and the amount is added to the company account.';
+
+  @override
+  String get adfPaymobNote =>
+      'The delegate is activated after the payment is confirmed and the documents are approved.';
+
+  @override
+  String get adfSubmitBusy =>
+      'Uploading the details and sending the request...';
+
+  @override
+  String get adfSubmitFree => 'Send the registration request (free)';
+
+  @override
+  String get adfSubmit => 'Send the registration request';
+
+  @override
+  String adfFreeOfferBadge(String date) {
+    return 'Special offer until $date';
+  }
+
+  @override
+  String adfFreeCardTitle(String date) {
+    return 'Subscription and tracking completely free until $date';
+  }
+
+  @override
+  String adfFreeCardNote(String date) {
+    return 'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until $date, with no subscription fees.';
+  }
+
+  @override
+  String get adfBenefitChainsTitle => 'Unlimited adding to all partner chains';
+
+  @override
+  String get adfBenefitChainsBody =>
+      'Register your delegates at Zahran Market, Gomla Market, Carrefour and Beit El Gomla.';
+
+  @override
+  String get adfBenefitAttendanceTitle =>
+      'Live check-in and check-out tracking';
+
+  @override
+  String get adfBenefitAttendanceBody =>
+      'Unified field reports to keep presence and working hours on track.';
+
+  @override
+  String get adfBenefitPhotosTitle => 'Field photo reports and permissions';
+
+  @override
+  String get adfBenefitPhotosBody =>
+      'Manage and activate monthly photo permissions and review the delegate\'s displays.';
+
+  @override
+  String get adfBenefitNoPaymentTitle => 'No payment or receipts';
+
+  @override
+  String get adfBenefitNoPaymentBody =>
+      'No payment and no receipts are needed during the offer.';
+
+  @override
+  String get adfFreeCardReassurance =>
+      'The delegate\'s account is approved and activated as soon as technical support reviews the documents.';
+
+  @override
+  String get adfFreeChainTitle => 'Free (base chain)';
+
+  @override
+  String get adfFreeChainBody =>
+      'The company is only in free chains, so the new delegate pays nothing. If the company joins a paid chain before approval, the request is rejected and you make a new request with payment.';
+
+  @override
+  String get adfRequiredFieldsNote => 'Fields marked * are required';
+
+  @override
+  String adfFieldRequiredSemantics(String label) {
+    return '$label, required';
+  }
+
+  @override
+  String get adfFieldError => 'Error';
+
+  @override
+  String get adfFieldValid => 'Valid';
+
+  @override
+  String get adfFieldClear => 'Clear';
+
+  @override
+  String get adfFieldReadOnly => 'Read only, can\'t be changed';
 }

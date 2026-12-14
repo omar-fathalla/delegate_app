@@ -19461,6 +19461,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export Excel'**
   String get mktExportButton;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get adfFirstName;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Father\'s name'**
+  String get adfFatherName;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get adfFamilyName;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get adfPhoneLabel;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Used to sign in, e.g. 01xxxxxxxxx'**
+  String get adfPhoneSupporting;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'ID number'**
+  String get adfNationalIdLabel;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate\'s default sign-in password'**
+  String get adfNationalIdSupporting;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Free promotional offer until the end of the year'**
+  String get adfBannerFreeTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Current half-year subscription period'**
+  String get adfBannerPaidTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The service is completely free for all chains and organizations until {date}'**
+  String adfBannerFreeBody(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'First-half period ({year}) • 1 January to 30 June'**
+  String adfCycleTitleH1(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Second-half period ({year}) • 1 July to 31 December'**
+  String adfCycleTitleH2(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'the first half of {year}'**
+  String adfCycleShortH1(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'the second half of {year}'**
+  String adfCycleShortH2(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Online payment'**
+  String get adfPayOnline;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Charged to the company'**
+  String get adfPayByCompany;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Charged to the company account'**
+  String get adfPayByCompanyTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Pay online with Paymob'**
+  String get adfPayPaymobTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'{months, plural, =1{A {months}-month subscription until the end of {cycle}.} other{A {months}-month subscription until the end of {cycle}.}}'**
+  String adfPaidMonthsUntil(int months, String cycle);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'One subscription covers every chain.'**
+  String get adfOneSubscriptionAllChains;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The request goes to the administration. The delegate is activated after its approval, and the amount is added to the company account.'**
+  String get adfPayByCompanyNote;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is activated after the payment is confirmed and the documents are approved.'**
+  String get adfPaymobNote;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading the details and sending the request...'**
+  String get adfSubmitBusy;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Send the registration request (free)'**
+  String get adfSubmitFree;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Send the registration request'**
+  String get adfSubmit;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Special offer until {date}'**
+  String adfFreeOfferBadge(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription and tracking completely free until {date}'**
+  String adfFreeCardTitle(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until {date}, with no subscription fees.'**
+  String adfFreeCardNote(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited adding to all partner chains'**
+  String get adfBenefitChainsTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Register your delegates at Zahran Market, Gomla Market, Carrefour and Beit El Gomla.'**
+  String get adfBenefitChainsBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Live check-in and check-out tracking'**
+  String get adfBenefitAttendanceTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Unified field reports to keep presence and working hours on track.'**
+  String get adfBenefitAttendanceBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Field photo reports and permissions'**
+  String get adfBenefitPhotosTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and activate monthly photo permissions and review the delegate\'s displays.'**
+  String get adfBenefitPhotosBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'No payment or receipts'**
+  String get adfBenefitNoPaymentTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'No payment and no receipts are needed during the offer.'**
+  String get adfBenefitNoPaymentBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate\'s account is approved and activated as soon as technical support reviews the documents.'**
+  String get adfFreeCardReassurance;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Free (base chain)'**
+  String get adfFreeChainTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The company is only in free chains, so the new delegate pays nothing. If the company joins a paid chain before approval, the request is rejected and you make a new request with payment.'**
+  String get adfFreeChainBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Fields marked * are required'**
+  String get adfRequiredFieldsNote;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, required'**
+  String adfFieldRequiredSemantics(String label);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get adfFieldError;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Valid'**
+  String get adfFieldValid;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get adfFieldClear;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Read only, can\'t be changed'**
+  String get adfFieldReadOnly;
 }
 
 class _AppLocalizationsDelegate
