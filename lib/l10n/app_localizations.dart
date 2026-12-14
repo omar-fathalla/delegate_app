@@ -18934,6 +18934,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}'**
   String mppRequestedBranches(int count);
 
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Connection error – reload the page'**
+  String get firestoreReloadMessage;
+
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Reload page'**
+  String get firestoreReloadButton;
+
   /// TAS-912 marketing Excel export sheet (English UI)
   ///
   /// In en, this message translates to:

@@ -10639,6 +10639,14 @@
   "@mppDeleteWarning": {"description": "TAS-906 marketing photo permissions screen"},
   "mppRequestedBranches": "{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}",
   "@mppRequestedBranches": {"description": "TAS-906 marketing photo permissions screen", "placeholders": {"count": {"type": "int"}}},
+  "firestoreReloadMessage": "Connection error – reload the page",
+  "@firestoreReloadMessage": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  },
+  "firestoreReloadButton": "Reload page",
+  "@firestoreReloadButton": {
+    "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
+  },
   "mktExportNoRecords": "No records match the selected options",
   "@mktExportNoRecords": {
     "description": "TAS-912 marketing Excel export sheet (English UI)"

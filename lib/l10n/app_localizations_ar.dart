@@ -11246,6 +11246,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get firestoreReloadMessage => 'حدث خطأ في الاتصال – أعد تحميل الصفحة';
+
+  @override
+  String get firestoreReloadButton => 'إعادة تحميل الصفحة';
+
+  @override
   String get mktExportNoRecords => 'لا توجد سجلات مطابقة للخيارات المحددة';
 
   @override

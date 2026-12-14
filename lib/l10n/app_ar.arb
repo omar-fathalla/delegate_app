@@ -5595,6 +5595,8 @@
   "mppDeleteQuestion": "هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"{company}\" نهائياً؟",
   "mppDeleteWarning": "سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.",
   "mppRequestedBranches": "{count, plural, other{الفروع المطلوبة للتصوير ({count})}}",
+  "firestoreReloadMessage": "حدث خطأ في الاتصال – أعد تحميل الصفحة",
+  "firestoreReloadButton": "إعادة تحميل الصفحة",
   "mktExportNoRecords": "لا توجد سجلات مطابقة للخيارات المحددة",
   "mktExportSuccess": "تم تصدير كشف Excel بنجاح: {fileName}",
   "mktExportFailed": "حدث خطأ أثناء التصدير: {error}",
