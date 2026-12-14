@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -525,6 +526,11 @@ class AddDelegateImageSlot extends StatelessWidget {
 }
 
 /// A label / value line in «ملخص الطلب».
+///
+/// TAS-989: beside each other only when the label and the value's longest
+/// word fit the line at the current font; otherwise (and always from a 130%
+/// font, like TAS-924/TAS-977) the value goes under the label, at the end
+/// side. So a narrow summary column never breaks a word letter by letter.
 class AddDelegateSummaryLine extends StatelessWidget {
   const AddDelegateSummaryLine({
     super.key,
@@ -539,32 +545,90 @@ class AddDelegateSummaryLine extends StatelessWidget {
   final bool ltrValue;
   final bool emphasize;
 
+  /// Space between the label and the value when they sit on one line.
+  static const double gap = TashilSpacing.md;
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final base = DefaultTextStyle.of(context).style;
+    final labelStyle = base.merge(
+      theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+    );
+    final valueStyle = base.merge(
+      theme.textTheme.titleSmall?.copyWith(
+        fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
+        color: emphasize ? cs.primary : cs.onSurface,
+      ),
+    );
+    final direction = Directionality.of(context);
+    final valueDirection = ltrValue ? TextDirection.ltr : direction;
+    // The end of the line in the page's direction (left in Arabic), also for
+    // an LTR phone number, whose own `TextAlign.end` would be the right.
+    final endAlign = direction == TextDirection.rtl
+        ? TextAlign.left
+        : TextAlign.right;
+    final scaler = MediaQuery.textScalerOf(context);
+    final locale = Localizations.maybeLocaleOf(context);
+
+    double widthOf(String text, TextStyle style, TextDirection dir) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: dir,
+        locale: locale,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    final labelText = Text(label, style: labelStyle);
+    final valueText = Text(
+      value,
+      textAlign: endAlign,
+      textDirection: valueDirection,
+      style: valueStyle,
+    );
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              textDirection: ltrValue ? TextDirection.ltr : null,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
-                color: emphasize ? cs.primary : cs.onSurface,
-              ),
-            ),
-          ),
-        ],
+      padding: const EdgeInsetsDirectional.symmetric(vertical: 6),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          var longestWord = 0.0;
+          for (final word in value.split(RegExp(r'\s+'))) {
+            if (word.isEmpty) continue;
+            final w = widthOf(word, valueStyle, valueDirection);
+            if (w > longestWord) longestWord = w;
+          }
+          final labelWidth = widthOf(label, labelStyle, direction);
+          final stacked =
+              scaler.scale(1) >= 1.3 ||
+              labelWidth + gap + longestWord > constraints.maxWidth;
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                labelText,
+                const SizedBox(height: TashilSpacing.xs),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: valueText,
+                ),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              labelText,
+              const SizedBox(width: gap),
+              Expanded(child: valueText),
+            ],
+          );
+        },
       ),
     );
   }
