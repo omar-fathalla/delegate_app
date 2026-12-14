@@ -92,6 +92,7 @@ export async function moveDelegatePhone(
  */
 export interface DelegatePhoneAuthLike extends PhoneAuthLike {
   getUserByPhoneNumber(phoneNumber: string): Promise<{uid: string; customClaims?: Record<string, unknown> | null}>;
+  deleteUser?(uid: string): Promise<void>;
 }
 
 export type DelegatePhoneLinkFailure = "phone_linked_elsewhere" | "otp_phone_unavailable";
@@ -127,6 +128,18 @@ export async function ensureDelegatePhone(
     throw new DelegatePhoneLinkError("otp_phone_unavailable");
   }
   if (holder.uid === uid) return "already";
+  // TAS-1005: a phone-change probe user past its TTL gives the number up.
+  const hc = holder.customClaims || {};
+  if (holder.uid.startsWith("phchg_") && Number(hc.expiresAtMs || 0) < Date.now() && auth.deleteUser) {
+    try {
+      await auth.deleteUser(holder.uid);
+      await auth.updateUser(uid, {phoneNumber: phoneE164});
+      return "moved";
+    } catch (error) {
+      console.warn("ensureDelegatePhone stale probe move failed", {uid, code: codeOf(error)});
+      throw new DelegatePhoneLinkError("otp_phone_unavailable");
+    }
+  }
   // Only the other account of the same delegate (legacy uid or dlg_, TAS-541)
   // gives the number up. A staff account or another delegate keeps it.
   if (!siblingUids.includes(holder.uid) || holder.customClaims?.role !== "delegate") {

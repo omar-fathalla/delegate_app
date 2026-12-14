@@ -5,6 +5,7 @@ import 'package:delegate_app/core/widgets/phone_country_picker.dart';
 import 'package:delegate_app/features/auth/domain/phone_country.dart';
 import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_otp_client.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_probe_auth.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,10 +29,23 @@ abstract class PhoneChangeOtp {
   bool get isApplied;
 }
 
-class FirebasePhoneChangeOtp implements PhoneChangeOtp {
+/// TAS-1005: an OTP that proves the number on the server's probe user.
+abstract class PhoneChangeProbe {
+  bool get usesProbe;
+  String? get probeIdToken;
+}
+
+class FirebasePhoneChangeOtp implements PhoneChangeOtp, PhoneChangeProbe {
   FirebasePhoneChangeOtp([PhoneChangeOtpClient? client])
-      : _client = client ?? PhoneChangeOtpClient(FirebaseAuth.instance);
+      : _client = client ??
+            PhoneChangeOtpClient(FirebaseAuth.instance, probeAuth: phoneChangeProbeAuth);
   final PhoneChangeOtpClient _client;
+
+  @override
+  bool get usesProbe => _client.usesProbe;
+
+  @override
+  String? get probeIdToken => _client.probeIdToken;
 
   @override
   Future<PhoneChangeSendResult> sendCode({
@@ -92,6 +106,10 @@ const _requestReuseWindow = Duration(minutes: 10);
 class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   late final DelegatePhoneChangeApi _api = widget.api ?? DelegatePhoneChangeApi();
   late final PhoneChangeOtp _otp = widget.otp ?? FirebasePhoneChangeOtp();
+  PhoneChangeProbe? get _probeOtp {
+    final otp = _otp;
+    return otp is PhoneChangeProbe ? otp as PhoneChangeProbe : null;
+  }
   final _phone = TextEditingController();
   final _nationalId = TextEditingController();
   final _code = TextEditingController();
@@ -173,7 +191,11 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
             DateTime.now().difference(requestedAt) < _requestReuseWindow;
         if (_e164.isEmpty || _requestedFor != key || !fresh) {
           _requestedFor = null;
-          _e164 = await _api.request(newPhone: newPhone, nationalId: _nationalId.text);
+          _e164 = await _api.request(
+            newPhone: newPhone,
+            nationalId: _nationalId.text,
+            probe: _probeOtp?.usesProbe ?? false,
+          );
           _requestedFor = key;
           _requestedAt = DateTime.now();
         }
@@ -241,7 +263,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
 
   Future<void> _confirmWithoutUi() async {
     try {
-      await _api.confirm();
+      await _api.confirm(probeIdToken: _probeOtp?.probeIdToken);
       await _refreshToken();
     } catch (e) {
       debugPrint('phone change confirm after the sheet closed failed: $e');
@@ -255,7 +277,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       _error = null;
     });
     try {
-      final phone = await _api.confirm();
+      final phone = await _api.confirm(probeIdToken: _probeOtp?.probeIdToken);
       try {
         await _refreshToken();
       } catch (_) {}

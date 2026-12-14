@@ -39,3 +39,17 @@ String? normalizeReceiptCode(String? raw) {
 /// or releases a code that another request holds.
 bool receiptCodeHeldBy(Map<String, dynamic>? data, String requestId) =>
     data != null && requestId.isNotEmpty && data['requestId'] == requestId;
+
+/// TAS-1007: whether the registry entry [data] belongs to someone other than
+/// this approval, the same check as the web functions
+/// (`planReceiptCodeClaims`): the entry is ours when it is the reservation of
+/// [requestId] or the code of [delegateUid]. No entry is nobody's.
+bool receiptCodeTakenByOther(
+  Map<String, dynamic>? data, {
+  required String requestId,
+  required String delegateUid,
+}) {
+  if (data == null) return false;
+  if (receiptCodeHeldBy(data, requestId)) return false;
+  return !(delegateUid.isNotEmpty && data['delegateUID'] == delegateUid);
+}
