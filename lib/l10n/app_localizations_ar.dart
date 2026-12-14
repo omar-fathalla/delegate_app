@@ -11560,4 +11560,174 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mktExportButton => 'تصدير Excel';
+
+  @override
+  String get adfFirstName => 'الاسم الأول';
+
+  @override
+  String get adfFatherName => 'اسم الأب';
+
+  @override
+  String get adfFamilyName => 'اللقب';
+
+  @override
+  String get adfPhoneLabel => 'رقم الهاتف';
+
+  @override
+  String get adfPhoneSupporting => 'يُستخدم لتسجيل الدخول، مثال: 01xxxxxxxxx';
+
+  @override
+  String get adfNationalIdLabel => 'رقم الهوية';
+
+  @override
+  String get adfNationalIdSupporting =>
+      'الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب';
+
+  @override
+  String get adfBannerFreeTitle => 'عرض ترويجي مجاني ممتد لنهاية العام';
+
+  @override
+  String get adfBannerPaidTitle => 'دورة الاشتراك النصف سنوية المطبقة';
+
+  @override
+  String adfBannerFreeBody(String date) {
+    return 'الخدمة مجانية بالكامل لجميع السلاسل والمنظمات حتى $date';
+  }
+
+  @override
+  String adfCycleTitleH1(String year) {
+    return 'دورة النصف الأول ($year) • 1 يناير حتى 30 يونيو';
+  }
+
+  @override
+  String adfCycleTitleH2(String year) {
+    return 'دورة النصف الثاني ($year) • 1 يوليو حتى 31 ديسمبر';
+  }
+
+  @override
+  String adfCycleShortH1(String year) {
+    return 'النصف الأول $year';
+  }
+
+  @override
+  String adfCycleShortH2(String year) {
+    return 'النصف الثاني $year';
+  }
+
+  @override
+  String get adfPayOnline => 'دفع إلكتروني';
+
+  @override
+  String get adfPayByCompany => 'يخصم من الشركة';
+
+  @override
+  String get adfPayByCompanyTitle => 'يخصم من حساب الشركة';
+
+  @override
+  String get adfPayPaymobTitle => 'الدفع إلكترونيًا عبر Paymob';
+
+  @override
+  String adfPaidMonthsUntil(int months, String cycle) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: 'اشتراك $months أشهر حتى نهاية $cycle.',
+      one: 'اشتراك $months شهر حتى نهاية $cycle.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adfOneSubscriptionAllChains => 'الاشتراك الواحد يغطي كل السلاسل.';
+
+  @override
+  String get adfPayByCompanyNote =>
+      'الطلب يروح للإدارة، ويتفعّل المندوب بعد موافقتها، والمبلغ يتضاف على حساب الشركة.';
+
+  @override
+  String get adfPaymobNote =>
+      'يتم تفعيل المندوب بعد تأكيد الدفع واعتماد المستندات.';
+
+  @override
+  String get adfSubmitBusy => 'جاري رفع البيانات وإرسال الطلب...';
+
+  @override
+  String get adfSubmitFree => 'إرسال طلب التسجيل (مجاناً)';
+
+  @override
+  String get adfSubmit => 'إرسال طلب التسجيل';
+
+  @override
+  String adfFreeOfferBadge(String date) {
+    return 'عرض خاص حتى $date';
+  }
+
+  @override
+  String adfFreeCardTitle(String date) {
+    return 'اشتراك ومتابعة مجاناً بالكامل حتى $date';
+  }
+
+  @override
+  String adfFreeCardNote(String date) {
+    return 'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى $date بدون أي رسوم اشتراك.';
+  }
+
+  @override
+  String get adfBenefitChainsTitle => 'إضافة غير محدودة لكافة السلاسل الشريكة';
+
+  @override
+  String get adfBenefitChainsBody =>
+      'سجل مناديبك في زهران ماركت، جملة ماركت، كارفور، وبيت الجملة.';
+
+  @override
+  String get adfBenefitAttendanceTitle => 'متابعة لحظية للحضور والانصراف';
+
+  @override
+  String get adfBenefitAttendanceBody =>
+      'تقارير ميدانية موحدة لضبط التواجد والالتزام بساعات العمل.';
+
+  @override
+  String get adfBenefitPhotosTitle => 'رفع تقارير وأذونات التصوير الميداني';
+
+  @override
+  String get adfBenefitPhotosBody =>
+      'إدارة وتفعيل أذونات التصوير الشهرية ومراجعة معروضات المندوب.';
+
+  @override
+  String get adfBenefitNoPaymentTitle => 'بدون أي إجراء مالي أو إيصالات';
+
+  @override
+  String get adfBenefitNoPaymentBody =>
+      'لا يلزم سداد أي مبالغ أو إرفاق إيصالات دفع خلال فترة العرض.';
+
+  @override
+  String get adfFreeCardReassurance =>
+      'سيتم اعتماد وتفعيل حساب المندوب فور مراجعة المستندات من الدعم الفني.';
+
+  @override
+  String get adfFreeChainTitle => 'مجاني (السلسلة الأساسية)';
+
+  @override
+  String get adfFreeChainBody =>
+      'الشركة مسجّلة في سلاسل مجانية بس، فالمندوب الجديد مش هيدفع حاجة. لو الشركة دخلت سلسلة مدفوعة قبل الاعتماد، الطلب هيترفض وتعمل طلب جديد بالدفع.';
+
+  @override
+  String get kitRequiredFieldsNote => 'العلامة * معناها إن الحقل مطلوب';
+
+  @override
+  String kitFieldRequiredSemantics(String label) {
+    return '$label، مطلوب';
+  }
+
+  @override
+  String get kitFieldError => 'خطأ';
+
+  @override
+  String get kitFieldValid => 'صحيح';
+
+  @override
+  String get kitFieldClear => 'مسح';
+
+  @override
+  String get kitFieldReadOnly => 'للقراءة بس، مش بيتعدّل';
 }
