@@ -10977,6 +10977,273 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.';
 
   @override
+  String get mppActiveTitle => 'أذونات التصوير النشطة';
+
+  @override
+  String get mppManageTitle => 'إدارة واعتماد أذونات التصوير';
+
+  @override
+  String get mppRefresh => 'تحديث البيانات';
+
+  @override
+  String get mppTabPending => 'طلبات معلقة';
+
+  @override
+  String get mppTabOngoing => 'الأذونات الجارية';
+
+  @override
+  String get mppFilterSheetTitle => 'تصفية وتثبيت الأقسام';
+
+  @override
+  String get mppAllDepartments => 'كل الأقسام';
+
+  @override
+  String get mppFilterSheetHint =>
+      'يمكنك اختيار أكثر من قسم معاً لعرضها وتثبيتها كفلتر افتراضي:';
+
+  @override
+  String get mppPinOn => 'تثبيت الفلتر مفعل';
+
+  @override
+  String get mppPinAsDefault => 'تثبيت الفلتر كافتراضي';
+
+  @override
+  String get mppPinAllHint => 'سيتم فتح الشاشة دائماً على كل الأقسام';
+
+  @override
+  String mppPinSaveHint(String departments) {
+    return 'سيتم حفظ $departments كافتراضي عند فتح التطبيق';
+  }
+
+  @override
+  String get mppShowAllDepartments => 'عرض كل الأقسام';
+
+  @override
+  String mppApply(String departments) {
+    return 'تطبيق ($departments)';
+  }
+
+  @override
+  String mppPinnedOne(String department) {
+    return 'تم تثبيت قسم ($department) كفلتر افتراضي';
+  }
+
+  @override
+  String mppPinnedMany(String departments) {
+    return 'تم تثبيت $departments كفلتر افتراضي';
+  }
+
+  @override
+  String mppPinnedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تثبيت ($count) قسم كفلتر افتراضي',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppUnpinned => 'تم إلغاء تثبيت الفلتر';
+
+  @override
+  String get mppPickDepartmentFirst =>
+      'يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي';
+
+  @override
+  String get mppUnpinFilter => 'إلغاء تثبيت الفلتر';
+
+  @override
+  String get mppPinFilter => 'تثبيت الفلتر';
+
+  @override
+  String get mppNoScope =>
+      'لا يمكن عرض أذونات التصوير بدون منظمة أو شركة مرتبطة بالحساب.';
+
+  @override
+  String get mppNoPendingInDepartments =>
+      'لا توجد طلبات تصوير معلقة في الأقسام المحددة';
+
+  @override
+  String get mppNoPending => 'لا توجد طلبات تصوير معلقة حالياً';
+
+  @override
+  String get mppLoadingData => 'جاري تحميل البيانات...';
+
+  @override
+  String get mppSearchHint => 'البحث بكود الشركة أو اسم الشركة';
+
+  @override
+  String get mppClearSearch => 'مسح البحث';
+
+  @override
+  String mppFilterExpiredRejected(int count) {
+    return 'المنتهية / المرفوضة ($count)';
+  }
+
+  @override
+  String mppNoSearchResults(String query) {
+    return 'لا توجد نتائج تطابق \"$query\"';
+  }
+
+  @override
+  String get mppNoPermissionsInDepartments =>
+      'لا توجد أذونات تصوير في الأقسام المحددة';
+
+  @override
+  String get mppNoActivePermissions =>
+      'لا توجد أذونات تصوير نشطة في الوقت الحالي';
+
+  @override
+  String get mppNoPermissions => 'لا توجد أذونات تصوير في الوقت الحالي';
+
+  @override
+  String get mppLoadingOngoing => 'جاري تحميل الأذونات الجارية...';
+
+  @override
+  String mppCardDates(String start, String end, String days) {
+    return '$start ← $end · $days';
+  }
+
+  @override
+  String mppDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mppBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فروع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppSupervisorEnabled => 'مفعّل للمشرف';
+
+  @override
+  String get mppReject => 'رفض';
+
+  @override
+  String get mppApproveAction => 'موافقة';
+
+  @override
+  String get mppFieldPhotos => 'الصور الميدانية';
+
+  @override
+  String get mppContactSupervisor => 'تواصل مع مشرف الشركة';
+
+  @override
+  String get mppEditDuration => 'تعديل المدة';
+
+  @override
+  String get mppDeletePermission => 'حذف الإذن';
+
+  @override
+  String get mppPermissionOptions => 'خيارات الإذن';
+
+  @override
+  String get mppStatusAwaitingApproval => 'في انتظار الاعتماد';
+
+  @override
+  String get mppStatusExpired => 'منتهي';
+
+  @override
+  String get mppStatusPaused => 'معطل مؤقتاً';
+
+  @override
+  String get mppStatusActive => 'نشط';
+
+  @override
+  String get mppNoBranches => 'لا توجد فروع مسجلة';
+
+  @override
+  String get mppSupervisorDetails => 'بيانات مشرف الشركة';
+
+  @override
+  String get mppSupervisorLoading => 'جاري البحث عن بيانات المشرف...';
+
+  @override
+  String get mppCompanySupervisor => 'مشرف الشركة';
+
+  @override
+  String get mppSupervisorName => 'اسم المشرف:';
+
+  @override
+  String get mppPhoneNumber => 'رقم الهاتف:';
+
+  @override
+  String get mppPhoneNotRegistered => 'غير مسجل بالمنظومة';
+
+  @override
+  String get mppAllowedDepartment => 'القسم المصرح:';
+
+  @override
+  String get mppPhoneCall => 'اتصال هاتف';
+
+  @override
+  String get mppNoSupervisorPhone =>
+      'لا يتوفر رقم هاتف مسجل لهذا المشرف في الوقت الحالي.';
+
+  @override
+  String get mppEditDurationTitle => 'تعديل مدة إذن التصوير';
+
+  @override
+  String mppCompanyLabel(String company) {
+    return 'الشركة: $company';
+  }
+
+  @override
+  String get mppStartDate => 'تاريخ البداية:';
+
+  @override
+  String get mppEndDate => 'تاريخ النهاية:';
+
+  @override
+  String get mppQuickDurations => 'مدد سريعة محددة:';
+
+  @override
+  String get mppSixMonths => '6 شهور';
+
+  @override
+  String get mppOneYear => 'سنة';
+
+  @override
+  String get mppEndBeforeStart => 'تاريخ النهاية يسبق البداية!';
+
+  @override
+  String get mppTotalDays => 'إجمالي عدد الأيام:';
+
+  @override
+  String get mppSaveDuration => 'حفظ المدة الجديدة';
+
+  @override
+  String mppDeleteQuestion(String company) {
+    return 'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"$company\" نهائياً؟';
+  }
+
+  @override
+  String get mppDeleteWarning =>
+      'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.';
+
+  @override
+  String mppRequestedBranches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'الفروع المطلوبة للتصوير ($count)',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get firestoreReloadMessage => 'حدث خطأ في الاتصال – أعد تحميل الصفحة';
 
   @override

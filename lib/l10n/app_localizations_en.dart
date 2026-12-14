@@ -11050,6 +11050,276 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t apply the decision to some requests. Try again.';
 
   @override
+  String get mppActiveTitle => 'Active photo permissions';
+
+  @override
+  String get mppManageTitle => 'Manage and approve photo permissions';
+
+  @override
+  String get mppRefresh => 'Refresh data';
+
+  @override
+  String get mppTabPending => 'Pending requests';
+
+  @override
+  String get mppTabOngoing => 'Current permissions';
+
+  @override
+  String get mppFilterSheetTitle => 'Filter and pin departments';
+
+  @override
+  String get mppAllDepartments => 'All departments';
+
+  @override
+  String get mppFilterSheetHint =>
+      'You can pick more than one department to show and pin as the default:';
+
+  @override
+  String get mppPinOn => 'Filter pinned';
+
+  @override
+  String get mppPinAsDefault => 'Pin the filter as default';
+
+  @override
+  String get mppPinAllHint => 'The screen will always open on all departments';
+
+  @override
+  String mppPinSaveHint(String departments) {
+    return '$departments will be saved as the default when the app opens';
+  }
+
+  @override
+  String get mppShowAllDepartments => 'Show all departments';
+
+  @override
+  String mppApply(String departments) {
+    return 'Apply ($departments)';
+  }
+
+  @override
+  String mppPinnedOne(String department) {
+    return 'Department ($department) pinned as the default filter';
+  }
+
+  @override
+  String mppPinnedMany(String departments) {
+    return '$departments pinned as the default filter';
+  }
+
+  @override
+  String mppPinnedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count departments pinned as the default filter',
+      one: '1 department pinned as the default filter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppUnpinned => 'Filter unpinned';
+
+  @override
+  String get mppPickDepartmentFirst =>
+      'Pick one or more departments first to pin them as the default';
+
+  @override
+  String get mppUnpinFilter => 'Unpin filter';
+
+  @override
+  String get mppPinFilter => 'Pin filter';
+
+  @override
+  String get mppNoScope =>
+      'Photo permissions can\'t be shown without an organization or company linked to the account.';
+
+  @override
+  String get mppNoPendingInDepartments =>
+      'No pending photo requests in the selected departments';
+
+  @override
+  String get mppNoPending => 'No pending photo requests right now';
+
+  @override
+  String get mppLoadingData => 'Loading data...';
+
+  @override
+  String get mppSearchHint => 'Search by company code or company name';
+
+  @override
+  String get mppClearSearch => 'Clear search';
+
+  @override
+  String mppFilterExpiredRejected(int count) {
+    return 'Expired / rejected ($count)';
+  }
+
+  @override
+  String mppNoSearchResults(String query) {
+    return 'No results match \"$query\"';
+  }
+
+  @override
+  String get mppNoPermissionsInDepartments =>
+      'No photo permissions in the selected departments';
+
+  @override
+  String get mppNoActivePermissions => 'No active photo permissions right now';
+
+  @override
+  String get mppNoPermissions => 'No photo permissions right now';
+
+  @override
+  String get mppLoadingOngoing => 'Loading current permissions...';
+
+  @override
+  String mppCardDates(String start, String end, String days) {
+    return '$start → $end · $days';
+  }
+
+  @override
+  String mppDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mppBranchesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mppSupervisorEnabled => 'On for the supervisor';
+
+  @override
+  String get mppReject => 'Reject';
+
+  @override
+  String get mppApproveAction => 'Approve';
+
+  @override
+  String get mppFieldPhotos => 'Field photos';
+
+  @override
+  String get mppContactSupervisor => 'Contact the company supervisor';
+
+  @override
+  String get mppEditDuration => 'Edit duration';
+
+  @override
+  String get mppDeletePermission => 'Delete permission';
+
+  @override
+  String get mppPermissionOptions => 'Permission options';
+
+  @override
+  String get mppStatusAwaitingApproval => 'Awaiting approval';
+
+  @override
+  String get mppStatusExpired => 'Expired';
+
+  @override
+  String get mppStatusPaused => 'Paused';
+
+  @override
+  String get mppStatusActive => 'Active';
+
+  @override
+  String get mppNoBranches => 'No branches registered';
+
+  @override
+  String get mppSupervisorDetails => 'Company supervisor details';
+
+  @override
+  String get mppSupervisorLoading => 'Looking up the supervisor\'s details...';
+
+  @override
+  String get mppCompanySupervisor => 'Company supervisor';
+
+  @override
+  String get mppSupervisorName => 'Supervisor name:';
+
+  @override
+  String get mppPhoneNumber => 'Phone number:';
+
+  @override
+  String get mppPhoneNotRegistered => 'Not registered in the system';
+
+  @override
+  String get mppAllowedDepartment => 'Allowed department:';
+
+  @override
+  String get mppPhoneCall => 'Phone call';
+
+  @override
+  String get mppNoSupervisorPhone =>
+      'This supervisor has no registered phone number right now.';
+
+  @override
+  String get mppEditDurationTitle => 'Edit photo permission duration';
+
+  @override
+  String mppCompanyLabel(String company) {
+    return 'Company: $company';
+  }
+
+  @override
+  String get mppStartDate => 'Start date:';
+
+  @override
+  String get mppEndDate => 'End date:';
+
+  @override
+  String get mppQuickDurations => 'Quick durations:';
+
+  @override
+  String get mppSixMonths => '6 months';
+
+  @override
+  String get mppOneYear => '1 year';
+
+  @override
+  String get mppEndBeforeStart => 'The end date is before the start!';
+
+  @override
+  String get mppTotalDays => 'Total days:';
+
+  @override
+  String get mppSaveDuration => 'Save new duration';
+
+  @override
+  String mppDeleteQuestion(String company) {
+    return 'Delete the photo permission for \"$company\" for good?';
+  }
+
+  @override
+  String get mppDeleteWarning =>
+      'This permission and every field photo uploaded under it will be deleted permanently. This can\'t be undone.';
+
+  @override
+  String mppRequestedBranches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Requested branches for photos ($count)',
+      one: 'Requested branch for photos (1)',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get firestoreReloadMessage => 'Connection error – reload the page';
 
   @override
