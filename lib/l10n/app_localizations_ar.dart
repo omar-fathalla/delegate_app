@@ -2349,6 +2349,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر حذف الإشعارات. حاول مرة أخرى.';
 
   @override
+  String get markAllReadFailed =>
+      'تعذّر تعليم الإشعارات كمقروءة. حاول مرة أخرى.';
+
+  @override
   String get systemAdministration => 'إدارة النظام';
 
   @override

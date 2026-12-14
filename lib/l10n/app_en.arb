@@ -2159,6 +2159,7 @@
   "notificationDeleted": "Notification deleted",
   "notificationDeleteFailed": "Couldn't delete the notification. Try again.",
   "allNotificationsDeleteFailed": "Couldn't delete the notifications. Try again.",
+  "markAllReadFailed": "Couldn't mark the notifications as read. Try again.",
   "systemAdministration": "System administration",
   "senderLine": "From: {name} ({role})",
   "@senderLine": {

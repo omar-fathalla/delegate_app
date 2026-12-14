@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/notifications/data/datasources/notification_local_data_source.dart';
 import 'package:delegate_app/features/notifications/data/datasources/notification_remote_data_source.dart';
 import 'package:delegate_app/features/notifications/data/models/notification_model.dart';
 import 'package:delegate_app/features/notifications/data/repositories/notification_repository_impl.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockNotificationRemoteDataSource extends Mock implements NotificationRemoteDataSource {}
+class MockNotificationLocalDataSource extends Mock implements NotificationLocalDataSource {}
 
 void main() {
   late NotificationRepositoryImpl repository;
@@ -87,21 +89,69 @@ void main() {
 
   group('markAllAsRead', () {
     test('should return void on success', () async {
-      when(() => mockRemoteDataSource.markAllAsRead(any(), any()))
-          .thenAnswer((_) async => {});
+      when(() => mockRemoteDataSource.markAllAsRead(any(), any(),
+              notificationIds: any(named: 'notificationIds')))
+          .thenAnswer((_) async => {'n1'});
 
-      final result = await repository.markAllAsRead('delegate123', 'org123');
+      final result = await repository.markAllAsRead('delegate123', 'org123',
+          notificationIds: ['n1']);
 
       expect(result, equals(const Right(null)));
     });
 
     test('should return ServerFailure on exception', () async {
-      when(() => mockRemoteDataSource.markAllAsRead(any(), any()))
+      when(() => mockRemoteDataSource.markAllAsRead(any(), any(),
+              notificationIds: any(named: 'notificationIds')))
           .thenThrow(Exception());
 
-      final result = await repository.markAllAsRead('delegate123', 'org123');
+      final result = await repository.markAllAsRead('delegate123', 'org123',
+          notificationIds: ['n1']);
 
       expect(result, isA<Left<Failure, void>>());
+    });
+  });
+
+  // TAS-825: the cache changes only after the remote accepted, and only for
+  // the ids it marked.
+  group('TAS-825: markAllAsRead and the cache', () {
+    late MockNotificationLocalDataSource local;
+    late NotificationRepositoryImpl withCache;
+
+    setUpAll(() => registerFallbackValue(<String>{}));
+
+    setUp(() {
+      local = MockNotificationLocalDataSource();
+      withCache = NotificationRepositoryImpl(
+        remoteDataSource: mockRemoteDataSource,
+        localDataSource: local,
+      );
+      when(() => local.markAllAsReadInCache(any(), any()))
+          .thenAnswer((_) async {});
+    });
+
+    test('remote refuses: Left, the cache is not touched', () async {
+      when(() => mockRemoteDataSource.markAllAsRead(any(), any(),
+              notificationIds: any(named: 'notificationIds')))
+          .thenThrow(Exception('permission-denied'));
+
+      final result = await withCache.markAllAsRead('del1', 'org1',
+          notificationIds: ['n1', 'n2']);
+
+      expect(result, isA<Left<Failure, void>>());
+      verifyNever(() => local.markAllAsReadInCache(any(), any()));
+    });
+
+    test('remote accepts: only the ids it marked are marked in the cache',
+        () async {
+      when(() => mockRemoteDataSource.markAllAsRead(any(), any(),
+              notificationIds: any(named: 'notificationIds')))
+          .thenAnswer((_) async => {'n1'});
+
+      final result = await withCache.markAllAsRead('del1', 'org1',
+          notificationIds: ['n1', 'gone']);
+
+      expect(result, equals(const Right(null)));
+      verify(() => local.markAllAsReadInCache('del1', {'n1'})).called(1);
     });
   });
 }

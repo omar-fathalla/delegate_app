@@ -2344,6 +2344,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t delete the notifications. Try again.';
 
   @override
+  String get markAllReadFailed =>
+      'Couldn\'t mark the notifications as read. Try again.';
+
+  @override
   String get systemAdministration => 'System administration';
 
   @override

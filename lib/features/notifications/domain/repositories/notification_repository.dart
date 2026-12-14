@@ -23,10 +23,12 @@ abstract class NotificationRepository {
 
   Future<Either<Failure, void>> markAsRead(String notificationId);
 
+  /// TAS-825: [notificationIds] are the unread notifications the user sees.
   Future<Either<Failure, void>> markAllAsRead(
     String delegateUid,
-    String organizationId,
-  );
+    String organizationId, {
+    required List<String> notificationIds,
+  });
 
   Future<Either<Failure, void>> deleteNotificationForUser(
     String notificationId,

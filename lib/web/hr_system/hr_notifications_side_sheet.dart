@@ -56,26 +56,18 @@ Future<void> showHrNotificationsSideSheet(
       ?.notifier;
   final ownsBloc = bloc == null;
   final resolved = bloc ?? di.sl<NotificationBloc>();
+  // TAS-825: the sheet counts unread items from the list, so no
+  // SubscribeToUnreadCount (a second full fetch that could land late).
   if (ownsBloc) {
-    resolved
-      ..add(
-        LoadNotifications(
-          delegateUid: delegate.uid,
-          organizationId: delegate.organizationUID,
-          phoneNumber: delegate.phoneNumber,
-          userRole: delegate.role.name,
-          accountCreatedAt: delegate.createdAt,
-        ),
-      )
-      ..add(
-        SubscribeToUnreadCount(
-          delegateUid: delegate.uid,
-          organizationId: delegate.organizationUID,
-          phoneNumber: delegate.phoneNumber,
-          userRole: delegate.role.name,
-          accountCreatedAt: delegate.createdAt,
-        ),
-      );
+    resolved.add(
+      LoadNotifications(
+        delegateUid: delegate.uid,
+        organizationId: delegate.organizationUID,
+        phoneNumber: delegate.phoneNumber,
+        userRole: delegate.role.name,
+        accountCreatedAt: delegate.createdAt,
+      ),
+    );
   }
 
   final scrim = Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32);
@@ -191,11 +183,23 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
 
   void _markAll() {
     final delegate = widget.delegate;
-    context.read<NotificationBloc>().add(
+    final bloc = context.read<NotificationBloc>();
+    final state = bloc.state;
+    // TAS-825: the unread ids on screen (own and shared), so the shared
+    // ones get readBy too.
+    final ids = state is NotificationLoaded
+        ? [
+            for (final n in state.notifications)
+              if (!n.isRead) n.id,
+          ]
+        : const <String>[];
+    if (ids.isEmpty) return;
+    bloc.add(
       MarkAllAsRead(
         delegateUid: delegate.uid,
         organizationId: delegate.organizationUID,
         phoneNumber: delegate.phoneNumber,
+        notificationIds: ids,
       ),
     );
   }
