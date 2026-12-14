@@ -208,4 +208,78 @@ void main() {
     expect(find.text('Delegate Two'), findsNothing);
     expect(find.text('Delegate Three'), findsNothing);
   });
+
+  // TAS-922: two org docs that are the same chain («فتح الله (تجريبي)» and
+  // «فتح الله ماركت (تجريبي)», both Fathalla) show as one filter entry. The
+  // count and the filter already merged them, so two identical entries with
+  // the same count looked like two chains.
+  group('two docs of one chain', () {
+    final f1 = _person(
+      uid: 'seed-fake-tas922-d1',
+      fullName: 'Fathalla One',
+      role: UserRole.delegate,
+      position: DelegatePosition.promoter,
+      organizationUID: 'org-fathalla-demo',
+      organizationName: 'فتح الله (تجريبي)',
+    );
+    final f2 = _person(
+      uid: 'seed-fake-tas922-d2',
+      fullName: 'Fathalla Two',
+      role: UserRole.delegate,
+      position: DelegatePosition.promoter,
+      organizationUID: 'org-fathalla-market-demo',
+      organizationName: 'فتح الله ماركت (تجريبي)',
+    );
+
+    // Matches its chain only by the doc id (no org name on the delegate).
+    final f3 = _person(
+      uid: 'seed-fake-tas922-d3',
+      fullName: 'Fathalla Three',
+      role: UserRole.delegate,
+      position: DelegatePosition.promoter,
+      organizationUID: 'org-fathalla-market-demo',
+      organizationName: '',
+    );
+
+    setUp(() {
+      whenListen(
+        bloc,
+        const Stream<AdminDelegatesState>.empty(),
+        initialState: AdminDelegatesLoaded(delegates: [f1, f2, _d2, f3]),
+      );
+    });
+
+    for (final (locale, all, fathalla, zahran) in [
+      (
+        const Locale('en'),
+        'All chains (4)',
+        'Fathalla Market (3)',
+        'Zahran Market (1)',
+      ),
+      (
+        const Locale('ar'),
+        'جميع السلاسل (4)',
+        'فتح الله ماركت (3)',
+        'زهران ماركت (1)',
+      ),
+    ]) {
+      testWidgets('one entry, union count (${locale.languageCode})', (t) async {
+        await _pumpScreen(t, locale);
+        await t.tap(find.text(all).first);
+        await _settle(t);
+        final menu = t.widget<DropdownMenu<String>>(
+          find.byType(DropdownMenu<String>).first,
+        );
+        final labels = menu.dropdownMenuEntries.map((e) => e.label).toList();
+        expect(labels, [all, fathalla, zahran]);
+
+        await t.tap(find.text(fathalla).last);
+        await _settle(t);
+        expect(find.text('Fathalla One'), findsWidgets);
+        expect(find.text('Fathalla Two'), findsWidgets);
+        expect(find.text('Fathalla Three'), findsWidgets);
+        expect(find.text('Delegate Two'), findsNothing);
+      });
+    }
+  });
 }
