@@ -1887,7 +1887,7 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 }
 function canReadNotificationOtherChain() {
 return !isPrivilegedStaffAlert() && userExists()
-&& userDoc().keys().hasAll(['phoneNumber'])
+&& userDoc().get('phoneNumber', '') != ''
 && resource.data.get('phoneNumber', '') == userDoc().phoneNumber;
 }
 function canReadNotificationGeneral() {

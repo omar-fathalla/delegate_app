@@ -34,6 +34,10 @@ const users = {
   // TAS-853: marketing in O3, and an O3 admin with a phone number.
   "mk3": {role: "marketing", organizationUID: O3},
   "oa3p": {role: "organizationAdmin", organizationUID: O3, phoneNumber: "01000008530"},
+  // TAS-853 (Grok round 2): older staff docs with an empty phone.
+  "oa3e": {role: "organizationAdmin", organizationUID: O3, phoneNumber: ""},
+  "mk3e": {role: "marketing", organizationUID: O3, phoneNumber: ""},
+  "mk3p": {role: "marketing", organizationUID: O3, phoneNumber: "01000008531"},
 };
 
 // The app's delete request (submitDeleteDelegateRequest), trimmed.
@@ -92,6 +96,9 @@ before(async () => {
     await setDoc(doc(db, "notifications/tas853-mk-role"), {delegateUid: "marketing", title: "Fake", fake: true});
     await setDoc(doc(db, "notifications/tas853-phone"), {
       delegateUid: "someone", phoneNumber: "01000008530", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
+    });
+    await setDoc(doc(db, "notifications/tas853-mk-phone"), {
+      delegateUid: "someone", phoneNumber: "01000008531", organizationUID: O1, organizationId: O1, title: "Fake", fake: true,
     });
   });
 });
@@ -287,6 +294,24 @@ describe("org-scoped staff of another chain is refused by a rule (TAS-853)", () 
     assertDeniedByRule(getDoc(alert("oa3p"))));
   test("ALLOW oa3 reads another chain's doc sent to its own phone number", () =>
     assertSucceeds(getDoc(doc(as("oa3p"), "notifications/tas853-phone"))));
+  // Grok round 2: an empty phone on the users doc must not match a doc
+  // without phoneNumber ('' == '').
+  test("DENY org admin with an empty phone gets oa1's alert (no phoneNumber on it)", () =>
+    assertDeniedByRule(getDoc(alert("oa3e"))));
+  test("DENY marketing with an empty phone gets oa1's alert (no phoneNumber on it)", () =>
+    assertDeniedByRule(getDoc(alert("mk3e"))));
+  // The app's phone query (notification_remote_data_source.dart) is a list,
+  // not a get: it must still pass the !orgScoped() branch.
+  test("ALLOW org admin's phone query (list) returns its phone doc", async () => {
+    const snap = await assertSucceeds(getDocs(query(collection(as("oa3p"), "notifications"),
+      where("phoneNumber", "==", "01000008530"))));
+    if (!snap.docs.map((d) => d.id).includes("tas853-phone")) throw new Error("phone doc missing");
+  });
+  test("ALLOW marketing's phone query (list) returns its phone doc", async () => {
+    const snap = await assertSucceeds(getDocs(query(collection(as("mk3p"), "notifications"),
+      where("phoneNumber", "==", "01000008531"))));
+    if (!snap.docs.map((d) => d.id).includes("tas853-mk-phone")) throw new Error("phone doc missing");
+  });
   test("ALLOW oa1 still reads its own alert", () => assertSucceeds(getDoc(alert("oa1"))));
   test("ALLOW org admin and marketing keep the 'all' and role broadcasts", async () => {
     await assertSucceeds(getDoc(doc(as("oa3"), "notifications/tas853-all")));
