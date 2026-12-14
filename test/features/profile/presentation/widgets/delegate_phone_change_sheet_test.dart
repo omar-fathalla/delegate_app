@@ -8,7 +8,16 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
+
+class _MockAuth extends Mock implements FirebaseAuth {}
+
+class _MockUser extends Mock implements User {}
+
+class _FakeCredential extends Fake implements PhoneAuthCredential {}
+
+class _FakeUserCredential extends Fake implements UserCredential {}
 
 class _FakeOtp implements PhoneChangeOtp {
   String? sentTo;
@@ -334,6 +343,122 @@ void main() {
       'confirmDelegatePhoneChange',
       'requestDelegatePhoneChange',
     ]);
+  });
+
+  // TAS-928 (Grok round 3): once the number is on Auth only the server
+  // confirm is left, so «إعادة الإرسال» is off (a new SMS would be wasted).
+  testWidgets('after the number is applied a failed confirm turns resend off '
+      'and «تأكيد» retries', (tester) async {
+    var confirms = 0;
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      confirms++;
+      if (confirms == 1) throw StateError('network');
+      return {'phoneNumber': '01000000002'};
+    });
+    final otp = _FakeOtp();
+    Object? result;
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (r) => result = r,
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '123456');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone_change_error')), findsOneWidget);
+
+    await tester.tap(find.text('إعادة إرسال الكود'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(otp.sends, [false], reason: 'resend is off once the number is applied');
+
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(confirms, 2);
+    expect(result, '01000000002');
+  });
+
+  // TAS-928 (Grok round 3), with the real OTP client: A goes on Auth, the
+  // server says expired, the delegate types another number B. B must be put
+  // on Auth (not skipped as «already applied») and the confirm must finish.
+  testWidgets('expired after A was applied, then a new number B confirms with '
+      'B on Auth', (tester) async {
+    registerFallbackValue(_FakeCredential());
+    registerFallbackValue(Duration.zero);
+    void completed(PhoneAuthCredential _) {}
+    void failed(FirebaseAuthException _) {}
+    void sent(String _, int? _) {}
+    void timeout(String _) {}
+    registerFallbackValue(completed);
+    registerFallbackValue(failed);
+    registerFallbackValue(sent);
+    registerFallbackValue(timeout);
+    final auth = _MockAuth();
+    final user = _MockUser();
+    final linked = <String?>[];
+    when(() => auth.currentUser).thenReturn(user);
+    when(() => user.providerData).thenReturn(const []);
+    when(() => user.linkWithCredential(any())).thenAnswer((inv) async {
+      linked.add((inv.positionalArguments.first as PhoneAuthCredential).verificationId);
+      return _FakeUserCredential();
+    });
+    var sendNo = 0;
+    when(() => auth.verifyPhoneNumber(
+          phoneNumber: any(named: 'phoneNumber'),
+          timeout: any(named: 'timeout'),
+          forceResendingToken: any(named: 'forceResendingToken'),
+          verificationCompleted: any(named: 'verificationCompleted'),
+          verificationFailed: any(named: 'verificationFailed'),
+          codeSent: any(named: 'codeSent'),
+          codeAutoRetrievalTimeout: any(named: 'codeAutoRetrievalTimeout'),
+        )).thenAnswer((inv) async {
+      sendNo++;
+      final sent = inv.namedArguments[#codeSent] as PhoneCodeSent;
+      sent(sendNo == 1 ? 'id-a' : 'id-b', sendNo);
+    });
+
+    var confirms = 0;
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') {
+        return {'e164': '+20${(data as Map)['newPhone'].toString().substring(1)}'};
+      }
+      confirms++;
+      if (confirms == 1) throw const PhoneChangeException(PhoneChangeFailure.expired);
+      // The server checks that Auth has the pending number (B).
+      if (linked.last != 'id-b') {
+        throw const PhoneChangeException(PhoneChangeFailure.notVerified);
+      }
+      return {'phoneNumber': '01000000003'};
+    });
+    Object? result;
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(
+        api: api,
+        otp: FirebasePhoneChangeOtp(PhoneChangeOtpClient(auth)),
+        refreshToken: () async {},
+      ),
+      (r) => result = r,
+    ));
+    await _openAndFill(tester, phone: '01000000002');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '111111');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000003');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '222222');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+
+    expect(linked, ['id-a', 'id-b']);
+    expect(find.byKey(const Key('phone_change_error')), findsNothing);
+    expect(result, '01000000003');
   });
 
   testWidgets('an instant verification after the sheet closed still confirms '

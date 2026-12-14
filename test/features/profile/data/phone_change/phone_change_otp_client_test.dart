@@ -339,6 +339,75 @@ void main() {
       expect(autoVerified, isFalse);
       expect(failures, isEmpty);
     });
+
+    // TAS-928 (Grok round 3): after an `expired` confirm the sheet goes back
+    // to the form with the same client. «Applied» belongs to number A only.
+    test('a typed code for a new number B after A was applied puts B on Auth',
+        () async {
+      stubVerify((cb) async => cb.sent('id-a', 1));
+      await client.sendCode(e164Phone: '+201000000002', onAutoVerified: () {}, onFailed: (_) {});
+      await client.confirmCode('111111');
+      expect(client.isApplied, isTrue);
+
+      stubVerify((cb) async => cb.sent('id-b', 2));
+      await client.sendCode(e164Phone: '+201000000003', onAutoVerified: () {}, onFailed: (_) {});
+      expect(client.isApplied, isFalse);
+      await client.confirmCode('222222');
+      expect(linked, hasLength(2));
+      expect(linked.last.verificationId, 'id-b');
+      expect(linked.last.smsCode, '222222');
+      expect(client.isApplied, isTrue);
+    });
+
+    test('an instant verification for a new number B after A was applied puts '
+        'B on Auth', () async {
+      stubVerify((cb) async => cb.completed(_FakeCredential()));
+      var autoVerified = 0;
+      await client.sendCode(
+          e164Phone: '+201000000002', onAutoVerified: () => autoVerified++, onFailed: (_) {});
+      expect(linked, hasLength(1));
+
+      final result = await client.sendCode(
+          e164Phone: '+201000000003', onAutoVerified: () => autoVerified++, onFailed: (_) {});
+      expect(result, PhoneChangeSendResult.verified);
+      expect(linked, hasLength(2));
+      expect(autoVerified, 2);
+    });
+
+    test('a send to a new number does not reuse the old id or resend token',
+        () async {
+      stubVerify((cb) async => cb.sent('id-a', 1));
+      await client.sendCode(e164Phone: '+201000000002', onAutoVerified: () {}, onFailed: (_) {});
+      stubVerify((cb) async => cb.failed(FirebaseAuthException(code: 'too-many-requests')));
+      await client.sendCode(e164Phone: '+201000000003', onAutoVerified: () {}, onFailed: (_) {});
+      await expectLater(
+        client.confirmCode('123456'),
+        throwsA(isA<FirebaseAuthException>()
+            .having((e) => e.code, 'code', 'missing-verification-id')),
+      );
+      expect(linked, isEmpty);
+    });
+
+    test('a late callback of the old number A does nothing after a send to B',
+        () async {
+      late PhoneVerificationCompleted completedA;
+      late PhoneCodeSent sentA;
+      stubVerify((cb) async {
+        completedA = cb.completed;
+        sentA = cb.sent;
+        cb.sent('id-a', 1);
+      });
+      await client.sendCode(e164Phone: '+201000000002', onAutoVerified: () {}, onFailed: (_) {});
+      stubVerify((cb) async => cb.sent('id-b', 2));
+      await client.sendCode(e164Phone: '+201000000003', onAutoVerified: () {}, onFailed: (_) {});
+
+      sentA('id-a-late', 3);
+      completedA(_FakeCredential());
+      await Future<void>.delayed(Duration.zero);
+      expect(linked, isEmpty, reason: 'A must not go on Auth while B is pending');
+      await client.confirmCode('222222');
+      expect(linked.single.verificationId, 'id-b');
+    });
   });
 }
 

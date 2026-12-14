@@ -102,6 +102,10 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   // TAS-929: one server confirm at a time (instant verification and a typed
   // code can both finish).
   Future<void>? _finishing;
+  // TAS-928: the new number is on Auth already (instant verification or a
+  // typed code). Only «تأكيد» (the server confirm) is left, so «إعادة
+  // الإرسال» is off: a new SMS would never be used.
+  bool _numberApplied = false;
 
   @override
   void dispose() {
@@ -174,7 +178,10 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       final result = await _otp.sendCode(
         e164Phone: _e164,
         resend: resend,
-        onAutoVerified: _finish,
+        onAutoVerified: () {
+          _numberApplied = true;
+          _finish();
+        },
         onFailed: (code) {
           if (mounted) setState(() => _error = _authErrorText(l10n, code));
         },
@@ -203,6 +210,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     });
     try {
       await _otp.confirmCode(_code.text);
+      _numberApplied = true;
       await _finish();
     } on FirebaseAuthException catch (e) {
       if (mounted) setState(() => _error = _authErrorText(l10n, e.code));
@@ -263,6 +271,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
             _requestedFor = null;
             _requestedAt = null;
             _e164 = '';
+            _numberApplied = false;
             _step = _Step.form;
           }
         });
@@ -361,7 +370,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                   // TAS-355: «إلغاء» like the rest of the app, not «الإلغاء».
                   ? l10n.cancel
                   : l10n.phoneChangeResend,
-              onSecondary: _busy
+              onSecondary: _busy || (_step == _Step.code && _numberApplied)
                   ? null
                   : (_step == _Step.form
                       ? () => Navigator.of(context).pop()

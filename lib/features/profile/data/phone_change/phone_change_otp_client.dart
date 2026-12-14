@@ -33,8 +33,19 @@ class PhoneChangeOtpClient {
   // (e.g. the first send's auto-retrieval finishing after a resend) or one
   // that races a typed code is ignored instead of linking / confirming twice.
   Future<void>? _applyInFlight;
-  bool _applied = false;
   bool _cancelled = false;
+
+  // TAS-928: «applied» is tied to the number. After an `expired` confirm the
+  // sheet goes back to the form with the same client; a send to another
+  // number must put that number on Auth, not skip it because the old one
+  // was applied.
+  String? _appliedPhone;
+  String? _currentPhone;
+  bool get _applied => _appliedPhone != null && _appliedPhone == _currentPhone;
+
+  /// TAS-928: the number of the last send is already on the user. The sheet
+  /// then turns «إعادة الإرسال» off (a new SMS would never be used).
+  bool get isApplied => _applied;
 
   /// TAS-929: the sheet was closed. Callbacks that arrive later do nothing,
   /// so a late auto-retrieval cannot put the number on Auth without the
@@ -52,6 +63,15 @@ class PhoneChangeOtpClient {
   }) {
     final done = Completer<PhoneChangeSendResult>();
     var callbackStarted = false;
+    if (e164Phone != _currentPhone) {
+      // TAS-928: a new number; the old send's id and resend token are not
+      // for it.
+      _currentPhone = e164Phone;
+      _verificationId = null;
+      _resendToken = null;
+    }
+    // A callback of an older send to another number does nothing.
+    bool stale() => e164Phone != _currentPhone;
     void finish(PhoneChangeSendResult result) {
       if (!done.isCompleted) done.complete(result);
     }
@@ -70,7 +90,7 @@ class PhoneChangeOtpClient {
         // credential (already verified by Android) is still used.
         // No await when nothing runs, so the next apply starts in this turn.
         if (_applyInFlight != null) await _waitForApply();
-        if (_cancelled) {
+        if (_cancelled || stale()) {
           finish(PhoneChangeSendResult.sent);
           return;
         }
@@ -82,7 +102,7 @@ class PhoneChangeOtpClient {
           return;
         }
         try {
-          await _applyOnce(credential);
+          await _applyOnce(credential, e164Phone);
           // Even if the sheet closed meanwhile: the phone is on Auth now, so
           // the server confirm must still run (the sheet does it without UI).
           onAutoVerified();
@@ -95,17 +115,23 @@ class PhoneChangeOtpClient {
       },
       verificationFailed: (e) {
         callbackStarted = true;
+        if (stale()) {
+          finish(PhoneChangeSendResult.failed);
+          return;
+        }
         fail(e.code);
       },
       codeSent: (verificationId, resendToken) {
         callbackStarted = true;
-        _verificationId = verificationId;
-        _resendToken = resendToken;
+        if (!stale()) {
+          _verificationId = verificationId;
+          _resendToken = resendToken;
+        }
         finish(PhoneChangeSendResult.sent);
       },
       codeAutoRetrievalTimeout: (verificationId) {
         callbackStarted = true;
-        _verificationId ??= verificationId;
+        if (!stale()) _verificationId ??= verificationId;
         finish(PhoneChangeSendResult.sent);
       },
     );
@@ -134,7 +160,10 @@ class PhoneChangeOtpClient {
     if (id == null) {
       throw FirebaseAuthException(code: 'missing-verification-id');
     }
-    await _applyOnce(PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode.trim()));
+    await _applyOnce(
+      PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode.trim()),
+      _currentPhone,
+    );
   }
 
   Future<void> _waitForApply() async {
@@ -147,12 +176,12 @@ class PhoneChangeOtpClient {
     }
   }
 
-  Future<void> _applyOnce(PhoneAuthCredential credential) async {
+  Future<void> _applyOnce(PhoneAuthCredential credential, String? phone) async {
     final running = _apply(credential);
     _applyInFlight = running;
     try {
       await running;
-      _applied = true;
+      _appliedPhone = phone;
     } finally {
       if (identical(_applyInFlight, running)) _applyInFlight = null;
     }
