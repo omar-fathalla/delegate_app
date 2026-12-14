@@ -16,7 +16,7 @@ import 'package:delegate_app/features/attendance/presentation/pages/attendance_s
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart'
-    show OfflineAttendanceRejected;
+    show OfflineAttendanceRejected, OfflineSyncStopped;
 import 'package:mocktail/mocktail.dart';
 
 class MockCheckIn extends Mock implements CheckIn {}
@@ -470,6 +470,51 @@ void main() {
         ),
       ],
       // A failed quiet sync does not read the history again.
+      verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
+    );
+
+    test(
+      'TAS-843: a quiet sync that stopped on the network after sending '
+      'records: «failed», and the cached history is read again',
+      () async {
+        when(() => mockGetHistoryPaginated(any())).thenAnswer(
+          (_) async => Right(
+            AttendancePaginationResult(items: tHistory, hasReachedMax: true),
+          ),
+        );
+        when(
+          () => mockSyncAttendance(any()),
+        ).thenAnswer((_) async => const Left(OfflineSyncStopped(sent: 3)));
+        bloc.add(const HistoryRequested(userId: 'u1', organizationId: ''));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        clearInteractions(mockGetHistoryPaginated);
+
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        final state = bloc.state as AttendanceHistoryLoaded;
+        expect(state.lastSync?.status, SyncStatus.failure);
+        // The three records that arrived show as sent.
+        verify(() => mockGetHistoryPaginated(any())).called(1);
+      },
+    );
+
+    blocTest<AttendanceBloc, AttendanceState>(
+      'TAS-843: with no cached history the partial sync does not reload '
+      '(no error screen while offline)',
+      build: () {
+        when(
+          () => mockSyncAttendance(any()),
+        ).thenAnswer((_) async => const Left(OfflineSyncStopped(sent: 3)));
+        return bloc;
+      },
+      seed: () => AttendanceHistoryLoaded(
+        history: tHistory,
+        activeAttendance: tAttendance,
+      ),
+      act: (bloc) async {
+        bloc.add(const SyncRequested(userId: 'u1'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
       verify: (_) => verifyNever(() => mockGetHistoryPaginated(any())),
     );
   });

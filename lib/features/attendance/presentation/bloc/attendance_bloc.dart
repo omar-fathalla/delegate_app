@@ -17,7 +17,7 @@ import 'package:delegate_app/features/attendance/domain/usecases/get_history_pag
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
 import 'package:delegate_app/core/services/review_service.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart'
-    show OfflineAttendanceRejected;
+    show OfflineAttendanceRejected, offlineSyncSentBefore;
 
 part 'attendance_event.dart';
 part 'attendance_state.dart';
@@ -380,8 +380,15 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     // refused record; otherwise the cached history stays on screen while
     // the new one loads (and if that load fails).
     final succeeded = status == SyncStatus.success;
+    // TAS-843: a run that stopped on the network (still «failed», a record
+    // is waiting) may have delivered records before: show them as sent.
+    // Only over a cached history (the reload keeps it on screen if the
+    // network is still down); never an error screen in place of the tab.
+    final reloadSent =
+        result.fold(offlineSyncSentBefore, (_) => 0) > 0 &&
+        _cachedHistoryState.containsKey(_cacheKey(event.userId, ''));
     if (isClosed) return;
-    if (succeeded || event.reloadHistory || rejected) {
+    if (succeeded || event.reloadHistory || rejected || reloadSent) {
       if (rejected) _invalidateUserCache(event.userId);
       add(
         HistoryRequested(
