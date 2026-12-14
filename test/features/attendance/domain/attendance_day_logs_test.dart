@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
-import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -32,9 +32,9 @@ void main() {
 
   test('(a) yesterday 20:00 still running at 02:00 counts today', () {
     final logs = [_log('in', 'check_in', DateTime(2026, 11, 28, 20))];
-    expect(_ids(logsForHrDay(logs, today, at2am)), ['in']);
+    expect(_ids(logsForDay(logs, today, at2am)), ['in']);
     // And yesterday still shows it too.
-    expect(_ids(logsForHrDay(logs, yesterday, at2am)), ['in']);
+    expect(_ids(logsForDay(logs, yesterday, at2am)), ['in']);
   });
 
   test(
@@ -45,12 +45,12 @@ void main() {
         _log('out', 'check_out', DateTime(2026, 11, 29, 1), relatedTo: 'in'),
       ];
       expect(
-        logsForHrDay(logs, today, at2am),
+        logsForDay(logs, today, at2am),
         isEmpty,
         reason: 'no lone check-out today',
       );
       // Yesterday keeps the after-midnight check-out (no wrong auto-close).
-      expect(_ids(logsForHrDay(logs, yesterday, at2am)), ['in', 'out']);
+      expect(_ids(logsForDay(logs, yesterday, at2am)), ['in', 'out']);
     },
   );
 
@@ -59,22 +59,22 @@ void main() {
       _log('in', 'check_in', DateTime(2026, 11, 28, 9)),
       _log('out', 'check_out', DateTime(2026, 11, 28, 17), relatedTo: 'in'),
     ];
-    expect(logsForHrDay(logs, today, at2am), isEmpty);
-    expect(_ids(logsForHrDay(logs, yesterday, at2am)), ['in', 'out']);
+    expect(logsForDay(logs, today, at2am), isEmpty);
+    expect(_ids(logsForDay(logs, yesterday, at2am)), ['in', 'out']);
   });
 
   test('(d) past 11.5 h it is no longer carried over', () {
     final logs = [_log('in', 'check_in', DateTime(2026, 11, 28, 14))];
-    expect(logsForHrDay(logs, today, at2am), isEmpty);
+    expect(logsForDay(logs, today, at2am), isEmpty);
   });
 
   test('(e) rule off or check-in before its date: old behaviour', () {
     final logs = [_log('in', 'check_in', DateTime(2026, 11, 28, 20))];
     MissingCheckOutRule.debugReset();
-    expect(logsForHrDay(logs, today, at2am), isEmpty, reason: 'rule off');
+    expect(logsForDay(logs, today, at2am), isEmpty, reason: 'rule off');
     MissingCheckOutRule.debugSet(DateTime(2026, 11, 29));
     expect(
-      logsForHrDay(logs, today, at2am),
+      logsForDay(logs, today, at2am),
       isEmpty,
       reason: 'before the rule date',
     );
@@ -86,8 +86,8 @@ void main() {
       _log('out', 'check_out', DateTime(2026, 11, 28, 23)),
     ];
     // Closed the same day: nothing carried over to today.
-    expect(logsForHrDay(logs, today, at2am), isEmpty);
-    expect(_ids(logsForHrDay(logs, yesterday, at2am)), ['in', 'out']);
+    expect(logsForDay(logs, today, at2am), isEmpty);
+    expect(_ids(logsForDay(logs, yesterday, at2am)), ['in', 'out']);
   });
 
   test(
@@ -97,13 +97,22 @@ void main() {
         _log('in1', 'check_in', DateTime(2026, 11, 29, 1)),
         _log('old', 'check_in', DateTime(2026, 11, 20, 20)),
       ];
-      expect(_ids(logsForHrDay(logs, today, at2am)), ['in1']);
+      expect(_ids(logsForDay(logs, today, at2am)), ['in1']);
     },
   );
 
   test('check-in label says «من الأمس» only for another day', () {
     final t = DateTime(2026, 11, 28, 20);
-    expect(hrCheckInLabel(t, yesterday), isNot(contains('الأمس')));
-    expect(hrCheckInLabel(t, today), startsWith('من الأمس'));
+    expect(checkInLabelForDay(t, yesterday), isNot(contains('الأمس')));
+    expect(checkInLabelForDay(t, today), startsWith('من الأمس'));
+  });
+
+  test('TAS-585 review: a log at 23:59:59.5 belongs to its day', () {
+    final late = DateTime(2026, 11, 29, 23, 59, 59, 500);
+    final logs = [_log('in', 'check_in', late)];
+    expect(
+      _ids(logsForDay(logs, today, DateTime(2026, 11, 29, 23, 59, 59, 900))),
+      ['in'],
+    );
   });
 }

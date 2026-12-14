@@ -3626,6 +3626,12 @@ abstract class AppLocalizations {
   /// **'You are within range of {branch} ({meters} m)'**
   String attInsideBranchWithDistance(Object branch, Object meters);
 
+  /// No description provided for @attPickBranchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are within range of more than one branch. Pick the branch you work at'**
+  String get attPickBranchTitle;
+
   /// No description provided for @attOutsideBranchWithRadius.
   ///
   /// In en, this message translates to:
@@ -17806,6 +17812,12 @@ abstract class AppLocalizations {
   /// **'Photo permissions'**
   String get marketingPhotoPermissionsTab;
 
+  /// TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get marketingPhotoPermissionsNavLabel;
+
   /// TAS-854 marketing screens (English UI)
   ///
   /// In en, this message translates to:
@@ -18507,6 +18519,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reload page'**
   String get firestoreReloadButton;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No records match the selected options'**
+  String get mktExportNoRecords;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Excel sheet exported: {fileName}'**
+  String mktExportSuccess(String fileName);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String mktExportFailed(String error);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export attendance sheet to Excel'**
+  String get mktExportSheetTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Target branch:'**
+  String get mktExportTargetBranch;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All followed branches ({count})'**
+  String mktExportAllBranches(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export scope:'**
+  String get mktExportScope;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Only delegates who have not checked out'**
+  String get mktExportNotCheckedOutTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 present} other{{count} present}}'**
+  String mktExportPresentCount(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Exports the company name, delegate, day and phone number of those still at the branch'**
+  String get mktExportNotCheckedOutBody;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Full attendance sheet (all)'**
+  String get mktExportFullTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate} other{{count} delegates}}'**
+  String mktExportDelegateCount(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Includes every delegate who checked in or out during the day'**
+  String get mktExportFullBody;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export Excel'**
+  String get mktExportButton;
 }
 
 class _AppLocalizationsDelegate

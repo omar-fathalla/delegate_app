@@ -156,7 +156,13 @@ void main() {
         const GetOptions(source: Source.server),
       );
 
-      await $.tester.tap(find.text('أذونات التصوير').last);
+      // TAS-936: the bottom tab label is «التصوير» (full name in its tooltip).
+      await $.tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('التصوير'),
+        ),
+      );
       await $.tester.pump(const Duration(seconds: 1));
       // TAS-552: the seed permission's own menu. The list shows the newest
       // first, and another approved permission (a sweep's) can come before
