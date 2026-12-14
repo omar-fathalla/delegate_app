@@ -348,11 +348,7 @@
       }
     }
   },
-  "inProgress": "جاري...",
   "missingCheckOut": "انصراف مش متسجل",
-  "@inProgress": {
-    "description": "Ongoing session indicator"
-  },
   "fullName": "الاسم الكامل",
   "@fullName": {
     "description": "Full name label"
@@ -1494,7 +1490,6 @@
   "recentBranchActivity": "آخر النشاط",
   "viewLog": "عرض السجل",
   "unknownBranch": "فرع غير محدد",
-  "onShift": "على رأس العمل",
   "durationHm": "{hours} س {minutes} د",
   "branchLabel": "الفرع: {cleanBranchName}",
   "homeRequestsSubtitle": "قدّم طلبات الإجازة والأعذار وتابع رصيدك",

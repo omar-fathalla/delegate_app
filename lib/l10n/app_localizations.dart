@@ -524,12 +524,6 @@ abstract class AppLocalizations {
   /// **'Duration: {hours}h {minutes}m'**
   String duration(String hours, String minutes);
 
-  /// Ongoing session indicator
-  ///
-  /// In en, this message translates to:
-  /// **'In progress...'**
-  String get inProgress;
-
   /// No description provided for @missingCheckOut.
   ///
   /// In en, this message translates to:
@@ -2677,12 +2671,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown branch'**
   String get unknownBranch;
-
-  /// No description provided for @onShift.
-  ///
-  /// In en, this message translates to:
-  /// **'On shift'**
-  String get onShift;
 
   /// No description provided for @durationHm.
   ///

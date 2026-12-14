@@ -249,9 +249,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get inProgress => 'جاري...';
-
-  @override
   String get missingCheckOut => 'انصراف مش متسجل';
 
   @override
@@ -1428,9 +1425,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get unknownBranch => 'فرع غير محدد';
-
-  @override
-  String get onShift => 'على رأس العمل';
 
   @override
   String durationHm(Object hours, Object minutes) {

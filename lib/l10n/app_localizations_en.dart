@@ -249,9 +249,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get inProgress => 'In progress...';
-
-  @override
   String get missingCheckOut => 'Check-out not recorded';
 
   @override
@@ -1426,9 +1423,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unknownBranch => 'Unknown branch';
-
-  @override
-  String get onShift => 'On shift';
 
   @override
   String durationHm(Object hours, Object minutes) {
