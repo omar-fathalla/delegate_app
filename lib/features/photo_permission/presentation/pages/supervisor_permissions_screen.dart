@@ -137,6 +137,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             )
           : null,
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
+        // TAS-932: a refused duplicate request is a snackbar plus a reload,
+        // not a load failure: keep the list instead of the error view.
+        buildWhen: (_, state) =>
+            !(state is PhotoPermissionError && state.alreadyExists),
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
             showTashilSnackBar(
@@ -796,23 +800,11 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
 
   void _showCreateRequestSheet(BuildContext context) {
     if (widget.supervisorDelegate.role == UserRole.organizationAdmin) return;
-    final state = context.read<PhotoPermissionBloc>().state;
-    if (state is PhotoPermissionsLoaded) {
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      final hasActiveOrPending = state.permissions.any((p) {
-        final isPending = p.status.toLowerCase() == 'pending';
-        final isActive = p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart);
-        return isPending || isActive;
-      });
-
-      if (hasActiveOrPending) {
-        showTashilSnackBar(context, _l10n.sppAlreadyActive);
-        return;
-      }
-    }
-
+    // TAS-932: no check on the loaded list here. The list is a one-time
+    // snapshot of the company's permissions and may be stale (a request
+    // refused meanwhile still shows as pending), so requestPhotoPermission
+    // decides: it checks the company across chains in a transaction, and an
+    // `already-exists` answer shows the message and reloads the list.
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
