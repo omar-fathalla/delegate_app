@@ -190,6 +190,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return const AuthFailure(
           'بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.',
         );
+      // TAS-896: the phone step of the login could not be prepared.
+      case 'phone_linked_elsewhere':
+        return const AuthFailure(
+          'رقم الجوال مرتبط بحساب آخر، فلا يمكن إرسال رمز التحقق. تواصل مع الدعم الفني.',
+          'phone_linked_elsewhere',
+        );
+      case 'otp_phone_unavailable':
+        return const AuthFailure(
+          'تعذر تجهيز التحقق من رقم الجوال. يرجى المحاولة مرة أخرى.',
+          'otp_phone_unavailable',
+        );
       case 'rate_limited':
         return const DelegateRateLimitFailure(
           'تم تجاوز عدد المحاولات. يرجى المحاولة لاحقاً.',

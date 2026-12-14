@@ -44,10 +44,14 @@ const int _kPageSize = 15;
 /// No-ops unless [WebRuntimePolicy.isWeb] is true, so a mobile call cannot
 /// replace [NotificationsPage]. [bloc] is for previews; the app builds one
 /// from the same factory the notifications page uses.
+///
+/// [onUnreadCount] gets the sheet's unread count while it is open, so the
+/// header bell can follow «تعليم الكل»، القراءة والحذف at once (TAS-957).
 Future<void> showHrNotificationsSideSheet(
   BuildContext context, {
   required Delegate delegate,
   NotificationBloc? bloc,
+  ValueChanged<int>? onUnreadCount,
 }) async {
   if (!WebRuntimePolicy.isWeb) return;
 
@@ -57,31 +61,30 @@ Future<void> showHrNotificationsSideSheet(
       ?.notifier;
   final ownsBloc = bloc == null;
   final resolved = bloc ?? di.sl<NotificationBloc>();
+  // TAS-825: the sheet counts unread items from the list, so no
+  // SubscribeToUnreadCount (a second full fetch that could land late).
   if (ownsBloc) {
-    resolved
-      ..add(
-        LoadNotifications(
-          delegateUid: delegate.uid,
-          organizationId: delegate.organizationUID,
-          phoneNumber: delegate.phoneNumber,
-          userRole: delegate.role.name,
-          accountCreatedAt: delegate.createdAt,
-        ),
-      )
-      ..add(
-        SubscribeToUnreadCount(
-          delegateUid: delegate.uid,
-          organizationId: delegate.organizationUID,
-          phoneNumber: delegate.phoneNumber,
-          userRole: delegate.role.name,
-          accountCreatedAt: delegate.createdAt,
-        ),
-      );
+    resolved.add(
+      LoadNotifications(
+        delegateUid: delegate.uid,
+        organizationId: delegate.organizationUID,
+        phoneNumber: delegate.phoneNumber,
+        userRole: delegate.role.name,
+        accountCreatedAt: delegate.createdAt,
+      ),
+    );
   }
 
   final scrim = Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32);
   final direction = Directionality.of(context);
   bridge?.setSheetOpen(true);
+  final unreadSub = onUnreadCount == null
+      ? null
+      : resolved.stream
+            .where((s) => s is NotificationLoaded)
+            .map((s) => (s as NotificationLoaded).unreadCount)
+            .distinct()
+            .listen(onUnreadCount);
   try {
     await Navigator.of(context).push<void>(
       _HrNotificationsSheetRoute(
@@ -100,6 +103,12 @@ Future<void> showHrNotificationsSideSheet(
     );
   } finally {
     bridge?.setSheetOpen(false);
+    if (unreadSub != null) {
+      // A delete sent on pop (undo snackbar still up) lowers the count in
+      // the bloc a few microtasks later; let it reach the bell first.
+      await Future<void>.delayed(Duration.zero);
+      await unreadSub.cancel();
+    }
     if (ownsBloc) await resolved.close();
     final node = bridge?.notificationsFocus;
     if (node != null && node.context != null) {
@@ -192,11 +201,23 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
 
   void _markAll() {
     final delegate = widget.delegate;
-    context.read<NotificationBloc>().add(
+    final bloc = context.read<NotificationBloc>();
+    final state = bloc.state;
+    // TAS-825: the unread ids on screen (own and shared), so the shared
+    // ones get readBy too.
+    final ids = state is NotificationLoaded
+        ? [
+            for (final n in state.notifications)
+              if (!n.isRead) n.id,
+          ]
+        : const <String>[];
+    if (ids.isEmpty) return;
+    bloc.add(
       MarkAllAsRead(
         delegateUid: delegate.uid,
         organizationId: delegate.organizationUID,
         phoneNumber: delegate.phoneNumber,
+        notificationIds: ids,
       ),
     );
   }

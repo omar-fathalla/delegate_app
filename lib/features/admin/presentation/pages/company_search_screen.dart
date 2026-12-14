@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../injection_container.dart' as di;
 import '../../../../l10n/app_localizations.dart';
@@ -51,7 +52,7 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
 
   /// Initialize organization UID from parameter or cached user data
   void _initializeOrganizationUID() {
-    if (widget.organizationUID != null) {
+    if (widget.organizationUID?.isNotEmpty == true) {
       _actualOrganizationUID = widget.organizationUID;
       developer.log(
         '🏢 استخدام organizationUID من المعامل: $_actualOrganizationUID',
@@ -62,14 +63,45 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
       final cachedDelegate = CurrentSession.orFallback(
         authLocalDataSource.getCachedDelegateData,
       );
-      if (cachedDelegate != null) {
+      if (cachedDelegate != null &&
+          cachedDelegate.organizationUID.isNotEmpty) {
         _actualOrganizationUID = cachedDelegate.organizationUID;
         developer.log(
           '🏢 استخدام organizationUID من البيانات المحفوظة: $_actualOrganizationUID',
         );
       } else {
+        // TAS-979: a super admin has no chain of their own; they pick one
+        // first instead of searching an empty Firestore path.
         developer.log('❌ لم يتم العثور على organizationUID');
+        _loadChains();
       }
+    }
+  }
+
+  List<({String id, String name})>? _chains;
+
+  Future<void> _loadChains() async {
+    try {
+      final snap = await di.sl<FirebaseFirestore>()
+          .collection('organizations')
+          .get();
+      final chains = [
+        for (final d in snap.docs)
+          (id: d.id, name: (d.data()['name'] ?? d.id).toString()),
+      ]..sort((a, b) => a.name.compareTo(b.name));
+      if (mounted) setState(() => _chains = chains);
+    } catch (e) {
+      developer.log('❌ تحميل السلاسل فشل: $e');
+      if (mounted) setState(() => _chains = const []);
+    }
+  }
+
+  void _onChainSelected(String? id) {
+    if (id == null || id == _actualOrganizationUID) return;
+    setState(() => _actualOrganizationUID = id);
+    context.read<CompanySearchBloc>().add(const ClearSearchRequested());
+    if (_searchController.text.trim().isNotEmpty) {
+      _onSearchSubmitted(_searchController.text);
     }
   }
 
@@ -135,42 +167,23 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    // Show error if no organization UID
-    if (_actualOrganizationUID == null) {
-      return Scaffold(
-        backgroundColor: colorScheme.surface,
-        appBar: AppBar(
-          title: Text(l10n.searchCompanies),
-          backgroundColor: colorScheme.surface,
-        ),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline_rounded,
-                size: 64,
-                color: colorScheme.error,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'لم يتم العثور على معرف المنظمة',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: colorScheme.error,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'يرجى تسجيل الدخول مرة أخرى',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final chainPicker = _chains == null
+        ? null
+        : Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 0),
+            child: DropdownMenu<String>(
+              key: const Key('company_search_chain_picker'),
+              expandedInsets: EdgeInsets.zero,
+              label: Text(isArabic ? 'السلسلة' : 'Chain'),
+              leadingIcon: const Icon(Icons.store_rounded),
+              onSelected: _onChainSelected,
+              dropdownMenuEntries: [
+                for (final c in _chains!)
+                  DropdownMenuEntry(value: c.id, label: c.name),
+              ],
+            ),
+          );
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -193,6 +206,7 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
       ),
       body: Column(
         children: [
+          ?chainPicker,
           // Search Bar
           Padding(
             padding: const EdgeInsets.all(16.0),
@@ -240,7 +254,11 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
           Icon(Icons.search_rounded, size: 64, color: colorScheme.outline),
           const SizedBox(height: 16),
           Text(
-            l10n.searchCompaniesHint,
+            _actualOrganizationUID == null
+                ? (Localizations.localeOf(context).languageCode == 'ar'
+                    ? 'اختار السلسلة الأول، وبعدين ابحث بكود الشركة'
+                    : 'Pick a chain first, then search by company code')
+                : l10n.searchCompaniesHint,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),

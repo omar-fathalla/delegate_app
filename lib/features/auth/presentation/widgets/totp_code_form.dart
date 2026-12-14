@@ -372,8 +372,8 @@ Future<T?> showTotpAdaptiveSheet<T>(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
+    // TAS-625: the drag handle comes from the sheet theme.
     builder: (sheetContext) {
-      final colorScheme = Theme.of(sheetContext).colorScheme;
       return Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
@@ -381,28 +381,11 @@ Future<T?> showTotpAdaptiveSheet<T>(
         child: SingleChildScrollView(
           padding: const EdgeInsetsDirectional.fromSTEB(
             TashilSpacing.xl,
-            TashilSpacing.md,
+            0,
             TashilSpacing.xl,
             TashilSpacing.xl,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              builder(sheetContext),
-            ],
-          ),
+          child: builder(sheetContext),
         ),
       );
     },

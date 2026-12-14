@@ -399,7 +399,6 @@ mixin _AdminHomeHelpers {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (modalContext) {
         return _AttendanceDetailsBottomSheet(
           adminDelegate: adminDelegate,
@@ -1053,7 +1052,6 @@ class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CompanyExclusiveCardIntro(
-              isArabic: isArabic,
               isFreePromotion: SubscriptionCycleHelper.isFreePromotionActive(
                 null,
                 adminDelegate.companyUID,
@@ -1408,9 +1406,10 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
           // TAS-600 review: the «إدارة الشركات» button had no action
           // (`onPressed: () {}`), so it is gone; company search stays.
           FilledButton.tonalIcon(
-            onPressed: () {
-              Navigator.pushNamed(context, '/admin/company-search');
-            },
+            key: const Key('admin_quick_company_search'),
+            // TAS-979: the app is `MaterialApp.router`, so open the go_router
+            // route; `Navigator.pushNamed` had no route table and never opened.
+            onPressed: () => context.push('/admin/company-search'),
             icon: const Icon(Icons.search_rounded),
             label: Text(AppLocalizations.of(context)!.searchCompanies),
           ),
@@ -1464,6 +1463,21 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
                   create: (_) => sl<PhotoPermissionBloc>(),
                   child: DelegateCameraCaptureScreen(delegate: adminDelegate),
                 ),
+              ),
+        ),
+      // TAS-979: a chain admin reaches company search (TAS-557 delegate
+      // counts) scoped to their own organization.
+      if (isOrgAdmin)
+        (
+          const Key('admin_quick_company_search'),
+          const AdminHomePrimaryIcon(Icons.search_rounded),
+          AppLocalizations.of(context)!.searchCompanies,
+          isArabic ? 'شركات السلسلة' : 'Chain companies',
+          () => context.push(
+                '/admin/company-search',
+                extra: adminDelegate.organizationUID.isNotEmpty
+                    ? adminDelegate.organizationUID
+                    : null,
               ),
         ),
       (
@@ -2199,26 +2213,14 @@ class _AttendanceDetailsBottomSheetState
     final absentCount = _allData.where((i) => i.isAbsent).length;
     final l10n = AppLocalizations.of(context)!;
 
+    // TAS-625: colour, shape and drag handle come from the sheet theme.
     return Material(
-      color: colorScheme.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: Container(
         height: media.size.height * 0.85,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           children: [
-            // Drag handle
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-
             // Sheet Title & Close
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

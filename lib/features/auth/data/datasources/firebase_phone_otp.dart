@@ -57,18 +57,19 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
     // Android: Play Services instant verification, or SMS Retriever when the
     // SMS contains this build's app hash. See SmartAuthSmsRetriever.
     //
-    // iOS: a silent APNs push. TODO(ios-apns): this callback does not run
-    // until APNs is configured for the iOS app — upload the APNs auth key in
-    // Firebase Console → Project settings → Cloud Messaging, enable Push
-    // Notifications on the Apple target, and register the iOS app. Until
-    // then iOS falls through to `codeSent` and the QuickType one-time-code
-    // bar. Do not block the build on that setup.
+    // iOS: a silent APNs push (APNs is set up on tashil-dev since TAS-334).
+    // When the push does not arrive (simulator, Background App Refresh off,
+    // slow network), Firebase falls back to a reCAPTCHA web page that
+    // returns to the app on the APP_URL_SCHEME URL. That URL belongs to the
+    // Firebase plugin, not the router: `FlutterDeepLinkingEnabled` is false
+    // in ios/Runner/Info.plist (TAS-1014), so GoRouter never shows «page not
+    // found» for it.
     //
     // `codeAutoRetrievalTimeout` is not a failure. Android stops waiting for
     // the SMS, and iOS stops waiting for the silent push. The typed / QuickType
     // field stays available.
     final verifying = auth.verifyPhoneNumber(
-      phoneNumber: e164Phone,
+      phoneNumber: otpTargetPhone(auth.currentUser?.phoneNumber, e164Phone),
       timeout: DelegateOtpConfig.resendCooldown,
       forceResendingToken: forceResendingToken,
       verificationCompleted: (credential) async {
@@ -169,6 +170,22 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
       );
     }
 
+    // TAS-896: delegateLoginV2 linked the login phone on this user (sign-up
+    // is disabled, so the code can only go to a number a user holds). Prove
+    // possession with a phone sign-in on the same uid; the fresh ID token
+    // (sign_in_provider phone) is what confirmDelegateOtp checks.
+    if (linkedPhoneOf(user.phoneNumber) != null) {
+      try {
+        await user.reauthenticateWithCredential(credential);
+        // The callable must carry the phone sign-in's token, not a cached one.
+        await user.getIdToken(true);
+      } on FirebaseAuthException catch (again) {
+        throw phoneOtpExceptionForCode(again.code);
+      }
+      await _confirmServerPossession();
+      return;
+    }
+
     try {
       await user.linkWithCredential(credential);
     } on FirebaseAuthException catch (error) {
@@ -240,8 +257,27 @@ PhoneOtpLinkFailure failureForConfirmReason(String reason) {
     case 'phone_mismatch':
       return PhoneOtpLinkFailure.credentialAlreadyInUse;
     case 'not_signed_in':
+    // TAS-896: the login's OTP session is gone (used or 10 minutes old):
+    // only a new sign-in opens another one.
+    case 'otp_session_missing':
+    case 'stale_phone_auth':
       return PhoneOtpLinkFailure.notSignedIn;
     default:
       return PhoneOtpLinkFailure.other;
   }
 }
+
+/// TAS-896: the linked phone on the signed-in user, or null.
+@visibleForTesting
+String? linkedPhoneOf(String? phoneNumber) {
+  final phone = phoneNumber?.trim() ?? '';
+  return phone.isEmpty ? null : phone;
+}
+
+/// TAS-896: the number the code goes to. The server linked the login phone
+/// on the user (the same E.164 rules as [egyptianPhoneToE164]); when it did,
+/// send to exactly that number, so the code never goes to a number no user
+/// holds (17085 with sign-up disabled).
+@visibleForTesting
+String otpTargetPhone(String? linkedPhone, String typedE164) =>
+    linkedPhoneOf(linkedPhone) ?? typedE164;

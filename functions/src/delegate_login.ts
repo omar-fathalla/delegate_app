@@ -1,7 +1,8 @@
 import * as admin from "firebase-admin";
 import {logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
-import {moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
+import {DelegatePhoneLinkError, ensureDelegatePhone, moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
+import {DELEGATE_OTP_SESSIONS, OTP_SESSION_TTL_MS} from "./delegate_otp_session_logic";
 import {unbindScopeKeys} from "./device_unbind_notify_logic";
 import {
   DelegateCandidate,
@@ -15,6 +16,7 @@ import {
   lockStatus,
   optionalDeviceLabel,
   parseOtpEnforcementEnabled,
+  phoneToE164,
   rateLimitDocId,
   nationalIdRateLimitDocId,
   badCredentialsDetails,
@@ -313,16 +315,22 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       }),
     storeClaims: () => storeDelegateClaims(admin.auth(), uid, claims),
   });
-  // TAS-541: the OTP-linked phone follows the account this build uses, both
-  // ways (dlg_ build after a legacy one, and an older build after dlg_).
-  try {
-    await moveDelegatePhone(
-      admin.auth(),
-      uid === legacyUid ? delegateAuthUid(decision.primary.id, DLG_UID_SCHEME) : legacyUid,
-      uid,
-    );
-  } catch (error) {
-    console.error("delegateLoginV2 phone move failed", decision.primary.id);
+  const siblingUid = uid === legacyUid ? delegateAuthUid(decision.primary.id, DLG_UID_SCHEME) : legacyUid;
+  // TAS-896: the app runs the phone step when the server enforces OTP or the
+  // app says it will (Remote Config on before enforcement). The phone must
+  // sit on this Auth user before the app sends the code (sign-up is disabled,
+  // TAS-17), and an OTP session opens for confirmDelegateOtp.
+  const phoneStep = otpEnforcement || payload.otpStep === true;
+  if (phoneStep) {
+    await prepareOtpStep(uid, siblingUid, validated.phone, deviceDecision.deviceId, decision.primary.id);
+  } else {
+    // TAS-541: the OTP-linked phone follows the account this build uses, both
+    // ways (dlg_ build after a legacy one, and an older build after dlg_).
+    try {
+      await moveDelegatePhone(admin.auth(), siblingUid, uid);
+    } catch (error) {
+      console.error("delegateLoginV2 phone move failed", decision.primary.id);
+    }
   }
 
   const token = await admin.auth().createCustomToken(uid, claims);
@@ -387,6 +395,52 @@ async function mismatchContact(
 }
 
 /** Server switch. Missing doc / read error => false so login stays open. */
+/**
+ * TAS-896: puts the login phone on the Auth user and opens the OTP session.
+ * Fails closed: without a linked phone the app's code cannot be sent, so the
+ * sign-in stops with a fixed reason instead of a token. Logs carry no phone.
+ */
+async function prepareOtpStep(
+  uid: string,
+  siblingUid: string,
+  phone: string,
+  deviceId: string,
+  delegateId: string,
+): Promise<void> {
+  try {
+    const result = await ensureDelegatePhone(admin.auth(), uid, [siblingUid], phoneToE164(phone));
+    if (result !== "already") console.log("delegateLoginV2 otp phone", {delegateId, result});
+  } catch (error) {
+    const reason = error instanceof DelegatePhoneLinkError ? error.reason : "otp_phone_unavailable";
+    console.error("delegateLoginV2 otp phone failed", {delegateId, reason});
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      reason === "phone_linked_elsewhere" ?
+        "This phone number belongs to another account." :
+        "Phone verification is temporarily unavailable.",
+      {reason},
+    );
+  }
+  const nowMs = Date.now();
+  try {
+    await admin.firestore().collection(DELEGATE_OTP_SESSIONS).doc(uid).set({
+      uid,
+      delegateId,
+      deviceId,
+      createdAt: admin.firestore.Timestamp.fromMillis(nowMs),
+      expiresAt: admin.firestore.Timestamp.fromMillis(nowMs + OTP_SESSION_TTL_MS),
+      consumedAuthTime: null,
+    });
+  } catch (error) {
+    console.error("delegateLoginV2 otp session write failed", {delegateId});
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Phone verification is temporarily unavailable.",
+      {reason: "otp_phone_unavailable"},
+    );
+  }
+}
+
 async function readOtpEnforcementEnabled(): Promise<boolean> {
   try {
     const snap = await admin.firestore().doc(OTP_ENFORCEMENT_DOC).get();

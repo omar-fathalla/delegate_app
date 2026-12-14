@@ -142,6 +142,14 @@ void main() {
       t.widget<IconButton>(find.byKey(const Key('photo_month_next'))).onPressed,
       isNull,
     );
+    // TAS-626: one month back, «next» turns on, on primary too.
+    await t.tap(find.byKey(const Key('photo_month_previous')));
+    await t.pump();
+    expect(
+      t.widget<IconButton>(find.byKey(const Key('photo_month_next'))).onPressed,
+      isNotNull,
+    );
+    expect(fill('photo_month_next'), primary);
   });
 
   testWidgets('loading shows skeletons, not a placeholder 0', (t) async {

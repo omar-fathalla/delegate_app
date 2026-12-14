@@ -2,6 +2,7 @@
 // `/hr/<tab>/delegate/<id>`. Opening that address loads the delegate by id,
 // only from the signed-in HR user's company; a missing id or another
 // company's delegate shows an empty state. Fake data only.
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
@@ -82,8 +83,14 @@ void main() {
     await initializeDateFormatting('ar');
   });
 
+  setUp(() {
+    HRDelegateAttendanceDetailScreen.debugViewerScope = () async =>
+        const AttendanceViewerScope.company('co-alpha');
+  });
+
   tearDown(() {
     HRDelegateAttendanceDetailScreen.debugFirestore = null;
+    HRDelegateAttendanceDetailScreen.debugViewerScope = null;
     WebRuntimePolicy.debugReset();
   });
 
@@ -141,6 +148,131 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('TAS-980: a chain admin with no company opens a delegate of its chain',
+      () async {
+    final fs = await _store();
+    await fs.collection('users').doc('d-chain').set({
+      ..._delegateDoc('مندوب السلسلة', company: 'co-alpha'),
+      'organizationUID': 'o-chain',
+    });
+    await fs.collection('users').doc('d-multi').set({
+      ..._delegateDoc('مندوب متعدد', company: 'co-gamma'),
+      'organizationUID': 'o-first',
+      'organizationUIDs': ['o-first', 'o-chain'],
+    });
+    await fs.collection('users').doc('d-other-chain').set({
+      ..._delegateDoc('مندوب سلسلة أخرى', company: 'co-alpha'),
+      'organizationUID': 'o-other',
+    });
+    final chainAdmin = _hr(org: 'o-chain', company: '');
+    expect(
+      (await loadHrDelegateForDetailUrl(
+        firestore: fs,
+        delegateId: 'd-chain',
+        hrDelegate: chainAdmin,
+      ))?.uid,
+      'd-chain',
+    );
+    expect(
+      (await loadHrDelegateForDetailUrl(
+        firestore: fs,
+        delegateId: 'd-multi',
+        hrDelegate: chainAdmin,
+      ))?.uid,
+      'd-multi',
+    );
+    for (final id in ['d-other-chain', 'd-profile', 'd-missing', ' ']) {
+      expect(
+        await loadHrDelegateForDetailUrl(
+          firestore: fs,
+          delegateId: id,
+          hrDelegate: chainAdmin,
+        ),
+        isNull,
+        reason: id,
+      );
+    }
+    // Neither a company nor a chain: nothing.
+    expect(
+      await loadHrDelegateForDetailUrl(
+        firestore: fs,
+        delegateId: 'd-chain',
+        hrDelegate: _hr(org: '', company: ''),
+      ),
+      isNull,
+    );
+  });
+
+  test('TAS-991: a chain admin opens a delegate linked only by '
+      'organizationUIDs from its copy in the chain', () async {
+    final fs = await _store();
+    final chain = fs.collection('organizations').doc('o-chain');
+    // No readable users/{id} (the rules refuse it for this admin): only the
+    // copies. A top-level copy too, which must lose to the nested one.
+    await fs.collection('delegates').doc('d-copy').set({
+      ..._delegateDoc('نسخة قديمة', company: 'co-old'),
+      'uid': 'd-copy',
+      'organizationUID': 'o-chain',
+    });
+    await chain
+        .collection('companies')
+        .doc('co-gamma')
+        .collection('delegates')
+        .doc('d-copy')
+        .set({
+          ..._delegateDoc('مندوب نسخة السلسلة', company: 'co-gamma'),
+          'uid': 'd-copy',
+          'organizationUID': 'o-chain',
+          'nationalityID': '29900000000991',
+        });
+    // A copy without uid and a copy in another chain: not found.
+    await chain
+        .collection('companies')
+        .doc('co-gamma')
+        .collection('delegates')
+        .doc('d-no-uid')
+        .set({
+          ..._delegateDoc('من غير uid', company: 'co-gamma'),
+          'organizationUID': 'o-chain',
+        });
+    await fs
+        .collection('organizations')
+        .doc('o-other')
+        .collection('companies')
+        .doc('co-gamma')
+        .collection('delegates')
+        .doc('d-other-copy')
+        .set({
+          ..._delegateDoc('سلسلة تانية', company: 'co-gamma'),
+          'uid': 'd-other-copy',
+          'organizationUID': 'o-other',
+        });
+    final chainAdmin = _hr(org: 'o-chain', company: '');
+
+    final d = await loadHrDelegateForDetailUrl(
+      firestore: fs,
+      delegateId: 'd-copy',
+      hrDelegate: chainAdmin,
+    );
+    expect(d?.uid, 'd-copy');
+    expect(d?.fullName, 'مندوب نسخة السلسلة');
+    expect(d?.organizationUID, 'o-chain');
+    expect(d?.companyUID, 'co-gamma');
+    expect(d?.nationalityID, '29900000000991');
+
+    for (final id in ['d-no-uid', 'd-other-copy']) {
+      expect(
+        await loadHrDelegateForDetailUrl(
+          firestore: fs,
+          delegateId: id,
+          hrDelegate: chainAdmin,
+        ),
+        isNull,
+        reason: id,
+      );
+    }
   });
 
   group('openHrDelegateAttendanceDetailById', () {

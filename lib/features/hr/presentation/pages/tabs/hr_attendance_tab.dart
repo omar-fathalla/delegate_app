@@ -45,8 +45,10 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 /// Model representing a delegate's attendance record on a specific date for HR
 
 /// TAS-819: one day's built records and the branch names seen in them.
-typedef _HrDayLoad =
-    ({List<HRAttendanceRecord> records, Set<String> branchNames});
+typedef _HrDayLoad = ({
+  List<HRAttendanceRecord> records,
+  Set<String> branchNames,
+});
 
 /// TAS-852: a day load that stops with a message shown as is (no scope, a
 /// failed read that would make the day look clean).
@@ -354,6 +356,11 @@ class HRAttendanceTab extends StatefulWidget {
     this.viewBuilder,
   });
 
+  /// Tests only: replaces the signed-in viewer's scope lookup
+  /// (`users/{auth.uid}` + claims), so the tab can be pumped without Firebase.
+  @visibleForTesting
+  static Future<AttendanceViewerScope> Function()? debugViewerScopeOverride;
+
   @override
   State<HRAttendanceTab> createState() => _HRAttendanceTabState();
 }
@@ -442,6 +449,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   /// TAS-819: only the newest day load writes its result.
   final LatestLoadGate _dayLoads = LatestLoadGate();
 
+  /// TAS-940: generation of [_loadInitialData] (a newer reload wins).
+  int _initialLoads = 0;
+
   /// TAS-852: the signed-in viewer's scope, cached per Auth uid.
   String? _viewerScopeUid;
   AttendanceViewerScope? _viewerScope;
@@ -449,6 +459,8 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
   /// The viewer's scope from `users/{auth.uid}` + token claims, the source
   /// the rules read (TAS-852 review). Not from [HRAttendanceTab.hrDelegate].
   Future<AttendanceViewerScope> _resolveViewerScope() async {
+    final override = HRAttendanceTab.debugViewerScopeOverride;
+    if (override != null) return override();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return AttendanceViewerScope.denied;
     if (_viewerScopeUid == user.uid && _viewerScope != null) {
@@ -556,12 +568,45 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     // TAS-819 review: a reload makes any running day load stale at once
     // (its own day load takes the newest ticket later).
     _dayLoads.begin();
+    // TAS-940 review: its own counter, so a day load started meanwhile (a
+    // date arrow, a refresh) never cancels the branches/delegates load.
+    final initialLoad = ++_initialLoads;
     setState(() {
       _isLoading = true;
       _errors.reload();
       _loadError = null;
     });
 
+    // TAS-940: a viewer with no company or chain (a super admin from «HR
+    // System») gets no day query anyway, so stop here with the message. The
+    // delegates read below has no scope for them and scans every chain and
+    // company one by one: on the web the spinner stayed for 50s+ before the
+    // message, and every open paid for that scan. Only that case stops here:
+    // «denied» (also a session not restored yet) keeps the old path.
+    HrDayQueryPlan? plan;
+    try {
+      plan = hrDayQueryPlan(await _resolveViewerScope());
+    } catch (_) {
+      // Claims read failed: the day load below retries it and shows the
+      // retry message (unchanged path).
+    }
+    if (!mounted || initialLoad != _initialLoads) return;
+    if (plan?.blocked == HrDayBlockReason.pickCompanyOrChain) {
+      final l10n = _l10n;
+      setState(() {
+        _populateAvailableChains();
+        // TAS-830 split the tab's error: «pick a scope» blocks the whole
+        // load like a delegates error, so only a reload clears it.
+        _errors.delegatesError = l10n.hrAttPickCompanyOrChain;
+        _isLoading = false;
+      });
+      return;
+    }
+    return _loadDelegatesAndDay();
+  }
+
+  /// Branches, the company's delegates, then the selected day.
+  Future<void> _loadDelegatesAndDay() async {
     try {
       // 1. Load branches to calculate geofence distances accurately.
       // TAS-259: the full list is needed (name/substring/nearest-500m
@@ -727,8 +772,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
           final end = endTs is Timestamp ? endTs.toDate() : start;
           final startCal = DateTime(start.year, start.month, start.day);
           final endCal = DateTime(end.year, end.month, end.day, 23, 59, 59);
-          if (!selectedCal.isBefore(startCal) &&
-              !selectedCal.isAfter(endCal)) {
+          if (!selectedCal.isBefore(startCal) && !selectedCal.isAfter(endCal)) {
             final delId = (data['delegateUid'] ?? data['delegateUID'] ?? '')
                 .toString();
             if (delId.isNotEmpty) {
@@ -790,8 +834,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final isOnLeave = leaveData != null;
       final leaveReason = leaveData?['reason']?.toString();
       final leaveType =
-          leaveData?['type']?.toString() ??
-          leaveData?['leaveType']?.toString();
+          leaveData?['type']?.toString() ?? leaveData?['leaveType']?.toString();
       DateTime? checkIn;
       DateTime? checkOut;
       String? branch;
@@ -898,9 +941,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
             now: DateTime.now(),
           )) {
         final now = DateTime.now();
-        final isPastDate = day.isBefore(
-          DateTime(now.year, now.month, now.day),
-        );
+        final isPastDate = day.isBefore(DateTime(now.year, now.month, now.day));
         final isElapsedAutoClose =
             now.difference(checkIn) >= kAttendanceAutoCloseAfter;
 

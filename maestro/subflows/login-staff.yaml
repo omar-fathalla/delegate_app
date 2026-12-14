@@ -43,13 +43,14 @@ appId: com.tashil.delegate.dev
 # «أدخل كلمة المرور» only shows after submit, when the local validation saw
 # an empty password (enterPassword2; the field label is «كلمة المرور» and
 # the other hint says «يرجى إدخال…», so neither matches). The error can be
-# merged into the field's semantics, hence the multi-line regex. Retyping
-# here never adds a server attempt: validation stopped the first one.
+# merged into the field's semantics, after a new line or after «, » (seen
+# on Android, TAS-975), hence «[\s\S]*» and not «.*» («.» skips «\n»).
+# Retyping here never adds a server attempt: validation stopped the first one.
 - runFlow:
     when:
       visible: "[\\s\\S]*أدخل كلمة المرور[\\s\\S]*"
     commands:
-      - tapOn: "كلمة المرور(\\n.*)?"
+      - tapOn: "كلمة المرور[\\s\\S]*"
       - inputText: ${TASHIL_MAESTRO_DEV_SECRET}
       - runFlow:
           when:

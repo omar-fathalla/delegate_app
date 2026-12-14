@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
@@ -188,24 +189,26 @@ ThemeData _theme() {
   return t.copyWith(textTheme: t.textTheme.apply(fontFamily: 'Cairo'));
 }
 
-Widget _app(Widget home) => MaterialApp(
+Widget _app(Widget home, {Locale locale = const Locale('ar')}) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: _theme(),
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
-  locale: const Locale('ar'),
+  locale: locale,
   home: home,
 );
 
 Future<void> _pumpView(
   WidgetTester t,
   Size size,
-  HrHomeOverviewData data,
-) async {
+  HrHomeOverviewData data, {
+  Locale locale = const Locale('ar'),
+}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   await t.pumpWidget(
     _app(
+      locale: locale,
       Scaffold(
         body: HrHomeOverviewView(
           data: data,
@@ -501,6 +504,59 @@ void main() {
       expect(find.text(duties[1].desc), findsOneWidget);
       expect(find.text(duties[0].desc), findsNothing);
     });
+
+    testWidgets(
+      'duties guide follows the app language, also when it changes (TAS-948)',
+      (t) async {
+        await _pumpView(
+          t,
+          const Size(1440, 2400),
+          _data(),
+          locale: const Locale('en'),
+        );
+        final card = find.byKey(const ValueKey('hr_home_duties_card'));
+        final arabic = RegExp(r'[\u0600-\u06FF]');
+        final en = adminHomeDuties(_supervisor, isArabic: false);
+        // The trailing ':' is dropped from the English titles too.
+        expect(
+          find.descendant(
+            of: card,
+            matching: find.text('1. Delegate Attendance & Compliance Tracking'),
+          ),
+          findsOneWidget,
+        );
+        await t.tap(find.text('2. Manage & Activate Photo Permissions'));
+        await t.pumpAndSettle();
+        expect(find.text(en[1].desc), findsOneWidget);
+        final texts = t
+            .widgetList<Text>(
+              find.descendant(of: card, matching: find.byType(Text)),
+            )
+            .map((w) => w.data ?? w.textSpan?.toPlainText() ?? '')
+            .where(arabic.hasMatch)
+            .toList();
+        expect(texts, isEmpty, reason: 'no Arabic in the English card');
+
+        // Switch to Arabic while the page is open.
+        await t.pumpWidget(
+          _app(
+            Scaffold(
+              body: HrHomeOverviewView(
+                data: _data(),
+                actions: _actions(),
+                clock: () => _clockNow,
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('2. إدارة وتفعيل أذونات التصوير'), findsOneWidget);
+        expect(
+          find.text('2. Manage & Activate Photo Permissions'),
+          findsNothing,
+        );
+      },
+    );
   });
 
   group('table, filters and search', () {
@@ -643,6 +699,172 @@ void main() {
       expect(_opened.single.delegate.uid, '1007');
       await t.tap(find.byKey(const ValueKey('hr_home_attendance_log_link')));
       expect(_log, ['attendance_log']);
+    });
+  });
+
+  // TAS-941: chain names on /hr/home follow the app language; the raw name
+  // stays the key and the filter value.
+  group('chain names follow the app language (TAS-941)', () {
+    const raw = 'فتح الله (تجريبي)';
+    HrHomeOverviewData data() {
+      HRAttendanceRecord row(String uid, String org) => HRAttendanceRecord(
+        delegate: _person(uid, 'مندوب $uid', org: org, code: 'TS-$uid'),
+        branchName: 'فرع سموحة',
+        checkInTime: _at(9, 0),
+      );
+      return HrHomeOverviewData(
+        delegate: _supervisor,
+        isLoading: false,
+        errorMessage: null,
+        records: [row('3001', raw), row('3002', 'Fake Test Organization')],
+        chains: const [raw, 'Fake Test Organization'],
+        unreadNotifications: 0,
+        isFreePromotion: false,
+      );
+    }
+
+    for (final (locale, shown) in const [
+      (Locale('en'), 'Fathalla Market'),
+      (Locale('ar'), 'فتح الله ماركت'),
+    ]) {
+      testWidgets('chips, filter and table (${locale.languageCode})', (
+        t,
+      ) async {
+        await _pumpView(t, const Size(1440, 2000), data(), locale: locale);
+
+        // Chip: translated text, tooltip and semantics; raw key.
+        final chip = find.byKey(const ValueKey('hr_home_chain_chip_$raw'));
+        expect(chip, findsOneWidget);
+        expect(
+          t
+              .widget<Text>(
+                find.byKey(const ValueKey('hr_home_chain_chip_label_$raw')),
+              )
+              .data,
+          shown,
+        );
+        expect(
+          find.ancestor(
+            of: chip,
+            matching: find.byWidgetPredicate(
+              (w) => w is Tooltip && w.message == shown,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.ancestor(
+            of: chip,
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.label == shown,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(raw), findsNothing);
+        // Unknown names stay as they are.
+        expect(find.text('Fake Test Organization'), findsWidgets);
+
+        // Table chain column.
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('hr_home_row_3001')),
+            matching: find.text(shown),
+          ),
+          findsOneWidget,
+        );
+
+        // Filter: translated item and selected label, raw value still filters.
+        await t.tap(find.byKey(const ValueKey('hr_home_filter_chain')));
+        await t.pumpAndSettle();
+        await t.tap(find.text(shown).last);
+        await t.pumpAndSettle();
+        expect(_visibleRowUids(t), ['3001']);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('hr_home_filter_chain')),
+            matching: find.text(shown),
+          ),
+          findsOneWidget,
+        );
+
+        // Chip tap still sends the raw name (it toggles the same filter off).
+        await t.tap(chip);
+        await t.pump();
+        expect(_visibleRowUids(t).toSet(), {'3001', '3002'});
+      });
+    }
+
+    testWidgets('absent list subtitle and chip order follow the shown name', (
+      t,
+    ) async {
+      final base = data();
+      await _pumpView(
+        t,
+        const Size(1440, 2000),
+        HrHomeOverviewData(
+          delegate: base.delegate,
+          isLoading: false,
+          errorMessage: null,
+          records: [
+            ...base.records,
+            HRAttendanceRecord(
+              delegate: _person('3009', 'غائب', org: raw, code: 'TS-3009'),
+            ),
+          ],
+          chains: const ['Zeta Org', raw, 'كارفور'],
+          unreadNotifications: 0,
+          isFreePromotion: false,
+        ),
+        locale: const Locale('en'),
+      );
+      // Sorted by the shown names: Carrefour, Fathalla Market, Zeta Org.
+      final chipKeys = find
+          .byWidgetPredicate((w) {
+            final k = w.key;
+            return k is ValueKey<String> &&
+                k.value.startsWith('hr_home_chain_chip_') &&
+                !k.value.startsWith('hr_home_chain_chip_label_');
+          })
+          .evaluate()
+          .map((e) => (e.widget.key! as ValueKey<String>).value)
+          .toList();
+      expect(chipKeys, [
+        'hr_home_chain_chip_كارفور',
+        'hr_home_chain_chip_$raw',
+        'hr_home_chain_chip_Zeta Org',
+      ]);
+
+      await t.tap(find.byKey(const ValueKey('hr_home_stat_absent')));
+      await t.pumpAndSettle();
+      final list = find.byKey(const ValueKey('hr_home_absent_list'));
+      expect(
+        find.descendant(
+          of: list,
+          matching: find.text('TS-3009 · Fathalla Market'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('avatar letter follows the shown name, tint the raw name', (
+      t,
+    ) async {
+      await _pumpView(
+        t,
+        const Size(1440, 2000),
+        data(),
+        locale: const Locale('en'),
+      );
+      final avatar = find.descendant(
+        of: find.byKey(const ValueKey('hr_home_chain_chip_$raw')),
+        matching: find.byType(HrChainAvatar),
+      );
+      expect(
+        find.descendant(of: avatar, matching: find.text('F')),
+        findsOneWidget,
+      );
+      expect(t.widget<HrChainAvatar>(avatar).chain, raw);
     });
   });
 
@@ -972,6 +1194,11 @@ void main() {
     ) async {
       t.view.physicalSize = const Size(1440, 2000);
       t.view.devicePixelRatio = 1;
+      // TAS-940: the tab checks the viewer's scope before any read; no user
+      // is signed in here, so give it the supervisor's company scope.
+      HRAttendanceTab.debugViewerScopeOverride = () async =>
+          const AttendanceViewerScope.company('comp-alpha');
+      addTearDown(() => HRAttendanceTab.debugViewerScopeOverride = null);
       await t.pumpWidget(
         _app(
           Scaffold(
@@ -1057,9 +1284,10 @@ void main() {
                 delegate: _supervisor,
                 // Record the requested tab at the moment the shell switches,
                 // so a kept-alive page already sees it.
-                onNavigateToTab: (i) => navigated.add(
-                  (i, DelegateSubscriptionRequestsWeb.requestedTab.value),
-                ),
+                onNavigateToTab: (i) => navigated.add((
+                  i,
+                  DelegateSubscriptionRequestsWeb.requestedTab.value,
+                )),
               ),
             ),
           ),

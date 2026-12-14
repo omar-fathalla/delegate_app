@@ -15,7 +15,7 @@ const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
-const {doc, setDoc, updateDoc, addDoc, collection, serverTimestamp, arrayUnion} = require("firebase/firestore");
+const {doc, setDoc, getDoc, updateDoc, addDoc, collection, serverTimestamp, arrayUnion} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas51r-org";
 const CO = "seed-fake-tas51r-co";
@@ -156,5 +156,46 @@ describe("TAS-661: deletedBy delete (the app's exact write)", () => {
       {deletedBy: arrayUnion("hr-a")}, {merge: true}));
     await assertDeniedByRule(setDoc(doc(as("hr-a"), "notifications/shared-all"),
       {deletedBy: arrayUnion("admin-a")}, {merge: true}));
+  });
+});
+
+// TAS-825: «تعليم الكل كمقروء» writes readBy alone on every notification the
+// user sees, and isRead only on its own (the delegateUid query). readBy-only
+// must pass on a shared doc, a phone_ doc and a privileged staff alert, where
+// isRead is refused, so the separate readBy writes never fail on them.
+describe("TAS-825: mark all read (the app's exact writes)", () => {
+  before(async () => env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "notifications/tas825-shared"), {
+      delegateUid: "all", title: "Fake", isRead: false, readBy: ["someone-else"], fake: true,
+    });
+    await setDoc(doc(db, "notifications/tas825-phone"), {
+      delegateUid: "phone_01000000000", title: "Fake", isRead: false, fake: true,
+    });
+    await setDoc(doc(db, "notifications/tas825-priv"), {
+      delegateUid: "del-a", type: "delegate_profile_edit", title: "Fake", isRead: false, fake: true,
+    });
+  }));
+
+  test("readBy alone on a shared notification is allowed", async () => {
+    await assertSucceeds(updateDoc(doc(as("hr-a"), "notifications/tas825-shared"), {readBy: arrayUnion("hr-a")}));
+  });
+  test("isRead on the same shared notification is refused", async () => {
+    await assertDeniedByRule(updateDoc(doc(as("hr-a"), "notifications/tas825-shared"),
+      {isRead: true, readAt: serverTimestamp()}));
+  });
+  test("readBy alone on a phone_ notification is allowed for the delegate", async () => {
+    await assertSucceeds(updateDoc(doc(delegate(), "notifications/tas825-phone"), {readBy: arrayUnion("del-a")}));
+  });
+  // The app skips a doc whose readBy update and re-read are both refused:
+  // that is what the rules answer for a doc deleted after the list loaded.
+  test("a deleted notification: the readBy update and the read are both refused", async () => {
+    await assertDeniedByRule(updateDoc(doc(as("hr-a"), "notifications/tas825-deleted"), {readBy: arrayUnion("hr-a")}));
+    await assertDeniedByRule(getDoc(doc(as("hr-a"), "notifications/tas825-deleted")));
+  });
+  test("readBy alone on a privileged staff alert is allowed; isRead is refused", async () => {
+    await assertSucceeds(updateDoc(doc(delegate(), "notifications/tas825-priv"), {readBy: arrayUnion("del-a")}));
+    await assertDeniedByRule(updateDoc(doc(delegate(), "notifications/tas825-priv"),
+      {isRead: true, readAt: serverTimestamp()}));
   });
 });

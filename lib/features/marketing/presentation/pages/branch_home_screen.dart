@@ -22,6 +22,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/widgets/app_loading_indicator.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -645,48 +646,22 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           body = _buildLoadingSkeletons(colorScheme);
         }
 
-        final content = Stack(
-          children: [
-            body,
-            // ─── FAB: إضافة فرع ───────────────────────────────────────────
-            // TAS-403: hidden while the keyboard is open, so it never sits
-            // on the row actions («فحص»، اتصال، الضغطة الطويلة على الحالة).
-            // The 100dp gap at the end of the list keeps the last row clear
-            // of it once the keyboard closes.
-            Positioned(
-              bottom: 16,
-              left: 16,
-              child: Builder(
-                builder: (context) {
-                  final keyboardOpen = _keyboardOpen;
-                  return IgnorePointer(
-                    ignoring: keyboardOpen,
-                    child: AnimatedScale(
-                      key: const Key('branch_home_add_fab_scale'),
-                      scale: keyboardOpen ? 0 : 1,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : (keyboardOpen
-                                ? AppMotionDurations.short3
-                                : AppMotionDurations.short4),
-                      curve: keyboardOpen
-                          ? AppMotionCurves.emphasizedAccelerate
-                          : AppMotionCurves.emphasizedDecelerate,
-                      child: FloatingActionButton.extended(
-                        key: const Key('branch_home_add_fab'),
-                        heroTag: null,
-                        onPressed: () => _showBranchPicker(context),
-                        icon: const Icon(Icons.add_location_alt_rounded),
-                        label: Text(_l10n.marketingAddBranch),
-                        elevation: 3,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
+        // TAS-820: inside a shell (AdminMainScreen / MarketingMainScreen)
+        // the FAB is drawn on the shell's Scaffold through ShellFab, so a
+        // snackbar that stays until closed (TAS-593) floats above it. On its
+        // own: the route with an app bar (branch_attendance, never in a
+        // shell) uses its own Scaffold's FAB, and the bare screen (no
+        // Scaffold) keeps the FAB in a Stack as before.
+        final shellHosted = ShellFabHost.maybeOf(context) != null;
+        final fab = _addBranchFab();
+        final Widget content = widget.showAppBar || shellHosted
+            ? body
+            : Stack(
+                children: [
+                  body,
+                  Positioned(bottom: 16, left: 16, child: fab),
+                ],
+              );
 
         if (widget.showAppBar) {
           return Scaffold(
@@ -740,11 +715,47 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               ],
             ),
             body: content,
+            floatingActionButton: fab,
           );
         }
 
-        return content;
+        return ShellFab(fab: shellHosted ? fab : null, child: content);
       },
+    );
+  }
+
+  // ─── FAB: إضافة فرع ─────────────────────────────────────────────────────
+  // TAS-403: hidden while the keyboard is open, so it never sits on the row
+  // actions («فحص»، اتصال، الضغطة الطويلة على الحالة). The 100dp gap at the
+  // end of the list keeps the last row clear of it once the keyboard closes.
+  // TAS-820: built with this State's context (below the screen's
+  // BlocProvider), never a context of where it is drawn: on the shell it
+  // sits outside the BlocProvider, so context.read<MarketingBloc>() there
+  // would throw ProviderNotFound.
+  Widget _addBranchFab() {
+    final keyboardOpen = _keyboardOpen;
+    return IgnorePointer(
+      ignoring: keyboardOpen,
+      child: AnimatedScale(
+        key: const Key('branch_home_add_fab_scale'),
+        scale: keyboardOpen ? 0 : 1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : (keyboardOpen
+                  ? AppMotionDurations.short3
+                  : AppMotionDurations.short4),
+        curve: keyboardOpen
+            ? AppMotionCurves.emphasizedAccelerate
+            : AppMotionCurves.emphasizedDecelerate,
+        child: FloatingActionButton.extended(
+          key: const Key('branch_home_add_fab'),
+          heroTag: null,
+          onPressed: () => _showBranchPicker(context),
+          icon: const Icon(Icons.add_location_alt_rounded),
+          label: Text(_l10n.marketingAddBranch),
+          elevation: 3,
+        ),
+      ),
     );
   }
 
@@ -2143,9 +2154,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
     Widget buildConfirmContent(BuildContext modalContext) {
       return Padding(
+        // TAS-625: on the mobile sheet the drag handle comes from the theme.
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           24 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -2153,19 +2165,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isDesktop) ...[
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
             Row(
               children: [
                 Icon(Icons.delete_rounded, color: colorScheme.error, size: 24),
@@ -2368,7 +2367,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.transparent,
         builder: (sheetCtx) => _ExportExcelBottomSheet(
           selectedDate: _selectedDate,
           branches: branches,
@@ -2488,7 +2486,9 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
   List<Map<String, String>> _organizations = [];
   String? _selectedOrgUID;
   bool _loading = true;
-  String? _error;
+  /// TAS-916: set when the Firestore web client died; the reload message is
+  /// resolved in `build` like [_loadFailed].
+  bool _clientDead = false;
 
   /// Set when loading failed with a generic error. The text is resolved in
   /// `build`, because `_loadData` may throw synchronously from `initState`,
@@ -2645,11 +2645,12 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       }
     } catch (e, st) {
       debugPrint('AddBranchPicker: failed to load branches: $e\n$st');
-      FirestoreClientHealth.report(e);
+      // TAS-916: report() is true on web only, where a page reload exists.
+      final clientDead = FirestoreClientHealth.report(e);
       if (mounted) {
         setState(() {
-          if (FirestoreClientHealth.isClientDeadError(e)) {
-            _error = FirestoreClientHealth.reloadMessage;
+          if (clientDead) {
+            _clientDead = true;
           } else {
             _loadFailed = true;
           }
@@ -2977,7 +2978,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null || _loadFailed
+                : _clientDead || _loadFailed
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2988,18 +2989,29 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           color: colorScheme.error,
                         ),
                         const SizedBox(height: 8),
-                        Text(_error ?? _l10n.mktLoadBranchesFailed),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _loading = true;
-                              _error = null;
-                              _loadFailed = false;
-                            });
-                            _loadData();
-                          },
-                          child: Text(_l10n.retry),
+                        Text(
+                          _clientDead
+                              ? _l10n.firestoreReloadMessage
+                              : _l10n.mktLoadBranchesFailed,
                         ),
+                        // TAS-916: a dead web client fails every retry
+                        // until the page reloads, so offer the reload.
+                        if (_clientDead)
+                          TextButton(
+                            onPressed: FirestoreClientHealth.reloadPage,
+                            child: Text(_l10n.firestoreReloadButton),
+                          )
+                        else
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _loading = true;
+                                _loadFailed = false;
+                              });
+                              _loadData();
+                            },
+                            child: Text(_l10n.retry),
+                          ),
                       ],
                     ),
                   )
@@ -3307,10 +3319,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     final presentCount = _getPresentCount();
     final totalCount = _getTotalCount();
 
-    final contentWidget = Padding(
+    // TAS-625: on the mobile sheet the colour, shape and drag handle come
+    // from the sheet theme.
+    return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
-        widget.isDesktop ? 20 : 12,
+        widget.isDesktop ? 20 : 0,
         20,
         widget.isDesktop ? 20 : (20 + MediaQuery.of(context).viewInsets.bottom),
       ),
@@ -3318,21 +3332,6 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Drag handle for mobile
-          if (!widget.isDesktop) ...[
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-
           // Title & Icon Header
           Row(
             children: [
@@ -3761,19 +3760,6 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           ),
         ],
       ),
-    );
-
-    if (widget.isDesktop) {
-      return contentWidget;
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: colorScheme.outlineVariant, width: 0.8),
-      ),
-      child: contentWidget,
     );
   }
 }
