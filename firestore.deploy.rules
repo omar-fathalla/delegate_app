@@ -1881,7 +1881,14 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
 : resource.data.get('delegateUid', '') in roleBroadcastTargets()
 ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
+: isOrgScopedStaff()
+? canReadNotificationOrgScopedStaff()
 : canReadNotificationGeneral());
+}
+function canReadNotificationOrgScopedStaff() {
+return !isPrivilegedStaffAlert() && (orgScoped()
+|| (userExists() && userDoc().keys().hasAll(['phoneNumber'])
+&& resource.data.phoneNumber == userDoc().phoneNumber));
 }
 function canReadNotificationGeneral() {
 let co = callerCompany();

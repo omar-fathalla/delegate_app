@@ -13,7 +13,7 @@
 const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
-const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
+const {initializeTestEnvironment, assertSucceeds, assertFails, assertDeniedByRule} = require("./_rules_testing");
 const {collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where} = require("firebase/firestore");
 
 const BASE = "seed-fake-tas666-base";
@@ -31,6 +31,10 @@ const users = {
   "oa1": {role: "organizationAdmin", organizationUID: O1},
   "oa3": {role: "organizationAdmin", organizationUID: O3},
   "oabase": {role: "organizationAdmin", organizationUID: BASE},
+  // TAS-853: a second admin of O1, and marketing in O1 and in O3.
+  "oa1b": {role: "organizationAdmin", organizationUID: O1},
+  "mk1": {role: "marketing", organizationUID: O1},
+  "mk3": {role: "marketing", organizationUID: O3},
 };
 
 // The app's delete request (submitDeleteDelegateRequest), trimmed.
@@ -83,6 +87,9 @@ before(async () => {
         requestId: req, organizationUID: org, organizationId: org, companyUID: CO, isRead: false, fake: true,
       });
     }
+    // TAS-853: broadcasts an org admin must keep reading.
+    await setDoc(doc(db, "notifications/tas853-all"), {delegateUid: "all", title: "Fake", fake: true});
+    await setDoc(doc(db, "notifications/tas853-role"), {delegateUid: "organizationAdmin", title: "Fake", fake: true});
   });
 });
 
@@ -242,6 +249,8 @@ describe("chain admin sees its delete-request alert (TAS-851)", () => {
     const ids = snap.docs.map((d) => d.id);
     if (ids.join() !== "delete_request_del1_oa1") throw new Error(`got ${ids.join()}`);
   });
+  // This query filters delegateUid == oa3, so it cannot prove a DENY on oa1's
+  // alert; the explicit DENY is in the TAS-853 block below.
   test("another chain's admin gets its own alert, not oa1's", async () => {
     const snap = await assertSucceeds(getDocs(appQuery("oa3", O3)));
     const ids = snap.docs.map((d) => d.id);
@@ -256,4 +265,27 @@ describe("global roles keep their paths", () => {
     assertSucceeds(deleteDoc(doc(as("oa1"), "delegates/dz"))));
   test("ALLOW super admin deletes the delegate's users doc", () =>
     assertSucceeds(deleteDoc(doc(as("sa"), "users/d1"))));
+});
+
+// TAS-853: another chain's org admin (or marketing) reading oa1's alert was
+// refused by the 1000-expression budget, not by a rule. Now the general
+// branch is cut early for org-scoped staff: same principals (own chain,
+// phone match), refused by the condition.
+describe("org-scoped staff of another chain is refused by a rule (TAS-853)", () => {
+  const alert = (uid) => doc(as(uid), "notifications/delete_request_del1_oa1");
+  const theirQuery = (uid) => query(collection(as(uid), "notifications"),
+    where("delegateUid", "==", "oa1"), where("organizationId", "==", O1));
+  test("DENY oa3 gets oa1's alert (rule, not budget)", () => assertDeniedByRule(getDoc(alert("oa3"))));
+  test("DENY oa3 runs oa1's query (rule, not budget)", () => assertDeniedByRule(getDocs(theirQuery("oa3"))));
+  test("DENY marketing of another chain gets oa1's alert (rule, not budget)", () =>
+    assertDeniedByRule(getDoc(alert("mk3"))));
+  test("ALLOW a second admin of the same chain still reads it (orgScoped, unchanged)", () =>
+    assertSucceeds(getDoc(alert("oa1b"))));
+  test("ALLOW marketing of the same chain still reads it (orgScoped, unchanged)", () =>
+    assertSucceeds(getDoc(alert("mk1"))));
+  test("ALLOW oa1 still reads its own alert", () => assertSucceeds(getDoc(alert("oa1"))));
+  test("ALLOW org admin keeps the 'all' and role broadcasts", async () => {
+    await assertSucceeds(getDoc(doc(as("oa3"), "notifications/tas853-all")));
+    await assertSucceeds(getDoc(doc(as("oa3"), "notifications/tas853-role")));
+  });
 });
