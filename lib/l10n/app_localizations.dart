@@ -18508,6 +18508,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t apply the decision to some requests. Try again.'**
   String get chainReqDecisionFailed;
 
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Connection error – reload the page'**
+  String get firestoreReloadMessage;
+
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Reload page'**
+  String get firestoreReloadButton;
+
   /// TAS-912 marketing Excel export sheet (English UI)
   ///
   /// In en, this message translates to:

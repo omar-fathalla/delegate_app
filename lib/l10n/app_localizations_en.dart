@@ -11052,6 +11052,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t apply the decision to some requests. Try again.';
 
   @override
+  String get firestoreReloadMessage => 'Connection error – reload the page';
+
+  @override
+  String get firestoreReloadButton => 'Reload page';
+
+  @override
   String get mktExportNoRecords => 'No records match the selected options';
 
   @override
