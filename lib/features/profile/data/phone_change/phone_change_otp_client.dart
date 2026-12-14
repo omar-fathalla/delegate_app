@@ -20,9 +20,22 @@ enum PhoneChangeSendResult {
 }
 
 class PhoneChangeOtpClient {
-  PhoneChangeOtpClient(this.auth);
+  PhoneChangeOtpClient(this.auth, {this.probeAuth});
 
   final FirebaseAuth auth;
+
+  /// TAS-1005: when set, the code is sent and proved on this second app's
+  /// Auth (the server's probe user), not on the delegate's own user.
+  final Future<FirebaseAuth> Function()? probeAuth;
+  FirebaseAuth? _probe;
+  String? _probeIdToken;
+
+  /// TAS-1005: the probe user's ID token after a successful code, for
+  /// confirmDelegatePhoneChange. Null on the old path.
+  String? get probeIdToken => _probeIdToken;
+
+  /// TAS-1005: this client proves the number on the probe user.
+  bool get usesProbe => probeAuth != null;
   // TAS-928: kept across sends on purpose. When a resend fails no new SMS
   // went out, so the code the delegate has is still the one of the last
   // send that reached codeSent.
@@ -81,7 +94,12 @@ class PhoneChangeOtpClient {
       finish(PhoneChangeSendResult.failed);
     }
 
-    final verifying = auth.verifyPhoneNumber(
+    // TAS-1005: the probe app's Auth when this client uses one.
+    final getAuth = probeAuth;
+    final target = getAuth == null ? Future.value(auth) : getAuth();
+    final verifying = target.then((a) {
+      if (getAuth != null) _probe = a;
+      return a.verifyPhoneNumber(
       phoneNumber: e164Phone,
       forceResendingToken: resend ? _resendToken : null,
       verificationCompleted: (credential) async {
@@ -109,8 +127,10 @@ class PhoneChangeOtpClient {
             finish(PhoneChangeSendResult.sent);
             return;
           }
-          // Even if the sheet closed meanwhile: the phone is on Auth now, so
-          // the server confirm must still run (the sheet does it without UI).
+          // Even if the sheet closed meanwhile: the phone is on Auth now (or,
+          // on the probe app, its token is kept and the server moves the
+          // number), so the server confirm must still run (the sheet does it
+          // without UI).
           onAutoVerified();
           finish(PhoneChangeSendResult.verified);
         } on FirebaseAuthException catch (e) {
@@ -141,6 +161,7 @@ class PhoneChangeOtpClient {
         finish(PhoneChangeSendResult.sent);
       },
     );
+    });
     // TAS-919 (same guard as TAS-897 in firebase_phone_otp.dart):
     // verifyPhoneNumber itself can fail before any callback ends this send;
     // without this the sheet would stay busy forever. Once a callback has
@@ -194,6 +215,22 @@ class PhoneChangeOtpClient {
   }
 
   Future<void> _apply(PhoneAuthCredential credential) async {
+    final probe = _probe;
+    if (probe != null) {
+      // TAS-1005: sign in to the probe user on the second app, keep its ID
+      // token for the server, and sign that app out at once.
+      final signedIn = await probe.signInWithCredential(credential);
+      try {
+        final token = await signedIn.user?.getIdToken();
+        if (token == null || token.isEmpty) {
+          throw FirebaseAuthException(code: 'user-not-found');
+        }
+        _probeIdToken = token;
+      } finally {
+        await probe.signOut();
+      }
+      return;
+    }
     final user = auth.currentUser;
     if (user == null) throw FirebaseAuthException(code: 'user-not-found');
     final hasPhone = user.providerData.any((p) => p.providerId == PhoneAuthProvider.PROVIDER_ID);

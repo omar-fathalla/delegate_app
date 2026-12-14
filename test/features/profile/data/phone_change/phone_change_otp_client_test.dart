@@ -11,6 +11,8 @@ class _MockUser extends Mock implements User {}
 
 class _FakeCredential extends Fake implements PhoneAuthCredential {}
 
+class _MockUserCredential extends Mock implements UserCredential {}
+
 typedef _Callbacks = ({
   PhoneVerificationCompleted completed,
   PhoneVerificationFailed failed,
@@ -429,6 +431,92 @@ void main() {
       expect(client.isApplied, isFalse, reason: 'B is not on Auth yet');
     });
   });
+
+  // TAS-1005: the new number is proved on the probe app, never on the
+  // delegate's own user.
+  group('probe app (TAS-1005)', () {
+    late _MockAuth probe;
+    late _MockUser delegate;
+    late _MockUser probeUser;
+
+    setUp(() {
+      probe = _MockAuth();
+      delegate = _MockUser();
+      probeUser = _MockUser();
+      when(() => auth.currentUser).thenReturn(delegate);
+      client = PhoneChangeOtpClient(auth, probeAuth: () async => probe);
+    });
+
+    test('sends on the probe app, signs in there, keeps its token, signs out',
+        () async {
+      when(
+        () => probe.verifyPhoneNumber(
+          phoneNumber: any(named: 'phoneNumber'),
+          timeout: any(named: 'timeout'),
+          forceResendingToken: any(named: 'forceResendingToken'),
+          verificationCompleted: any(named: 'verificationCompleted'),
+          verificationFailed: any(named: 'verificationFailed'),
+          codeSent: any(named: 'codeSent'),
+          codeAutoRetrievalTimeout: any(named: 'codeAutoRetrievalTimeout'),
+        ),
+      ).thenAnswer((invocation) async {
+        final sent = invocation.namedArguments[#codeSent] as PhoneCodeSent;
+        sent('vid', 7);
+      });
+      final cred = _MockUserCredential();
+      when(() => cred.user).thenReturn(probeUser);
+      when(() => probeUser.getIdToken()).thenAnswer((_) async => 'probe-token');
+      when(() => probe.signInWithCredential(any())).thenAnswer((_) async => cred);
+      when(() => probe.signOut()).thenAnswer((_) async {});
+
+      expect(client.usesProbe, isTrue);
+      final result = await client.sendCode(
+        e164Phone: '+201000000002',
+        onAutoVerified: () {},
+        onFailed: (_) {},
+      );
+      expect(result, PhoneChangeSendResult.sent);
+      await client.confirmCode('123456');
+
+      expect(client.probeIdToken, 'probe-token');
+      verify(() => probe.signOut()).called(1);
+      verifyNever(() => auth.verifyPhoneNumber(
+            phoneNumber: any(named: 'phoneNumber'),
+            timeout: any(named: 'timeout'),
+            forceResendingToken: any(named: 'forceResendingToken'),
+            verificationCompleted: any(named: 'verificationCompleted'),
+            verificationFailed: any(named: 'verificationFailed'),
+            codeSent: any(named: 'codeSent'),
+            codeAutoRetrievalTimeout: any(named: 'codeAutoRetrievalTimeout'),
+          ));
+      verifyNever(() => delegate.updatePhoneNumber(any()));
+      verifyNever(() => delegate.linkWithCredential(any()));
+    });
+
+    test('a wrong code keeps no token and still signs nothing in', () async {
+      when(
+        () => probe.verifyPhoneNumber(
+          phoneNumber: any(named: 'phoneNumber'),
+          timeout: any(named: 'timeout'),
+          forceResendingToken: any(named: 'forceResendingToken'),
+          verificationCompleted: any(named: 'verificationCompleted'),
+          verificationFailed: any(named: 'verificationFailed'),
+          codeSent: any(named: 'codeSent'),
+          codeAutoRetrievalTimeout: any(named: 'codeAutoRetrievalTimeout'),
+        ),
+      ).thenAnswer((invocation) async {
+        (invocation.namedArguments[#codeSent] as PhoneCodeSent)('vid', 7);
+      });
+      when(() => probe.signInWithCredential(any()))
+          .thenThrow(FirebaseAuthException(code: 'invalid-verification-code'));
+
+      await client.sendCode(e164Phone: '+201000000002', onAutoVerified: () {}, onFailed: (_) {});
+      await expectLater(client.confirmCode('000000'), throwsA(isA<FirebaseAuthException>()));
+      expect(client.probeIdToken, isNull);
+      expect(client.isApplied, isFalse);
+    });
+  });
 }
 
-class _FakeUserCredential extends Fake implements UserCredential {}
+class _FakeUserCredential extends Fake implements UserCredential {
+}

@@ -50,6 +50,12 @@ const OUTSIDERS = {
     uid: "self2",
     token: {email: VICTIM_EMAIL, email_verified: false, firebase: {sign_in_provider: "password"}},
   },
+  // TAS-1005: the short-lived phone-change probe user (phchg_<uid>) signs in
+  // with the phone provider on a second app; its token must open nothing.
+  phoneChangeProbe: {
+    uid: "phchg_d1",
+    token: {phone_change_probe: true, owner: "d1", phone_number: "+201011111112", firebase: {sign_in_provider: "phone"}},
+  },
 };
 
 describe("TAS-15/17: anonymous and self-registered tokens", () => {
