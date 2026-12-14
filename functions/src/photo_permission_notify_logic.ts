@@ -138,3 +138,19 @@ export function photoPermissionNotifyUserIds(
   }
   return out;
 }
+
+/**
+ * TAS-910: the uid onPhotoPermissionUpdated may notify about a review, or
+ * null. requestedBy came from the client before the rules checked it, and
+ * onNotificationCreated treats some delegateUid values as broadcasts ('all'
+ * goes to every app user, 'supervisor_<co>' and 'phone_<n>' to others), so
+ * an old or forged doc must never reach those paths. Only a plain id passes.
+ */
+const REVIEW_TARGET_ID = /^[A-Za-z0-9_-]{1,128}$/;
+export function photoReviewNotifyTarget(requestedBy: unknown): string | null {
+  if (typeof requestedBy !== "string") return null;
+  const id = requestedBy.trim();
+  if (!REVIEW_TARGET_ID.test(id) || id !== requestedBy) return null;
+  if (id === "all" || id.startsWith("supervisor_") || id.startsWith("phone_")) return null;
+  return id;
+}

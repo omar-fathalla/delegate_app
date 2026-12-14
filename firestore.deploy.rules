@@ -1026,8 +1026,10 @@ return d.get('status', '') == 'pending'
 && d.get('organizationUID', '') == orgId;
 }
 allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
-? staffTargetOk(orgId, compId, true)
-: (delegateInOrg(orgId) && delegateInCompany(compId)));
+? (request.resource.data.get('requestedBy', '') == request.auth.uid
+&& staffTargetOk(orgId, compId, true))
+: (delegateInOrg(orgId) && delegateInCompany(compId)
+&& ownsDelegateId(request.resource.data.get('requestedBy', ''))));
 allow update: if signedIn() && (
 photoScheduleEditOnNested(orgId, compId)
 || photoPromotionReviewOnNested(orgId, compId)
