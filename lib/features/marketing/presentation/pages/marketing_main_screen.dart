@@ -8,6 +8,7 @@ import 'package:delegate_app/features/marketing/presentation/pages/branch_home_s
 import 'package:delegate_app/features/marketing_search/presentation/pages/marketing_search_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/widgets/universal_app_header.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -36,6 +37,25 @@ class MarketingMainScreen extends StatefulWidget {
 
 class _MarketingMainScreenState extends State<MarketingMainScreen> {
   int _currentIndex = 0;
+
+  /// TAS-820: one FAB slot per tab index (the tab widgets are rebuilt in
+  /// every build). A tab's FAB («إضافة فرع» on the branches tab, «إنشاء
+  /// مهمة» on the promoter's tasks tab) is drawn on this shell's Scaffold,
+  /// so a snackbar that stays until closed (TAS-593) floats above it instead
+  /// of covering it. Both role layouts have 4 tabs.
+  static const _tabCount = 4;
+  final List<ShellFabSlot> _fabSlots = List.generate(
+    _tabCount,
+    (_) => ShellFabSlot(),
+  );
+
+  @override
+  void dispose() {
+    for (final slot in _fabSlots) {
+      slot.dispose();
+    }
+    super.dispose();
+  }
 
   void _onMenuSelected(String value) {
     final delegate = widget.delegate;
@@ -172,6 +192,11 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             ),
           ];
 
+    assert(
+      screens.length == _fabSlots.length,
+      'TAS-820: one FAB slot per tab; update _tabCount with the tabs',
+    );
+
     PopupMenuItem<String> buildPopupItem({
       required String value,
       required IconData icon,
@@ -299,7 +324,16 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
       body: M3FadeThroughIndexedStack(
         index: _currentIndex,
         lazy: true,
-        children: screens,
+        children: [
+          for (var i = 0; i < screens.length; i++)
+            ShellFabHost(slot: _fabSlots[i], child: screens[i]),
+        ],
+      ),
+      // Keyed by tab so the Scaffold runs its FAB switch transition and never
+      // keeps the old tab's FAB (same as AdminMainScreen, TAS-627).
+      floatingActionButton: ShellFabOutlet(
+        key: ValueKey('shellFab$_currentIndex'),
+        slot: _fabSlots[_currentIndex],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
