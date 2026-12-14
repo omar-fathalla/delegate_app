@@ -124,7 +124,9 @@ grep -q -- "--match-head-commit abc123" "$mg_dir/log" || fail "merge_guard merge
 mg_run 'lib/a.dart\n' '1\nfirestore.rules\n' || fail "merge_guard refused a PR that does not touch the rules"
 # (d) compare failed, or returned 300 files -> refused.
 mg_run 'firestore.rules\n' '' fail && fail "merge_guard merged when the compare failed"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge after a failed compare"
 mg_run 'firestore.rules\n' '300\nlib/x.dart\n' && fail "merge_guard merged on a truncated compare"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge after a truncated compare"
 # (e) one file of the list alone is enough.
 mg_run 'scripts/build_firestore_rules.js\n' '1\ntest/rules/deploy-rules-budget.json\n' \
   && fail "merge_guard missed build_firestore_rules.js / deploy-rules-budget.json"

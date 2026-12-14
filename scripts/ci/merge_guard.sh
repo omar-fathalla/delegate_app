@@ -11,6 +11,8 @@
 # also counts, but only when the "Changes" job succeeded on that SHA: then the
 # skip means "this PR does not touch that job's files" (scripts/ci/ci_changes.sh).
 # Any other state blocks.
+# A PR that touches RULES_FILES is also refused while its base changed one of
+# them since the PR head (TAS-988): update the branch and wait for CI.
 set -euo pipefail
 GH_REPO="omar-fathalla/delegate_app"
 PR="${1:?usage: merge_guard.sh <pr> [--merge]}"
