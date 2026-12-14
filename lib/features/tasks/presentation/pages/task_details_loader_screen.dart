@@ -1,31 +1,82 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
+import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
+import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/auth/presentation/go_role_home.dart';
+import 'package:delegate_app/features/home/presentation/switch_delegate_chain.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/tasks/data/models/task_model.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/task_details_access.dart';
+import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+/// TAS-532: the copy of this phone that owns a task of chain [org]: a field
+/// delegate copy in [org] whose uid is [assignedTo]. A task sent to all the
+/// company's delegates (`all` / `الكل`) takes the copy in its [companyId].
+/// Null when no copy fits (other sectors, another person's task).
+Delegate? taskOwnerCopy(
+  Iterable<Delegate> copies, {
+  required String org,
+  required String assignedTo,
+  required String companyId,
+}) {
+  final assigned = assignedTo.trim();
+  final company = companyId.trim();
+  final inOrg = copies.where(
+    (d) => d.role == UserRole.delegate && d.organizationUID == org,
+  );
+  if (assigned == 'all' || assigned == 'الكل') {
+    for (final d in inOrg) {
+      if (company.isEmpty || d.companyUID == company) return d;
+    }
+    return null;
+  }
+  if (assigned.isEmpty) return null;
+  for (final d in inOrg) {
+    if (d.uid == assigned) return d;
+  }
+  return null;
+}
+
 /// Loads a task by id (used by `/tasks/:taskId` from a notification).
+///
+/// TAS-532: [org] is the chain the task lives in (`?org=` from the push or
+/// the notification). When it is another chain than the copy in use, the
+/// task is read from [org], and the person is offered a switch to their
+/// copy there before it opens.
 class TaskDetailsLoaderScreen extends StatefulWidget {
   const TaskDetailsLoaderScreen({
     super.key,
     required this.taskId,
     this.delegate,
+    this.org,
     this.firestore,
     this.fetchTask,
+    this.authRepository,
+    this.persistDelegate,
   });
 
   final String taskId;
   final Delegate? delegate;
+  final String? org;
   final FirebaseFirestore? firestore;
+
+  /// Cached and refreshed copies of the phone (default: the app's).
+  final AuthRepository? authRepository;
+
+  /// Test seam for [switchDelegateChain]'s save of the new copy.
+  @visibleForTesting
+  final Future<void> Function(Delegate copy)? persistDelegate;
 
   /// Test seam: replaces the read so a test can throw the errors the real
   /// rules return (fake Firestore has no rules).
@@ -44,20 +95,37 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
   Object? _error;
   bool _missing = false;
   TaskModel? _task;
-  late final Delegate? _delegate;
+
+  /// TAS-532: the task is in another chain the account cannot open.
+  bool _chainUnavailable = false;
+
+  /// TAS-532: the person's copy in the task's chain; set with [_task] when
+  /// the task is in another chain, so the page offers a switch first.
+  Delegate? _switchTo;
+  bool _switching = false;
+
+  /// How long the one refresh of the phone's copies may take.
+  static const _refreshTimeout = Duration(seconds: 10);
 
   @override
   void initState() {
     super.initState();
-    _delegate = widget.delegate;
     _load();
   }
 
   FirebaseFirestore get _db => widget.firestore ?? FirebaseFirestore.instance;
 
+  AuthRepository get _repo => widget.authRepository ?? di.sl<AuthRepository>();
+
+  /// TAS-532: the copy in use: the route `extra`, else [CurrentSession] (a
+  /// chain switch updates it, not the [AuthBloc]), else the [AuthBloc] one.
+  /// The read and the page both use this, so they never mix two copies.
+  Delegate? _resolveDelegate() =>
+      widget.delegate ?? CurrentSession.delegate ?? _delegateFromAuth();
+
   Future<void> _load() async {
-    final delegate = _delegate ?? _delegateFromAuth();
-    final org = delegate?.organizationUID.trim() ?? '';
+    final delegate = _resolveDelegate();
+    final current = delegate?.organizationUID.trim() ?? '';
     final id = widget.taskId.trim();
     if (id.isEmpty) {
       setState(() {
@@ -67,10 +135,10 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       });
       return;
     }
-    if (org.isEmpty) {
+    if (delegate == null || current.isEmpty) {
       // TAS-359: no session yet (e.g. a cold start from a push before the
       // auth state is restored). That is a retryable error, not «the task
-      // does not exist».
+      // does not exist». TAS-532: decided on the delegate, never on `?org=`.
       setState(() {
         _missing = false;
         _error = StateError('no signed-in delegate');
@@ -78,9 +146,14 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       });
       return;
     }
+    final requested = widget.org?.trim() ?? '';
+    final org = requested.isEmpty ? current : requested;
+    final otherChain = org != current;
     setState(() {
       _error = null;
       _missing = false;
+      _chainUnavailable = false;
+      _switchTo = null;
     });
     try {
       final ref = _db
@@ -98,8 +171,25 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
         });
         return;
       }
+      final task = TaskModel.fromFirestore(snap);
+      if (otherChain) {
+        final copy = await _ownerCopy(delegate, org, task);
+        if (!mounted) return;
+        if (copy == null) {
+          setState(() {
+            _chainUnavailable = true;
+            _task = null;
+          });
+          return;
+        }
+        setState(() {
+          _switchTo = copy;
+          _task = task;
+        });
+        return;
+      }
       setState(() {
-        _task = TaskModel.fromFirestore(snap);
+        _task = task;
         _missing = false;
       });
     } catch (e) {
@@ -110,7 +200,9 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       // from a push) it is a retryable error, like `unauthenticated`.
       if (taskLoadErrorMeansMissing(e)) {
         setState(() {
-          _missing = true;
+          // TAS-532: refused in another chain = not open to this account.
+          _missing = !otherChain;
+          _chainUnavailable = otherChain;
           _error = null;
           _task = null;
         });
@@ -118,6 +210,66 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
       }
       setState(() => _error = e);
     }
+  }
+
+  /// TAS-532: the phone's copy that owns [task] in [org]: from the saved
+  /// copies first, then from one refresh (the saved list can be old,
+  /// TAS-271 / TAS-272), searching the list the refresh returned.
+  Future<Delegate?> _ownerCopy(
+    Delegate current,
+    String org,
+    TaskModel task,
+  ) async {
+    Delegate? pick(Iterable<Delegate> copies) => taskOwnerCopy(
+      copies,
+      org: org,
+      assignedTo: task.assignedTo,
+      companyId: task.companyId,
+    );
+
+    final repo = _repo;
+    var cached = const <Delegate>[];
+    (await repo.getCachedAllDelegates()).fold((_) {}, (l) => cached = l);
+    final found = pick(cached);
+    if (found != null) return found;
+    final phone = current.phoneNumber.trim();
+    if (phone.isEmpty) return null;
+    final DelegateProfilesRefresh? read;
+    try {
+      read =
+          (await repo.refreshDelegateProfiles(phone).timeout(_refreshTimeout))
+              .fold((_) => null, (r) => r);
+    } on TimeoutException {
+      return null;
+    }
+    if (read == null) return null;
+    // The same list MainScreen keeps (TAS-681): a new copy counts only when
+    // sign-in allowed its id, so the switch never lands on a copy the rules
+    // refuse. Searched here, since the refresh itself saves nothing.
+    final merged = mergeDelegateChains(
+      cached: cached,
+      fresh: read.delegates,
+      fromServer: read.fromServer,
+      allowedIds: read.allowedIds,
+    );
+    // Like MainScreen, only a field delegate rewrites the saved list: other
+    // roles keep copies of other roles there that this read does not return.
+    if (current.role == UserRole.delegate && merged.isNotEmpty) {
+      await repo.cacheAllDelegates(merged);
+    }
+    return pick(merged);
+  }
+
+  Future<void> _switchAndOpen(Delegate copy) async {
+    if (_switching) return;
+    setState(() => _switching = true);
+    await switchDelegateChain(
+      context,
+      copy,
+      openTaskId: widget.taskId.trim(),
+      persist: widget.persistDelegate,
+    );
+    if (mounted) setState(() => _switching = false);
   }
 
   Delegate? _delegateFromAuth() {
@@ -129,8 +281,9 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final delegate = _delegate ?? _delegateFromAuth();
+    final delegate = _resolveDelegate();
     final task = _task;
+    final switchTo = _switchTo;
     // TAS-527: opened from a push (`appRouter.go`) the stack holds only this
     // page, so there is no back arrow and Android back closes the app. Offer
     // «back to home» and send system back home instead, for the loaded task
@@ -139,7 +292,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
     final isRoot =
         !(GoRouter.maybeOf(context)?.canPop() ??
             Navigator.of(context).canPop());
-    if (task != null && delegate != null) {
+    if (task != null && delegate != null && switchTo == null) {
       final details = TaskDetailsScreen(
         task: task,
         isAdmin: taskNotificationOpensAsAdmin(delegate.role),
@@ -178,7 +331,43 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
           padding: const EdgeInsets.all(24),
           // TAS-359: a deleted / unknown task says so, with no retry (it
           // would never succeed); a failed load keeps «retry».
-          child: _missing
+          child: switchTo != null
+              ? Column(
+                  key: const Key('task_loader_switch_chain'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Symbols.swap_horiz_rounded, size: 48),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.taskInOtherChain(delegateChainLabel(switchTo)),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      key: const Key('task_loader_switch_button'),
+                      onPressed: _switching
+                          ? null
+                          : () => _switchAndOpen(switchTo),
+                      child: Text(l10n.taskSwitchChainAndOpen),
+                    ),
+                    ?homeButton,
+                  ],
+                )
+              : _chainUnavailable
+              ? Column(
+                  key: const Key('task_loader_chain_unavailable'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Symbols.task_alt_rounded, size: 48),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.taskChainUnavailable,
+                      textAlign: TextAlign.center,
+                    ),
+                    ?homeButton,
+                  ],
+                )
+              : _missing
               ? Column(
                   key: const Key('task_loader_missing'),
                   mainAxisSize: MainAxisSize.min,

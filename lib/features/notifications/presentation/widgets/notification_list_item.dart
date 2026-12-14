@@ -316,8 +316,13 @@ class _NotificationListItemState extends State<NotificationListItem> {
                         FilledButton.tonalIcon(
                           onPressed: () {
                             _markAsRead();
+                            // TAS-532: carry the task's chain, so a task of
+                            // another chain is not read from the current one.
                             context.push(
-                              '/tasks/${widget.notification.taskId}',
+                              taskLocation(
+                                widget.notification.taskId ?? '',
+                                org: widget.notification.organizationId,
+                              ),
                               extra: widget.delegate,
                             );
                           },

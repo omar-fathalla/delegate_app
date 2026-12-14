@@ -1101,6 +1101,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'This task does not exist or is no longer available to you.';
 
   @override
+  String taskInOtherChain(String chain) {
+    return 'This task is in the $chain chain.';
+  }
+
+  @override
+  String get taskSwitchChainAndOpen => 'Switch to this chain and open the task';
+
+  @override
+  String get taskChainUnavailable =>
+      'This task is in a chain that is not available on your account.';
+
+  @override
   String get prescribedActionLabel => 'Action in the schedule';
 
   @override

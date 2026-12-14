@@ -1099,6 +1099,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get taskNotFound => 'المهمة دي مش موجودة أو مابقتش متاحة ليك.';
 
   @override
+  String taskInOtherChain(String chain) {
+    return 'المهمة دي في سلسلة $chain.';
+  }
+
+  @override
+  String get taskSwitchChainAndOpen => 'بدّل للسلسلة دي وافتح المهمة';
+
+  @override
+  String get taskChainUnavailable => 'المهمة دي في سلسلة مش متاحة على حسابك.';
+
+  @override
   String get prescribedActionLabel => 'الإجراء في اللائحة';
 
   @override

@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/home/presentation/pages/delegate_home_screen.dart';
 import 'package:delegate_app/features/home/presentation/chain_auto_switch_session.dart';
+import 'package:delegate_app/features/home/presentation/switch_delegate_chain.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
 import 'package:delegate_app/features/attendance/presentation/shift_tracking_keeper.dart';
 import 'package:delegate_app/features/attendance/presentation/offline_queue_sender.dart';
@@ -540,20 +541,10 @@ class _MainScreenState extends State<MainScreen> {
     autoHide = Timer(const Duration(seconds: 15), hideBanner);
   }
 
-  Future<void> _switchToOrganization(Delegate delegate) async {
-    // A chain picked by hand wins over location for this login (TAS-245).
-    ChainAutoSwitchSession.pause(delegate.uid);
-    final cacheDelegate = di.sl<CacheDelegate>();
-    await cacheDelegate(delegate);
-    if (mounted) {
-      final orgLabel = delegate.companyName.isNotEmpty
-          ? '${delegate.organizationName} - ${delegate.companyName}'
-          : delegate.organizationName;
-      showTashilSnackBar(context, AppLocalizations.of(context)!.switchedToOrg(orgLabel));
-
-      context.go(homePathForRole(delegate.role), extra: delegate);
-    }
-  }
+  // A chain picked by hand wins over location for this login (TAS-245);
+  // the same switch the task loader uses (TAS-532).
+  Future<void> _switchToOrganization(Delegate delegate) =>
+      switchDelegateChain(context, delegate);
 
   void _showOrgSwitcher(BuildContext context, ColorScheme colorScheme) {
     final currentDelegate = widget.delegate;
