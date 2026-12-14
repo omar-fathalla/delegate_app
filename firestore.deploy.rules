@@ -1883,7 +1883,15 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
 : resource.data.get('delegateUid', '') in roleBroadcastTargets()
 ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
+: staffToken() && isOrgScopedStaff() && !orgScoped()
+? canReadNotificationOtherChain()
 : canReadNotificationGeneral());
+}
+function canReadNotificationOtherChain() {
+let p = userDoc().get('phoneNumber', '');
+return !isPrivilegedStaffAlert() && userExists()
+&& p is string && p != ''
+&& resource.data.get('phoneNumber', '') == p;
 }
 function canReadNotificationGeneral() {
 let co = callerCompany();
