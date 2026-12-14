@@ -290,7 +290,8 @@ describe("global roles keep their paths", () => {
 // refused by the 1000-expression budget, not by a rule. Now a cheap branch
 // decides org-scoped staff tokens on another chain's docs (only a phone
 // match is granted there, as in the general helper). Same-chain docs are
-// not touched by this change.
+// not touched by this change: another admin / marketing of the same chain is
+// still refused by the budget, not by a rule (follow-up TAS-969).
 describe("org-scoped staff of another chain is refused by a rule (TAS-853)", () => {
   const alert = (uid) => doc(as(uid), "notifications/delete_request_del1_oa1");
   const theirQuery = (uid) => query(collection(as(uid), "notifications"),
