@@ -595,7 +595,9 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
       final l10n = _l10n;
       setState(() {
         _populateAvailableChains();
-        _errorMessage = l10n.hrAttPickCompanyOrChain;
+        // TAS-830 split the tab's error: «pick a scope» blocks the whole
+        // load like a delegates error, so only a reload clears it.
+        _errors.delegatesError = l10n.hrAttPickCompanyOrChain;
         _isLoading = false;
       });
       return;
