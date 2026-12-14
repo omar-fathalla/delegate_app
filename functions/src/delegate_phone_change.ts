@@ -7,7 +7,9 @@ import {
   PHONE_CHANGE_COLLECTION,
   PHONE_CHANGE_TTL_MS,
   dayKey,
+  PHONE_CHANGE_PROBE_CLAIM,
   decideConfirm,
+  decideProbeToken,
   decideRequest,
   delegatePatch,
   isDelegateToken,
@@ -16,6 +18,7 @@ import {
   nextClaims,
   ownDocs,
   parseRequest,
+  probeUidFor,
   toE164,
 } from "./delegate_phone_change_logic";
 
@@ -77,6 +80,54 @@ async function phoneTaken(uid: string, ownPaths: Set<string>, newPhone: string):
   return {otherDelegate, staff};
 }
 
+function authCode(error: unknown): string {
+  const e = error as {code?: unknown; errorInfo?: {code?: unknown}};
+  return String(e?.code ?? e?.errorInfo?.code ?? "");
+}
+
+/**
+ * TAS-1005: puts the new number on the probe user phchg_<uid> (created or
+ * updated), so the app can receive the code under the sign-up lock. A probe
+ * of another delegate that is past its TTL gives the number up; anything
+ * else holding it means the number is taken. Logs never carry the number.
+ */
+async function upsertProbe(uid: string, e164: string, expiresAtMs: number): Promise<string> {
+  const auth = admin.auth();
+  const probeUid = probeUidFor(uid);
+  const claims = {[PHONE_CHANGE_PROBE_CLAIM]: true, owner: uid, expiresAtMs};
+  const write = async (): Promise<void> => {
+    try {
+      await auth.updateUser(probeUid, {phoneNumber: e164, disabled: false});
+    } catch (error) {
+      if (authCode(error) !== "auth/user-not-found") throw error;
+      await auth.createUser({uid: probeUid, phoneNumber: e164});
+    }
+  };
+  try {
+    await write();
+  } catch (error) {
+    if (authCode(error) !== "auth/phone-number-already-exists") throw error;
+    const holder = await auth.getUserByPhoneNumber(e164);
+    const hc = (holder.customClaims || {}) as Record<string, unknown>;
+    const stale = hc[PHONE_CHANGE_PROBE_CLAIM] === true && Number(hc.expiresAtMs || 0) < Date.now();
+    if (!stale) {
+      fail({code: "already-exists", reason: "phone_taken", message: "This number belongs to another account."});
+    }
+    await auth.deleteUser(holder.uid);
+    await write();
+  }
+  await auth.setCustomUserClaims(probeUid, claims);
+  return probeUid;
+}
+
+async function deleteProbe(uid: string): Promise<void> {
+  try {
+    await admin.auth().deleteUser(probeUidFor(uid));
+  } catch (error) {
+    if (authCode(error) !== "auth/user-not-found") throw error;
+  }
+}
+
 async function loadOwn(uid: string, token: Record<string, unknown>): Promise<admin.firestore.QueryDocumentSnapshot[]> {
   const phones = Array.isArray(token.phones) ? token.phones.filter((p) => typeof p === "string") as string[] : [];
   const found = await findDelegateDocsByPhones(phones);
@@ -115,14 +166,23 @@ export const requestDelegatePhoneChange = functions
       fail(decision);
     }
 
+    const expiresAtMs = now + PHONE_CHANGE_TTL_MS;
+    // TAS-1005: builds that verify on a second FirebaseApp ask for a probe.
+    // Older builds verify on the delegate user itself (works only while
+    // sign-up is open), so they get no probe and nothing changes for them.
+    const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+    const probeUid = d.probe === true ?
+      await upsertProbe(uid, toE164(parsed.newPhone), expiresAtMs) :
+      null;
     await ref.set({
       uid,
       newPhone: parsed.newPhone,
       status: "pending",
       day: today,
       requestsToday: requestsToday + 1,
-      expiresAt: admin.firestore.Timestamp.fromMillis(now + PHONE_CHANGE_TTL_MS),
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      expiresAt: admin.firestore.Timestamp.fromMillis(expiresAtMs),
+      createdAt: admin.firestore.Timestamp.fromMillis(now),
+      probeUid,
     });
     return {ok: true, e164: toE164(parsed.newPhone), expiresInSeconds: PHONE_CHANGE_TTL_MS / 1000};
   });
@@ -130,7 +190,7 @@ export const requestDelegatePhoneChange = functions
 export const confirmDelegatePhoneChange = functions
   .region(REGION)
   .runWith({timeoutSeconds: 30, memory: "256MB"})
-  .https.onCall(async (_data: unknown, context) => {
+  .https.onCall(async (data: unknown, context) => {
     const {uid, token} = requireDelegate(context);
     const db = admin.firestore();
     const ref = db.collection(PHONE_CHANGE_COLLECTION).doc(uid);
@@ -140,26 +200,37 @@ export const confirmDelegatePhoneChange = functions
       newPhone: String(p.newPhone || ""),
       status: String(p.status || ""),
       expiresAtMs: p.expiresAt instanceof admin.firestore.Timestamp ? p.expiresAt.toMillis() : 0,
+      createdAtMs: p.createdAt instanceof admin.firestore.Timestamp ? p.createdAt.toMillis() : 0,
+      probeUid: typeof p.probeUid === "string" ? p.probeUid : "",
     } : null;
 
-    const user = await admin.auth().getUser(uid);
     const own = await loadOwn(uid, token);
     const ownPaths = new Set(own.map((d) => d.ref.path));
     const taken = pending?.newPhone ?
       await phoneTaken(uid, ownPaths, pending.newPhone) :
       {otherDelegate: false, staff: false};
 
-    const decision = decideConfirm({
-      pending,
-      authPhoneE164: user.phoneNumber,
-      nowMs: Date.now(),
-      otherDelegateWithPhone: taken.otherDelegate,
-      staffWithPhone: taken.staff,
-    });
-    if (isDenial(decision)) {
-      console.warn("confirmDelegatePhoneChange denied", {uid, reason: decision.reason});
-      fail(decision);
+    const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+    const probeIdToken = typeof d.probeIdToken === "string" ? d.probeIdToken : "";
+    let decision: {ok: true; newPhone: string};
+    if (pending?.probeUid && (probeIdToken || pending.status === "probe_verified")) {
+      decision = await confirmWithProbe(uid, ref, pending, probeIdToken, taken);
+    } else {
+      const user = await admin.auth().getUser(uid);
+      const old = decideConfirm({
+        pending,
+        authPhoneE164: user.phoneNumber,
+        nowMs: Date.now(),
+        otherDelegateWithPhone: taken.otherDelegate,
+        staffWithPhone: taken.staff,
+      });
+      if (isDenial(old)) {
+        console.warn("confirmDelegatePhoneChange denied", {uid, reason: old.reason});
+        fail(old);
+      }
+      decision = old;
     }
+    const user = await admin.auth().getUser(uid);
     if (own.length === 0) {
       fail({code: "failed-precondition", reason: "no_profile", message: "Your delegate profile was not found."});
     }
@@ -193,3 +264,59 @@ export const confirmDelegatePhoneChange = functions
     console.log("confirmDelegatePhoneChange done", {uid, copies: own.length});
     return {ok: true, phoneNumber: newPhone, copies: own.length};
   });
+
+/**
+ * TAS-1005: confirm with the probe user's ID token. The token is checked
+ * once and the request marked probe_verified in a transaction; then the
+ * probe is deleted and the number goes on the delegate's Auth user. A retry
+ * while probe_verified (a step after the check failed) continues without
+ * the token.
+ */
+async function confirmWithProbe(
+  uid: string,
+  ref: admin.firestore.DocumentReference,
+  pending: {newPhone: string; status: string; expiresAtMs: number; createdAtMs: number},
+  probeIdToken: string,
+  taken: {otherDelegate: boolean; staff: boolean},
+): Promise<{ok: true; newPhone: string}> {
+  if (pending.status !== "pending" && pending.status !== "probe_verified") {
+    fail({code: "not-found", reason: "no_request", message: "Start the phone change again."});
+  }
+  if (Date.now() > pending.expiresAtMs) {
+    fail({code: "failed-precondition", reason: "expired", message: "The request expired. Start again."});
+  }
+  if (taken.otherDelegate || taken.staff) {
+    fail({code: "already-exists", reason: "phone_taken", message: "This number belongs to another account."});
+  }
+  if (pending.status === "pending") {
+    let decoded: Record<string, unknown> | null = null;
+    try {
+      decoded = (await admin.auth().verifyIdToken(probeIdToken)) as unknown as Record<string, unknown>;
+    } catch (error) {
+      decoded = null;
+    }
+    const check = decideProbeToken({decoded, callerUid: uid, pending});
+    if (isDenial(check)) {
+      console.warn("confirmDelegatePhoneChange probe refused", {uid, reason: check.reason});
+      fail(check);
+    }
+    await admin.firestore().runTransaction(async (tx) => {
+      const cur = await tx.get(ref);
+      const status = String(cur.get("status") || "");
+      if (status !== "pending" && status !== "probe_verified") {
+        fail({code: "not-found", reason: "no_request", message: "Start the phone change again."});
+      }
+      tx.update(ref, {status: "probe_verified", probeVerifiedAt: admin.firestore.FieldValue.serverTimestamp()});
+    });
+  }
+  await deleteProbe(uid);
+  try {
+    await admin.auth().updateUser(uid, {phoneNumber: toE164(pending.newPhone)});
+  } catch (error) {
+    if (authCode(error) === "auth/phone-number-already-exists") {
+      fail({code: "already-exists", reason: "phone_taken", message: "This number belongs to another account."});
+    }
+    throw error;
+  }
+  return {ok: true, newPhone: pending.newPhone};
+}

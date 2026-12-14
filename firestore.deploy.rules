@@ -183,7 +183,9 @@ function unclaimedDelegateIn(orgId, compId) {
 return signedIn() && rawClaim('role') == '' && delegateOtpOk() && delegateDocIn(orgId, compId);
 }
 function staffToken() {
-return request.auth != null && request.auth.token.get('role', '') != 'delegate';
+return request.auth != null
+&& request.auth.token.get('role', '') != 'delegate'
+&& request.auth.token.get('phone_change_probe', false) != true;
 }
 function delegateOwns(id) {
 return isDelegate() && (

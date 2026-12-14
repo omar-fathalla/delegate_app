@@ -328,8 +328,12 @@ service cloud.firestore {
     }
 
     // Signed in with a staff token (not a delegate custom token).
+    // TAS-1005: the phone-change probe user (phchg_<uid>) only proves a new
+    // number to confirmDelegatePhoneChange; it is no staff token.
     function staffToken() {
-      return request.auth != null && request.auth.token.get('role', '') != 'delegate';
+      return request.auth != null
+        && request.auth.token.get('role', '') != 'delegate'
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
 
     function delegateOwns(id) {
