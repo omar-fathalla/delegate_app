@@ -132,11 +132,11 @@ export const onPhotoPermissionUpdated = functions.firestore
         return null;
       }
 
-      // TAS-910: never a broadcast target ('all', 'supervisor_', 'phone_').
+      // TAS-910: never a broadcast target (all, supervisor_*, phone_*, roles).
       const requestedBy = photoReviewNotifyTarget(after.requestedBy);
       if (!requestedBy) {
         if (after.requestedBy) {
-          console.warn("onPhotoPermissionUpdated: requestedBy is not a plain id, no notification", {
+          console.warn("onPhotoPermissionUpdated: requestedBy is a broadcast form, no notification", {
             organizationId, companyId, permissionId,
           });
         }

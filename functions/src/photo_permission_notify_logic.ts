@@ -142,15 +142,25 @@ export function photoPermissionNotifyUserIds(
 /**
  * TAS-910: the uid onPhotoPermissionUpdated may notify about a review, or
  * null. requestedBy came from the client before the rules checked it, and
- * onNotificationCreated treats some delegateUid values as broadcasts ('all'
- * goes to every app user, 'supervisor_<co>' and 'phone_<n>' to others), so
- * an old or forged doc must never reach those paths. Only a plain id passes.
+ * some delegateUid values are broadcasts: onNotificationCreated pushes 'all'
+ * to every app user and 'supervisor_<co>' / 'phone_<n>' to others, and the
+ * in-app lists show 'delegates', 'company_*', 'delegates_*' and role names
+ * to whole audiences. Only those forms are refused; any other non-empty id
+ * passes, so an older id format still gets its notification.
  */
-const REVIEW_TARGET_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const REVIEW_BROADCAST_IDS = new Set([
+  "all", "delegates", "all_company_supervisors",
+  "super-admin", "super_admin", "superAdmin",
+  "technicalSupport", "technical-support", "technical_support",
+  "organizationAdmin", "organization-admin", "organization_admin",
+  "hr", "company-hr", "company_hr",
+  "marketing", "marketing_promotion", "marketingPromotion",
+  "branchesMarketingManager", "branches_marketing", "branches-marketing",
+  "company-admin", "admin", "supervisor", "company_admin",
+]);
+const REVIEW_BROADCAST_PREFIX = /^(supervisor_|phone_|company_|delegates_|role_)/;
 export function photoReviewNotifyTarget(requestedBy: unknown): string | null {
-  if (typeof requestedBy !== "string") return null;
-  const id = requestedBy.trim();
-  if (!REVIEW_TARGET_ID.test(id) || id !== requestedBy) return null;
-  if (id === "all" || id.startsWith("supervisor_") || id.startsWith("phone_")) return null;
-  return id;
+  if (typeof requestedBy !== "string" || requestedBy.trim() !== requestedBy || !requestedBy) return null;
+  if (requestedBy.includes("/") || REVIEW_BROADCAST_IDS.has(requestedBy)) return null;
+  return REVIEW_BROADCAST_PREFIX.test(requestedBy) ? null : requestedBy;
 }
