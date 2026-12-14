@@ -237,9 +237,12 @@ class _MarketingHomeScreenState extends State<MarketingHomeScreen> {
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final delegate = widget.delegate;
+    // TAS-998: an account with no name shows its role, never «Admin».
     final displayName = delegate.firstName.isNotEmpty
         ? delegate.firstName
-        : delegate.fullName;
+        : delegate.fullName.isNotEmpty
+        ? delegate.fullName
+        : l10n.roleMarketing;
     final on = _heroOn(context);
     final isDark = theme.brightness == Brightness.dark;
 

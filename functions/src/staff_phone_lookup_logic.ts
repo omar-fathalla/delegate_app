@@ -61,12 +61,44 @@ export interface PublicStaffProfile {
   companyName: string;
 }
 
+/**
+ * Marketing roles show their role name when the account has no name (TAS-998),
+ * so the lookup must not invent «Admin» for them.
+ */
+const MARKETING_ROLE_KEYS = new Set([
+  "branches_marketing",
+  "branches_marketing_manager",
+  "branchesmarketingmanager",
+  "marketing",
+  "marketing_promotion",
+  "marketingpromotion",
+]);
+
+export function isMarketingRole(role: unknown): boolean {
+  return MARKETING_ROLE_KEYS.has(normalizeRoleKey(role));
+}
+
 function text(data: Record<string, unknown>, keys: string[]): string {
   for (const key of keys) {
     const value = data[key];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
+}
+
+/**
+ * displayName / fullName / name, then firstName + lastName. When all are
+ * empty: "" for marketing roles (the app shows the role name), «Admin» for
+ * every other staff role (TAS-998).
+ */
+export function staffDisplayName(data: Record<string, unknown>): string {
+  const named = text(data, ["displayName", "fullName", "name"]);
+  if (named) return named;
+  const joined = [text(data, ["firstName"]), text(data, ["lastName"])]
+    .filter((part) => part)
+    .join(" ");
+  if (joined) return joined;
+  return isMarketingRole(data.role) ? "" : "Admin";
 }
 
 /**
@@ -81,7 +113,7 @@ export function publicStaffProfile(
   if (!isStaffRole(data.role)) return null;
   const email = text(data, ["email"]);
   if (!email.includes("@")) return null;
-  const displayName = text(data, ["displayName", "fullName", "name"]) || "Admin";
+  const displayName = staffDisplayName(data);
   return {
     uid: id,
     email,
