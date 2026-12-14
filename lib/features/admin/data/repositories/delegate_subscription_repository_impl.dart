@@ -679,11 +679,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // 1. Check used_receipt_codes collection (O(1) doc get)
       try {
         final usedDoc = await _firestore.collection('used_receipt_codes').doc(cleanCode).get();
+        // Any entry is used: the rules refuse taking over an existing code
+        // whatever its status.
         if (usedDoc.exists) {
-          final data = usedDoc.data();
-          if (data?['status'] != 'rejected') {
-            return const Right(true);
-          }
+          return const Right(true);
         }
       } on FirebaseException catch (e) {
         return Left(ServerFailure('$kReceiptCodeCheckFailedMessage (${e.code})'));
@@ -1461,18 +1460,26 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
 
       // 3b. Update used_receipt_codes if branch receipt
-      if (request.receiptCode != null && request.receiptCode!.trim().isNotEmpty) {
+      final approvedCode = normalizeReceiptCode(request.receiptCode);
+      if (approvedCode != null) {
         try {
-          // TAS-921: the same request keeps its reservation and moves it to
-          // approved (the rules allow only that change).
-          await _firestore.collection('used_receipt_codes').doc(request.receiptCode!.trim()).set({
-            'status': 'approved',
-            'approvedAt': FieldValue.serverTimestamp(),
-            'approvedBy': reviewerName,
-            'delegateUID': request.id,
-          }, SetOptions(merge: true));
+          // TAS-921: only this request's own reservation moves to approved
+          // (the rules allow only that change). A code another request holds
+          // is left as it is.
+          final codeRef = _firestore.collection('used_receipt_codes').doc(approvedCode);
+          final held = await codeRef.get();
+          if (receiptCodeHeldBy(held.data(), request.id)) {
+            await codeRef.update({
+              'status': 'approved',
+              'approvedAt': FieldValue.serverTimestamp(),
+              'approvedBy': reviewerName,
+              'delegateUID': request.id,
+            });
+          } else {
+            debugPrint('approve: used_receipt_codes $approvedCode is not held by ${request.id}, left as is');
+          }
         } catch (e) {
-          debugPrint('approve: used_receipt_codes ${request.receiptCode} not marked approved: $e');
+          debugPrint('approve: used_receipt_codes $approvedCode not marked approved: $e');
         }
       }
 
@@ -1580,10 +1587,19 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       });
 
       // 4. Release used receipt code so it can be corrected or reused
-      if (request.receiptCode != null && request.receiptCode!.trim().isNotEmpty) {
+      // TAS-921: only this request's own reservation is released, never a
+      // code another request holds.
+      final rejectedCode = normalizeReceiptCode(request.receiptCode);
+      if (rejectedCode != null) {
         try {
-          await _firestore.collection('used_receipt_codes').doc(request.receiptCode!.trim()).delete();
-        } catch (_) {}
+          final codeRef = _firestore.collection('used_receipt_codes').doc(rejectedCode);
+          final held = await codeRef.get();
+          if (receiptCodeHeldBy(held.data(), request.id)) {
+            await codeRef.delete();
+          }
+        } catch (e) {
+          debugPrint('reject: used_receipt_codes $rejectedCode not released: $e');
+        }
       }
 
       return const Right(null);

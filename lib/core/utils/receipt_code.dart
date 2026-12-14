@@ -33,3 +33,9 @@ String? normalizeReceiptCode(String? raw) {
   if (code.isEmpty || code.contains('/')) return null;
   return code;
 }
+
+/// Whether the registry entry [data] is the reservation of [requestId].
+/// Approve and reject touch an entry only then, so one request never approves
+/// or releases a code that another request holds.
+bool receiptCodeHeldBy(Map<String, dynamic>? data, String requestId) =>
+    data != null && requestId.isNotEmpty && data['requestId'] == requestId;
