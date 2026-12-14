@@ -38,6 +38,14 @@ void main() {
     'lib/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart',
   };
 
+  /// Sheets that turn the theme handle off (they draw their own or need
+  /// none). Anything else keeps it (TAS-623 / TAS-355 / TAS-625).
+  const noHandleAllowlist = {
+    'lib/core/design/widgets/sheets.dart',
+    'lib/web/hr_system/hr_home_overview_web.dart',
+    'lib/web/hr_system/delegate_subscription_requests_web.dart',
+  };
+
   final files =
       Directory('lib')
           .listSync(recursive: true)
@@ -48,7 +56,10 @@ void main() {
 
   test('handle finder catches every old shape', () {
     expect(handlePills('Container(width: 40, height: 4)'), hasLength(1));
-    expect(handlePills('Container(\n  width: 38,\n  height: 4.5,\n)'), hasLength(1));
+    expect(
+      handlePills('Container(\n  width: 38,\n  height: 4.5,\n)'),
+      hasLength(1),
+    );
     expect(
       handlePills('Container(\n  height: 5,\n  margin: m,\n  width: 44,\n)'),
       hasLength(1),
@@ -68,6 +79,20 @@ void main() {
       }
     }
     expect(found, isEmpty, reason: 'use the theme drag handle (TAS-625)');
+  });
+
+  test('only the allowlist turns the theme drag handle off', () {
+    final found = <String>[];
+    for (final f in files) {
+      final path = f.path.replaceAll(r'\', '/');
+      if (noHandleAllowlist.contains(path)) continue;
+      if (RegExp(
+        r'showDragHandle\s*:\s*false',
+      ).hasMatch(f.readAsStringSync())) {
+        found.add(path);
+      }
+    }
+    expect(found, isEmpty, reason: 'keep the theme drag handle (TAS-625)');
   });
 
   test('transparent finder reads only the sheet call arguments', () {
@@ -95,6 +120,17 @@ showModalBottomSheet(
     expect(
       transparentSheets(
         sheet.replaceFirst('showModalBottomSheet', 'showM3ModalBottomSheet'),
+      ),
+      [1],
+    );
+    // Nested type arguments, and brackets inside a string or a comment.
+    expect(
+      transparentSheets(
+        sheet.replaceFirst(
+          'showModalBottomSheet(',
+          "showModalBottomSheet<Map<String, dynamic>>(\n  barrierLabel: 'x)',\n"
+              '  // showDragHandle: false,\n',
+        ),
       ),
       [1],
     );
@@ -146,22 +182,10 @@ List<int> handlePills(String src) {
 /// `backgroundColor: Colors.transparent` without `showDragHandle: false`.
 List<int> transparentSheets(String src) {
   final lines = <int>[];
-  final call = RegExp(r'\bshow(?:M3)?ModalBottomSheet\s*(?:<[^>(]*>)?\s*\(');
-  for (final m in call.allMatches(src)) {
-    // Keep only the text at the call's own nesting level.
-    final top = StringBuffer();
-    var depth = 1;
-    for (var i = m.end; i < src.length && depth > 0; i++) {
-      final c = src[i];
-      if ('([{'.contains(c)) {
-        depth++;
-      } else if (')]}'.contains(c)) {
-        depth--;
-      } else if (depth == 1) {
-        top.write(c);
-      }
-    }
-    final args = top.toString();
+  for (final m in RegExp(r'\bshow(?:M3)?ModalBottomSheet\b').allMatches(src)) {
+    final open = _callOpenParen(src, m.end);
+    if (open == null) continue;
+    final args = _topLevelArgs(src, open + 1);
     final transparent = RegExp(
       r'backgroundColor\s*:\s*Colors\.transparent',
     ).hasMatch(args);
@@ -171,4 +195,56 @@ List<int> transparentSheets(String src) {
     }
   }
   return lines;
+}
+
+/// Index of the `(` that opens the call, after optional (nested) type
+/// arguments such as `<Map<String, dynamic>>`; null if this is no call.
+int? _callOpenParen(String src, int i) {
+  i = _skipSpace(src, i);
+  if (i < src.length && src[i] == '<') {
+    var angle = 0;
+    for (; i < src.length; i++) {
+      if (src[i] == '<') angle++;
+      if (src[i] == '>' && --angle == 0) break;
+    }
+    i = _skipSpace(src, i + 1);
+  }
+  return i < src.length && src[i] == '(' ? i : null;
+}
+
+int _skipSpace(String src, int i) {
+  while (i < src.length && src[i].trim().isEmpty) {
+    i++;
+  }
+  return i;
+}
+
+/// The text of the call's own arguments from [i] (just after its `(`), with
+/// nested brackets, string literals and `//` comments left out.
+String _topLevelArgs(String src, int i) {
+  final top = StringBuffer();
+  var depth = 1;
+  while (i < src.length && depth > 0) {
+    final c = src[i];
+    if (c == "'" || c == '"') {
+      // Skip a string literal (escapes included).
+      i++;
+      while (i < src.length && src[i] != c) {
+        if (src[i] == r'\') i++;
+        i++;
+      }
+    } else if (c == '/' && i + 1 < src.length && src[i + 1] == '/') {
+      while (i < src.length && src[i] != '\n') {
+        i++;
+      }
+    } else if ('([{'.contains(c)) {
+      depth++;
+    } else if (')]}'.contains(c)) {
+      depth--;
+    } else if (depth == 1) {
+      top.write(c);
+    }
+    i++;
+  }
+  return top.toString();
 }
