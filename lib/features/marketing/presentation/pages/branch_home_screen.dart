@@ -2143,9 +2143,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
     Widget buildConfirmContent(BuildContext modalContext) {
       return Padding(
+        // TAS-625: on the mobile sheet the drag handle comes from the theme.
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           24 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -2153,19 +2154,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isDesktop) ...[
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
             Row(
               children: [
                 Icon(Icons.delete_rounded, color: colorScheme.error, size: 24),
@@ -2368,7 +2356,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.transparent,
         builder: (sheetCtx) => _ExportExcelBottomSheet(
           selectedDate: _selectedDate,
           branches: branches,
@@ -3301,10 +3288,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     final presentCount = _getPresentCount();
     final totalCount = _getTotalCount();
 
-    final contentWidget = Padding(
+    // TAS-625: on the mobile sheet the colour, shape and drag handle come
+    // from the sheet theme.
+    return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
-        widget.isDesktop ? 20 : 12,
+        widget.isDesktop ? 20 : 0,
         20,
         widget.isDesktop ? 20 : (20 + MediaQuery.of(context).viewInsets.bottom),
       ),
@@ -3312,21 +3301,6 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Drag handle for mobile
-          if (!widget.isDesktop) ...[
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-
           // Title & Icon Header
           Row(
             children: [
@@ -3719,19 +3693,6 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           ),
         ],
       ),
-    );
-
-    if (widget.isDesktop) {
-      return contentWidget;
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: colorScheme.outlineVariant, width: 0.8),
-      ),
-      child: contentWidget,
     );
   }
 }

@@ -252,20 +252,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     }
   }
 
-  Widget _buildDragHandlePill(ColorScheme colorScheme) {
-    return Center(
-      child: Container(
-        width: 38,
-        height: 4.5,
-        margin: const EdgeInsets.only(bottom: 14),
-        decoration: BoxDecoration(
-          color: colorScheme.outlineVariant,
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
-    );
-  }
-
   Widget _buildConnectedActionGroup({
     required ColorScheme colorScheme,
     required String cancelLabel,
@@ -363,7 +349,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       return Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           20 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -371,7 +357,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isDesktop) _buildDragHandlePill(colorScheme),
             Row(
               children: [
                 Container(
@@ -504,7 +489,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       return Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           20 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -512,7 +497,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isDesktop) _buildDragHandlePill(colorScheme),
             Row(
               children: [
                 Container(
@@ -859,7 +843,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       return Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           20 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -868,7 +852,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!isDesktop) _buildDragHandlePill(colorScheme),
               Row(
                 children: [
                   Container(
@@ -1250,7 +1233,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       return Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           20 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -1258,7 +1241,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isDesktop) _buildDragHandlePill(colorScheme),
             Row(
               children: [
                 Icon(
@@ -1456,7 +1438,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       return Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           24 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -1465,11 +1447,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!isDesktop) ...[
-                _buildDragHandlePill(colorScheme),
-                const SizedBox(height: 14),
-              ],
-
               // Header Row
               Row(
                 children: [
