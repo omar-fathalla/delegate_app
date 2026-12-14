@@ -827,4 +827,109 @@ void main() {
       expect(read.allowedIds, isNull);
     });
   });
+
+  // TAS-998: an account with no name must not become «Admin» when it is a
+  // marketing role; its screens show the role name instead.
+  group('staff name fallback (TAS-998)', () {
+    Future<Delegate> fromCallable(String role, {String displayName = ''}) async {
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: mockFirebaseAuth,
+        staffPhoneLookupApi: _FakeStaffLookup(
+          StaffPhoneProfile(
+            uid: 'uid-$role',
+            email: 'staff@example.com',
+            role: role,
+            displayName: displayName,
+          ),
+        ),
+      );
+      return (await source.getDelegatesByPhone('01500000010')).single;
+    }
+
+    Future<Delegate> fromUsersDoc(Map<String, dynamic> data) async {
+      await fakeFirestore.collection('users').doc('staff-doc').set({
+        'phoneNumber': '01500000011',
+        'email': 'staff@example.com',
+        ...data,
+      });
+      return (await dataSource.getDelegatesByPhone('01500000011')).single;
+    }
+
+    for (final c in [
+      ('marketing', UserRole.marketing),
+      ('marketing_promotion', UserRole.marketingPromotion),
+      ('marketing-promotion', UserRole.marketingPromotion),
+      ('branches_marketing_manager', UserRole.branchesMarketingManager),
+      ('branches_marketing', UserRole.branchesMarketingManager),
+    ]) {
+      test('empty name for ${c.$1} stays empty (callable)', () async {
+        final staff = await fromCallable(c.$1);
+        expect(staff.role, c.$2);
+        expect(staff.firstName, isEmpty);
+        expect(staff.fullName, isEmpty);
+      });
+    }
+
+    test('empty name for a marketing users doc stays empty', () async {
+      final staff = await fromUsersDoc({
+        'role': 'marketing',
+        'displayName': '',
+        'fullName': ' ',
+        'firstName': '',
+        'lastName': '',
+      });
+      expect(staff.role, UserRole.marketing);
+      expect(staff.fullName, isEmpty);
+      expect(staff.firstName, isEmpty);
+    });
+
+    for (final role in ['admin', 'company_admin', 'super_admin', 'hr']) {
+      test('empty name for $role is still Admin', () async {
+        final staff = await fromCallable(role);
+        expect(staff.fullName, 'Admin');
+        expect(staff.firstName, 'Admin');
+      });
+    }
+
+    test('firstName + lastName are joined when display names are empty', () async {
+      final staff = await fromUsersDoc({
+        'role': 'marketing',
+        'firstName': ' Sara ',
+        'lastName': 'Ali',
+      });
+      expect(staff.fullName, 'Sara Ali');
+      expect(staff.firstName, 'Sara Ali');
+    });
+
+    test('displayName wins over firstName + lastName', () async {
+      final staff = await fromUsersDoc({
+        'role': 'admin',
+        'displayName': 'Mona',
+        'firstName': 'Sara',
+        'lastName': 'Ali',
+      });
+      expect(staff.fullName, 'Mona');
+    });
+
+    test('the callable displayName is kept for a marketing account', () async {
+      final staff = await fromCallable('marketing', displayName: 'Mona Adel');
+      expect(staff.fullName, 'Mona Adel');
+    });
+
+    test('the email-only placeholder (role admin) still works', () async {
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: mockFirebaseAuth,
+        staffPhoneLookupApi: _FakeStaffLookup(
+          const StaffPhoneProfile(email: 'staff@example.com'),
+        ),
+      );
+      final staff = (await source.getDelegatesByPhone('01500000012')).single;
+      expect(staff.uid, isEmpty);
+      expect(staff.role, UserRole.admin);
+      expect(staff.fullName, 'Admin');
+      expect(staff.nationalityID, '__firebase_auth__:staff@example.com');
+    });
+  });
 }

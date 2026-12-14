@@ -283,9 +283,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
         status: 'verified',
         timestamp: DateTime.now(),
         verifiedBy: widget.marketingUser.uid,
-        verifierName: widget.marketingUser.fullName.isNotEmpty
-            ? widget.marketingUser.fullName
-            : 'مشرف الصالة',
+        verifierName: floorCheckVerifierName(widget.marketingUser),
       );
       _floorService.saveVerification(item: item);
       setState(() {
@@ -387,9 +385,9 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       status: 'verified',
                       timestamp: DateTime.now(),
                       verifiedBy: widget.marketingUser.uid,
-                      verifierName: widget.marketingUser.fullName.isNotEmpty
-                          ? widget.marketingUser.fullName
-                          : 'مشرف الصالة',
+                      verifierName: floorCheckVerifierName(
+                        widget.marketingUser,
+                      ),
                     );
                     _floorService.saveVerification(item: item);
                     setState(() {
@@ -442,9 +440,9 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                       status: 'missing',
                       timestamp: DateTime.now(),
                       verifiedBy: widget.marketingUser.uid,
-                      verifierName: widget.marketingUser.fullName.isNotEmpty
-                          ? widget.marketingUser.fullName
-                          : 'مشرف الصالة',
+                      verifierName: floorCheckVerifierName(
+                        widget.marketingUser,
+                      ),
                     );
                     _floorService.saveVerification(item: item);
                     setState(() {
@@ -3762,6 +3760,14 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
       ),
     );
   }
+}
+
+/// The name written to `floor_checks.verifierName` by «Check» (TAS-998).
+/// «مشرف الصالة» is a stored data value, not UI text: a staff account with
+/// no name writes it instead of a made-up «Admin».
+String floorCheckVerifierName(Delegate marketingUser) {
+  final name = marketingUser.fullName;
+  return name.trim().isNotEmpty ? name : 'مشرف الصالة';
 }
 
 /// Builds the Excel export sheet on its own, for layout tests (TAS-848).
