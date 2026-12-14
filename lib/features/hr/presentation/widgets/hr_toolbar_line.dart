@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -19,8 +20,8 @@ class HrToolbarLine extends MultiChildRenderObjectWidget {
     required Widget lead,
     required Widget filters,
     required Widget trailing,
-    this.spacing = 12,
-    this.runSpacing = 8,
+    this.spacing = TashilSpacing.md,
+    this.runSpacing = TashilSpacing.sm,
     this.minFiltersWidth = 160,
   }) : super(children: [lead, filters, trailing]);
 
@@ -112,91 +113,127 @@ class RenderHrToolbarLine extends RenderBox
   }
 
   @override
-  double computeMinIntrinsicWidth(double height) {
-    final p = _parts;
-    return [for (final c in p) c.getMinIntrinsicWidth(height)].reduce(math.max);
-  }
+  double computeMinIntrinsicWidth(double height) =>
+      _parts.map((c) => c.getMinIntrinsicWidth(height)).reduce(math.max);
 
   @override
-  double computeMaxIntrinsicWidth(double height) {
-    final p = _parts;
-    return p.fold<double>(0, (w, c) => w + c.getMaxIntrinsicWidth(height)) +
-        2 * _spacing;
-  }
+  double computeMaxIntrinsicWidth(double height) =>
+      _parts.fold<double>(0, (w, c) => w + c.getMaxIntrinsicWidth(height)) +
+      2 * _spacing;
 
   @override
   double computeMinIntrinsicHeight(double width) =>
-      _parts.map((c) => c.getMinIntrinsicHeight(width)).reduce(math.max);
+      _plan(BoxConstraints(maxWidth: width), _intrinsicSize).size.height;
 
   @override
-  double computeMaxIntrinsicHeight(double width) {
-    final p = _parts;
-    return math.max(
-          p[0].getMaxIntrinsicHeight(width),
-          p[1].getMaxIntrinsicHeight(width),
-        ) +
-        _runSpacing +
-        p[2].getMaxIntrinsicHeight(width);
+  double computeMaxIntrinsicHeight(double width) =>
+      computeMinIntrinsicHeight(width);
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      _plan(constraints, (c, cs) => c.getDryLayout(cs)).size;
+
+  /// Size of [child] under [constraints] from its intrinsics (no layout).
+  static Size _intrinsicSize(RenderBox child, BoxConstraints constraints) {
+    final w = math.min(
+      child.getMaxIntrinsicWidth(double.infinity),
+      constraints.maxWidth,
+    );
+    return Size(w, child.getMaxIntrinsicHeight(w));
   }
 
   @override
   void performLayout() {
+    final plan = _plan(constraints, (child, cs) {
+      child.layout(cs, parentUsesSize: true);
+      return child.size;
+    });
+    _oneLine = plan.lines == 1;
+    final p = _parts;
+    for (var i = 0; i < 3; i++) {
+      (p[i].parentData! as _HrToolbarLineParentData).offset = plan.offsets[i];
+    }
+    size = plan.size;
+  }
+
+  /// One, two or three lines: everything; lead + filters then trailing;
+  /// or lead, filters and trailing each on their own line.
+  _Plan _plan(
+    BoxConstraints constraints,
+    Size Function(RenderBox child, BoxConstraints constraints) sizeOf,
+  ) {
     final p = _parts;
     final lead = p[0], filters = p[1], trailing = p[2];
     final maxWidth = constraints.maxWidth;
     final loose = BoxConstraints(maxWidth: maxWidth);
-    lead.layout(loose, parentUsesSize: true);
-    trailing.layout(loose, parentUsesSize: true);
-    final filtersNatural = filters.getMaxIntrinsicWidth(double.infinity);
-    final fixed = lead.size.width + trailing.size.width + 2 * _spacing;
-    _oneLine = fixed + math.min(filtersNatural, _minFiltersWidth) <= maxWidth;
+    final leadSize = sizeOf(lead, loose);
+    final trailingSize = sizeOf(trailing, loose);
+    final minFilters = math.min(
+      filters.getMaxIntrinsicWidth(double.infinity),
+      _minFiltersWidth,
+    );
+    final fixed = leadSize.width + trailingSize.width + 2 * _spacing;
+    final lines = fixed + minFilters <= maxWidth
+        ? 1
+        : leadSize.width + _spacing + minFilters <= maxWidth
+        ? 2
+        : 3;
+
+    final filtersRoom = switch (lines) {
+      1 => maxWidth - fixed,
+      2 => maxWidth - leadSize.width - _spacing,
+      _ => maxWidth,
+    };
+    final filtersSize = sizeOf(
+      filters,
+      BoxConstraints(maxWidth: math.max(0.0, filtersRoom)),
+    );
 
     final rtl = _textDirection == TextDirection.rtl;
-    double startX(double childWidth, double offset) =>
-        rtl ? maxWidth - offset - childWidth : offset;
-    void place(RenderBox child, double x, double y) =>
-        (child.parentData! as _HrToolbarLineParentData).offset = Offset(x, y);
+    double start(double width, double offset) =>
+        rtl ? maxWidth - offset - width : offset;
+    double end(double width) => rtl ? 0 : maxWidth - width;
+    double mid(double line, double h) => (line - h) / 2;
 
-    final filtersRoom = _oneLine
-        ? math.max(0.0, maxWidth - fixed)
-        : math.max(0.0, maxWidth - lead.size.width - _spacing);
-    filters.layout(BoxConstraints(maxWidth: filtersRoom), parentUsesSize: true);
-
-    final lineHeight = math.max(lead.size.height, filters.size.height);
-    if (_oneLine) {
-      final height = math.max(lineHeight, trailing.size.height);
-      place(lead, startX(lead.size.width, 0), (height - lead.size.height) / 2);
-      place(
-        filters,
-        startX(filters.size.width, lead.size.width + _spacing),
-        (height - filters.size.height) / 2,
-      );
-      place(
-        trailing,
-        rtl ? 0 : maxWidth - trailing.size.width,
-        (height - trailing.size.height) / 2,
-      );
-      size = constraints.constrain(Size(maxWidth, height));
-      return;
+    final Offset leadAt, filtersAt, trailingAt;
+    final double height;
+    switch (lines) {
+      case 1:
+        height = [
+          leadSize.height,
+          filtersSize.height,
+          trailingSize.height,
+        ].reduce(math.max);
+        leadAt = Offset(start(leadSize.width, 0), mid(height, leadSize.height));
+        filtersAt = Offset(
+          start(filtersSize.width, leadSize.width + _spacing),
+          mid(height, filtersSize.height),
+        );
+        trailingAt = Offset(
+          end(trailingSize.width),
+          mid(height, trailingSize.height),
+        );
+      case 2:
+        final line = math.max(leadSize.height, filtersSize.height);
+        leadAt = Offset(start(leadSize.width, 0), mid(line, leadSize.height));
+        filtersAt = Offset(
+          start(filtersSize.width, leadSize.width + _spacing),
+          mid(line, filtersSize.height),
+        );
+        trailingAt = Offset(end(trailingSize.width), line + _runSpacing);
+        height = line + _runSpacing + trailingSize.height;
+      default:
+        leadAt = Offset(start(leadSize.width, 0), 0);
+        final filtersY = leadSize.height + _runSpacing;
+        filtersAt = Offset(start(filtersSize.width, 0), filtersY);
+        final trailingY = filtersY + filtersSize.height + _runSpacing;
+        trailingAt = Offset(end(trailingSize.width), trailingY);
+        height = trailingY + trailingSize.height;
     }
-
-    place(
-      lead,
-      startX(lead.size.width, 0),
-      (lineHeight - lead.size.height) / 2,
-    );
-    place(
-      filters,
-      startX(filters.size.width, lead.size.width + _spacing),
-      (lineHeight - filters.size.height) / 2,
-    );
-    place(
-      trailing,
-      rtl ? 0 : maxWidth - trailing.size.width,
-      lineHeight + _runSpacing,
-    );
-    size = constraints.constrain(
-      Size(maxWidth, lineHeight + _runSpacing + trailing.size.height),
+    return _Plan(
+      lines: lines,
+      size: constraints.constrain(Size(maxWidth, height)),
+      offsets: [leadAt, filtersAt, trailingAt],
     );
   }
 
@@ -207,4 +244,12 @@ class RenderHrToolbarLine extends RenderBox
   @override
   void paint(PaintingContext context, Offset offset) =>
       defaultPaint(context, offset);
+}
+
+class _Plan {
+  const _Plan({required this.lines, required this.size, required this.offsets});
+
+  final int lines;
+  final Size size;
+  final List<Offset> offsets;
 }

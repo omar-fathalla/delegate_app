@@ -271,7 +271,9 @@ void main() {
     for (final (width, scale) in const [
       (768.0, 1.0),
       (800.0, 1.0),
+      (800.0, 1.5),
       (1024.0, 1.0),
+      (1024.0, 2.0),
       (360.0, 1.3),
       (360.0, 2.0),
     ]) {
@@ -502,7 +504,7 @@ void main() {
         tester,
         inShell: true,
         initialView: HrPhotosView.permissions,
-        size: const Size(800, 900),
+        size: const Size(640, 900),
       );
       await showPermissions(tester);
       final toolbar = find.byKey(const ValueKey('hr_photos_toolbar'));
