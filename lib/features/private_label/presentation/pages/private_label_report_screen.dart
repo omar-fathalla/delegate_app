@@ -465,21 +465,8 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!widget.isDialog) ...[
-            const SizedBox(height: 12),
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: cs.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ] else
-            const SizedBox(height: 20),
+          // TAS-625: on the mobile sheet the drag handle comes from the theme.
+          if (widget.isDialog) const SizedBox(height: 20),
 
           // Header: Title and Quick 'Current Month' button
           Padding(

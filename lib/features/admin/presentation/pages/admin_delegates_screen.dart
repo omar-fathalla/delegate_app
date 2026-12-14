@@ -140,6 +140,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
     final selectedOrgKey = selectedOrgRaw == null
         ? null
         : chainCompareKey(selectedOrgRaw);
+    // TAS-922: the menu shows one entry per chain, so the choice covers every
+    // org doc of that chain (a delegate may match only by its doc id).
+    final selectedGroup = selectedOrgRaw == null
+        ? null
+        : _chainGroupOf(_selectedOrgUID!, selectedOrgRaw);
+    final selectedIds = <String>{
+      if (selectedGroup != null)
+        for (final e in orgsMap.entries)
+          if (_chainGroupOf(e.key, e.value) == selectedGroup) e.key,
+    };
 
     return delegates.where((delegate) {
       final matchesName =
@@ -151,7 +161,9 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
       final matchesOrg =
           _selectedOrgUID == null ||
           delegate.organizationUID == _selectedOrgUID ||
+          selectedIds.contains(delegate.organizationUID) ||
           (selectedOrgKey != null &&
+              selectedOrgKey.isNotEmpty &&
               (chainCompareKey(delegate.organizationName) == selectedOrgKey ||
                   delegate.allOrganizationNames.any(
                     (o) => chainCompareKey(o) == selectedOrgKey,
@@ -474,6 +486,13 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
   }
 }
 
+/// TAS-922: the chain an org doc belongs to in the chain filter. A doc with
+/// a blank name has no chain, so it stays on its own entry.
+String _chainGroupOf(String docId, String raw) {
+  final key = chainCompareKey(raw);
+  return key.isEmpty ? 'doc:$docId' : key;
+}
+
 /// Value of the «all chains» entry in [_ChainFilterMenu]. A fixed value
 /// instead of `null`, because `DropdownMenu.onSelected(null)` also comes
 /// when the typed filter text matches nothing (TAS-640, same as the
@@ -496,15 +515,18 @@ class _ChainFilterMenu extends StatelessWidget {
   final ValueChanged<String?> onSelected;
 
   // TAS-881: compare chains by identity (chainCompareKey), not by the
-  // display text, which follows the app language.
-  int _countFor(MapEntry<String, String> entry) {
-    final entryKey = chainCompareKey(entry.value);
+  // display text, which follows the app language. TAS-922: [groupIds] are
+  // all the org docs of that chain.
+  int _countFor(String chainKey, Set<String> groupIds) {
     return allDelegates
         .where(
           (d) =>
-              d.organizationUID == entry.key ||
-              chainCompareKey(d.organizationName) == entryKey ||
-              d.allOrganizationNames.any((o) => chainCompareKey(o) == entryKey),
+              groupIds.contains(d.organizationUID) ||
+              (chainKey.isNotEmpty &&
+                  (chainCompareKey(d.organizationName) == chainKey ||
+                      d.allOrganizationNames.any(
+                        (o) => chainCompareKey(o) == chainKey,
+                      ))),
         )
         .length;
   }
@@ -512,17 +534,34 @@ class _ChainFilterMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final selection = selectedOrgUID ?? _kAllChains;
+    // TAS-922: one entry per chain. Two org docs of one chain (e.g.
+    // «فتح الله (تجريبي)» and «فتح الله ماركت (تجريبي)») showed as two
+    // identical entries with the same count, although the count and the
+    // filter already treat them as one chain. The first doc is the value.
+    final firstIdOfChain = <String, String>{};
+    final idsOfChain = <String, Set<String>>{};
+    for (final entry in orgsMap.entries) {
+      final group = _chainGroupOf(entry.key, entry.value);
+      firstIdOfChain.putIfAbsent(group, () => entry.key);
+      idsOfChain.putIfAbsent(group, () => <String>{}).add(entry.key);
+    }
+    var selection = selectedOrgUID ?? _kAllChains;
+    final selectedRaw = orgsMap[selection];
+    if (selectedRaw != null) {
+      selection =
+          firstIdOfChain[_chainGroupOf(selection, selectedRaw)] ?? selection;
+    }
     final entries = [
       DropdownMenuEntry(
         value: _kAllChains,
         label: l10n.supDelAllChainsCount(allDelegates.length),
       ),
-      for (final entry in orgsMap.entries)
+      for (final MapEntry(key: group, value: id) in firstIdOfChain.entries)
         DropdownMenuEntry(
-          value: entry.key,
+          value: id,
           label:
-              '${localizeChainName(entry.value, l10n)} (${_countFor(entry)})',
+              '${localizeChainName(orgsMap[id]!, l10n)} '
+              '(${_countFor(chainCompareKey(orgsMap[id]!), idsOfChain[group]!)})',
         ),
     ];
     final selectedLabel = entries
@@ -536,8 +575,8 @@ class _ChainFilterMenu extends StatelessWidget {
       ),
       initialSelection: selection,
       expandedInsets: EdgeInsets.zero,
-      enableFilter: orgsMap.length > 6,
-      requestFocusOnTap: orgsMap.length > 6,
+      enableFilter: firstIdOfChain.length > 6,
+      requestFocusOnTap: firstIdOfChain.length > 6,
       leadingIcon: const Icon(Icons.storefront_rounded),
       label: Text(l10n.attChainLabel),
       dropdownMenuEntries: entries,
@@ -1042,24 +1081,12 @@ class _CompactDelegateTile extends StatelessWidget {
       builder: (ctx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            // TAS-625: the drag handle comes from the sheet theme.
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Handle bar
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
                 // Title row
                 Row(
                   children: [

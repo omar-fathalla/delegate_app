@@ -24,6 +24,7 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_add_chains_shee
 import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/web/hr_system/delegate_subscription_requests_web.dart';
 import 'package:delegate_app/web/hr_system/hr_home_attendance_card_web.dart';
@@ -736,7 +737,9 @@ class _AbsentList extends StatelessWidget {
                   [
                     if (r.delegate.delegatePublicId.trim().isNotEmpty)
                       r.delegate.delegatePublicId.trim(),
-                    if (chain.isNotEmpty) chain,
+                    // TAS-941: the chain in the app language.
+                    if (chain.isNotEmpty)
+                      localizeChainName(chain, AppLocalizations.of(context)),
                   ].join(' · '),
                   style: TextStyle(
                     fontSize: HrFont.body,

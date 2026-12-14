@@ -11,7 +11,11 @@ class CompanySearchList extends StatelessWidget {
   final bool hasReachedMax;
   final bool isLoadingMore;
 
+  /// TAS-557: live delegate count per company (cached by the bloc).
+  final Future<int> Function(Company company)? delegateCountFor;
+
   const CompanySearchList({
+    this.delegateCountFor,
     super.key,
     required this.companies,
     required this.scrollController,
@@ -31,6 +35,7 @@ class CompanySearchList extends StatelessWidget {
         if (index < companies.length) {
           return CompanyListItem(
             company: companies[index],
+            delegateCount: delegateCountFor?.call(companies[index]),
             onTap: () => _onCompanyTap(context, companies[index]),
           );
         }

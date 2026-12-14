@@ -108,6 +108,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // restartable: a Retry while a check is in flight cancels the old
     // handler (its emits become no-ops) and runs a fresh one.
     on<CheckAutoLoginRequested>(_onCheckAutoLogin, transformer: restartable());
+    on<AuthDelegateUpdated>(_onDelegateUpdated);
     on<AutoLoginCancelled>(_onAutoLoginCancelled);
     on<LogoutRequested>(_onLogoutRequested);
     on<OrganizationSelected>(_onOrganizationSelected);
@@ -202,6 +203,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await logoutUseCase(LogoutParams(userId: current.delegate.uid));
     } catch (_) {}
+  }
+
+  /// TAS-831: only a running session takes the update, and only for the
+  /// same person (see [isSameSignedInPerson]).
+  void _onDelegateUpdated(AuthDelegateUpdated event, Emitter<AuthState> emit) {
+    final current = state;
+    final next = event.delegate ?? CurrentSession.delegate;
+    if (current is! AuthAuthenticated || next == null) return;
+    if (!isSameSignedInPerson(current.delegate, next)) return;
+    emit(AuthAuthenticated(delegate: next));
   }
 
   /// TAS-548: keep the signed-in user in memory for this run, whether or

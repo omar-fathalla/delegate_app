@@ -315,7 +315,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
                   NavigationDestination(
                     icon: const Icon(Icons.photo_library_rounded),
                     selectedIcon: const Icon(Icons.photo_library_rounded),
-                    label: l10n.marketingPhotoPermissionsTab,
+                    label: l10n.marketingPhotoPermissionsNavLabel,
+                    tooltip: l10n.marketingPhotoPermissionsTab,
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.task_alt_rounded),
@@ -342,7 +343,8 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
                   NavigationDestination(
                     icon: const Icon(Icons.photo_library_rounded),
                     selectedIcon: const Icon(Icons.photo_library_rounded),
-                    label: l10n.marketingPhotoPermissionsTab,
+                    label: l10n.marketingPhotoPermissionsNavLabel,
+                    tooltip: l10n.marketingPhotoPermissionsTab,
                   ),
                   const NavigationDestination(
                     icon: Icon(Icons.sell_outlined),

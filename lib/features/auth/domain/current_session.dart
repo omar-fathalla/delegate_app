@@ -8,7 +8,8 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 /// so code that needs the current user (the TAS-484 marketing company scope,
 /// the organization of the search screens) reads this first and falls back to
 /// the saved copy. Filled on every [AuthAuthenticated] and on every
-/// `cacheDelegateData` (chain switch, its undo, profile edits); cleared with
+/// `cacheDelegateData` / `refreshCachedDelegateData` (chain switch, its undo,
+/// profile edits; TAS-831: only while a session runs); cleared with
 /// the saved copy on logout.
 class CurrentSession {
   CurrentSession._();
@@ -27,4 +28,21 @@ class CurrentSession {
 
   @visibleForTesting
   static void reset() => _delegate = null;
+}
+
+/// TAS-831: [next] is the same person as the signed-in [current]: the same
+/// profile, or another chain copy of it (same phone or national ID).
+bool isSameSignedInPerson(Delegate current, Delegate next) {
+  if (current.uid.isNotEmpty && current.uid == next.uid) return true;
+  final phone = _phoneKey(current.phoneNumber);
+  if (phone.isNotEmpty && phone == _phoneKey(next.phoneNumber)) return true;
+  return current.nationalityID.isNotEmpty &&
+      current.nationalityID == next.nationalityID;
+}
+
+/// +201000000001, 201000000001 and 01000000001 are the same phone: the
+/// chain copies are matched by a normalized phone (`getDelegatesByPhone`).
+String _phoneKey(String phone) {
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  return digits.length <= 10 ? digits : digits.substring(digits.length - 10);
 }

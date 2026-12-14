@@ -41,6 +41,7 @@ import {
   pendingPlaceholderData,
   requestOrgUids,
   waitingForOrgCheck,
+  canMarkReceiptApproved,
 } from "./paymob_auto_approve_logic";
 import {requestTypeOf} from "./request_type";
 
@@ -279,8 +280,7 @@ export async function runAutoApproveFollowUps(db: Db, requestId: string, now = n
     const codeRef = db.collection("used_receipt_codes").doc(receipt);
     const marked = await db.runTransaction(async (tx) => {
       const cur = await tx.get(codeRef);
-      const holder = cur.exists ? str(cur.get("requestId")) : "";
-      if (cur.exists && holder && holder !== requestId) return false;
+      if (!canMarkReceiptApproved(cur.exists, cur.exists ? cur.get("requestId") : "", requestId)) return false;
       tx.set(codeRef, {
         receiptCode: receipt, requestId, delegateUID: requestId,
         status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: reviewer,

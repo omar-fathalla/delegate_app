@@ -2,7 +2,9 @@ appId: com.tashil.delegate.dev
 ---
 # TAS-410 delegate journey 6: every notifications action.
 # Data: seed-delegate-journey-data.js writes seed-fake-tas410-notif-1
-# (unread) every run, so deleting it here is undone by the next seed.
+# (unread) every run, so deleting it here is undone by the next seed. Other
+# notifications may be newer and unread too (TAS-658); nothing below relies
+# on how many are unread.
 - runFlow:
     file: ../subflows/start-delegate-journey.yaml
 
@@ -11,6 +13,16 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: ".*إعلان تجريبي TAS-410.*"
     timeout: 30000
+# Mark everything read. TAS-626: no `when:` guard, so the journey fails if
+# the button is gone or renamed. It is always shown here: the seed writes
+# seed-fake-tas410-notif-1 unread before every run, and the unread count is
+# read when the page opens. Done before tapping the seeded item (that tap
+# marks it read). Whether the button hides afterwards is TAS-825.
+- extendedWaitUntil:
+    visible: "تعليم الكل كمقروء"
+    timeout: 10000
+- tapOn: "تعليم الكل كمقروء"
+
 # TAS-658: newer notifications (the hourly missing-checkout job, other
 # tickets) sort above the seeded one (createdAt, newest first), so bring it
 # into view before acting on it.
@@ -23,13 +35,6 @@ appId: com.tashil.delegate.dev
 # Tap: expands the item and marks it read.
 - tapOn: ".*إعلان تجريبي TAS-410.*"
 - assertVisible: ".*ده إشعار تجريبي لرحلة المندوب.*"
-
-# Mark everything read (only shown while something is unread).
-- runFlow:
-    when:
-      visible: "تعليم الكل كمقروء"
-    commands:
-      - tapOn: "تعليم الكل كمقروء"
 
 # Delete all: open the confirmation and cancel (keeps the account's history).
 - tapOn: "حذف جميع الإشعارات"

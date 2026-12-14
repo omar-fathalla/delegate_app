@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 import 'page_reload_stub.dart'
     if (dart.library.js_interop) 'page_reload_web.dart'
@@ -13,8 +14,6 @@ import 'page_reload_stub.dart'
 /// only), log a single line, and the app shows a "reload the page" banner.
 class FirestoreClientHealth {
   FirestoreClientHealth._();
-
-  static const String reloadMessage = 'حدث خطأ في الاتصال – أعد تحميل الصفحة';
 
   static final ValueNotifier<bool> clientDead = ValueNotifier<bool>(false);
 
@@ -62,6 +61,8 @@ class FirestoreClientHealthBanner extends StatelessWidget {
       valueListenable: FirestoreClientHealth.clientDead,
       builder: (context, dead, _) {
         if (!dead) return child;
+        // TAS-916: the banner follows the app language and its direction.
+        final l10n = AppLocalizations.of(context)!;
         return Stack(
           children: [
             child,
@@ -78,20 +79,16 @@ class FirestoreClientHealthBanner extends StatelessWidget {
                         children: [
                           const Icon(Icons.cloud_off, size: 48),
                           const SizedBox(height: 12),
-                          const Text(
-                            FirestoreClientHealth.reloadMessage,
+                          Text(
+                            l10n.firestoreReloadMessage,
                             textAlign: TextAlign.center,
-                            textDirection: TextDirection.rtl,
                           ),
                           const SizedBox(height: 16),
                           FilledButton.icon(
                             key: const Key('firestoreReloadButton'),
                             onPressed: FirestoreClientHealth.reloadPage,
                             icon: const Icon(Icons.refresh),
-                            label: const Text(
-                              'إعادة تحميل الصفحة',
-                              textDirection: TextDirection.rtl,
-                            ),
+                            label: Text(l10n.firestoreReloadButton),
                           ),
                         ],
                       ),

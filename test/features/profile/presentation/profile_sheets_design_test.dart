@@ -15,12 +15,7 @@ void main() {
     test('$path: one theme drag handle, outlined fields', () {
       final src = File(path).readAsStringSync();
       expect(src, isNot(contains('showDragHandle: false')));
-      // The old hand-drawn handles were 38-40 wide and 4-4.5 high.
-      expect(
-        RegExp(r'width: 4[0]?,\s*height: 4').hasMatch(src) ||
-            RegExp(r'width: 38,\s*height: 4\.5').hasMatch(src),
-        isFalse,
-      );
+      // Hand-drawn handles: test/design/sheet_drag_handle_test.dart (TAS-625).
       expect(src, isNot(contains('filled: true')));
       expect(src, isNot(contains('Colors.')));
       expect(src, isNot(contains('ElevatedButton')));

@@ -121,12 +121,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
       // not change the list.
       if (!_isLoading && snapshot.docChanges.isEmpty) return;
 
-      final list = snapshot.docs
-          .map((doc) => PenaltyRuleModel.fromFirestore(doc))
-          .toList();
-
-      // Sort by creation date or title
-      list.sort((a, b) => a.title.compareTo(b.title));
+      // TAS-930: same order as the catalog and the record-violation sheet.
+      final list = sortPenaltyRules(
+        snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+      );
 
       if (mounted) {
         setState(() {
@@ -284,6 +282,12 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
 
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              // TAS-931: a narrower side margin than the default 40dp, so the
+              // amount labels fit on a 360dp phone.
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: TashilSpacing.lg,
+                vertical: TashilSpacing.xl,
+              ),
               title: Row(
                 children: [
                   Container(
@@ -300,9 +304,11 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    isEditing ? l10n.prsEditRuleTitle : l10n.prsAddRuleTitle,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  Flexible(
+                    child: Text(
+                      isEditing ? l10n.prsEditRuleTitle : l10n.prsAddRuleTitle,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                    ),
                   ),
                 ],
               ),
@@ -337,15 +343,19 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                         },
                       ),
                       const SizedBox(height: 14),
-                      Row(
+                      // TAS-931: the two amounts sit one under the other, so
+                      // their labels and error messages are never cut.
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: TextFormField(
+                          TextFormField(
                               controller: fineController,
                               keyboardType: TextInputType.number,
                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                               decoration: InputDecoration(
-                                labelText: l10n.prsFirstFineLabel,
+                                // TAS-931: wraps to a second line with a
+                                // large font instead of being cut.
+                                label: Text(l10n.prsFirstFineLabel, maxLines: 2),
                                 // TAS-767: shared rules, no currency word.
                                 prefixIcon: const Icon(Icons.attach_money_rounded),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -361,20 +371,19 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                                 return null;
                               },
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextFormField(
+                          const SizedBox(height: TashilSpacing.md),
+                          TextFormField(
                               controller: repeatedFineController,
                               keyboardType: TextInputType.number,
                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                               decoration: InputDecoration(
-                                labelText: l10n.prsRepeatFineLabel,
+                                // TAS-931: wraps to a second line with a
+                                // large font instead of being cut.
+                                label: Text(l10n.prsRepeatFineLabel, maxLines: 2),
                                 prefixIcon: const Icon(Icons.repeat_rounded),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                               ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -429,9 +438,11 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                                   color: isConfidential ? colorScheme.tertiary : colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  l10n.prsConfidentialRule,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                Flexible(
+                                  child: Text(
+                                    l10n.prsConfidentialRule,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  ),
                                 ),
                               ],
                             ),
@@ -550,7 +561,13 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
           children: [
             Icon(Icons.warning_rounded, color: colorScheme.error, size: 28),
             const SizedBox(width: 8),
-            Text(l10n.prsDeleteConfirmTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
+            // TAS-931: the title wraps instead of overflowing on a phone.
+            Expanded(
+              child: Text(
+                l10n.prsDeleteConfirmTitle,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
           ],
         ),
         content: Text(l10n.prsDeleteConfirmBody(rule.title)),
@@ -927,6 +944,15 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
             // Top Row: Category badge + Compact Confidential status chip + Switch + Edit/Delete
             Row(
               children: [
+                // TAS-931: the two chips wrap to a second line when the
+                // category is long, so the switch and the edit/delete buttons
+                // always stay on the card.
+                Expanded(
+                  child: Wrap(
+                    spacing: TashilSpacing.sm,
+                    runSpacing: TashilSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                 // Category Chip
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -945,7 +971,6 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
 
                 // Confidential / Public indicator chip (Tap to view details)
                 Tooltip(
@@ -985,8 +1010,10 @@ class _PenaltyRulesSettingsPageState extends State<PenaltyRulesSettingsPage> {
                     ),
                   ),
                 ),
-
-                const Spacer(),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: TashilSpacing.sm),
 
                 // Confidentiality Toggle Switch
                 Tooltip(

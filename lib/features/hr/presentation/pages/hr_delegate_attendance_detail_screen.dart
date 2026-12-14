@@ -3414,23 +3414,11 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Drag handle on mobile bottom sheet
-        if (widget.isBottomSheet)
-          Center(
-            child: Container(
-              width: 38,
-              height: 4.5,
-              margin: const EdgeInsets.only(top: 10, bottom: 6),
-              decoration: BoxDecoration(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
+        // 1. TAS-625: on the mobile sheet the drag handle comes from the theme.
 
         // 2. Header
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          padding: EdgeInsets.fromLTRB(16, widget.isBottomSheet ? 0 : 8, 16, 10),
           child: Row(
             children: [
               Container(
@@ -4186,23 +4174,11 @@ class _SessionDetailsSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Drag handle on mobile bottom sheet
-        if (isBottomSheet)
-          Center(
-            child: Container(
-              width: 38,
-              height: 4.5,
-              margin: const EdgeInsets.only(top: 10, bottom: 6),
-              decoration: BoxDecoration(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
+        // 1. TAS-625: on the mobile sheet the drag handle comes from the theme.
 
         // 2. Header
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          padding: EdgeInsets.fromLTRB(16, isBottomSheet ? 0 : 8, 16, 10),
           child: Row(
             children: [
               CircleAvatar(

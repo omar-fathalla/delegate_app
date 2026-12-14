@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
@@ -6,6 +5,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
 import 'package:delegate_app/features/profile/data/delete_delegate_records.dart';
+import 'package:delegate_app/features/profile/presentation/utils/delegate_delete_flow.dart';
+import 'package:delegate_app/core/network/connectivity_status.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
@@ -671,74 +672,36 @@ class _ProfileBody extends StatelessWidget {
     if (confirmed != true) return;
     if (!context.mounted) return;
 
-    // Show loading progress dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Center(
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: TashilSpacing.lg),
-                Text(
-                  isArabic ? 'جاري حذف المندوب...' : 'Deleting delegate...',
-                  style: Theme.of(ctx).textTheme.titleSmall,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    // TAS-667: the steps each role may run (delegateDeleteStepsByRole), a
+    // partial delete reported as such, and no hanging dialog offline.
+    final authState = context.read<AuthBloc>().state;
+    if (authState is! AuthAuthenticated) return;
+    final me = authState.delegate;
+    final caller = DelegateDeleteCaller(
+      role: me.role,
+      organizationUID: me.organizationUID,
     );
-
-    try {
-      // Steps 1-5. TAS-860: the requests are left to onDelegateLinkDeleted.
-      await deleteDelegateRecords(
+    await runDelegateDeleteFlow(
+      context,
+      isArabic: isArabic,
+      isOnline: ConnectivityStatus.instance.recheck,
+      onDeleted: AdminDelegatesBloc.clearCache,
+      delete: () => deleteDelegateRecords(
         FirebaseFirestore.instance,
         uid: delegate.uid,
         companyUID: delegate.companyUID,
-      );
-
-      // 6. Delete storage assets if any
-      try {
-        final storage = FirebaseStorage.instance;
-        final folderRef = storage.ref('delegate_documents/${delegate.uid}');
-        final listRes = await folderRef.listAll();
-        for (final item in listRes.items) {
-          await item.delete();
-        }
-      } catch (_) {}
-
-      // 7. Clear delegates cache
-      AdminDelegatesBloc.clearCache();
-
-      if (context.mounted) {
-        Navigator.pop(context); // Dismiss progress dialog
-        AppSnackBar.showSuccess(
-          context,
-          isArabic
-              ? '✅ تم حذف المندوب بنجاح'
-              : '✅ Delegate deleted successfully',
-        );
-        Navigator.pop(context, true); // Return to previous screen with true
-      }
-    } catch (e, st) {
-      if (context.mounted) {
-        Navigator.pop(context); // Dismiss progress dialog
-        // TAS-451: no raw error text (10.2).
-        AppSnackBar.showError(
-          context,
-          unexpectedProblemText(e, st, 'deleteDelegate'),
-        );
-      }
-    }
+        caller: caller,
+        deleteStorage: () async {
+          final folderRef = FirebaseStorage.instance.ref(
+            'delegate_documents/${delegate.uid}',
+          );
+          final listRes = await folderRef.listAll();
+          for (final item in listRes.items) {
+            await item.delete();
+          }
+        },
+      ),
+    );
   }
 
   // ─── Tab 2: Documents ───────────────────────────────────────────
