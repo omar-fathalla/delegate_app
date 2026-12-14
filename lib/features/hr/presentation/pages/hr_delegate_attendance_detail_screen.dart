@@ -3,6 +3,9 @@ import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.d
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
+import 'package:delegate_app/features/hr/data/hr_day_scope.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
@@ -171,6 +174,10 @@ class HRDelegateAttendanceDetailScreen extends StatefulWidget {
   @visibleForTesting
   static FirebaseFirestore Function()? debugFirestore;
 
+  /// Tests set the signed-in viewer's scope (TAS-980) instead of Auth.
+  @visibleForTesting
+  static Future<AttendanceViewerScope> Function()? debugViewerScope;
+
   @override
   State<HRDelegateAttendanceDetailScreen> createState() =>
       _HRDelegateAttendanceDetailScreenState();
@@ -249,12 +256,14 @@ Future<void> openHrDelegateAttendanceDetailById(
 }
 
 /// The delegate of a detail URL (TAS-190), or null when there is no such
-/// delegate in [hrDelegate]'s company or the read fails.
+/// delegate in [hrDelegate]'s company (or chain) or the read fails.
 ///
 /// Reads the company's delegate directory
 /// (`organizations/{org}/companies/{company}/delegates/{id}`) first, then the
-/// `users/{id}` profile, which must carry the same `companyUID`. Without a
-/// company the HR user cannot be scoped, so nothing is shown.
+/// `users/{id}` profile, which must carry the same `companyUID`. A chain
+/// account with no company (chain admin, TAS-980) gets the profile when it
+/// is in its chain (`organizationUID` or `organizationUIDs`). With neither a
+/// company nor a chain nothing is shown.
 Future<Delegate?> loadHrDelegateForDetailUrl({
   required FirebaseFirestore firestore,
   required String delegateId,
@@ -262,8 +271,26 @@ Future<Delegate?> loadHrDelegateForDetailUrl({
 }) async {
   final companyUID = hrDelegate.companyUID.trim();
   final id = delegateId.trim();
-  if (companyUID.isEmpty || id.isEmpty) return null;
   final org = hrDelegate.organizationUID.trim();
+  if (id.isEmpty) return null;
+  if (companyUID.isEmpty) {
+    if (org.isEmpty || org == 'all') return null;
+    try {
+      final doc = await firestore.collection('users').doc(id).get();
+      final data = doc.data();
+      if (!doc.exists || data == null) return null;
+      final orgs = <String>{
+        data['organizationUID']?.toString().trim() ?? '',
+        if (data['organizationUIDs'] is List)
+          for (final o in data['organizationUIDs'] as List) o.toString().trim(),
+      };
+      if (!orgs.contains(org)) return null;
+      return DelegateModel.fromJson(Map<String, dynamic>.from(data), doc.id);
+    } catch (_) {
+      // Another chain's profile is denied by the rules: same empty state.
+      return null;
+    }
+  }
   if (org.isNotEmpty && org != 'all') {
     try {
       final doc = await firestore
@@ -323,36 +350,67 @@ class _HrDelegateDetailMissing extends StatelessWidget {
   }
 }
 
-/// Reads a delegate's attendance logs, scoped to one company (TAS-120).
+/// One `attendance_logs` equality filter of the detail screen (TAS-980).
+typedef HrDetailAttendanceFilter = ({String field, String value});
+
+/// The filters the detail screen sends for the signed-in [scope] (TAS-980).
 ///
-/// HR and other company staff may only read logs whose `companyId` (or
-/// `companyUID`) is their own company (`canReadAttendance` in
-/// firestore.rules). Firestore checks a query against the rules before it
-/// runs, so a query on `delegateId`/`userId` alone is rejected with
-/// permission-denied even when every matching log is in the company. The
-/// `companyId` filter makes the query provable. Attendance writes always set
-/// `companyId`.
-///
-/// Returns the merged docs (by id) from the `delegateId` and legacy `userId`
-/// queries. An empty [companyId] leaves the query unscoped (global staff).
+/// Firestore checks a query against the rules before it runs, so a query on
+/// `delegateId`/`userId` alone is rejected with permission-denied even when
+/// every matching log is the viewer's. Each filter makes it provable:
+/// - company staff: `companyId == their company` (TAS-120);
+/// - chain staff with no company (chain admin): `organizationId == chain`
+///   and, for older logs, `organizationUID == chain` (`staffAttendanceTenantOk`
+///   accepts both; `canReadOrgAdminAttendanceByOrgId` needs organizationId);
+/// - super admin / technical support: the delegate's company as before, or
+///   no filter when the delegate has none (the rules allow them);
+/// - `self` / `denied`: null, nothing is read.
+@visibleForTesting
+List<HrDetailAttendanceFilter>? hrDetailAttendanceFilters(
+  AttendanceViewerScope scope, {
+  required String delegateCompanyId,
+}) {
+  final plan = hrDayQueryPlan(scope);
+  if (!plan.isBlocked) {
+    if (plan.attendanceField == 'organizationId') {
+      return [
+        (field: 'organizationId', value: plan.value),
+        (field: 'organizationUID', value: plan.value),
+      ];
+    }
+    return [(field: plan.attendanceField, value: plan.value)];
+  }
+  if (scope.kind == AttendanceViewerScopeKind.global) {
+    final co = delegateCompanyId.trim();
+    return co.isEmpty ? const [] : [(field: 'companyId', value: co)];
+  }
+  return null;
+}
+
+/// Reads a delegate's attendance logs with the viewer's [filters]
+/// ([hrDetailAttendanceFilters]). Returns the merged docs (by id) from the
+/// `delegateId` and legacy `userId` queries of every filter. An empty
+/// [filters] list sends unfiltered queries (global staff only).
 @visibleForTesting
 Future<Map<String, Map<String, dynamic>>> fetchDelegateAttendanceDocs({
   required FirebaseFirestore firestore,
   required List<String> identifiers,
-  required String companyId,
+  required List<HrDetailAttendanceFilter> filters,
 }) async {
   final ids = identifiers.take(30).toList();
   if (ids.isEmpty) return {};
-  Query<Map<String, dynamic>> base = firestore.collection(
+  final Query<Map<String, dynamic>> all = firestore.collection(
     kAttendanceCollection,
   );
-  if (companyId.isNotEmpty) {
-    base = base.where('companyId', isEqualTo: companyId);
-  }
+  final bases = filters.isEmpty
+      ? [all]
+      : [for (final f in filters) all.where(f.field, isEqualTo: f.value)];
   final results = await Future.wait([
-    base.where('delegateId', whereIn: ids).get(),
-    // Legacy logs keyed by userId.
-    base.where('userId', whereIn: ids).get(),
+    for (final base in bases) ...[
+      base.where('delegateId', whereIn: ids).get(),
+      // Legacy logs keyed by userId.
+      base.where('userId', whereIn: ids).get(),
+    ],
   ]);
   return {
     for (final snap in results)
@@ -722,13 +780,20 @@ class _HRDelegateAttendanceDetailScreenState
       HRDelegateAttendanceDetailScreen.debugFirestore?.call() ??
       FirebaseFirestore.instance;
 
-  /// The viewer's company. The screen is only opened from the HR shell, so
-  /// this is the HR user's company; the delegate's company is a fallback.
-  String get _scopeCompanyId {
-    final hrCompany = widget.hrDelegate?.companyUID.trim() ?? '';
-    return hrCompany.isNotEmpty
-        ? hrCompany
-        : widget.delegate.companyUID.trim();
+  /// TAS-980: the signed-in viewer's scope from `users/{auth.uid}` + token
+  /// claims (the source the rules read, as in TAS-852), not from
+  /// [HRDelegateAttendanceDetailScreen.hrDelegate].
+  Future<AttendanceViewerScope> _resolveViewerScope() async {
+    final override = HRDelegateAttendanceDetailScreen.debugViewerScope;
+    if (override != null) return override();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return AttendanceViewerScope.denied;
+    return resolveHrDayViewerScope(
+      readClaims: () async =>
+          (await user.getIdTokenResult()).claims ?? const {},
+      readUserDoc: () async =>
+          (await _db.collection('users').doc(user.uid).get()).data(),
+    );
   }
 
   void _showLoadError(Object e) {
@@ -790,11 +855,22 @@ class _HRDelegateAttendanceDetailScreenState
     // TAS-362: start date of the «forgotten session = zero» rule.
     await MissingCheckOutRule.ensureLoaded(_db);
 
-    // Company-scoped, merged and deduplicated by document ID.
+    // Scoped to the viewer (TAS-980), merged and deduplicated by doc ID.
+    final filters = hrDetailAttendanceFilters(
+      await _resolveViewerScope(),
+      delegateCompanyId: widget.delegate.companyUID,
+    );
+    if (filters == null) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'TAS-980: no attendance scope for this account',
+      );
+    }
     final rawDocs = await fetchDelegateAttendanceDocs(
       firestore: _db,
       identifiers: identifiers.toList(),
-      companyId: _scopeCompanyId,
+      filters: filters,
     );
     if (!mounted) return;
     final l10n = _l10n;

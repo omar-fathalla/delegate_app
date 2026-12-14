@@ -7,6 +7,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -71,8 +72,16 @@ void main() {
     await cairo.load();
   });
 
+  setUp(() {
+    // TAS-980: the screen reads the signed-in viewer's scope; HR of co-alpha
+    // unless a test says otherwise.
+    HRDelegateAttendanceDetailScreen.debugViewerScope = () async =>
+        const AttendanceViewerScope.company('co-alpha');
+  });
+
   tearDown(() {
     HRDelegateAttendanceDetailScreen.debugFirestore = null;
+    HRDelegateAttendanceDetailScreen.debugViewerScope = null;
     WebRuntimePolicy.debugReset();
   });
 
@@ -99,9 +108,94 @@ void main() {
     final docs = await fetchDelegateAttendanceDocs(
       firestore: fs,
       identifiers: const ['fake-d1', '01000000099'],
-      companyId: 'co-alpha',
+      filters: const [(field: 'companyId', value: 'co-alpha')],
     );
     expect(docs.keys.toSet(), {'own-in', 'own-legacy'});
+  });
+
+  group('TAS-980: filters come from the viewer scope', () {
+    test('company staff: companyId of their company', () {
+      expect(
+        hrDetailAttendanceFilters(
+          const AttendanceViewerScope.company('co-alpha'),
+          delegateCompanyId: 'co-beta',
+        ),
+        [(field: 'companyId', value: 'co-alpha')],
+      );
+    });
+
+    test('chain admin with no company: organizationId and organizationUID',
+        () {
+      expect(
+        hrDetailAttendanceFilters(
+          const AttendanceViewerScope.organization('o-fake'),
+          delegateCompanyId: 'co-alpha',
+        ),
+        [
+          (field: 'organizationId', value: 'o-fake'),
+          (field: 'organizationUID', value: 'o-fake'),
+        ],
+      );
+    });
+
+    test('global staff: the delegate company, or no filter', () {
+      expect(
+        hrDetailAttendanceFilters(
+          AttendanceViewerScope.global,
+          delegateCompanyId: ' co-alpha ',
+        ),
+        [(field: 'companyId', value: 'co-alpha')],
+      );
+      expect(
+        hrDetailAttendanceFilters(
+          AttendanceViewerScope.global,
+          delegateCompanyId: '',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('denied, self or an empty company/chain: no query', () {
+      for (final scope in [
+        AttendanceViewerScope.denied,
+        AttendanceViewerScope.self,
+        const AttendanceViewerScope.company(' '),
+        const AttendanceViewerScope.organization(''),
+      ]) {
+        expect(
+          hrDetailAttendanceFilters(scope, delegateCompanyId: 'co-alpha'),
+          isNull,
+          reason: '$scope',
+        );
+      }
+    });
+
+    test('chain filters read new and legacy logs of the chain only', () async {
+      final fs = FakeFirebaseFirestore();
+      final logs = fs.collection(kAttendanceCollection);
+      await logs.doc('new').set({
+        'delegateId': 'fake-d1',
+        'organizationId': 'o-fake',
+        'companyId': 'co-alpha',
+      });
+      await logs.doc('legacy-org-uid').set({
+        'userId': '01000000099',
+        'organizationUID': 'o-fake',
+      });
+      await logs.doc('other-chain').set({
+        'delegateId': 'fake-d1',
+        'organizationId': 'o-other',
+      });
+      final docs = await fetchDelegateAttendanceDocs(
+        firestore: fs,
+        identifiers: const ['fake-d1', '01000000099'],
+        filters: hrDetailAttendanceFilters(
+          const AttendanceViewerScope.organization('o-fake'),
+          delegateCompanyId: 'co-alpha',
+        )!,
+      );
+      expect(docs.keys.toSet(), {'new', 'legacy-org-uid'});
+    });
   });
 
   test('permission-denied becomes a clear Arabic message', () {
@@ -195,5 +289,79 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('hr_attendance_detail_error')), findsNothing);
     expect(find.textContaining('فرع تجريبي'), findsWidgets);
+  });
+
+  testWidgets('TAS-980: a chain admin with no company sees the sessions',
+      (t) async {
+    WebRuntimePolicy.debugIsWebOverride = true;
+    t.view.physicalSize = const Size(1440, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final fs = FakeFirebaseFirestore();
+    final now = DateTime.now();
+    await fs.collection(kAttendanceCollection).doc('in-1').set({
+      'delegateId': 'fake-d1',
+      'companyId': 'co-alpha',
+      'organizationId': 'o-fake',
+      'type': 'check_in',
+      'timestamp': Timestamp.fromDate(DateTime(now.year, now.month, 1, 9)),
+      'branchName': 'فرع السلسلة',
+    });
+    HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
+    HRDelegateAttendanceDetailScreen.debugViewerScope = () async =>
+        const AttendanceViewerScope.organization('o-fake');
+
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
+        theme: ThemeData(fontFamily: 'Cairo'),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: HRDelegateAttendanceDetailScreen(
+            delegate: _person('fake-d1', 'co-alpha'),
+            hrDelegate: _person('fake-oa', '', role: UserRole.admin),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('hr_attendance_detail_error')), findsNothing);
+    expect(find.textContaining('فرع السلسلة'), findsWidgets);
+  });
+
+  testWidgets('TAS-980: an account with no scope sends no query', (t) async {
+    WebRuntimePolicy.debugIsWebOverride = true;
+    t.view.physicalSize = const Size(1440, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    HRDelegateAttendanceDetailScreen.debugFirestore = () => FakeFirebaseFirestore();
+    HRDelegateAttendanceDetailScreen.debugViewerScope = () async =>
+        AttendanceViewerScope.denied;
+
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
+        theme: ThemeData(fontFamily: 'Cairo'),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: HRDelegateAttendanceDetailScreen(
+            delegate: _person('fake-d1', 'co-alpha'),
+            hrDelegate: _person('fake-x', ''),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('hr_attendance_detail_error')), findsOneWidget);
+    expect(
+      find.text('ليس لديك صلاحية لعرض سجل حضور هذا المندوب.'),
+      findsOneWidget,
+    );
   });
 }
