@@ -51,5 +51,9 @@ String? _reasonText(AppLocalizations l10n, String reason) => switch (reason) {
       SubscriptionDecisionReason.deleteFailed => l10n.dsrFailDelete,
       SubscriptionDecisionReason.deleteRejectFailed =>
         l10n.dsrFailDeleteReject,
+      SubscriptionDecisionReason.receiptCodeTaken =>
+        l10n.subFailReceiptCodeUsed,
+      SubscriptionDecisionReason.receiptCheckFailed =>
+        l10n.subFailReceiptCheckFailed,
       _ => null,
     };
