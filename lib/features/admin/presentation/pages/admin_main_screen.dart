@@ -64,7 +64,6 @@ import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_screen
 import 'package:delegate_app/features/hr/presentation/pages/hr_device_unbind_requests_screen.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
 import 'package:delegate_app/features/branch_reports/presentation/branch_location_reports_screen.dart';
-import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_field_photos_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuses_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
@@ -979,7 +978,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'delegate_renewal',
                 icon: Icons.autorenew_rounded,
-                title: hrShellText(l10n, SubscriptionRenewalScreen.title),
+                title: l10n.hrShellRenewalTitle,
               ),
             if (canCreateSubscriptionRenewal(
               role: widget.delegate.role,
@@ -1030,7 +1029,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'branch_location_reports',
                 icon: Icons.wrong_location_rounded,
-                title: hrShellText(l10n, BranchReportsScreenTexts.title),
+                title: l10n.hrShellBranchReportsTitle,
               ),
             buildPopupItem(
               value: 'anti_fraud',
