@@ -5,6 +5,7 @@
 // and the status badge does not overflow. TAS-186: the adjustments log
 // shows an Arabic error state with retry. TAS-187: the detail log's status
 // filter wraps at 360 px. Fake data only.
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'dart:io';
 
@@ -244,8 +245,15 @@ void main() {
     await initializeDateFormatting('ar');
   });
 
+  setUp(() {
+    // TAS-980: the detail screen reads the viewer's scope (HR of co-alpha).
+    HRDelegateAttendanceDetailScreen.debugViewerScope = () async =>
+        const AttendanceViewerScope.company('co-alpha');
+  });
+
   tearDown(() {
     HRDelegateAttendanceDetailScreen.debugFirestore = null;
+    HRDelegateAttendanceDetailScreen.debugViewerScope = null;
     HRAttendanceAdjustmentsScreen.debugFirestore = null;
     HrShellLink.debugReset();
     WebRuntimePolicy.debugReset();

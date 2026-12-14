@@ -11,6 +11,7 @@ import 'package:delegate_app/core/notifications/list_global_notify_staff_parse.d
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/admin/domain/services/delegate_duplicate.dart';
 import 'package:delegate_app/core/utils/receipt_code.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
@@ -21,6 +22,7 @@ import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bl
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
+import 'package:delegate_app/features/admin/domain/subscription_submit_failure.dart';
 
 class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionRepository {
   final FirebaseFirestore _firestore;
@@ -102,25 +104,22 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         });
         final raw = result.data;
         final data = raw is Map ? Map<dynamic, dynamic>.from(raw) : <dynamic, dynamic>{};
-        final duplicate = DelegateDuplicateResult.fromMap(data);
-        final message = duplicate.message();
-        if (message != null) {
-          return Left(ServerFailure(message));
-        }
+        // TAS-917: a reason the screen shows in the app language.
+        final duplicate = duplicateFailure(DelegateDuplicateResult.fromMap(data));
+        if (duplicate != null) return Left(duplicate);
       } on FirebaseFunctionsException catch (e) {
         if (e.code == 'already-exists' || e.code == 'failed-precondition') {
           final details = e.details;
           if (details is Map) {
-            final duplicate = DelegateDuplicateResult.fromMap(
-              Map<dynamic, dynamic>.from(details),
+            final duplicate = duplicateFailure(
+              DelegateDuplicateResult.fromMap(
+                Map<dynamic, dynamic>.from(details),
+              ),
             );
-            final message = duplicate.message();
-            if (message != null) {
-              return Left(ServerFailure(message));
-            }
+            if (duplicate != null) return Left(duplicate);
           }
         }
-        return Left(ServerFailure(_duplicateCheckErrorMessage(e)));
+        return Left(duplicateCheckFailure(e));
       }
 
       // 0b. Payment method & receipt validation
@@ -128,10 +127,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         final cleanCode = normalizeReceiptCode(receiptCode) ?? '';
         receiptCode = cleanCode;
         if (cleanCode.length != 5) {
-          return const Left(ServerFailure('كود الإيصال الخماسي مطلوب ويجب أن يتكون من 5 أرقام بالضبط.'));
+          return Left(submitFailure(kSubmitReceiptCodeLength, kSubmitReceiptCodeLengthMessage));
         }
         if (receiptImage == null) {
-          return const Left(ServerFailure('يرجى إرفاق صورة الإيصال الإلكتروني الصادر من تسويق الفرع.'));
+          return Left(submitFailure(kSubmitReceiptImageMissing, kSubmitReceiptImageMissingMessage));
         }
         final checkUsed = await isReceiptCodeUsed(
           cleanCode,
@@ -141,14 +140,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         final checkFailed = checkUsed.isLeft();
         final isUsed = checkUsed.fold((_) => false, (used) => used);
         if (checkFailed) {
-          return const Left(ServerFailure(kReceiptCodeCheckFailedMessage));
+          return const Left(receiptCheckFailedFailure);
         }
         if (isUsed) {
-          return const Left(ServerFailure(kReceiptCodeUsedMessage));
+          return const Left(receiptCodeUsedFailure);
         }
       } else if (paymentMethod == SubscriptionPaymentMethod.instaPay) {
         if (receiptImage == null) {
-          return const Left(ServerFailure('يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.'));
+          return Left(submitFailure(kSubmitInstaPayImageMissing, kSubmitInstaPayImageMissingMessage));
         }
       }
 
@@ -232,7 +231,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       ];
 
       if (companyUID.trim().isEmpty) {
-        return const Left(ServerFailure('اختر الشركة أولاً ثم أعد المحاولة.'));
+        return Left(submitFailure(kSubmitNoCompany, kSubmitNoCompanyMessage));
       }
       // Any company may request any chain; approval registers the company
       // in chains it is not in yet. Only missing/hidden chains are refused.
@@ -242,7 +241,7 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         orgIds: resolveOrgs,
       );
       if (chainCheck.bad != null) {
-        return const Left(ServerFailure(kRequestChainUnavailableMessage));
+        return const Left(chainUnavailableFailure);
       }
 
       final request = DelegateSubscriptionRequest(
@@ -431,14 +430,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         if (receiptRef != null) {
           try {
             final taken = await receiptRef.get();
-            if (taken.exists) return const Left(ServerFailure(kReceiptCodeUsedMessage));
+            if (taken.exists) return const Left(receiptCodeUsedFailure);
           } catch (_) {
             // Fall through to the batch's own message.
           }
         }
         // TAS-509: the batch (request + receipt code + placeholders) fails
         // as a whole, so the message names no chain.
-        return Left(ServerFailure(submitRequestBatchErrorMessage(e)));
+        return Left(submitBatchFailure(e, submitRequestBatchErrorMessage(e)));
       }
 
       // 8. Notify Technical Support and Super Admins ONLY (Restricted Targeting)
@@ -532,8 +531,9 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
 
       return Right(requestId);
-    } catch (e) {
-      return Left(ServerFailure('فشل إرسال طلب تسجيل المندوب: $e'));
+    } catch (e, st) {
+      // TAS-917: never the raw exception text (it can hold paths).
+      return Left(unexpectedSubmitFailure(e, st));
     }
   }
 
@@ -680,11 +680,10 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       // 1. Check used_receipt_codes collection (O(1) doc get)
       try {
         final usedDoc = await _firestore.collection('used_receipt_codes').doc(cleanCode).get();
+        // Any entry is used: the rules refuse taking over an existing code
+        // whatever its status.
         if (usedDoc.exists) {
-          final data = usedDoc.data();
-          if (data?['status'] != 'rejected') {
-            return const Right(true);
-          }
+          return const Right(true);
         }
       } on FirebaseException catch (e) {
         return Left(ServerFailure('$kReceiptCodeCheckFailedMessage (${e.code})'));
@@ -935,6 +934,34 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
               request.existingDelegateUid!.trim().isNotEmpty)
           ? request.existingDelegateUid!.trim()
           : request.id;
+
+      // TAS-1007: a receipt code held by another request or delegate stops
+      // the approval before anything is written, as the web functions do
+      // (`already-exists`, same message). A code with no entry yet is
+      // reserved for this request here, before the batch, so two approvals
+      // of the same code cannot both go through.
+      final approvedCode = normalizeReceiptCode(request.receiptCode);
+      if (approvedCode != null) {
+        final Map<String, dynamic>? holder;
+        try {
+          holder = await _reserveReceiptCodeForApproval(approvedCode, request);
+        } catch (e, st) {
+          debugPrint('approve: used_receipt_codes $approvedCode check failed: $e');
+          unawaited(CrashlyticsService.recordError(e, st,
+              reason: 'TAS-1007 approve: receipt code $approvedCode of request ${request.id} could not be checked'));
+          return const Left(SubscriptionDecisionFailure(
+            kReceiptCodeCheckFailedMessage,
+            SubscriptionDecisionReason.receiptCheckFailed,
+          ));
+        }
+        if (receiptCodeTakenByOther(holder, requestId: request.id, delegateUid: targetDelegateUid)) {
+          _recordReceiptCodeTaken(approvedCode, request.id, holder);
+          return const Left(SubscriptionDecisionFailure(
+            kReceiptCodeUsedMessage,
+            SubscriptionDecisionReason.receiptCodeTaken,
+          ));
+        }
+      }
 
       // N-9: add_organization must use the live national ID, not a stale
       // copy left on the request after a later NID approval.
@@ -1461,20 +1488,14 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         } catch (_) {}
       }
 
-      // 3b. Update used_receipt_codes if branch receipt
-      if (request.receiptCode != null && request.receiptCode!.trim().isNotEmpty) {
-        try {
-          // TAS-921: the same request keeps its reservation and moves it to
-          // approved (the rules allow only that change).
-          await _firestore.collection('used_receipt_codes').doc(request.receiptCode!.trim()).set({
-            'status': 'approved',
-            'approvedAt': FieldValue.serverTimestamp(),
-            'approvedBy': reviewerName,
-            'delegateUID': request.id,
-          }, SetOptions(merge: true));
-        } catch (e) {
-          debugPrint('approve: used_receipt_codes ${request.receiptCode} not marked approved: $e');
-        }
+      // 3b. Mark the receipt code approved (branch receipt).
+      if (approvedCode != null) {
+        await _approveReceiptCode(
+          code: approvedCode,
+          request: request,
+          delegateUid: targetDelegateUid,
+          reviewerName: reviewerName,
+        );
       }
 
       // 4. Send notification to supervisor and delegate
@@ -1522,6 +1543,108 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         'فشل اعتماد طلب المندوب. حاول مرة أخرى.',
         SubscriptionDecisionReason.approveFailed,
       ));
+    }
+  }
+
+  /// TAS-1007: logs (non-fatal) a receipt code held by someone else. Only the
+  /// code and the request ids go out, never a national ID or a phone.
+  void _recordReceiptCodeTaken(
+    String code,
+    String requestId,
+    Map<String, dynamic>? holder,
+  ) {
+    final heldBy = holder?['requestId']?.toString() ?? '';
+    final reason = 'TAS-1007 approve: receipt code $code of request $requestId '
+        'is held by request ${heldBy.isEmpty ? '(none)' : heldBy}';
+    debugPrint(reason);
+    unawaited(CrashlyticsService.recordError(
+      StateError('receipt code held by another request'),
+      StackTrace.current,
+      reason: reason,
+    ));
+  }
+
+  /// TAS-1007: the registry entry of [code] before the approval. A code with
+  /// no entry (a request sent before the registry reset) is created here for
+  /// this request, with the same shape as the reservation at submit: the
+  /// rules let a non-global reviewer create only a `reserved` entry for one
+  /// request, with its company and chain. A transaction, so a code someone
+  /// reserved in between is never overwritten (a set would be an update for
+  /// global staff). If the create fails, the re-read decides: someone else
+  /// took it (the caller refuses), or it is still missing (logged; the
+  /// approval goes on, as before). A failed read throws.
+  Future<Map<String, dynamic>?> _reserveReceiptCodeForApproval(
+    String code,
+    DelegateSubscriptionRequest request,
+  ) async {
+    final ref = _firestore.collection('used_receipt_codes').doc(code);
+    final data = (await ref.get()).data();
+    if (data != null) return data;
+    Object? createError;
+    StackTrace? createStack;
+    try {
+      await _firestore.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (snap.exists) return;
+        tx.set(ref, <String, dynamic>{
+          'receiptCode': code,
+          'requestId': request.id,
+          'supervisorUid': request.supervisorUid,
+          'supervisorName': request.supervisorName,
+          'companyUID': request.companyUID,
+          'companyName': request.companyName,
+          'organizationUID': request.organizationUID,
+          'organizationName': request.organizationName,
+          'status': 'reserved',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (e, st) {
+      createError = e;
+      createStack = st;
+    }
+    final after = (await ref.get()).data();
+    if (after == null && createError != null) {
+      debugPrint('approve: used_receipt_codes $code could not be registered: $createError');
+      unawaited(CrashlyticsService.recordError(createError, createStack,
+          reason: 'TAS-1007 approve: receipt code $code of request ${request.id} could not be registered'));
+    }
+    return after;
+  }
+
+  /// TAS-921 / TAS-1007: after the approval batch, this request's
+  /// reservation moves to `approved` (the only change the rules allow), with
+  /// the real delegate uid. The delegate's own code (approved before, e.g.
+  /// from the web) is left as is; anyone else's is left and logged. A
+  /// failure here never undoes the approval; it is logged.
+  Future<void> _approveReceiptCode({
+    required String code,
+    required DelegateSubscriptionRequest request,
+    required String delegateUid,
+    required String reviewerName,
+  }) async {
+    final ref = _firestore.collection('used_receipt_codes').doc(code);
+    try {
+      final data = (await ref.get()).data();
+      if (receiptCodeHeldBy(data, request.id)) {
+        if (data!['status'] != 'approved') {
+          await ref.update({
+            'status': 'approved',
+            'approvedAt': FieldValue.serverTimestamp(),
+            'approvedBy': reviewerName,
+            'delegateUID': delegateUid,
+          });
+        }
+      } else if (receiptCodeTakenByOther(data, requestId: request.id, delegateUid: delegateUid)) {
+        _recordReceiptCodeTaken(code, request.id, data);
+      } else {
+        // The delegate's own code, or no entry (its create failure is logged).
+        debugPrint('approve: used_receipt_codes $code left as is');
+      }
+    } catch (e, st) {
+      debugPrint('approve: used_receipt_codes $code not marked approved: $e');
+      unawaited(CrashlyticsService.recordError(e, st,
+          reason: 'TAS-1007 approve: receipt code $code of request ${request.id} not marked approved'));
     }
   }
 
@@ -1581,10 +1704,19 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       });
 
       // 4. Release used receipt code so it can be corrected or reused
-      if (request.receiptCode != null && request.receiptCode!.trim().isNotEmpty) {
+      // TAS-921: only this request's own reservation is released, never a
+      // code another request holds.
+      final rejectedCode = normalizeReceiptCode(request.receiptCode);
+      if (rejectedCode != null) {
         try {
-          await _firestore.collection('used_receipt_codes').doc(request.receiptCode!.trim()).delete();
-        } catch (_) {}
+          final codeRef = _firestore.collection('used_receipt_codes').doc(rejectedCode);
+          final held = await codeRef.get();
+          if (receiptCodeHeldBy(held.data(), request.id)) {
+            await codeRef.delete();
+          }
+        } catch (e) {
+          debugPrint('reject: used_receipt_codes $rejectedCode not released: $e');
+        }
       }
 
       return const Right(null);
@@ -1895,26 +2027,6 @@ String submitRequestBatchErrorMessage(Object error) {
     return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى. ($code)';
   }
   return 'تعذر إرسال طلب التسجيل. حاول مرة أخرى.';
-}
-
-String _duplicateCheckErrorMessage(FirebaseFunctionsException e) {
-  final code = e.code;
-  final message = (e.message ?? '').toLowerCase();
-  if (code == 'failed-precondition' && message.contains('org-admin-no-company')) {
-    // Matches the web: org-admins review requests; company staff register
-    // delegates. Do not silently allow an org-admin to register.
-    return 'مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.';
-  }
-  if (code == 'invalid-argument' && message.contains('nationalid-format')) {
-    return 'الرقم القومي يجب أن يكون 14 رقماً.';
-  }
-  if (code == 'invalid-argument' && message.contains('companyuid')) {
-    return 'اختر الشركة أولاً ثم أعد المحاولة.';
-  }
-  if (code == 'resource-exhausted') {
-    return 'تم تجاوز عدد محاولات التحقق. حاول مرة أخرى بعد قليل.';
-  }
-  return 'تعذر التحقق من تسجيل المندوب. حاول مرة أخرى.';
 }
 
 /// Shown when the approval batch is denied. Nothing was written. Known causes:

@@ -256,6 +256,87 @@ void main() {
     });
   });
 
+  /// TAS-894: the super admin path (no chain, no company) loads the chains
+  /// in parallel. The result is the same as the old one-by-one loop: every
+  /// chain, every company, and on a duplicate uid the later chain's copy.
+  test('super admin path: every chain and company, later chain wins (TAS-894)',
+      () async {
+    Future<void> put(String org, String comp, String uid, String name) async {
+      await fakeFirestore.collection('organizations').doc(org).set({'name': org});
+      await fakeFirestore
+          .collection('organizations').doc(org)
+          .collection('companies').doc(comp).set({'name': comp});
+      await fakeFirestore
+          .collection('organizations').doc(org)
+          .collection('companies').doc(comp)
+          .collection('delegates').doc(uid)
+          .set({'uid': uid, 'fullName': name, 'organizationUID': org, 'companyUID': comp});
+    }
+
+    await put('seed-fake-tas894-a', 'c1', 'd1', 'One');
+    await put('seed-fake-tas894-a', 'c2', 'd2', 'Two');
+    await put('seed-fake-tas894-b', 'c1', 'd3', 'Three');
+    await put('seed-fake-tas894-b', 'c1', 'd1', 'One in B');
+
+    final list = await dataSource.getCompanyDelegates('', '');
+    final byUid = {for (final d in list) d.uid: d};
+    expect(byUid.keys.toSet(), {'d1', 'd2', 'd3'});
+    expect(byUid['d1']!.fullName, 'One in B');
+    expect(dataSource.lastDelegatesWarning, isNull);
+  });
+
+  /// TAS-894: on the super admin path a chain that fails (denied here) no
+  /// longer fails the whole list: the other chains load and the warning says
+  /// some chains are missing. If every chain fails, the error goes through
+  /// the usual handling.
+  group('super admin path with a chain that fails (TAS-894)', () {
+    const rules = """
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /organizations/{org} {
+      allow read, write: if true;
+      match /{rest=**} {
+        allow write: if true;
+        allow read: if org != 'seed-fake-tas894-denied';
+      }
+    }
+  }
+}
+""";
+
+    Future<FakeFirebaseFirestore> seed(List<String> orgs) async {
+      final db = FakeFirebaseFirestore(securityRules: rules);
+      for (final org in orgs) {
+        await db.collection('organizations').doc(org).set({'name': org});
+        await db
+            .collection('organizations').doc(org)
+            .collection('companies').doc('c1').set({'name': 'c1'});
+        await db
+            .collection('organizations').doc(org)
+            .collection('companies').doc('c1')
+            .collection('delegates').doc('d-$org')
+            .set({'uid': 'd-$org', 'fullName': 'Fake $org'});
+      }
+      return db;
+    }
+
+    test('one chain denied: the others load, with the warning', () async {
+      final db = await seed(['seed-fake-tas894-ok', 'seed-fake-tas894-denied']);
+      final ds = AdminRemoteDataSourceImpl(firestore: db);
+      final list = await ds.getCompanyDelegates('', '');
+      expect(list.map((d) => d.uid), contains('d-seed-fake-tas894-ok'));
+      expect(list.map((d) => d.uid), isNot(contains('d-seed-fake-tas894-denied')));
+      expect(ds.lastDelegatesWarning, contains('(1)'));
+    });
+
+    test('every chain denied: the load fails', () async {
+      final db = await seed(['seed-fake-tas894-denied']);
+      final ds = AdminRemoteDataSourceImpl(firestore: db);
+      await expectLater(ds.getCompanyDelegates('', ''), throwsA(anything));
+    });
+  });
+
   /// TAS-642: a delegate in two chains of one company (the autolink copy).
   /// The other chain's id sorts first, like `seed-fake-fathalla` before
   /// `seed-fake-hr-org`.

@@ -1,6 +1,6 @@
 import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
-import {photoPermissionNotifyUserIds} from "./photo_permission_notify_logic";
+import {photoPermissionNotifyUserIds, photoReviewNotifyTarget} from "./photo_permission_notify_logic";
 import {pushDataFor} from "./notification_push_logic";
 import {
   sendMulticastAndPrune,
@@ -132,8 +132,16 @@ export const onPhotoPermissionUpdated = functions.firestore
         return null;
       }
 
-      const requestedBy = after.requestedBy;
-      if (!requestedBy) return null;
+      // TAS-910: never a broadcast target (all, supervisor_*, phone_*, roles).
+      const requestedBy = photoReviewNotifyTarget(after.requestedBy);
+      if (!requestedBy) {
+        if (after.requestedBy) {
+          console.warn("onPhotoPermissionUpdated: requestedBy is a broadcast form, no notification", {
+            organizationId, companyId, permissionId,
+          });
+        }
+        return null;
+      }
 
       let notificationTitle = "تحديث إذن التصوير";
       let notificationBody = `تم تحديث حالة إذن التصوير لشركة ${after.companyName || ""}`;

@@ -176,4 +176,41 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('محتوى'), findsNothing);
   });
+
+  testWidgets('action sheet: only SheetFrame\'s handle, even when the theme '
+      'shows one (TAS-625)', (t) async {
+    t.view.physicalSize = const Size(360, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final base = TashilTheme.light();
+    await t.pumpWidget(
+      MaterialApp(
+        // Same as the app theme (lib/config/theme/app_theme.dart).
+        theme: base.copyWith(
+          bottomSheetTheme: base.bottomSheetTheme.copyWith(
+            showDragHandle: true,
+          ),
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => showActionSheet<int>(
+                context: c,
+                title: 'إجراء',
+                groups: const [
+                  [SheetAction(label: 'واحد', value: 1)],
+                ],
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(t.widget<BottomSheet>(find.byType(BottomSheet)).showDragHandle,
+        isFalse);
+    expect(find.byType(SheetFrame), findsOneWidget);
+  });
 }

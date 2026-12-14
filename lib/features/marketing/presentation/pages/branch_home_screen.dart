@@ -22,6 +22,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/core/widgets/app_loading_indicator.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
@@ -645,48 +646,22 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           body = _buildLoadingSkeletons(colorScheme);
         }
 
-        final content = Stack(
-          children: [
-            body,
-            // ─── FAB: إضافة فرع ───────────────────────────────────────────
-            // TAS-403: hidden while the keyboard is open, so it never sits
-            // on the row actions («فحص»، اتصال، الضغطة الطويلة على الحالة).
-            // The 100dp gap at the end of the list keeps the last row clear
-            // of it once the keyboard closes.
-            Positioned(
-              bottom: 16,
-              left: 16,
-              child: Builder(
-                builder: (context) {
-                  final keyboardOpen = _keyboardOpen;
-                  return IgnorePointer(
-                    ignoring: keyboardOpen,
-                    child: AnimatedScale(
-                      key: const Key('branch_home_add_fab_scale'),
-                      scale: keyboardOpen ? 0 : 1,
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : (keyboardOpen
-                                ? AppMotionDurations.short3
-                                : AppMotionDurations.short4),
-                      curve: keyboardOpen
-                          ? AppMotionCurves.emphasizedAccelerate
-                          : AppMotionCurves.emphasizedDecelerate,
-                      child: FloatingActionButton.extended(
-                        key: const Key('branch_home_add_fab'),
-                        heroTag: null,
-                        onPressed: () => _showBranchPicker(context),
-                        icon: const Icon(Icons.add_location_alt_rounded),
-                        label: Text(_l10n.marketingAddBranch),
-                        elevation: 3,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
+        // TAS-820: inside a shell (AdminMainScreen / MarketingMainScreen)
+        // the FAB is drawn on the shell's Scaffold through ShellFab, so a
+        // snackbar that stays until closed (TAS-593) floats above it. On its
+        // own: the route with an app bar (branch_attendance, never in a
+        // shell) uses its own Scaffold's FAB, and the bare screen (no
+        // Scaffold) keeps the FAB in a Stack as before.
+        final shellHosted = ShellFabHost.maybeOf(context) != null;
+        final fab = _addBranchFab();
+        final Widget content = widget.showAppBar || shellHosted
+            ? body
+            : Stack(
+                children: [
+                  body,
+                  Positioned(bottom: 16, left: 16, child: fab),
+                ],
+              );
 
         if (widget.showAppBar) {
           return Scaffold(
@@ -740,11 +715,47 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               ],
             ),
             body: content,
+            floatingActionButton: fab,
           );
         }
 
-        return content;
+        return ShellFab(fab: shellHosted ? fab : null, child: content);
       },
+    );
+  }
+
+  // ─── FAB: إضافة فرع ─────────────────────────────────────────────────────
+  // TAS-403: hidden while the keyboard is open, so it never sits on the row
+  // actions («فحص»، اتصال، الضغطة الطويلة على الحالة). The 100dp gap at the
+  // end of the list keeps the last row clear of it once the keyboard closes.
+  // TAS-820: built with this State's context (below the screen's
+  // BlocProvider), never a context of where it is drawn: on the shell it
+  // sits outside the BlocProvider, so context.read<MarketingBloc>() there
+  // would throw ProviderNotFound.
+  Widget _addBranchFab() {
+    final keyboardOpen = _keyboardOpen;
+    return IgnorePointer(
+      ignoring: keyboardOpen,
+      child: AnimatedScale(
+        key: const Key('branch_home_add_fab_scale'),
+        scale: keyboardOpen ? 0 : 1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : (keyboardOpen
+                  ? AppMotionDurations.short3
+                  : AppMotionDurations.short4),
+        curve: keyboardOpen
+            ? AppMotionCurves.emphasizedAccelerate
+            : AppMotionCurves.emphasizedDecelerate,
+        child: FloatingActionButton.extended(
+          key: const Key('branch_home_add_fab'),
+          heroTag: null,
+          onPressed: () => _showBranchPicker(context),
+          icon: const Icon(Icons.add_location_alt_rounded),
+          label: Text(_l10n.marketingAddBranch),
+          elevation: 3,
+        ),
+      ),
     );
   }
 
@@ -2143,9 +2154,10 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
     Widget buildConfirmContent(BuildContext modalContext) {
       return Padding(
+        // TAS-625: on the mobile sheet the drag handle comes from the theme.
         padding: EdgeInsets.fromLTRB(
           20,
-          isDesktop ? 20 : 12,
+          isDesktop ? 20 : 0,
           20,
           24 + MediaQuery.viewInsetsOf(modalContext).bottom,
         ),
@@ -2153,19 +2165,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isDesktop) ...[
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
             Row(
               children: [
                 Icon(Icons.delete_rounded, color: colorScheme.error, size: 24),
@@ -2368,7 +2367,6 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.transparent,
         builder: (sheetCtx) => _ExportExcelBottomSheet(
           selectedDate: _selectedDate,
           branches: branches,
@@ -2488,7 +2486,9 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
   List<Map<String, String>> _organizations = [];
   String? _selectedOrgUID;
   bool _loading = true;
-  String? _error;
+  /// TAS-916: set when the Firestore web client died; the reload message is
+  /// resolved in `build` like [_loadFailed].
+  bool _clientDead = false;
 
   /// Set when loading failed with a generic error. The text is resolved in
   /// `build`, because `_loadData` may throw synchronously from `initState`,
@@ -2645,11 +2645,12 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
       }
     } catch (e, st) {
       debugPrint('AddBranchPicker: failed to load branches: $e\n$st');
-      FirestoreClientHealth.report(e);
+      // TAS-916: report() is true on web only, where a page reload exists.
+      final clientDead = FirestoreClientHealth.report(e);
       if (mounted) {
         setState(() {
-          if (FirestoreClientHealth.isClientDeadError(e)) {
-            _error = FirestoreClientHealth.reloadMessage;
+          if (clientDead) {
+            _clientDead = true;
           } else {
             _loadFailed = true;
           }
@@ -2977,7 +2978,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : _error != null || _loadFailed
+                : _clientDead || _loadFailed
                 ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -2988,18 +2989,29 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           color: colorScheme.error,
                         ),
                         const SizedBox(height: 8),
-                        Text(_error ?? _l10n.mktLoadBranchesFailed),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _loading = true;
-                              _error = null;
-                              _loadFailed = false;
-                            });
-                            _loadData();
-                          },
-                          child: Text(_l10n.retry),
+                        Text(
+                          _clientDead
+                              ? _l10n.firestoreReloadMessage
+                              : _l10n.mktLoadBranchesFailed,
                         ),
+                        // TAS-916: a dead web client fails every retry
+                        // until the page reloads, so offer the reload.
+                        if (_clientDead)
+                          TextButton(
+                            onPressed: FirestoreClientHealth.reloadPage,
+                            child: Text(_l10n.firestoreReloadButton),
+                          )
+                        else
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _loading = true;
+                                _loadFailed = false;
+                              });
+                              _loadData();
+                            },
+                            child: Text(_l10n.retry),
+                          ),
                       ],
                     ),
                   )
@@ -3131,6 +3143,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
   late bool _onlyNotCheckedOut;
   bool _isExporting = false;
 
+  // TAS-912: the sheet follows the app language. What _handleExport writes
+  // into the CSV (header, file name, share text) stays Arabic (TAS-854).
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   @override
   void initState() {
     super.initState();
@@ -3192,7 +3208,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     if (_isExporting) return;
     final records = _getTargetRecords();
     if (records.isEmpty) {
-      showTashilSnackBar(context, 'لا توجد سجلات مطابقة للخيارات المحددة');
+      showTashilSnackBar(context, _l10n.mktExportNoRecords);
       return;
     }
 
@@ -3284,12 +3300,14 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
 
       if (mounted) {
         Navigator.of(context).pop();
-        showTashilSnackBar(context, 'تم تصدير كشف Excel بنجاح: $fileName');
+        // The Arabic file name is isolated, so its date and `.csv` keep
+        // their order inside the English sentence.
+        showTashilSnackBar(context, _l10n.mktExportSuccess(Bidi.auto(fileName)));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isExporting = false);
-        showTashilSnackBar(context, 'حدث خطأ أثناء التصدير: $e');
+        showTashilSnackBar(context, _l10n.mktExportFailed('$e'));
       }
     }
   }
@@ -3301,10 +3319,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     final presentCount = _getPresentCount();
     final totalCount = _getTotalCount();
 
-    final contentWidget = Padding(
+    // TAS-625: on the mobile sheet the colour, shape and drag handle come
+    // from the sheet theme.
+    return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
-        widget.isDesktop ? 20 : 12,
+        widget.isDesktop ? 20 : 0,
         20,
         widget.isDesktop ? 20 : (20 + MediaQuery.of(context).viewInsets.bottom),
       ),
@@ -3312,21 +3332,6 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Drag handle for mobile
-          if (!widget.isDesktop) ...[
-            Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-
           // Title & Icon Header
           Row(
             children: [
@@ -3351,7 +3356,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'تصدير كشف الحضور إلى Excel',
+                      _l10n.mktExportSheetTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -3377,7 +3382,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           if (widget.preselectedBranch == null &&
               widget.branches.length > 1) ...[
             Text(
-              'الفرع المستهدف:',
+              _l10n.mktExportTargetBranch,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface,
@@ -3400,7 +3405,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     DropdownMenuItem<String?>(
                       value: null,
                       child: Text(
-                        'جميع الفروع المتابعة (${widget.branches.length})',
+                        _l10n.mktExportAllBranches(widget.branches.length),
                       ),
                     ),
                     ...widget.branches.map(
@@ -3420,7 +3425,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           ],
 
           Text(
-            'نطاق التصدير:',
+            _l10n.mktExportScope,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface,
@@ -3470,13 +3475,17 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        LayoutBuilder(
+                          builder: (context, rowConstraints) {
+                            final rowWidth = rowConstraints.maxWidth;
+                            return Row(
                           children: [
                             // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis) and the count chip keeps its width.
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
                             Expanded(
                               child: Text(
-                                'المناديب الذين لم ينصرفوا فقط',
+                                _l10n.mktExportNotCheckedOutTitle,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodyMedium
@@ -3484,33 +3493,44 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                               ),
                             ),
                             const SizedBox(width: TashilSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                            // TAS-912: the chip never takes more than 40% of
+                            // the row; a long count («999 delegates» at x2.0)
+                            // wraps inside it instead of overflowing.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: rowWidth * 0.4,
                               ),
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFFE65100,
-                                ).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(
-                                  TashilRadius.medium,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                              ),
-                              child: Text(
-                                '$presentCount حاضر',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: Color(0xFFE65100),
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFFE65100,
+                                  ).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.medium,
+                                  ),
+                                ),
+                                child: Text(
+                                  _l10n.mktExportPresentCount(presentCount),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Color(0xFFE65100),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
                               ),
                             ),
                           ],
+                        );
+                          },
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'تصدير اسم الشركة، المندوب، اليوم، ورقم التليفون للمتواجدين بالفرع',
+                          _l10n.mktExportNotCheckedOutBody,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
@@ -3575,13 +3595,17 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        LayoutBuilder(
+                          builder: (context, rowConstraints) {
+                            final rowWidth = rowConstraints.maxWidth;
+                            return Row(
                           children: [
                             // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis) and the count chip keeps its width.
+                            // ellipsis). TAS-912: the count chip keeps its
+                            // width up to 40% of the row, then wraps.
                             Expanded(
                               child: Text(
-                                'كشف الحضور الكامل (الكل)',
+                                _l10n.mktExportFullTitle,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodyMedium
@@ -3589,33 +3613,44 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                               ),
                             ),
                             const SizedBox(width: TashilSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
+                            // TAS-912: the chip never takes more than 40% of
+                            // the row; a long count («999 delegates» at x2.0)
+                            // wraps inside it instead of overflowing.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: rowWidth * 0.4,
                               ),
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFF2E7D32,
-                                ).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(
-                                  TashilRadius.medium,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                              ),
-                              child: Text(
-                                '$totalCount مندوب',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(
-                                      color: Color(0xFF2E7D32),
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFF2E7D32,
+                                  ).withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(
+                                    TashilRadius.medium,
+                                  ),
+                                ),
+                                child: Text(
+                                  _l10n.mktExportDelegateCount(totalCount),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: Color(0xFF2E7D32),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
                               ),
                             ),
                           ],
+                        );
+                          },
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم',
+                          _l10n.mktExportFullBody,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
@@ -3651,9 +3686,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                 // زر التصدير
                 Expanded(
                   child: InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                      right: Radius.circular(24),
-                    ),
+                    // TAS-912: start/end, so the ripple follows LTR too.
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                      start: const Radius.circular(24),
+                    ).resolve(Directionality.of(context)),
                     onTap: _isExporting ? null : _handleExport,
                     child: Center(
                       child: _isExporting
@@ -3661,7 +3697,11 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                               size: 20,
                               color: Color(0xFF2E7D32),
                             )
-                          : Row(
+                          // TAS-912: shrinks to fit instead of overflowing
+                          // with a large font («Export Excel» at x2.0).
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -3672,7 +3712,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                 ),
                                 SizedBox(width: 6),
                                 Text(
-                                  'تصدير Excel',
+                                  _l10n.mktExportButton,
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         fontWeight: FontWeight.bold,
@@ -3680,6 +3720,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                       ),
                                 ),
                               ],
+                            ),
                             ),
                     ),
                   ),
@@ -3697,15 +3738,15 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                 // زر الإلغاء
                 Expanded(
                   child: InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(24),
-                    ),
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                      end: const Radius.circular(24),
+                    ).resolve(Directionality.of(context)),
                     onTap: _isExporting
                         ? null
                         : () => Navigator.of(context).pop(),
                     child: Center(
                       child: Text(
-                        'إلغاء',
+                        _l10n.cancel,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                           color: colorScheme.onSurface,
@@ -3719,19 +3760,6 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
           ),
         ],
       ),
-    );
-
-    if (widget.isDesktop) {
-      return contentWidget;
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: colorScheme.outlineVariant, width: 0.8),
-      ),
-      child: contentWidget,
     );
   }
 }

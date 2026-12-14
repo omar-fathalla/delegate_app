@@ -105,11 +105,14 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       List<CatalogViolationItem> loaded = [];
 
       if (snapshot.docs.isNotEmpty) {
-        final rulesList = snapshot.docs
-            .map((doc) => PenaltyRuleModel.fromFirestore(doc))
-            .toList();
-
-        int counter = 1;
+        // TAS-930: same order as the "record violation" sheet, and the
+        // official number N of `standard_N` as the item number, so one rule
+        // shows one number everywhere. Custom rules continue after the
+        // highest official number.
+        final rulesList = sortPenaltyRules(
+          snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+        );
+        final numbers = penaltyRuleDisplayNumbers(rulesList);
         for (final r in rulesList) {
           // Find matching entry in standard schedule for operational notes if available
           StandardViolation? matchedStandard;
@@ -126,7 +129,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
           loaded.add(
             CatalogViolationItem(
               id: r.id,
-              displayIndex: counter++,
+              displayIndex: numbers[r.id]!,
               title: r.title,
               defaultFine: r.defaultFine,
               repeatedFine: r.repeatedFine ?? matchedStandard?.repeatedFine,

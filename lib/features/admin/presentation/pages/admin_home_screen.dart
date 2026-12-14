@@ -1,3 +1,7 @@
+import 'package:delegate_app/core/services/crashlytics_service.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
+import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -395,7 +399,6 @@ mixin _AdminHomeHelpers {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (modalContext) {
         return _AttendanceDetailsBottomSheet(
           adminDelegate: adminDelegate,
@@ -1049,7 +1052,6 @@ class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CompanyExclusiveCardIntro(
-              isArabic: isArabic,
               isFreePromotion: SubscriptionCycleHelper.isFreePromotionActive(
                 null,
                 adminDelegate.companyUID,
@@ -1404,9 +1406,10 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
           // TAS-600 review: the «إدارة الشركات» button had no action
           // (`onPressed: () {}`), so it is gone; company search stays.
           FilledButton.tonalIcon(
-            onPressed: () {
-              Navigator.pushNamed(context, '/admin/company-search');
-            },
+            key: const Key('admin_quick_company_search'),
+            // TAS-979: the app is `MaterialApp.router`, so open the go_router
+            // route; `Navigator.pushNamed` had no route table and never opened.
+            onPressed: () => context.push('/admin/company-search'),
             icon: const Icon(Icons.search_rounded),
             label: Text(AppLocalizations.of(context)!.searchCompanies),
           ),
@@ -1460,6 +1463,21 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
                   create: (_) => sl<PhotoPermissionBloc>(),
                   child: DelegateCameraCaptureScreen(delegate: adminDelegate),
                 ),
+              ),
+        ),
+      // TAS-979: a chain admin reaches company search (TAS-557 delegate
+      // counts) scoped to their own organization.
+      if (isOrgAdmin)
+        (
+          const Key('admin_quick_company_search'),
+          const AdminHomePrimaryIcon(Icons.search_rounded),
+          AppLocalizations.of(context)!.searchCompanies,
+          isArabic ? 'شركات السلسلة' : 'Chain companies',
+          () => context.push(
+                '/admin/company-search',
+                extra: adminDelegate.organizationUID.isNotEmpty
+                    ? adminDelegate.organizationUID
+                    : null,
               ),
         ),
       (
@@ -1775,6 +1793,14 @@ class _AttendanceDetailsBottomSheetState
     final now = DateTime.now();
     final startOfDay = DateTime(now.year, now.month, now.day);
     final endOfDay = startOfDay.add(const Duration(days: 1));
+    // TAS-585: a session from last night that is still running counts
+    // today, so yesterday's logs are read too and logsForDay picks today's.
+    final readFrom = startOfDay.subtract(const Duration(days: 1));
+    // Without the rule's start date, isRunning only accepts same-day
+    // check-ins (same as the HR tab, TAS-576).
+    try {
+      await MissingCheckOutRule.ensureLoaded(firestore);
+    } catch (_) {}
 
     // TAS-739: same leave set as the «Today's Overview» card.
     final onLeaveFuture = loadTodayOnLeaveDelegateIds(
@@ -1970,35 +1996,47 @@ class _AttendanceDetailsBottomSheetState
         attendanceSnapshot = await baseAttendanceQuery
             .where(
               'timestamp',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay),
+              isGreaterThanOrEqualTo: Timestamp.fromDate(readFrom),
             )
             .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay))
             .getResilient(
               timeout: const Duration(seconds: 4),
               forceServer: false,
             );
-      } catch (_) {
+      } catch (e, st) {
+        // TAS-585: the range needs the (companyId|organizationId, timestamp)
+        // index. Until it exists, read the scope and filter here (a limit
+        // without orderBy would return an arbitrary slice without today's
+        // logs), and report it so a missing index is seen.
+        CrashlyticsService.recordError(
+          e,
+          st,
+          reason: 'TAS-585 admin home attendance range query failed',
+        ).ignore();
         attendanceSnapshot = await baseAttendanceQuery.getResilient(
-          timeout: const Duration(seconds: 4),
-          forceServer: false,
-        );
+              timeout: const Duration(seconds: 4),
+              forceServer: false,
+            );
       }
 
-      final Map<String, List<Map<String, dynamic>>> logsByDelegate = {};
+      // TAS-585: every log of the delegate with its doc id (TAS-574), then
+      // today's logs with logsForDay, like the HR attendance tab.
+      final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
       for (var doc in attendanceSnapshot.docs) {
         final data = doc.data();
-        final timestamp = data['timestamp'];
-        if (timestamp is Timestamp) {
-          final date = timestamp.toDate();
-          if (date.isBefore(startOfDay) || date.isAfter(endOfDay)) continue;
-        }
-
         final delegateId =
             (data['delegateId'] ?? data['userId'] ?? '').toString();
         if (delegateId.isNotEmpty) {
-          logsByDelegate.putIfAbsent(delegateId, () => []).add(data);
+          allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
+            ...data,
+            kAttendanceDocIdKey: doc.id,
+          });
         }
       }
+      final Map<String, List<Map<String, dynamic>>> logsByDelegate = {
+        for (final e in allLogsByDelegate.entries)
+          e.key: logsForDay(e.value, startOfDay, now),
+      };
 
       final onLeaveIds = await onLeaveFuture;
       final List<_DelegateAttendanceData> list = [];
@@ -2175,26 +2213,14 @@ class _AttendanceDetailsBottomSheetState
     final absentCount = _allData.where((i) => i.isAbsent).length;
     final l10n = AppLocalizations.of(context)!;
 
+    // TAS-625: colour, shape and drag handle come from the sheet theme.
     return Material(
-      color: colorScheme.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: Container(
         height: media.size.height * 0.85,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           children: [
-            // Drag handle
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-
             // Sheet Title & Close
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2604,7 +2630,12 @@ class _AttendanceDetailsBottomSheetState
                                             Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
                                             const SizedBox(width: 6),
                                             Text(
-                                              l10n.adminAttSheetCheckIn(Bidi.ltr(timeFormat.format(item.checkInTime!))),
+                                              l10n.adminAttSheetCheckIn(
+                                                // TAS-585: a session from last night says «from yesterday».
+                                                sameDay(item.checkInTime!, DateTime.now())
+                                                    ? Bidi.ltr(timeFormat.format(item.checkInTime!))
+                                                    : l10n.hrAttFromYesterday(Bidi.ltr(timeFormat.format(item.checkInTime!))),
+                                              ),
                                               style: theme.textTheme.bodyMedium?.copyWith(
                                                 fontWeight: FontWeight.bold,
                                               ),

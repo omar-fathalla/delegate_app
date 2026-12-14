@@ -33,10 +33,11 @@ Widget promoTestApp({
   required ThemeData theme,
   required Widget child,
   bool wrapScaffold = true,
+  Locale locale = const Locale('ar'),
 }) {
   return MaterialApp(
     theme: theme,
-    locale: const Locale('ar'),
+    locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationsDelegates,
     debugShowCheckedModeBanner: false,

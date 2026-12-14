@@ -111,6 +111,11 @@ abstract final class SubscriptionDecisionReason {
   static const deleteFailed = 'delete_failed';
   static const deleteRejectFailed = 'delete_reject_failed';
 
+  /// TAS-1007: the request's receipt code is held by another request or
+  /// delegate (the web refuses the same approval), or could not be checked.
+  static const receiptCodeTaken = 'receipt_code_taken';
+  static const receiptCheckFailed = 'receipt_check_failed';
+
   /// [SubscriptionDecisionFailure.message] is the server's own text (Arabic).
   static const serverMessage = 'server_message';
 }

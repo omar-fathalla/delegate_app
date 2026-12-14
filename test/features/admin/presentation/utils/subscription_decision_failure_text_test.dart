@@ -4,6 +4,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/utils/receipt_code.dart';
 import 'package:delegate_app/features/admin/data/company_chain_registration.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
@@ -56,6 +57,8 @@ void main() {
       SubscriptionDecisionReason.companyDeductionFailed: _deduction,
       SubscriptionDecisionReason.deleteFailed: _delete,
       SubscriptionDecisionReason.deleteRejectFailed: _deleteReject,
+      SubscriptionDecisionReason.receiptCodeTaken: _receiptTaken,
+      SubscriptionDecisionReason.receiptCheckFailed: _receiptCheck,
     };
 
     test('every reason code has its own text in both languages', () {
@@ -74,6 +77,8 @@ void main() {
       expect(_ar.dsrFailChainUnavailable, kRequestChainUnavailableMessage);
       expect(_ar.dsrFailApprovalDenied, approvalBatchDeniedMessage);
       expect(_ar.dsrFailAddOrgStaleId, addOrgStaleIdDeniedMessage);
+      expect(_ar.subFailReceiptCodeUsed, kReceiptCodeUsedMessage);
+      expect(_ar.subFailReceiptCheckFailed, kReceiptCodeCheckFailedMessage);
     });
 
     test('a server text: as is in Arabic, the fallback in English', () {
@@ -215,3 +220,5 @@ String _reject(AppLocalizations l) => l.dsrFailReject;
 String _deduction(AppLocalizations l) => l.dsrFailCompanyDeduction;
 String _delete(AppLocalizations l) => l.dsrFailDelete;
 String _deleteReject(AppLocalizations l) => l.dsrFailDeleteReject;
+String _receiptTaken(AppLocalizations l) => l.subFailReceiptCodeUsed;
+String _receiptCheck(AppLocalizations l) => l.subFailReceiptCheckFailed;

@@ -26,6 +26,19 @@ class LoginRequested extends AuthEvent {
 
 class CheckAutoLoginRequested extends AuthEvent {}
 
+/// TAS-831: the signed-in user's own data changed (profile photo, name,
+/// email, phone). Replaces the user in [AuthAuthenticated] without a new
+/// auto-login, which needs the saved copy and signed out a user who did not
+/// choose «تذكرني». Without [delegate], the in-memory session is used.
+class AuthDelegateUpdated extends AuthEvent {
+  const AuthDelegateUpdated([this.delegate]);
+
+  final Delegate? delegate;
+
+  @override
+  List<Object> get props => [?delegate];
+}
+
 /// Splash «تسجيل الدخول»: abandon any in-flight auto-login, clear the local
 /// session and cache (no device unbind), then go to login.
 class AutoLoginCancelled extends AuthEvent {

@@ -4,10 +4,12 @@
 import 'dart:io';
 
 import 'package:delegate_app/features/profile/data/delete_delegate_records.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  const superAdmin = DelegateDeleteCaller(role: UserRole.superAdmin);
   late FakeFirebaseFirestore db;
   const uid = 'seed-fake-tas860-d1';
   const co = 'seed-fake-tas860-co';
@@ -51,7 +53,12 @@ void main() {
   test(
     'deletes the copies, users doc and notifications, never a request',
     () async {
-      await deleteDelegateRecords(db, uid: uid, companyUID: co);
+      await deleteDelegateRecords(
+        db,
+        uid: uid,
+        companyUID: co,
+        caller: superAdmin,
+      );
 
       expect((await db.doc(copy('chain-a', co, uid)).get()).exists, isFalse);
       expect((await db.doc(copy('chain-b', co, uid)).get()).exists, isFalse);
@@ -72,7 +79,12 @@ void main() {
 
   test('a staff users doc is kept', () async {
     await db.doc('users/$uid').set({'role': 'hr'});
-    await deleteDelegateRecords(db, uid: uid, companyUID: co);
+    await deleteDelegateRecords(
+      db,
+      uid: uid,
+      companyUID: co,
+      caller: superAdmin,
+    );
     expect((await db.doc('users/$uid').get()).exists, isTrue);
   });
 

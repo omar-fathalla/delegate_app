@@ -67,19 +67,13 @@ class NotificationsPage extends StatelessWidget {
         delegate.role == UserRole.superAdmin;
     final colorScheme = Theme.of(context).colorScheme;
 
+    // TAS-825: no SubscribeToUnreadCount here. The count comes from the
+    // list, and a second full fetch could land after «تعليم الكل» and put
+    // the old number back.
     return BlocProvider(
       create: (_) => di.sl<NotificationBloc>()
         ..add(
           LoadNotifications(
-            delegateUid: delegate.uid,
-            organizationId: delegate.organizationUID,
-            phoneNumber: delegate.phoneNumber,
-            userRole: delegate.role.name,
-            accountCreatedAt: delegate.createdAt,
-          ),
-        )
-        ..add(
-          SubscribeToUnreadCount(
             delegateUid: delegate.uid,
             organizationId: delegate.organizationUID,
             phoneNumber: delegate.phoneNumber,
@@ -135,6 +129,10 @@ class NotificationsPage extends StatelessWidget {
                                   delegateUid: delegate.uid,
                                   organizationId: delegate.organizationUID,
                                   phoneNumber: delegate.phoneNumber,
+                                  notificationIds: [
+                                    for (final n in state.notifications)
+                                      if (!n.isRead) n.id,
+                                  ],
                                 ),
                               );
                             },

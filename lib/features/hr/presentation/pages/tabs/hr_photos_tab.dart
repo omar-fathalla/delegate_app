@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:math' as math;
 import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/l10n/locale_code.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
@@ -26,6 +28,7 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_adaptive_sheet.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_toolbar_line.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// The two views of the «الصور» page.
@@ -157,22 +160,11 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   }
 
   void _showCreateRequestSheet(BuildContext context) {
-    final state = _photoBloc.state;
-    if (state is PhotoPermissionsLoaded) {
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      final hasActiveOrPending = state.permissions.any((p) {
-        final isPending = p.status.toLowerCase() == 'pending';
-        final isActive = p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart);
-        return isPending || isActive;
-      });
-
-      if (hasActiveOrPending) {
-        showTashilSnackBar(context, _l10n.hrTabsPhotoPermissionExists);
-        return;
-      }
-    }
+    // TAS-932: no check on the loaded list here. The list is a one-time
+    // snapshot of the company's permissions and may be stale (a request
+    // refused meanwhile still shows as pending), so requestPhotoPermission
+    // decides: it checks the company across chains in a transaction, and an
+    // `already-exists` answer shows the message and reloads the list.
 
     // TAS-150: the web opens the request as a dialog (a bottom sheet on a
     // narrow window). Mobile keeps its own bottom sheet below.
@@ -514,6 +506,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
     return BlocProvider.value(
       value: _photoBloc,
       child: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
+        // TAS-932: a refused duplicate request is a snackbar plus a reload,
+        // not a load failure: keep the list instead of the error view.
+        buildWhen: (_, state) =>
+            !(state is PhotoPermissionError && state.alreadyExists),
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
             showTashilSnackBar(
@@ -644,6 +640,23 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       height: 36,
                     );
 
+                    Widget scrollable(Widget child) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: child,
+                    );
+                    Widget wrapLine(Widget group, Widget dropdown) => SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: TashilSpacing.md,
+                        runSpacing: TashilSpacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          scrollable(group),
+                          SizedBox(width: 240, child: dropdown),
+                        ],
+                      ),
+                    );
+
                     if (_selectedView == 0) {
                       // TAB 0: الصور الميدانية
                       // Row 1: طلب إذن تصوير + التقرير الشهري مع جميع الفروع
@@ -652,27 +665,12 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         return Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                actionButtonsGroup,
-                                const SizedBox(width: 12),
-                                SizedBox(
-                                  width: 240,
-                                  child: branchDropdown,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                buttonGroup,
-                                const SizedBox(width: 12),
-                                SizedBox(
-                                  width: 240,
-                                  child: delegateDropdown,
-                                ),
-                              ],
-                            ),
+                            // TAS-950: a dropdown that does not fit next to
+                            // its group goes under it; a group wider than the
+                            // header scrolls sideways.
+                            wrapLine(actionButtonsGroup, branchDropdown),
+                            const SizedBox(height: TashilSpacing.sm),
+                            wrapLine(buttonGroup, delegateDropdown),
                           ],
                         );
                       }
@@ -699,30 +697,30 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       );
                     } else {
                       // TAB 1: أذونات التصوير
+                      // TAS-950: the two groups sit at both ends when they
+                      // fit, and the buttons drop to a second line at the
+                      // end when not (same as the web toolbar).
                       if (isDesktop) {
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            buttonGroup,
-                            actionButtonsGroup,
-                          ],
+                        return HrToolbarLine(
+                          minFiltersWidth: 0,
+                          lead: scrollable(buttonGroup),
+                          filters: const SizedBox.shrink(),
+                          trailing: scrollable(actionButtonsGroup),
                         );
                       }
 
+                      // Narrow phone with large text: scroll sideways
+                      // instead of running past the edge.
+                      Widget line(Widget child) => Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: scrollable(child),
+                      );
                       return Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              actionButtonsGroup,
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              buttonGroup,
-                            ],
-                          ),
+                          line(actionButtonsGroup),
+                          const SizedBox(height: TashilSpacing.sm),
+                          line(buttonGroup),
                         ],
                       );
                     }
@@ -1189,35 +1187,39 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       ];
     }
 
-    return Row(
+    // TAS-950: one line (view switch and filters at the start, the two
+    // buttons at the end) when the toolbar's own width has room for it;
+    // otherwise the buttons drop to a second line at the end. The width is
+    // the toolbar's, not the window's, so the shell's sidebar counts.
+    return HrToolbarLine(
       key: const ValueKey('hr_photos_toolbar'),
-      children: [
-        viewSwitch,
-        const SizedBox(width: 12),
-        Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(mainAxisSize: MainAxisSize.min, children: filters),
-            ),
+      lead: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: viewSwitch,
+      ),
+      filters: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(mainAxisSize: MainAxisSize.min, children: filters),
+      ),
+      trailing: Wrap(
+        spacing: TashilSpacing.sm,
+        runSpacing: TashilSpacing.sm,
+        alignment: WrapAlignment.end,
+        children: [
+          OutlinedButton.icon(
+            key: const ValueKey('hr_photos_monthly_report'),
+            onPressed: _openMonthlyReport,
+            icon: const Icon(Icons.calendar_month_rounded, size: 18),
+            label: Text(_l10n.hrTabsMonthlyReport),
           ),
-        ),
-        const SizedBox(width: 12),
-        OutlinedButton.icon(
-          key: const ValueKey('hr_photos_monthly_report'),
-          onPressed: _openMonthlyReport,
-          icon: const Icon(Icons.calendar_month_rounded, size: 18),
-          label: Text(_l10n.hrTabsMonthlyReport),
-        ),
-        const SizedBox(width: 8),
-        FilledButton.icon(
-          key: const ValueKey('hr_photos_request_permission'),
-          onPressed: () => _showCreateRequestSheet(context),
-          icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-          label: Text(_l10n.hrTabsRequestPhotoPermission),
-        ),
-      ],
+          FilledButton.icon(
+            key: const ValueKey('hr_photos_request_permission'),
+            onPressed: () => _showCreateRequestSheet(context),
+            icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+            label: Text(_l10n.hrTabsRequestPhotoPermission),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1604,11 +1606,15 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     },
                   );
 
+                  // TAS-950: large text on a tablet scrolls sideways
+                  // instead of running past the edge.
                   if (isDesktop) {
-                    return Row(
-                      children: [
-                        filterGroup,
-                      ],
+                    return Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: filterGroup,
+                      ),
                     );
                   }
 
@@ -1701,19 +1707,35 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth > 750) {
-            return GridView.builder(
+            // TAS-942: rows of cards that take their content's height (the
+            // old grid gave every card width / 1.85, so the buttons and an
+            // expanded branch list ran past the card edge). Same column count
+            // as the old SliverGridDelegateWithMaxCrossAxisExtent(550).
+            final columns = permissionGridColumns(constraints.maxWidth);
+            final rowCount = (filtered.length / columns).ceil();
+            return ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 550,
-                childAspectRatio: 1.85,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: filtered.length,
-              itemBuilder: (context, index) => _buildPermissionCard(
-                filtered[index],
-                theme,
-                colorScheme,
+              itemCount: rowCount,
+              separatorBuilder: (context, index) =>
+                  const SizedBox(height: TashilSpacing.md),
+              itemBuilder: (context, row) => IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var col = 0; col < columns; col++) ...[
+                      if (col > 0) const SizedBox(width: TashilSpacing.md),
+                      Expanded(
+                        child: row * columns + col < filtered.length
+                            ? _buildPermissionCard(
+                                filtered[row * columns + col],
+                                theme,
+                                colorScheme,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             );
           }
@@ -1750,6 +1772,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
 
     return Card(
       elevation: 0,
+      // TAS-942: nothing drawn past the card edge onto the next card.
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
         // TAS-604: one card style; the status is the pill only.
@@ -1883,14 +1907,27 @@ class HRPhotosTabState extends State<HRPhotosTab> {
               ),
             ),
             const SizedBox(height: 2),
-            _HRBranchNamesList(branchNames: perm.branchNames),
+            // TAS-942 review: keyed, so «show more» stays with its permission
+            // when the filter or the column count moves the cards.
+            _HRBranchNamesList(
+              key: ValueKey('hr_perm_branches_${perm.uid}'),
+              branchNames: perm.branchNames,
+            ),
 
             const SizedBox(height: 12),
             const Divider(height: 16),
 
-            // Action Buttons
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // Action Buttons. TAS-942: a full-width Wrap at the end edge, so
+            // on a narrow card (two columns at ~800px, or Arabic with both
+            // buttons) the main button goes to its own line, still at the end,
+            // instead of running past the card edge.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: TashilSpacing.sm,
+              runSpacing: TashilSpacing.xs,
               children: [
                 if (isPending)
                   TextButton.icon(
@@ -1900,10 +1937,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       _l10n.hrTabsCancelRequest,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colorScheme.error, fontWeight: FontWeight.bold),
                     ),
-                  )
-                else
-                  const SizedBox.shrink(),
-
+                  ),
                 FilledButton.tonalIcon(
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -1922,6 +1956,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                 ),
               ],
             ),
+            ),
           ],
         ),
       ),
@@ -1935,7 +1970,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
 class _HRBranchNamesList extends StatefulWidget {
   final List<String> branchNames;
 
-  const _HRBranchNamesList({required this.branchNames});
+  const _HRBranchNamesList({super.key, required this.branchNames});
 
   @override
   State<_HRBranchNamesList> createState() => _HRBranchNamesListState();
@@ -2311,4 +2346,13 @@ class _HrPhotoRequestSheetState
       ),
     );
   }
+}
+
+/// TAS-942: columns of the wide permission list, the same count the old
+/// `SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 550,
+/// crossAxisSpacing: 12)` gave inside the 16px side padding.
+@visibleForTesting
+int permissionGridColumns(double maxWidth) {
+  final usable = maxWidth - 32;
+  return math.max(1, (usable / (550 + 12)).ceil());
 }

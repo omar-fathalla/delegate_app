@@ -99,7 +99,8 @@ describe("TAS-56 photo creates", () => {
   });
   test("the delegate still creates one in its own company", async () => {
     await assertSucceeds(setDoc(doc(delegate(), `organizations/${ORG}/companies/${CO}/photo_permissions/p-ok`), {
-      organizationUID: ORG, companyUID: CO, delegateUID: "d1", status: "pending",
+      // TAS-910: requestedBy is the creator.
+      organizationUID: ORG, companyUID: CO, delegateUID: "d1", status: "pending", requestedBy: "d1",
     }));
   });
 });
@@ -152,6 +153,25 @@ describe("TAS-921 a receipt code is used once in the whole system", () => {
       {status: "approved", approvedAt: serverTimestamp(), approvedBy: "orgadmin"}, {merge: true}));
     await assertDeniedByRule(updateDoc(doc(as("admin-a"), "used_receipt_codes/RC921-DONE"),
       {status: "approved", companyName: "changed"}));
+  });
+  // TAS-1007: approving a request whose code has no entry (sent before the
+  // registry reset) creates the reservation with the request's company and
+  // chain, then moves it to 'approved' (the app's approval write shape).
+  const approve = (by, delegateUID) => ({
+    status: "approved", approvedAt: serverTimestamp(), approvedBy: by, delegateUID,
+  });
+  test("TAS-1007: chain admin and company admin register a missing code, then approve it", async () => {
+    await assertSucceeds(setDoc(doc(as("orgadmin"), "used_receipt_codes/RC1007-ORG"), reserve("req-1007-a")));
+    await assertSucceeds(updateDoc(doc(as("orgadmin"), "used_receipt_codes/RC1007-ORG"), approve("orgadmin", "d-1007-a")));
+    await assertSucceeds(setDoc(doc(as("admin-a"), "used_receipt_codes/RC1007-CO"), reserve("req-1007-b")));
+    await assertSucceeds(updateDoc(doc(as("admin-a"), "used_receipt_codes/RC1007-CO"), approve("admin-a", "d-1007-b")));
+  });
+  test("TAS-1007: a create without the company / chain fields is refused outside global staff", async () => {
+    const bare = {receiptCode: "x", requestId: "req-1007-c", status: "reserved", createdAt: serverTimestamp()};
+    await assertDeniedByRule(setDoc(doc(as("orgadmin"), "used_receipt_codes/RC1007-BARE-ORG"), bare));
+    await assertDeniedByRule(setDoc(doc(as("admin-a"), "used_receipt_codes/RC1007-BARE-CO"), bare));
+    await assertDeniedByRule(setDoc(doc(as("orgadmin"), "used_receipt_codes/RC1007-OTHER-ORG"),
+      {...reserve("req-1007-d"), organizationUID: ORG_B, companyUID: CO_B}));
   });
   test("a reserved code is released, an approved one stays", async () => {
     await assertSucceeds(deleteDoc(doc(as("admin-a"), "used_receipt_codes/RC921-REL")));

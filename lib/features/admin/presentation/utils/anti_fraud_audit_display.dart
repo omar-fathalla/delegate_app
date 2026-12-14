@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/widgets/branch_name_label.dart'
+    show kUnspecifiedBranchPlaceholder;
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -12,7 +14,7 @@ import 'package:geolocator/geolocator.dart';
 /// Internal "unknown branch" sentinel (TAS-775): stored in old logs and
 /// returned by [resolveAuditBranchName]. Code compares against it, so it
 /// stays Arabic; only [auditBranchLabel] translates it for display.
-const String kUnknownAuditBranch = 'غير محدد';
+const String kUnknownAuditBranch = kUnspecifiedBranchPlaceholder;
 
 /// Arabic `actionType` / `branchName` values the app writes to
 /// `security_audit_logs` (TAS-775), mapped to their display label. The

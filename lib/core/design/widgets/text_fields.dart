@@ -1,3 +1,4 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -132,9 +133,17 @@ class _TashilTextFieldState extends State<TashilTextField> {
 
   void _changed() => setState(() {});
 
+  /// TAS-962: the kit is also pumped without app delegates (kit tests);
+  /// then the Arabic below is used.
+  AppLocalizations? get _l10n => AppLocalizations.of(context);
+
   Widget? _trailing(ColorScheme scheme) {
     if (widget.errorText != null) {
-      return Icon(Icons.error, color: scheme.error, semanticLabel: 'خطأ');
+      return Icon(
+        Icons.error,
+        color: scheme.error,
+        semanticLabel: _l10n?.kitFieldError ?? 'خطأ',
+      );
     }
     if (widget.valid) {
       return Icon(
@@ -142,7 +151,7 @@ class _TashilTextFieldState extends State<TashilTextField> {
         color:
             Theme.of(context).extension<TashilSemanticColors>()?.success ??
             TashilColors.success,
-        semanticLabel: 'صحيح',
+        semanticLabel: _l10n?.kitFieldValid ?? 'صحيح',
       );
     }
     if (widget.clearable &&
@@ -150,7 +159,7 @@ class _TashilTextFieldState extends State<TashilTextField> {
         widget.enabled &&
         _c.text.isNotEmpty) {
       return IconButton(
-        tooltip: 'مسح',
+        tooltip: _l10n?.kitFieldClear ?? 'مسح',
         icon: const Icon(Icons.cancel_outlined),
         onPressed: () {
           _c.clear();
@@ -167,7 +176,10 @@ class _TashilTextFieldState extends State<TashilTextField> {
     final w = widget;
     final pageDirection = Directionality.of(context);
     final supporting =
-        w.supportingText ?? (w.readOnly ? 'للقراءة بس، مش بيتعدّل' : null);
+        w.supportingText ??
+        (w.readOnly
+            ? (_l10n?.kitFieldReadOnly ?? 'للقراءة بس، مش بيتعدّل')
+            : null);
     final (minLines, maxLines) = switch (w.lines) {
       TextFieldLines.single => (1, 1),
       TextFieldLines.multi => (1, w.maxLines),
@@ -343,7 +355,9 @@ class RequiredLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '$text، مطلوب',
+    label:
+        AppLocalizations.of(context)?.kitFieldRequiredSemantics(text) ??
+        '$text، مطلوب',
     excludeSemantics: true,
     child: Text('$text *', maxLines: 1),
   );
@@ -358,7 +372,8 @@ class RequiredFieldsNote extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: TashilSpacing.md),
     child: Text(
-      'العلامة * معناها إن الحقل مطلوب',
+      AppLocalizations.of(context)?.kitRequiredFieldsNote ??
+          'العلامة * معناها إن الحقل مطلوب',
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),

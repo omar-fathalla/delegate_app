@@ -4,7 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -146,16 +149,44 @@ void main() {
       expect(FirestoreClientHealth.clientDead.value, isFalse);
     });
 
-    testWidgets('banner shows reload message once client is dead', (t) async {
+    // TAS-916: the banner follows the app language (and its direction).
+    Future<void> pumpBanner(WidgetTester t, Locale locale) async {
       FirestoreClientHealth.debugIsWebOverride = true;
-      await t.pumpWidget(const MaterialApp(
-          home: FirestoreClientHealthBanner(child: Text('tabs'))));
-      expect(find.text(FirestoreClientHealth.reloadMessage), findsNothing);
+      await t.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const FirestoreClientHealthBanner(child: Text('tabs')),
+        ),
+      );
+    }
+
+    testWidgets('banner shows reload message once client is dead', (t) async {
+      await pumpBanner(t, const Locale('ar'));
+      expect(find.text('حدث خطأ في الاتصال – أعد تحميل الصفحة'), findsNothing);
       FirestoreClientHealth.report('INTERNAL ASSERTION FAILED (ID: ca9)');
       FirestoreClientHealth.report('INTERNAL ASSERTION FAILED (ID: b815)');
       await t.pump();
-      expect(find.text(FirestoreClientHealth.reloadMessage), findsOneWidget);
+      expect(
+        find.text('حدث خطأ في الاتصال – أعد تحميل الصفحة'),
+        findsOneWidget,
+      );
+      expect(find.text('إعادة تحميل الصفحة'), findsOneWidget);
       expect(find.byKey(const Key('firestoreReloadButton')), findsOneWidget);
+    });
+
+    testWidgets('English: banner message and button are English, LTR', (
+      t,
+    ) async {
+      await pumpBanner(t, const Locale('en'));
+      FirestoreClientHealth.report('INTERNAL ASSERTION FAILED (ID: ca9)');
+      await t.pump();
+      final message = find.text('Connection error – reload the page');
+      expect(message, findsOneWidget);
+      expect(find.text('Reload page'), findsOneWidget);
+      final paragraph = t.renderObject<RenderParagraph>(message);
+      expect(paragraph.textDirection, TextDirection.ltr);
     });
   });
 }

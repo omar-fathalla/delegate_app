@@ -29,6 +29,11 @@ String localizedAuthError(
       return l10n.invalidNationalId;
     case 'unavailable':
       return l10n.loginTemporarilyUnavailable;
+    // TAS-896: the server links the login phone before the OTP step.
+    case 'phone_linked_elsewhere':
+      return l10n.loginOtpPhoneLinkedElsewhere;
+    case 'otp_phone_unavailable':
+      return l10n.loginOtpPhoneUnavailable;
     // TAS-746: raised while resolving the sign-in, before the TOTP form.
     case mfaUnsupportedCode:
       return l10n.mfaUnsupported;
