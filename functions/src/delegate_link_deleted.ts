@@ -102,8 +102,15 @@ export const onDelegateLinkDeleted = functions.firestore
             await admin.auth().revokeRefreshTokens(authUid);
             // TAS-896: delegateLoginV2 linked the login phone for the OTP
             // step; free it with the claims, and close any OTP session.
-            if (user.phoneNumber) await admin.auth().updateUser(authUid, {phoneNumber: null});
-            await db.collection(DELEGATE_OTP_SESSIONS).doc(authUid).delete();
+            // Best effort: never stop the cleanups after this loop.
+            try {
+              if (user.phoneNumber) await admin.auth().updateUser(authUid, {phoneNumber: null});
+              await db.collection(DELEGATE_OTP_SESSIONS).doc(authUid).delete();
+            } catch (cleanupError) {
+              functions.logger.error("onDelegateLinkDeleted otp phone cleanup failed", {
+                path: snap.ref.path, message: String(cleanupError),
+              });
+            }
           }
         } catch (error) {
           const code = (error as {code?: unknown})?.code;

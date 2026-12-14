@@ -64,6 +64,31 @@ async function handleConfirmDelegateOtp(
     claims: (user.customClaims || {}) as Record<string, unknown>,
   });
 
+  if (!decision.ok) {
+    const map: Record<string, {code: functions.https.FunctionsErrorCode; message: string}> = {
+      not_signed_in: {
+        code: "unauthenticated",
+        message: "Sign in before confirming the phone.",
+      },
+      not_delegate: {
+        code: "permission-denied",
+        message: "Only a delegate session can confirm OTP.",
+      },
+      phone_not_linked: {
+        code: "failed-precondition",
+        message: "Link a phone number before confirming OTP.",
+      },
+      phone_mismatch: {
+        code: "permission-denied",
+        message: "The linked phone does not match this delegate.",
+      },
+    };
+    const mapped = map[decision.reason];
+    throw new functions.https.HttpsError(mapped.code, mapped.message, {
+      reason: decision.reason,
+    });
+  }
+
   // TAS-896: the phone sign-in must come from the app's own login session
   // (delegate_otp_sessions/{uid}, written by delegateLoginV2), not from a
   // phone sign-in made outside it. Codes are ones older builds show as
@@ -95,31 +120,6 @@ async function handleConfirmDelegateOtp(
       "Sign in again to confirm the phone.",
       {reason: session.reason},
     );
-  }
-
-  if (!decision.ok) {
-    const map: Record<string, {code: functions.https.FunctionsErrorCode; message: string}> = {
-      not_signed_in: {
-        code: "unauthenticated",
-        message: "Sign in before confirming the phone.",
-      },
-      not_delegate: {
-        code: "permission-denied",
-        message: "Only a delegate session can confirm OTP.",
-      },
-      phone_not_linked: {
-        code: "failed-precondition",
-        message: "Link a phone number before confirming OTP.",
-      },
-      phone_mismatch: {
-        code: "permission-denied",
-        message: "The linked phone does not match this delegate.",
-      },
-    };
-    const mapped = map[decision.reason];
-    throw new functions.https.HttpsError(mapped.code, mapped.message, {
-      reason: decision.reason,
-    });
   }
 
   try {
