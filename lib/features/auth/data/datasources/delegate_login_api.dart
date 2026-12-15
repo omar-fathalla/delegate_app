@@ -151,6 +151,12 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
   }
 }
 
+/// TAS-1035: fallback Arabic text for the `app_check` code (App Check
+/// rejected the call). The screens show `l10n.appCheckRejected` instead.
+const appCheckRejectedMessage =
+    'النسخة دي من التطبيق أو الجهاز ده مش متأكد منه. حدّث التطبيق من المتجر، '
+    'ولو المشكلة فضلت كلّم الدعم الفني.';
+
 /// Maps a staffPhoneLookup error to a [StaffPhoneLookupException] reason
 /// (`not_found` means "no staff account", the caller returns null).
 @visibleForTesting
@@ -164,6 +170,9 @@ String staffLookupErrorReason(String code, Object? details) {
   // TAS-507: the callable is deployed and a lookup failed on the server.
   // Ask to retry; never fall back to the users query (rules deny it).
   if (detailed == 'unavailable') return 'retry';
+  // TAS-1035: staffPhoneLookup never throws `unauthenticated` itself, so one
+  // without a reason is firebase-functions refusing the App Check token.
+  if (detailed == null && code == 'unauthenticated') return 'app_check';
   // TAS-655: no reason from the server. The callable is live on tashil-dev
   // and prod, so these come from the phone's own connection or the client;
   // the same messages as the delegate login (`_reasonFor`).
@@ -253,7 +262,10 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
 
     switch (error.code) {
       case 'unauthenticated':
-        return 'bad_credentials';
+        // TAS-1035: our server always sends a reason with `unauthenticated`
+        // (bad_credentials, handled above). Without one it is the
+        // firebase-functions refusal: App Check rejected the request.
+        return detailed == null ? 'app_check' : 'bad_credentials';
       case 'not-found':
         return 'not_found';
       case 'permission-denied':

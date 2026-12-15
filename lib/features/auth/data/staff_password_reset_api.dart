@@ -13,6 +13,10 @@ enum StaffResetOutcome {
 
   /// Network or server failure.
   failed,
+
+  /// TAS-1035: App Check rejected the request (`unauthenticated` without a
+  /// reason; the callable never throws it itself). Update the app.
+  appCheck,
 }
 
 class StaffPasswordResetApi {
@@ -35,6 +39,11 @@ class StaffPasswordResetApi {
       return StaffResetOutcome.sent;
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'invalid-argument') return StaffResetOutcome.invalidPhone;
+      final details = e.details;
+      if (e.code == 'unauthenticated' &&
+          (details is! Map || details['reason'] == null)) {
+        return StaffResetOutcome.appCheck;
+      }
       return StaffResetOutcome.failed;
     } catch (_) {
       return StaffResetOutcome.failed;

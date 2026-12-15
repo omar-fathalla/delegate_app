@@ -112,6 +112,7 @@
   "@loginTemporarilyUnavailable": {
     "description": "Delegate login service unavailable"
   },
+  "appCheckRejected": "النسخة دي من التطبيق أو الجهاز ده مش متأكد منه. حدّث التطبيق من المتجر، ولو المشكلة فضلت كلّم الدعم الفني.",
   "rememberMe": "تذكرني",
   "@rememberMe": {
     "description": "Remember me checkbox label"

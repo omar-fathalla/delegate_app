@@ -1148,9 +1148,12 @@ class _LoginScreenState extends State<LoginScreen>
       final outcome = await StaffPasswordResetApi().request(phone);
       if (!context.mounted) return;
       if (outcome != StaffResetOutcome.invalidPhone) {
-        showTashilSnackBarOn(messenger, outcome == StaffResetOutcome.failed
-                ? l10n.resetLinkFailed
-                : l10n.resetLinkSentIfRegistered);
+        showTashilSnackBarOn(messenger, switch (outcome) {
+          StaffResetOutcome.failed => l10n.resetLinkFailed,
+          // TAS-1035: App Check rejected the request.
+          StaffResetOutcome.appCheck => l10n.appCheckRejected,
+          _ => l10n.resetLinkSentIfRegistered,
+        });
         return;
       }
     }

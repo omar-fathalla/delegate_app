@@ -217,6 +217,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               .trim(),
           requestCreatedAtMs: at is num ? at.toInt() : null,
         );
+      // TAS-1035: App Check rejected the request; not the delegate's data.
+      case 'app_check':
+        return const AuthFailure(appCheckRejectedMessage, 'app_check');
       case 'invalid_device':
         return const AuthFailure(
           'تعذر قراءة معرّف هذا الجهاز. أعد فتح التطبيق وحاول مرة أخرى.',
@@ -617,6 +620,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'النت بطيء. استنى ثواني وجرّب تاني.',
           'slow_network',
         );
+      }
+      // TAS-1035: App Check rejected the lookup; not the phone or password.
+      if (error.reason == 'app_check') {
+        throw const AuthFailure(appCheckRejectedMessage, 'app_check');
       }
       if (error.reason == 'retry' || error.reason == 'unavailable') {
         throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');

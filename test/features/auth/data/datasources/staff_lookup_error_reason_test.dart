@@ -20,6 +20,19 @@ void main() {
       }
     });
 
+    // TAS-1035: staffPhoneLookup never throws unauthenticated itself.
+    test('unauthenticated without a reason is app_check', () {
+      expect(staffLookupErrorReason('unauthenticated', null), 'app_check');
+      expect(
+        staffLookupErrorReason('unauthenticated', const <String, dynamic>{}),
+        'app_check',
+      );
+      expect(
+        staffLookupErrorReason('unauthenticated', {'reason': 'unavailable'}),
+        'retry',
+      );
+    });
+
     test('known reasons keep their meaning', () {
       expect(
         staffLookupErrorReason('not-found', {'reason': 'not_found'}),

@@ -29,6 +29,9 @@ String localizedAuthError(
       return l10n.invalidNationalId;
     case 'unavailable':
       return l10n.loginTemporarilyUnavailable;
+    // TAS-1035: App Check rejected the call; not the data, not the session.
+    case 'app_check':
+      return l10n.appCheckRejected;
     // TAS-896: the server links the login phone before the OTP step.
     case 'phone_linked_elsewhere':
       return l10n.loginOtpPhoneLinkedElsewhere;
