@@ -113,6 +113,8 @@ Future<void> bootstrapDelegateAppForPatrol() async {
 
   // TAS-16: App Check in monitoring mode (nothing enforced). Fire-and-forget;
   // errors are swallowed so startup never waits on or fails because of it.
+  // TAS-1032: keep it here, before di.init and any Firestore / Storage use:
+  // on web a request sent before activate carries no App Check token.
   activateAppCheckMonitoring();
 
   if (AppEnv.isDev) {

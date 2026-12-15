@@ -1,4 +1,6 @@
+import 'package:delegate_app/core/config/app_env.dart';
 import 'package:delegate_app/core/services/app_check_bootstrap.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -141,6 +143,73 @@ void main() {
         appCheckDebugToken(usesDebugProvider: debug, isDev: true, token: token),
         token,
       );
+    });
+  });
+
+  group('TAS-1032 HR web App Check provider', () {
+    const token = 'test-token-not-a-real-one';
+
+    test(
+      'dev release web uses reCAPTCHA Enterprise with the tashil-dev key',
+      () {
+        final p = appCheckWebProvider(releaseMode: true, isDev: true);
+        expect(p, isA<ReCaptchaEnterpriseProvider>());
+        expect(p.siteKey, AppEnv.devAppCheckWebSiteKey);
+      },
+    );
+
+    test('prod release web uses reCAPTCHA Enterprise with the prod key', () {
+      final p = appCheckWebProvider(releaseMode: true, isDev: false);
+      expect(p, isA<ReCaptchaEnterpriseProvider>());
+      expect(p.siteKey, AppEnv.prodAppCheckWebSiteKey);
+    });
+
+    test('release web never uses the debug provider, even with a token', () {
+      for (final isDev in [true, false]) {
+        expect(
+          appCheckWebProvider(releaseMode: true, isDev: isDev, token: token),
+          isNot(isA<WebDebugProvider>()),
+          reason: 'isDev=$isDev',
+        );
+      }
+    });
+
+    test('the two projects never share a key', () {
+      expect(
+        AppEnv.appCheckWebSiteKeyFor(isDev: true),
+        isNot(AppEnv.appCheckWebSiteKeyFor(isDev: false)),
+      );
+      expect(AppEnv.devAppCheckWebSiteKey, isNotEmpty);
+      expect(AppEnv.prodAppCheckWebSiteKey, isNotEmpty);
+    });
+
+    test(
+      'dev non-release web uses the debug provider with the fixed token',
+      () {
+        final p = appCheckWebProvider(
+          releaseMode: false,
+          isDev: true,
+          token: token,
+        );
+        expect(p, isA<WebDebugProvider>());
+        expect((p as WebDebugProvider).debugToken, token);
+      },
+    );
+
+    test('dev non-release web without the define: SDK random token', () {
+      final p = appCheckWebProvider(releaseMode: false, isDev: true, token: '');
+      expect(p, isA<WebDebugProvider>());
+      expect((p as WebDebugProvider).debugToken, isNull);
+    });
+
+    test('prod non-release web never sends the dev token', () {
+      final p = appCheckWebProvider(
+        releaseMode: false,
+        isDev: false,
+        token: token,
+      );
+      expect(p, isA<WebDebugProvider>());
+      expect((p as WebDebugProvider).debugToken, isNull);
     });
   });
 }
