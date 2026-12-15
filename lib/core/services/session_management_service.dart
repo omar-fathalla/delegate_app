@@ -169,6 +169,19 @@ ForceLogoutFailure forceLogoutFailureOf(Object error) {
   }
 }
 
+/// TAS-1037: what one snapshot of the delegate's own doc means for the
+/// live session.
+enum DelegateDocChange {
+  /// Nothing to do (a normal update, or a doc missing from the cache only).
+  none,
+
+  /// The doc is held (suspended / rejected): sign out now.
+  held,
+
+  /// The server says the doc is gone: re-check before signing out.
+  missing,
+}
+
 /// خدمة مركزية لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
 class SessionManagementService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -217,13 +230,176 @@ class SessionManagementService {
   }
 
 
-  /// Live listener: signs the delegate out when the document becomes held.
-  /// Registered under [FirestoreSessionSubscriptions] so AuthBloc can cancel
-  /// it before [FirebaseAuth.signOut].
+  /// TAS-1037: shown when the delegate was deleted from every chain.
+  /// The words the delegate sees come from the ARB ([DelegateMessage.removed]).
+  static const removedMessage =
+      'الإدارة شالت حسابك من كل السلاسل، فالجلسة اتقفلت. لو ده غلط، كلّم المشرف.';
+
+  /// TAS-1037: Firebase Auth codes that mean the refresh token is no longer
+  /// accepted (revoked by `onDelegateLinkDeleted`, user disabled or
+  /// deleted). Anything else (network, timeout, too many requests) keeps
+  /// the session: a phone with no signal must never be signed out.
+  static const revokedAuthCodes = {
+    'user-token-expired',
+    'user-disabled',
+    'user-not-found',
+    'invalid-user-token',
+  };
+
+  /// TAS-1037: true only when [refresh] (a forced ID token refresh) fails
+  /// with one of [revokedAuthCodes].
+  static Future<bool> tokenRevokedBy(Future<Object?> Function() refresh) async {
+    try {
+      await refresh().timeout(sessionReadTimeout);
+      return false;
+    } on FirebaseAuthException catch (e) {
+      return revokedAuthCodes.contains(e.code);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// TAS-1037: asks the server for a fresh ID token for the signed-in user.
+  /// With no user there is nothing to refresh (TAS-583 / the auto-login
+  /// user check handle that case).
+  static Future<bool> authTokenRevoked({FirebaseAuth? auth}) async {
+    final User? user;
+    try {
+      user = (auth ?? FirebaseAuth.instance).currentUser;
+    } catch (_) {
+      return false;
+    }
+    if (user == null) return false;
+    return tokenRevokedBy(() => user!.getIdToken(true));
+  }
+
+  /// Statuses the server treats as a deleted copy
+  /// (`DELETED_DELEGATE_STATUSES` in `functions/src/delegate_identity.ts`).
+  static const deletedDelegateStatuses = {'deleted', 'removed', 'archived'};
+
+  static bool _isLiveCopy(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+    String excludePath,
+  ) {
+    if (!doc.exists || doc.reference.path == excludePath) return false;
+    // Only chain copies (organizations/{o}/companies/{c}/delegates/{d}).
+    final parts = doc.reference.path.split('/');
+    if (parts.length != 6 ||
+        parts[0] != 'organizations' ||
+        parts[2] != 'companies') {
+      return false;
+    }
+    final status = (doc.data()?['status'] ?? '').toString().trim().toLowerCase();
+    return !deletedDelegateStatuses.contains(status);
+  }
+
+  static String _companyOf(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final parts = doc.reference.path.split('/');
+    final fromPath = parts.length == 6 ? parts[3] : '';
+    if (fromPath.isNotEmpty) return fromPath;
+    return (doc.data()?['companyUID'] ?? '').toString();
+  }
+
+  /// TAS-1037: the delegate's doc at [deletedPath] is gone on the server.
+  /// The person's other live chain copies decide, read from the server only
+  /// (a cached query could say "none" with no network):
+  /// - a live copy in the same company (another chain): the person still
+  ///   works here, the session stays;
+  /// - live copies only in other companies: the move message, as before;
+  /// - none, and every lookup answered: deleted from every chain, sign out
+  ///   with [DelegateMessage.removed];
+  /// - a lookup failed (rules, timeout, offline): the forced token refresh
+  ///   decides, since the server revokes only when no live copy is left.
+  static Future<SessionVerificationResult> _resolveMissingDelegateDoc({
+    required FirebaseFirestore fs,
+    required Delegate delegate,
+    required String compId,
+    required String deletedPath,
+    required bool confirmedMissing,
+    required Future<bool> Function() tokenRevoked,
+  }) async {
+    final lookups = <Query<Map<String, dynamic>> Function()>[
+      if (delegate.phoneNumber.isNotEmpty) ...[
+        () => fs
+            .collectionGroup('delegates')
+            .where('phoneNumber', isEqualTo: delegate.phoneNumber),
+        () => fs
+            .collectionGroup('delegates')
+            .where('phone', isEqualTo: delegate.phoneNumber),
+      ],
+      if (delegate.uid.isNotEmpty)
+        () => fs
+            .collectionGroup('delegates')
+            .where('uid', isEqualTo: delegate.uid),
+    ];
+    var failed = false;
+    final live = <String, DocumentSnapshot<Map<String, dynamic>>>{};
+    await Future.wait(lookups.map((query) async {
+      try {
+        final snap = await query()
+            .limit(20)
+            .get(const GetOptions(source: Source.server))
+            .timeout(sessionReadTimeout);
+        for (final d in snap.docs) {
+          if (_isLiveCopy(d, deletedPath)) live[d.reference.path] = d;
+        }
+      } catch (e) {
+        debugPrint('TAS-1037 copy lookup failed: ${e.runtimeType}');
+        failed = true;
+      }
+    }));
+
+    if (live.values.any((d) => _companyOf(d) == compId)) {
+      return const SessionVerificationResult.valid();
+    }
+    for (final d in live.values) {
+      final newCompId = _companyOf(d);
+      if (newCompId.isEmpty || newCompId == compId) continue;
+      final newCompName = d.data()?['companyName'] as String? ?? '';
+      return SessionVerificationResult.invalid(
+        reason: 'تم نقلك إلى شركة "$newCompName". يُرجى تسجيل الدخول برقم الهاتف والرقم القومي لاعتماد بياناتك الجديدة.',
+        companyChanged: true,
+        newCompanyUID: newCompId,
+        newCompanyName: newCompName,
+      );
+    }
+    if (!confirmedMissing || live.isNotEmpty) {
+      return const SessionVerificationResult.valid();
+    }
+    if (failed && !await tokenRevoked()) {
+      return const SessionVerificationResult.valid();
+    }
+    return const SessionVerificationResult.invalid(
+      reason: removedMessage,
+      messageKind: DelegateMessage.removed,
+    );
+  }
+
+  /// TAS-1037: what the live listener does with one snapshot of the
+  /// delegate's own doc. A doc missing from the cache proves nothing (cache
+  /// eviction, offline start); only the server saying it is gone counts, and
+  /// even then the caller re-checks before signing out (another chain copy,
+  /// a move, a delete-then-recreate race).
+  static DelegateDocChange classifyDelegateSnapshot({
+    required bool exists,
+    required bool isFromCache,
+    Map<String, dynamic>? data,
+  }) {
+    if (!exists || data == null) {
+      return isFromCache ? DelegateDocChange.none : DelegateDocChange.missing;
+    }
+    return isHeldSnapshot(data) ? DelegateDocChange.held : DelegateDocChange.none;
+  }
+
+  /// Live listener: signs the delegate out when the document becomes held,
+  /// and reports [onMissing] when the server says the document is gone
+  /// (TAS-1037). Registered under [FirestoreSessionSubscriptions] so
+  /// AuthBloc can cancel it before [FirebaseAuth.signOut].
   static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
       watchDelegateStatus({
     required Delegate delegate,
     required void Function(String reason, DelegateMessage kind) onHeld,
+    void Function()? onMissing,
     FirebaseFirestore? firestore,
   }) {
     if (delegate.role != UserRole.delegate) return null;
@@ -248,9 +424,17 @@ class SessionManagementService {
         .snapshots()
         .listen((snap) {
       final data = snap.data();
-      if (data == null) return;
-      if (isHeldSnapshot(data)) {
-        onHeld(heldMessageFor(data), heldDelegateMessage(data));
+      switch (classifyDelegateSnapshot(
+        exists: snap.exists,
+        isFromCache: snap.metadata.isFromCache,
+        data: data,
+      )) {
+        case DelegateDocChange.held:
+          onHeld(heldMessageFor(data), heldDelegateMessage(data));
+        case DelegateDocChange.missing:
+          onMissing?.call();
+        case DelegateDocChange.none:
+          break;
       }
     }, onError: (_) {});
     FirestoreSessionSubscriptions.instance
@@ -369,6 +553,7 @@ class SessionManagementService {
     required Delegate delegate,
     DateTime? authLastSignIn,
     FirebaseFirestore? firestore,
+    Future<bool> Function()? tokenRevoked,
   }) async {
     final lastSignIn = authLastSignIn ?? _authLastSignIn();
     final sessionStart = sessionStartedAt(
@@ -475,35 +660,25 @@ class SessionManagementService {
 
           return const SessionVerificationResult.valid();
         }
-      }
-
-      // 3. إذا لم يتم العثور على مستند المندوب في شركته القديمة، نبحث برقم الهاتف لمعرفة ما إذا تم نقله لشركة أخرى!
-      if (delegate.phoneNumber.isNotEmpty) {
-        final querySnap = await fs
-            .collectionGroup('delegates')
-            .where('phoneNumber', isEqualTo: delegate.phoneNumber)
-            .limit(1)
-            .get()
-            .timeout(sessionReadTimeout);
-
-        if (querySnap.docs.isNotEmpty) {
-          final newDoc = querySnap.docs.first;
-          final newData = newDoc.data();
-          final newCompId = newData['companyUID'] as String? ?? '';
-          final newCompName = newData['companyName'] as String? ?? '';
-
-          if (newCompId != compId && newCompId.isNotEmpty) {
-            return SessionVerificationResult.invalid(
-              reason: 'تم نقلك إلى شركة "$newCompName". يُرجى تسجيل الدخول برقم الهاتف والرقم القومي لاعتماد بياناتك الجديدة.',
-              companyChanged: true,
-              newCompanyUID: newCompId,
-              newCompanyName: newCompName,
-            );
-          }
+        // TAS-1037: missing from the cache only (offline start, evicted
+        // doc) proves nothing.
+        if (delegateDoc.metadata.isFromCache) {
+          return const SessionVerificationResult.valid();
         }
       }
 
-      return const SessionVerificationResult.valid();
+      // 3. TAS-1037: the doc is gone on the server (or there is no company).
+      // The person's other live copies decide: same company = stays, other
+      // company = moved, none = deleted from every chain.
+      return await _resolveMissingDelegateDoc(
+        fs: fs,
+        delegate: delegate,
+        compId: compId,
+        deletedPath:
+            'organizations/$orgId/companies/$compId/delegates/${delegate.uid}',
+        confirmedMissing: compId.isNotEmpty,
+        tokenRevoked: tokenRevoked ?? authTokenRevoked,
+      );
     } catch (e) {
       debugPrint('Error in SessionManagementService.checkSessionStatus: $e');
       // في حال تعذر الاتصال بالشبكة تماماً، لا نمنع المندوب ونسمح بالمرور

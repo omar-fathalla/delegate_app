@@ -7080,6 +7080,18 @@ abstract class AppLocalizations {
   /// **'Your account is not active right now. Ask your supervisor for the reason'**
   String get delegateMsgAccountStoppedBody;
 
+  /// TAS-1037: the delegate was deleted from every chain while signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'You were removed from the company'**
+  String get delegateMsgRemovedTitle;
+
+  /// No description provided for @delegateMsgRemovedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The administration removed your account from every chain, so this session ended. If this is a mistake, talk to your supervisor.'**
+  String get delegateMsgRemovedBody;
+
   /// No description provided for @delegateMsgSignInAgainTitle.
   ///
   /// In en, this message translates to:

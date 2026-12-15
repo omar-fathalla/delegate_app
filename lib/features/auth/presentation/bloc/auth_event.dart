@@ -94,6 +94,16 @@ class SessionLostDetected extends AuthEvent {
   const SessionLostDetected();
 }
 
+/// TAS-1037: the server reports the watched delegate doc as deleted.
+class DelegateDocMissingDetected extends AuthEvent {
+  const DelegateDocMissingDetected(this.delegate);
+
+  final Delegate delegate;
+
+  @override
+  List<Object> get props => [delegate];
+}
+
 class HeldSessionDetected extends AuthEvent {
   const HeldSessionDetected({this.message, this.messageKind});
 

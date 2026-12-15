@@ -4060,6 +4060,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account is not active right now. Ask your supervisor for the reason';
 
   @override
+  String get delegateMsgRemovedTitle => 'You were removed from the company';
+
+  @override
+  String get delegateMsgRemovedBody =>
+      'The administration removed your account from every chain, so this session ended. If this is a mistake, talk to your supervisor.';
+
+  @override
   String get delegateMsgSignInAgainTitle => 'You need to sign in again';
 
   @override

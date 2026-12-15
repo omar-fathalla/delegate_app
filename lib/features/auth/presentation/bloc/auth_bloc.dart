@@ -67,6 +67,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// Null skips the check (older tests). Wired to FirebaseAuth in DI.
   final Future<bool> Function()? hasAuthUser;
 
+  /// TAS-1037: forces an ID token refresh and says whether the server
+  /// refused it (refresh token revoked, user disabled or deleted). Network
+  /// errors are false. Null skips the check (older tests). Wired to
+  /// [SessionManagementService.authTokenRevoked] in DI.
+  final Future<bool> Function()? authTokenRevoked;
+
+  /// TAS-1037: wait after the server reports the delegate's doc gone before
+  /// checking again, so a delete-then-recreate (autoLink) does not sign the
+  /// delegate out. Tests set zero.
+  static Duration missingDocGrace = const Duration(seconds: 3);
+
   /// Test seams; default to the real services.
   final Future<SessionVerificationResult> Function(Delegate delegate)
       sessionCheck;
@@ -96,6 +107,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.anonymousSessionRestored,
     this.authUserPresent,
     this.hasAuthUser,
+    this.authTokenRevoked,
     Future<SessionVerificationResult> Function(Delegate delegate)?
         sessionCheck,
     Future<DeviceVerificationResult> Function(Delegate delegate)? deviceCheck,
@@ -115,6 +127,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AnonymousSessionDetected>(_onAnonymousSessionDetected);
     on<HeldSessionDetected>(_onHeldSessionDetected);
     on<SessionLostDetected>(_onSessionLostDetected);
+    on<DelegateDocMissingDetected>(
+      _onDelegateDocMissing,
+      transformer: droppable(),
+    );
     on<PhoneOtpVerified>(_onPhoneOtpVerified);
     on<PhoneOtpCancelled>(_onPhoneOtpCancelled);
     on<MfaVerified>(_onMfaVerified);
@@ -143,6 +159,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           if (isClosed) return;
           add(HeldSessionDetected(message: reason, messageKind: kind));
         },
+        onMissing: () {
+          if (isClosed) return;
+          add(DelegateDocMissingDetected(delegate));
+        },
       );
     } catch (_) {}
   }
@@ -161,6 +181,48 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         message: event.message ?? SessionManagementService.heldSessionMessage,
         fromLogout: true,
         messageKind: event.messageKind ?? DelegateMessage.accountStopped,
+      ),
+    );
+    try {
+      await logoutUseCase(const LogoutParams());
+    } catch (_) {}
+    try {
+      await signOutAuth?.call();
+    } catch (_) {}
+  }
+
+  /// TAS-1037: the server says the watched delegate doc is gone. Never sign
+  /// out on that alone (another chain copy, a move, a delete-then-recreate):
+  /// wait [missingDocGrace], then run the full session check again, which
+  /// reads the doc from the server and then the person's other live copies.
+  /// Only an invalid result signs out, with that result's message.
+  Future<void> _onDelegateDocMissing(
+    DelegateDocMissingDetected event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state is! AuthAuthenticated || _explicitLogout) return;
+    if (missingDocGrace > Duration.zero) {
+      await Future<void>.delayed(missingDocGrace);
+    }
+    if (state is! AuthAuthenticated || _explicitLogout) return;
+    final SessionVerificationResult result;
+    try {
+      result = await sessionCheck(event.delegate);
+    } catch (_) {
+      return;
+    }
+    if (result.isValid) return;
+    if (state is! AuthAuthenticated || _explicitLogout) return;
+    _explicitLogout = true;
+    try {
+      await FirestoreSessionSubscriptions.instance.cancelAll();
+    } catch (_) {}
+    emit(
+      AuthUnauthenticated(
+        message: result.reason,
+        fromLogout: true,
+        messageKind: result.messageKind,
+        detail: result.adminReason,
       ),
     );
     try {
@@ -589,6 +651,18 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           messageKind: session.messageKind,
           detail: session.adminReason,
         ),
+        logout: true,
+      );
+    }
+
+    // TAS-1037: the session checks read with the current ID token, which
+    // stays valid up to an hour after the server revoked the session (e.g.
+    // the delegate was deleted from every chain). A forced refresh says it
+    // now; network errors keep the session.
+    final revoked = authTokenRevoked;
+    if (revoked != null && await revoked()) {
+      return _AutoLoginDecision(
+        AuthUnauthenticated(message: sessionLostMessageFor(delegate.role)),
         logout: true,
       );
     }

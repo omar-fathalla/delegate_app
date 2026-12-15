@@ -40,6 +40,7 @@ import 'package:delegate_app/features/marketing/domain/usecases/get_marketing_de
 import 'package:delegate_app/features/marketing/presentation/bloc/marketing_bloc.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
+import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/features/marketing/domain/marketing_company_scope.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
@@ -184,6 +185,10 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
             .timeout(const Duration(seconds: 3), onTimeout: () => null);
         return user != null;
       },
+      // TAS-1037: a revoked refresh token signs the saved session out at
+      // start instead of up to an hour later.
+      authTokenRevoked: () =>
+          SessionManagementService.authTokenRevoked(auth: sl<FirebaseAuth>()),
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),

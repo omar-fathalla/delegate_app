@@ -3546,6 +3546,11 @@
   "delegateMsgRejectedBody": "The administration rejected the request. Your supervisor can tell you why and apply again",
   "delegateMsgAccountStoppedTitle": "Your account is on hold",
   "delegateMsgAccountStoppedBody": "Your account is not active right now. Ask your supervisor for the reason",
+  "delegateMsgRemovedTitle": "You were removed from the company",
+  "@delegateMsgRemovedTitle": {
+    "description": "TAS-1037: the delegate was deleted from every chain while signed in."
+  },
+  "delegateMsgRemovedBody": "The administration removed your account from every chain, so this session ended. If this is a mistake, talk to your supervisor.",
   "delegateMsgSignInAgainTitle": "You need to sign in again",
   "delegateMsgSignInAgainBody": "There was a system update. Sign in with the same mobile number and national ID",
   "delegateMsgIdCardChangedBody": "Your ID card was changed and is waiting for the administration's review. You can sign in once it is reviewed.",
