@@ -166,21 +166,25 @@ function stringList(v: unknown): string[] {
 
 /**
  * TAS-1024: phones to find the caller's delegate docs by: the token's and
- * the stored claims' (the token of a custom-token session keeps the phones
- * it was minted with). Ownership is still checked by ownDocs.
+ * the stored claims' (a session minted before TAS-1030 keeps the phones its
+ * custom token carried). Ownership is still checked by ownDocs.
  */
 export function lookupPhones(token: Record<string, unknown>, stored: Record<string, unknown>): string[] {
   return Array.from(new Set([...stringList(token.phones), ...stringList(stored.phones)]));
 }
 
 /**
- * TAS-1030: the other Auth uid of the same delegate (legacy doc id or
- * dlg_<hash>, TAS-541), which an older build on another device may use.
+ * TAS-1030: the other Auth uids of the same person: legacy (doc id) and
+ * dlg_<hash> (TAS-541) for each of its delegate doc ids, since an earlier
+ * login may have used another chain's copy as primary. Never the caller.
  */
-export function siblingAuthUids(uid: string, token: Record<string, unknown>): string[] {
-  const id = typeof token.delegateId === "string" ? token.delegateId : "";
-  if (!id) return [];
-  return delegateAuthUids(id).filter((u) => u !== uid);
+export function siblingAuthUids(uid: string, ids: string[]): string[] {
+  const out = new Set<string>();
+  for (const id of ids) {
+    if (typeof id !== "string" || !id) continue;
+    for (const u of delegateAuthUids(id)) if (u !== uid) out.add(u);
+  }
+  return Array.from(out);
 }
 
 /**

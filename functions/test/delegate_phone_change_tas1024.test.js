@@ -40,9 +40,14 @@ describe("sibling uid (TAS-1030)", () => {
   const {delegateAuthUids} = require("../lib/delegate_login_logic");
   test("the other uid of the same delegate doc", () => {
     const [legacy, dlg] = delegateAuthUids("d1");
-    assert.deepEqual(siblingAuthUids(legacy, {delegateId: "d1"}), [dlg]);
-    assert.deepEqual(siblingAuthUids(dlg, {delegateId: "d1"}), [legacy]);
-    assert.deepEqual(siblingAuthUids("x", {}), []);
+    assert.deepEqual(siblingAuthUids(legacy, ["d1"]), [dlg]);
+    assert.deepEqual(siblingAuthUids(dlg, ["d1", "d1"]), [legacy]);
+    assert.deepEqual(siblingAuthUids("x", []), []);
+  });
+  test("every chain copy's uids, never the caller (Grok note 1)", () => {
+    const [l1, g1] = delegateAuthUids("d1");
+    const [l2, g2] = delegateAuthUids("d2");
+    assert.deepEqual(siblingAuthUids(g1, ["d1", "d2"]).sort(), [l1, l2, g2].sort());
   });
   test("a delegate sibling gets the new phones, nothing else changes", () => {
     const next = siblingClaims({role: "delegate", delegateId: "d1", deviceId: "dev2", phones: ["01000092800"]}, "01000092802");
