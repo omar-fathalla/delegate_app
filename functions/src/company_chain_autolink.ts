@@ -32,6 +32,7 @@ import {
   chunks,
   delegateWriteNeedsReconcile,
   freeChainIds,
+  keepLiveWrites,
   pickSource,
   planDelegate,
   plainPosition,
@@ -75,6 +76,11 @@ export interface ReconcileResult {
   skipped: Record<string, number>;
   dryRun: boolean;
   pairsMissing: number;
+  /**
+   * TAS-1020: delegates whose copies were all deleted between the plan and
+   * the writes (a direct delete from every chain); nothing was written for them.
+   */
+  goneBeforeWrite: number;
 }
 
 async function getAll(db: Db, refs: admin.firestore.DocumentReference[]) {
@@ -154,12 +160,17 @@ export async function loadCoverage(db: Db, now: Date): Promise<Coverage> {
 export async function reconcileCompanyChainLinks(
   db: Db,
   companyUID: string,
-  opts: {onlyUid?: string; now?: Date; dryRun?: boolean; plan?: PlannedWrite[]} = {},
+  opts: {
+    onlyUid?: string; now?: Date; dryRun?: boolean; plan?: PlannedWrite[];
+    /** Test hook (TAS-1020): runs after the plan, before the re-read and the writes. */
+    beforeWrite?: () => Promise<void>;
+  } = {},
 ): Promise<ReconcileResult> {
   const co = companyUID.trim();
   const res: ReconcileResult = {
     companyUID: co, chains: 0, delegates: 0, eligible: 0, created: 0,
     updatedCopies: 0, updatedUsers: 0, skipped: {}, dryRun: !!opts.dryRun, pairsMissing: 0,
+    goneBeforeWrite: 0,
   };
   if (!co) return res;
   const chains = await companyChains(db, co);
@@ -192,14 +203,9 @@ export async function reconcileCompanyChainLinks(
   });
   const cov = await loadCoverage(db, opts.now ?? new Date());
 
-  let batch = db.batch();
-  let ops = 0;
-  const flush = async () => {
-    if (ops && !opts.dryRun) await batch.commit();
-    batch = db.batch();
-    ops = 0;
-  };
-  const creates: Array<{entry: PlannedWrite; ref: admin.firestore.DocumentReference; data: Data}> = [];
+  const creates: Array<{uid: string; entry: PlannedWrite; ref: admin.firestore.DocumentReference; data: Data}> = [];
+  // Merges on existing copies and users docs, written after the re-read below.
+  const merges: Array<{uid: string; kind: "copy" | "user"; ref: admin.firestore.DocumentReference; data: Data}> = [];
   const ts = FieldValue.serverTimestamp();
 
   for (const uid of uids) {
@@ -221,6 +227,7 @@ export async function reconcileCompanyChainLinks(
       const entry: PlannedWrite = {path, op: "create", fields: [], before: null};
       opts.plan?.push(entry);
       creates.push({
+        uid,
         entry,
         ref: db.doc(path),
         data: {
@@ -246,14 +253,11 @@ export async function reconcileCompanyChainLinks(
           updatedAt: c.data.updatedAt ?? null,
         },
       });
-      batch.set(db.doc(`organizations/${c.orgId}/companies/${co}/delegates/${uid}`), {
+      merges.push({uid, kind: "copy", ref: db.doc(`organizations/${c.orgId}/companies/${co}/delegates/${uid}`), data: {
         allOrganizationNames: plan.allNames,
         position,
         updatedAt: ts,
-      }, {merge: true});
-      ops++;
-      res.updatedCopies++;
-      if (ops >= BATCH_LIMIT) await flush();
+      }});
     }
     const user = users.get(uid);
     const userNames = Array.isArray(user?.organizationNames) ? user!.organizationNames as unknown[] : [];
@@ -264,33 +268,60 @@ export async function reconcileCompanyChainLinks(
         fields: ["organizationNames", "updatedAt"],
         before: {organizationNames: user.organizationNames ?? null, updatedAt: user.updatedAt ?? null},
       });
-      batch.set(db.doc(`users/${uid}`), {
+      merges.push({uid, kind: "user", ref: db.doc(`users/${uid}`), data: {
         organizationNames: FieldValue.arrayUnion(...plan.allNames),
         updatedAt: ts,
-      }, {merge: true});
-      ops++;
-      res.updatedUsers++;
-      if (ops >= BATCH_LIMIT) await flush();
+      }});
     }
   }
-  if (!opts.dryRun) {
-    // Copies first, then the list updates (a copy must exist before the
-    // other copies name its chain).
-    for (const part of chunks(creates, CREATE_PARALLEL)) {
-      const results = await Promise.allSettled(part.map((c) => c.ref.create(c.data)));
-      results.forEach((r, i) => {
-        if (r.status === "fulfilled") {
-          res.created++;
-          part[i].entry.applied = true;
-        } else if ((r.reason as {code?: number})?.code === 6) { // 6 = ALREADY_EXISTS
-          part[i].entry.applied = false;
-        } else {
-          throw r.reason;
-        }
-      });
-    }
+  if (opts.dryRun) {
+    res.updatedCopies = merges.filter((m) => m.kind === "copy").length;
+    res.updatedUsers = merges.filter((m) => m.kind === "user").length;
+    return res;
   }
-  await flush();
+  // TAS-1020: the copies were read at the start; a direct delete from every
+  // chain (deleteDelegateFromAllChains) may have removed them since. Read
+  // them again right before writing: no create for a delegate with no copy
+  // left (create() from a stale source rebuilt a deleted delegate), and no
+  // merge on a deleted copy or on the users doc of a delegate with no copy
+  // (a merge set would bring the doc back as a stub).
+  if (opts.beforeWrite) await opts.beforeWrite();
+  const touched = [...new Set([...creates.map((c) => c.uid), ...merges.map((m) => m.uid)])];
+  const livePaths = new Set<string>();
+  if (touched.length) {
+    const refs = touched.flatMap((u) => chains.map((c) => db.doc(`organizations/${c.id}/companies/${co}/delegates/${u}`)));
+    (await getAll(db, refs)).forEach((s) => {
+      if (s.exists) livePaths.add(s.ref.path);
+    });
+  }
+  const live = keepLiveWrites({
+    creates, merges, livePaths, copyPath: (u, org) => `organizations/${org}/companies/${co}/delegates/${u}`,
+    chainIds: chains.map((c) => c.id),
+  });
+  res.goneBeforeWrite = live.goneUids.length;
+  for (const c of creates) if (!live.creates.includes(c)) c.entry.applied = false;
+  // Copies first, then the list updates (a copy must exist before the
+  // other copies name its chain).
+  for (const part of chunks(live.creates, CREATE_PARALLEL)) {
+    const results = await Promise.allSettled(part.map((c) => c.ref.create(c.data)));
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") {
+        res.created++;
+        part[i].entry.applied = true;
+      } else if ((r.reason as {code?: number})?.code === 6) { // 6 = ALREADY_EXISTS
+        part[i].entry.applied = false;
+      } else {
+        throw r.reason;
+      }
+    });
+  }
+  for (const part of chunks(live.merges, BATCH_LIMIT)) {
+    const batch = db.batch();
+    for (const m of part) batch.set(m.ref, m.data, {merge: true});
+    await batch.commit();
+  }
+  res.updatedCopies = live.merges.filter((m) => m.kind === "copy").length;
+  res.updatedUsers = live.merges.filter((m) => m.kind === "user").length;
   return res;
 }
 
@@ -314,7 +345,12 @@ export const autoLinkOnDelegateWrite = functions
     if (!delegateWriteNeedsReconcile(before, after)) return null;
     const uid = str(after?.uid) || String(context.params.uid);
     const res = await reconcileCompanyChainLinks(admin.firestore(), String(context.params.companyId), {onlyUid: uid});
-    if (res.created) functions.logger.info("autoLinkOnDelegateWrite", {uid, ...res});
+    if (res.created || res.goneBeforeWrite) {
+      // TAS-1020: which write started this run, and when.
+      functions.logger.info("autoLinkOnDelegateWrite", {
+        uid, orgId: context.params.orgId, eventId: context.eventId, timestamp: context.timestamp, ...res,
+      });
+    }
     return null;
   });
 

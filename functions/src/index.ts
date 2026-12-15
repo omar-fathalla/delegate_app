@@ -349,6 +349,8 @@ export {onDelegateDirectDocWrite} from "./direct_doc_write";
 export {approveDelegateDocuments} from "./approve_delegate_documents";
 // TAS-666: delete_delegate requests decided on the server.
 export {approveDelegateDeleteRequest, onDeleteDelegateRequestCreated} from "./delete_delegate_request";
+// TAS-1020: a chain admin's direct delete removes the delegate from every chain of the company.
+export {deleteDelegateFromAllChains} from "./delete_delegate_all_chains";
 // TAS-711: «يخصم من الشركة» (super admin approval + the company balance).
 export {approveCompanyDeductionRequest, settleCompanyBalance} from "./company_deduction";
 export {getCompanySubscriptionTerms, verifyFreeChainRequest} from "./free_chain";
