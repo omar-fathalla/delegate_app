@@ -331,6 +331,12 @@ export const confirmDelegatePhoneChange = functions
       sessionTokenMinted: renewed,
       siblingUids: siblingAuthUids(uid, allIds),
     });
+    if (revokes.callerRevoked) {
+      // TAS-1036 (Grok): tokensValidAfterTime has second precision; the app
+      // signs in with the session token after this, so start that in the
+      // next second.
+      await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
+    }
     if (revokes.failures > 0) {
       console.error("confirmDelegatePhoneChange revoke failed", {uid, failures: revokes.failures});
       await ref.set({revokePending: revokes.failures}, {merge: true});

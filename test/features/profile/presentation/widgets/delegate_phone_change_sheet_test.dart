@@ -704,7 +704,7 @@ void main() {
         ),
         (_) {},
       );
-      expect(find.textContaining('اخرج وادخل تاني بالرقم الجديد علشان تكمّل'),
+      expect(find.textContaining('هتخرج دلوقتي، ادخل تاني بالرقم الجديد'),
           renewFails ? findsOneWidget : findsNothing,
           reason: 'renewFails=$renewFails');
       ScaffoldMessenger.of(tester.element(find.text('open'))).removeCurrentSnackBar();

@@ -109,12 +109,22 @@ test("TAS-1036: a session token minted, then the uid revoked, still signs in and
   assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 200));
   const first = await signInWithCustomToken(auth, r.body.result.token);
   const uid = first.user.uid;
+  const oldIdToken = await first.user.getIdToken();
   // Same order as confirmDelegatePhoneChange: mint, revoke, then the app signs in.
+  // Real old sessions are older than the revoke; tokensValidAfterTime has
+  // second precision, so start the revoke in the next second.
+  await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
   const sessionToken = await admin.auth().createCustomToken(uid);
   await admin.auth().revokeRefreshTokens(uid);
+  // The old session is revoked (Grok note 3). The Auth emulator does not
+  // refuse its refresh, so check the revoke the way the server sees it.
+  await assert.rejects(admin.auth().verifyIdToken(oldIdToken, true), (e) => e.code === "auth/id-token-revoked");
+  await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
   const cred = await signInWithCustomToken(auth, sessionToken);
   const tok = await cred.user.getIdTokenResult(true);
   assert.equal(tok.claims.role, "delegate");
+  // The new session is not revoked.
+  await admin.auth().verifyIdToken(tok.token, true);
   const snap = await getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", egyptianPhoneVariants(PHONE))));
   assert.equal(snap.size, 1);
   await signOut(auth);

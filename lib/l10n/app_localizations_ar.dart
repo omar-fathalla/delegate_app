@@ -3838,7 +3838,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get phoneChangeSignInAgain =>
-      'رقمك اتغيّر. اخرج وادخل تاني بالرقم الجديد علشان تكمّل.';
+      'رقمك اتغيّر. هتخرج دلوقتي، ادخل تاني بالرقم الجديد.';
 
   @override
   String get phoneChangeErrNoProfile =>

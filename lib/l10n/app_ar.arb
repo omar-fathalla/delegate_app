@@ -2530,7 +2530,7 @@
   "phoneChangeErrExpired": "الطلب انتهى. ابدأ من الأول.",
   "phoneChangeErrWrongCode": "الكود غلط. اتأكد منه وجرّب تاني.",
   "phoneChangeErrGeneric": "حصلت مشكلة. جرّب تاني بعد شوية.",
-  "phoneChangeSignInAgain": "رقمك اتغيّر. اخرج وادخل تاني بالرقم الجديد علشان تكمّل.",
+  "phoneChangeSignInAgain": "رقمك اتغيّر. هتخرج دلوقتي، ادخل تاني بالرقم الجديد.",
   "phoneChangeErrNoProfile": "مش لاقيين بياناتك بالرقم ده. اخرج وادخل تاني بالرقم الجديد.",
   "countryEgypt": "مصر",
   "countryUae": "الإمارات",

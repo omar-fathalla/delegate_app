@@ -3375,7 +3375,7 @@
   "@phoneChangeErrGeneric": {
     "description": "TAS-112 delegate phone change"
   },
-  "phoneChangeSignInAgain": "Your number changed. Sign out and sign in again with the new number to continue.",
+  "phoneChangeSignInAgain": "Your number changed. You will be signed out now; sign in again with the new number.",
   "@phoneChangeSignInAgain": {
     "description": "TAS-1036: old sessions were revoked and the new session could not start."
   },

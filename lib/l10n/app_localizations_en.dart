@@ -3836,7 +3836,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneChangeSignInAgain =>
-      'Your number changed. Sign out and sign in again with the new number to continue.';
+      'Your number changed. You will be signed out now; sign in again with the new number.';
 
   @override
   String get phoneChangeErrNoProfile =>

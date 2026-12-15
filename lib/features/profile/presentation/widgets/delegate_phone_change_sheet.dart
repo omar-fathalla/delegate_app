@@ -312,12 +312,13 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       } catch (e) {
         // The change is applied. Without a revoke the old session keeps
         // working until the next sign-in (the server finds the profile by
-        // stored claims); after one it ends at its next refresh.
+        // stored claims); after one it ends at its first refresh.
         debugPrint('phone change session renew failed: $e');
       }
     }
     _mustSignInAgain = done.revoked && !renewed;
-    if (!renewed) {
+    // TAS-1036 (Grok): after a revoke a refresh only signs the user out.
+    if (!renewed && !_mustSignInAgain) {
       try {
         await _refreshToken();
       } catch (_) {}
