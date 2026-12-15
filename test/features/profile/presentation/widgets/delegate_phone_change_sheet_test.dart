@@ -2,6 +2,9 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
+import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_otp_client.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
@@ -10,6 +13,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 class _MockAuth extends Mock implements FirebaseAuth {}
@@ -493,6 +497,35 @@ void main() {
     otp.autoVerified!();
     await tester.pumpAndSettle();
     expect(calls, ['requestDelegatePhoneChange', 'confirmDelegatePhoneChange']);
+  });
+
+  testWidgets('a confirm after the sheet closed puts the number on the '
+      'session and saved copies (TAS-1024)', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final local = AuthLocalDataSourceImpl(sharedPreferences: await SharedPreferences.getInstance());
+    final me = DelegateModel.fromJson(
+        {'uid': 'd1', 'phoneNumber': '01000000001', 'nationalityID': '29001010000001'}, 'd1');
+    CurrentSession.set(me);
+    addTearDown(CurrentSession.clear);
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      return {'phoneNumber': '01000000002'};
+    });
+    final otp = _LateOtp();
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(
+          api: api, otp: otp, refreshToken: () async {}, localData: () => local),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const Key('phone_change_code')))).pop();
+    await tester.pumpAndSettle();
+
+    otp.autoVerified!();
+    await tester.pumpAndSettle();
+    expect(CurrentSession.delegate?.phoneNumber, '01000000002');
   });
 
   testWidgets('closing the sheet cancels the OTP client', (tester) async {

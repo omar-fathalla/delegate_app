@@ -66,6 +66,17 @@ void main() {
     expect(local.getCachedAllDelegatesData().map((d) => d.uid), ['d1', 'd2']);
   });
 
+  test('a saved copy of another person keeps its number', () async {
+    final d1 = _delegate('d1', 'org1');
+    CurrentSession.set(d1);
+    final other = DelegateModel.fromJson(
+        {..._delegate('x9', 'org3').toLocalJson(), 'nationalityID': '99999999999999'}, 'x9');
+    await local.cacheAllDelegatesData([d1, other]);
+    await applyChangedPhone(local, d1, '01000092802');
+    final byUid = {for (final d in local.getCachedAllDelegatesData()) d.uid: d.phoneNumber};
+    expect(byUid, {'d1': '01000092802', 'x9': '01000092800'});
+  });
+
   test('no saved chain copies stays empty', () async {
     final d1 = _delegate('d1', 'org1');
     CurrentSession.set(d1);

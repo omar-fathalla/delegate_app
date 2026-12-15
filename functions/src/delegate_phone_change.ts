@@ -254,7 +254,6 @@ export const confirmDelegatePhoneChange = functions
       }
       decision = old;
     }
-    const user = await admin.auth().getUser(uid);
     if (own.length === 0) {
       fail({code: "failed-precondition", reason: "no_profile", message: "Your delegate profile was not found."});
     }
@@ -284,7 +283,9 @@ export const confirmDelegatePhoneChange = functions
     });
     await batch.commit();
 
-    const claims = nextClaims((user.customClaims || {}) as Record<string, unknown>, newPhone);
+    // Claims do not change between the read above and here (only the
+    // phone number on the Auth user does).
+    const claims = nextClaims(before, newPhone);
     await admin.auth().setCustomUserClaims(uid, claims);
     // TAS-1024: the caller's session still carries the old phones (custom
     // token claims), which rules use to read delegate docs. Builds that ask

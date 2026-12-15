@@ -15,8 +15,15 @@ DelegateModel delegateWithPhone(DelegateModel delegate, String newPhone) {
   return DelegateModel.fromJson(json, delegate.uid);
 }
 
+/// The same person: same id, or the same national ID (the chain list on the
+/// profile screen groups copies the same way).
+bool _samePerson(DelegateModel a, DelegateModel b) =>
+    a.uid == b.uid ||
+    (a.nationalityID.trim().isNotEmpty &&
+        a.nationalityID.trim() == b.nationalityID.trim());
+
 /// Writes [newPhone] into the session, the saved copy and the saved chain
-/// copies. Returns the updated [current] for the AuthBloc.
+/// copies of the same person. Returns the updated [current] for the AuthBloc.
 Future<DelegateModel> applyChangedPhone(
   AuthLocalDataSource local,
   DelegateModel current,
@@ -27,7 +34,8 @@ Future<DelegateModel> applyChangedPhone(
   final copies = local.getCachedAllDelegatesData();
   if (copies.isNotEmpty) {
     await local.cacheAllDelegatesData([
-      for (final copy in copies) delegateWithPhone(copy, newPhone),
+      for (final copy in copies)
+        _samePerson(copy, current) ? delegateWithPhone(copy, newPhone) : copy,
     ]);
   }
   return updated;
