@@ -299,7 +299,8 @@ export const confirmDelegatePhoneChange = functions
         console.error("confirmDelegatePhoneChange session token failed", {uid, code: authCode(error)});
       }
     }
-    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed: !!sessionToken});
+    const renewed = sessionToken !== undefined;
+    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed});
     return {ok: true, phoneNumber: newPhone, copies: own.length, ...(sessionToken ? {sessionToken} : {})};
   });
 
