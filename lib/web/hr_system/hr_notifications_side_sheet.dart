@@ -15,6 +15,7 @@ import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/core/services/push_route.dart';
 import 'package:go_router/go_router.dart';
@@ -416,7 +417,18 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _sendPendingDeletes();
       },
-      child: placed,
+      // TAS-1008: the sheet's own Scaffold registers a DismissIntent action
+      // (for its drawer) that sits under the route's, so the default Esc
+      // shortcut stopped there and the sheet stayed open. Catch Esc above
+      // the Scaffold and pop the same way the barrier and × do, so the
+      // PopScope above sends any pending delete.
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).maybePop(),
+        },
+        child: placed,
+      ),
     );
   }
 
