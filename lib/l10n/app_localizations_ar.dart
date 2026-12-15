@@ -4058,6 +4058,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'حسابك مش شغال دلوقتي. كلّم المشرف بتاعك يعرّفك السبب';
 
   @override
+  String get delegateMsgRemovedTitle => 'حسابك اتشال من الشركة';
+
+  @override
+  String get delegateMsgRemovedBody =>
+      'الإدارة شالت حسابك من كل السلاسل، فالجلسة اتقفلت. لو ده غلط، كلّم المشرف.';
+
+  @override
   String get delegateMsgSignInAgainTitle => 'محتاج تدخل تاني';
 
   @override

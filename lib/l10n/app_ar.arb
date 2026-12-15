@@ -2639,6 +2639,8 @@
   "delegateMsgRejectedBody": "الإدارة رفضت الطلب. المشرف يقدر يعرّفك السبب ويقدّم تاني",
   "delegateMsgAccountStoppedTitle": "حسابك واقف",
   "delegateMsgAccountStoppedBody": "حسابك مش شغال دلوقتي. كلّم المشرف بتاعك يعرّفك السبب",
+  "delegateMsgRemovedTitle": "حسابك اتشال من الشركة",
+  "delegateMsgRemovedBody": "الإدارة شالت حسابك من كل السلاسل، فالجلسة اتقفلت. لو ده غلط، كلّم المشرف.",
   "delegateMsgSignInAgainTitle": "محتاج تدخل تاني",
   "delegateMsgSignInAgainBody": "فيه تحديث في النظام. ادخل بنفس رقم الموبايل والرقم القومي",
   "delegateMsgIdCardChangedBody": "بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.",
