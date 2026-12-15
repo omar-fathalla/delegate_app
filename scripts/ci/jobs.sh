@@ -118,6 +118,7 @@ job_ios-guards() {
 job_android-guards() {
   bash scripts/android_dev_config_check.sh
   npm run test:scripts:android-dev-distribute-guard
+  npm run test:scripts:app-check-debug-define
 }
 
 job_functions() {
@@ -146,7 +147,10 @@ job_rules() {
 # this only when the job list includes it explicitly or by default for a full run.
 job_android-dev-build() {
   flutter pub get --enforce-lockfile
-  flutter build apk --debug --flavor dev --dart-define=ENV=dev \
+  # TAS-1031: the fixed tashil-dev App Check debug token, from the local file
+  # (never printed). Missing file: the build runs as before.
+  bash "$CI_DIR/app_check_debug_define.sh" \
+    flutter build apk --debug --flavor dev --dart-define=ENV=dev \
     --dart-define=GIT_SHA="${CI_SHA:-$(git rev-parse HEAD)}"
 }
 
@@ -228,14 +232,19 @@ job_mac-gate() {
       case "$step" in
         ios-install)
           flutter pub get --enforce-lockfile
-          flutter build ios --simulator --debug --flavor dev --dart-define=ENV=dev \
+          # TAS-1031: fixed dev App Check token, so a new simulator passes.
+          bash "$CI_DIR/app_check_debug_define.sh" \
+            flutter build ios --simulator --debug --flavor dev --dart-define=ENV=dev \
             --dart-define=GIT_SHA="$sha"
           xcrun simctl install "$CI_SIM_UDID" build/ios/iphonesimulator/Runner.app ;;
         preflight)
           TASHIL_PREFLIGHT_KEEP_BOOT=1 TASHIL_PROJECT_STORE="$art" TASHIL_PROJECT_STORE_MEDIA="$art" \
             bash scripts/mac_gate_preflight.sh ;;
         apk)
-          flutter build apk --flavor dev --dart-define=ENV=dev --dart-define=GIT_SHA="$sha" ;;
+          # TAS-1031: local APK for emulators / the M31 queue. It carries the fixed
+          # dev App Check token: never attach it to a ticket or send it to anyone.
+          bash "$CI_DIR/app_check_debug_define.sh" \
+            flutter build apk --flavor dev --dart-define=ENV=dev --dart-define=GIT_SHA="$sha" ;;
         maestro)
           _reset_fake_delegates
           _seed_marketing_attendance
