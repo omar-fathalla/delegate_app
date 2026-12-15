@@ -87,13 +87,22 @@ void main() {
   setUp(() => tokenChecks = 0);
 
   group('checkSessionStatus when the delegate doc is gone on the server', () {
-    test('no live copy left: signed out with the removed message', () async {
+    test('no live copy and the server revoked the session: removed', () async {
       final fs = FakeFirebaseFirestore();
-      final r = await check(fs);
+      final r = await check(fs, revoked: true);
       expect(r.isValid, isFalse);
       expect(r.messageKind, DelegateMessage.removed);
       expect(r.reason, SessionManagementService.removedMessage);
       expect(r.companyChanged, isFalse);
+      expect(tokenChecks, 1);
+    });
+
+    test('no live copy seen but the server has not revoked: stays', () async {
+      // A copy this app cannot find (or the trigger has not run yet): the
+      // server's verdict wins, no false sign-out.
+      final r = await check(FakeFirebaseFirestore());
+      expect(r.isValid, isTrue);
+      expect(tokenChecks, 1);
     });
 
     test('a live copy in another chain of the same company: stays', () async {
@@ -151,7 +160,7 @@ void main() {
         'phoneNumber': '01000000018',
         'status': 'deleted',
       });
-      final r = await check(fs);
+      final r = await check(fs, revoked: true);
       expect(r.isValid, isFalse);
       expect(r.messageKind, DelegateMessage.removed);
     });
@@ -162,7 +171,7 @@ void main() {
         'phoneNumber': '01000000018',
         'status': 'active',
       });
-      final r = await check(fs);
+      final r = await check(fs, revoked: true);
       expect(r.messageKind, DelegateMessage.removed);
     });
 

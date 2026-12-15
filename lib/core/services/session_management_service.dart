@@ -304,12 +304,11 @@ class SessionManagementService {
   /// The person's other live chain copies decide, read from the server only
   /// (a cached query could say "none" with no network):
   /// - a live copy in the same company (another chain): the person still
-  ///   works here, the session stays;
+  ///   works here; that copy's hold / forced sign-out checks apply;
   /// - live copies only in other companies: the move message, as before;
-  /// - none, and every lookup answered: deleted from every chain, sign out
-  ///   with [DelegateMessage.removed];
-  /// - a lookup failed (rules, timeout, offline): the forced token refresh
-  ///   decides, since the server revokes only when no live copy is left.
+  /// - none found (or a lookup failed): the server decides. Only a refused
+  ///   forced token refresh (it revokes when no live copy is left) signs
+  ///   out, with [DelegateMessage.removed]; anything else stays.
   static Future<SessionVerificationResult> _resolveMissingDelegateDoc({
     required FirebaseFirestore fs,
     required Delegate delegate,
@@ -317,6 +316,8 @@ class SessionManagementService {
     required String deletedPath,
     required bool confirmedMissing,
     required Future<bool> Function() tokenRevoked,
+    required DateTime? lastSignIn,
+    required DateTime sessionStart,
   }) async {
     final lookups = <Query<Map<String, dynamic>> Function()>[
       if (delegate.phoneNumber.isNotEmpty) ...[
@@ -332,7 +333,6 @@ class SessionManagementService {
             .collectionGroup('delegates')
             .where('uid', isEqualTo: delegate.uid),
     ];
-    var failed = false;
     final live = <String, DocumentSnapshot<Map<String, dynamic>>>{};
     await Future.wait(lookups.map((query) async {
       try {
@@ -344,13 +344,24 @@ class SessionManagementService {
           if (_isLiveCopy(d, deletedPath)) live[d.reference.path] = d;
         }
       } catch (e) {
+        // A failed lookup only hides copies; the token below still decides.
         debugPrint('TAS-1037 copy lookup failed: ${e.runtimeType}');
-        failed = true;
       }
     }));
 
-    if (live.values.any((d) => _companyOf(d) == compId)) {
-      return const SessionVerificationResult.valid();
+    // A copy in the same company (another chain): the person still works
+    // here. Its own hold / forced sign-out still applies.
+    for (final d in live.values) {
+      if (_companyOf(d) != compId) continue;
+      final parts = d.reference.path.split('/');
+      return _checkLiveDelegateDoc(
+        fs: fs,
+        data: d.data() ?? const {},
+        orgId: parts[1],
+        compId: compId,
+        lastSignIn: lastSignIn,
+        sessionStart: sessionStart,
+      );
     }
     for (final d in live.values) {
       final newCompId = _companyOf(d);
@@ -366,7 +377,12 @@ class SessionManagementService {
     if (!confirmedMissing || live.isNotEmpty) {
       return const SessionVerificationResult.valid();
     }
-    if (failed && !await tokenRevoked()) {
+    // No live copy this app can see. The server is the judge: it revokes
+    // the refresh token only when it counts no live copy left
+    // (onDelegateLinkDeleted), with lookups this app cannot run (the same
+    // doc id under every company). Not revoked (yet) = stay; the live
+    // listener checks again a few times while the server catches up.
+    if (!await tokenRevoked()) {
       return const SessionVerificationResult.valid();
     }
     return const SessionVerificationResult.invalid(
@@ -548,6 +564,68 @@ class SessionManagementService {
   static const companyWideLogoutDefaultReason =
       'تم إنهاء جلسات مناديب الشركة لتحديث البيانات. يُرجى تسجيل الدخول برقم الهاتف والرقم القومي.';
 
+  /// The checks on a delegate doc that exists (held, forced sign-out on the
+  /// doc, company-wide sign-out). Used for the session's own doc and, since
+  /// TAS-1037, for a surviving copy in the same company when the session's
+  /// doc was deleted, so a hold on that copy still signs out.
+  static Future<SessionVerificationResult> _checkLiveDelegateDoc({
+    required FirebaseFirestore fs,
+    required Map<String, dynamic> data,
+    required String orgId,
+    required String compId,
+    required DateTime? lastSignIn,
+    required DateTime sessionStart,
+  }) async {
+    if (isHeldSnapshot(data)) {
+      return SessionVerificationResult.invalid(
+        reason: heldMessageFor(data),
+        messageKind: heldDelegateMessage(data),
+      );
+    }
+
+    final stamp = data['forceLogoutAt'];
+    if (delegateForceLogoutApplies(
+      requireReLogin: data['requireReLogin'] == true,
+      forceLogoutAt: stamp is Timestamp ? stamp.toDate() : null,
+      authLastSignIn: lastSignIn,
+    )) {
+      final message = forcedSignOutMessage(data);
+      return SessionVerificationResult.invalid(
+        reason: message.reason,
+        messageKind: message.kind,
+        adminReason: message.adminReason,
+      );
+    }
+
+    // تحقق إضافي: هل تم تفعيل خروج جماعي لشركته؟
+    final companyDoc = await fs
+        .collection('organizations')
+        .doc(orgId)
+        .collection('companies')
+        .doc(compId)
+        .get()
+        .timeout(sessionReadTimeout);
+    if (companyDoc.exists && companyDoc.data() != null) {
+      final compData = companyDoc.data()!;
+      final compResetAt = compData['delegatesForceLogoutAt'] as Timestamp?;
+      if (compResetAt != null) {
+        if (forceLogoutApplies(compResetAt.toDate(), sessionStart)) {
+          final message = forcedSignOutMessage(
+            compData,
+            defaultReason: companyWideLogoutDefaultReason,
+          );
+          return SessionVerificationResult.invalid(
+            reason: message.reason,
+            messageKind: message.kind,
+            adminReason: message.adminReason,
+          );
+        }
+      }
+    }
+
+    return const SessionVerificationResult.valid();
+  }
+
   /// فحص صلاحية جلسة المندوب المسجل محلياً
   static Future<SessionVerificationResult> checkSessionStatus({
     required Delegate delegate,
@@ -610,55 +688,14 @@ class SessionManagementService {
             .timeout(sessionReadTimeout);
 
         if (delegateDoc.exists && delegateDoc.data() != null) {
-          final data = delegateDoc.data()!;
-          if (isHeldSnapshot(data)) {
-            return SessionVerificationResult.invalid(
-              reason: heldMessageFor(data),
-              messageKind: heldDelegateMessage(data),
-            );
-          }
-
-          final stamp = data['forceLogoutAt'];
-          if (delegateForceLogoutApplies(
-            requireReLogin: data['requireReLogin'] == true,
-            forceLogoutAt: stamp is Timestamp ? stamp.toDate() : null,
-            authLastSignIn: lastSignIn,
-          )) {
-            final message = forcedSignOutMessage(data);
-            return SessionVerificationResult.invalid(
-              reason: message.reason,
-              messageKind: message.kind,
-              adminReason: message.adminReason,
-            );
-          }
-
-          // تحقق إضافي: هل تم تفعيل خروج جماعي لشركته؟
-          final companyDoc = await fs
-              .collection('organizations')
-              .doc(orgId)
-              .collection('companies')
-              .doc(compId)
-              .get()
-            .timeout(sessionReadTimeout);
-          if (companyDoc.exists && companyDoc.data() != null) {
-            final compData = companyDoc.data()!;
-            final compResetAt = compData['delegatesForceLogoutAt'] as Timestamp?;
-            if (compResetAt != null) {
-              if (forceLogoutApplies(compResetAt.toDate(), sessionStart)) {
-                final message = forcedSignOutMessage(
-                  compData,
-                  defaultReason: companyWideLogoutDefaultReason,
-                );
-                return SessionVerificationResult.invalid(
-                  reason: message.reason,
-                  messageKind: message.kind,
-                  adminReason: message.adminReason,
-                );
-              }
-            }
-          }
-
-          return const SessionVerificationResult.valid();
+          return await _checkLiveDelegateDoc(
+            fs: fs,
+            data: delegateDoc.data()!,
+            orgId: orgId,
+            compId: compId,
+            lastSignIn: lastSignIn,
+            sessionStart: sessionStart,
+          );
         }
         // TAS-1037: missing from the cache only (offline start, evicted
         // doc) proves nothing.
@@ -678,6 +715,8 @@ class SessionManagementService {
             'organizations/$orgId/companies/$compId/delegates/${delegate.uid}',
         confirmedMissing: compId.isNotEmpty,
         tokenRevoked: tokenRevoked ?? authTokenRevoked,
+        lastSignIn: lastSignIn,
+        sessionStart: sessionStart,
       );
     } catch (e) {
       debugPrint('Error in SessionManagementService.checkSessionStatus: $e');

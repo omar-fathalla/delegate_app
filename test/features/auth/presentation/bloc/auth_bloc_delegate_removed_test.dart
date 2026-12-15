@@ -61,6 +61,38 @@ void main() {
     version: 1,
     documents: const [],
   );
+  final tStaff = Delegate(
+    uid: '1',
+    firstName: 'Test',
+    middleName: 'User',
+    lastName: 'Name',
+    fullName: 'Test User Name',
+    nationalityID: 'testPass',
+    motherName: 'Mother',
+    city: 'Cairo',
+    phoneNumber: '01234567890',
+    gender: DelegateGender.male,
+    position: DelegatePosition.promoter,
+    birthDate: DateTime(1990, 1, 1),
+    organizationUID: 'org1',
+    organizationName: 'Org',
+    companyUID: 'comp1',
+    companyName: 'Comp',
+    status: DelegateStatus.active,
+    delegatePublicId: 'DEL-1',
+    allReceiptCodes: const [],
+    createdAt: DateTime(2024, 1, 1),
+    createdBy: 'admin',
+    hasPendingUpdate: false,
+    isDeductedFromCompany: false,
+    isPrinted: false,
+    isProfileComplete: true,
+    numberOfDocuments: 0,
+    paymentAmount: 0,
+    version: 1,
+    documents: const [],
+    role: UserRole.hr,
+  );
 
   late MockCheckAutoLogin checkAutoLogin;
   late MockLogout logout;
@@ -75,7 +107,7 @@ void main() {
     logout = MockLogout();
     when(() => logout(any())).thenAnswer((_) async => const Right(null));
     when(() => checkAutoLogin(any())).thenAnswer((_) async => Right(tDelegate));
-    AuthBloc.missingDocGrace = Duration.zero;
+    AuthBloc.missingDocRechecks = const [Duration.zero, Duration.zero];
   });
 
   const removed = SessionVerificationResult.invalid(
@@ -162,7 +194,7 @@ void main() {
           () => bloc.add(DelegateDocMissingDetected(tDelegate)),
         );
         expect(states.last, AuthAuthenticated(delegate: tDelegate));
-        expect(checks, 2);
+        expect(checks, 3); // sign-in + every re-check
         verifyNever(() => logout(any()));
       },
     );
@@ -231,6 +263,22 @@ void main() {
       final states = await signInThen(bloc, () {});
       expect(states.last, AuthAuthenticated(delegate: tDelegate));
       verifyNever(() => logout(any()));
+    });
+
+    test('staff sessions are not refreshed here (delegates only)', () async {
+      final staff = tStaff;
+      when(() => checkAutoLogin(any())).thenAnswer((_) async => Right(staff));
+      var asked = 0;
+      final bloc = build(
+        session: () async => const SessionVerificationResult.valid(),
+        authTokenRevoked: () async {
+          asked++;
+          return true;
+        },
+      );
+      final states = await signInThen(bloc, () {});
+      expect(states.last, AuthAuthenticated(delegate: staff));
+      expect(asked, 0);
     });
   });
 }
