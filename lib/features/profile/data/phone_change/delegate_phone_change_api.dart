@@ -13,6 +13,8 @@ enum PhoneChangeFailure {
   tooMany,
   expired,
   notVerified,
+  // TAS-1024: the server found no profile for this session's number.
+  noProfile,
   other,
 }
 
@@ -34,6 +36,8 @@ PhoneChangeFailure phoneChangeFailureFor(String? reason) {
       return PhoneChangeFailure.expired;
     case 'phone_not_verified':
       return PhoneChangeFailure.notVerified;
+    case 'no_profile':
+      return PhoneChangeFailure.noProfile;
     default:
       return PhoneChangeFailure.other;
   }
@@ -97,15 +101,39 @@ class DelegatePhoneChangeApi {
   }
 
   /// Applies the change; returns the stored number (01xxxxxxxxx).
-  Future<String> confirm({String? probeIdToken}) async {
+  Future<String> confirm({String? probeIdToken}) async =>
+      (await confirmChange(probeIdToken: probeIdToken)).phoneNumber;
+
+  /// Applies the change. With [renewSession] the server also returns a
+  /// fresh custom token whose claims carry the new number (TAS-1024).
+  Future<PhoneChangeConfirmed> confirmChange({
+    String? probeIdToken,
+    bool renewSession = false,
+  }) async {
     final data = await _run('confirmDelegatePhoneChange', {
       // TAS-1005: the probe user's ID token proves the new number.
       if (probeIdToken != null && probeIdToken.isNotEmpty) 'probeIdToken': probeIdToken,
+      if (renewSession) 'renewSession': true,
     });
     final phone = data is Map ? data['phoneNumber'] : null;
     if (phone is! String || phone.isEmpty) {
       throw const PhoneChangeException(PhoneChangeFailure.other);
     }
-    return phone;
+    final token = data is Map ? data['sessionToken'] : null;
+    return PhoneChangeConfirmed(
+      phoneNumber: phone,
+      sessionToken: token is String && token.isNotEmpty ? token : null,
+    );
   }
+}
+
+class PhoneChangeConfirmed {
+  const PhoneChangeConfirmed({required this.phoneNumber, this.sessionToken});
+
+  /// The stored number (01xxxxxxxxx).
+  final String phoneNumber;
+
+  /// A custom token for the same user with the new phones claim, or null
+  /// when the server did not send one.
+  final String? sessionToken;
 }

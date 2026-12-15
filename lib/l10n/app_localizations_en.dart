@@ -3831,6 +3831,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Something went wrong. Try again in a moment.';
 
   @override
+  String get phoneChangeErrNoProfile =>
+      'We could not find your profile for this number. Sign out and sign in again with your new number.';
+
+  @override
   String get countryEgypt => 'Egypt';
 
   @override

@@ -159,6 +159,34 @@ export function nextClaims(claims: Record<string, unknown>, newPhone: string): R
   return next;
 }
 
+function stringList(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((p): p is string => typeof p === "string" && p.length > 0) : [];
+}
+
+/**
+ * TAS-1024: phones to find the caller's delegate docs by: the token's and
+ * the stored claims' (the token of a custom-token session keeps the phones
+ * it was minted with). Ownership is still checked by ownDocs.
+ */
+export function lookupPhones(token: Record<string, unknown>, stored: Record<string, unknown>): string[] {
+  return Array.from(new Set([...stringList(token.phones), ...stringList(stored.phones)]));
+}
+
+/** Claims Firebase refuses in a custom token. */
+const RESERVED_TOKEN_CLAIMS = new Set([
+  "acr", "amr", "at_hash", "aud", "auth_time", "azp", "cnf", "c_hash",
+  "exp", "firebase", "iat", "iss", "jti", "nbf", "nonce", "sub",
+]);
+
+/** TAS-1024: claims for the fresh custom token after a phone change. */
+export function sessionClaims(claims: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(claims)) {
+    if (!RESERVED_TOKEN_CLAIMS.has(k)) out[k] = v;
+  }
+  return out;
+}
+
 /** Patch for one delegate copy: write the phone fields that copy uses. */
 export function delegatePatch(data: Record<string, unknown>, newPhone: string): Record<string, unknown> {
   const patch: Record<string, unknown> = {phoneNumber: newPhone};

@@ -37,6 +37,7 @@ import 'package:delegate_app/injection_container.dart' as di;
 
 import '../../../../l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_applied.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 
 /// صفحة الملف الشخصي للمستخدم
@@ -109,6 +110,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       _firestoreUserData = {...?_firestoreUserData, 'phoneNumber': newPhone};
     });
     showTashilSnackBarOn(messenger, l10n.phoneChangeDone);
+    // TAS-1024: the session, the saved copies and the AuthBloc take the new
+    // number, so the profile opened again (from the header, with the
+    // AuthBloc's delegate) shows it too.
+    final current = _delegate;
+    if (current is DelegateModel) {
+      try {
+        final updated = await applyChangedPhone(
+            di.sl<AuthLocalDataSource>(), current, newPhone);
+        _delegate = updated;
+        if (mounted) this.context.read<AuthBloc>().add(AuthDelegateUpdated(updated));
+      } catch (e) {
+        debugPrint('phone change cache update failed: $e');
+      }
+    }
     await _loadUserData();
   }
 

@@ -1,6 +1,7 @@
 // TAS-112: the delegate phone change sheet: form -> code -> confirm.
 import 'dart:async';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_otp_client.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
@@ -584,6 +585,85 @@ void main() {
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expectLeftLtr('phone_change_code');
+  });
+
+  // TAS-1024: a refresh keeps the custom token's old phones claim, so the
+  // sheet asks for a fresh session and signs in with it.
+  Future<void> confirmFlow(WidgetTester tester, DelegatePhoneChangeSheet sheet,
+      void Function(Object?) onResult) async {
+    await tester.pumpWidget(_host(sheet, onResult));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '123456');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('asks for a new session and signs in with its token', (tester) async {
+    Map<String, dynamic>? confirmData;
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+      confirmData = data;
+      return {'phoneNumber': '01000000002', 'sessionToken': 'tok-1'};
+    });
+    final renewed = <String>[];
+    var refreshed = 0;
+    Object? result;
+    await confirmFlow(
+      tester,
+      DelegatePhoneChangeSheet(
+        api: api,
+        otp: _FakeOtp(),
+        refreshToken: () async => refreshed++,
+        renewSession: (t) async => renewed.add(t),
+      ),
+      (r) => result = r,
+    );
+    expect(confirmData?['renewSession'], true);
+    expect(renewed, ['tok-1']);
+    expect(refreshed, 0);
+    expect(result, '01000000002');
+  });
+
+  testWidgets('without a session token, or when signing in with it fails, '
+      'it refreshes the token and still closes with the new number', (tester) async {
+    for (final withToken in [false, true]) {
+      final api = DelegatePhoneChangeApi(call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
+        return {'phoneNumber': '01000000002', if (withToken) 'sessionToken': 'tok-1'};
+      });
+      var refreshed = 0;
+      Object? result;
+      await confirmFlow(
+        tester,
+        DelegatePhoneChangeSheet(
+          key: ValueKey(withToken),
+          api: api,
+          otp: _FakeOtp(),
+          refreshToken: () async => refreshed++,
+          renewSession: (_) async => throw Exception('sign-in failed'),
+        ),
+        (r) => result = r,
+      );
+      expect(refreshed, 1, reason: 'withToken=$withToken');
+      expect(result, '01000000002', reason: 'withToken=$withToken');
+    }
+  });
+
+  testWidgets('no_profile shows the sign-in-again message', (tester) async {
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      throw FirebaseFunctionsException(
+          message: 'x', code: 'failed-precondition', details: {'reason': 'no_profile'});
+    });
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: _FakeOtp(), refreshToken: () async {}),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اخرج وادخل تاني بالرقم الجديد'), findsOneWidget);
   });
 }
 
