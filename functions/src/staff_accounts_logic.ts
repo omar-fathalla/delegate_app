@@ -240,22 +240,40 @@ export function decideInviteRegistration(
  * or a users doc under another id carries their email. Any such sign of a
  * real account (hasMembership, emailHasProfile) means it is not an orphan.
  */
-export function isOrphanInviteAccount(account: {
+export type OrphanAccountInput = {
   customClaims?: Record<string, unknown> | null;
   providerIds?: readonly string[];
   disabled?: boolean;
   hasProfile: boolean;
   hasMembership: boolean;
   emailHasProfile: boolean;
-}): boolean {
-  if (account.hasProfile || account.disabled) return false;
-  if (account.hasMembership || account.emailHasProfile) return false;
+};
+
+/** TAS-691: why an existing account is kept (first match only). */
+export type OrphanRefusalReason =
+  "disabled" | "claims" | "provider" | "hasProfile" | "emailHasProfile" | "hasMembership";
+
+/**
+ * TAS-691: the first reason the account is not an orphan, or null when it is.
+ * Order: disabled, claims, provider, hasProfile, emailHasProfile,
+ * hasMembership. Only logged on the server (never sent to the browser).
+ */
+export function orphanRefusalReason(account: OrphanAccountInput): OrphanRefusalReason | null {
+  if (account.disabled) return "disabled";
   const claims = account.customClaims ?? {};
-  if (Object.keys(claims).length > 0) return false;
+  if (Object.keys(claims).length > 0) return "claims";
   const providers = account.providerIds ?? [];
   // Only a password sign-in: a delegate account (custom token, no provider)
   // or a phone / Google account is never an orphan here.
-  return providers.length > 0 && providers.every((p) => p === "password");
+  if (!(providers.length > 0 && providers.every((p) => p === "password"))) return "provider";
+  if (account.hasProfile) return "hasProfile";
+  if (account.emailHasProfile) return "emailHasProfile";
+  if (account.hasMembership) return "hasMembership";
+  return null;
+}
+
+export function isOrphanInviteAccount(account: OrphanAccountInput): boolean {
+  return orphanRefusalReason(account) === null;
 }
 
 // TAS-693: the helpers below and isOrphanInviteAccount are copied in the web

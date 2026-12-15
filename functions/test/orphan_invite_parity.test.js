@@ -36,13 +36,9 @@ test("TAS-693: isOrphanInviteAccount", () => {
   }
 });
 
-// TAS-691 plans orphanRefusalReason (the first reason, or null for an orphan).
-// Not on dev yet; once it exists, null must mean exactly "orphan".
-test("TAS-693: orphanRefusalReason, when present, is null only for an orphan", (t) => {
-  if (typeof L.orphanRefusalReason !== "function") {
-    t.skip("orphanRefusalReason not in staff_accounts_logic yet (TAS-691)");
-    return;
-  }
+// TAS-691: orphanRefusalReason (the first reason, or null for an orphan);
+// null must mean exactly "orphan".
+test("TAS-693/TAS-691: orphanRefusalReason is null only for an orphan", () => {
   for (const c of V.isOrphanInviteAccount) {
     assert.equal(L.orphanRefusalReason(c.input) === null, c.expected, c.name);
   }
