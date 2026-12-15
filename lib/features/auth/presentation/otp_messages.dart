@@ -24,6 +24,8 @@ String localizedPhoneOtpFailure(
       return l10n.phoneOtpAlreadyInUse;
     case PhoneOtpLinkFailure.notSignedIn:
       return l10n.phoneOtpNotSignedIn;
+    case PhoneOtpLinkFailure.retrySignIn:
+      return l10n.phoneOtpRetrySignIn;
     case PhoneOtpLinkFailure.other:
       return sending ? l10n.phoneOtpSendFailed : l10n.phoneOtpGeneric;
   }

@@ -10056,6 +10056,10 @@
   "@phoneOtpAlreadyInUse": {
     "description": "TAS-746 OTP / two-step verification screens"
   },
+  "phoneOtpRetrySignIn": "Please sign in again.",
+  "@phoneOtpRetrySignIn": {
+    "description": "TAS-541: the login phone was not moved to this account yet; a new sign-in fixes it."
+  },
   "phoneOtpNotSignedIn": "Your session has ended. Sign in again.",
   "@phoneOtpNotSignedIn": {
     "description": "TAS-746 OTP / two-step verification screens"

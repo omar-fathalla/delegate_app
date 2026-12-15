@@ -11,6 +11,12 @@ enum PhoneOtpLinkFailure {
   expired,
   credentialAlreadyInUse,
   notSignedIn,
+
+  /// TAS-541: Firebase said `credential-already-in-use` while linking the
+  /// login phone. With a dlg_ session this means the server did not move the
+  /// phone to this account yet (saving the claims failed); a new sign-in moves
+  /// it, so the screen asks to sign in again instead of a dead end.
+  retrySignIn,
   other,
 }
 
@@ -30,6 +36,7 @@ const phoneOtpExpiredMessage =
 const phoneOtpAlreadyInUseMessage =
     'هذا الرقم مرتبط بحساب آخر. لا يمكن ربطه بهذا الحساب.';
 const phoneOtpNotSignedInMessage = 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
+const phoneOtpRetrySignInMessage = 'حاول تسجيل الدخول مرة أخرى.';
 const phoneOtpGenericMessage = 'تعذر التحقق من الرقم. حاول مرة أخرى.';
 const phoneOtpSendFailedMessage = 'تعذر إرسال رمز التحقق. حاول مرة أخرى.';
 
@@ -43,6 +50,8 @@ String messageForPhoneOtpFailure(PhoneOtpLinkFailure failure) {
       return phoneOtpAlreadyInUseMessage;
     case PhoneOtpLinkFailure.notSignedIn:
       return phoneOtpNotSignedInMessage;
+    case PhoneOtpLinkFailure.retrySignIn:
+      return phoneOtpRetrySignInMessage;
     case PhoneOtpLinkFailure.other:
       return phoneOtpGenericMessage;
   }
@@ -69,6 +78,7 @@ PhoneOtpLinkFailure failureForAuthCode(String code) {
     case 'session-expired':
       return PhoneOtpLinkFailure.expired;
     case 'credential-already-in-use':
+      return PhoneOtpLinkFailure.retrySignIn;
     case 'email-already-in-use':
       return PhoneOtpLinkFailure.credentialAlreadyInUse;
     default:

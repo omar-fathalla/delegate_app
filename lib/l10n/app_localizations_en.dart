@@ -10582,6 +10582,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This number is linked to another account. It can\'t be linked to this one.';
 
   @override
+  String get phoneOtpRetrySignIn => 'Please sign in again.';
+
+  @override
   String get phoneOtpNotSignedIn => 'Your session has ended. Sign in again.';
 
   @override

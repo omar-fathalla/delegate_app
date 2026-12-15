@@ -69,9 +69,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   /// Test seams; default to the real services.
   final Future<SessionVerificationResult> Function(Delegate delegate)
-      sessionCheck;
+  sessionCheck;
   final Future<DeviceVerificationResult> Function(Delegate delegate)
-      deviceCheck;
+  deviceCheck;
 
   StreamSubscription<bool>? _anonymousAuthSub;
   StreamSubscription<bool>? _authUserSub;
@@ -96,14 +96,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.anonymousSessionRestored,
     this.authUserPresent,
     this.hasAuthUser,
-    Future<SessionVerificationResult> Function(Delegate delegate)?
-        sessionCheck,
+    Future<SessionVerificationResult> Function(Delegate delegate)? sessionCheck,
     Future<DeviceVerificationResult> Function(Delegate delegate)? deviceCheck,
-  })  : sessionCheck = sessionCheck ??
-            ((d) => SessionManagementService.checkSessionStatus(delegate: d)),
-        deviceCheck = deviceCheck ??
-            ((d) => DeviceBindingService.verifyOrBindDevice(delegate: d)),
-        super(AuthInitial()) {
+  }) : sessionCheck =
+           sessionCheck ??
+           ((d) => SessionManagementService.checkSessionStatus(delegate: d)),
+       deviceCheck =
+           deviceCheck ??
+           ((d) => DeviceBindingService.verifyOrBindDevice(delegate: d)),
+       super(AuthInitial()) {
     on<LoginRequested>(_onLoginRequested);
     // restartable: a Retry while a check is in flight cancels the old
     // handler (its emits become no-ops) and runs a fresh one.
@@ -254,10 +255,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         if (failure is MfaRequiredFailure &&
             failure.pendingDelegates.isNotEmpty) {
           emit(
-            AuthMfaRequired(
-              challenge: failure,
-              rememberMe: event.rememberMe,
-            ),
+            AuthMfaRequired(challenge: failure, rememberMe: event.rememberMe),
           );
           return;
         }
@@ -423,7 +421,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ).ignore();
 
       emit(AuthAuthenticated(delegate: delegate));
-    _startHoldWatch(delegate);
+      _startHoldWatch(delegate);
       return;
     }
 

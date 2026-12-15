@@ -110,8 +110,10 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
       final data = Map<String, dynamic>.from(raw);
       final email = data['email'];
       if (email is! String || !email.contains('@')) {
-        debugPrint('staffPhoneLookup: answer without a usable email '
-            '(keys: ${data.keys.join(',')})');
+        debugPrint(
+          'staffPhoneLookup: answer without a usable email '
+          '(keys: ${data.keys.join(',')})',
+        );
         throw const StaffPhoneLookupException('retry');
       }
       String text(String key) {
@@ -136,8 +138,10 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
       if (reason == 'not_found') return null;
       // TAS-655: the code and the server reason, never the phone or email.
       final details = error.details;
-      debugPrint('staffPhoneLookup: ${error.code} '
-          '(reason: ${details is Map ? details['reason'] : null}) -> $reason');
+      debugPrint(
+        'staffPhoneLookup: ${error.code} '
+        '(reason: ${details is Map ? details['reason'] : null}) -> $reason',
+      );
       throw StaffPhoneLookupException(reason);
     } on StaffPhoneLookupException {
       rethrow;
@@ -172,6 +176,9 @@ String staffLookupErrorReason(String code, Object? details) {
   return 'retry';
 }
 
+/// TAS-541: the Auth uid scheme this build asks `delegateLoginV2` for.
+const delegateUidScheme = 'dlg';
+
 class FirebaseDelegateLoginApi implements DelegateLoginApi {
   final FirebaseFunctions functions;
 
@@ -196,6 +203,10 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
         // TAS-896: this build runs the phone step after login, so the server
         // links the phone and opens the OTP session first.
         if (DelegateOtpConfig.enabled) 'otpStep': true,
+        // TAS-541: this build reads its delegate id from the claims
+        // (DelegateIdentity), so the server may give it the dlg_<hash> uid.
+        // Builds without this field keep uid == delegate doc id.
+        'uidScheme': delegateUidScheme,
       });
       final raw = result.data;
       if (raw is! Map) {

@@ -75,15 +75,19 @@ class AuthRepositoryImpl implements AuthRepository {
   ) async {
     try {
       final read = await remoteDataSource.refreshDelegateProfiles(phoneNumber);
-      return Right(DelegateProfilesRefresh(
-        delegates: read.delegates
-            .where((d) =>
-                d.status != DelegateStatus.suspended &&
-                d.status != DelegateStatus.rejected)
-            .toList(),
-        fromServer: read.fromServer,
-        allowedIds: read.allowedIds,
-      ));
+      return Right(
+        DelegateProfilesRefresh(
+          delegates: read.delegates
+              .where(
+                (d) =>
+                    d.status != DelegateStatus.suspended &&
+                    d.status != DelegateStatus.rejected,
+              )
+              .toList(),
+          fromServer: read.fromServer,
+          allowedIds: read.allowedIds,
+        ),
+      );
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e, st) {
@@ -98,7 +102,11 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final delegates = await remoteDataSource.getDelegatesByPhone(phoneNumber);
       if (delegates.isEmpty) {
-        return const Left(AuthFailure('رقم الهاتف غير مسجل في النظام. يرجى مراجعة مشرف شركتك أو الدعم الفني.'));
+        return const Left(
+          AuthFailure(
+            'رقم الهاتف غير مسجل في النظام. يرجى مراجعة مشرف شركتك أو الدعم الفني.',
+          ),
+        );
       }
 
       // Filter out suspended/rejected delegates
@@ -111,7 +119,11 @@ class AuthRepositoryImpl implements AuthRepository {
           .toList();
 
       if (validDelegates.isEmpty) {
-        return const Left(AuthFailure('تم تجميد هذا الحساب من قبل الإدارة. يرجى التواصل مع مسؤول المنظمة.'));
+        return const Left(
+          AuthFailure(
+            'تم تجميد هذا الحساب من قبل الإدارة. يرجى التواصل مع مسؤول المنظمة.',
+          ),
+        );
       }
 
       return Right(validDelegates);

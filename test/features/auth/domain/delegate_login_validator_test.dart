@@ -136,6 +136,16 @@ void main() {
       );
       expect(
         failureForAuthCode('credential-already-in-use'),
+        PhoneOtpLinkFailure.retrySignIn,
+      );
+      // TAS-541: a dlg_ session whose phone was not moved yet; a new
+      // sign-in moves it.
+      expect(
+        messageForPhoneOtpFailure(PhoneOtpLinkFailure.retrySignIn),
+        phoneOtpRetrySignInMessage,
+      );
+      expect(
+        failureForAuthCode('email-already-in-use'),
         PhoneOtpLinkFailure.credentialAlreadyInUse,
       );
       expect(
@@ -184,7 +194,13 @@ void main() {
       expect(egyptianPhoneToE164('0601234567'), isNull);
       expect(
         egyptianPhoneVariants('0501234567'),
-        containsAll(['0501234567', '501234567', '971501234567', '+971501234567', '00971501234567']),
+        containsAll([
+          '0501234567',
+          '501234567',
+          '971501234567',
+          '+971501234567',
+          '00971501234567',
+        ]),
       );
     });
   });

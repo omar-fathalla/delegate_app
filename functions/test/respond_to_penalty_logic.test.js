@@ -100,3 +100,10 @@ test("deductionMonth is the Cairo month", () => {
 test("missing penalty", () => {
   assert.equal(L.planResponse(input("acknowledge"), null, delegate, now).reason, "not_found");
 });
+
+test("TAS-541: a dlg_ session records the delegate id, not the Auth uid", () => {
+  const dlg = {...delegate, uid: "dlg_abc", delegateIds: ["d1"]};
+  assert.equal(L.planResponse(input("acknowledge"), penalty("ISSUED"), dlg, now).update.acknowledgedBy, "d1");
+  assert.equal(L.planResponse(input("dispute", {reason: "غلط في التاريخ"}), penalty("ISSUED"), dlg, now)
+    .update.disputedBy, "d1");
+});

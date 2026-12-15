@@ -17782,6 +17782,12 @@ abstract class AppLocalizations {
   /// **'This number is linked to another account. It can\'t be linked to this one.'**
   String get phoneOtpAlreadyInUse;
 
+  /// TAS-541: the login phone was not moved to this account yet; a new sign-in fixes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again.'**
+  String get phoneOtpRetrySignIn;
+
   /// TAS-746 OTP / two-step verification screens
   ///
   /// In en, this message translates to:

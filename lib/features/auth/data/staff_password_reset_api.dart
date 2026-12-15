@@ -17,7 +17,7 @@ enum StaffResetOutcome {
 
 class StaffPasswordResetApi {
   StaffPasswordResetApi({Future<void> Function(String phone)? call})
-      : _call = call ?? _defaultCall;
+    : _call = call ?? _defaultCall;
 
   final Future<void> Function(String phone) _call;
 

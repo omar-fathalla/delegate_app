@@ -411,7 +411,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<DelegateProfilesRead> refreshDelegateProfiles(String phoneNumber) async {
+  Future<DelegateProfilesRead> refreshDelegateProfiles(
+    String phoneNumber,
+  ) async {
     var fromServer = true;
     final models = await _loadDelegateModelsByPhone(
       _normalizePhone(phoneNumber),
@@ -436,7 +438,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       if (user == null) return null;
       final claims = (await user.getIdTokenResult()).claims ?? const {};
       final primary = claims['delegateId'];
-      final ids = <String>{if (primary is String && primary.isNotEmpty) primary};
+      final ids = <String>{
+        if (primary is String && primary.isNotEmpty) primary,
+      };
       final listed = claims['delegateIds'];
       if (listed is List) return {...ids, ...listed.whereType<String>()};
       final memberOf = ids.isNotEmpty ? ids.first : user.uid;
