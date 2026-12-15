@@ -29,9 +29,10 @@ import 'package:delegate_app/features/private_label/private_label_injection.dart
 import 'package:delegate_app/injection_container.dart';
 
 /// Idempotent: every deferred shell calls it after its loadLibrary(). Keyed
-/// on GetIt itself, so a test that resets [sl] gets the set again.
+/// on GetIt itself (the LAST type registered below), so a test that resets
+/// [sl] gets the set again and a half-finished run is not taken as done.
 void initRoleDependencies() {
-  if (sl.isRegistered<CreateAdminBloc>()) return;
+  if (sl.isRegistered<MarketingSearchRemoteDataSource>()) return;
 
   // ! Features - Admin (super admin / organization admin tools)
   sl.registerFactory(

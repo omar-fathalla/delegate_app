@@ -36,7 +36,7 @@ class DeferredView extends StatefulWidget {
   State<DeferredView> createState() => _DeferredViewState();
 }
 
-enum _Phase { loading, ready, reloading, failed }
+enum _Phase { loading, ready, reloading, failed, offline }
 
 class _DeferredViewState extends State<DeferredView> {
   late _Phase _phase = widget.loader.isLoaded ? _Phase.ready : _Phase.loading;
@@ -56,11 +56,22 @@ class _DeferredViewState extends State<DeferredView> {
       _policy.onSuccess();
       if (mounted) setState(() => _phase = _Phase.ready);
     } catch (_) {
-      final reloading = _policy.onFailure();
+      final action = _policy.onFailure();
       if (mounted) {
-        setState(() => _phase = reloading ? _Phase.reloading : _Phase.failed);
+        setState(
+          () => _phase = switch (action) {
+            DeferredFailureAction.reload => _Phase.reloading,
+            DeferredFailureAction.showUpdate => _Phase.failed,
+            DeferredFailureAction.offline => _Phase.offline,
+          },
+        );
       }
     }
+  }
+
+  void _retry() {
+    setState(() => _phase = _Phase.loading);
+    _load();
   }
 
   @override
@@ -71,6 +82,18 @@ class _DeferredViewState extends State<DeferredView> {
       case _Phase.loading:
       case _Phase.reloading:
         return const Scaffold(body: Center(child: DelayedLoadingIndicator()));
+      case _Phase.offline:
+        final l10n = AppLocalizations.of(context)!;
+        return Scaffold(
+          body: Center(
+            child: EmptyState(
+              icon: Icons.wifi_off_rounded,
+              title: l10n.offlineBannerTitle,
+              message: l10n.deferredOfflineMessage,
+              action: FilledButton(onPressed: _retry, child: Text(l10n.retry)),
+            ),
+          ),
+        );
       case _Phase.failed:
         final l10n = AppLocalizations.of(context)!;
         return Scaffold(

@@ -5,6 +5,16 @@ import 'deferred_library_loader.dart';
 
 ReloadFlagStore createSessionReloadFlagStore() => _SessionStorageFlagStore();
 
+/// `navigator.onLine`; true when unknown.
+bool browserIsOnline() {
+  try {
+    final navigator = globalContext.getProperty<JSObject?>('navigator'.toJS);
+    return navigator?.getProperty<JSBoolean?>('onLine'.toJS)?.toDart ?? true;
+  } catch (_) {
+    return true;
+  }
+}
+
 /// The mark survives the reload (same tab) and ends with the tab.
 class _SessionStorageFlagStore implements ReloadFlagStore {
   static const _key = 'tashil.deferredLoadReloaded';

@@ -93,4 +93,44 @@ void main() {
     expect(find.text('فيه نسخة جديدة من النظام'), findsOneWidget);
     expect(find.text('إعادة تحميل الصفحة'), findsOneWidget);
   });
+
+  testWidgets('offline: retry button loads again without a page reload', (
+    tester,
+  ) async {
+    var calls = 0;
+    var online = false;
+    final loader = DeferredLibraryLoader(() async {
+      calls++;
+      if (!online) throw Exception('offline');
+    });
+    await tester.pumpWidget(
+      _app(
+        DeferredView(
+          loader: loader,
+          policy: DeferredLoadFailurePolicy(
+            store: MemoryReloadFlagStore(),
+            reload: () => fail('no reload while offline'),
+            isOnline: () => online,
+          ),
+          builder: (_) => const Text('shell'),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('أنت غير متصل'), findsOneWidget);
+    online = true;
+    await tester.tap(find.text('إعادة المحاولة'));
+    await tester.pump();
+    await tester.pump();
+    expect(calls, 2);
+    expect(find.text('shell'), findsOneWidget);
+  });
+
+  test('outside the browser a failure never waits on a reload', () {
+    expect(
+      defaultDeferredLoadFailurePolicy.onFailure(),
+      DeferredFailureAction.showUpdate,
+    );
+  });
 }

@@ -44,11 +44,11 @@ void main() {
         store: store,
         reload: () => reloads++,
       );
-      expect(policy.onFailure(), isTrue);
+      expect(policy.onFailure(), DeferredFailureAction.reload);
       expect(reloads, 1);
       // Same session after the reload: the part is still broken.
-      expect(policy.onFailure(), isFalse);
-      expect(policy.onFailure(), isFalse);
+      expect(policy.onFailure(), DeferredFailureAction.showUpdate);
+      expect(policy.onFailure(), DeferredFailureAction.showUpdate);
       expect(reloads, 1);
     });
 
@@ -62,7 +62,7 @@ void main() {
       policy.onFailure();
       policy.onSuccess();
       expect(store.hasFlag, isFalse);
-      expect(policy.onFailure(), isTrue);
+      expect(policy.onFailure(), DeferredFailureAction.reload);
       expect(reloads, 2);
     });
 
@@ -72,8 +72,21 @@ void main() {
         store: _BlockedStore(),
         reload: () => reloads++,
       );
-      expect(policy.onFailure(), isFalse);
+      expect(policy.onFailure(), DeferredFailureAction.showUpdate);
       expect(reloads, 0);
     });
+  });
+
+  test('offline: no reload and no mark (not a new deploy)', () {
+    var reloads = 0;
+    final store = MemoryReloadFlagStore();
+    final policy = DeferredLoadFailurePolicy(
+      store: store,
+      reload: () => reloads++,
+      isOnline: () => false,
+    );
+    expect(policy.onFailure(), DeferredFailureAction.offline);
+    expect(reloads, 0);
+    expect(store.hasFlag, isFalse);
   });
 }

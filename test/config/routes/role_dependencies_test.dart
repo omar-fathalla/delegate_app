@@ -6,6 +6,7 @@ import 'package:delegate_app/features/admin/presentation/bloc/create_admin_bloc.
 import 'package:delegate_app/features/admin/presentation/bloc/manage_admins_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/manage_marketing_bloc.dart';
 import 'package:delegate_app/features/marketing/data/services/floor_verification_service.dart';
+import 'package:delegate_app/features/marketing_search/data/datasources/marketing_search_remote_datasource.dart';
 import 'package:delegate_app/features/marketing_search/presentation/bloc/marketing_search_bloc.dart';
 import 'package:delegate_app/features/private_label/presentation/bloc/private_label_bloc.dart';
 import 'package:delegate_app/injection_container.dart';
@@ -36,5 +37,14 @@ void main() {
   test('outside the browser the hook registers them eagerly (mobile)', () {
     registerRoleDependenciesEagerly();
     expect(sl.isRegistered<ManageAdminsBloc>(), isTrue);
+  });
+
+  test('a half-finished run is not taken as done', () {
+    initRoleDependencies();
+    sl.unregister<MarketingSearchRemoteDataSource>();
+    // The sentinel is the last registration, so a run that stopped before
+    // it is retried (and fails loudly on the duplicate) instead of
+    // returning early with types missing.
+    expect(initRoleDependencies, throwsA(anything));
   });
 }

@@ -11613,6 +11613,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This page was updated. Reload the page to open the new version.';
 
   @override
+  String get deferredOfflineMessage =>
+      'This page needs the internet to open the first time. Connect and try again.';
+
+  @override
   String get firestoreReloadButton => 'Reload page';
 
   @override

@@ -47,20 +47,40 @@ abstract interface class ReloadFlagStore {
   void clearFlag();
 }
 
+/// What the view does after a failed deferred load.
+enum DeferredFailureAction {
+  /// A page reload was started (first failure this session).
+  reload,
+
+  /// Already reloaded once (or cannot reload): show the update message.
+  showUpdate,
+
+  /// The browser is offline: not a new deploy; offer a retry, no reload.
+  offline,
+}
+
 /// Reload once per browser session after a failed deferred load; the
-/// second failure shows the update message instead.
+/// second failure shows the update message instead. An offline browser
+/// never reloads (the reload would only show the browser's error page).
 class DeferredLoadFailurePolicy {
-  DeferredLoadFailurePolicy({required this.store, required this.reload});
+  DeferredLoadFailurePolicy({
+    required this.store,
+    required this.reload,
+    bool Function()? isOnline,
+  }) : isOnline = isOnline ?? _alwaysOnline;
+
+  static bool _alwaysOnline() => true;
 
   final ReloadFlagStore store;
   final VoidCallback reload;
+  final bool Function() isOnline;
 
-  /// True when a page reload was started; false means show the message.
-  bool onFailure() {
-    if (store.hasFlag) return false;
-    if (!store.trySetFlag()) return false;
+  DeferredFailureAction onFailure() {
+    if (!isOnline()) return DeferredFailureAction.offline;
+    if (store.hasFlag) return DeferredFailureAction.showUpdate;
+    if (!store.trySetFlag()) return DeferredFailureAction.showUpdate;
     reload();
-    return true;
+    return DeferredFailureAction.reload;
   }
 
   /// A load worked: a later failure (next deploy) may reload once again.

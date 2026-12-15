@@ -48,18 +48,35 @@ Widget delegateHomeShell({Key? key, required Delegate delegate}) =>
       builder: (_) => delegate_home.buildDelegateHome(delegate: delegate),
     );
 
+/// `?p=` taken by the router while the admin library was still loading. The
+/// router's Builder can rebuild during the load (window resize, version
+/// gate) and `takeInitialPage` then returns null, but the shell reads its
+/// start page only when it is created, after the load.
+String? _adminPageWhileLoading;
+
 Widget adminHomeShell({
   required Delegate delegate,
   required bool useShell,
   required String? initialPage,
-}) => DeferredView(
-  loader: _adminLoader,
-  builder: (_) => admin.buildAdminHome(
-    delegate: delegate,
-    useShell: useShell,
-    initialPage: initialPage,
-  ),
-);
+}) {
+  if (!useShell) {
+    _adminPageWhileLoading = null;
+  } else if (!_adminLoader.isLoaded && initialPage != null) {
+    _adminPageWhileLoading = initialPage;
+  }
+  return DeferredView(
+    loader: _adminLoader,
+    builder: (_) {
+      final page = initialPage ?? _adminPageWhileLoading;
+      _adminPageWhileLoading = null;
+      return admin.buildAdminHome(
+        delegate: delegate,
+        useShell: useShell,
+        initialPage: page,
+      );
+    },
+  );
+}
 
 Widget marketingHomeShell({required Delegate delegate}) => DeferredView(
   loader: _marketingLoader,

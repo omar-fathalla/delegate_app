@@ -19414,6 +19414,12 @@ abstract class AppLocalizations {
   /// **'This page was updated. Reload the page to open the new version.'**
   String get deferredUpdateMessage;
 
+  /// TAS-528 a deferred web screen could not load while offline
+  ///
+  /// In en, this message translates to:
+  /// **'This page needs the internet to open the first time. Connect and try again.'**
+  String get deferredOfflineMessage;
+
   /// TAS-916 Firestore web client reload banner and add-branch sheet
   ///
   /// In en, this message translates to:
