@@ -39,6 +39,9 @@ DateTime _sheetNow() => hrNotificationsSheetDebugNow?.call() ?? DateTime.now();
 const double _kFullScreenBreakpoint = 600;
 const int _kPageSize = 15;
 
+/// How long a closed sheet waits for a delete it sent on close (TAS-1017).
+const Duration _kDeleteSettleWait = Duration(seconds: 10);
+
 /// Opens the HR notifications side sheet from the reading end (the left
 /// edge in RTL), like every other HR side sheet (TAS-137).
 ///
@@ -51,9 +54,9 @@ const int _kPageSize = 15;
 ///
 /// Known limit (TAS-1010, option أ): a delete sent because the sheet closed
 /// with its undo snackbar still up has no place to show a failure. The
-/// failure snackbar lives in the sheet, and a bloc the sheet built is closed
-/// right after the pop, so the error is lost; the card simply comes back the
-/// next time the sheet opens. No data is lost.
+/// failure snackbar lives in the sheet, which is gone by then, so the error
+/// is not shown; the card simply comes back the next time the sheet opens.
+/// No data is lost, and the bell follows the restored count (TAS-1017).
 Future<void> showHrNotificationsSideSheet(
   BuildContext context, {
   required Delegate delegate,
@@ -110,19 +113,23 @@ Future<void> showHrNotificationsSideSheet(
     );
   } finally {
     bridge?.setSheetOpen(false);
-    if (unreadSub != null) {
-      // A delete sent on pop (undo snackbar still up) lowers the count in
-      // the bloc a few microtasks later; let it reach the bell first.
-      await Future<void>.delayed(Duration.zero);
-      await unreadSub.cancel();
-    }
-    if (ownsBloc) await resolved.close();
     final node = bridge?.notificationsFocus;
     if (node != null && node.context != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (node.context != null) node.requestFocus();
       });
     }
+    // A delete sent on pop (undo snackbar still up) reaches the bloc a few
+    // microtasks later and lowers the count at once; if the server refuses
+    // it, the bloc puts the count back when the answer comes (TAS-1017).
+    // Keep the bell listening and the bloc open until then: Bloc.close drops
+    // any state emitted after it, and the bell would stay on the lowered
+    // count until its own server read answered. Bounded, so a write that
+    // never answers (offline) does not hold the bloc open.
+    await Future<void>.delayed(Duration.zero);
+    await resolved.deletesSettled.timeout(_kDeleteSettleWait, onTimeout: () {});
+    await unreadSub?.cancel();
+    if (ownsBloc) await resolved.close();
   }
 }
 
