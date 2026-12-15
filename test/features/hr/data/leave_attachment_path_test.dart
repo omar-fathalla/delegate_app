@@ -32,6 +32,34 @@ void main() {
     }
   });
 
+  test('TAS-1019: empty or blank companyUID is refused before any upload', () {
+    for (final org in ['seed-fake-tas679-org', '']) {
+      for (final co in ['', '  ']) {
+        expect(
+          () => leaveAttachmentStoragePath(
+            organizationUID: org,
+            companyUID: co,
+            uid: 'u',
+            fileName: 'f.jpg',
+          ),
+          throwsArgumentError,
+        );
+      }
+    }
+  });
+
+  test('TAS-1019: empty uid is refused too', () {
+    expect(
+      () => leaveAttachmentStoragePath(
+        organizationUID: 'o',
+        companyUID: 'c',
+        uid: ' ',
+        fileName: 'f.jpg',
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('content type follows the extension', () {
     expect(leaveAttachmentContentType('1_scan.PDF'), 'application/pdf');
     expect(leaveAttachmentContentType('1_a.jpg'), 'image/jpeg');
