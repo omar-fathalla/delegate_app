@@ -112,6 +112,10 @@
   "@loginTemporarilyUnavailable": {
     "description": "Delegate login service unavailable"
   },
+  "appCheckRejected": "النسخة دي من التطبيق أو الجهاز ده مش متأكد منه. حدّث التطبيق من المتجر، ولو المشكلة فضلت كلّم الدعم الفني.",
+  "@appCheckRejected": {
+    "description": "TAS-1035: App Check rejected a sign-in, staff lookup or password reset call (not wrong data, not an expired session)."
+  },
   "rememberMe": "تذكرني",
   "@rememberMe": {
     "description": "Remember me checkbox label"

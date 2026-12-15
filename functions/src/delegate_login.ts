@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import {logAppCheck} from "./app_check_log";
+import {appCheckEnforced, logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {DelegatePhoneLinkError, ensureDelegatePhone, moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
 import {DELEGATE_OTP_SESSIONS, OTP_SESSION_TTL_MS} from "./delegate_otp_session_logic";
@@ -75,7 +75,7 @@ const UNBIND_REQUESTS = "device_unbind_requests";
  */
 export const delegateLoginV2 = functions
   .region("us-central1")
-  .runWith({ timeoutSeconds: 30, memory: "256MB" })
+  .runWith({timeoutSeconds: 30, memory: "256MB", enforceAppCheck: appCheckEnforced("delegateLoginV2")})
   .https.onCall(async (data: unknown, context) => {
     logAppCheck("delegateLoginV2", context);
     try {

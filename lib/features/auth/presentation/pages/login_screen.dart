@@ -37,7 +37,6 @@ import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
-
 /// SharedPreferences key for the last account type picked on login.
 const kLoginModePrefKey = 'login_selected_mode';
 
@@ -97,9 +96,7 @@ class _LoginScreenState extends State<LoginScreen>
     // TAS-76: drop the previous session's Firestore cache (marked at logout)
     // before this login reads anything.
     if (!kIsWeb && sl.isRegistered<SharedPreferences>()) {
-      unawaited(
-        FirestoreCacheReset(prefs: sl<SharedPreferences>()).runIfPending(),
-      );
+      unawaited(FirestoreCacheReset(prefs: sl<SharedPreferences>()).runIfPending());
     }
     // Entrance: sheet slides up 500ms emphasizedDecel (starts +100ms),
     // rows stagger 50ms each (fade + 16px rise, 200ms).
@@ -788,13 +785,13 @@ class _LoginScreenState extends State<LoginScreen>
           maxLength: delegateIdMaxDigits,
           // Egyptian IDs are 14 digits; only an Emirates ID (784…) is 15,
           // so the counter shows /14 unless the typed ID starts with 784.
-          buildCounter:
-              (
-                context, {
-                required currentLength,
-                required isFocused,
-                required maxLength,
-              }) => Text(
+          buildCounter: (
+            context, {
+            required currentLength,
+            required isFocused,
+            required maxLength,
+          }) =>
+              Text(
                 '$currentLength/${delegateIdDisplayLength(_passwordController.text)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -1030,10 +1027,11 @@ class _LoginScreenState extends State<LoginScreen>
               : null,
         );
       } else if (!WebRuntimePolicy.isWeb) {
-        showTashilSnackBar(
-          context,
-          localizedAuthError(l10n, message: state.message, code: state.code),
-        );
+        showTashilSnackBar(context, localizedAuthError(
+                l10n,
+                message: state.message,
+                code: state.code,
+              ));
       }
     } else if (state is AuthOrganizationSelectionRequired) {
       _showOrganizationSelector(context, state.delegates, state.rememberMe);
@@ -1150,12 +1148,13 @@ class _LoginScreenState extends State<LoginScreen>
       final outcome = await StaffPasswordResetApi().request(phone);
       if (!context.mounted) return;
       if (outcome != StaffResetOutcome.invalidPhone) {
-        showTashilSnackBarOn(
-          messenger,
-          outcome == StaffResetOutcome.failed
-              ? l10n.resetLinkFailed
-              : l10n.resetLinkSentIfRegistered,
-        );
+        showTashilSnackBarOn(messenger, switch (outcome) {
+          StaffResetOutcome.failed => l10n.resetLinkFailed,
+          // TAS-1035: App Check rejected the request.
+          StaffResetOutcome.appCheck => l10n.appCheckRejected,
+          StaffResetOutcome.sent ||
+          StaffResetOutcome.invalidPhone => l10n.resetLinkSentIfRegistered,
+        });
         return;
       }
     }
@@ -1316,16 +1315,12 @@ class _LoginScreenState extends State<LoginScreen>
           header: [
             Text(
               AppLocalizations.of(context)!.selectOrganization,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
             ),
             const SizedBox(height: 8),
             Text(
               AppLocalizations.of(context)!.multipleOrgsChoose,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
           ],

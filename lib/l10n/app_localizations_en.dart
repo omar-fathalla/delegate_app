@@ -122,6 +122,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign-in is temporarily unavailable. Please try again.';
 
   @override
+  String get appCheckRejected =>
+      'This app version or device could not be verified. Update the app from the store, and contact support if the problem continues.';
+
+  @override
   String get rememberMe => 'Remember Me';
 
   @override
