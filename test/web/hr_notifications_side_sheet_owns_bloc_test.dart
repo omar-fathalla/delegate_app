@@ -302,4 +302,35 @@ void main() {
     expect(find.text(_failed), findsNothing);
     expect(t.takeException(), isNull);
   });
+
+  // TAS-1017: the delete sent on close fails after the sheet has closed,
+  // and the bell's server read has not answered yet. The sheet's bloc puts
+  // the card back (unread count 1 again), and the bell must follow it
+  // instead of staying on the lowered count until the server answers.
+  testWidgets('a delete sent on close that fails after the sheet closed: '
+      'the bell goes back to 1 before the server read answers', (t) async {
+    final reply = Completer<Either<Failure, void>>();
+    when(() => deleteOne(any())).thenAnswer((_) => reply.future);
+    final pending = StreamController<int>();
+    addTearDown(pending.close);
+    answers = [() => Stream.value(1), () => pending.stream];
+    await pumpApp(t, bellPage());
+    await openSheet(t);
+    final sheetBloc = built[1];
+    await deleteFromMenu(t);
+    await t.tap(find.byKey(const ValueKey('hr_notifications_close')));
+    await t.pumpAndSettle();
+    expect(sheet, findsNothing);
+    verify(() => deleteOne(any())).called(1);
+    expect(find.text('bell 0'), findsOneWidget);
+    reply.complete(const Left(ServerFailure('permission-denied')));
+    for (var i = 0; i < 3; i++) {
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('bell 1'), findsOneWidget);
+    expect(sheetBloc.isClosed, isTrue);
+    expect(find.text(_failed), findsNothing);
+    expect(t.takeException(), isNull);
+  });
 }

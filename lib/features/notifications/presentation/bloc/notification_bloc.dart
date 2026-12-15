@@ -30,6 +30,18 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   DateTime? _currentAccountCreatedAt;
   int _deleteResultSeq = 0;
 
+  /// TAS-1017: single deletes still waiting for the server.
+  int _deletesInFlight = 0;
+  Completer<void>? _deletesSettled;
+
+  /// Completes once no single delete is waiting for the server, so its
+  /// result (the card and the unread count back on failure) has been
+  /// emitted. [close] drops any state emitted after it, so a caller that
+  /// closes the bloc right after sending a delete waits for this first.
+  Future<void> get deletesSettled => _deletesInFlight == 0
+      ? Future<void>.value()
+      : (_deletesSettled ??= Completer<void>()).future;
+
   /// TAS-825: set by the first list from the server. After it the count
   /// comes from the list, so a late [UnreadCountUpdated] (one fetch started
   /// before «تعليم الكل») cannot put the old number back.
@@ -304,6 +316,21 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   // goes back to where it was (and the unread count with it); the outcome is
   // a one-time field on NotificationLoaded, never a NotificationError.
   Future<void> _onDeleteNotification(
+    DeleteNotificationRequested event,
+    Emitter<NotificationState> emit,
+  ) async {
+    _deletesInFlight++;
+    try {
+      await _deleteNotification(event, emit);
+    } finally {
+      if (--_deletesInFlight == 0) {
+        _deletesSettled?.complete();
+        _deletesSettled = null;
+      }
+    }
+  }
+
+  Future<void> _deleteNotification(
     DeleteNotificationRequested event,
     Emitter<NotificationState> emit,
   ) async {
