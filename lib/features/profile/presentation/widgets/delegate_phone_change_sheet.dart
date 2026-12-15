@@ -1,6 +1,12 @@
 // TAS-112: the delegate changes its own phone number. Step 1: new number +
 // national ID (server checks both). Step 2: the code sent to the new number.
 // The server then updates every copy of the delegate.
+import 'package:delegate_app/core/security/delegate_identity.dart';
+import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
+import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_applied.dart';
+import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/core/widgets/phone_country_picker.dart';
 import 'package:delegate_app/features/auth/domain/phone_country.dart';
 import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
@@ -85,13 +91,28 @@ Future<String?> showDelegatePhoneChangeSheet(
 }
 
 class DelegatePhoneChangeSheet extends StatefulWidget {
-  const DelegatePhoneChangeSheet({super.key, this.api, this.otp, this.refreshToken});
+  const DelegatePhoneChangeSheet({
+    super.key,
+    this.api,
+    this.otp,
+    this.refreshToken,
+    this.renewSession,
+    this.localData,
+  });
 
   final DelegatePhoneChangeApi? api;
   final PhoneChangeOtp? otp;
 
   /// Refreshes the ID token so the new phones claim is used. Tests stub it.
   final Future<void> Function()? refreshToken;
+
+  /// TAS-1024: signs in with the custom token the server returns after the
+  /// change, so the session's phones claim is the new number (a refresh keeps
+  /// the claims of the custom token the session started with). Tests stub it.
+  final Future<void> Function(String sessionToken)? renewSession;
+
+  /// Saved delegate copies (TAS-1024). Tests stub it.
+  final AuthLocalDataSource Function()? localData;
 
   @override
   State<DelegatePhoneChangeSheet> createState() => _DelegatePhoneChangeSheetState();
@@ -153,6 +174,8 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
         return l10n.phoneChangeErrExpired;
       case PhoneChangeFailure.notVerified:
         return l10n.phoneChangeErrWrongCode;
+      case PhoneChangeFailure.noProfile:
+        return l10n.phoneChangeErrNoProfile;
       case PhoneChangeFailure.other:
         return l10n.phoneChangeErrGeneric;
     }
@@ -253,18 +276,58 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
 
   // Read in initState so it also works after dispose.
   late final Future<void> Function() _refreshToken;
+  late final Future<void> Function(String sessionToken) _renewSession;
+  late final AuthLocalDataSource Function() _local;
 
   @override
   void initState() {
     super.initState();
     _refreshToken = widget.refreshToken ??
         () async => FirebaseAuth.instance.currentUser?.getIdToken(true);
+    _local = widget.localData ?? () => di.sl<AuthLocalDataSource>();
+    _renewSession = widget.renewSession ??
+        (token) async {
+          final auth = FirebaseAuth.instance;
+          await auth.signInWithCustomToken(token);
+          await DelegateIdentity.refresh(auth);
+        };
+  }
+
+  Future<String> _confirmAndRenew() async {
+    final done = await _api.confirmChange(
+      probeIdToken: _probeOtp?.probeIdToken,
+      renewSession: true,
+    );
+    final token = done.sessionToken;
+    var renewed = false;
+    if (token != null) {
+      try {
+        await _renewSession(token);
+        renewed = true;
+      } catch (e) {
+        // The change is applied; the old session keeps working until the
+        // next sign-in, and the server finds the profile by stored claims.
+        debugPrint('phone change session renew failed: $e');
+      }
+    }
+    if (!renewed) {
+      try {
+        await _refreshToken();
+      } catch (_) {}
+    }
+    return done.phoneNumber;
   }
 
   Future<void> _confirmWithoutUi() async {
     try {
-      await _api.confirm(probeIdToken: _probeOtp?.probeIdToken);
-      await _refreshToken();
+      final phone = await _confirmAndRenew();
+      // TAS-1024: the sheet already returned null, so the profile did not
+      // apply the number; the session and saved copies take it here. The
+      // AuthBloc follows on the next profile update or sign-in.
+      final current = CurrentSession.delegate;
+      if (current is DelegateModel) {
+        await applyChangedPhone(_local(), current, phone);
+      }
     } catch (e) {
       debugPrint('phone change confirm after the sheet closed failed: $e');
     }
@@ -277,10 +340,7 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       _error = null;
     });
     try {
-      final phone = await _api.confirm(probeIdToken: _probeOtp?.probeIdToken);
-      try {
-        await _refreshToken();
-      } catch (_) {}
+      final phone = await _confirmAndRenew();
       if (mounted) Navigator.of(context).pop(phone);
     } on PhoneChangeException catch (e) {
       _finishing = null;

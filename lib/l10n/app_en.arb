@@ -3371,6 +3371,10 @@
   "@phoneChangeErrGeneric": {
     "description": "TAS-112 delegate phone change"
   },
+  "phoneChangeErrNoProfile": "We could not find your profile for this number. Sign out and sign in again with your new number.",
+  "@phoneChangeErrNoProfile": {
+    "description": "TAS-1024: phone change refused because the session number found no profile."
+  },
   "countryEgypt": "Egypt",
   "@countryEgypt": {
     "description": "TAS-112 phone country picker"

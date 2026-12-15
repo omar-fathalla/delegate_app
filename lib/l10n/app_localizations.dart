@@ -6708,6 +6708,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Try again in a moment.'**
   String get phoneChangeErrGeneric;
 
+  /// TAS-1024: phone change refused because the session number found no profile.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not find your profile for this number. Sign out and sign in again with your new number.'**
+  String get phoneChangeErrNoProfile;
+
   /// TAS-112 phone country picker
   ///
   /// In en, this message translates to:

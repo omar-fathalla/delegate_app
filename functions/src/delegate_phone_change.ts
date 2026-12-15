@@ -19,7 +19,9 @@ import {
   ownDocs,
   parseRequest,
   isProbeUid,
+  lookupPhones,
   probeUidFor,
+  sessionClaims,
   toE164,
 } from "./delegate_phone_change_logic";
 
@@ -139,9 +141,18 @@ async function deleteProbe(uid: string): Promise<void> {
   }
 }
 
-async function loadOwn(uid: string, token: Record<string, unknown>): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const phones = Array.isArray(token.phones) ? token.phones.filter((p) => typeof p === "string") as string[] : [];
-  const found = await findDelegateDocsByPhones(phones);
+/**
+ * TAS-1024: a session signed in with a custom token keeps the phones claim
+ * it was minted with (custom token claims win over setCustomUserClaims on
+ * refresh), so after a change the token still lists the old number. The
+ * stored claims carry the new one; ownership still comes from the token ids.
+ */
+async function loadOwn(
+  uid: string,
+  token: Record<string, unknown>,
+  stored: Record<string, unknown>,
+): Promise<admin.firestore.QueryDocumentSnapshot[]> {
+  const found = await findDelegateDocsByPhones(lookupPhones(token, stored));
   const keep = new Set(ownDocs(uid, token, found.map(toOwn)).map((d) => d.path));
   return found.filter((d) => keep.has(d.ref.path));
 }
@@ -155,7 +166,8 @@ export const requestDelegatePhoneChange = functions
     if (isDenial(parsed)) fail(parsed);
 
     const db = admin.firestore();
-    const own = await loadOwn(uid, token);
+    const stored = ((await admin.auth().getUser(uid)).customClaims || {}) as Record<string, unknown>;
+    const own = await loadOwn(uid, token, stored);
     const ownPaths = new Set(own.map((d) => d.ref.path));
     const taken = await phoneTaken(uid, ownPaths, parsed.newPhone);
 
@@ -215,7 +227,8 @@ export const confirmDelegatePhoneChange = functions
       probeUid: typeof p.probeUid === "string" ? p.probeUid : "",
     } : null;
 
-    const own = await loadOwn(uid, token);
+    const before = ((await admin.auth().getUser(uid)).customClaims || {}) as Record<string, unknown>;
+    const own = await loadOwn(uid, token, before);
     const ownPaths = new Set(own.map((d) => d.ref.path));
     const taken = pending?.newPhone ?
       await phoneTaken(uid, ownPaths, pending.newPhone) :
@@ -241,7 +254,6 @@ export const confirmDelegatePhoneChange = functions
       }
       decision = old;
     }
-    const user = await admin.auth().getUser(uid);
     if (own.length === 0) {
       fail({code: "failed-precondition", reason: "no_profile", message: "Your delegate profile was not found."});
     }
@@ -271,9 +283,26 @@ export const confirmDelegatePhoneChange = functions
     });
     await batch.commit();
 
-    await admin.auth().setCustomUserClaims(uid, nextClaims((user.customClaims || {}) as Record<string, unknown>, newPhone));
-    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length});
-    return {ok: true, phoneNumber: newPhone, copies: own.length};
+    // Claims do not change between the read above and here (only the
+    // phone number on the Auth user does).
+    const claims = nextClaims(before, newPhone);
+    await admin.auth().setCustomUserClaims(uid, claims);
+    // TAS-1024: the caller's session still carries the old phones (custom
+    // token claims), which rules use to read delegate docs. Builds that ask
+    // get a fresh custom token with the new claims and sign in with it.
+    // Older builds keep the old session until they sign in again.
+    let sessionToken: string | undefined;
+    if (d.renewSession === true) {
+      try {
+        sessionToken = await admin.auth().createCustomToken(uid, sessionClaims(claims));
+      } catch (error) {
+        // The change is done; the app falls back to a token refresh.
+        console.error("confirmDelegatePhoneChange session token failed", {uid, code: authCode(error)});
+      }
+    }
+    const renewed = sessionToken !== undefined;
+    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed});
+    return {ok: true, phoneNumber: newPhone, copies: own.length, ...(sessionToken ? {sessionToken} : {})};
   });
 
 /**
