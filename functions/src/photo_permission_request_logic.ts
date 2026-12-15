@@ -27,7 +27,8 @@ export type PhotoRequestReason =
   | "no_branches"
   | "branch_not_in_chain"
   | "out_of_scope"
-  | "photo_permission_exists";
+  | "photo_permission_exists"
+  | "busy_retry";
 
 export const PHOTO_REQUEST_MESSAGES: Record<PhotoRequestReason, string> = {
   sign_in_required: "سجّل دخول الأول.",
@@ -37,6 +38,7 @@ export const PHOTO_REQUEST_MESSAGES: Record<PhotoRequestReason, string> = {
   branch_not_in_chain: "فيه فرع في الطلب مش تبع السلسلة دي.",
   out_of_scope: "مش مسموح لك تطلب إذن تصوير للشركة دي.",
   photo_permission_exists: "يوجد إذن تصوير نشط أو قيد المراجعة لهذه الشركة.",
+  busy_retry: "فيه طلب تاني للشركة دي بيتسجل دلوقتي. جرّب تاني بعد شوية.",
 };
 
 export interface PhotoRequestRefusal {
@@ -315,4 +317,44 @@ export function buildPermissionFields(
     isSupervisorEnabled: true,
     ...(input.department ? {department: input.department} : {}),
   };
+}
+
+/**
+ * TAS-1021: the transaction lost the race to another request for the same
+ * company (both read photo_permission_locks/{co}; Firestore wounds one).
+ * Real Firestore answers ABORTED, which the SDK retries a few times and then
+ * throws; the emulator answers INVALID_ARGUMENT "Transaction is invalid or
+ * closed.", which the SDK does not retry at all, so the request failed with a
+ * bare gRPC code (3) instead of `already-exists`. Both are safe to run again:
+ * nothing was written, and the next attempt sees the winner's permission.
+ */
+export function isTransactionContention(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as {code?: unknown}).code;
+  const message = String((err as {message?: unknown}).message || "");
+  if (code === 10) return true; // ABORTED
+  return code === 3 && /transaction is invalid or closed|transaction has expired/i.test(message);
+}
+
+export const TRANSACTION_ATTEMPTS = 4;
+
+/**
+ * Runs `run` again (up to `attempts` times) while it fails with a race
+ * error. Any other error, including the HttpsError a refusal throws, goes
+ * out at once. After the last attempt the race error goes out as is.
+ */
+export async function retryOnTransactionContention<T>(
+  run: () => Promise<T>,
+  attempts: number = TRANSACTION_ATTEMPTS,
+  pause: (attempt: number) => Promise<void> = (attempt) =>
+    new Promise((resolve) => setTimeout(resolve, 25 * attempt + Math.floor(Math.random() * 25))),
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (err) {
+      if (attempt >= attempts || !isTransactionContention(err)) throw err;
+      await pause(attempt);
+    }
+  }
 }

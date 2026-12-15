@@ -114,3 +114,49 @@ test("acting profile: the screen's id only when it is one of the caller's", () =
   assert.equal(L.parsePhotoRequest(base({requestedBy: "d2"})).requestedByHint, "d2");
   assert.equal(L.parsePhotoRequest(base({requestedBy: "../x"})).requestedByHint, "");
 });
+
+// TAS-1021: the emulator's answer to the losing transaction of two requests at
+// the same moment (seen on CI, PR #997), and real Firestore's ABORTED.
+const EMULATOR_RACE = Object.assign(new Error("3 INVALID_ARGUMENT: Transaction is invalid or closed."), {code: 3});
+const ABORTED = Object.assign(new Error("10 ABORTED: Too much contention on these documents."), {code: 10});
+
+test("TAS-1021: race errors are told apart from real refusals and bad input", () => {
+  assert.equal(L.isTransactionContention(EMULATOR_RACE), true);
+  assert.equal(L.isTransactionContention(ABORTED), true);
+  assert.equal(L.isTransactionContention(Object.assign(new Error("3 INVALID_ARGUMENT: transaction has expired"),
+    {code: 3})), true);
+  assert.equal(L.isTransactionContention(Object.assign(new Error("3 INVALID_ARGUMENT: bad field path"),
+    {code: 3})), false);
+  assert.equal(L.isTransactionContention({code: "already-exists", message: "exists"}), false);
+  assert.equal(L.isTransactionContention(null), false);
+  assert.equal(L.PHOTO_REQUEST_MESSAGES.busy_retry.length > 0, true);
+});
+
+test("TAS-1021: the losing request runs again and sees the winner instead of failing with a bare code", async () => {
+  const noPause = async () => {};
+  let calls = 0;
+  const out = await L.retryOnTransactionContention(async () => {
+    calls++;
+    if (calls === 1) throw EMULATOR_RACE;
+    return "second attempt";
+  }, 4, noPause);
+  assert.equal(out, "second attempt");
+  assert.equal(calls, 2);
+
+  // A refusal (HttpsError already-exists) goes out at once, no second run.
+  calls = 0;
+  const refusal = Object.assign(new Error("exists"), {code: "already-exists"});
+  await assert.rejects(L.retryOnTransactionContention(async () => {
+    calls++;
+    throw refusal;
+  }, 4, noPause), (e) => e === refusal);
+  assert.equal(calls, 1);
+
+  // Losing every time: stops after the attempts and gives the race error.
+  calls = 0;
+  await assert.rejects(L.retryOnTransactionContention(async () => {
+    calls++;
+    throw ABORTED;
+  }, 3, noPause), (e) => e === ABORTED);
+  assert.equal(calls, 3);
+});

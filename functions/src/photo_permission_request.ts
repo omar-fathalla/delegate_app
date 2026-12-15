@@ -46,9 +46,11 @@ import {
   decidePhotoRequestCaller,
   isDelegateRoleToken,
   isPhotoRequestRefusal,
+  isTransactionContention,
   parsePhotoRequest,
   permissionBlocksNewRequest,
   refusePhotoRequest,
+  retryOnTransactionContention,
   rootBranchInChain,
 } from "./photo_permission_request_logic";
 
@@ -150,29 +152,38 @@ export const requestPhotoPermission = functions
       .collection("photo_permissions").doc();
     const existingQuery = db.collectionGroup("photo_permissions").where("companyUID", "==", co);
 
-    await db.runTransaction(async (tx) => {
-      // Reads first (a transaction may not read after it writes).
-      await tx.get(lockRef);
-      const existing = await tx.get(existingQuery);
-      const nowMs = Date.now();
-      if (existing.docs.some((d) => permissionBlocksNewRequest(d.data(), nowMs))) {
-        fail(refusePhotoRequest("photo_permission_exists"), "already-exists");
-      }
-      const now = admin.firestore.FieldValue.serverTimestamp();
-      tx.create(permRef, {
-        ...fields,
-        startDate: admin.firestore.Timestamp.fromMillis(input.startMs),
-        endDate: admin.firestore.Timestamp.fromMillis(input.endMs),
-        createdAt: now,
-        updatedAt: now,
-      });
-      tx.set(lockRef, {
-        companyUID: co,
-        lastPermissionId: permRef.id,
-        lastOrganizationUID: org,
-        updatedAt: now,
-      });
-    });
+    // TAS-1021: a request that loses the race to another one for the same
+    // company runs again and then sees the winner's permission
+    // (`already-exists`); if it keeps losing, `aborted` with a reason instead
+    // of a bare Firestore error.
+    try {
+      await retryOnTransactionContention(() => db.runTransaction(async (tx) => {
+        // Reads first (a transaction may not read after it writes).
+        await tx.get(lockRef);
+        const existing = await tx.get(existingQuery);
+        const nowMs = Date.now();
+        if (existing.docs.some((d) => permissionBlocksNewRequest(d.data(), nowMs))) {
+          fail(refusePhotoRequest("photo_permission_exists"), "already-exists");
+        }
+        const now = admin.firestore.FieldValue.serverTimestamp();
+        tx.create(permRef, {
+          ...fields,
+          startDate: admin.firestore.Timestamp.fromMillis(input.startMs),
+          endDate: admin.firestore.Timestamp.fromMillis(input.endMs),
+          createdAt: now,
+          updatedAt: now,
+        });
+        tx.set(lockRef, {
+          companyUID: co,
+          lastPermissionId: permRef.id,
+          lastOrganizationUID: org,
+          updatedAt: now,
+        });
+      }));
+    } catch (err) {
+      if (isTransactionContention(err)) fail(refusePhotoRequest("busy_retry"), "aborted");
+      throw err;
+    }
 
     const nowMs = Date.now();
     return {
