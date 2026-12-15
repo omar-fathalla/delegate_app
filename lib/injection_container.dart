@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/admin/data/repositories/subscription_renewal_repository.dart';
@@ -653,6 +654,13 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
         .refreshOnSignIn(sl<FirebaseAuth>().authStateChanges());
   } catch (_) {
     // Demo mode without Firebase: keep the compiled fallback date.
+  }
+  // TAS-541: a restored session (app start without the login screen) fills
+  // the delegateId cache before the first write reads it.
+  try {
+    DelegateIdentity.keepWarm(sl<FirebaseAuth>());
+  } catch (_) {
+    // Demo mode without Firebase.
   }
 }
 

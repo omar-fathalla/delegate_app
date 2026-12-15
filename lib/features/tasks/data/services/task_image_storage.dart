@@ -117,7 +117,9 @@ class TaskImageStorage {
     void Function(double progress)? onProgress,
   }) async {
     // TAS-28: the path owner is the delegate id (claim), not the Auth uid.
-    final uid = DelegateIdentity.current(_auth ?? FirebaseAuth.instance);
+    // TAS-541: awaited, so a cold start (cache empty, `dlg_` uid) reads the
+    // claim instead of naming the path after the Auth uid.
+    final uid = await DelegateIdentity.resolve(_auth ?? FirebaseAuth.instance);
     if (uid == null) throw StateError('not-signed-in');
     final company = companyId.trim();
     if (company.isEmpty) throw StateError('company_required');
