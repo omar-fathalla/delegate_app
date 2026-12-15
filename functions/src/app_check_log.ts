@@ -40,7 +40,10 @@ export function logAppCheck(fn: string, context: {app?: unknown; auth?: unknown}
 export const APP_CHECK_ENFORCE_ON = "enforce";
 
 export function appCheckEnforceKey(fn: string): string {
-  return `APP_CHECK_ENFORCE_${fn.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase()}`;
+  const snake = fn
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+  return `APP_CHECK_ENFORCE_${snake.toUpperCase()}`;
 }
 
 export function appCheckEnforced(fn: string, env: Record<string, string | undefined> = process.env): boolean {

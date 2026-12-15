@@ -17,6 +17,9 @@ const CALLABLES = [
 test("appCheckEnforceKey: one key per callable name", () => {
   for (const [, fn, key] of CALLABLES) assert.equal(appCheckEnforceKey(fn), key);
   assert.equal(new Set(CALLABLES.map(([, fn]) => appCheckEnforceKey(fn))).size, CALLABLES.length);
+  // acronyms split like the words around them
+  assert.equal(appCheckEnforceKey("sendOTPCode"), "APP_CHECK_ENFORCE_SEND_OTP_CODE");
+  assert.equal(appCheckEnforceKey("getURL"), "APP_CHECK_ENFORCE_GET_URL");
 });
 
 test("appCheckEnforced: on only for the exact value \"enforce\"", () => {
@@ -49,9 +52,11 @@ test("env files: the switch is never in the shared functions/.env, and is off ev
   const shared = fs.readFileSync(path.join(dir, ".env"), "utf8");
   assert.doesNotMatch(shared, /APP_CHECK_ENFORCE_/, "functions/.env is loaded for every project");
   // User decision 15 Dec 2026 (TAS-1034): off on tashil-dev and production.
-  // Turning one on is a deliberate change: update this assertion in the same PR.
+  // No key at all (any value, quoted or not), so nothing can slip through a
+  // dotenv quoting form. Turning one on is a deliberate change: update this
+  // assertion in the same PR.
   for (const f of fs.readdirSync(dir).filter((n) => n.startsWith(".env."))) {
-    assert.doesNotMatch(fs.readFileSync(path.join(dir, f), "utf8"), /^\s*APP_CHECK_ENFORCE_\w+\s*=\s*"?enforce"?\s*$/m, f);
+    assert.doesNotMatch(fs.readFileSync(path.join(dir, f), "utf8"), /APP_CHECK_ENFORCE_/, f);
   }
 });
 
