@@ -25,8 +25,15 @@ import 'package:delegate_app/core/services/crashlytics_service.dart';
 ///   `production` in both Runner.entitlements and Runner-dev.entitlements:
 ///   App Check does not accept App Attest sandbox tokens (TAS-418 review 2).
 /// - Dev (ENV=dev, the `dev` flavor) or any non-release build: the debug
-///   provider. Its token is printed to logcat / the Xcode console and must be
-///   registered under App Check > Manage debug tokens on tashil-dev.
+///   provider. On a dev build the token comes from
+///   `--dart-define=APP_CHECK_DEBUG_TOKEN` (TAS-1031: one fixed token,
+///   registered on the tashil-dev Android and iOS apps, so a wiped emulator or
+///   a new simulator passes without manual registration). The local build
+///   scripts pass it with `scripts/ci/app_check_debug_define.sh`; it is never
+///   in the source, and never sent by a prod build (see
+///   [appCheckDebugToken]). Without the define the SDK makes a random token,
+///   printed to logcat / the Xcode console, that must be registered under
+///   App Check > Manage debug tokens on tashil-dev.
 /// - Dev release built with `--dart-define=APP_CHECK_REAL_PROVIDER=true`:
 ///   the real providers, to try App Attest / Play Integrity on tashil-dev
 ///   from a real device. Non-release builds keep the debug provider (App
@@ -50,22 +57,43 @@ bool appCheckUsesDebugProvider({
   ),
 }) => !releaseMode || (isDev && !realProviderOnDev);
 
+/// TAS-1031: the fixed tashil-dev debug token, or `null`.
+///
+/// Only a dev build (`ENV=dev`) that uses the debug provider sends it: a prod
+/// flavor run in debug mode also uses the debug provider, but the token is
+/// registered on tashil-dev only, so it must never reach the prod project.
+/// An absent define is `''`, which also gives `null` (the SDK then makes its
+/// own random token, as before).
+@visibleForTesting
+String? appCheckDebugToken({
+  required bool usesDebugProvider,
+  bool isDev = AppEnv.isDev,
+  String token = const String.fromEnvironment('APP_CHECK_DEBUG_TOKEN'),
+}) {
+  final value = token.trim();
+  if (!isDev || !usesDebugProvider || value.isEmpty) return null;
+  return value;
+}
+
 Future<void> _activate() async {
   try {
     final debug = appCheckUsesDebugProvider();
+    final debugToken = appCheckDebugToken(usesDebugProvider: debug);
     await FirebaseAppCheck.instance.activate(
       providerAndroid: debug
-          ? const AndroidDebugProvider()
+          ? AndroidDebugProvider(debugToken: debugToken)
           : const AndroidPlayIntegrityProvider(),
       providerApple: debug
-          ? const AppleDebugProvider()
+          ? AppleDebugProvider(debugToken: debugToken)
           : const AppleAppAttestWithDeviceCheckFallbackProvider(),
     );
     // Provider names only, never a token (TAS-418 review: proves which
-    // provider a test build picked).
+    // provider a test build picked). TAS-1031: only whether the fixed dev
+    // token was set, never its value.
     debugPrint(
       'App Check activated (monitoring, providers: '
-      '${debug ? 'debug' : 'playIntegrity / appAttest'})',
+      '${debug ? 'debug' : 'playIntegrity / appAttest'}'
+      '${debug ? ', fixed dev token: ${debugToken != null}' : ''})',
     );
   } catch (e, st) {
     // Only the error type: never a token or user data in the log.

@@ -95,7 +95,9 @@ fi
 # gate even when everything that did run passed.
 log="$(mktemp -t patrol-run.XXXXXX)"
 set +e
-patrol test "${args[@]}" 2>&1 | tee "$log"
+# TAS-1031: the fixed tashil-dev App Check debug token from the local file,
+# passed as --dart-define-from-file (the value is never printed).
+bash "$ROOT/scripts/ci/app_check_debug_define.sh" patrol test "${args[@]}" 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
 set -e
 bash "$ROOT/scripts/patrol_check_ran_targets.sh" "$log" "${targets[@]}" || status=1
