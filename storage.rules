@@ -80,16 +80,14 @@ service firebase.storage {
     function storageMyDelegateId() {
       return request.auth.token.get('delegateId', request.auth.uid);
     }
+    // TAS-541 phase 2: the own id is storageMyDelegateId() only (claim,
+    // else uid for staff and old tokens), never a dlg_ uid by itself.
     function storageIsSelf(id) {
-      return id == request.auth.uid || id == storageMyDelegateId();
+      return id == storageMyDelegateId();
     }
-    // prefix{uid}_<token>[.ext] or prefix{delegateId}_<token>[.ext]; the
-    // second regex only runs when the claim differs from the uid.
+    // prefix{delegateId}_<token>[.ext] (delegateId = uid for old tokens).
     function nameOwnedBySelf(name, prefix) {
-      let me = storageMyDelegateId();
-      return name.matches(prefix + request.auth.uid + '_[^_]+(\\.[A-Za-z0-9]+)?$')
-        || (me != request.auth.uid
-          && name.matches(prefix + me + '_[^_]+(\\.[A-Za-z0-9]+)?$'));
+      return name.matches(prefix + storageMyDelegateId() + '_[^_]+(\\.[A-Za-z0-9]+)?$');
     }
     function canAccessDelegateDocuments(folderId) {
       return isNonAnonymous() && (

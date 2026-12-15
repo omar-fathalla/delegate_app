@@ -150,7 +150,7 @@ return signedIn() && rawClaim('role') == 'delegate' && delegateOtpOk();
 }
 function ownsDelegateId(id) {
 return signedIn() && delegateOtpOk() && id is string && id != '' && (
-id == request.auth.uid ||
+id == myDelegateId() ||
 rawClaim('delegateId') == id ||
 rawClaimListHas('delegateIds', id) ||
 (rawClaim('role') == 'delegate' && !request.auth.token.keys().hasAny(['delegateIds'])
@@ -189,7 +189,7 @@ return request.auth != null
 }
 function delegateOwns(id) {
 return isDelegate() && (
-id == request.auth.uid ||
+id == myDelegateId() ||
 rawClaim('delegateId') == id ||
 rawClaimListHas('delegateIds', id) ||
 (!request.auth.token.keys().hasAny(['delegateIds']) && membershipListHas('delegateIds', id))
@@ -199,7 +199,7 @@ function myDelegateId() {
 return request.auth.token.get('delegateId', request.auth.uid);
 }
 function isSelfId(id) {
-return id == request.auth.uid || id == myDelegateId();
+return id == myDelegateId();
 }
 function companyScoped() {
 return scopedTo(callerCompany(), resource.data.get('companyUID', ''), resource.data.get('companyId', ''));
@@ -455,7 +455,8 @@ return ['fullName', 'firstName', 'secondName', 'thirdName', 'middleName', 'lastN
 'profileImagePath', 'nationalIdFrontPath', 'nationalIdBackPath'];
 }
 function staffProfileFieldsOk(r) {
-return !changedKeys().hasAny(['nationalId', 'nationalityID'])
+return !changedKeys().hasAny(['mobile', 'mobileNumber', 'nationalityID', 'nationalityId',
+'nationalId', 'nationalID', 'national_id', 'idNumber'])
 && !changedKeys().hasAny(profileEditKeys());
 }
 function staffManagesDelegate(orgId, compId, companyNeedsOrg) {
