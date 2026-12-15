@@ -333,7 +333,11 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     }
   }
 
-  const token = await admin.auth().createCustomToken(uid, claims);
+  // TAS-1030: no developer claims in the token. They would stay in every ID
+  // token of this session and win over setCustomUserClaims (a phone change
+  // never reached it). storeDelegateClaims ran above (persistDelegateSession),
+  // so the session reads the stored claims and later changes on refresh.
+  const token = await admin.auth().createCustomToken(uid);
   // TAS-807: only after the token exists (a failed token clears nothing).
   // Best effort, never throws: a failed clear does not fail the sign-in.
   // With OTP on, this runs before the OTP step; the app decides by the

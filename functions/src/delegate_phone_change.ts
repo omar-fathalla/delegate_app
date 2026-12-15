@@ -21,7 +21,8 @@ import {
   isProbeUid,
   lookupPhones,
   probeUidFor,
-  sessionClaims,
+  siblingAuthUids,
+  siblingClaims,
   toE164,
 } from "./delegate_phone_change_logic";
 
@@ -287,6 +288,7 @@ export const confirmDelegatePhoneChange = functions
     // phone number on the Auth user does).
     const claims = nextClaims(before, newPhone);
     await admin.auth().setCustomUserClaims(uid, claims);
+    await updateSiblingClaims(uid, token, newPhone);
     // TAS-1024: the caller's session still carries the old phones (custom
     // token claims), which rules use to read delegate docs. Builds that ask
     // get a fresh custom token with the new claims and sign in with it.
@@ -294,7 +296,8 @@ export const confirmDelegatePhoneChange = functions
     let sessionToken: string | undefined;
     if (d.renewSession === true) {
       try {
-        sessionToken = await admin.auth().createCustomToken(uid, sessionClaims(claims));
+        // TAS-1030: no developer claims; the new session reads the stored ones.
+        sessionToken = await admin.auth().createCustomToken(uid);
       } catch (error) {
         // The change is done; the app falls back to a token refresh.
         console.error("confirmDelegatePhoneChange session token failed", {uid, code: authCode(error)});
@@ -304,6 +307,24 @@ export const confirmDelegatePhoneChange = functions
     console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed});
     return {ok: true, phoneNumber: newPhone, copies: own.length, ...(sessionToken ? {sessionToken} : {})};
   });
+
+/**
+ * TAS-1030: the other Auth uid of this delegate keeps its stored phones
+ * otherwise, and a device on it keeps reading by the old number. Best
+ * effort: the change itself is done.
+ */
+async function updateSiblingClaims(uid: string, token: Record<string, unknown>, newPhone: string): Promise<void> {
+  for (const sibling of siblingAuthUids(uid, token)) {
+    try {
+      const user = await admin.auth().getUser(sibling);
+      const next = siblingClaims((user.customClaims || {}) as Record<string, unknown>, newPhone);
+      if (next) await admin.auth().setCustomUserClaims(sibling, next);
+    } catch (error) {
+      if (authCode(error) === "auth/user-not-found") continue;
+      console.error("confirmDelegatePhoneChange sibling claims failed", {uid, code: authCode(error)});
+    }
+  }
+}
 
 /**
  * TAS-1005: confirm with the probe user's ID token. The token is checked

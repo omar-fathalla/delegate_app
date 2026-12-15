@@ -86,6 +86,12 @@ test("delegateLoginV2 -> custom token -> 1.14.3 self-read query and own doc get"
   const cred = await signInWithCustomToken(auth, r.body.result.token);
   const tok = await cred.user.getIdTokenResult();
   assert.equal(tok.claims.role, "delegate");
+  // TAS-1030: the custom token carries no developer claims; the ID token
+  // reads the stored ones (so a later setCustomUserClaims reaches it).
+  const payload = JSON.parse(Buffer.from(r.body.result.token.split(".")[1], "base64url").toString("utf8"));
+  assert.equal(payload.claims, undefined, "no developer claims in the custom token");
+  assert.deepEqual(tok.claims.delegateIds, ["e2e-del"]);
+  assert.ok(Array.isArray(tok.claims.phones) && tok.claims.phones.length > 0);
 
   const snap = await getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", egyptianPhoneVariants(PHONE))));
   assert.equal(snap.size, 1);

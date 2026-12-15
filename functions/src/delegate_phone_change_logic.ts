@@ -11,6 +11,7 @@
  * Auth phone is the requested one, then updates every copy at once.
  */
 import {
+  delegateAuthUids,
   isEgyptianMobile,
   isUaeMobile,
   nationalIdsMatch,
@@ -172,19 +173,23 @@ export function lookupPhones(token: Record<string, unknown>, stored: Record<stri
   return Array.from(new Set([...stringList(token.phones), ...stringList(stored.phones)]));
 }
 
-/** Claims Firebase refuses in a custom token. */
-const RESERVED_TOKEN_CLAIMS = new Set([
-  "acr", "amr", "at_hash", "aud", "auth_time", "azp", "cnf", "c_hash",
-  "exp", "firebase", "iat", "iss", "jti", "nbf", "nonce", "sub",
-]);
+/**
+ * TAS-1030: the other Auth uid of the same delegate (legacy doc id or
+ * dlg_<hash>, TAS-541), which an older build on another device may use.
+ */
+export function siblingAuthUids(uid: string, token: Record<string, unknown>): string[] {
+  const id = typeof token.delegateId === "string" ? token.delegateId : "";
+  if (!id) return [];
+  return delegateAuthUids(id).filter((u) => u !== uid);
+}
 
-/** TAS-1024: claims for the fresh custom token after a phone change. */
-export function sessionClaims(claims: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(claims)) {
-    if (!RESERVED_TOKEN_CLAIMS.has(k)) out[k] = v;
-  }
-  return out;
+/**
+ * TAS-1030: stored claims of the sibling uid with the new phones, or null
+ * when it is not a delegate account (nothing to change).
+ */
+export function siblingClaims(stored: Record<string, unknown>, newPhone: string): Record<string, unknown> | null {
+  if (stored.role !== "delegate") return null;
+  return {...stored, phones: phoneQueryVariants(newPhone)};
 }
 
 /** Patch for one delegate copy: write the phone fields that copy uses. */

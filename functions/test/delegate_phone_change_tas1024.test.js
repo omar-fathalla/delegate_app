@@ -3,7 +3,7 @@
 // and the confirm can hand the app a fresh custom token.
 const {describe, test} = require("node:test");
 const assert = require("node:assert/strict");
-const {lookupPhones, sessionClaims, ownDocs, nextClaims} =
+const {lookupPhones, ownDocs, nextClaims, siblingAuthUids, siblingClaims} =
   require("../lib/delegate_phone_change_logic");
 
 const oldToken = {role: "delegate", delegateId: "d1", delegateIds: ["d1", "d2"], phones: ["01000092800", "+201000092800"]};
@@ -36,21 +36,22 @@ describe("ownDocs with docs found by the stored phones", () => {
   });
 });
 
-describe("sessionClaims", () => {
-  test("carries the new phones and the session claims", () => {
-    const c = sessionClaims(stored);
-    assert.equal(c.role, "delegate");
-    assert.deepEqual(c.delegateIds, ["d1", "d2"]);
-    assert.equal(c.deviceId, "dev1");
-    assert.ok(c.phones.includes("01000092802"));
-    assert.ok(!c.phones.includes("01000092800"));
+describe("sibling uid (TAS-1030)", () => {
+  const {delegateAuthUids} = require("../lib/delegate_login_logic");
+  test("the other uid of the same delegate doc", () => {
+    const [legacy, dlg] = delegateAuthUids("d1");
+    assert.deepEqual(siblingAuthUids(legacy, {delegateId: "d1"}), [dlg]);
+    assert.deepEqual(siblingAuthUids(dlg, {delegateId: "d1"}), [legacy]);
+    assert.deepEqual(siblingAuthUids("x", {}), []);
   });
-  test("drops claims Firebase refuses in a custom token", () => {
-    const c = sessionClaims({role: "delegate", firebase: {}, iss: "x", auth_time: 1, sub: "u"});
-    assert.deepEqual(c, {role: "delegate"});
+  test("a delegate sibling gets the new phones, nothing else changes", () => {
+    const next = siblingClaims({role: "delegate", delegateId: "d1", deviceId: "dev2", phones: ["01000092800"]}, "01000092802");
+    assert.equal(next.deviceId, "dev2");
+    assert.ok(next.phones.includes("01000092802"));
+    assert.ok(!next.phones.includes("01000092800"));
   });
-  test("keeps otp_verified after an OTP-required session", () => {
-    const c = sessionClaims(nextClaims({role: "delegate", otp_required: true, otp_verified: false}, "01000092802"));
-    assert.equal(c.otp_verified, true);
+  test("a non-delegate account is left alone", () => {
+    assert.equal(siblingClaims({role: "admin"}, "01000092802"), null);
+    assert.equal(siblingClaims({}, "01000092802"), null);
   });
 });
