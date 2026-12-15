@@ -272,7 +272,9 @@ service cloud.firestore {
     // company's delegate; M31 #247 / 14ffd87 regression).
     function ownsDelegateId(id) {
       return signedIn() && delegateOtpOk() && id is string && id != '' && (
-        id == request.auth.uid ||
+        // TAS-541 phase 2: the caller's own delegate id (claim, else uid),
+        // not the raw Auth uid: a dlg_<hash> uid is no delegate doc id.
+        id == myDelegateId() ||
         rawClaim('delegateId') == id ||
         rawClaimListHas('delegateIds', id) ||
         // TAS-719: fitDelegateClaims dropped the whole delegateIds key (claim
@@ -338,7 +340,8 @@ service cloud.firestore {
 
     function delegateOwns(id) {
       return isDelegate() && (
-        id == request.auth.uid ||
+        // TAS-541 phase 2: myDelegateId() (claim, else uid for old tokens).
+        id == myDelegateId() ||
         rawClaim('delegateId') == id ||
         rawClaimListHas('delegateIds', id) ||
         // TAS-719: same fallback as ownsDelegateId (isDelegate() already holds).
@@ -354,11 +357,12 @@ service cloud.firestore {
       return request.auth.token.get('delegateId', request.auth.uid);
     }
 
-    // TAS-28 phase 0: id names the caller. The old equality (Auth uid) is
-    // still accepted for current sessions and v1.14.x; phase 2 drops it.
-    // No get(): two comparisons, cheap on every path.
+    // TAS-28 / TAS-541 phase 2: id names the caller through myDelegateId()
+    // only (the delegateId claim, else the Auth uid for staff and old tokens
+    // without the claim, so v1.14.x and staff keep their own ids). A dlg_
+    // uid no longer names a path by itself. No get(): one comparison.
     function isSelfId(id) {
-      return id == request.auth.uid || id == myDelegateId();
+      return id == myDelegateId();
     }
 
     function companyScoped() {
@@ -783,9 +787,14 @@ service cloud.firestore {
         'profileImagePath', 'nationalIdFrontPath', 'nationalIdBackPath'];
     }
     function staffProfileFieldsOk(r) {
-      // nationalId / nationalityID: company/org/marketing clients (TA-32).
-      // Name / phone / image URLs: editDelegateProfile (Admin SDK).
-      return !changedKeys().hasAny(['nationalId', 'nationalityID'])
+      // TAS-541 phase 2: every key delegateLoginV2 matches on
+      // (PHONE_FIELDS and NATIONAL_ID_FIELDS in delegate_login_logic.ts;
+      // phoneNumber / phone are in profileEditKeys), so scoped staff cannot
+      // add a login key to a delegate doc and sign in as that delegate
+      // (TA-32). Name / phone / image URLs: editDelegateProfile (Admin SDK).
+      // Device binding keys: deviceBindingUntouched.
+      return !changedKeys().hasAny(['mobile', 'mobileNumber', 'nationalityID', 'nationalityId',
+          'nationalId', 'nationalID', 'national_id', 'idNumber'])
         && !changedKeys().hasAny(profileEditKeys());
     }
     function staffManagesDelegate(orgId, compId, companyNeedsOrg) {
