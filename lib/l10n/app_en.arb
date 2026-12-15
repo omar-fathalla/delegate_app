@@ -10834,6 +10834,18 @@
   "@firestoreReloadMessage": {
     "description": "TAS-916 Firestore web client reload banner and add-branch sheet"
   },
+  "deferredUpdateTitle": "A new version is available",
+  "@deferredUpdateTitle": {
+    "description": "TAS-528 a deferred web screen failed to load after a new deploy"
+  },
+  "deferredUpdateMessage": "This page was updated. Reload the page to open the new version.",
+  "@deferredUpdateMessage": {
+    "description": "TAS-528 a deferred web screen failed to load after a new deploy"
+  },
+  "deferredOfflineMessage": "This page needs the internet to open the first time. Connect and try again.",
+  "@deferredOfflineMessage": {
+    "description": "TAS-528 a deferred web screen could not load while offline"
+  },
   "firestoreReloadButton": "Reload page",
   "@firestoreReloadButton": {
     "description": "TAS-916 Firestore web client reload banner and add-branch sheet"

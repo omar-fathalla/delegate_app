@@ -11524,6 +11524,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get firestoreReloadMessage => 'حدث خطأ في الاتصال – أعد تحميل الصفحة';
 
   @override
+  String get deferredUpdateTitle => 'فيه نسخة جديدة من النظام';
+
+  @override
+  String get deferredUpdateMessage =>
+      'الصفحة دي اتحدثت. أعد تحميل الصفحة علشان تفتح النسخة الجديدة.';
+
+  @override
+  String get deferredOfflineMessage =>
+      'الصفحة دي محتاجة إنترنت علشان تفتح أول مرة. اتصل بالإنترنت وجرّب تاني.';
+
+  @override
   String get firestoreReloadButton => 'إعادة تحميل الصفحة';
 
   @override
