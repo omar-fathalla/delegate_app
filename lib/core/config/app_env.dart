@@ -125,6 +125,26 @@ class AppEnv {
     }
   }
 
+  /// TAS-1032: reCAPTCHA Enterprise site keys that App Check uses on web.
+  ///
+  /// HR Flutter web and the Angular web are the same Firebase web app in each
+  /// project, and App Check ties one Enterprise key to that app, so these are
+  /// the keys of `src/environments/environment{,.dev}.ts` in the web repo.
+  /// Site keys are public (they ship in every page), so they live here as
+  /// constants instead of a `--dart-define` a build could forget. Each key's
+  /// `allowedDomains` must list every origin that serves the HR web (TAS-1032
+  /// origin table).
+  @visibleForTesting
+  static const String devAppCheckWebSiteKey =
+      '6LfflzAuAAAAAGcxAFBEmtlNSSAHyenZCrWyrVS5';
+  @visibleForTesting
+  static const String prodAppCheckWebSiteKey =
+      '6Ledys8rAAAAAERSnRczsFt2YaSdVhLWBiEnT1KC';
+
+  /// App Check web site key for [isDev] (tashil-dev or production).
+  static String appCheckWebSiteKeyFor({required bool isDev}) =>
+      isDev ? devAppCheckWebSiteKey : prodAppCheckWebSiteKey;
+
   /// Optional override: `--dart-define=MAPS_API_KEY=...`.
   static const String _mapsKeyOverride = String.fromEnvironment('MAPS_API_KEY');
 

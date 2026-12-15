@@ -39,12 +39,20 @@ import 'package:delegate_app/core/services/crashlytics_service.dart';
 ///   from a real device. Non-release builds keep the debug provider (App
 ///   Attest does not run on the simulator).
 ///
+/// - Web (HR Flutter web, TAS-1032): release builds use reCAPTCHA Enterprise
+///   with the key of their project ([AppEnv.appCheckWebSiteKeyFor], the same
+///   key as the Angular web). Non-release web runs (`flutter run -d chrome`)
+///   use the web debug provider with the fixed dev token on ENV=dev. See
+///   [appCheckWebProvider].
+///
 /// Must never block or crash startup: the call is fire-and-forget, and any
 /// error is swallowed and reported as a non-fatal (prod only).
+///
+/// On web it must stay right after `Firebase.initializeApp` and before the
+/// first Firestore / Storage / Functions call (`di.init`): a request sent
+/// before `activate` goes out without a token, which an enforced service
+/// refuses (TAS-1032 review).
 void activateAppCheckMonitoring() {
-  // TODO(TAS-16): HR web needs a reCAPTCHA Enterprise site key before it can
-  // activate App Check (providerWeb). Skipped on web until then.
-  if (kIsWeb) return;
   unawaited(_activate());
 }
 
@@ -56,6 +64,36 @@ bool appCheckUsesDebugProvider({
     'APP_CHECK_REAL_PROVIDER',
   ),
 }) => !releaseMode || (isDev && !realProviderOnDev);
+
+/// TAS-1032: the App Check provider for web.
+///
+/// Unlike mobile, a dev *release* web build uses reCAPTCHA Enterprise (the
+/// tashil-dev key allows the dev hosting origins and localhost), because a web
+/// debug provider without a registered token gives no valid token. Only
+/// non-release ENV=dev runs use the debug provider, with the fixed dev token
+/// ([appCheckDebugToken], registered on the tashil-dev web app). A prod
+/// non-release run keeps reCAPTCHA Enterprise: a debug provider there would
+/// print a random production debug token, and registering one on production
+/// would be an App Check bypass (TAS-1032 code review).
+@visibleForTesting
+WebProvider appCheckWebProvider({
+  bool releaseMode = kReleaseMode,
+  bool isDev = AppEnv.isDev,
+  String token = const String.fromEnvironment('APP_CHECK_DEBUG_TOKEN'),
+}) {
+  if (!releaseMode && isDev) {
+    return WebDebugProvider(
+      debugToken: appCheckDebugToken(
+        usesDebugProvider: true,
+        isDev: isDev,
+        token: token,
+      ),
+    );
+  }
+  return ReCaptchaEnterpriseProvider(
+    AppEnv.appCheckWebSiteKeyFor(isDev: isDev),
+  );
+}
 
 /// TAS-1031: the fixed tashil-dev debug token, or `null`.
 ///
@@ -77,6 +115,16 @@ String? appCheckDebugToken({
 
 Future<void> _activate() async {
   try {
+    if (kIsWeb) {
+      final provider = appCheckWebProvider();
+      await FirebaseAppCheck.instance.activate(providerWeb: provider);
+      // Provider kind only: never the token or the site key.
+      debugPrint(
+        'App Check activated (monitoring, web provider: '
+        '${provider is WebDebugProvider ? 'debug, fixed dev token: ${provider.debugToken != null}' : 'reCAPTCHA Enterprise'})',
+      );
+      return;
+    }
     final debug = appCheckUsesDebugProvider();
     final debugToken = appCheckDebugToken(usesDebugProvider: debug);
     await FirebaseAppCheck.instance.activate(
