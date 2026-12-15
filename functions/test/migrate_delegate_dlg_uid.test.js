@@ -11,7 +11,7 @@ test("copies the binding and creates the dlg_ user, legacy stays enabled", () =>
 });
 
 test("never overwrites an existing dlg_ binding or user (second run is a no-op)", () => {
-  const p = M.planDelegate({...base, dlgBindingExists: true, dlgUser: {disabled: false}}, {});
+  const p = M.planDelegate({...base, dlgBindingExists: true, dlgUser: {disabled: false, role: "delegate"}}, {});
   assert.deepEqual(p.actions, []);
   assert.equal(p.skip, "");
 });
@@ -33,4 +33,9 @@ test("--apply needs --ids and --backup", () => {
 
 test("backup claims drop phones", () => {
   assert.deepEqual(M.safeClaims({role: "delegate", phones: ["x"], delegateId: "d1"}), {role: "delegate", delegateId: "d1"});
+});
+
+test("a dlg_ user left without the delegate role gets the claims again", () => {
+  const p = M.planDelegate({...base, dlgBindingExists: true, dlgUser: {disabled: false, role: ""}}, {});
+  assert.deepEqual(p.actions, ["set_claims"]);
 });

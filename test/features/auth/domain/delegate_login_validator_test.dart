@@ -136,17 +136,21 @@ void main() {
       );
       expect(
         failureForAuthCode('credential-already-in-use'),
+        PhoneOtpLinkFailure.credentialAlreadyInUse,
+      );
+      // TAS-541: on a dlg_ session the phone was not moved yet; a new
+      // sign-in moves it. Any other uid keeps the «another account» text.
+      expect(
+        failureForAuthCode('credential-already-in-use', uid: 'dlg_abc'),
         PhoneOtpLinkFailure.retrySignIn,
       );
-      // TAS-541: a dlg_ session whose phone was not moved yet; a new
-      // sign-in moves it.
+      expect(
+        failureForAuthCode('credential-already-in-use', uid: 'd1'),
+        PhoneOtpLinkFailure.credentialAlreadyInUse,
+      );
       expect(
         messageForPhoneOtpFailure(PhoneOtpLinkFailure.retrySignIn),
         phoneOtpRetrySignInMessage,
-      );
-      expect(
-        failureForAuthCode('email-already-in-use'),
-        PhoneOtpLinkFailure.credentialAlreadyInUse,
       );
       expect(
         failureForAuthCode('invalid-verification-code'),

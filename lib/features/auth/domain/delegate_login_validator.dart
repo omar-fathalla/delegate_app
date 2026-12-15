@@ -162,7 +162,10 @@ String? validateDelegateNationalId(
 
 /// Staff mode: any characters are allowed, including all-digit passwords.
 /// Firebase Auth checks the password, so only emptiness is rejected here.
-String? validateStaffPassword(String? value, {required String emptyMessage}) {
+String? validateStaffPassword(
+  String? value, {
+  required String emptyMessage,
+}) {
   if (value == null || value.isEmpty || value.trim().isEmpty) {
     return emptyMessage;
   }

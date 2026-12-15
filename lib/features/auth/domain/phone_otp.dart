@@ -13,7 +13,7 @@ enum PhoneOtpLinkFailure {
   notSignedIn,
 
   /// TAS-541: Firebase said `credential-already-in-use` while linking the
-  /// login phone. With a dlg_ session this means the server did not move the
+  /// login phone on a dlg_ session. This means the server did not move the
   /// phone to this account yet (saving the claims failed); a new sign-in moves
   /// it, so the screen asks to sign in again instead of a dead end.
   retrySignIn,
@@ -70,7 +70,11 @@ PhoneOtpLinkAction actionForLinkError(String code) {
   return PhoneOtpLinkAction.fail;
 }
 
-PhoneOtpLinkFailure failureForAuthCode(String code) {
+/// [uid] is the signed-in Auth uid when the error came from linking the
+/// login phone. `credential-already-in-use` on a dlg_ session (TAS-541) means
+/// the server has not moved the phone to this account yet, so a new sign-in
+/// fixes it; on any other uid the number really belongs to another account.
+PhoneOtpLinkFailure failureForAuthCode(String code, {String? uid}) {
   switch (code) {
     case 'invalid-verification-code':
     case 'invalid-verification-id':
@@ -78,7 +82,9 @@ PhoneOtpLinkFailure failureForAuthCode(String code) {
     case 'session-expired':
       return PhoneOtpLinkFailure.expired;
     case 'credential-already-in-use':
-      return PhoneOtpLinkFailure.retrySignIn;
+      return (uid ?? '').startsWith('dlg_')
+          ? PhoneOtpLinkFailure.retrySignIn
+          : PhoneOtpLinkFailure.credentialAlreadyInUse;
     case 'email-already-in-use':
       return PhoneOtpLinkFailure.credentialAlreadyInUse;
     default:
@@ -86,8 +92,8 @@ PhoneOtpLinkFailure failureForAuthCode(String code) {
   }
 }
 
-PhoneOtpLinkException phoneOtpExceptionForCode(String code) {
-  final failure = failureForAuthCode(code);
+PhoneOtpLinkException phoneOtpExceptionForCode(String code, {String? uid}) {
+  final failure = failureForAuthCode(code, uid: uid);
   return PhoneOtpLinkException(failure, messageForPhoneOtpFailure(failure));
 }
 

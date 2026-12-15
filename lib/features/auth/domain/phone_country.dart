@@ -12,9 +12,7 @@ enum PhoneCountry {
   /// The country a stored / typed number belongs to (Egypt when unsure).
   static PhoneCountry of(String phone) {
     final n = normalizeEgyptianPhone(phone);
-    return RegExp(r'^05\d{8}$').hasMatch(n)
-        ? PhoneCountry.uae
-        : PhoneCountry.egypt;
+    return RegExp(r'^05\d{8}$').hasMatch(n) ? PhoneCountry.uae : PhoneCountry.egypt;
   }
 }
 
@@ -31,13 +29,11 @@ String composePhone(PhoneCountry country, String typed) {
   var digits = normalizeEgyptianPhone(compact).replaceAll(RegExp(r'\D'), '');
   switch (country) {
     case PhoneCountry.egypt:
-      if (digits.startsWith('20') && digits.length == 12)
-        digits = digits.substring(2);
+      if (digits.startsWith('20') && digits.length == 12) digits = digits.substring(2);
       if (!digits.startsWith('0')) digits = '0$digits';
       return digits;
     case PhoneCountry.uae:
-      if (digits.startsWith('971') && digits.length == 12)
-        digits = digits.substring(3);
+      if (digits.startsWith('971') && digits.length == 12) digits = digits.substring(3);
       if (digits.startsWith('0')) digits = digits.substring(1);
       return '0$digits';
   }

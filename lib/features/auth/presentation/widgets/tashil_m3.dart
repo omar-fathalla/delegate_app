@@ -19,21 +19,12 @@ abstract final class M3Motion {
   static const standard = Cubic(0.2, 0, 0, 1);
   static const emphasizedDecel = Cubic(0.05, 0.7, 0.1, 1);
   static const emphasizedAccel = Cubic(0.3, 0, 0.8, 0.15);
-  static final spatialFast = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 800,
-    ratio: 0.6,
-  );
-  static final spatialDefault = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 380,
-    ratio: 0.8,
-  );
-  static final effects = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 1600,
-    ratio: 1,
-  );
+  static final spatialFast =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6);
+  static final spatialDefault =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
+  static final effects =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 1600, ratio: 1);
 
   // home_v2 pattern durations (§37).
   static const fadeThroughOut = Duration(milliseconds: 90);
@@ -50,9 +41,8 @@ abstract final class M3Motion {
 /// Theme for the auth screens: ColorScheme seeded from #6750A4 + Cairo.
 ThemeData tashilAuthTheme(BuildContext context) {
   final dark = Theme.of(context).brightness == Brightness.dark;
-  final base = dark
-      ? AppTheme.darkTheme(kTashilSeed)
-      : AppTheme.lightTheme(kTashilSeed);
+  final base =
+      dark ? AppTheme.darkTheme(kTashilSeed) : AppTheme.lightTheme(kTashilSeed);
   return base.copyWith(
     // fromSeed's tonal-spot primary is #65558F; pin the approved brand
     // primary in light mode so buttons match the header and native splash.
@@ -67,20 +57,16 @@ ThemeData tashilAuthTheme(BuildContext context) {
 /// they match the native splash exactly in both light and dark mode.
 final ColorScheme kTashilBrandScheme =
     ColorScheme.fromSeed(seedColor: kTashilSeed).copyWith(
-      primary: kTashilSeed,
-      primaryContainer: const Color(0xFFEADDFF),
-      onPrimaryContainer: const Color(0xFF21005D),
-    );
+  primary: kTashilSeed,
+  primaryContainer: const Color(0xFFEADDFF),
+  onPrimaryContainer: const Color(0xFF21005D),
+);
 
 Future<PackageInfo>? _pkg;
 Future<PackageInfo> tashilPackageInfo() => _pkg ??= PackageInfo.fromPlatform();
 
 class TashilVersionText extends StatelessWidget {
-  const TashilVersionText({
-    super.key,
-    required this.color,
-    this.isArabic = true,
-  });
+  const TashilVersionText({super.key, required this.color, this.isArabic = true});
   final Color color;
   final bool isArabic;
 
@@ -170,17 +156,15 @@ class M3ButtonGroup<T> extends StatelessWidget {
     final children = <Widget>[];
     for (var i = 0; i < values.length; i++) {
       if (i > 0) children.add(const SizedBox(width: 8));
-      children.add(
-        Expanded(
-          child: _GroupItem(
-            key: ValueKey('group_item_${values[i]}'),
-            label: labels[i],
-            icon: icons[i],
-            selected: values[i] == selected,
-            onTap: onChanged == null ? null : () => onChanged!(values[i]),
-          ),
+      children.add(Expanded(
+        child: _GroupItem(
+          key: ValueKey('group_item_${values[i]}'),
+          label: labels[i],
+          icon: icons[i],
+          selected: values[i] == selected,
+          onTap: onChanged == null ? null : () => onChanged!(values[i]),
         ),
-      );
+      ));
     }
     return SizedBox(height: 48, child: Row(children: children));
   }
@@ -216,9 +200,7 @@ class _GroupItemState extends State<_GroupItem>
     if (M3Motion.reduced(context)) {
       _shape.value = t;
     } else {
-      _shape.animateWith(
-        SpringSimulation(M3Motion.spatialFast, _shape.value, t, 0),
-      );
+      _shape.animateWith(SpringSimulation(M3Motion.spatialFast, _shape.value, t, 0));
     }
   }
 
@@ -305,15 +287,12 @@ class _GroupItemState extends State<_GroupItem>
                         duration: reduce ? Duration.zero : M3Motion.short4,
                         curve: M3Motion.standard,
                         style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                          color: fg,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                              color: fg,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                        child: Text(widget.label,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
                   ],

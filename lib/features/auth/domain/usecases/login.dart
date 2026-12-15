@@ -28,8 +28,7 @@ class Login implements UseCase<List<Delegate>, LoginParams> {
       // invalid_national_id is raised when the "national ID" is shorter
       // than 6 or longer than 20 characters (a staff password). Fall
       // through to staff in auto mode so HR login is not blocked.
-      final isIdFormat =
-          failure is AuthFailure && failure.code == 'invalid_national_id';
+      final isIdFormat = failure is AuthFailure && failure.code == 'invalid_national_id';
       if (failure is! DelegateCredentialsFailure && !isIdFormat) {
         return Left(failure);
       }
@@ -38,9 +37,7 @@ class Login implements UseCase<List<Delegate>, LoginParams> {
     }, (delegates) => _finish(delegates, params));
   }
 
-  Future<Either<Failure, List<Delegate>>> _loginStaff(
-    LoginParams params,
-  ) async {
+  Future<Either<Failure, List<Delegate>>> _loginStaff(LoginParams params) async {
     // Staff phone lookup reads only `users`. Delegate documents are not
     // consulted, and only a Firebase Auth email marker can continue.
     final result = await repository.getDelegatesByPhone(params.phoneNumber);
@@ -113,9 +110,8 @@ class Login implements UseCase<List<Delegate>, LoginParams> {
     if (!verified.any(isPendingStaffProfile)) return Right(verified);
     final result = await repository.getDelegatesByPhone(phoneNumber);
     return result.fold((failure) => Left(failure), (delegates) {
-      final complete = delegates
-          .where((d) => !isPendingStaffProfile(d))
-          .toList();
+      final complete =
+          delegates.where((d) => !isPendingStaffProfile(d)).toList();
       if (complete.isEmpty) {
         return const Left(
           AuthFailure(

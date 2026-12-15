@@ -115,10 +115,8 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
       final data = Map<String, dynamic>.from(raw);
       final email = data['email'];
       if (email is! String || !email.contains('@')) {
-        debugPrint(
-          'staffPhoneLookup: answer without a usable email '
-          '(keys: ${data.keys.join(',')})',
-        );
+        debugPrint('staffPhoneLookup: answer without a usable email '
+            '(keys: ${data.keys.join(',')})');
         throw const StaffPhoneLookupException('retry');
       }
       String text(String key) {
@@ -145,10 +143,8 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
       if (reason == 'not_found') return null;
       // TAS-655: the code and the server reason, never the phone or email.
       final details = error.details;
-      debugPrint(
-        'staffPhoneLookup: ${error.code} '
-        '(reason: ${details is Map ? details['reason'] : null}) -> $reason',
-      );
+      debugPrint('staffPhoneLookup: ${error.code} '
+          '(reason: ${details is Map ? details['reason'] : null}) -> $reason');
       throw StaffPhoneLookupException(reason);
     } on StaffPhoneLookupException {
       rethrow;

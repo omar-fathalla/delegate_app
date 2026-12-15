@@ -11,7 +11,8 @@
  *      the dlg_ doc does not exist (never overwritten). The legacy doc stays,
  *      so builds without uidScheme keep signing in on the same device.
  *   2. Auth user dlg_ created when missing, with the legacy user's custom
- *      claims. No phone number: the login moves it (ensure_auth_user).
+ *      claims (set again when an existing dlg_ user has no delegate role,
+ *      e.g. a run that stopped between createUser and setCustomUserClaims). No phone number: the login moves it (ensure_auth_user).
  *   3. --disable-legacy (off by default) disables the legacy Auth user. That
  *      breaks every build without uidScheme (v1.14.2 compares
  *      authUser.uid == del.uid), so it is refused unless
@@ -104,6 +105,9 @@ function planDelegate(s, opts) {
   if (!s.dlgUser) {
     if (!s.legacyUser) return {actions, skip: actions.length ? "" : "no_legacy_user"};
     actions.push("create_dlg_user");
+  } else if (s.dlgUser.role !== "delegate" && s.legacyUser) {
+    // A run that created the user but failed on the claims: finish it.
+    actions.push("set_claims");
   }
   if (opts.disableLegacy && s.legacyUser && !s.legacyUser.disabled) actions.push("disable_legacy");
   return {actions, skip: ""};
@@ -124,14 +128,14 @@ async function readState(db, auth, L, id) {
     legacyBinding: legacyB.exists ? legacyB.data() : null,
     dlgBindingExists: dlgB.exists,
     legacyUser: legacyUser ? {disabled: !!legacyUser.disabled, claims: legacyUser.customClaims || {}} : null,
-    dlgUser: dlgUser ? {disabled: !!dlgUser.disabled} : null,
+    dlgUser: dlgUser ? {disabled: !!dlgUser.disabled, role: String((dlgUser.customClaims || {}).role || "")} : null,
   };
 }
 
 async function migrate(args, db, auth, L) {
   const {FieldValue} = require("firebase-admin/firestore");
   const entries = [];
-  const counts = {copy_binding: 0, create_dlg_user: 0, disable_legacy: 0, skipped: 0, nothing: 0};
+  const counts = {copy_binding: 0, create_dlg_user: 0, set_claims: 0, disable_legacy: 0, skipped: 0, nothing: 0};
   for (const id of args.ids) {
     const s = await readState(db, auth, L, id);
     const plan = planDelegate(s, args);
@@ -173,6 +177,9 @@ async function migrate(args, db, auth, L) {
         } catch (err) {
           if (!(err && err.code === "auth/uid-already-exists")) throw err;
         }
+      } else if (a === "set_claims") {
+        await auth.setCustomUserClaims(e.dlgUid, e.legacyClaims || {});
+        e.done.push(a);
       } else if (a === "disable_legacy") {
         await auth.updateUser(e.legacyUid, {disabled: true});
         e.done.push(a);
