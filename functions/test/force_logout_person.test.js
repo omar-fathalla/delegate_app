@@ -197,7 +197,7 @@ test("clear: a failed write never throws (the sign-in goes on) and the log has n
 
 test("delegateLoginV2: the clear runs after createCustomToken (a failed token clears nothing), on the person's copies", () => {
   const src = fs.readFileSync(path.join(__dirname, "../src/delegate_login.ts"), "utf8");
-  const token = src.indexOf("await admin.auth().createCustomToken(uid, claims);");
+  const token = src.indexOf("await admin.auth().createCustomToken(uid);");
   const clear = src.indexOf("await clearReLoginFlags(personCopies(candidates));");
   assert.ok(token > 0 && clear > token, "clear after the token");
   // Called once, and nothing between the token and the clear can swallow a

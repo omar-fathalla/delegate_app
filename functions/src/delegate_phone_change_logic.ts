@@ -11,6 +11,7 @@
  * Auth phone is the requested one, then updates every copy at once.
  */
 import {
+  delegateAuthUids,
   isEgyptianMobile,
   isUaeMobile,
   nationalIdsMatch,
@@ -165,26 +166,34 @@ function stringList(v: unknown): string[] {
 
 /**
  * TAS-1024: phones to find the caller's delegate docs by: the token's and
- * the stored claims' (the token of a custom-token session keeps the phones
- * it was minted with). Ownership is still checked by ownDocs.
+ * the stored claims' (a session minted before TAS-1030 keeps the phones its
+ * custom token carried). Ownership is still checked by ownDocs.
  */
 export function lookupPhones(token: Record<string, unknown>, stored: Record<string, unknown>): string[] {
   return Array.from(new Set([...stringList(token.phones), ...stringList(stored.phones)]));
 }
 
-/** Claims Firebase refuses in a custom token. */
-const RESERVED_TOKEN_CLAIMS = new Set([
-  "acr", "amr", "at_hash", "aud", "auth_time", "azp", "cnf", "c_hash",
-  "exp", "firebase", "iat", "iss", "jti", "nbf", "nonce", "sub",
-]);
-
-/** TAS-1024: claims for the fresh custom token after a phone change. */
-export function sessionClaims(claims: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(claims)) {
-    if (!RESERVED_TOKEN_CLAIMS.has(k)) out[k] = v;
+/**
+ * TAS-1030: the other Auth uids of the same person: legacy (doc id) and
+ * dlg_<hash> (TAS-541) for each of its delegate doc ids, since an earlier
+ * login may have used another chain's copy as primary. Never the caller.
+ */
+export function siblingAuthUids(uid: string, ids: string[]): string[] {
+  const out = new Set<string>();
+  for (const id of ids) {
+    if (typeof id !== "string" || !id) continue;
+    for (const u of delegateAuthUids(id)) if (u !== uid) out.add(u);
   }
-  return out;
+  return Array.from(out);
+}
+
+/**
+ * TAS-1030: stored claims of the sibling uid with the new phones, or null
+ * when it is not a delegate account (nothing to change).
+ */
+export function siblingClaims(stored: Record<string, unknown>, newPhone: string): Record<string, unknown> | null {
+  if (stored.role !== "delegate") return null;
+  return {...stored, phones: phoneQueryVariants(newPhone)};
 }
 
 /** Patch for one delegate copy: write the phone fields that copy uses. */

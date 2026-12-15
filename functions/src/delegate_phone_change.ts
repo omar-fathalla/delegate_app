@@ -21,7 +21,8 @@ import {
   isProbeUid,
   lookupPhones,
   probeUidFor,
-  sessionClaims,
+  siblingAuthUids,
+  siblingClaims,
   toE164,
 } from "./delegate_phone_change_logic";
 
@@ -142,10 +143,10 @@ async function deleteProbe(uid: string): Promise<void> {
 }
 
 /**
- * TAS-1024: a session signed in with a custom token keeps the phones claim
- * it was minted with (custom token claims win over setCustomUserClaims on
- * refresh), so after a change the token still lists the old number. The
- * stored claims carry the new one; ownership still comes from the token ids.
+ * TAS-1024: sessions minted before TAS-1030 carry the phones claim in the
+ * custom token itself, which wins over setCustomUserClaims on refresh, so
+ * after a change their token still lists the old number. The stored claims
+ * carry the new one; ownership still comes from the token ids.
  */
 async function loadOwn(
   uid: string,
@@ -287,14 +288,20 @@ export const confirmDelegatePhoneChange = functions
     // phone number on the Auth user does).
     const claims = nextClaims(before, newPhone);
     await admin.auth().setCustomUserClaims(uid, claims);
-    // TAS-1024: the caller's session still carries the old phones (custom
-    // token claims), which rules use to read delegate docs. Builds that ask
-    // get a fresh custom token with the new claims and sign in with it.
-    // Older builds keep the old session until they sign in again.
+    const siblingFailures = await updateSiblingClaims(uid, [...siblingIds(token), ...own.map((x) => x.id)], newPhone);
+    if (siblingFailures > 0) {
+      // TAS-1030 (Grok): a trace to follow up; the change itself is done.
+      await ref.set({siblingClaimsPending: siblingFailures}, {merge: true});
+    }
+    // TAS-1024: a session minted before TAS-1030 still carries the old
+    // phones (custom token claims), which rules use to read delegate docs.
+    // Builds that ask get a fresh custom token (no developer claims, so it
+    // reads the stored ones) and sign in with it.
     let sessionToken: string | undefined;
     if (d.renewSession === true) {
       try {
-        sessionToken = await admin.auth().createCustomToken(uid, sessionClaims(claims));
+        // TAS-1030: no developer claims; the new session reads the stored ones.
+        sessionToken = await admin.auth().createCustomToken(uid);
       } catch (error) {
         // The change is done; the app falls back to a token refresh.
         console.error("confirmDelegatePhoneChange session token failed", {uid, code: authCode(error)});
@@ -304,6 +311,36 @@ export const confirmDelegatePhoneChange = functions
     console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed});
     return {ok: true, phoneNumber: newPhone, copies: own.length, ...(sessionToken ? {sessionToken} : {})};
   });
+
+/**
+ * TAS-1030: the other Auth uid of this delegate keeps its stored phones
+ * otherwise, and a device on it keeps reading by the old number. Best
+ * effort: the change itself is done.
+ */
+async function updateSiblingClaims(uid: string, ids: string[], newPhone: string): Promise<number> {
+  let failures = 0;
+  for (const sibling of siblingAuthUids(uid, ids)) {
+    try {
+      const user = await admin.auth().getUser(sibling);
+      const next = siblingClaims((user.customClaims || {}) as Record<string, unknown>, newPhone);
+      if (next) await admin.auth().setCustomUserClaims(sibling, next);
+    } catch (error) {
+      if (authCode(error) === "auth/user-not-found") continue;
+      failures += 1;
+      console.error("confirmDelegatePhoneChange sibling claims failed", {uid, code: authCode(error)});
+    }
+  }
+  return failures;
+}
+
+function siblingIds(token: Record<string, unknown>): string[] {
+  const ids: string[] = [];
+  if (typeof token.delegateId === "string") ids.push(token.delegateId);
+  if (Array.isArray(token.delegateIds)) {
+    for (const v of token.delegateIds) if (typeof v === "string") ids.push(v);
+  }
+  return ids;
+}
 
 /**
  * TAS-1005: confirm with the probe user's ID token. The token is checked
