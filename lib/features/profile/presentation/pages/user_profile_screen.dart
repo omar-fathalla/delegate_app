@@ -125,7 +125,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     setState(() {
       _firestoreUserData = {...?_firestoreUserData, 'phoneNumber': newPhone};
     });
-    showTashilSnackBarOn(messenger, l10n.phoneChangeDone);
+    // TAS-1036: queued after a «sign in again» message from the sheet.
+    showTashilSnackBarOn(messenger, l10n.phoneChangeDone, replace: false);
     // TAS-1024: the session, the saved copies and the AuthBloc take the new
     // number, so the profile opened again (from the header, with the
     // AuthBloc's delegate) shows it too.

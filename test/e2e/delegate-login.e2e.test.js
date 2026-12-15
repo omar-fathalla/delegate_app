@@ -104,6 +104,22 @@ test("delegateLoginV2 -> custom token -> 1.14.3 self-read query and own doc get"
   await signOut(auth);
 });
 
+test("TAS-1036: a session token minted, then the uid revoked, still signs in and refreshes", async () => {
+  const r = await callLogin({phone: PHONE, nationalId: NID, deviceId: "e2e-device-0001", deviceModel: "E2E"});
+  assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 200));
+  const first = await signInWithCustomToken(auth, r.body.result.token);
+  const uid = first.user.uid;
+  // Same order as confirmDelegatePhoneChange: mint, revoke, then the app signs in.
+  const sessionToken = await admin.auth().createCustomToken(uid);
+  await admin.auth().revokeRefreshTokens(uid);
+  const cred = await signInWithCustomToken(auth, sessionToken);
+  const tok = await cred.user.getIdTokenResult(true);
+  assert.equal(tok.claims.role, "delegate");
+  const snap = await getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", egyptianPhoneVariants(PHONE))));
+  assert.equal(snap.size, 1);
+  await signOut(auth);
+});
+
 test("TAS-450: a pending delegate gets inactiveReason pending_review; wrong ID gets none", async () => {
   const fs = admin.firestore();
   const phone = "01044443333";

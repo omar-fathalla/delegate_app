@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
-import {extractNationalId, extractPhone, phoneQueryVariants} from "./delegate_login_logic";
+import {OTP_ENFORCEMENT_DOC, extractNationalId, extractPhone, phoneQueryVariants} from "./delegate_login_logic";
+import {applyPhoneChangeRevokes, parseRevokeOnPhoneChange} from "./phone_change_revoke";
 import {callerDelegateId} from "./caller_delegate_id";
 import {
   Denial,
@@ -291,7 +292,8 @@ export const confirmDelegatePhoneChange = functions
     // phone number on the Auth user does).
     const claims = nextClaims(before, newPhone);
     await admin.auth().setCustomUserClaims(uid, claims);
-    const siblingFailures = await updateSiblingClaims(uid, [...siblingIds(token), ...own.map((x) => x.id)], newPhone);
+    const allIds = [...siblingIds(token), ...own.map((x) => x.id)];
+    const siblingFailures = await updateSiblingClaims(uid, allIds, newPhone);
     if (siblingFailures > 0) {
       // TAS-1030 (Grok): a trace to follow up; the change itself is done.
       await ref.set({siblingClaimsPending: siblingFailures}, {merge: true});
@@ -311,8 +313,36 @@ export const confirmDelegatePhoneChange = functions
       }
     }
     const renewed = sessionToken !== undefined;
-    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed});
-    return {ok: true, phoneNumber: newPhone, copies: own.length, ...(sessionToken ? {sessionToken} : {})};
+    // TAS-1036: behind a flag, before the return (the app signs in with the
+    // session token after it, so the new session is not revoked).
+    const revokes = await applyPhoneChangeRevokes({
+      revokeRefreshTokens: (u) => admin.auth().revokeRefreshTokens(u),
+      storedClaims: async (u) => {
+        try {
+          return ((await admin.auth().getUser(u)).customClaims || {}) as Record<string, unknown>;
+        } catch (error) {
+          if (authCode(error) === "auth/user-not-found") return null;
+          throw error;
+        }
+      },
+    }, {
+      enabled: await readRevokeOnPhoneChange(),
+      callerUid: uid,
+      sessionTokenMinted: renewed,
+      siblingUids: siblingAuthUids(uid, allIds),
+    });
+    if (revokes.failures > 0) {
+      console.error("confirmDelegatePhoneChange revoke failed", {uid, failures: revokes.failures});
+      await ref.set({revokePending: revokes.failures}, {merge: true});
+    }
+    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed, revoked: revokes.callerRevoked});
+    return {
+      ok: true,
+      phoneNumber: newPhone,
+      copies: own.length,
+      ...(sessionToken ? {sessionToken} : {}),
+      ...(revokes.callerRevoked ? {revoked: true} : {}),
+    };
   });
 
 /**
@@ -334,6 +364,17 @@ async function updateSiblingClaims(uid: string, ids: string[], newPhone: string)
     }
   }
   return failures;
+}
+
+async function readRevokeOnPhoneChange(): Promise<boolean> {
+  try {
+    const snap = await admin.firestore().doc(OTP_ENFORCEMENT_DOC).get();
+    return parseRevokeOnPhoneChange(snap.exists ? snap.data() : null);
+  } catch (error) {
+    // Off when the flag cannot be read: nobody is signed out by surprise.
+    console.error("confirmDelegatePhoneChange revoke flag read failed");
+    return false;
+  }
 }
 
 function siblingIds(token: Record<string, unknown>): string[] {

@@ -1,6 +1,7 @@
 // TAS-112: the delegate changes its own phone number. Step 1: new number +
 // national ID (server checks both). Step 2: the code sent to the new number.
 // The server then updates every copy of the delegate.
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
@@ -293,6 +294,10 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
         };
   }
 
+  /// TAS-1036: the server revoked the old sessions and signing in with the
+  /// new one failed, so this session ends within the hour.
+  bool _mustSignInAgain = false;
+
   Future<String> _confirmAndRenew() async {
     final done = await _api.confirmChange(
       probeIdToken: _probeOtp?.probeIdToken,
@@ -305,11 +310,13 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
         await _renewSession(token);
         renewed = true;
       } catch (e) {
-        // The change is applied; the old session keeps working until the
-        // next sign-in, and the server finds the profile by stored claims.
+        // The change is applied. Without a revoke the old session keeps
+        // working until the next sign-in (the server finds the profile by
+        // stored claims); after one it ends at its next refresh.
         debugPrint('phone change session renew failed: $e');
       }
     }
+    _mustSignInAgain = done.revoked && !renewed;
     if (!renewed) {
       try {
         await _refreshToken();
@@ -341,7 +348,13 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     });
     try {
       final phone = await _confirmAndRenew();
-      if (mounted) Navigator.of(context).pop(phone);
+      if (!mounted) return;
+      if (_mustSignInAgain) {
+        // TAS-1036: say it now rather than sign the delegate out by surprise.
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger != null) showTashilSnackBarOn(messenger, l10n.phoneChangeSignInAgain);
+      }
+      Navigator.of(context).pop(phone);
     } on PhoneChangeException catch (e) {
       _finishing = null;
       if (mounted) {
