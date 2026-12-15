@@ -69,6 +69,18 @@ Delegate? taskStaffCopy(
   return null;
 }
 
+/// TAS-1028: waits before reading the task again after a network error.
+/// A push tapped right after the app comes back from the background often
+/// meets a network that is still waking up (seen: `unavailable`, «Unable to
+/// resolve host firestore.googleapis.com»), so the first read fails while a
+/// retry a moment later works. The page keeps its spinner during these waits
+/// and shows «retry» only when they are all used.
+const taskLoadRetryDelays = [
+  Duration(seconds: 1),
+  Duration(seconds: 2),
+  Duration(seconds: 4),
+];
+
 /// TAS-532: roles that see every chain (rules: global staff), so a task of
 /// another chain opens as it is, without a switch.
 bool _seesEveryChain(UserRole role) =>
@@ -192,8 +204,7 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
           .doc(org)
           .collection('tasks')
           .doc(id);
-      final fetch = widget.fetchTask;
-      final snap = fetch != null ? await fetch(ref) : await ref.getResilient();
+      final snap = await _readTask(ref);
       if (!mounted) return;
       if (!snap.exists) {
         setState(() {
@@ -247,6 +258,32 @@ class _TaskDetailsLoaderScreenState extends State<TaskDetailsLoaderScreen> {
         return;
       }
       setState(() => _error = e);
+    }
+  }
+
+  /// TAS-1028: reads [ref], again after each of [taskLoadRetryDelays] while
+  /// the error is a network one ([taskLoadErrorIsTransient]). Any other error
+  /// (a refusal, a bad document) is thrown at once.
+  Future<DocumentSnapshot<Map<String, dynamic>>> _readTask(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    final fetch = widget.fetchTask;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return fetch != null ? await fetch(ref) : await ref.getResilient();
+      } catch (e) {
+        final retry =
+            mounted &&
+            attempt < taskLoadRetryDelays.length &&
+            taskLoadErrorIsTransient(e);
+        debugPrint(
+          'TaskDetailsLoader: read ${ref.path} failed '
+          '(attempt ${attempt + 1}${retry ? ', will retry' : ''}): $e',
+        );
+        if (!retry) rethrow;
+        await Future<void>.delayed(taskLoadRetryDelays[attempt]);
+        if (!mounted) rethrow;
+      }
     }
   }
 
@@ -484,3 +521,18 @@ bool taskLoadErrorMeansMissing(Object e) =>
     e is FirebaseException &&
     e.code == 'permission-denied' &&
     firestoreHasAuthUser();
+
+/// TAS-1028: whether a failed task read is a network hiccup worth trying
+/// again by itself (offline, DNS not ready, a timed-out call, a token being
+/// refreshed), not an answer from the server.
+@visibleForTesting
+bool taskLoadErrorIsTransient(Object e) {
+  if (e is TimeoutException) return true;
+  if (e is! FirebaseException) return false;
+  return const {
+    'unavailable',
+    'deadline-exceeded',
+    'unauthenticated',
+    'aborted',
+  }.contains(e.code);
+}

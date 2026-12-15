@@ -564,6 +564,72 @@ void main() {
     expect(find.byKey(const Key('task_loader_missing')), findsNothing);
   });
 
+  // TAS-1028: a push of chain o2 tapped while the app wakes up from the
+  // background: the network is not back yet (`unavailable`), so the first
+  // reads fail. The page waits and reads again instead of «حدث خطأ».
+  testWidgets('network not back yet: reads again, then offers the switch', (
+    tester,
+  ) async {
+    final o1 = _copy(uid: 'd-o1', org: 'o1');
+    final o2 = _copy(uid: 'd-o2', org: 'o2');
+    when(
+      () => repo.getCachedAllDelegates(),
+    ).thenAnswer((_) async => Right([o1, o2]));
+    await seed('o2', 't1', _task(assignedTo: 'd-o2'));
+    var calls = 0;
+    final r = router(
+      '/tasks/t1?org=o2',
+      extra: o1,
+      fetch: (ref) async {
+        calls++;
+        if (calls <= 2) {
+          throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'unavailable',
+          );
+        }
+        return ref.get();
+      },
+    );
+    addTearDown(r.dispose);
+    await tester.pumpWidget(app(r));
+    await _settle(tester);
+
+    // Still waiting, no error while the retries run.
+    expect(find.byKey(const Key('task_loader_error')), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await _settle(tester);
+
+    expect(calls, 3);
+    expect(find.byKey(const Key('task_loader_error')), findsNothing);
+    expect(find.byKey(const Key('task_loader_switch_chain')), findsOneWidget);
+  });
+
+  testWidgets('network never comes back: error with retry after the waits', (
+    tester,
+  ) async {
+    final o1 = _copy(uid: 'd-o1', org: 'o1');
+    var calls = 0;
+    final r = router(
+      '/tasks/t1?org=o2',
+      extra: o1,
+      fetch: (_) async {
+        calls++;
+        throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+      },
+    );
+    addTearDown(r.dispose);
+    await tester.pumpWidget(app(r));
+    await tester.pump(const Duration(seconds: 8));
+    await _settle(tester);
+
+    expect(calls, taskLoadRetryDelays.length + 1);
+    expect(find.byKey(const Key('task_loader_error')), findsOneWidget);
+    expect(find.byType(FilledButton), findsOneWidget);
+  });
+
   testWidgets('org in the link but no signed-in copy: error with retry', (
     tester,
   ) async {
