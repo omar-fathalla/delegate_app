@@ -1152,7 +1152,8 @@ class _LoginScreenState extends State<LoginScreen>
           StaffResetOutcome.failed => l10n.resetLinkFailed,
           // TAS-1035: App Check rejected the request.
           StaffResetOutcome.appCheck => l10n.appCheckRejected,
-          _ => l10n.resetLinkSentIfRegistered,
+          StaffResetOutcome.sent ||
+          StaffResetOutcome.invalidPhone => l10n.resetLinkSentIfRegistered,
         });
         return;
       }

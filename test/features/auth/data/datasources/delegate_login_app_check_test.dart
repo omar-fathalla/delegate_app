@@ -11,7 +11,10 @@ class _MockFunctions extends Mock implements FirebaseFunctions {}
 
 class _MockCallable extends Mock implements HttpsCallable {}
 
-Future<String> _reasonFor(FirebaseFunctionsException error) async {
+Future<String> _reasonFor(
+  FirebaseFunctionsException error, {
+  bool sessionOk = true,
+}) async {
   final functions = _MockFunctions();
   final callable = _MockCallable();
   when(() => functions.httpsCallable('delegateLoginV2')).thenReturn(callable);
@@ -19,6 +22,7 @@ Future<String> _reasonFor(FirebaseFunctionsException error) async {
   try {
     await FirebaseDelegateLoginApi(
       functions,
+      authTokenCheck: () async => sessionOk,
     ).login(phone: '01000000000', nationalId: '1', deviceId: 'aid_x');
   } on DelegateLoginException catch (e) {
     return e.reason;
@@ -46,6 +50,21 @@ void main() {
         ),
       ),
       'app_check',
+    );
+  });
+
+  // A refused Firebase Auth ID token gives the same bare answer: when the
+  // signed-in session no longer refreshes it is not App Check.
+  test('a broken session is not App Check (try again)', () async {
+    expect(
+      await _reasonFor(
+        FirebaseFunctionsException(
+          code: 'unauthenticated',
+          message: 'Unauthenticated',
+        ),
+        sessionOk: false,
+      ),
+      'unavailable',
     );
   });
 

@@ -38,9 +38,21 @@ void main() {
             message: 'Unauthenticated',
             details: details,
           ),
+          authTokenCheck: () async => true,
         );
         expect(await api.request('01012345678'), StaffResetOutcome.appCheck);
       }
+    });
+
+    test('a broken signed-in session stays failed, not App Check', () async {
+      final api = StaffPasswordResetApi(
+        call: (_) async => throw FirebaseFunctionsException(
+          code: 'unauthenticated',
+          message: 'Unauthenticated',
+        ),
+        authTokenCheck: () async => false,
+      );
+      expect(await api.request('01012345678'), StaffResetOutcome.failed);
     });
 
     test('unauthenticated with a server reason stays failed', () async {

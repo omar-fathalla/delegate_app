@@ -1,4 +1,6 @@
 import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart'
+    show appCheckRejectedMessage;
 import 'package:delegate_app/features/auth/presentation/auth_error_message.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter/widgets.dart';
@@ -58,4 +60,10 @@ void main() {
       expect(text('app_check'), isNot(text('unavailable')));
     });
   }
+
+  // TAS-1035: the data-layer fallback text is the Arabic ARB text.
+  test('appCheckRejectedMessage matches the Arabic ARB text', () async {
+    final l = await AppLocalizations.delegate.load(const Locale('ar'));
+    expect(appCheckRejectedMessage, l.appCheckRejected);
+  });
 }
