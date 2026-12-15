@@ -17,6 +17,7 @@ import {
   type HoldOp,
   type HoldChangePlan,
 } from "./holds";
+import {delegateAuthUids} from "./delegate_login_logic";
 
 type Db = FirebaseFirestore.Firestore;
 
@@ -116,12 +117,17 @@ export async function applyHoldChange(db: Db, args: ApplyHoldArgs): Promise<Hold
     return plan;
   }).then(async (plan) => {
     if (shouldRevokeRefreshTokens(plan)) {
-      try {
-        const revoke = args.revokeRefreshTokens ??
-          ((uid: string) => getAuth().revokeRefreshTokens(uid));
-        await revoke(args.uid);
-      } catch (e) {
-        logger.warn("revokeRefreshTokens failed after hold", {message: String(e)});
+      // TAS-541: the delegate may be signed in on the legacy uid (doc id) or
+      // on dlg_<hash>; close both. One failing (e.g. user-not-found for the
+      // account that was never created) must not skip the other.
+      const revoke = args.revokeRefreshTokens ??
+        ((uid: string) => getAuth().revokeRefreshTokens(uid));
+      for (const authUid of delegateAuthUids(args.uid)) {
+        try {
+          await revoke(authUid);
+        } catch (e) {
+          logger.warn("revokeRefreshTokens failed after hold", {message: String(e)});
+        }
       }
     }
     return plan;

@@ -10533,6 +10533,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'هذا الرقم مرتبط بحساب آخر. لا يمكن ربطه بهذا الحساب.';
 
   @override
+  String get phoneOtpRetrySignIn => 'حاول تسجيل الدخول مرة أخرى.';
+
+  @override
   String get phoneOtpNotSignedIn => 'انتهت جلسة الدخول. سجّل الدخول من جديد.';
 
   @override

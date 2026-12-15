@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 import {extractNationalId, extractPhone, phoneQueryVariants} from "./delegate_login_logic";
+import {callerDelegateId} from "./caller_delegate_id";
 import {
   Denial,
   OwnDelegateDoc,
@@ -276,7 +277,9 @@ export const confirmDelegatePhoneChange = functions
     batch.set(ref, {status: "done", doneAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
     batch.set(db.collection(AUDIT).doc(), {
       type: "delegate_phone_change_otp",
-      delegateUid: uid,
+      // TAS-541: the delegate doc id, not the Auth uid (dlg_<hash> on new builds).
+      delegateUid: callerDelegateId(uid, token),
+      authUid: uid,
       paths: own.map((d) => d.ref.path),
       oldPhoneMasked: maskPhone(oldPhone),
       newPhoneMasked: maskPhone(newPhone),

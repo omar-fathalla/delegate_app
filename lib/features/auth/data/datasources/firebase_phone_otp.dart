@@ -180,7 +180,7 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
         // The callable must carry the phone sign-in's token, not a cached one.
         await user.getIdToken(true);
       } on FirebaseAuthException catch (again) {
-        throw phoneOtpExceptionForCode(again.code);
+        throw _linkFailure(again.code, user);
       }
       await _confirmServerPossession();
       return;
@@ -193,10 +193,10 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
         try {
           await user.reauthenticateWithCredential(credential);
         } on FirebaseAuthException catch (again) {
-          throw phoneOtpExceptionForCode(again.code);
+          throw _linkFailure(again.code, user);
         }
       } else {
-        throw phoneOtpExceptionForCode(error.code);
+        throw _linkFailure(error.code, user);
       }
     }
 
@@ -250,6 +250,14 @@ class FirebaseDelegatePhoneOtpClient implements DelegatePhoneOtpClient {
     }
   }
 }
+
+/// TAS-541: the uid is read only for `credential-already-in-use`, the one
+/// code whose meaning depends on the session (dlg_ or not).
+PhoneOtpLinkException _linkFailure(String code, User user) =>
+    phoneOtpExceptionForCode(
+      code,
+      uid: code == 'credential-already-in-use' ? user.uid : null,
+    );
 
 /// Failure kind for a `confirmDelegateOtp` reason (TAS-746).
 PhoneOtpLinkFailure failureForConfirmReason(String reason) {
