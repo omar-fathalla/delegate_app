@@ -751,12 +751,18 @@ service firebase.storage {
     // other chain under another id than storageMyDelegateId() is refused
     // (known, TAS-719). Staff rules are the old path's; the company match
     // above leaves leave_attachments out.
+    // TAS-1019: one branch per request, never both. The token's primary
+    // company: callerDelegateMayWriteStorage (exists + get, two reads). Any
+    // other company, also one in companyIds: that company's delegate doc
+    // (delegateTokenWritesInChainDoc, one get), so the hold is checked on the
+    // company of the path and a request never needs a third read (Storage
+    // allows two; over the limit the rule errors and denies).
     function leaveChainDelegateWrite(orgId, compId, uid) {
       return storageIsSelf(uid)
-        && ((delegateTokenOwnsCompany(compId)
-            && orgId == request.auth.token.get('orgId', '')
+        && (compId == request.auth.token.get('companyId', '')
+          ? (orgId == request.auth.token.get('orgId', '')
             && callerDelegateMayWriteStorage())
-          || delegateTokenWritesInChainDoc(orgId, compId));
+          : delegateTokenWritesInChainDoc(orgId, compId));
     }
     match /organizations/{orgId}/companies/{compId}/leave_attachments/{uid}/{allPaths=**} {
       allow read: if isDelegateToken()

@@ -8,6 +8,11 @@
 /// tashil-dev. A delegate with no `organizationUID` (old data) keeps the old
 /// path `leave_attachments/{co}/{uid}/{file}`, so the path never holds an
 /// empty segment.
+///
+/// TAS-1019: a blank `companyUID` or `uid` would give `companies//` (or
+/// `leave_attachments//`), which no rule allows, so the request is refused
+/// here with an [ArgumentError] before any upload; the leave dialog shows
+/// its usual send error.
 String leaveAttachmentStoragePath({
   required String organizationUID,
   required String companyUID,
@@ -16,6 +21,12 @@ String leaveAttachmentStoragePath({
 }) {
   final org = organizationUID.trim();
   final co = companyUID.trim();
+  if (co.isEmpty) {
+    throw ArgumentError.value(companyUID, 'companyUID', 'must not be empty');
+  }
+  if (uid.trim().isEmpty) {
+    throw ArgumentError.value(uid, 'uid', 'must not be empty');
+  }
   if (org.isEmpty) return 'leave_attachments/$co/$uid/$fileName';
   return 'organizations/$org/companies/$co/leave_attachments/$uid/$fileName';
 }
