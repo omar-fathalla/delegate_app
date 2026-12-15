@@ -3375,6 +3375,10 @@
   "@phoneChangeErrGeneric": {
     "description": "TAS-112 delegate phone change"
   },
+  "phoneChangeSignInAgain": "Your number changed. You will be signed out now; sign in again with the new number.",
+  "@phoneChangeSignInAgain": {
+    "description": "TAS-1036: old sessions were revoked and the new session could not start."
+  },
   "phoneChangeErrNoProfile": "We could not find your profile for this number. Sign out and sign in again with your new number.",
   "@phoneChangeErrNoProfile": {
     "description": "TAS-1024: phone change refused because the session number found no profile."

@@ -6714,6 +6714,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Try again in a moment.'**
   String get phoneChangeErrGeneric;
 
+  /// TAS-1036: old sessions were revoked and the new session could not start.
+  ///
+  /// In en, this message translates to:
+  /// **'Your number changed. You will be signed out now; sign in again with the new number.'**
+  String get phoneChangeSignInAgain;
+
   /// TAS-1024: phone change refused because the session number found no profile.
   ///
   /// In en, this message translates to:
