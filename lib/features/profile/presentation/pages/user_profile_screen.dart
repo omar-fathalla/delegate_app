@@ -40,6 +40,15 @@ import 'package:delegate_app/features/profile/presentation/widgets/delegate_phon
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_applied.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 
+/// TAS-1024: the shell passes the delegate it was opened with (route extra),
+/// which a profile edit in this run (a new phone) does not update; the
+/// AuthBloc copy does. The same document (same uid) takes the AuthBloc copy.
+Delegate? profileDelegateFor(Delegate? passed, Delegate? session) {
+  if (passed == null) return null;
+  if (session != null && session.uid == passed.uid) return session;
+  return passed;
+}
+
 /// صفحة الملف الشخصي للمستخدم
 /// User Profile Screen with ability to change password and photo
 /// TAS-72: whether the profile screen offers the name / email / phone edit.
@@ -97,7 +106,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _delegate = widget.delegate;
+    Delegate? session;
+    try {
+      final authState = context.read<AuthBloc>().state;
+      if (authState is AuthAuthenticated) session = authState.delegate;
+    } catch (_) {
+      // No AuthBloc above this screen (tests, isolated routes).
+    }
+    _delegate = profileDelegateFor(widget.delegate, session);
     _loadUserData();
   }
 
