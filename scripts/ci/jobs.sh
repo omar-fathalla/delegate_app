@@ -241,7 +241,8 @@ job_mac-gate() {
           TASHIL_PREFLIGHT_KEEP_BOOT=1 TASHIL_PROJECT_STORE="$art" TASHIL_PROJECT_STORE_MEDIA="$art" \
             bash scripts/mac_gate_preflight.sh ;;
         apk)
-          # TAS-1031: local APK for emulators / the M31 queue (stays on the Mac).
+          # TAS-1031: local APK for emulators / the M31 queue. It carries the fixed
+          # dev App Check token: never attach it to a ticket or send it to anyone.
           bash "$CI_DIR/app_check_debug_define.sh" \
             flutter build apk --flavor dev --dart-define=ENV=dev --dart-define=GIT_SHA="$sha" ;;
         maestro)

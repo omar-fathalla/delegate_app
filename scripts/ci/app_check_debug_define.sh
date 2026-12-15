@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 # TAS-1031: run a dev build command with the fixed tashil-dev App Check debug
-# token, without the value ever reaching the command line or a log.
+# token. This script never prints the value and never puts it in plain text on
+# the command line (it goes in through a private temp file).
+#
+# Where the value still ends up (all local, never commit or share them):
+# - Flutter base64-encodes every define into DART_DEFINES: it stays in the
+#   gitignored ios/Flutter/Generated.xcconfig and flutter_export_environment.sh,
+#   and is on the Gradle / xcodebuild command line, so a `-v` / `--verbose`
+#   build log contains it (base64). Keep verbose logs of these builds out of
+#   Linear, PRs and shared artifacts.
+# - The built app (APK / .app) contains it: an APK from these builds must not
+#   be attached to a ticket or sent to anyone.
+# - The Firebase debug provider itself prints the token to logcat / the Xcode
+#   console on every launch (SDK behaviour, also before TAS-1031).
 #
 #   bash scripts/ci/app_check_debug_define.sh flutter build apk --flavor dev --dart-define=ENV=dev
 #   bash scripts/ci/app_check_debug_define.sh flutter run --flavor dev --dart-define=ENV=dev
