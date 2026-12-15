@@ -9,7 +9,7 @@ ENV_NAME="${1:-prod}"
 cd "$(dirname "$0")/.."
 key_of() { grep -A1 "static const String $1" lib/core/config/maps_keys.dart | grep -o "'[^']*'" | tr -d "'"; }
 # TAS-1032: App Check reCAPTCHA Enterprise site keys (lib/core/config/app_env.dart).
-ac_key_of() { grep -A1 "static const String $1" lib/core/config/app_env.dart | grep -o "'[^']*'" | tr -d "'"; }
+ac_key_of() { { grep -A1 "static const String $1" lib/core/config/app_env.dart | grep -o "'[^']*'" | tr -d "'"; } || true; }
 check_app_check_key() { # check_app_check_key <wanted const> <forbidden const>
   local want bad
   want="$(ac_key_of "$1")"; bad="$(ac_key_of "$2")"

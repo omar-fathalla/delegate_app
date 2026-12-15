@@ -70,16 +70,18 @@ bool appCheckUsesDebugProvider({
 /// Unlike mobile, a dev *release* web build uses reCAPTCHA Enterprise (the
 /// tashil-dev key allows the dev hosting origins and localhost), because a web
 /// debug provider without a registered token gives no valid token. Only
-/// non-release runs use the debug provider, with the fixed dev token on
-/// ENV=dev ([appCheckDebugToken]); a prod non-release run gets the SDK's
-/// random debug token, like the Angular web's `ng serve`.
+/// non-release ENV=dev runs use the debug provider, with the fixed dev token
+/// ([appCheckDebugToken], registered on the tashil-dev web app). A prod
+/// non-release run keeps reCAPTCHA Enterprise: a debug provider there would
+/// print a random production debug token, and registering one on production
+/// would be an App Check bypass (TAS-1032 code review).
 @visibleForTesting
 WebProvider appCheckWebProvider({
   bool releaseMode = kReleaseMode,
   bool isDev = AppEnv.isDev,
   String token = const String.fromEnvironment('APP_CHECK_DEBUG_TOKEN'),
 }) {
-  if (!releaseMode) {
+  if (!releaseMode && isDev) {
     return WebDebugProvider(
       debugToken: appCheckDebugToken(
         usesDebugProvider: true,

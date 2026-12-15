@@ -202,14 +202,17 @@ void main() {
       expect((p as WebDebugProvider).debugToken, isNull);
     });
 
-    test('prod non-release web never sends the dev token', () {
-      final p = appCheckWebProvider(
-        releaseMode: false,
-        isDev: false,
-        token: token,
-      );
-      expect(p, isA<WebDebugProvider>());
-      expect((p as WebDebugProvider).debugToken, isNull);
-    });
+    test(
+      'prod non-release web keeps reCAPTCHA Enterprise (no debug token)',
+      () {
+        final p = appCheckWebProvider(
+          releaseMode: false,
+          isDev: false,
+          token: token,
+        );
+        expect(p, isA<ReCaptchaEnterpriseProvider>());
+        expect(p.siteKey, AppEnv.prodAppCheckWebSiteKey);
+      },
+    );
   });
 }
