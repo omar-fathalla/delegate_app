@@ -247,15 +247,27 @@ class SessionManagementService {
   };
 
   /// TAS-1037: true only when [refresh] (a forced ID token refresh) fails
-  /// with one of [revokedAuthCodes].
-  static Future<bool> tokenRevokedBy(Future<Object?> Function() refresh) async {
+  /// with one of [revokedAuthCodes], or fails and the SDK then dropped the
+  /// user ([signedOutAfter]): Firebase Auth signs the user out only when the
+  /// server refuses the refresh token, never on a network error. On the
+  /// tashil-dev emulator (15 Dec) the revoked refresh signed the user out
+  /// with a code outside the list, so the code alone is not enough.
+  static Future<bool> tokenRevokedBy(
+    Future<Object?> Function() refresh, {
+    bool Function()? signedOutAfter,
+  }) async {
     try {
       await refresh().timeout(sessionReadTimeout);
       return false;
     } on FirebaseAuthException catch (e) {
-      return revokedAuthCodes.contains(e.code);
-    } catch (_) {
+      debugPrint('TAS-1037 token refresh refused: ${e.code}');
+      if (revokedAuthCodes.contains(e.code)) return true;
+      return signedOutAfter?.call() ?? false;
+    } on TimeoutException {
       return false;
+    } catch (e) {
+      debugPrint('TAS-1037 token refresh failed: ${e.runtimeType}');
+      return signedOutAfter?.call() ?? false;
     }
   }
 
@@ -263,14 +275,19 @@ class SessionManagementService {
   /// With no user there is nothing to refresh (TAS-583 / the auto-login
   /// user check handle that case).
   static Future<bool> authTokenRevoked({FirebaseAuth? auth}) async {
+    final FirebaseAuth fa;
     final User? user;
     try {
-      user = (auth ?? FirebaseAuth.instance).currentUser;
+      fa = auth ?? FirebaseAuth.instance;
+      user = fa.currentUser;
     } catch (_) {
       return false;
     }
     if (user == null) return false;
-    return tokenRevokedBy(() => user!.getIdToken(true));
+    return tokenRevokedBy(
+      () => user!.getIdToken(true),
+      signedOutAfter: () => fa.currentUser == null,
+    );
   }
 
   /// Statuses the server treats as a deleted copy

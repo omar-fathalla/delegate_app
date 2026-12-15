@@ -283,6 +283,38 @@ void main() {
       }
     });
 
+    test(
+      'an unknown refusal counts only when the SDK dropped the user',
+      () async {
+        Future<Object?> refuse() async =>
+            throw FirebaseAuthException(code: 'unknown');
+        expect(
+          await SessionManagementService.tokenRevokedBy(
+            refuse,
+            signedOutAfter: () => true,
+          ),
+          isTrue,
+        );
+        expect(
+          await SessionManagementService.tokenRevokedBy(
+            refuse,
+            signedOutAfter: () => false,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('a timeout keeps the session even if the user is gone', () async {
+      expect(
+        await SessionManagementService.tokenRevokedBy(
+          () async => throw TimeoutException('slow'),
+          signedOutAfter: () => true,
+        ),
+        isFalse,
+      );
+    });
+
     test('network errors, timeouts and success keep the session', () async {
       expect(
         await SessionManagementService.tokenRevokedBy(
