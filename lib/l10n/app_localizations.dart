@@ -308,6 +308,12 @@ abstract class AppLocalizations {
   /// **'Sign-in is temporarily unavailable. Please try again.'**
   String get loginTemporarilyUnavailable;
 
+  /// TAS-1035: App Check rejected a sign-in, staff lookup or password reset call (not wrong data, not an expired session).
+  ///
+  /// In en, this message translates to:
+  /// **'This app version or device could not be verified. Update the app from the store, and contact support if the problem continues.'**
+  String get appCheckRejected;
+
   /// Remember me checkbox label
   ///
   /// In en, this message translates to:

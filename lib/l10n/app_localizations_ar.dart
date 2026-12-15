@@ -122,6 +122,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر تسجيل الدخول حالياً. يرجى المحاولة مرة أخرى.';
 
   @override
+  String get appCheckRejected =>
+      'النسخة دي من التطبيق أو الجهاز ده مش متأكد منه. حدّث التطبيق من المتجر، ولو المشكلة فضلت كلّم الدعم الفني.';
+
+  @override
   String get rememberMe => 'تذكرني';
 
   @override

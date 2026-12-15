@@ -190,6 +190,8 @@ void main() {
       ('slow_network', 'slow_network', 'النت بطيء. استنى ثواني وجرّب تاني.'),
       ('retry', 'unavailable', 'فيه مشكلة عندنا. جرّب تاني.'),
       ('unavailable', 'unavailable', 'فيه مشكلة عندنا. جرّب تاني.'),
+      // TAS-1035: App Check rejected the lookup.
+      ('app_check', 'app_check', appCheckRejectedMessage),
     ]) {
       test(
         'TAS-655: lookup ${c.$1} shows its message, no users fallback',
@@ -660,6 +662,38 @@ void main() {
         expect(auth.currentUser, isNull);
       });
     }
+
+    // TAS-1035: an App Check refusal is not wrong data: its own code, never
+    // DelegateCredentialsFailure.
+    test('app_check is its own failure, not bad credentials', () async {
+      final auth = _NoAnonymousAuth();
+      final api = _FakeDelegateLoginApi(
+        const DelegateLoginResponse(token: 'unused', delegateIds: []),
+        error: const DelegateLoginException('app_check'),
+      );
+      final source = AuthRemoteDataSourceImpl(
+        firestore: fakeFirestore,
+        firebaseAuth: auth,
+        delegateLoginApi: api,
+        currentDeviceDetails: () async => {'deviceId': 'install-device-1'},
+      );
+
+      await expectLater(
+        source.loginDelegate(
+          phoneNumber: '01000000000',
+          nationalId: '12345678901234',
+        ),
+        throwsA(
+          allOf(
+            isNot(isA<DelegateCredentialsFailure>()),
+            isA<AuthFailure>()
+                .having((f) => f.code, 'code', 'app_check')
+                .having((f) => f.message, 'message', appCheckRejectedMessage),
+          ),
+        ),
+      );
+      expect(auth.currentUser, isNull);
+    });
 
     // TAS-450: details.inactiveReason picks the delegate's message; an old
     // server with no reason keeps account_inactive.

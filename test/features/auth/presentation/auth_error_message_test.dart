@@ -1,4 +1,6 @@
 import 'package:delegate_app/core/messages/delegate_messages.dart';
+import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart'
+    show appCheckRejectedMessage;
 import 'package:delegate_app/features/auth/presentation/auth_error_message.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter/widgets.dart';
@@ -43,4 +45,25 @@ void main() {
       expect(text('phone_linked_elsewhere'), isNot(text('otp_phone_unavailable')));
     });
   }
+
+  // TAS-1035: an App Check refusal has its own words, different from wrong
+  // data, from «try again» and from the fallback message.
+  for (final locale in const [Locale('ar'), Locale('en')]) {
+    test('localizedAuthError knows app_check (${locale.languageCode})',
+        () async {
+      final l = await AppLocalizations.delegate.load(locale);
+      String text(String code) =>
+          localizedAuthError(l, message: 'fallback', code: code);
+      expect(text('app_check'), l.appCheckRejected);
+      expect(text('app_check'), isNot('fallback'));
+      expect(text('app_check'), isNot(text('invalid_credentials')));
+      expect(text('app_check'), isNot(text('unavailable')));
+    });
+  }
+
+  // TAS-1035: the data-layer fallback text is the Arabic ARB text.
+  test('appCheckRejectedMessage matches the Arabic ARB text', () async {
+    final l = await AppLocalizations.delegate.load(const Locale('ar'));
+    expect(appCheckRejectedMessage, l.appCheckRejected);
+  });
 }

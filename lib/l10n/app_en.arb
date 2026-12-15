@@ -140,6 +140,10 @@
   "@loginTemporarilyUnavailable": {
     "description": "Delegate login service unavailable"
   },
+  "appCheckRejected": "This app version or device could not be verified. Update the app from the store, and contact support if the problem continues.",
+  "@appCheckRejected": {
+    "description": "TAS-1035: App Check rejected a sign-in, staff lookup or password reset call (not wrong data, not an expired session)."
+  },
   "rememberMe": "Remember Me",
   "@rememberMe": {
     "description": "Remember me checkbox label"
