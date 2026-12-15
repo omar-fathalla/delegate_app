@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
