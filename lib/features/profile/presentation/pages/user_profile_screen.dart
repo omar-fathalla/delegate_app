@@ -1346,6 +1346,11 @@ class EditInfoBottomSheet extends StatefulWidget {
   /// TAS-510: tests pass a fake; the app uses [requestStaffEmailChange].
   final Future<void> Function(String email)? requestEmailChange;
 
+  /// TAS-1002: tests pass fakes for the name save; the app uses the
+  /// default instances.
+  final FirebaseFirestore? firestore;
+  final FirebaseAuth? auth;
+
   const EditInfoBottomSheet({
     super.key,
     required this.fieldType,
@@ -1355,6 +1360,8 @@ class EditInfoBottomSheet extends StatefulWidget {
     this.onUpdated,
     this.staffContactApi,
     this.requestEmailChange,
+    this.firestore,
+    this.auth,
   });
 
   @override
@@ -1420,107 +1427,36 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
         // users' docs and delegate docs are no longer rewritten from here.
         storedValue = await (widget.staffContactApi ?? StaffContactApi()).updatePhone(newValue);
       } else {
-        final db = FirebaseFirestore.instance;
-        final fbUser = FirebaseAuth.instance.currentUser;
+        // TAS-1002: the name is the person's own users/{uid} and Auth
+        // displayName only. Copying it to other users docs or delegate docs
+        // with the same phone/email renamed other accounts, and the
+        // collection-group delegates query was denied for every staff bound
+        // to a company or chain, so the save showed an error after the name
+        // was already written. The sheet never opens for a delegate.
+        final db = widget.firestore ?? FirebaseFirestore.instance;
+        final fbUser = (widget.auth ?? FirebaseAuth.instance).currentUser;
+        final String? docId =
+            widget.firestoreData?['uid'] ?? widget.delegate?.uid;
 
-        // Determine effective user doc id
-        String? effectiveDocId = widget.firestoreData?['uid'] ?? widget.delegate?.uid;
-
-        // 1. Update direct doc in users if known
-        if (effectiveDocId != null && effectiveDocId.isNotEmpty && effectiveDocId != 'super-admin-login') {
-          final docRef = db.collection('users').doc(effectiveDocId);
+        if (docId != null &&
+            docId.isNotEmpty &&
+            docId != 'super-admin-login') {
+          final docRef = db.collection('users').doc(docId);
           final docSnap = await docRef.get();
           if (docSnap.exists) {
-            if (isName) {
-              await docRef.set({
-                'displayName': newValue,
-                'fullName': newValue,
-                'name': newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            } else {
-              final fieldName = isEmail ? 'email' : 'phoneNumber';
-              await docRef.set({
-                fieldName: newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            }
+            await docRef.set({
+              'displayName': newValue,
+              'fullName': newValue,
+              'name': newValue,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
           }
         }
 
-        // 2. Query users collection by phone / email to ensure complete sync
-        // Skip for delegates: users-list queries are unprovable and denied.
-        final phone = widget.firestoreData?['phoneNumber'] ?? widget.delegate?.phoneNumber;
-        final email = widget.firestoreData?['email'] ?? widget.delegate?.email;
-
-        final queryDocs = <DocumentReference>[];
-        final isDelegateUpdate = widget.delegate?.role == UserRole.delegate;
-        if (!isDelegateUpdate && phone != null && phone.isNotEmpty) {
-          final q = await db.collection('users').where('phoneNumber', isEqualTo: phone).get();
-          queryDocs.addAll(q.docs.map((d) => d.reference));
-        }
-        if (!isDelegateUpdate && email != null && email.isNotEmpty) {
-          final q = await db.collection('users').where('email', isEqualTo: email).get();
-          queryDocs.addAll(q.docs.map((d) => d.reference));
-        }
-
-        for (final ref in queryDocs) {
-          if (ref.id != effectiveDocId) {
-            if (isName) {
-              await ref.set({
-                'displayName': newValue,
-                'fullName': newValue,
-                'name': newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            } else {
-              final fieldName = isEmail ? 'email' : 'phoneNumber';
-              await ref.set({
-                fieldName: newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            }
-          }
-        }
-
-        // 3. Update delegates collection if applicable
-        if (phone != null && phone.isNotEmpty) {
-          final delegateQuery = await db
-              .collectionGroup('delegates')
-              .where('phoneNumber', isEqualTo: phone)
-              .get();
-          for (final dDoc in delegateQuery.docs) {
-            if (isName) {
-              final names = newValue.split(RegExp(r'\s+'));
-              final firstName = names.isNotEmpty ? names.first : newValue;
-              final lastName = names.length > 1 ? names.last : '';
-              final secondName = names.length > 2 ? names[1] : '';
-              final thirdName = names.length > 3 ? names[2] : '';
-              await dDoc.reference.update({
-                'fullName': newValue,
-                'firstName': firstName,
-                'secondName': secondName,
-                'thirdName': thirdName,
-                'lastName': lastName,
-                'updatedAt': FieldValue.serverTimestamp(),
-              });
-            } else {
-              final fieldName = isEmail ? 'email' : 'phoneNumber';
-              await dDoc.reference.update({
-                fieldName: newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              });
-            }
-          }
-        }
-
-        // 4. Update Firebase Auth if applicable
         if (fbUser != null) {
-          if (isName) {
-            try {
-              await fbUser.updateDisplayName(newValue);
-            } catch (_) {}
-          }
+          try {
+            await fbUser.updateDisplayName(newValue);
+          } catch (_) {}
         }
       }
 
