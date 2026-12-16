@@ -55,10 +55,15 @@ class AuthOrganizationSelectionRequired extends AuthState {
 class AuthAuthenticated extends AuthState {
   final Delegate delegate;
 
-  const AuthAuthenticated({required this.delegate});
+  /// TAS-1040: the session just moved to [delegate], a live chain copy,
+  /// because the copy it was on was deleted while the app was open. The
+  /// app goes to that copy's home (screens hold the old copy).
+  final bool rebound;
+
+  const AuthAuthenticated({required this.delegate, this.rebound = false});
 
   @override
-  List<Object> get props => [delegate];
+  List<Object> get props => [delegate, rebound];
 }
 
 class AuthUnauthenticated extends AuthState {

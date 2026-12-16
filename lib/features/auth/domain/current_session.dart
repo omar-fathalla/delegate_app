@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -16,9 +18,20 @@ class CurrentSession {
 
   static Delegate? _delegate;
 
+  static final StreamController<Delegate> _changes =
+      StreamController<Delegate>.broadcast(sync: false);
+
   static Delegate? get delegate => _delegate;
 
-  static void set(Delegate delegate) => _delegate = delegate;
+  /// TAS-1040: every [set] (a chain switch by hand or by location, its
+  /// undo, a profile refresh). `AuthBloc` follows it so its state and the
+  /// live status listener move with the chain copy in use.
+  static Stream<Delegate> get changes => _changes.stream;
+
+  static void set(Delegate delegate) {
+    _delegate = delegate;
+    if (_changes.hasListener) _changes.add(delegate);
+  }
 
   static void clear() => _delegate = null;
 

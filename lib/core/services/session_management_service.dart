@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
+import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// نتيجة فحص صلاحية جلسة المندوب
@@ -25,6 +26,11 @@ class SessionVerificationResult {
   final String? newCompanyUID;
   final String? newCompanyName;
 
+  /// TAS-1040: the session's own copy is gone on the server, but this live
+  /// copy of the same person in the same company (another chain) passed the
+  /// checks. The session moves to it instead of staying on the deleted path.
+  final Delegate? liveCopy;
+
   const SessionVerificationResult({
     required this.isValid,
     this.reason,
@@ -33,9 +39,21 @@ class SessionVerificationResult {
     this.companyChanged = false,
     this.newCompanyUID,
     this.newCompanyName,
+    this.liveCopy,
   });
 
   const SessionVerificationResult.valid()
+      : isValid = true,
+        reason = null,
+        messageKind = null,
+        adminReason = null,
+        companyChanged = false,
+        newCompanyUID = null,
+        newCompanyName = null,
+        liveCopy = null;
+
+  /// TAS-1040: valid, on [liveCopy] instead of the deleted copy.
+  const SessionVerificationResult.rebound(Delegate this.liveCopy)
       : isValid = true,
         reason = null,
         messageKind = null,
@@ -51,7 +69,8 @@ class SessionVerificationResult {
     this.companyChanged = false,
     this.newCompanyUID,
     this.newCompanyName,
-  }) : isValid = false;
+  })  : isValid = false,
+        liveCopy = null;
 }
 
 /// TAS-807: what `forceLogoutDelegatePerson` did. [matched] is false when
@@ -367,11 +386,13 @@ class SessionManagementService {
     }));
 
     // A copy in the same company (another chain): the person still works
-    // here. Its own hold / forced sign-out still applies.
+    // here. Its own hold / forced sign-out still applies. TAS-1040: once the
+    // own doc is confirmed gone, the session moves to that copy (state,
+    // cache and live listener) instead of staying on the deleted path.
     for (final d in live.values) {
       if (_companyOf(d) != compId) continue;
       final parts = d.reference.path.split('/');
-      return _checkLiveDelegateDoc(
+      final result = await _checkLiveDelegateDoc(
         fs: fs,
         data: d.data() ?? const {},
         orgId: parts[1],
@@ -379,6 +400,8 @@ class SessionManagementService {
         lastSignIn: lastSignIn,
         sessionStart: sessionStart,
       );
+      if (!result.isValid || !confirmedMissing) return result;
+      return SessionVerificationResult.rebound(liveCopyFrom(delegate, d));
     }
     for (final d in live.values) {
       final newCompId = _companyOf(d);
@@ -408,6 +431,42 @@ class SessionManagementService {
     );
   }
 
+  /// TAS-1040: the session's [current] delegate moved to the live chain
+  /// copy [doc] of the same person (the session's own copy was deleted).
+  /// The copy's own fields win; the path decides the chain, company and id
+  /// (like the login's copy list), and the person-wide values the session
+  /// already merged (every chain name, the oldest creation date) stay.
+  static Delegate liveCopyFrom(
+    Delegate current,
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final parts = doc.reference.path.split('/');
+    final data = doc.data() ?? const <String, dynamic>{};
+    var copy = DelegateModel.fromJson(data, parts[5]).copyWith(
+      uid: parts[5],
+      organizationUID: parts[1],
+      companyUID: parts[3],
+      role: current.role,
+      allOrganizationNames: current.allOrganizationNames,
+      createdAt: current.createdAt,
+    );
+    if (copy.organizationName.trim().isEmpty) {
+      copy = copy.copyWith(organizationName: current.organizationName);
+    }
+    if (copy.companyName.trim().isEmpty) {
+      copy = copy.copyWith(companyName: current.companyName);
+    }
+    // Found by the same phone (or uid): a copy with only the legacy `phone`
+    // field, or no national ID, is still this person.
+    if (copy.phoneNumber.trim().isEmpty) {
+      copy = copy.copyWith(phoneNumber: current.phoneNumber);
+    }
+    if (copy.nationalityID.trim().isEmpty) {
+      copy = copy.copyWith(nationalityID: current.nationalityID);
+    }
+    return copy;
+  }
+
   /// TAS-1037: what the live listener does with one snapshot of the
   /// delegate's own doc. A doc missing from the cache proves nothing (cache
   /// eviction, offline start); only the server saying it is gone counts, and
@@ -422,6 +481,19 @@ class SessionManagementService {
       return isFromCache ? DelegateDocChange.none : DelegateDocChange.missing;
     }
     return isHeldSnapshot(data) ? DelegateDocChange.held : DelegateDocChange.none;
+  }
+
+  /// TAS-1040: the [FirestoreSessionSubscriptions] key of the live listener.
+  static const delegateHoldWatchKey = 'delegate_hold';
+
+  /// TAS-1040: the Firestore path of [delegate]'s chain copy, the one the
+  /// live listener and the session checks read.
+  static String delegateDocPath(Delegate delegate) {
+    final orgId = delegate.organizationUID.isNotEmpty
+        ? delegate.organizationUID
+        : defaultOrgId;
+    return 'organizations/$orgId/companies/${delegate.companyUID}'
+        '/delegates/${delegate.uid}';
   }
 
   /// Live listener: signs the delegate out when the document becomes held,
@@ -470,8 +542,10 @@ class SessionManagementService {
           break;
       }
     }, onError: (_) {});
-    FirestoreSessionSubscriptions.instance
-        .register('delegate_hold_$uid', sub);
+    // TAS-1040: one key for the session, so watching another chain copy
+    // (a switch, or a rebind after the own copy was deleted) replaces the
+    // old listener even when the copies' doc ids differ.
+    FirestoreSessionSubscriptions.instance.register(delegateHoldWatchKey, sub);
     return sub;
   }
 
@@ -728,8 +802,7 @@ class SessionManagementService {
         fs: fs,
         delegate: delegate,
         compId: compId,
-        deletedPath:
-            'organizations/$orgId/companies/$compId/delegates/${delegate.uid}',
+        deletedPath: delegateDocPath(delegate),
         confirmedMissing: compId.isNotEmpty,
         tokenRevoked: tokenRevoked ?? authTokenRevoked,
         lastSignIn: lastSignIn,
