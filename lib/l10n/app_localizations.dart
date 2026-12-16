@@ -18439,8 +18439,14 @@ abstract class AppLocalizations {
   /// TAS-854 marketing screens (English UI)
   ///
   /// In en, this message translates to:
-  /// **'Remove branch'**
+  /// **'Remove branch from list'**
   String get mktRemoveBranchTitle;
+
+  /// TAS-1038: confirm button that takes a branch off the followed list (the branch itself is not deleted)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get mktRemoveBranchAction;
 
   /// TAS-854 marketing screens (English UI)
   ///

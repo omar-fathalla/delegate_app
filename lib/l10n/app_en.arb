@@ -10499,9 +10499,13 @@
   "@mktCannotShowImage": {
     "description": "TAS-854 marketing screens (English UI)"
   },
-  "mktRemoveBranchTitle": "Remove branch",
+  "mktRemoveBranchTitle": "Remove branch from list",
   "@mktRemoveBranchTitle": {
     "description": "TAS-854 marketing screens (English UI)"
+  },
+  "mktRemoveBranchAction": "Remove",
+  "@mktRemoveBranchAction": {
+    "description": "TAS-1038: confirm button that takes a branch off the followed list (the branch itself is not deleted)"
   },
   "mktRemoveBranchConfirm": "Remove \"{branch}\" from your followed branches?",
   "@mktRemoveBranchConfirm": {

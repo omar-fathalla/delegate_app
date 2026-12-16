@@ -10980,7 +10980,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mktCannotShowImage => 'Couldn\'t show the image';
 
   @override
-  String get mktRemoveBranchTitle => 'Remove branch';
+  String get mktRemoveBranchTitle => 'Remove branch from list';
+
+  @override
+  String get mktRemoveBranchAction => 'Remove';
 
   @override
   String mktRemoveBranchConfirm(String branch) {

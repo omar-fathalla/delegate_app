@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/l10n/short_time.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
@@ -2145,155 +2146,45 @@ class _BranchHomeViewState extends State<_BranchHomeView>
   }
 
   // ─── Remove Branch ─────────────────────────────────────────────────────────
-  void _confirmRemoveBranch(BuildContext context, String branchName) {
+  // TAS-1038: an M3 confirm dialog (C-27) on every width. The old hand-built
+  // sheet painted the confirm label and icon in `error` on an `error` fill,
+  // so the button looked empty. The action only takes the branch off the
+  // person's followed list, so it is named «إزالة», not «حذف».
+  Future<void> _confirmRemoveBranch(
+    BuildContext context,
+    String branchName,
+  ) async {
     final bloc = context.read<MarketingBloc>();
     final colorScheme = Theme.of(context).colorScheme;
-    final isDesktop = MediaQuery.sizeOf(context).width > 768;
-
-    Widget buildConfirmContent(BuildContext modalContext) {
-      return Padding(
-        // TAS-625: on the mobile sheet the drag handle comes from the theme.
-        padding: EdgeInsets.fromLTRB(
-          20,
-          isDesktop ? 20 : 0,
-          20,
-          24 + MediaQuery.viewInsetsOf(modalContext).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.delete_rounded, color: colorScheme.error, size: 24),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _l10n.mktRemoveBranchTitle,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _l10n.mktRemoveBranchConfirm(branchName),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 20),
-            Container(
-              height: 48,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
-                border: Border.all(color: colorScheme.outlineVariant, width: 1),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => Navigator.pop(modalContext),
-                        child: Center(
-                          child: Text(
-                            _l10n.cancel,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: colorScheme.outlineVariant,
-                  ),
-                  Expanded(
-                    child: Material(
-                      color: colorScheme.error,
-                      child: InkWell(
-                        onTap: () {
-                          Navigator.pop(modalContext);
-                          setState(() {
-                            _collapsedBranches.remove(branchName);
-                          });
-                          bloc.add(
-                            RemoveFavoriteBranch(
-                              userId: widget.marketingUser.uid,
-                              branchName: branchName,
-                            ),
-                          );
-                        },
-                        child: Center(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.delete_rounded,
-                                size: 18,
-                                color: colorScheme.error,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  _l10n.delete,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: colorScheme.error,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (isDesktop) {
-      showDialog(
-        context: context,
-        builder: (dialogCtx) => Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
+    final ok = await showTashilDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        icon: Icon(Icons.playlist_remove_rounded, color: colorScheme.error),
+        title: Text(_l10n.mktRemoveBranchTitle),
+        content: Text(_l10n.mktRemoveBranchConfirm(branchName)),
+        actions: [
+          TextButton(
+            key: const ValueKey('branchHome.cancelRemoveBranch'),
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(_l10n.cancel),
           ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: buildConfirmContent(dialogCtx),
+          TextButton(
+            key: const ValueKey('branchHome.confirmRemoveBranch'),
+            style: TextButton.styleFrom(foregroundColor: colorScheme.error),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(_l10n.mktRemoveBranchAction),
           ),
-        ),
-      );
-    } else {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: colorScheme.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        builder: (sheetCtx) => buildConfirmContent(sheetCtx),
-      );
-    }
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _collapsedBranches.remove(branchName));
+    bloc.add(
+      RemoveFavoriteBranch(
+        userId: widget.marketingUser.uid,
+        branchName: branchName,
+      ),
+    );
   }
 
   // ─── Export Attendance to Excel Modal ──────────────────────────────────────
