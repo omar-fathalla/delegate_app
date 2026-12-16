@@ -135,10 +135,32 @@ job_functions() {
 job_rules() {
   npm install --no-audit --no-fund
   npm --prefix functions ci
+  ci_run_rules_suites $(ci_rules_all_scripts)
+}
+
+# TAS-1044: every suite the rules job runs, in one list. ci.yml splits it into
+# shards that run side by side: on GitHub-hosted runners (repo public) the
+# 139 suites one after another took 36-41 min and hit the 40 min timeout.
+ci_rules_all_scripts() {
+  ci_rules_scripts
+  ci_rules_e2e_scripts
+}
+
+# TAS-1044: shard <i> of <n> (1-based), round robin over ci_rules_all_scripts,
+# so the shards are disjoint and together run every suite.
+ci_rules_shard_scripts() {
+  local i=$1 n=$2 k=0 s
+  for s in $(ci_rules_all_scripts); do
+    if [ $((k % n + 1)) -eq "$i" ]; then echo "$s"; fi
+    k=$((k + 1))
+  done
+}
+
+ci_run_rules_suites() {
   local s
-  for s in $(ci_rules_scripts) $(ci_rules_e2e_scripts); do
+  for s in "$@"; do
     echo "::group::npm run $s"
-    npm run "$s"
+    npm run "$s" || { echo "::endgroup::"; echo "FAILED: npm run $s" >&2; return 1; }
     echo "::endgroup::"
   done
 }
