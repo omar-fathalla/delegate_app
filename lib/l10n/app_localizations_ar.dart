@@ -1,3 +1,5 @@
+// ignore_for_file: text_direction_code_point_in_literal
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
@@ -642,7 +644,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get privacyPolicyDesc =>
-      'تطبيق تسهيل للموظفين هو تطبيق لإدارة القوى العاملة والفرق الميدانية تشغّله شركة Switch Point (https://www.sw-point.com). جهة عملك هي المتحكّمة في بيانات عملك، بينما تشغّل Switch Point التطبيق وتستضيف البيانات بأمان. لطلبات الخصوصية أو البيانات تواصل عبر support@sw-point.com.';
+      'تطبيق تسهيل للموظفين هو تطبيق لإدارة القوى العاملة والفرق الميدانية تشغّله شركة Switch Point (⁦https://www.sw-point.com⁩). جهة عملك هي المتحكّمة في بيانات عملك، بينما تشغّل Switch Point التطبيق وتستضيف البيانات بأمان. لطلبات الخصوصية أو البيانات تواصل عبر ⁦support@sw-point.com⁩.';
 
   @override
   String get locationData => 'بيانات الموقع';
@@ -663,7 +665,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dataSecurityDesc =>
-      'تُشفَّر البيانات أثناء النقل والتخزين وتُستضاف على Firebase وعلى Google Cloud (قاعدة بيانات Cloud Firestore في المنطقة المتعددة بالولايات المتحدة nam5). وعند اكتشاف موقع GPS وهمي أو مزيف، يتحقق التطبيق من عنوان IP العام للجهاز عبر ipapi.co (ويُستخدم ipify.org كبديل احتياطي) لمكافحة التلاعب. لا نبيع بياناتك الشخصية، ويمكنك إرسال طلبات الاطلاع أو التصحيح أو الحذف إلى support@sw-point.com.';
+      'تُشفَّر البيانات أثناء النقل والتخزين وتُستضاف على Firebase وعلى Google Cloud (قاعدة بيانات Cloud Firestore في المنطقة المتعددة بالولايات المتحدة nam5). وعند اكتشاف موقع GPS وهمي أو مزيف، يتحقق التطبيق من عنوان IP العام للجهاز عبر ⁦ipapi.co⁩ (ويُستخدم ⁦ipify.org⁩ كبديل احتياطي) لمكافحة التلاعب. لا نبيع بياناتك الشخصية، ويمكنك إرسال طلبات الاطلاع أو التصحيح أو الحذف إلى ⁦support@sw-point.com⁩.';
 
   @override
   String get fullPrivacyPolicy => 'سياسة الخصوصية الكاملة';
