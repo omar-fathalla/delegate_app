@@ -27,6 +27,19 @@ n_pkg="$(node -e 'const s=require("./package.json").scripts;console.log(Object.k
 n_ci="$(ci_rules_scripts | grep -c .)"
 [[ "$n_pkg" == "$n_ci" && "$n_ci" -gt 0 ]] || fail "rules scripts: package.json=$n_pkg ci=$n_ci"
 
+# 2b. TAS-1044: the rules shards in ci.yml are disjoint and cover every suite.
+n_shards="$(sed -n 's/^ *RULES_SHARDS: *\([0-9][0-9]*\).*/\1/p' .github/workflows/ci.yml | head -1)"
+[[ -n "$n_shards" && "$n_shards" -gt 1 ]] || fail "ci.yml has no RULES_SHARDS"
+grep -q "shard: \[$(seq 1 "$n_shards" | paste -sd, - | sed 's/,/, /g')\]" .github/workflows/ci.yml \
+  || fail "ci.yml matrix shard list does not match RULES_SHARDS=$n_shards"
+all="$(ci_rules_all_scripts | sort)"
+joined="$(for i in $(seq 1 "$n_shards"); do ci_rules_shard_scripts "$i" "$n_shards"; done | sort)"
+[[ "$all" == "$joined" ]] || fail "rules shards do not cover every suite exactly once"
+[[ -z "$(printf '%s\n' "$joined" | uniq -d)" ]] || fail "a rules suite is in two shards"
+for i in $(seq 1 "$n_shards"); do
+  [[ -n "$(ci_rules_shard_scripts "$i" "$n_shards")" ]] || fail "rules shard $i is empty"
+done
+
 # 3. Change-based selection.
 got="$(printf 'firestore.rules\n' | ci_jobs_for_paths)"
 [[ "$got" == "ios-guards android-guards rules" ]] || fail "rules-only change -> '$got'"
