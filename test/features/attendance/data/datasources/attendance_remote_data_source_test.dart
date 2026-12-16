@@ -1,10 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
+import 'package:delegate_app/core/services/clock/boot_clock.dart';
+import 'package:delegate_app/core/services/trusted_time_service.dart';
+import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/attendance/data/models/attendance_model.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _BootClock implements BootClock {
+  _BootClock(this.ms);
+  int? ms;
+  @override
+  int? elapsedMs() => ms;
+}
 
 void main() {
   late AttendanceRemoteDataSourceImpl dataSource;
@@ -47,6 +57,65 @@ void main() {
       expect(n['targetDelegateId'], 'user1');
       expect(n['senderRole'], 'delegate');
     });
+
+    // TAS-849: the alert's clock came from TrustedTimeService.now (server
+    // sync + a Dart Stopwatch that stops in deep sleep), so after the phone
+    // slept it said e.g. 12:14 ص for a 10:58 ص check-in.
+    for (final type in ['check_in', 'check_out']) {
+      test('$type alert shows the real time after the phone slept 2 h', () async {
+        String clock(DateTime t) {
+          final h = t.hour == 0 ? 12 : (t.hour > 12 ? t.hour - 12 : t.hour);
+          final p = t.hour < 12 ? 'ص' : 'م';
+          return '${h.toString().padLeft(2, '0')}:'
+              '${t.minute.toString().padLeft(2, '0')} $p';
+        }
+
+        await di.sl.reset();
+        addTearDown(di.sl.reset);
+        final boot = _BootClock(5 * 3600 * 1000);
+        final time = TrustedTimeService(
+          firestore: FakeFirebaseFirestore(),
+          bootClock: boot,
+          autoSync: false,
+        );
+        addTearDown(time.dispose);
+        await time.syncServerTime();
+        expect(time.isSynced, isTrue);
+        final synced = time.syncPairForTest.baseServerMs;
+        di.sl.registerSingleton<TrustedTimeService>(time);
+
+        boot.ms = boot.ms! + 2 * 3600 * 1000; // 2 h of deep sleep
+        final real = DateTime.fromMillisecondsSinceEpoch(
+          synced + 2 * 3600 * 1000,
+        );
+        final stale = DateTime.fromMillisecondsSinceEpoch(synced);
+
+        final checkIn = await dataSource.checkIn(
+          'user1',
+          10.0,
+          20.0,
+          companyId: 'company1',
+          organizationId: 'org1',
+          deviceInfo: 'device1',
+          branchName: 'branchA',
+        );
+        if (type == 'check_out') {
+          await dataSource.checkOut(checkIn.id, 'org1', 10.0, 20.0);
+        }
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+
+        final notifs = (await fakeFirestore.collection('notifications').get())
+            .docs
+            .map((d) => d.data())
+            .where((n) => n['attendanceType'] == type)
+            .toList();
+        expect(notifs, hasLength(1));
+        final body = notifs.single['body'] as String;
+        expect(body, contains('الساعة ${clock(real)}'));
+        expect(body, isNot(contains('الساعة ${clock(stale)}')));
+      });
+    }
 
     test('createdBy falls back to the delegate user id without auth', () async {
       await dataSource.checkIn(
