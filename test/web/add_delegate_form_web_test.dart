@@ -8,6 +8,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:delegate_app/config/theme/app_theme.dart';
+import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
@@ -146,11 +148,13 @@ Future<void> _pump(
 }
 
 Future<void> _fill(WidgetTester t) async {
-  final fields = find.byType(TextFormField);
-  await t.enterText(fields.at(0), 'أحمد');
-  await t.enterText(fields.at(1), 'محمود');
-  await t.enterText(fields.at(2), 'السيد');
-  await t.enterText(fields.at(3), '01012345678');
+  // TAS-640: the personal fields are kit fields (TashilTextFormField).
+  Finder field(String key) =>
+      find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField));
+  await t.enterText(field('add_delegate_first_name_field'), 'أحمد');
+  await t.enterText(field('add_delegate_second_name_field'), 'محمود');
+  await t.enterText(field('add_delegate_third_name_field'), 'السيد');
+  await t.enterText(field('add_delegate_phone_field'), '01012345678');
   await t.pumpAndSettle();
 }
 
@@ -461,5 +465,187 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('مطلوب'), findsWidgets);
     expect(t.takeException(), isNull, reason: 'no RenderFlex overflow');
+  });
+
+  // TAS-640: the personal fields moved to TashilTextFormField; the form
+  // still checks them on send, and the formatters still apply.
+  group('TAS-640 kit fields (mobile)', () {
+    Finder field(String key) => find.descendant(
+      of: find.byKey(Key(key)),
+      matching: find.byType(TextField),
+    );
+
+    Future<FormState> pumpMobile(WidgetTester t) async {
+      WebRuntimePolicy.debugIsWebOverride = false;
+      await _pump(t, const Size(400, 2400));
+      return t.state<FormState>(find.byType(Form).first);
+    }
+
+    testWidgets('empty phone and ID are refused, with the error icon', (
+      t,
+    ) async {
+      final form = await pumpMobile(t);
+      expect(find.byType(RequiredFieldsNote), findsOneWidget);
+      expect(form.validate(), isFalse);
+      await t.pumpAndSettle();
+      expect(find.text('يرجى إدخال رقم الهاتف'), findsOneWidget);
+      expect(find.text('يرجى إدخال الرقم القومي'), findsOneWidget);
+      expect(find.text('مطلوب'), findsNWidgets(3));
+      expect(find.byIcon(Icons.error), findsNWidgets(5));
+    });
+
+    testWidgets('a non-Egyptian phone and a short ID are refused', (t) async {
+      final form = await pumpMobile(t);
+      await t.enterText(field('add_delegate_phone_field'), '0501234567');
+      await t.enterText(field('add_delegate_national_id_field'), '1234');
+      expect(form.validate(), isFalse);
+      await t.pumpAndSettle();
+      expect(
+        find.text('يرجى إدخال رقم هاتف مصري صحيح (11 رقم يبدأ بـ 01)'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('digits only, and the ID stops at delegateIdMaxDigits', (
+      t,
+    ) async {
+      await pumpMobile(t);
+      await t.enterText(field('add_delegate_phone_field'), '01a0-12');
+      await t.enterText(
+        field('add_delegate_national_id_field'),
+        '2990101x01234567890',
+      );
+      await t.pump();
+      TextField tf(String k) => t.widget<TextField>(field(k));
+      expect(tf('add_delegate_phone_field').controller!.text, '01012');
+      final id = tf('add_delegate_national_id_field').controller!.text;
+      expect(id, '299010101234567'.substring(0, delegateIdMaxDigits));
+    });
+
+    testWidgets('valid personal data passes the field checks', (t) async {
+      final form = await pumpMobile(t);
+      await _fill(t);
+      await t.enterText(
+        field('add_delegate_national_id_field'),
+        '29901010123456',
+      );
+      form.validate();
+      await t.pumpAndSettle();
+      expect(find.text('يرجى إدخال رقم الهاتف'), findsNothing);
+      expect(find.text('يرجى إدخال الرقم القومي'), findsNothing);
+      expect(find.text('مطلوب'), findsNothing);
+    });
+  });
+
+  // TAS-924: with a large system font the three names sit one under the
+  // other and no field label is cut (the kit label is one line, never cut).
+  group('TAS-924 large font', () {
+    const nameKeys = [
+      'add_delegate_first_name_field',
+      'add_delegate_second_name_field',
+      'add_delegate_third_name_field',
+    ];
+    const fieldKeys = [
+      ...nameKeys,
+      'add_delegate_phone_field',
+      'add_delegate_national_id_field',
+    ];
+
+    Future<void> pumpScaled(
+      WidgetTester t,
+      Size size,
+      double scale, {
+      bool web = false,
+    }) async {
+      WebRuntimePolicy.debugIsWebOverride = web;
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final theme = AppTheme.lightTheme(const Color(0xFF6750A4));
+      await t.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(
+              textTheme: theme.textTheme.apply(fontFamily: 'Cairo'),
+            ),
+            locale: const Locale('ar'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AddDelegateFormScreen(
+              supervisor: _supervisor(),
+              debugOrganizationsLoader: _loader,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    double topOf(WidgetTester t, String key) =>
+        t.getTopLeft(find.byKey(Key(key))).dy;
+
+    void expectLabelsWhole(WidgetTester t) {
+      for (final key in fieldKeys) {
+        final label = find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(RequiredLabel),
+        );
+        expect(label, findsOneWidget, reason: key);
+        final paragraph = t.renderObject<RenderParagraph>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        );
+        expect(paragraph.text.toPlainText(), endsWith('*'), reason: key);
+        expect(paragraph.didExceedMaxLines, isFalse, reason: '$key is cut');
+      }
+    }
+
+    for (final width in const [360.0, 411.0]) {
+      for (final scale in const [1.3, 2.0]) {
+        testWidgets('${width.toInt()}dp x$scale: names stacked, labels whole', (
+          t,
+        ) async {
+          await pumpScaled(t, Size(width, 3000), scale);
+          expect(t.takeException(), isNull);
+          expect(topOf(t, nameKeys[1]), greaterThan(topOf(t, nameKeys[0])));
+          expect(topOf(t, nameKeys[2]), greaterThan(topOf(t, nameKeys[1])));
+          expectLabelsWhole(t);
+        });
+      }
+    }
+
+    testWidgets('411dp x1.0: labels whole', (t) async {
+      await pumpScaled(t, const Size(411, 3000), 1.0);
+      expect(t.takeException(), isNull);
+      expectLabelsWhole(t);
+    });
+
+    testWidgets('web form column x1.0: names stay side by side', (t) async {
+      await pumpScaled(t, const Size(1440, 3000), 1.0, web: true);
+      expect(topOf(t, nameKeys[1]), topOf(t, nameKeys[0]));
+      expect(topOf(t, nameKeys[2]), topOf(t, nameKeys[0]));
+      expectLabelsWhole(t);
+      // The error icon after a failed send still leaves room for the label.
+      t.state<FormState>(find.byType(Form).first).validate();
+      await t.pumpAndSettle();
+      expectLabelsWhole(t);
+    });
+
+    testWidgets('web form column x2.0: names stacked, labels whole', (
+      t,
+    ) async {
+      await pumpScaled(t, const Size(1440, 3000), 2.0, web: true);
+      expect(t.takeException(), isNull);
+      expect(topOf(t, nameKeys[1]), greaterThan(topOf(t, nameKeys[0])));
+      expectLabelsWhole(t);
+    });
   });
 }

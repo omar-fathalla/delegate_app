@@ -117,7 +117,9 @@ class TaskImageStorage {
     void Function(double progress)? onProgress,
   }) async {
     // TAS-28: the path owner is the delegate id (claim), not the Auth uid.
-    final uid = DelegateIdentity.current(_auth ?? FirebaseAuth.instance);
+    // TAS-541: awaited, so a cold start (cache empty, `dlg_` uid) reads the
+    // claim instead of naming the path after the Auth uid.
+    final uid = await DelegateIdentity.resolve(_auth ?? FirebaseAuth.instance);
     if (uid == null) throw StateError('not-signed-in');
     final company = companyId.trim();
     if (company.isEmpty) throw StateError('company_required');
@@ -127,16 +129,33 @@ class TaskImageStorage {
     // does not leak the uploader's location or device metadata.
     final name = '${namePrefix}_${uid}_$token.jpg';
     final path = '$rootPrefix/$company/$uid/$name';
-    final intentError = await (_ensureIntent ?? ensureStorageUploadIntent)(
-      folderId: name,
-      companyUID: company,
-      purpose: purpose,
-      organizationId: organizationId,
-      taskId: taskId,
-      functions: _functions,
-    );
-    if (intentError != null) {
-      throw StateError(intentError);
+    // TAS-903: a refusal is a reason code, thrown as a
+    // StorageIntentException so the field can show why.
+    final injected = _ensureIntent;
+    if (injected != null) {
+      final reason = await injected(
+        folderId: name,
+        companyUID: company,
+        purpose: purpose,
+        organizationId: organizationId,
+        taskId: taskId,
+        functions: _functions,
+      );
+      if (reason != null) throw StorageIntentException(reason);
+    } else {
+      final intent = await ensureStorageUploadIntentResult(
+        folderId: name,
+        companyUID: company,
+        purpose: purpose,
+        organizationId: organizationId,
+        taskId: taskId,
+        functions: _functions,
+        where: 'task:$purpose',
+      );
+      final reason = intent.reason;
+      if (reason != null) {
+        throw StorageIntentException(reason, problemCode: intent.problemCode);
+      }
     }
     final ref = (_storage ?? FirebaseStorage.instance).ref(path);
     final task = ref.putFile(file, SettableMetadata(contentType: 'image/jpeg'));

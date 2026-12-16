@@ -67,6 +67,23 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// Null skips the check (older tests). Wired to FirebaseAuth in DI.
   final Future<bool> Function()? hasAuthUser;
 
+  /// TAS-1037: forces an ID token refresh and says whether the server
+  /// refused it (refresh token revoked, user disabled or deleted). Network
+  /// errors are false. Null skips the check (older tests). Wired to
+  /// [SessionManagementService.authTokenRevoked] in DI.
+  final Future<bool> Function()? authTokenRevoked;
+
+  /// TAS-1037: after the server reports the delegate's doc gone, the full
+  /// session check runs after each of these waits until one says invalid.
+  /// The first wait lets a delete-then-recreate (autoLink) settle; the
+  /// later ones give `onDelegateLinkDeleted` time to revoke the session
+  /// (about 6 s after the delete on tashil-dev). Tests set zero waits.
+  static List<Duration> missingDocRechecks = const [
+    Duration(seconds: 3),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+  ];
+
   /// Test seams; default to the real services.
   final Future<SessionVerificationResult> Function(Delegate delegate)
       sessionCheck;
@@ -96,6 +113,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.anonymousSessionRestored,
     this.authUserPresent,
     this.hasAuthUser,
+    this.authTokenRevoked,
     Future<SessionVerificationResult> Function(Delegate delegate)?
         sessionCheck,
     Future<DeviceVerificationResult> Function(Delegate delegate)? deviceCheck,
@@ -108,12 +126,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // restartable: a Retry while a check is in flight cancels the old
     // handler (its emits become no-ops) and runs a fresh one.
     on<CheckAutoLoginRequested>(_onCheckAutoLogin, transformer: restartable());
+    on<AuthDelegateUpdated>(_onDelegateUpdated);
     on<AutoLoginCancelled>(_onAutoLoginCancelled);
     on<LogoutRequested>(_onLogoutRequested);
     on<OrganizationSelected>(_onOrganizationSelected);
     on<AnonymousSessionDetected>(_onAnonymousSessionDetected);
     on<HeldSessionDetected>(_onHeldSessionDetected);
     on<SessionLostDetected>(_onSessionLostDetected);
+    on<DelegateDocMissingDetected>(
+      _onDelegateDocMissing,
+      transformer: droppable(),
+    );
     on<PhoneOtpVerified>(_onPhoneOtpVerified);
     on<PhoneOtpCancelled>(_onPhoneOtpCancelled);
     on<MfaVerified>(_onMfaVerified);
@@ -142,6 +165,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           if (isClosed) return;
           add(HeldSessionDetected(message: reason, messageKind: kind));
         },
+        onMissing: () {
+          if (isClosed) return;
+          add(DelegateDocMissingDetected(delegate));
+        },
       );
     } catch (_) {}
   }
@@ -168,6 +195,50 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await signOutAuth?.call();
     } catch (_) {}
+  }
+
+  /// TAS-1037: the server says the watched delegate doc is gone. Never sign
+  /// out on that alone (another chain copy, a move, a delete-then-recreate):
+  /// run the full session check again after each [missingDocRechecks]
+  /// wait. It reads the doc from the server, then the person's other live
+  /// copies, then asks the server whether the session was revoked. Only an
+  /// invalid result signs out, with that result's message.
+  Future<void> _onDelegateDocMissing(
+    DelegateDocMissingDetected event,
+    Emitter<AuthState> emit,
+  ) async {
+    for (final wait in missingDocRechecks) {
+      if (state is! AuthAuthenticated || _explicitLogout) return;
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      if (state is! AuthAuthenticated || _explicitLogout) return;
+      final SessionVerificationResult result;
+      try {
+        result = await sessionCheck(event.delegate);
+      } catch (_) {
+        continue;
+      }
+      if (result.isValid) continue;
+      if (state is! AuthAuthenticated || _explicitLogout) return;
+      _explicitLogout = true;
+      try {
+        await FirestoreSessionSubscriptions.instance.cancelAll();
+      } catch (_) {}
+      emit(
+        AuthUnauthenticated(
+          message: result.reason,
+          fromLogout: true,
+          messageKind: result.messageKind,
+          detail: result.adminReason,
+        ),
+      );
+      try {
+        await logoutUseCase(const LogoutParams());
+      } catch (_) {}
+      try {
+        await signOutAuth?.call();
+      } catch (_) {}
+      return;
+    }
   }
 
   /// TAS-583: the Firebase user went away while signed in. Only a signed-in
@@ -202,6 +273,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await logoutUseCase(LogoutParams(userId: current.delegate.uid));
     } catch (_) {}
+  }
+
+  /// TAS-831: only a running session takes the update, and only for the
+  /// same person (see [isSameSignedInPerson]).
+  void _onDelegateUpdated(AuthDelegateUpdated event, Emitter<AuthState> emit) {
+    final current = state;
+    final next = event.delegate ?? CurrentSession.delegate;
+    if (current is! AuthAuthenticated || next == null) return;
+    if (!isSameSignedInPerson(current.delegate, next)) return;
+    emit(AuthAuthenticated(delegate: next));
   }
 
   /// TAS-548: keep the signed-in user in memory for this run, whether or
@@ -569,6 +650,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       );
     }
 
+    // TAS-1037: the session checks read with the current ID token, which
+    // stays valid up to an hour after the server revoked the session (e.g.
+    // the delegate was deleted from every chain). A forced refresh, run
+    // next to the checks, says it now; network errors keep the session.
+    final revoked = delegate.role == UserRole.delegate
+        ? authTokenRevoked?.call().then((v) => v, onError: (_) => false)
+        : null;
+
     // 1. فحص إبطال الجلسة أو الخروج الإجباري من الإدارة
     final session = await sessionCheck(delegate);
     if (!session.isValid) {
@@ -578,6 +667,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           messageKind: session.messageKind,
           detail: session.adminReason,
         ),
+        logout: true,
+      );
+    }
+
+    if (revoked != null && await revoked) {
+      return _AutoLoginDecision(
+        AuthUnauthenticated(message: sessionLostMessageFor(delegate.role)),
         logout: true,
       );
     }

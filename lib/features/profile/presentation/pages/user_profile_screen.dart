@@ -37,7 +37,17 @@ import 'package:delegate_app/injection_container.dart' as di;
 
 import '../../../../l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_applied.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
+
+/// TAS-1024: the shell passes the delegate it was opened with (route extra),
+/// which a profile edit in this run (a new phone) does not update; the
+/// AuthBloc copy does. The same document (same uid) takes the AuthBloc copy.
+Delegate? profileDelegateFor(Delegate? passed, Delegate? session) {
+  if (passed == null) return null;
+  if (session != null && session.uid == passed.uid) return session;
+  return passed;
+}
 
 /// صفحة الملف الشخصي للمستخدم
 /// User Profile Screen with ability to change password and photo
@@ -96,7 +106,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _delegate = widget.delegate;
+    Delegate? session;
+    try {
+      final authState = context.read<AuthBloc>().state;
+      if (authState is AuthAuthenticated) session = authState.delegate;
+    } catch (_) {
+      // No AuthBloc above this screen (tests, isolated routes).
+    }
+    _delegate = profileDelegateFor(widget.delegate, session);
     _loadUserData();
   }
 
@@ -109,6 +126,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       _firestoreUserData = {...?_firestoreUserData, 'phoneNumber': newPhone};
     });
     showTashilSnackBarOn(messenger, l10n.phoneChangeDone);
+    // TAS-1024: the session, the saved copies and the AuthBloc take the new
+    // number, so the profile opened again (from the header, with the
+    // AuthBloc's delegate) shows it too.
+    final current = _delegate;
+    if (current is DelegateModel) {
+      try {
+        final updated = await applyChangedPhone(
+            di.sl<AuthLocalDataSource>(), current, newPhone);
+        _delegate = updated;
+        if (mounted) this.context.read<AuthBloc>().add(AuthDelegateUpdated(updated));
+      } catch (e) {
+        debugPrint('phone change cache update failed: $e');
+      }
+    }
     await _loadUserData();
   }
 
@@ -223,7 +254,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             }
             final updated = DelegateModel.fromJson(json, docSnap.id);
             _delegate = updated;
-            di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+            di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
           } catch (_) {}
         }
       }
@@ -480,10 +511,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           json['profileImagePath'] = photoPath;
           final updated = DelegateModel.fromJson(json, effectiveUid);
           _delegate = updated;
-          di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+          di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
         }
 
-        context.read<AuthBloc>().add(CheckAutoLoginRequested());
+        // TAS-831: not CheckAutoLoginRequested, which needs the saved copy.
+        context.read<AuthBloc>().add(AuthDelegateUpdated(_delegate));
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoUpdated);
       }
     } catch (e, st) {
@@ -569,10 +601,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           json.remove('photoURL');
           final updated = DelegateModel.fromJson(json, effectiveUid);
           _delegate = updated;
-          di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+          di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
         }
 
-        context.read<AuthBloc>().add(CheckAutoLoginRequested());
+        context.read<AuthBloc>().add(AuthDelegateUpdated(_delegate));
         AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoDeleted);
       }
     } catch (e, st) {
@@ -1276,7 +1308,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               final uid = _delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth) ?? '';
               final updated = DelegateModel.fromJson(json, uid);
               _delegate = updated;
-              di.sl<AuthLocalDataSource>().cacheDelegateData(updated).ignore();
+              di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
             }
           });
         },
@@ -1502,8 +1534,9 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
                       ? AppLocalizations.of(context)!.emailUpdated
                       : AppLocalizations.of(context)!.phoneUpdated));
 
-        // Trigger auth reload
-        context.read<AuthBloc>().add(CheckAutoLoginRequested());
+        // TAS-831: the screen's onUpdated already moved the session; no
+        // auto-login (it signed out a user without «تذكرني»).
+        context.read<AuthBloc>().add(const AuthDelegateUpdated());
       }
     } catch (e, st) {
       if (mounted) {
@@ -1902,7 +1935,9 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       UserCredential? resolved;
       final ok = await showTotpCodeSheet(
         context,
-        subtitle: '$totpCodeHint\nمطلوب لتأكيد تغيير كلمة المرور.',
+        subtitle:
+            '${AppLocalizations.of(context)!.totpCodeHint}\n'
+            '${AppLocalizations.of(context)!.totpPasswordChangeSubtitle}',
         onSubmit: (code) async {
           resolved = await resolveTotpSignIn(resolver, code);
         },

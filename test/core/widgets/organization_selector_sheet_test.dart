@@ -1,5 +1,7 @@
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/widgets/organization_selector_sheet.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -166,5 +168,30 @@ void main() {
     final out = sortedByOrganizationName(input, (s) => s);
     expect(out, [' جملة ماركت', 'كارفور', 'وكالة المنصورة']);
     expect(input.first, 'كارفور', reason: 'caller list unchanged');
+  });
+
+  // TAS-881: the card shows a known chain in the app language; the raw
+  // name is what the caller used before, so tapping still works the same.
+  testWidgets('OrganizationCard: English shows «Carrefour»', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.lightTheme(),
+        home: Scaffold(
+          body: OrganizationCard(
+            organizationName: 'كارفور',
+            companyName: 'Fake Company',
+            onTap: () => taps++,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Carrefour'), findsOneWidget);
+    expect(find.text('كارفور'), findsNothing);
+    await tester.tap(find.byType(OrganizationCard));
+    expect(taps, 1);
   });
 }

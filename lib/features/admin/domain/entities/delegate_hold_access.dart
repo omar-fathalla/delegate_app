@@ -11,8 +11,10 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 /// `admin_suspend` by super-admin, technical support and the chain admin in
 /// their own chain (not a seeded `backfill_unknown` / `backfill:*` one);
 /// `billing_cycle_reset` by super-admin anywhere, by the chain admin and
-/// technical support only in a free chain (`freeChainOrgUids`). The app's
-/// reactivate button sends `admin_suspend` only.
+/// technical support only in a free chain (`freeChainOrgUids`) or, TAS-877,
+/// when the delegate is paid for the current period (the web's TAS-821 rule).
+/// The app's reactivate button sends `admin_suspend` only: the chain admin
+/// lifts `billing_cycle_reset` from the web, not from the app.
 bool canSetDelegateHold({
   required UserRole? role,
   required String callerOrganizationUID,

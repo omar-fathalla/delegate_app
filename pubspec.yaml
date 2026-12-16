@@ -77,6 +77,10 @@ dependencies:
   connectivity_plus: ^7.0.0
   dynamic_color: ^2.1.0
   firebase_crashlytics: ^5.4.1
+  # TAS-683: GA4, store builds only (see lib/core/services/analytics_service.dart).
+  firebase_analytics: ^12.6.1
+  # TAS-683: SHA-256 of the company id for the Analytics user property.
+  crypto: ^3.0.7
   package_info_plus: ^9.0.0
   firebase_messaging: ^16.7.1
   flutter_local_notifications: ^23.0.4
@@ -106,7 +110,6 @@ dev_dependencies:
   json_serializable: ^6.8.0
   injectable_generator: ^3.1.2
   faker: ^2.2.0
-  crypto: ^3.0.7
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -122,6 +125,18 @@ dev_dependencies:
   flutter_native_splash: ^2.4.7
   patrol: ^4.12.0
   fake_async: ^1.3.3
+  sqflite_common_ffi: 2.4.0+3
+
+# TAS-646: sqlite3 (dev-only, via sqflite_common_ffi for the queue tests) must
+# not bundle its native library into the APK / IPA; tests use the system one.
+# So `flutter test` needs SQLite from the OS: macOS has it, Ubuntu needs
+# libsqlite3-dev (libsqlite3.so), Windows loads winsqlite3.dll (no sqlite3.dll).
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name_windows: winsqlite3
+      name: sqlite3
 
 patrol:
   app_name: Delegate

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:delegate_app/features/admin/data/datasources/storage_upload_intent.dart';
 import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -101,8 +102,9 @@ void main() {
         companyUID: 'c1',
         docType: 'personalPhoto',
         file: File.fromRawPath(Uint8List.fromList([1])),
+        // TAS-882: the intent answers a reason code, not text.
         ensureIntent: ({required folderId, required companyUID, functions}) async {
-          return 'لا يمكن رفع المستندات لمجلد يخص شركة أخرى.';
+          return kIntentOtherCompany;
         },
         uploadFile: (path, f) async {
           uploadCalled = true;
@@ -111,9 +113,9 @@ void main() {
       ),
       throwsA(
         isA<SupervisorDocReuploadException>().having(
-          (e) => e.message,
-          'message',
-          contains('شركة أخرى'),
+          (e) => e.reason,
+          'reason',
+          kIntentOtherCompany,
         ),
       ),
     );
@@ -217,7 +219,7 @@ void main() {
           callerUid: 'sup_9',
           ensureIntent: ({required folderId, required companyUID, functions}) async {
             intentCalls++;
-            return 'تعذر تجهيز المجلد';
+            return kIntentFailed;
           },
         ),
         throwsA(isA<SupervisorDocReuploadException>()),
@@ -278,68 +280,117 @@ void main() {
     });
   });
 
-  test('supervisorDocReplaceErrorMessage maps storage unauthorized', () {
-    expect(
-      supervisorDocReplaceErrorMessage(
-        SupervisorDocReuploadException('تعذر تجهيز المجلد'),
-      ),
-      'تعذر تجهيز المجلد',
-    );
-  });
+  // TAS-882: failures carry a reason (and a problem number for unknown
+  // ones), never display text; the screen turns them into the app language.
+  group('failure reasons', () {
+    test('an exception passes through as is', () {
+      final e = SupervisorDocReuploadException(kIntentFailed);
+      expect(supervisorDocFailure(e), same(e));
+    });
 
-  // TAS-451 review: no raw or English error reaches the screen.
-  group('error messages', () {
-    test('network storage codes say «check the internet»', () {
-      for (final code in ['retry-limit-exceeded', 'unavailable']) {
+    test('network storage codes are storage_network, canceled is its own', () {
+      for (final code in ['retry-limit-exceeded', 'unavailable', 'network-request-failed']) {
         expect(
-          storageUploadErrorMessage(FirebaseException(plugin: 'firebase_storage', code: code)),
-          contains('اتأكد من النت'),
+          storageUploadFailure(FirebaseException(plugin: 'firebase_storage', code: code)).reason,
+          kDocReplaceStorageNetwork,
           reason: code,
         );
       }
+      expect(
+        storageUploadFailure(FirebaseException(plugin: 'firebase_storage', code: 'canceled')).reason,
+        kDocReplaceStorageCanceled,
+      );
     });
-    test('other storage codes get a problem number, never the code', () {
+
+    test('other storage codes are unexpected with a problem number', () {
       for (final code in ['unauthorized', 'quota-exceeded', 'object-not-found', 'unknown']) {
-        final text = storageUploadErrorMessage(
+        final f = storageUploadFailure(
           FirebaseException(plugin: 'firebase_storage', code: code),
         );
-        expect(text, contains('حصلت مشكلة'), reason: code);
-        expect(text, isNot(contains(code)), reason: code);
+        expect(f.reason, kDocReplaceUnexpected, reason: code);
+        expect(f.problemCode, isNotEmpty, reason: code);
+        expect(f.problemCode, isNot(contains(code)), reason: code);
       }
     });
-    test('server English text is not shown; server Arabic text is', () {
-      final en = supervisorDocReplaceErrorMessage(
-        FirebaseFunctionsException(code: 'internal', message: 'Internal error'),
-      );
-      expect(en, isNot(contains('Internal')));
-      expect(en, contains('حصلت مشكلة'));
+
+    test('raw Storage, Functions and other errors become reasons', () {
       expect(
-        supervisorDocReplaceErrorMessage(
-          FirebaseFunctionsException(code: 'failed-precondition', message: 'المستند اتراجع خلاص'),
-        ),
-        'المستند اتراجع خلاص',
+        supervisorDocFailure(FirebaseException(plugin: 'firebase_storage', code: 'unavailable')).reason,
+        kDocReplaceStorageNetwork,
       );
-      final plain = supervisorDocReplaceErrorMessage(Exception('boom'));
-      expect(plain, isNot(contains('boom')));
+      expect(
+        supervisorDocFailure(FirebaseFunctionsException(code: 'permission-denied', message: 'out_of_scope')).reason,
+        'out_of_scope',
+      );
+      final other = supervisorDocFailure(Exception('boom'));
+      expect(other.reason, kDocReplaceUnexpected);
+      expect(other.problemCode, isNotEmpty);
+      expect(other.problemCode, isNot(contains('boom')));
     });
   });
 
-  // TAS-451 review (Grok 1 / Codex 3): the callables' reason codes.
-  test('callable reason codes become Arabic, English text gets a number', () {
-    String m(String? msg) => supervisorDocCallableMessage(
-      FirebaseFunctionsException(code: 'permission-denied', message: msg ?? ''),
+  // TAS-451 review (Grok 1 / Codex 3) / TAS-882: the callables' reasons.
+  test('callable reasons stay reasons, Arabic server text is kept, English gets a number', () {
+    SupervisorDocReuploadException f(String? msg, {String code = 'permission-denied'}) =>
+        supervisorDocCallableFailure(
+          FirebaseFunctionsException(code: code, message: msg ?? ''),
+        );
+    for (final r in kSupervisorDocCallableReasons) {
+      expect(f(r).reason, r);
+    }
+    expect(kSupervisorDocCallableReasons, containsAll(['delegate_not_active', 'self', 'caller_not_supervisor']));
+    final server = f('المستند اتراجع خلاص', code: 'failed-precondition');
+    expect(server.reason, kDocReplaceServerText);
+    expect(server.serverText, 'المستند اتراجع خلاص');
+    expect(server.functionsCode, 'failed-precondition');
+    final en = f('Something exploded', code: 'internal');
+    expect(en.reason, kDocReplaceUnexpected);
+    expect(en.problemCode, isNotEmpty);
+    expect(en.toString(), isNot(contains('Something')));
+    expect(f(null).reason, kDocReplaceUnexpected);
+  });
+
+  test('callable catch-alls throw fixed reasons', () async {
+    final functions = _FakeFunctions();
+    final callable = _FakeCallable();
+    when(() => functions.httpsCallable(any())).thenReturn(callable);
+    when(() => callable.call(any())).thenThrow(StateError('offline'));
+    await expectLater(
+      SupervisorDelegateDocReuploadRemote(functions: functions).reupload(
+        uid: 'd1', organizationUID: 'o1', companyUID: 'c1',
+        docType: 'personalPhoto', newUrl: 'u',
+      ),
+      throwsA(isA<SupervisorDocReuploadException>().having((e) => e.reason, 'reason', kDocReplaceServerUpdateFailed)),
     );
-    expect(m('out_of_scope'), contains('نطاق شركتك'));
-    expect(m('caller_not_staff'), isNot(contains('caller_not_staff')));
-    expect(m('delegate_not_found'), contains('مش موجود'));
-    // TAS-451 review: decideSupervisorDocReupload reasons.
-    expect(m('delegate_not_active'), contains('مش شغال'));
-    expect(m('caller_not_supervisor'), isNot(contains('caller')));
-    expect(m('self'), contains('مستنداتك'));
-    expect(m('المستند اتراجع خلاص'), 'المستند اتراجع خلاص');
-    final en = m('Something exploded');
-    expect(en, contains('حصلت مشكلة'));
-    expect(en, isNot(contains('Something')));
-    expect(m(null), contains('حصلت مشكلة'));
+    await expectLater(
+      PrivilegedDelegateDocReuploadRemote(functions: functions).reupload(
+        uid: 'd1', organizationUID: 'o1', companyUID: 'c1',
+        docType: 'personalPhoto', newUrl: 'u',
+      ),
+      throwsA(isA<SupervisorDocReuploadException>().having((e) => e.reason, 'reason', kDocReplaceServerUpdateFailed)),
+    );
+    await expectLater(
+      PrivilegedDelegateDocReuploadRemote(functions: functions).reviewDocument(
+        uid: 'd1', organizationUID: 'o1', companyUID: 'c1',
+        docType: 'personalPhoto', approve: true,
+      ),
+      throwsA(isA<SupervisorDocReuploadException>().having((e) => e.reason, 'reason', kDocReplaceReviewUpdateFailed)),
+    );
+  });
+
+  test('a callable rejection throws its reason', () async {
+    final functions = _FakeFunctions();
+    final callable = _FakeCallable();
+    when(() => functions.httpsCallable(any())).thenReturn(callable);
+    when(() => callable.call(any())).thenThrow(
+      FirebaseFunctionsException(code: 'permission-denied', message: 'out_of_scope'),
+    );
+    await expectLater(
+      SupervisorDelegateDocReuploadRemote(functions: functions).reupload(
+        uid: 'd1', organizationUID: 'o1', companyUID: 'c1',
+        docType: 'personalPhoto', newUrl: 'u',
+      ),
+      throwsA(isA<SupervisorDocReuploadException>().having((e) => e.reason, 'reason', 'out_of_scope')),
+    );
   });
 }

@@ -407,3 +407,14 @@ export function approvalNotifications(req: Data, requestId: string, opts: {byCom
   });
   return out;
 }
+
+/**
+ * TAS-921: the auto-approval may mark a receipt code approved only when no one
+ * holds it yet, or when this request holds it. A code another request holds is
+ * left as it is (one receipt code per system).
+ */
+export function canMarkReceiptApproved(exists: boolean, holderRequestId: unknown, requestId: string): boolean {
+  if (!exists) return true;
+  const holder = typeof holderRequestId === "string" ? holderRequestId : "";
+  return holder === "" || holder === requestId;
+}

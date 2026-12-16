@@ -13,6 +13,8 @@ import 'package:delegate_app/features/photo_permission/data/models/captured_phot
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../features/photo_permission/photo_queue_claim_cases.dart';
+
 class _MockRemote extends Mock implements PhotoPermissionRemoteDataSource {}
 
 /// In-memory queue with the same contract as the SQLite one.
@@ -55,7 +57,9 @@ class _FakeQueue extends PhotoOfflineDataSource {
   @override
   Future<bool> claimRow(int id, int untilMs, String by, {int? nowMs}) async {
     if (failClaims) throw StateError('db busy');
-    final r = rows.firstWhere((r) => r['id'] == id);
+    // TAS-646: like the SQL (rawUpdate = 0), an unknown id is not claimed.
+    final r = rows.where((r) => r['id'] == id).firstOrNull;
+    if (r == null) return false;
     final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
     final until = r['claimedUntilMs'] as int?;
     if (until != null && until > now && r['claimedBy'] != by) return false;
@@ -83,6 +87,18 @@ class _FakeQueue extends PhotoOfflineDataSource {
 
 /// TAS-369: the photo queue belongs to the delegate who took the photos.
 void main() {
+  // TAS-646: the fake runs the same claim cases as the real SQLite.
+  runQueueClaimCases(
+    label: 'fake queue',
+    open: (rows) async => _FakeQueue()..rows.addAll(rows.map((r) => {...r})),
+    read: (q, id) async {
+      final r = (q as _FakeQueue).rows.where((r) => r['id'] == id).firstOrNull;
+      return r == null
+          ? null
+          : {'claimedUntilMs': r['claimedUntilMs'], 'claimedBy': r['claimedBy']};
+    },
+  );
+
   late Directory tmp;
   late _FakeQueue queue;
   late _MockRemote remote;

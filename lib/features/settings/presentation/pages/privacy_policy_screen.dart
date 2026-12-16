@@ -94,6 +94,13 @@ class PrivacyPolicyScreen extends StatelessWidget {
             const SizedBox(height: TashilSpacing.lg),
             section(Icons.security, l10n.dataSecurity, l10n.dataSecurityDesc),
             const SizedBox(height: TashilSpacing.lg),
+            // TAS-683: Firebase Analytics in store builds.
+            section(
+              Icons.insights_rounded,
+              l10n.privacyUsageAnalytics,
+              l10n.privacyUsageAnalyticsDesc,
+            ),
+            const SizedBox(height: TashilSpacing.lg),
             Card.filled(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,

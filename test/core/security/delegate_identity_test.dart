@@ -1,5 +1,7 @@
 // TAS-28 phase 0: the app names the delegate by its delegateId claim and
 // falls back to the Auth uid (old tokens, staff, Firebase not ready).
+import 'dart:async';
+
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,15 +89,62 @@ void main() {
       expect(DelegateIdentity.selfIds(auth), isEmpty);
     });
 
-    test('before refresh: the uid; after refresh: the claim', () async {
+    test('cold cache with a dlg_ uid: null (never the uid); after refresh: '
+        'the claim', () async {
       when(() => user.uid).thenReturn('dlg_abc');
       when(
         () => token.claims,
       ).thenReturn({'role': 'delegate', 'delegateId': 'd1'});
-      expect(DelegateIdentity.current(auth), 'dlg_abc');
+      // TAS-541: before PR C a dlg_ uid named nothing the rules accept, so a
+      // write made with it was refused. current() now returns null instead.
+      expect(DelegateIdentity.current(auth), isNull);
+      expect(DelegateIdentity.selfIds(auth), {'dlg_abc'});
       expect(await DelegateIdentity.refresh(auth), 'd1');
       expect(DelegateIdentity.current(auth), 'd1');
       expect(DelegateIdentity.selfIds(auth), {'dlg_abc', 'd1'});
+    });
+
+    test('cold cache with an old uid (uid == document id): the uid', () {
+      when(() => user.uid).thenReturn('d1');
+      when(() => token.claims).thenReturn({'role': 'delegate'});
+      expect(DelegateIdentity.current(auth), 'd1');
+    });
+
+    test('resolve on a cold cache waits for the claim', () async {
+      when(() => user.uid).thenReturn('dlg_abc');
+      when(
+        () => token.claims,
+      ).thenReturn({'role': 'delegate', 'delegateId': 'd1'});
+      expect(await DelegateIdentity.resolve(auth), 'd1');
+      // Cached now: no second token read.
+      expect(await DelegateIdentity.resolve(auth), 'd1');
+      verify(() => user.getIdTokenResult()).called(1);
+    });
+
+    test('resolve with a dlg_ uid and an unreadable token: null', () async {
+      when(() => user.uid).thenReturn('dlg_abc');
+      when(() => user.getIdTokenResult()).thenThrow(Exception('offline'));
+      expect(await DelegateIdentity.resolve(auth), isNull);
+      expect(await DelegateIdentity.refresh(auth), isNull);
+    });
+
+    test('keepWarm fills the cache on a restored session and clears it on '
+        'sign-out', () async {
+      final changes = StreamController<User?>();
+      addTearDown(changes.close);
+      when(() => auth.idTokenChanges()).thenAnswer((_) => changes.stream);
+      when(() => user.uid).thenReturn('dlg_abc');
+      when(
+        () => token.claims,
+      ).thenReturn({'role': 'delegate', 'delegateId': 'd1'});
+      final sub = DelegateIdentity.keepWarm(auth);
+      addTearDown(sub.cancel);
+      changes.add(user);
+      await pumpEventQueue();
+      expect(DelegateIdentity.current(auth), 'd1');
+      changes.add(null);
+      await pumpEventQueue();
+      expect(DelegateIdentity.current(auth), isNull);
     });
 
     test("today's token: one id", () async {

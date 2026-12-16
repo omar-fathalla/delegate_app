@@ -3,7 +3,8 @@
  * and company admin / company supervisor (one role) only.
  * TAS-721: the org-admin lifts admin_suspend in their own chain (not a seeded
  * unknown-reason one); org-admin / technical support lift billing_cycle_reset
- * only in a chain of config/subscriptions.freeChainOrgUids.
+ * only in a chain of config/subscriptions.freeChainOrgUids, or (TAS-877) in a
+ * paid chain when the delegate is paid for the current period.
  * Flutter has no App Check yet, so this callable does not enforce it.
  *
  * Deploy: functions:tashil-mobile-notifications:setDelegateHold
@@ -24,6 +25,7 @@ import {
   isOrgAdminRole,
   type HoldsCaller,
 } from "./holds";
+import {loadPaidForPeriod, needsPaidForPeriodRead} from "./billing_reset_paid";
 import {freeChainIds} from "./request_org_company_check";
 import {claimBackedCaller} from "./staff_claims";
 
@@ -81,8 +83,19 @@ export const setDelegateHold = functions.region("us-central1").runWith(opts).htt
           functions.logger.warn("setDelegateHold: freeChainOrgUids read failed", {message: String(e)});
         }
       }
+      // TAS-877: in a paid chain, a non-super caller may still lift it when
+      // the delegate is paid for the current period (the web's TAS-821 rule).
+      // Read outside the hold transaction, like the free-chain list; a failed
+      // read = not paid (hold_not_allowed).
+      let paidForPeriod = false;
+      if (needsPaidForPeriodRead({hold, op, freeChain, uid, callerRole: caller.role})) {
+        paidForPeriod = await loadPaidForPeriod(
+          admin.firestore(), uid, new Date(),
+          (msg, meta) => functions.logger.warn(msg, meta),
+        );
+      }
       const decision = decideSetDelegateHold(
-        caller, {orgId, companyId}, hold, op, note, {freeChain},
+        caller, {orgId, companyId}, hold, op, note, {freeChain, paidForPeriod},
       );
       if (!decision.ok) {
         const code = decision.reason === "invalid_hold" ||

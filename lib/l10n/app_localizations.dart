@@ -98,6 +98,78 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'HR System'**
+  String get adminMenuHrSystem;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and photo permissions'**
+  String get adminMenuPhotosAndPermissions;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate sessions and forced logout'**
+  String get adminMenuSessionControl;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates — edit and suspend'**
+  String get adminMenuManageDelegates;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Manage suggestions'**
+  String get adminMenuFeedbacks;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new notification'**
+  String get adminMenuSendNotification;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions report'**
+  String get adminMenuPermissionsReport;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Collections and invoices'**
+  String get adminMenuCollections;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Wallets and dues'**
+  String get adminMenuWallets;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks management'**
+  String get adminMenuTasksManagement;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get adminMenuSearch;
+
+  /// TAS-953 admin header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Private Label Hub'**
+  String get adminMenuPrivateLabelHub;
+
   /// App title
   ///
   /// In en, this message translates to:
@@ -218,11 +290,29 @@ abstract class AppLocalizations {
   /// **'Too many attempts. Please try again later.'**
   String get tooManyLoginAttempts;
 
+  /// TAS-896: the delegate's phone sits on another Auth account (staff or another delegate)
+  ///
+  /// In en, this message translates to:
+  /// **'This mobile number belongs to another account, so we can\'t send the verification code. Contact support.'**
+  String get loginOtpPhoneLinkedElsewhere;
+
+  /// TAS-896: the server could not prepare the phone step of the delegate login
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile verification is temporarily unavailable. Please try again.'**
+  String get loginOtpPhoneUnavailable;
+
   /// Delegate login service unavailable
   ///
   /// In en, this message translates to:
   /// **'Sign-in is temporarily unavailable. Please try again.'**
   String get loginTemporarilyUnavailable;
+
+  /// TAS-1035: App Check rejected a sign-in, staff lookup or password reset call (not wrong data, not an expired session).
+  ///
+  /// In en, this message translates to:
+  /// **'This app version or device could not be verified. Update the app from the store, and contact support if the problem continues.'**
+  String get appCheckRejected;
 
   /// Remember me checkbox label
   ///
@@ -524,12 +614,6 @@ abstract class AppLocalizations {
   /// **'Duration: {hours}h {minutes}m'**
   String duration(String hours, String minutes);
 
-  /// Ongoing session indicator
-  ///
-  /// In en, this message translates to:
-  /// **'In progress...'**
-  String get inProgress;
-
   /// No description provided for @missingCheckOut.
   ///
   /// In en, this message translates to:
@@ -601,6 +685,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Personal Photo'**
   String get personalPhoto;
+
+  /// TAS-864 supervisor tries to change a pending delegate's photo or receipt while the new ID card waits for review
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is waiting for the new ID card to be reviewed. You can change the photo or receipt after it is approved.'**
+  String get profileDocReplaceBlockedDuringIdReview;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Update {title}'**
+  String profileDocEditSheetTitle(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo with the camera'**
+  String get profileDocEditTakePhoto;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo from the gallery'**
+  String get profileDocEditPickFromGallery;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading and updating the document...'**
+  String get profileDocEditUploading;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} updated. The delegate is on hold until the admin reviews the ID card.'**
+  String profileDocEditSupervisorIdSent(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} updated and will be reviewed by the admin. The delegate keeps working.'**
+  String profileDocEditSupervisorDocSent(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} updated successfully!'**
+  String profileDocEditUpdated(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} uploaded and waiting for review. You can keep working until it is reviewed.'**
+  String profileDocEditSentForReview(String title);
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (front)'**
+  String get profileDocNationalIdFront;
+
+  /// TAS-864 document replace flow on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (back)'**
+  String get profileDocNationalIdBack;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Edit / Replace'**
+  String get profileDocEditReplace;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get profileDocApprove;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get profileDocReject;
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} approved'**
+  String profileDocApproved(String title);
+
+  /// TAS-864 document card and review on the delegate profile
+  ///
+  /// In en, this message translates to:
+  /// **'{title} rejected'**
+  String profileDocRejected(String title);
 
   /// National ID document
   ///
@@ -2018,6 +2198,24 @@ abstract class AppLocalizations {
   /// **'This task does not exist or is no longer available to you.'**
   String get taskNotFound;
 
+  /// TAS-532 task opened from a notification belongs to another chain of the same phone
+  ///
+  /// In en, this message translates to:
+  /// **'This task is in the {chain} chain.'**
+  String taskInOtherChain(String chain);
+
+  /// TAS-532 button: switch chain, then open the task
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to this chain and open the task'**
+  String get taskSwitchChainAndOpen;
+
+  /// TAS-532 task of another chain the account has no copy in
+  ///
+  /// In en, this message translates to:
+  /// **'This task is in a chain that is not available on your account.'**
+  String get taskChainUnavailable;
+
   /// TAS-404 read-only action of the selected violation
   ///
   /// In en, this message translates to:
@@ -2593,12 +2791,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unknown branch'**
   String get unknownBranch;
-
-  /// No description provided for @onShift.
-  ///
-  /// In en, this message translates to:
-  /// **'On shift'**
-  String get onShift;
 
   /// No description provided for @durationHm.
   ///
@@ -3542,6 +3734,12 @@ abstract class AppLocalizations {
   /// **'You are within range of {branch} ({meters} m)'**
   String attInsideBranchWithDistance(Object branch, Object meters);
 
+  /// No description provided for @attPickBranchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You are within range of more than one branch. Pick the branch you work at'**
+  String get attPickBranchTitle;
+
   /// No description provided for @attOutsideBranchWithRadius.
   ///
   /// In en, this message translates to:
@@ -4133,6 +4331,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t delete the notifications. Try again.'**
   String get allNotificationsDeleteFailed;
+
+  /// No description provided for @markAllReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t mark the notifications as read. Try again.'**
+  String get markAllReadFailed;
 
   /// No description provided for @systemAdministration.
   ///
@@ -5676,6 +5880,336 @@ abstract class AppLocalizations {
   /// **'Other'**
   String get catOther;
 
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Fine rules and settings'**
+  String get prsPageTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Manage violation items, confidentiality and visibility'**
+  String get prsPageSubtitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Sync the official schedule'**
+  String get prsSyncTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Any items missing from the approved official schedule ({count} violations) will be imported. Items already there will not change. Continue?'**
+  String prsSyncBody(int count);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get prsSyncAction;
+
+  /// TAS-880 sync result: how many official items were added
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 missing item was added from the official schedule.} other{{count} missing items were added from the official schedule.}}'**
+  String prsSyncAddedSnack(int count);
+
+  /// TAS-880 sync result when no item was missing
+  ///
+  /// In en, this message translates to:
+  /// **'All official schedule items are already there. Nothing was changed.'**
+  String get prsSyncNothingMissingSnack;
+
+  /// TAS-880 sync failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync the official schedule: {error}'**
+  String prsSyncError(String error);
+
+  /// TAS-880 empty penalty_rules and the first import failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the official schedule'**
+  String get prsSeedErrorTitle;
+
+  /// TAS-880 empty penalty_rules and the first import failed
+  ///
+  /// In en, this message translates to:
+  /// **'There are no fine items yet and adding the official schedule failed. Check the connection and try again.'**
+  String get prsSeedErrorBody;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add fine'**
+  String get prsAddFab;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Total items'**
+  String get prsStatTotal;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential'**
+  String get prsConfidentialShort;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get prsPublicShort;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Search fine items or categories...'**
+  String get prsSearchHint;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential (4 roles only)'**
+  String get prsFilterConfidential;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential fine'**
+  String get prsConfidentialRule;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Public fine'**
+  String get prsPublicRule;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'This fine is confidential and visible only to:\n• Super Admin\n• Technical Support\n• The company admin / supervisor\n• The delegate who committed the violation.'**
+  String get prsConfidentialExplain;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'This fine is public and visible to all the supervisors and branches marketing managers involved.'**
+  String get prsPublicExplain;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get prsGotIt;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confidential fine (tap for details)'**
+  String get prsConfidentialTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Public fine (tap for details)'**
+  String get prsPublicTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Remove restriction (make public)'**
+  String get prsMakePublicTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict the fine (make confidential)'**
+  String get prsMakeConfidentialTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get prsEditTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'First fine'**
+  String get prsFirstFineTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'If repeated'**
+  String get prsRepeatFineTooltip;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'No fine items match your search'**
+  String get prsEmptyTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add a new fine with the button below, or sync the official schedule.'**
+  String get prsEmptyBody;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine ({title}) is now confidential and limited to 4 roles only.'**
+  String prsRestrictedSnack(String title);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine ({title}) is now public.'**
+  String prsUnrestrictedSnack(String title);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the fine\'s confidentiality: {error}'**
+  String prsToggleError(String error);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Edit fine item'**
+  String get prsEditRuleTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add a new fine'**
+  String get prsAddRuleTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Fine and violation details'**
+  String get prsFormSection;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Fine / violation name *'**
+  String get prsNameLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. late for work, no ID card...'**
+  String get prsNameHint;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the fine name'**
+  String get prsNameRequired;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'First fine amount *'**
+  String get prsFirstFineLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get prsRequired;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid amount'**
+  String get prsInvalidAmount;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat amount (optional)'**
+  String get prsRepeatFineLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Violation category'**
+  String get prsCategoryLabel;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'When on: shown only to Super Admin, Technical Support, the company supervisor and the delegate involved.'**
+  String get prsConfidentialSwitchHint;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine was updated.'**
+  String get prsUpdatedSnack;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The new fine item was added.'**
+  String get prsAddedSnack;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the fine item: {error}'**
+  String prsSaveError(String error);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get prsSaveChanges;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Add fine'**
+  String get prsAddRuleButton;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delete'**
+  String get prsDeleteConfirmTitle;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete the fine item:\n\"{title}\" from the schedule?'**
+  String prsDeleteConfirmBody(String title);
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'The fine item was deleted.'**
+  String get prsDeletedSnack;
+
+  /// TAS-866 penalty rules settings page
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the item: {error}'**
+  String prsDeleteError(String error);
+
+  /// No description provided for @catLateArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Late arrival'**
+  String get catLateArrival;
+
   /// No description provided for @themeModeTitle.
   ///
   /// In en, this message translates to:
@@ -6192,6 +6726,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Try again in a moment.'**
   String get phoneChangeErrGeneric;
 
+  /// TAS-1024: phone change refused because the session number found no profile.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not find your profile for this number. Sign out and sign in again with your new number.'**
+  String get phoneChangeErrNoProfile;
+
   /// TAS-112 phone country picker
   ///
   /// In en, this message translates to:
@@ -6552,6 +7092,18 @@ abstract class AppLocalizations {
   /// **'Your account is not active right now. Ask your supervisor for the reason'**
   String get delegateMsgAccountStoppedBody;
 
+  /// TAS-1037: the delegate was deleted from every chain while signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'You were removed from the company'**
+  String get delegateMsgRemovedTitle;
+
+  /// No description provided for @delegateMsgRemovedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The administration removed your account from every chain, so this session ended. If this is a mistake, talk to your supervisor.'**
+  String get delegateMsgRemovedBody;
+
   /// No description provided for @delegateMsgSignInAgainTitle.
   ///
   /// In en, this message translates to:
@@ -6563,6 +7115,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'There was a system update. Sign in with the same mobile number and national ID'**
   String get delegateMsgSignInAgainBody;
+
+  /// No description provided for @delegateMsgIdCardChangedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your ID card was changed and is waiting for the administration\'s review. You can sign in once it is reviewed.'**
+  String get delegateMsgIdCardChangedBody;
 
   /// No description provided for @delegateMsgDeviceUnreadableTitle.
   ///
@@ -7325,6 +7883,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clean, no fraud alerts'**
   String get hrAttReasonClean;
+
+  /// No description provided for @hrAttPickCompanyOrChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a company or a chain from the admin screen to see attendance.'**
+  String get hrAttPickCompanyOrChain;
+
+  /// No description provided for @hrAttViewerDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has no permission to see this attendance.'**
+  String get hrAttViewerDenied;
+
+  /// No description provided for @hrAttViewerCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify your account. Check the internet and try again.'**
+  String get hrAttViewerCheckFailed;
+
+  /// No description provided for @hrAttAuditLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the day\'s security alerts, so attendance is not shown. Try again.'**
+  String get hrAttAuditLoadError;
+
+  /// No description provided for @hrAttLeavesLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the approved leaves, so attendance is not shown. Try again.'**
+  String get hrAttLeavesLoadError;
 
   /// No description provided for @hrAttRefreshError.
   ///
@@ -11798,7 +12386,7 @@ abstract class AppLocalizations {
   /// No description provided for @hrTabsPhotoPermissionExists.
   ///
   /// In en, this message translates to:
-  /// **'⚠️ This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.'**
+  /// **'This company already has an active or pending photo permission. You cannot submit a new request until the current permission ends.'**
   String get hrTabsPhotoPermissionExists;
 
   /// No description provided for @hrTabsRequestPhotoPermission.
@@ -12077,6 +12665,12 @@ abstract class AppLocalizations {
   /// **'Approved branches ({count}):'**
   String hrTabsApprovedBranches(int count);
 
+  /// TAS-856: branch label on a pending or rejected photo permission card in HR.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested branches ({count}):'**
+  String hrTabsRequestedBranches(int count);
+
   /// No description provided for @hrTabsCancelRequest.
   ///
   /// In en, this message translates to:
@@ -12143,23 +12737,11 @@ abstract class AppLocalizations {
   /// **'Branch scope:'**
   String get hrTabsBranchScope;
 
-  /// No description provided for @hrTabsAllBranchesCount.
-  ///
-  /// In en, this message translates to:
-  /// **'All branches ({count})'**
-  String hrTabsAllBranchesCount(int count);
-
   /// No description provided for @hrTabsPermissionAppliesAllBranches.
   ///
   /// In en, this message translates to:
   /// **'The photo permission will apply automatically to all approved company branches.'**
   String get hrTabsPermissionAppliesAllBranches;
-
-  /// No description provided for @hrTabsSubmitForApproval.
-  ///
-  /// In en, this message translates to:
-  /// **'Submit for approval (all branches)'**
-  String get hrTabsSubmitForApproval;
 
   /// No description provided for @hrTabsChainsLoadError.
   ///
@@ -14189,6 +14771,18 @@ abstract class AppLocalizations {
   /// **'Approved branches ({count})'**
   String sppApprovedBranches(int count);
 
+  /// TAS-856: branch label on a pending or rejected photo permission card.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested branches ({count})'**
+  String sppRequestedBranches(int count);
+
+  /// No description provided for @sppNoRequestedBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No requested branches'**
+  String get sppNoRequestedBranches;
+
   /// TAS-730 live tracking / photo permissions
   ///
   /// In en, this message translates to:
@@ -14410,6 +15004,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Force sign-out failed'**
   String get supDelForceLogoutFailed;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is not in this company.'**
+  String get supDelForceLogoutNotFound;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'You are not allowed to force this delegate to sign out.'**
+  String get supDelForceLogoutNotAllowed;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again, then try again.'**
+  String get supDelForceLogoutSignIn;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate\'s details are incomplete, so they cannot be signed out.'**
+  String get supDelForceLogoutMissingData;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on the server. Try again.'**
+  String get supDelForceLogoutRetry;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'Could not end the session. Check your internet connection.'**
+  String get supDelForceLogoutNetwork;
+
+  /// TAS-871: force sign-out failure
+  ///
+  /// In en, this message translates to:
+  /// **'This service is not available yet. Try again later.'**
+  String get supDelForceLogoutServiceMissing;
+
+  /// TAS-807: the forced sign-out reached only the admin's copy (the person match did not run)
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" was signed out of this copy only: the national ID is missing or does not match.'**
+  String supDelForceLogoutSingleCopy(String name);
 
   /// TAS-754 supervisor Delegates tab
   ///
@@ -15854,20 +16496,20 @@ abstract class AppLocalizations {
   /// TAS-758 photo permission request
   ///
   /// In en, this message translates to:
-  /// **'{chain} branches ({count})'**
-  String photoReqChainBranchesCount(String chain, int count);
-
-  /// TAS-758 photo permission request
-  ///
-  /// In en, this message translates to:
   /// **'The photo permission will apply automatically to all branches of ({chain}) only.'**
   String photoReqAppliesChainBranches(String chain);
 
-  /// TAS-758 photo permission request
+  /// TAS-856: the branch scope chip on the photo permission request sheets (count only; the chain name is in the line under it).
   ///
   /// In en, this message translates to:
-  /// **'Submit for approval ({chain} branches)'**
-  String photoReqSubmitChainBranches(String chain);
+  /// **'{count, plural, =1{1 branch} other{{count} branches}}'**
+  String photoReqBranchesCount(int count);
+
+  /// TAS-856: submit button of the photo permission request sheets (supervisor and HR); the chain is named in the scope card above.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for approval'**
+  String get photoReqSubmitForApproval;
 
   /// TAS-758 photo permission request
   ///
@@ -15884,7 +16526,7 @@ abstract class AppLocalizations {
   /// TAS-758 photo permission request
   ///
   /// In en, this message translates to:
-  /// **'The photo permission request was sent to the marketing team.'**
+  /// **'Your photo permission request was sent for approval.'**
   String get photoReqSent;
 
   /// No description provided for @approverChainAdministration.
@@ -15982,6 +16624,3203 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The report wasn\'t sent. Check your internet connection and try again.'**
   String get branchReportFailed;
+
+  /// TAS-683 settings switch: share usage statistics (Firebase Analytics)
+  ///
+  /// In en, this message translates to:
+  /// **'Share usage statistics'**
+  String get usageAnalyticsTitle;
+
+  /// TAS-683 settings switch hint
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics about how the app is used, to help us improve it. Never your name, phone number or location.'**
+  String get usageAnalyticsSubtitle;
+
+  /// TAS-683 privacy policy section title: usage statistics
+  ///
+  /// In en, this message translates to:
+  /// **'Usage statistics'**
+  String get privacyUsageAnalytics;
+
+  /// TAS-683 privacy policy section: what Firebase Analytics collects
+  ///
+  /// In en, this message translates to:
+  /// **'The store version of the app sends usage statistics with Google Analytics for Firebase: which screens are opened, whether sign-in, check-in, check-out and syncing succeeded, and which kind of notification was opened. With them go your account type (for example delegate or HR) and a coded value of your company, used only to group the numbers. It never sends your name, phone number, national ID, location or branch, and no advertising identifier. You can turn this off at any time in Settings, «Share usage statistics».'**
+  String get privacyUsageAnalyticsDesc;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Request sent to add 1 chain to the company.} other{Request sent to add {count} chains to the company.}} Once approved, their branches show for every active delegate with a paid subscription.'**
+  String adminHomeChainsRequested(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s check-in and check-out log'**
+  String get adminAttSheetTitle;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Present today ({count})'**
+  String adminAttSheetCheckedIn(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Absent today ({count})'**
+  String adminAttSheetAbsent(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates ({count})'**
+  String adminAttSheetTotal(int count);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name or phone number...'**
+  String get adminAttSheetSearchHint;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'No delegates match this search'**
+  String get adminAttSheetEmpty;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Phone: {phone}'**
+  String adminAttSheetPhone(String phone);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get adminAttSheetPresent;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in: {time}'**
+  String adminAttSheetCheckIn(String time);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out: {time}'**
+  String adminAttSheetCheckOut(String time);
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'No check-out yet'**
+  String get adminAttSheetNoCheckOut;
+
+  /// TAS-840 supervisor home attendance sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Branch: '**
+  String get adminAttSheetBranchPrefix;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting branches marketing manager approval'**
+  String get penaltyStatusLabelPendingBranchesMarketing;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected by the branches marketing manager'**
+  String get penaltyStatusLabelRejectedByBranchesMarketing;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting general manager approval'**
+  String get penaltyStatusLabelPendingGeneralManager;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected by the general manager'**
+  String get penaltyStatusLabelRejectedByGeneralManager;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Issued and approved'**
+  String get penaltyStatusLabelIssued;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Notified'**
+  String get penaltyStatusLabelAcknowledged;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Deducted'**
+  String get penaltyStatusLabelDeducted;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Under dispute'**
+  String get penaltyStatusLabelDisputed;
+
+  /// TAS-836 penalty status label on cards
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get penaltyStatusLabelCancelled;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate approvals and requests'**
+  String get dsrTitleAdmin;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate registration and subscription requests'**
+  String get dsrTitleStaff;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Financial and inventory report'**
+  String get dsrFinancialReportTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company dues'**
+  String get dsrCompanyBillingTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the requests. Try again.'**
+  String get dsrLoadError;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'All {count}'**
+  String dsrFilterAll(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending {count}'**
+  String dsrFilterPending(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved {count}'**
+  String dsrFilterApproved(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected {count}'**
+  String dsrFilterRejected(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate, company, or phone...'**
+  String get dsrSearchHint;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {count}'**
+  String dsrTotal(String count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No matching results'**
+  String get dsrEmptySearchTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Try another name or phone number'**
+  String get dsrEmptySearchSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No pending subscription requests'**
+  String get dsrEmptyPendingTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'All registered delegate requests have been reviewed'**
+  String get dsrEmptyPendingSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No approved requests'**
+  String get dsrEmptyApprovedTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No requests have been approved in this cycle yet'**
+  String get dsrEmptyApprovedSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No rejected requests'**
+  String get dsrEmptyRejectedTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The rejected requests list is empty'**
+  String get dsrEmptyRejectedSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No subscription requests'**
+  String get dsrEmptyAllTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No registration requests have been submitted yet'**
+  String get dsrEmptyAllSubtitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Show all requests'**
+  String get dsrShowAll;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve national ID change'**
+  String get dsrApproveNid;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject national ID change'**
+  String get dsrRejectNid;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Change the national ID of delegate \"{name}\" from {from} to {to}? All company records will be updated after a duplicate check.'**
+  String dsrNidApproveBody(String name, String from, String to);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the national ID change request of delegate \"{name}\" (proposed: {proposed}).'**
+  String dsrNidRejectBody(String name, String proposed);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Write the rejection reason here...'**
+  String get dsrRejectReasonHint;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason'**
+  String get dsrRejectReasonLabel;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the rejection reason'**
+  String get dsrRejectReasonRequired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get dsrCancel;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve change'**
+  String get dsrApproveChange;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm rejection'**
+  String get dsrConfirmReject;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve documents'**
+  String get dsrApproveDocs;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject documents'**
+  String get dsrRejectDocs;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {docs} of delegate \"{name}\". If the ID card changed, the delegate can sign in again.'**
+  String dsrDocsApproveBody(String docs, String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject {docs} of delegate \"{name}\". The supervisor can upload others.'**
+  String dsrDocsRejectBody(String docs, String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Documents approved.'**
+  String get dsrDocsApproved;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Documents rejected.'**
+  String get dsrDocsRejected;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the review. Try again.'**
+  String get dsrReviewFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The new national ID was approved and updated in all chains.'**
+  String get dsrNidApproved;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The national ID change request was rejected.'**
+  String get dsrNidRejected;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm permanent delegate deletion'**
+  String get dsrDeleteConfirmTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm approval'**
+  String get dsrApproveConfirmTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve the delete request for delegate \"{name}\" sent by supervisor {supervisor}?\n\n⚠️ Warning: the delegate and all their data and records will be permanently deleted from the database and the system. This cannot be undone.\n\n'**
+  String dsrDeleteConfirmBody(String name, String supervisor);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete reason: {reason}'**
+  String dsrDeleteReason(String reason);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'the renewal of {name}'**
+  String dsrSubjectRenewal(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'delegate \"{name}\"'**
+  String dsrSubjectDelegate(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve {subject} by deducting from the account of company {company}?\n\nThe approximate amount is {amount} for cycle {cycle}; the server calculates the final prorated amount and adds it to the company dues. The delegate is activated right after the approval.'**
+  String dsrCompanyDeductionConfirmBody(
+    String subject,
+    String company,
+    String amount,
+    String cycle,
+  );
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve adding delegate \"{name}\" to chain \"{org}\"? (No fee: one subscription covers every chain)\n\n'**
+  String dsrAddOrgConfirmBody(String name, String org);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve delegate \"{name}\" and activate the subscription of {amount} ({months}, {payment}) until the end of cycle {cycle}?\n\n'**
+  String dsrApproveConfirmBody(
+    String name,
+    String amount,
+    String months,
+    String payment,
+    String cycle,
+  );
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment method: {method}'**
+  String dsrPaymentMethodLine(String method);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **' (code: {code})'**
+  String dsrReceiptCodeSuffix(String code);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm permanent deletion'**
+  String get dsrConfirmDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve company deduction'**
+  String get dsrApproveCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and activate'**
+  String get dsrApproveActivate;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate {name} was permanently deleted from the system.'**
+  String dsrDeletedSuccess(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate {name} was approved and the account activated!'**
+  String dsrApprovedSuccess(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the delegate approval'**
+  String get dsrFollowUpTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get dsrClose;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get dsrRetry;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate account details were completed.'**
+  String get dsrFollowUpDone;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the delegate delete request'**
+  String get dsrRejectDeleteTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the delegate request'**
+  String get dsrRejectRequestTitle;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Please explain why the delete request for delegate \"{name}\" is rejected:'**
+  String dsrRejectDeleteBody(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Please explain why the request of delegate \"{name}\" is rejected:'**
+  String dsrRejectRequestBody(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delete request for delegate {name} was rejected.'**
+  String dsrDeleteRejectedSuccess(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The request was rejected and the supervisor was told the reason.'**
+  String get dsrRejectedSuccess;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the image'**
+  String get dsrImageLoadFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Request to permanently delete a delegate from the system'**
+  String get dsrDeleteBanner;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The supervisor replaced {docs}; awaiting review'**
+  String dsrDocReuploadBanner(String docs);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'National ID change request: {from} to {to}'**
+  String dsrNidBanner(String from, String to);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Request to join another chain: {from} ➔ {to}'**
+  String dsrAddOrgBanner(String from, String to);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Current organization'**
+  String get dsrCurrentOrg;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete request from the supervisor with no extra reason'**
+  String get dsrDeleteNoReason;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'ID card front'**
+  String get dsrIdFront;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'ID card back'**
+  String get dsrIdBack;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo'**
+  String get dsrProfilePhoto;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt'**
+  String get dsrPaymentReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (front) - {name}'**
+  String dsrIdFrontOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (back) - {name}'**
+  String dsrIdBackOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Profile photo - {name}'**
+  String dsrProfilePhotoOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt - {name}'**
+  String dsrPaymentReceiptOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Edit request details'**
+  String get dsrEditRequest;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate was permanently deleted{by}!'**
+  String dsrStatusDeleteDone(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'New national ID approved{by}'**
+  String dsrStatusNidApproved(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Documents approved{by}'**
+  String dsrStatusDocsApproved(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate was approved and activated{by}!'**
+  String dsrStatusActivated(String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete request rejected: {reason}{by}'**
+  String dsrStatusDeleteRejected(String reason, String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected: {reason}{by}'**
+  String dsrStatusRejected(String reason, String by);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No reason'**
+  String get dsrNoReason;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the payment page. Try again.'**
+  String get dsrPaymentStartFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (2026 record)'**
+  String get dsrChipFreePromo;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction'**
+  String get dsrChipCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay'**
+  String get dsrChipInstaPay;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'View the InstaPay transfer notice'**
+  String get dsrInstaPayReceiptTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay transfer notice - {name}'**
+  String dsrInstaPayReceiptOf(String name);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Online payment via Paymob'**
+  String get dsrChipPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'EGP {amount}'**
+  String dsrAmountEgp(String amount);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 month} other{{count} months}}'**
+  String dsrMonthsCount(int count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count} mo'**
+  String dsrMonthsShort(int count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'E-receipt'**
+  String get dsrChipBranchReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Code: {code}'**
+  String dsrReceiptCode(String code);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'View the e-receipt'**
+  String get dsrViewReceiptTooltip;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'E-receipt - code {code}'**
+  String dsrReceiptOf(String code);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending deletion'**
+  String get dsrBadgePendingDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get dsrBadgeDeleted;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get dsrBadgeRejected;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get dsrBadgeCancelled;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get dsrBadgeExpired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting online payment'**
+  String get dsrBadgeAwaitingPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed'**
+  String get dsrBadgePaymentFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid — awaiting approval'**
+  String get dsrBadgePaidAwaitingApproval;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid — needs review: {reason}'**
+  String dsrBadgePaidNeedsReview(String reason);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get dsrBadgePending;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get dsrBadgeApproved;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting online payment. It cannot be approved before the payment is confirmed.'**
+  String get dsrWaitPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction: awaiting the super admin approval; the amount is added to the company account after the approval.'**
+  String get dsrWaitCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The renewal request is approved automatically after the online payment is confirmed.'**
+  String get dsrWaitRenewal;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The request is pending, awaiting review and approval.'**
+  String get dsrWaitReview;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve permanent deletion'**
+  String get dsrApproveDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject delete request'**
+  String get dsrRejectDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject request'**
+  String get dsrRejectRequest;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pay now'**
+  String get dsrPayNow;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'A payment page is already open; you can try again after {time}'**
+  String dsrPayWait(String time);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Deduction from the company account'**
+  String get dsrPmCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay transfer'**
+  String get dsrPmInstaPay;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'E-receipt from branch marketing'**
+  String get dsrPmBranchReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (2026 record)'**
+  String get dsrPmFreePromotion;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Online payment (Paymob)'**
+  String get dsrPmPaymob;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No fee (included in the delegate subscription)'**
+  String get dsrPmNotRequired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (base chain)'**
+  String get dsrPmFreeChain;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting payment'**
+  String get dsrPsPending;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get dsrPsPaid;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed'**
+  String get dsrPsFailed;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Free (2026 record)'**
+  String get dsrPsWaived;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'No fee'**
+  String get dsrPsNotRequired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get dsrPsExpired;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment refunded'**
+  String get dsrPsRefunded;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Payment voided'**
+  String get dsrPsVoided;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'ID card'**
+  String get dsrDocIdCard;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'profile photo'**
+  String get dsrDocPersonalPhoto;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'payment receipt'**
+  String get dsrDocPaymentReceipt;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'documents'**
+  String get dsrDocsGeneric;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Renewal request (1 delegate)} other{Renewal request ({count} delegates)}}'**
+  String dsrRenewalHead(int count);
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction • awaiting the super admin approval'**
+  String get dsrRenewalCompanyDeductionTail;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approved automatically after the payment'**
+  String get dsrRenewalAutoTail;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Renewal requests are approved automatically after the online payment (Paymob) is confirmed; they need no manual approval.'**
+  String get dsrFailRenewalAuto;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate cannot be approved before the subscription payment (Paymob) is confirmed.'**
+  String get dsrFailPaymentNotSettled;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot request a chain that is not available. Refresh the page and choose another chain.'**
+  String get dsrFailChainUnavailable;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Adding another chain can be approved only for a delegate with an active subscription in the company. Coverage is one: renew the subscription once, then add the chain for free.'**
+  String get dsrFailAddOrgNeedsSubscription;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not register the company in the new chain: you do not have access to every requested chain.'**
+  String get dsrFailRegisterCompanyDenied;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve the request and nothing was saved. Make sure the request is still under review. If the delegate has many documents under review, the super admin approves it.'**
+  String get dsrFailApprovalDenied;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve adding the chain because the national ID on the request does not match the delegate\'s current ID. Try again after updating the ID, or approve it from a super admin account.'**
+  String get dsrFailAddOrgStaleId;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'The request was approved and the delegate activated, but the account details could not be completed. Tap \"Retry\".'**
+  String get dsrFailFollowUp;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the delegate account details. Try again.'**
+  String get dsrFailFollowUpRetry;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve the delegate request. Try again.'**
+  String get dsrFailApprove;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reject the request. Try again.'**
+  String get dsrFailReject;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not approve the company deduction request.'**
+  String get dsrFailCompanyDeduction;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the delegate. Try again.'**
+  String get dsrFailDelete;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reject the delete request. Try again.'**
+  String get dsrFailDeleteReject;
+
+  /// TAS-838 delegate subscription requests screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paid — needs review'**
+  String get dsrBadgePaidNeedsReviewNoReason;
+
+  /// TAS-838 delegate subscription requests screen: joins two document names
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {next}'**
+  String dsrDocsJoinPair(String first, String next);
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your mobile number'**
+  String get phoneOtpTitle;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the verification code sent to'**
+  String get phoneOtpSentTo;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the verification code'**
+  String get phoneOtpEnterCode;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get phoneOtpResend;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds, plural, =1{Resend in 1 second} other{Resend in {seconds} seconds}}'**
+  String phoneOtpResendIn(int seconds);
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'The code is not correct. Try again.'**
+  String get phoneOtpInvalidCode;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'The code has expired. Resend it, then enter the new code.'**
+  String get phoneOtpExpired;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'This number is linked to another account. It can\'t be linked to this one.'**
+  String get phoneOtpAlreadyInUse;
+
+  /// TAS-541: the login phone was not moved to this account yet; a new sign-in fixes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again.'**
+  String get phoneOtpRetrySignIn;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has ended. Sign in again.'**
+  String get phoneOtpNotSignedIn;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify the number. Try again.'**
+  String get phoneOtpGeneric;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the verification code. Try again.'**
+  String get phoneOtpSendFailed;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get otpConfirm;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification'**
+  String get twoStepTitle;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code from your authenticator app (such as Google Authenticator).'**
+  String get totpCodeHint;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code'**
+  String get totpCodeLengthError;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'The verification code is not correct. Check the current code in your authenticator app and try again.'**
+  String get totpInvalidCode;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Verification timed out. Go back and enter your password again.'**
+  String get totpSessionExpired;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'For your account\'s security, sign out and sign in again, then turn on two-step verification.'**
+  String get totpRecentLogin;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t verify the code right now. Check your internet connection and try again.'**
+  String get totpGenericError;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'This account uses a two-step verification method the app doesn\'t support. Please contact technical support.'**
+  String get mfaUnsupported;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Required to confirm the password change.'**
+  String get totpPasswordChangeSubtitle;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification is on. From your next sign-in you\'ll be asked for the code from your authenticator app.'**
+  String get totpEnrollDone;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification is on for your account.'**
+  String get totpEnrollAlreadyOn;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get totpEnrollClose;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'1. Scan this code with your authenticator app (such as Google Authenticator), or copy the key and add it manually.'**
+  String get totpEnrollScanStep;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'2. {hint}'**
+  String totpEnrollCodeStep(String hint);
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Copy key'**
+  String get totpCopySecret;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Key copied'**
+  String get totpSecretCopied;
+
+  /// TAS-746 OTP / two-step verification screens
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get totpEnable;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions'**
+  String get marketingPhotoPermissionsTab;
+
+  /// TAS-936 short bottom bar label for the photo permissions tab; the full name stays in the tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get marketingPhotoPermissionsNavLabel;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Add branch'**
+  String get marketingAddBranch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned departments ({count})'**
+  String marketingPinnedDepartments(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Set floor presence'**
+  String get mktFloorStatusTitle;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate'**
+  String get mktTheDelegate;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'On the floor (verified)'**
+  String get mktFloorPresentVerified;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is present at their spot or stand'**
+  String get mktFloorPresentHint;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the floor'**
+  String get mktFloorMissing;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in on the app but not actually on the floor'**
+  String get mktFloorMissingHint;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Reset (not checked yet)'**
+  String get mktFloorReset;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch attendance'**
+  String get mktBranchAttendanceTitle;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Expand all'**
+  String get mktExpandAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse all'**
+  String get mktCollapseAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Change date'**
+  String get mktChangeDate;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get mktRefresh;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t added any branches yet'**
+  String get mktNoBranchesYet;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Add your branches to follow daily attendance'**
+  String get mktAddBranchesHint;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Loading names and photos…'**
+  String get mktLoadingNamesPhotos;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful sync with the server: {time}'**
+  String mktLastSyncAt(String time);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate or company name'**
+  String get mktSearchDelegateOrCompany;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get mktClearSearch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Followed branches ({count})'**
+  String mktFollowedBranches(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance'**
+  String get mktNoAttendance;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{present} present • {checkedOut} checked out • {verified} of {total} checked'**
+  String mktBranchSummary(int present, int checkedOut, int verified, int total);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export branch sheet (Excel)'**
+  String get mktExportBranchSheet;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove branch from list'**
+  String get mktRemoveBranchFromList;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch options'**
+  String get mktBranchOptions;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Loading branch data...'**
+  String get mktLoadingBranchData;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate in this branch matches the search'**
+  String get mktNoDelegateMatchesSearch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance today'**
+  String get mktNoAttendanceToday;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Floor check'**
+  String get mktFloorRounds;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{verified} of {total} ({percent})'**
+  String mktCheckedOfTotal(int verified, int total, String percent);
+
+  /// TAS-882: document replace / review failure on the delegate profile (supervisor, super admin, technical support). One key per server or client reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account can\'t replace delegates\' documents.'**
+  String get docReplaceErrNotAllowed;
+
+  /// No description provided for @docReplaceErrOutOfScope.
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate isn\'t in your company\'s scope, so you can\'t replace their documents.'**
+  String get docReplaceErrOutOfScope;
+
+  /// No description provided for @docReplaceErrDelegateNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate doesn\'t exist, or was deleted.'**
+  String get docReplaceErrDelegateNotFound;
+
+  /// No description provided for @docReplaceErrSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to sign in again.'**
+  String get docReplaceErrSignInAgain;
+
+  /// No description provided for @docReplaceErrMissingFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Some details are missing from the request. Close the screen and try again.'**
+  String get docReplaceErrMissingFields;
+
+  /// No description provided for @docReplaceErrInvalidPath.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo was uploaded to the wrong place. Take it again and upload it.'**
+  String get docReplaceErrInvalidPath;
+
+  /// No description provided for @docReplaceErrUnknownDocType.
+  ///
+  /// In en, this message translates to:
+  /// **'This document type isn\'t known. Update the app and try again.'**
+  String get docReplaceErrUnknownDocType;
+
+  /// No description provided for @docReplaceErrDelegateNotActive.
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate isn\'t active right now (waiting for review or suspended), so you can\'t replace their documents.'**
+  String get docReplaceErrDelegateNotActive;
+
+  /// No description provided for @docReplaceErrSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t replace your own documents from here.'**
+  String get docReplaceErrSelf;
+
+  /// No description provided for @docReplaceErrServerUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the document on the server. Try again.'**
+  String get docReplaceErrServerUpdate;
+
+  /// No description provided for @docReplaceErrReviewUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the document status on the server. Try again.'**
+  String get docReplaceErrReviewUpdate;
+
+  /// No description provided for @docReplaceErrUploadCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'The document upload was canceled.'**
+  String get docReplaceErrUploadCanceled;
+
+  /// No description provided for @docReplaceErrUploadNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo wasn\'t uploaded. Check your internet and try again'**
+  String get docReplaceErrUploadNetwork;
+
+  /// No description provided for @uploadIntentErrFolderRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find the documents folder.'**
+  String get uploadIntentErrFolderRequired;
+
+  /// No description provided for @uploadIntentErrCompanyRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the company first, then try again.'**
+  String get uploadIntentErrCompanyRequired;
+
+  /// No description provided for @uploadIntentErrOtherCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t upload documents to a folder that belongs to another company.'**
+  String get uploadIntentErrOtherCompany;
+
+  /// No description provided for @uploadIntentErrSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to sign in first.'**
+  String get uploadIntentErrSignIn;
+
+  /// No description provided for @uploadIntentErrTaskNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t attach proof to this task.'**
+  String get uploadIntentErrTaskNotAllowed;
+
+  /// No description provided for @uploadIntentErrNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to upload documents to this folder.'**
+  String get uploadIntentErrNoPermission;
+
+  /// No description provided for @uploadIntentErrFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t prepare the documents folder. Try again.'**
+  String get uploadIntentErrFailed;
+
+  /// No description provided for @docReplaceErrInvalidInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Some details are missing or not valid. Check them and try again.'**
+  String get docReplaceErrInvalidInput;
+
+  /// TAS-882: {code} is the short problem number also sent to Crashlytics, never the raw error.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again, and if it keeps happening call support and give them the number {code}'**
+  String docReplaceErrProblem(String code);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get mktFilterAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked out'**
+  String get mktFilterNotCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Left to check'**
+  String get mktFilterRemaining;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked'**
+  String get mktFilterChecked;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not on floor'**
+  String get mktFilterMissing;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked out'**
+  String get mktFilterCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get mktPresent;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates in this branch have been checked!'**
+  String get mktAllChecked;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate checked} other{{count} delegates checked}}'**
+  String mktCheckedDelegates(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **' and {count} not on the floor'**
+  String mktMissingSuffix(int count);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Show all delegates'**
+  String get mktShowAllDelegates;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No matching items'**
+  String get mktEmptyNoMatch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All delegates in this branch have checked out'**
+  String get mktEmptyAllCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate has checked out yet'**
+  String get mktEmptyNoneCheckedOut;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate has been checked yet'**
+  String get mktEmptyNoneChecked;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate was marked as not on the floor'**
+  String get mktEmptyNoneMissing;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get mktShowAll;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get mktDelegateFallback;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked {time}'**
+  String mktCheckedAt(String time);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Not on floor {time}'**
+  String mktMissingAt(String time);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Checked'**
+  String get mktCheckDone;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get mktCheck;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to undo, or long-press to change the status'**
+  String get mktTapToUndo;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to confirm floor presence, or long-press for options'**
+  String get mktTapToConfirm;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No delegate data'**
+  String get mktNoDelegateData;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the attendance record'**
+  String get mktCannotOpenAttendance;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t show the image'**
+  String get mktCannotShowImage;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove branch'**
+  String get mktRemoveBranchTitle;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Remove \"{branch}\" from your followed branches?'**
+  String mktRemoveBranchConfirm(String branch);
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No branches to export'**
+  String get mktNoBranchesToExport;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load branches'**
+  String get mktLoadBranchesFailed;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Choose chain / organization'**
+  String get mktChooseChain;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a branch...'**
+  String get mktSearchBranch;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No branches match this chain'**
+  String get mktNoBranchesForChain;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get mktBranchFallback;
+
+  /// TAS-854 marketing screens (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get mktAdded;
+
+  /// No description provided for @docReplaceErrServerDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t change this delegate\'s documents right now.'**
+  String get docReplaceErrServerDenied;
+
+  /// No description provided for @docReplaceErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find this delegate or document. Refresh and try again.'**
+  String get docReplaceErrNotFound;
+
+  /// No description provided for @docReplaceErrStateChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This document can\'t be changed in its current state (it may have been reviewed already). Refresh and try again.'**
+  String get docReplaceErrStateChanged;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'The document link isn\'t valid. Upload the photo again.'**
+  String get docReplaceErrInvalidLink;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'The document link is from outside the app\'s storage. Upload the photo again.'**
+  String get docReplaceErrOtherBucket;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'The file isn\'t in storage. Upload it again, then try again.'**
+  String get docReplaceErrFileMissing;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate was deleted or disabled, so their documents can\'t be changed.'**
+  String get docReplaceErrDelegateNotEditable;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason for the rejection.'**
+  String get docReplaceErrRejectionReasonRequired;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate doesn\'t have this document. Refresh and try again.'**
+  String get docReplaceErrDocNotFound;
+
+  /// TAS-902 document replace/review refusal (details.reason)
+  ///
+  /// In en, this message translates to:
+  /// **'This document is already approved.'**
+  String get docReplaceErrAlreadyApproved;
+
+  /// TAS-881 marketing home: shown for the locked chain when its name is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Chain'**
+  String get marketingLockedChainFallback;
+
+  /// AppBar title of the penalties tab for organization admins and branches marketing managers (TAS-904)
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get adminPenaltiesTitle;
+
+  /// NavigationBar label of the penalties tab for organization admins and branches marketing managers (TAS-904)
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get adminPenaltiesTab;
+
+  /// Label of the profile completeness row in the delegate profile (TAS-907)
+  ///
+  /// In en, this message translates to:
+  /// **'Profile status'**
+  String get profileStatusLabel;
+
+  /// TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t connect. Check your internet and try again.'**
+  String get uploadIntentErrNetwork;
+
+  /// TAS-903 storage upload intent failure (profile edit, subscription request, task images, document replace)
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again, and if it keeps happening call support and give them the number {code}'**
+  String uploadIntentErrProblem(String code);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Chain join requests ({count})'**
+  String chainReqPanelTitle(int count);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Request to join 1 chain} other{Request to join {count} chains}} · {supervisor}'**
+  String chainReqCompanyLine(int count, String supervisor);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Approve all'**
+  String get chainReqApproveAll;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get chainReqApprove;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get chainReqReject;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason (optional)'**
+  String get chainReqReasonHint;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Approved 1 join request. The chain\'s branches will show for the company\'s active delegates with a paid subscription.} other{Approved {count} join requests. The chain\'s branches will show for the company\'s active delegates with a paid subscription.}}'**
+  String chainReqApprovedMessage(int count);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Rejected 1 join request.} other{Rejected {count} join requests.}}'**
+  String chainReqRejectedMessage(int count);
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'The chain is not available (missing or hidden). Reject the request.'**
+  String get chainReqChainUnavailable;
+
+  /// TAS-900 company chain join requests panel (HR web)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t apply the decision to some requests. Try again.'**
+  String get chainReqDecisionFailed;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the required details and fix the errors.'**
+  String get adfFixErrors;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is already registered in the company.'**
+  String get adfAlreadyInCompany;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Upload the delegate\'s personal photo.'**
+  String get adfUploadProfilePhoto;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Upload the national ID card photos (front and back).'**
+  String get adfUploadIdPhotos;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The e-receipt code must be exactly 5 digits.'**
+  String get adfReceiptCodeFiveDigits;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the e-receipt photo from branch marketing.'**
+  String get adfAttachBranchReceipt;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the transfer receipt or payment notice from the InstaPay app.'**
+  String get adfAttachInstaPayReceipt;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the online payment'**
+  String get adfCheckoutFailedTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'{error}\n\nThe registration request was saved, but the payment didn\'t start. You can try again from the approvals screen.'**
+  String adfCheckoutFailedBody(String error);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Back to delegates'**
+  String get adfBackToDelegates;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Open the approvals screen'**
+  String get adfOpenApprovals;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate registration request was sent (free under the promotion)! Waiting for management approval.'**
+  String get adfSentFreePromotion;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The request was sent for free (base chain) and is waiting for management approval.'**
+  String get adfSentFreeChain;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The request was sent to management. The delegate is activated after approval, and the amount is added to the company\'s account.'**
+  String get adfSentByCompany;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The registration request was sent. It waits for the online payment, then technical support approval.'**
+  String get adfSentAwaitingPayment;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent'**
+  String get adfSentTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate registration request was sent! You can now follow its approval status (pending / approved / rejected) on the approvals screen.'**
+  String get adfSentBody;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Add a delegate to a new organization'**
+  String get adfTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate\'s personal details'**
+  String get adfPersonalSection;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Attached documents and photos'**
+  String get adfDocumentsSection;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription and linking (free until 31/12)'**
+  String get adfPromoSectionTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription (free: base chain)'**
+  String get adfFreeChainSectionTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription and payment ({months} months - {fee} EGP)'**
+  String adfPaidSectionTitle(String months, String fee);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find the delegate\'s base chain. Try again or contact technical support.'**
+  String get adfBaseChainMissing;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Loading company details...'**
+  String get adfLoadingCompany;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is registered in the company on {chain}, and after approval is linked automatically to every chain added to the company. To add a new chain, use «Add chains to the company».'**
+  String adfBaseChainNote(String chain);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the phone number'**
+  String get adfEnterPhone;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Egyptian phone number (11 digits starting with 01)'**
+  String get adfInvalidPhone;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the national ID'**
+  String get adfEnterNationalId;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The national ID is 14 digits, or an Emirates ID is 15 digits starting with 784'**
+  String get adfInvalidNationalId;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate\'s personal photo *'**
+  String get adfProfilePhotoTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'A clear photo of the face on a bright background'**
+  String get adfProfilePhotoHint;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (front) *'**
+  String get adfIdFrontTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'A clear photo of the card\'s front'**
+  String get adfIdFrontHint;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'National ID card (back) *'**
+  String get adfIdBackTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'A clear photo of the card\'s back'**
+  String get adfIdBackHint;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Request summary'**
+  String get adfSummaryTitle;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Base chain'**
+  String get adfBaseChain;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'After approval the delegate is linked automatically to every company chain.'**
+  String get adfLinkedAfterApproval;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get adfSummaryDelegate;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get adfSummaryPhotos;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total}'**
+  String adfPhotosCount(int count, int total);
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription cost'**
+  String get adfSubscriptionCost;
+
+  /// TAS-925 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Free, 0 EGP'**
+  String get adfFreeZero;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'A delegate with this national ID or phone number is already registered in this company.'**
+  String get subFailDuplicateSameCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Already registered in another company. Remove them from it first.'**
+  String get subFailDuplicateOtherCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Already registered in the company: {company}. Remove them from it first.'**
+  String subFailDuplicateOtherNamedCompany(String company);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'A chain admin doesn\'t register delegates directly. Register the delegate from a supervisor or company admin account.'**
+  String get subFailOrgAdminNoCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'The national ID must be 14 digits.'**
+  String get subFailNationalIdFormat;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the company first, then try again.'**
+  String get subFailNoCompany;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Too many check attempts. Try again in a little while.'**
+  String get subFailRateLimited;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the delegate\'s registration. Try again.'**
+  String get subFailDuplicateCheckFailed;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'The 5-digit receipt code is required and must be exactly 5 digits.'**
+  String get subFailReceiptCodeLength;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the e-receipt photo issued by branch marketing.'**
+  String get subFailReceiptImageMissing;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Attach the transfer receipt or payment notice from the InstaPay app.'**
+  String get subFailInstaPayImageMissing;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the receipt number. Try again.'**
+  String get subFailReceiptCheckFailed;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'This number was already used. Please contact management.'**
+  String get subFailReceiptCodeUsed;
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request: no permission to save it. Contact technical support. ({code})'**
+  String subFailSaveDenied(String code);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request: check your internet connection and try again. ({code})'**
+  String subFailSaveNetwork(String code);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request. Try again. ({code})'**
+  String subFailSaveFailedCode(String code);
+
+  /// TAS-917 subscription request failure reasons
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the registration request. Try again.'**
+  String get subFailSaveFailed;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Active photo permissions'**
+  String get mppActiveTitle;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and approve photo permissions'**
+  String get mppManageTitle;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh data'**
+  String get mppRefresh;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending requests'**
+  String get mppTabPending;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Current permissions'**
+  String get mppTabOngoing;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter and pin departments'**
+  String get mppFilterSheetTitle;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'All departments'**
+  String get mppAllDepartments;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'You can pick more than one department to show and pin as the default:'**
+  String get mppFilterSheetHint;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter pinned'**
+  String get mppPinOn;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pin the filter as default'**
+  String get mppPinAsDefault;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'The screen will always open on all departments'**
+  String get mppPinAllHint;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{departments} will be saved as the default when the app opens'**
+  String mppPinSaveHint(String departments);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Show all departments'**
+  String get mppShowAllDepartments;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Apply ({departments})'**
+  String mppApply(String departments);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Department ({department}) pinned as the default filter'**
+  String mppPinnedOne(String department);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{departments} pinned as the default filter'**
+  String mppPinnedMany(String departments);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 department pinned as the default filter} other{{count} departments pinned as the default filter}}'**
+  String mppPinnedCount(int count);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter unpinned'**
+  String get mppUnpinned;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pick one or more departments first to pin them as the default'**
+  String get mppPickDepartmentFirst;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin filter'**
+  String get mppUnpinFilter;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pin filter'**
+  String get mppPinFilter;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permissions can\'t be shown without an organization or company linked to the account.'**
+  String get mppNoScope;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No pending photo requests in the selected departments'**
+  String get mppNoPendingInDepartments;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No pending photo requests right now'**
+  String get mppNoPending;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Loading data...'**
+  String get mppLoadingData;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search by company code or company name'**
+  String get mppSearchHint;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get mppClearSearch;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Expired / rejected ({count})'**
+  String mppFilterExpiredRejected(int count);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No results match \"{query}\"'**
+  String mppNoSearchResults(String query);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No photo permissions in the selected departments'**
+  String get mppNoPermissionsInDepartments;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No active photo permissions right now'**
+  String get mppNoActivePermissions;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No photo permissions right now'**
+  String get mppNoPermissions;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Loading current permissions...'**
+  String get mppLoadingOngoing;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{start} → {end} · {days}'**
+  String mppCardDates(String start, String end, String days);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String mppDaysCount(int count);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 branch} other{{count} branches}}'**
+  String mppBranchesCount(int count);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'On for the supervisor'**
+  String get mppSupervisorEnabled;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get mppReject;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get mppApproveAction;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Field photos'**
+  String get mppFieldPhotos;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Contact the company supervisor'**
+  String get mppContactSupervisor;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Edit duration'**
+  String get mppEditDuration;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permission'**
+  String get mppDeletePermission;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Permission options'**
+  String get mppPermissionOptions;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting approval'**
+  String get mppStatusAwaitingApproval;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get mppStatusExpired;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get mppStatusPaused;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get mppStatusActive;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No branches registered'**
+  String get mppNoBranches;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company supervisor details'**
+  String get mppSupervisorDetails;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Looking up the supervisor\'s details...'**
+  String get mppSupervisorLoading;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company supervisor'**
+  String get mppCompanySupervisor;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Supervisor name:'**
+  String get mppSupervisorName;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number:'**
+  String get mppPhoneNumber;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Not registered in the system'**
+  String get mppPhoneNotRegistered;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed department:'**
+  String get mppAllowedDepartment;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Phone call'**
+  String get mppPhoneCall;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'This supervisor has no registered phone number right now.'**
+  String get mppNoSupervisorPhone;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Edit photo permission duration'**
+  String get mppEditDurationTitle;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company: {company}'**
+  String mppCompanyLabel(String company);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Start date:'**
+  String get mppStartDate;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'End date:'**
+  String get mppEndDate;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Quick durations:'**
+  String get mppQuickDurations;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'6 months'**
+  String get mppSixMonths;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get mppOneYear;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'The end date is before the start!'**
+  String get mppEndBeforeStart;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Total days:'**
+  String get mppTotalDays;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Save new duration'**
+  String get mppSaveDuration;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the photo permission for \"{company}\" for good?'**
+  String mppDeleteQuestion(String company);
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'This permission and every field photo uploaded under it will be deleted permanently. This can\'t be undone.'**
+  String get mppDeleteWarning;
+
+  /// TAS-906 marketing photo permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}'**
+  String mppRequestedBranches(int count);
+
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Connection error – reload the page'**
+  String get firestoreReloadMessage;
+
+  /// TAS-528 a deferred web screen failed to load after a new deploy
+  ///
+  /// In en, this message translates to:
+  /// **'A new version is available'**
+  String get deferredUpdateTitle;
+
+  /// TAS-528 a deferred web screen failed to load after a new deploy
+  ///
+  /// In en, this message translates to:
+  /// **'This page was updated. Reload the page to open the new version.'**
+  String get deferredUpdateMessage;
+
+  /// TAS-528 a deferred web screen could not load while offline
+  ///
+  /// In en, this message translates to:
+  /// **'This page needs the internet to open the first time. Connect and try again.'**
+  String get deferredOfflineMessage;
+
+  /// TAS-916 Firestore web client reload banner and add-branch sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Reload page'**
+  String get firestoreReloadButton;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'No records match the selected options'**
+  String get mktExportNoRecords;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Excel sheet exported: {fileName}'**
+  String mktExportSuccess(String fileName);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String mktExportFailed(String error);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export attendance sheet to Excel'**
+  String get mktExportSheetTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Target branch:'**
+  String get mktExportTargetBranch;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'All followed branches ({count})'**
+  String mktExportAllBranches(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export scope:'**
+  String get mktExportScope;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Only delegates who have not checked out'**
+  String get mktExportNotCheckedOutTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 present} other{{count} present}}'**
+  String mktExportPresentCount(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Exports the company name, delegate, day and phone number of those still at the branch'**
+  String get mktExportNotCheckedOutBody;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Full attendance sheet (all)'**
+  String get mktExportFullTitle;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate} other{{count} delegates}}'**
+  String mktExportDelegateCount(int count);
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Includes every delegate who checked in or out during the day'**
+  String get mktExportFullBody;
+
+  /// TAS-912 marketing Excel export sheet (English UI)
+  ///
+  /// In en, this message translates to:
+  /// **'Export Excel'**
+  String get mktExportButton;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get adfFirstName;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Father\'s name'**
+  String get adfFatherName;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get adfFamilyName;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get adfPhoneLabel;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Used to sign in, e.g. 01xxxxxxxxx'**
+  String get adfPhoneSupporting;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'ID number'**
+  String get adfNationalIdLabel;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate\'s default sign-in password'**
+  String get adfNationalIdSupporting;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Free promotional offer until the end of the year'**
+  String get adfBannerFreeTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Current half-year subscription period'**
+  String get adfBannerPaidTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The service is completely free for all chains and organizations until {date}'**
+  String adfBannerFreeBody(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'First-half period ({year}) • 1 January to 30 June'**
+  String adfCycleTitleH1(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Second-half period ({year}) • 1 July to 31 December'**
+  String adfCycleTitleH2(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'the first half of {year}'**
+  String adfCycleShortH1(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'the second half of {year}'**
+  String adfCycleShortH2(String year);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Online payment'**
+  String get adfPayOnline;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Charged to the company'**
+  String get adfPayByCompany;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Charged to the company account'**
+  String get adfPayByCompanyTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Pay online with Paymob'**
+  String get adfPayPaymobTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'{months, plural, =1{A {months}-month subscription until the end of {cycle}.} other{A {months}-month subscription until the end of {cycle}.}}'**
+  String adfPaidMonthsUntil(int months, String cycle);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'One subscription covers every chain.'**
+  String get adfOneSubscriptionAllChains;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The request goes to the administration. The delegate is activated after its approval, and the amount is added to the company account.'**
+  String get adfPayByCompanyNote;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate is activated after the payment is confirmed and the documents are approved.'**
+  String get adfPaymobNote;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading the details and sending the request...'**
+  String get adfSubmitBusy;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Send the registration request (free)'**
+  String get adfSubmitFree;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Send the registration request'**
+  String get adfSubmit;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Special offer until {date}'**
+  String adfFreeOfferBadge(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription and tracking completely free until {date}'**
+  String adfFreeCardTitle(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until {date}, with no subscription fees.'**
+  String adfFreeCardNote(String date);
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited adding to all partner chains'**
+  String get adfBenefitChainsTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Register your delegates at Zahran Market, Gomla Market, Carrefour and Beit El Gomla.'**
+  String get adfBenefitChainsBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Live check-in and check-out tracking'**
+  String get adfBenefitAttendanceTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Unified field reports to keep presence and working hours on track.'**
+  String get adfBenefitAttendanceBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Field photo reports and permissions'**
+  String get adfBenefitPhotosTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Manage and activate monthly photo permissions and review the delegate\'s displays.'**
+  String get adfBenefitPhotosBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'No payment or receipts'**
+  String get adfBenefitNoPaymentTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'No payment and no receipts are needed during the offer.'**
+  String get adfBenefitNoPaymentBody;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate\'s account is approved and activated as soon as technical support reviews the documents.'**
+  String get adfFreeCardReassurance;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'Free (base chain)'**
+  String get adfFreeChainTitle;
+
+  /// TAS-962 add delegate form
+  ///
+  /// In en, this message translates to:
+  /// **'The company is only in free chains, so the new delegate pays nothing. If the company joins a paid chain before approval, the request is rejected and you make a new request with payment.'**
+  String get adfFreeChainBody;
+
+  /// TAS-962 design kit text field (every form)
+  ///
+  /// In en, this message translates to:
+  /// **'Fields marked * are required'**
+  String get kitRequiredFieldsNote;
+
+  /// TAS-962 design kit text field (every form)
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, required'**
+  String kitFieldRequiredSemantics(String label);
+
+  /// TAS-962 design kit text field (every form)
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get kitFieldError;
+
+  /// TAS-962 design kit text field (every form)
+  ///
+  /// In en, this message translates to:
+  /// **'Valid'**
+  String get kitFieldValid;
+
+  /// TAS-962 design kit text field (every form)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get kitFieldClear;
+
+  /// TAS-962 design kit text field (every form)
+  ///
+  /// In en, this message translates to:
+  /// **'Read only, can\'t be changed'**
+  String get kitFieldReadOnly;
 }
 
 class _AppLocalizationsDelegate

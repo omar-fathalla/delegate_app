@@ -13,6 +13,7 @@ import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
+import 'package:delegate_app/features/penalties/data/datasources/official_penalty_rules_seeder.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 
 abstract class PenaltyRemoteDataSource {
@@ -499,6 +500,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           createdByPhone: p.createdByPhone,
           title: p.title,
           category: p.category,
+          categoryRaw: p.categoryRaw,
           incidentDescription: p.incidentDescription,
           fineAmount: p.fineAmount,
           currency: p.currency,
@@ -969,16 +971,23 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
           .orderBy('createdAt', descending: false)
           .getResilient(forceServer: true);
       if (snapshot.docs.isEmpty) {
-        // Auto seed default standard violations to Firestore
+        // Auto seed default standard violations to Firestore. TAS-880: this
+        // throws when the write is refused (only the super admin may create
+        // rules); the catch below returns the official schedule instead.
         await seedDefaultPenaltyRules();
         final seeded = await _penaltyRulesRef
             .orderBy('createdAt', descending: false)
             .getResilient(forceServer: true);
         if (seeded.docs.isNotEmpty) {
-          return seeded.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)).toList();
+          // TAS-930: the seeder gives every rule the same createdAt.
+          return sortPenaltyRules(
+            seeded.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+          );
         }
       } else {
-        return snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)).toList();
+        return sortPenaltyRules(
+          snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+        );
       }
 
       // Fallback if empty
@@ -1022,6 +1031,7 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
         repeatedFine: rule.repeatedFine,
         isConfidential: rule.isConfidential,
         category: rule.category,
+        categoryRaw: rule.categoryRaw,
         createdAt: rule.createdAt,
         updatedAt: DateTime.now(),
         createdBy: rule.createdBy,
@@ -1069,26 +1079,19 @@ class PenaltyRemoteDataSourceImpl implements PenaltyRemoteDataSource {
     }
   }
 
+  /// TAS-880: adds only the missing official items (never overwrites an
+  /// edited one) and throws on failure. [getPenaltyRules] catches it and
+  /// returns the official schedule, so a reader who may not create rules
+  /// (anyone but the super admin) still gets a list.
   @override
   Future<void> seedDefaultPenaltyRules() async {
     try {
-      final batch = firestore.batch();
-      for (final v in officialViolationsSchedule) {
-        final docRef = _penaltyRulesRef.doc('standard_${v.id}');
-        final model = PenaltyRuleModel(
-          id: docRef.id,
-          title: v.title,
-          defaultFine: v.defaultFine,
-          repeatedFine: v.repeatedFine,
-          isConfidential: false,
-          category: v.category,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-          createdBy: 'system_default',
-        );
-        batch.set(docRef, model.toJson());
-      }
-      await batch.commit();
-    } catch (_) {}
+      await seedMissingOfficialPenaltyRules(
+        firestore,
+        createdBy: 'system_default',
+      );
+    } catch (e) {
+      throw ServerException('فشل في استيراد اللائحة الافتراضية: $e');
+    }
   }
 }

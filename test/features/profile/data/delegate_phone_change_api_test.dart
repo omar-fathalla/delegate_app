@@ -33,6 +33,7 @@ void main() {
       'too_many': PhoneChangeFailure.tooMany,
       'expired': PhoneChangeFailure.expired,
       'phone_not_verified': PhoneChangeFailure.notVerified,
+      'no_profile': PhoneChangeFailure.noProfile,
       'something_else': PhoneChangeFailure.other,
     };
     for (final entry in cases.entries) {
@@ -55,5 +56,28 @@ void main() {
     final broken = DelegatePhoneChangeApi(call: (n, d) async => throw Exception('net'));
     await expectLater(broken.request(newPhone: '01000000002', nationalId: '1'),
         throwsA(isA<PhoneChangeException>()));
+  });
+
+  test('confirmChange asks for a session and returns its token (TAS-1024)', () async {
+    Map<String, dynamic>? sent;
+    final api = DelegatePhoneChangeApi(call: (n, d) async {
+      sent = d;
+      return {'phoneNumber': '01000000002', 'sessionToken': 'tok'};
+    });
+    final done = await api.confirmChange(renewSession: true);
+    expect(sent, {'renewSession': true});
+    expect(done.phoneNumber, '01000000002');
+    expect(done.sessionToken, 'tok');
+  });
+
+  test('confirm without renewSession sends no flag and an empty token is null', () async {
+    Map<String, dynamic>? sent;
+    final api = DelegatePhoneChangeApi(call: (n, d) async {
+      sent = d;
+      return {'phoneNumber': '01000000002', 'sessionToken': ''};
+    });
+    final done = await api.confirmChange();
+    expect(sent, isEmpty);
+    expect(done.sessionToken, isNull);
   });
 }

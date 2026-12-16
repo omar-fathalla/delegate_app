@@ -17,4 +17,8 @@ abstract final class CloudCallableNames {
   /// TAS-666: {requestId, approve, reason}: the super admin, technical
   /// support or the delegate's chain admin decides a delete_delegate request.
   static const approveDelegateDeleteRequest = 'approveDelegateDeleteRequest';
+
+  /// TAS-807: {orgId, compId, delegateId, reason?}: the super admin signs a
+  /// delegate out of every chain. Returns {updated, skipped, matched}.
+  static const forceLogoutDelegatePerson = 'forceLogoutDelegatePerson';
 }

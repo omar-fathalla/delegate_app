@@ -4,6 +4,8 @@ import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/admin/presentation/utils/subscription_decision_failure_text.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -21,6 +23,11 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final amount = l10n.dsrAmountEgp(
+      SubscriptionCycleHelper.formatEgp(request.fee),
+    );
+    final paymentStatus = request.localizedPaymentStatusLabel(l10n);
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 6,
@@ -44,7 +51,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'مجاني (سجل 2026)',
+                  l10n.dsrChipFreePromo,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -63,7 +70,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              'خصم شركة',
+              l10n.dsrChipCompanyDeduction,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -92,9 +99,9 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
                   fit: BoxFit.contain,
                 ),
                 const SizedBox(width: 4),
-                const Text(
-                  'انستاباي',
-                  style: TextStyle(
+                Text(
+                  l10n.dsrChipInstaPay,
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF9333EA),
@@ -107,10 +114,10 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
             IconButton.filled(
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               padding: EdgeInsets.zero,
-              tooltip: 'عرض إشعار تحويل انستاباي',
+              tooltip: l10n.dsrInstaPayReceiptTooltip,
               icon: const Icon(Icons.receipt_long_rounded, size: 16),
               onPressed: () => onReceiptTap?.call(
-                'إشعار تحويل انستاباي - ${request.fullName}',
+                l10n.dsrInstaPayReceiptOf(request.fullName),
                 request.receiptImageDisplay,
               ),
             ),
@@ -133,7 +140,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'دفع إلكتروني عبر Paymob',
+                  l10n.dsrChipPaymob,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -150,7 +157,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ${request.remainingMonths == 1 ? 'شهر' : 'أشهر'}) • ${request.paymentStatusLabel}',
+              '$amount (${l10n.dsrMonthsCount(request.remainingMonths)}) • $paymentStatus',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -167,7 +174,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              'إيصال إلكتروني',
+              l10n.dsrChipBranchReceipt,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -182,7 +189,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              'كود: ${request.receiptCode ?? "-"}',
+              l10n.dsrReceiptCode(Bidi.ltr(request.receiptCode ?? '-')),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -194,10 +201,10 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
             IconButton.filled(
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               padding: EdgeInsets.zero,
-              tooltip: 'عرض الإيصال الإلكتروني',
+              tooltip: l10n.dsrViewReceiptTooltip,
               icon: const Icon(Icons.receipt_long_rounded, size: 16),
               onPressed: () => onReceiptTap?.call(
-                'إيصال إلكتروني - كود ${request.receiptCode}',
+                l10n.dsrReceiptOf(Bidi.ltr(request.receiptCode ?? '-')),
                 request.receiptImageDisplay,
               ),
             ),
@@ -210,7 +217,7 @@ class SubscriptionRequestPaymentChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              '${SubscriptionCycleHelper.formatEgp(request.fee)} ج.م (${request.remainingMonths} ش) • ${request.paymentStatusLabel}',
+              '$amount (${l10n.dsrMonthsShort(request.remainingMonths)}) • $paymentStatus',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
@@ -237,6 +244,7 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final status = request.status;
     final delete = isDeleteRequest ?? request.requestType == 'delete_delegate';
     final Color bg;
@@ -249,33 +257,33 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
         case SubscriptionRequestStatus.pending:
           bg = Colors.red.withValues(alpha: 0.12);
           fg = Colors.red.shade700;
-          label = 'معلق للحذف';
+          label = l10n.dsrBadgePendingDelete;
           icon = Icons.delete_sweep_rounded;
         case SubscriptionRequestStatus.approved:
           bg = Colors.grey.withValues(alpha: 0.14);
           fg = Colors.grey.shade700;
-          label = 'تم الحذف';
+          label = l10n.dsrBadgeDeleted;
           icon = Icons.check_circle_rounded;
         case SubscriptionRequestStatus.rejected:
           bg = colorScheme.error.withValues(alpha: 0.12);
           fg = colorScheme.error;
-          label = 'مرفوض';
+          label = l10n.dsrBadgeRejected;
           icon = Icons.cancel_rounded;
         case SubscriptionRequestStatus.cancelled:
           bg = Colors.grey.withValues(alpha: 0.14);
           fg = Colors.grey.shade700;
-          label = 'ملغى';
+          label = l10n.dsrBadgeCancelled;
           icon = Icons.block_rounded;
         case SubscriptionRequestStatus.expired:
           bg = Colors.orange.withValues(alpha: 0.14);
           fg = Colors.orange.shade800;
-          label = 'منتهٍ';
+          label = l10n.dsrBadgeExpired;
           icon = Icons.timer_off_rounded;
       }
     } else if (request.isAwaitingPaymobPayment) {
       bg = colorScheme.tertiaryContainer;
       fg = colorScheme.onTertiaryContainer;
-      label = 'بانتظار الدفع الإلكتروني';
+      label = l10n.dsrBadgeAwaitingPaymob;
       icon = Symbols.hourglass_top_rounded;
     } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
         (request.paymentStatus == SubscriptionPaymentStatus.refunded ||
@@ -284,52 +292,59 @@ class SubscriptionRequestStatusBadge extends StatelessWidget {
       // or needs a new renewal (approved).
       bg = colorScheme.errorContainer;
       fg = colorScheme.onErrorContainer;
-      label = request.paymentStatusLabel;
+      label = request.localizedPaymentStatusLabel(l10n);
       icon = Symbols.undo_rounded;
     } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
         request.paymentStatus == SubscriptionPaymentStatus.failed) {
       bg = colorScheme.errorContainer;
       fg = colorScheme.onErrorContainer;
-      label = 'فشل الدفع';
+      label = l10n.dsrBadgePaymentFailed;
       icon = Symbols.error_rounded;
     } else if (request.paymentMethod == SubscriptionPaymentMethod.paymob &&
         request.paymentStatus == SubscriptionPaymentStatus.paid &&
         status == SubscriptionRequestStatus.pending) {
       // TAS-586: a paid Paymob new_delegate is approved by the server; one
       // still pending here is one the server left for review, with its reason.
-      final blocked = request.autoApproveBlockedText ?? '';
+      // The server writes the block reason in Arabic: shown in Arabic only.
+      final blocked = arabicServerTextOr(
+        l10n,
+        request.autoApproveBlockedText,
+        '',
+      );
       bg = colorScheme.primaryContainer;
       fg = colorScheme.onPrimaryContainer;
       label = blocked.isEmpty
-          ? 'مدفوع — بانتظار الاعتماد'
-          : 'مدفوع — يحتاج مراجعة: $blocked';
+          ? (request.autoApproveBlockedText?.trim().isNotEmpty == true
+                ? l10n.dsrBadgePaidNeedsReviewNoReason
+                : l10n.dsrBadgePaidAwaitingApproval)
+          : l10n.dsrBadgePaidNeedsReview(blocked);
       icon = Symbols.verified_rounded;
     } else {
       switch (status) {
         case SubscriptionRequestStatus.pending:
           bg = colorScheme.primary.withValues(alpha: 0.12);
           fg = colorScheme.primary;
-          label = 'قيد الانتظار';
+          label = l10n.dsrBadgePending;
           icon = Icons.hourglass_top_rounded;
         case SubscriptionRequestStatus.approved:
           bg = const Color(0xFF16A34A).withValues(alpha: 0.14);
           fg = const Color(0xFF16A34A);
-          label = 'معتمد';
+          label = l10n.dsrBadgeApproved;
           icon = Icons.verified_rounded;
         case SubscriptionRequestStatus.rejected:
           bg = colorScheme.error.withValues(alpha: 0.12);
           fg = colorScheme.error;
-          label = 'مرفوض';
+          label = l10n.dsrBadgeRejected;
           icon = Icons.cancel_rounded;
         case SubscriptionRequestStatus.cancelled:
           bg = Colors.grey.withValues(alpha: 0.14);
           fg = Colors.grey.shade700;
-          label = 'ملغى';
+          label = l10n.dsrBadgeCancelled;
           icon = Icons.block_rounded;
         case SubscriptionRequestStatus.expired:
           bg = Colors.orange.withValues(alpha: 0.14);
           fg = Colors.orange.shade800;
-          label = 'منتهٍ';
+          label = l10n.dsrBadgeExpired;
           icon = Icons.timer_off_rounded;
       }
     }
@@ -392,7 +407,7 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
 
   /// TAS-666: the chain admin approves or rejects delete requests only, and
   /// only when its chain is one of the request's deleteApproverOrgUids (the
-  /// base chain sees the request in its list but does not decide it). A
+  /// base chain too since TAS-858, when the server listed it). A
   /// request the server trigger has not checked yet (no deleteCheck, e.g.
   /// one sent before the trigger was deployed) keeps the buttons: then
   /// approveDelegateDeleteRequest works the chains out from the copies.
@@ -424,6 +439,7 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final waitingBanner = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
@@ -453,12 +469,12 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
           Expanded(
             child: Text(
               request.isAwaitingPaymobPayment
-                  ? 'بانتظار الدفع الإلكتروني. لا يمكن الاعتماد قبل تأكيد الدفع.'
+                  ? l10n.dsrWaitPaymob
                   : _byCompany
-                  ? 'يخصم من الشركة: بانتظار موافقة السوبر أدمن، والمبلغ يتضاف على حساب الشركة بعد الموافقة.'
+                  ? l10n.dsrWaitCompanyDeduction
                   : request.isRenewalRequest
-                  ? 'طلب التجديد يُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني.'
-                  : 'الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.',
+                  ? l10n.dsrWaitRenewal
+                  : l10n.dsrWaitReview,
               style: TextStyle(
                 fontSize: 11.5,
                 color: request.isAwaitingPaymobPayment
@@ -508,14 +524,14 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
               ),
               label: Text(
                 request.requestType == 'delete_delegate'
-                    ? 'اعتماد الحذف النهائي'
+                    ? l10n.dsrApproveDelete
                     : request.isNationalIdUpdateRequest
-                    ? 'اعتماد تعديل الرقم القومي'
+                    ? l10n.dsrApproveNid
                     : request.isDocReuploadRequest
-                    ? 'اعتماد المستندات'
+                    ? l10n.dsrApproveDocs
                     : _byCompany
-                    ? 'اعتماد الخصم من الشركة'
-                    : 'اعتماد وتفعيل',
+                    ? l10n.dsrApproveCompanyDeduction
+                    : l10n.dsrApproveActivate,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
@@ -547,12 +563,12 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
               icon: const Icon(Icons.cancel_rounded, size: 17),
               label: Text(
                 request.requestType == 'delete_delegate'
-                    ? 'رفض طلب الحذف'
+                    ? l10n.dsrRejectDelete
                     : request.isNationalIdUpdateRequest
-                    ? 'رفض تعديل الرقم القومي'
+                    ? l10n.dsrRejectNid
                     : request.isDocReuploadRequest
-                    ? 'رفض المستندات'
-                    : 'رفض الطلب',
+                    ? l10n.dsrRejectDocs
+                    : l10n.dsrRejectRequest,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
@@ -804,6 +820,7 @@ class _RequestPayNowButtonState extends State<RequestPayNowButton> {
     if (!RequestPayNowButton.visibleFor(widget.request, widget.role, now)) {
       return const SizedBox.shrink();
     }
+    final l10n = AppLocalizations.of(context)!;
     final openUntil = widget.request.openCheckoutUntil(now);
     final button = FilledButton.tonalIcon(
       key: Key('request_pay_${widget.request.id}'),
@@ -811,7 +828,7 @@ class _RequestPayNowButtonState extends State<RequestPayNowButton> {
       icon: _busy
           ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.payments_rounded, size: 16),
-      label: const Text('ادفع الآن'),
+      label: Text(l10n.dsrPayNow),
     );
     if (openUntil == null) return button;
     final hhmm = '${openUntil.hour.toString().padLeft(2, '0')}:${openUntil.minute.toString().padLeft(2, '0')}';
@@ -822,7 +839,7 @@ class _RequestPayNowButtonState extends State<RequestPayNowButton> {
         button,
         const SizedBox(height: 4),
         Text(
-          'فيه صفحة دفع مفتوحة، تقدر تحاول بعد ${Bidi.ltr(hhmm)}',
+          l10n.dsrPayWait(Bidi.ltr(hhmm)),
           key: Key('request_pay_wait_${widget.request.id}'),
           style: Theme.of(context).textTheme.bodySmall,
         ),

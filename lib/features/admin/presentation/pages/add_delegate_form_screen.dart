@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/display_names.dart';
 import 'dart:io';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/domain/services/subscription_payment_gateway.dart';
@@ -12,6 +13,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/text_fields.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -20,6 +23,7 @@ import 'package:delegate_app/features/admin/data/chain_duplicate_lookup.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
@@ -32,6 +36,7 @@ import 'package:delegate_app/features/admin/presentation/pages/delegate_subscrip
 import 'package:delegate_app/injection_container.dart';
 import 'package:delegate_app/features/admin/data/services/company_subscription_terms.dart';
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_header_height.dart';
 
 class AddDelegateFormScreen extends StatefulWidget {
   final Delegate supervisor;
@@ -236,7 +241,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     if (!_formKey.currentState!.validate()) {
       AppSnackBar.showError(
         context,
-        'يرجى استكمال البيانات المطلوبة وتصحيح الأخطاء.',
+        AppLocalizations.of(context)!.adfFixErrors,
       );
       return;
     }
@@ -292,21 +297,21 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       AppSnackBar.showInfo(context, selection.warningAr!);
     }
     if (!selection.canSubmit) {
-      AppSnackBar.showError(context, 'المندوب ده متسجل بالفعل في الشركة.');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.adfAlreadyInCompany);
       return;
     }
     final selectedOrgUID = selection.primaryUid!;
     final selectedOrgName = selection.primaryName!;
 
     if (_profileImage == null) {
-      AppSnackBar.showError(context, 'يرجى رفع الصورة الشخصية للمندوب.');
+      AppSnackBar.showError(context, AppLocalizations.of(context)!.adfUploadProfilePhoto);
       return;
     }
 
     if (_nationalIdFront == null || _nationalIdBack == null) {
       AppSnackBar.showError(
         context,
-        'يرجى رفع صورة بطاقة الرقم القومي (الوجه والظهر).',
+        AppLocalizations.of(context)!.adfUploadIdPhotos,
       );
       return;
     }
@@ -316,21 +321,18 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       if (code.length != 5) {
         AppSnackBar.showError(
           context,
-          'كود الإيصال الإلكتروني يجب أن يتكون من 5 أرقام بالضبط.',
+          AppLocalizations.of(context)!.adfReceiptCodeFiveDigits,
         );
         return;
       }
       if (_isReceiptCodeValid == false) {
-        AppSnackBar.showError(
-          context,
-          'كود الإيصال الخماسي ($code) مستخدم مسبقاً في النظام، يرجى إدخال كود صالح.',
-        );
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCodeUsed);
         return;
       }
       if (_receiptImage == null) {
         AppSnackBar.showError(
           context,
-          'يرجى إرفاق صورة الإيصال الإلكتروني من تسويق الفرع.',
+          AppLocalizations.of(context)!.adfAttachBranchReceipt,
         );
         return;
       }
@@ -338,7 +340,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       if (_receiptImage == null) {
         AppSnackBar.showError(
           context,
-          'يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.',
+          AppLocalizations.of(context)!.adfAttachInstaPayReceipt,
         );
         return;
       }
@@ -354,6 +356,13 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         code,
         companyUID: widget.supervisor.companyUID,
       );
+      // TAS-921: a failed check stops here instead of letting the code through.
+      if (checkResult.isLeft()) {
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCheckFailed);
+        return;
+      }
       final isUsed = checkResult.fold((_) => false, (used) => used);
       if (isUsed) {
         if (!mounted) return;
@@ -361,10 +370,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           _isSubmitting = false;
           _isReceiptCodeValid = false;
         });
-        AppSnackBar.showError(
-          context,
-          'كود الإيصال الخماسي ($code) مستخدم مسبقاً في النظام ولا يمكن تكراره.',
-        );
+        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCodeUsed);
         return;
       }
     }
@@ -414,7 +420,11 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     await result.fold(
       (failure) async {
         setState(() => _isSubmitting = false);
-        AppSnackBar.showError(context, failure.message);
+        // TAS-903: an upload intent refusal in the app language.
+        AppSnackBar.showError(
+          context,
+          subscriptionFailureText(AppLocalizations.of(context)!, failure),
+        );
       },
       (requestId) async {
         final isFree =
@@ -456,7 +466,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'تعذر بدء الدفع الإلكتروني',
+                      AppLocalizations.of(context)!.adfCheckoutFailedTitle,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -465,18 +475,18 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                 ],
               ),
               content: Text(
-                '$checkoutError\n\nتم حفظ طلب التسجيل، لكن لم يبدأ الدفع. يمكنك إعادة المحاولة من شاشة الاعتمادات.',
+                AppLocalizations.of(context)!.adfCheckoutFailedBody(checkoutError!),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('العودة للمناديب'),
+                  child: Text(AppLocalizations.of(context)!.adfBackToDelegates),
                 ),
                 FilledButton.icon(
                   onPressed: () => Navigator.pop(ctx, true),
                   icon: const Icon(Icons.how_to_reg_rounded, size: 18),
-                  label: const Text('عرض شاشة الاعتمادات'),
+                  label: Text(AppLocalizations.of(context)!.adfOpenApprovals),
                 ),
               ],
             ),
@@ -500,12 +510,12 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         AppSnackBar.showSuccess(
           context,
           isFree
-              ? 'تم إرسال طلب تسجيل المندوب بنجاح (مجاناً ضمن العرض الترويجي)! بانتظار اعتماد الإدارة.'
+              ? AppLocalizations.of(context)!.adfSentFreePromotion
               : isFreeChain
-              ? 'الطلب اتبعت مجاناً (السلسلة الأساسية)، ومستني اعتماد الإدارة.'
+              ? AppLocalizations.of(context)!.adfSentFreeChain
               : byCompany
-              ? 'الطلب اتبعت للإدارة، وهيتفعّل المندوب بعد الموافقة، والمبلغ يتضاف على حساب الشركة.'
-              : 'تم إرسال طلب التسجيل بانتظار الدفع الإلكتروني، ثم اعتماد الدعم الفني.',
+              ? AppLocalizations.of(context)!.adfSentByCompany
+              : AppLocalizations.of(context)!.adfSentAwaitingPayment,
         );
 
         final goToApprovals = await showTashilDialog<bool>(
@@ -521,7 +531,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  'تم إرسال الطلب بنجاح',
+                  AppLocalizations.of(context)!.adfSentTitle,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -529,18 +539,18 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
               ],
             ),
             content: Text(
-              'تم إرسال طلب تسجيل المندوب بنجاح! يمكنك الآن متابعة حالة اعتماد المندوب (قيد الانتظار / تم الاعتماد / مرفوض) من شاشة الاعتمادات.',
+              AppLocalizations.of(context)!.adfSentBody,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('العودة للمناديب'),
+                child: Text(AppLocalizations.of(context)!.adfBackToDelegates),
               ),
               FilledButton.icon(
                 onPressed: () => Navigator.pop(ctx, true),
                 icon: const Icon(Icons.how_to_reg_rounded, size: 18),
-                label: const Text('عرض شاشة الاعتمادات'),
+                label: Text(AppLocalizations.of(context)!.adfOpenApprovals),
               ),
             ],
           ),
@@ -569,29 +579,22 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     final colorScheme = theme.colorScheme;
 
     final width = MediaQuery.sizeOf(context).width;
+    // TAS-925: the direction comes from the app language (it was forced
+    // RTL, so the English form was laid out right to left).
     if (widget.inShell) {
-      return Directionality(
-        textDirection: TextDirection.rtl,
-        child: LayoutBuilder(
-          builder: (context, constraints) =>
-              _buildShellBody(colorScheme, constraints.maxWidth),
-        ),
+      return LayoutBuilder(
+        builder: (context, constraints) =>
+            _buildShellBody(colorScheme, constraints.maxWidth),
       );
     }
     if (AddDelegateDesktopBreakpoints.useDesktop(
       isWeb: WebRuntimePolicy.isWeb,
       width: width,
     )) {
-      return Directionality(
-        textDirection: TextDirection.rtl,
-        child: _buildDesktopScaffold(colorScheme, width),
-      );
+      return _buildDesktopScaffold(colorScheme, width);
     }
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: _buildFormScaffold(theme, colorScheme),
-    );
+    return _buildFormScaffold(theme, colorScheme);
   }
 
   Widget _buildFormScaffold(ThemeData theme, ColorScheme colorScheme) {
@@ -599,7 +602,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       appBar: AppBar(
         titleSpacing: 0,
         title: Text(
-          'إضافة مندوب لمنظمة جديدة',
+          AppLocalizations.of(context)!.adfTitle,
           style: Theme.of(
             context,
           ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -630,7 +633,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
 
                       // 3. Personal Information
                       _buildSectionHeader(
-                        'البيانات الشخصية للمندوب',
+                        AppLocalizations.of(context)!.adfPersonalSection,
                         Icons.badge_rounded,
                       ),
                       const SizedBox(height: 8),
@@ -639,7 +642,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
 
                       // 4. Documents & Photos Upload
                       _buildSectionHeader(
-                        'المستندات والصور المرفقة',
+                        AppLocalizations.of(context)!.adfDocumentsSection,
                         Icons.upload_file_rounded,
                       ),
                       const SizedBox(height: 8),
@@ -649,10 +652,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                       // 5. Payment Method & Subscription
                       _buildSectionHeader(
                         _isFreePromotion
-                            ? 'الاشتراك والربط (مجاناً حتى 31/12)'
+                            ? AppLocalizations.of(context)!.adfPromoSectionTitle
                             : _isFreeChain
-                            ? 'الاشتراك (مجاني: السلسلة الأساسية)'
-                            : 'الاشتراك والدفع (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
+                            ? AppLocalizations.of(context)!.adfFreeChainSectionTitle
+                            : _paidSectionTitle,
                         _isFree
                             ? Icons.card_giftcard_rounded
                             : Symbols.payments_rounded,
@@ -688,7 +691,15 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
   }
 
   String get _baseChainMissingMessage =>
-      'تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.';
+      AppLocalizations.of(context)!.adfBaseChainMissing;
+
+  /// «الاشتراك والدفع (N أشهر - X ج.م)», one key with placeholders (TAS-925).
+  String get _paidSectionTitle => AppLocalizations.of(context)!.adfPaidSectionTitle(
+    '${SubscriptionCycleHelper.getRemainingMonthsInCycle()}',
+    SubscriptionCycleHelper.formatEgp(
+      SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID),
+    ),
+  );
 
   /// TAS-254: replaces the chain picker. The delegate is registered under the
   /// base chain and linked to every company chain automatically.
@@ -718,10 +729,12 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           Expanded(
             child: Text(
               _isLoadingOrgs
-                  ? 'جاري تحميل بيانات الشركة...'
+                  ? AppLocalizations.of(context)!.adfLoadingCompany
                   : missing
                   ? _baseChainMissingMessage
-                  : 'المندوب هيتسجل في الشركة على $base، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».',
+                  : AppLocalizations.of(context)!.adfBaseChainNote(
+                      localizeChainName(base!, AppLocalizations.of(context)),
+                    ),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: missing
                     ? colorScheme.onErrorContainer
@@ -739,159 +752,172 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       children: [
         Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+        // TAS-924: wraps instead of overflowing with a large font.
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
         ),
       ],
     );
   }
 
-  InputDecoration _buildM3InputDecoration({
-    required BuildContext context,
-    required String labelText,
-    String? hintText,
-    String? helperText,
-    Widget? prefixIcon,
-    Widget? suffixIcon,
-    EdgeInsetsGeometry? contentPadding,
-    bool desktop = false,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return InputDecoration(
-      labelText: labelText,
-      hintText: hintText,
-      helperText: helperText,
-      prefixIcon: prefixIcon,
-      suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: colorScheme.surfaceContainerLowest,
-      labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.normal,
-        color: colorScheme.onSurfaceVariant,
-      ),
-      floatingLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: colorScheme.primary,
-      ),
-      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: colorScheme.outline.withValues(alpha: 0.6),
-      ),
-      helperStyle: Theme.of(
-        context,
-      ).textTheme.bodySmall?.copyWith(color: colorScheme.outline),
-      errorStyle: Theme.of(context).textTheme.bodySmall?.copyWith(),
-      contentPadding:
-          contentPadding ??
-          const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.error),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
-      ),
-    );
-  }
-
+  // TAS-640: the fields come from the design kit (C-08), so they look like
+  // every other form and still take part in `_formKey.validate()`.
   Widget _buildNameField(
     TextEditingController controller,
     String label, {
-    bool desktop = false,
+    Key? key,
   }) {
-    return TextFormField(
+    return TashilTextFormField(
+      key: key,
       controller: controller,
-      style: Theme.of(context).textTheme.bodyLarge,
-      decoration: _buildM3InputDecoration(
-        context: context,
-        labelText: label,
-        desktop: desktop,
-        contentPadding: desktop
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 16)
-            : const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-      ),
-      validator: (v) => (v == null || v.trim().isEmpty) ? 'مطلوب' : null,
+      label: label,
+      isRequired: true,
+      textInputAction: TextInputAction.next,
+      validator: (v) =>
+          (v == null || v.trim().isEmpty) ? AppLocalizations.of(context)!.prsRequired : null,
     );
   }
 
-  Widget _buildPhoneField(ColorScheme colorScheme, {bool desktop = false}) {
-    return TextFormField(
+  Widget _buildPhoneField() {
+    return TashilTextFormField(
+      key: const Key('add_delegate_phone_field'),
       controller: _phoneController,
+      // TAS-924: a short label that is never cut at 200% text; «for login»
+      // moves to the supporting text, same meaning.
+      label: AppLocalizations.of(context)!.adfPhoneLabel,
+      isRequired: true,
+      supportingText: AppLocalizations.of(context)!.adfPhoneSupporting,
       keyboardType: TextInputType.phone,
+      textDirection: TextDirection.ltr,
+      textInputAction: TextInputAction.next,
+      leadingIcon: Icons.phone_android_rounded,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: Theme.of(context).textTheme.bodyLarge,
-      decoration: _buildM3InputDecoration(
-        context: context,
-        labelText: 'رقم الهاتف (لتسجيل الدخول) *',
-        hintText: '01xxxxxxxxx',
-        desktop: desktop,
-        prefixIcon: Icon(
-          Icons.phone_android_rounded,
-          size: 20,
-          color: colorScheme.primary,
-        ),
-      ),
       validator: (v) {
-        if (v == null || v.trim().isEmpty) return 'يرجى إدخال رقم الهاتف';
+        if (v == null || v.trim().isEmpty) return AppLocalizations.of(context)!.adfEnterPhone;
         if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(v.trim())) {
-          return 'يرجى إدخال رقم هاتف مصري صحيح (11 رقم يبدأ بـ 01)';
+          return AppLocalizations.of(context)!.adfInvalidPhone;
         }
         return null;
       },
     );
   }
 
-  Widget _buildNationalIdField(
-    ColorScheme colorScheme, {
-    bool desktop = false,
-  }) {
-    return TextFormField(
+  Widget _buildNationalIdField() {
+    return TashilTextFormField(
+      key: const Key('add_delegate_national_id_field'),
       controller: _nationalIdController,
+      // TAS-640 (Grok note 5): a short label that is never cut at 200% text;
+      // the 14 / 15 digits and the default-password note move to the
+      // supporting text, same meaning.
+      // TAS-924: shorter still, it was cut at 200% on a 411dp phone.
+      label: AppLocalizations.of(context)!.adfNationalIdLabel,
+      isRequired: true,
+      supportingText: AppLocalizations.of(context)!.adfNationalIdSupporting,
       keyboardType: TextInputType.number,
+      textDirection: TextDirection.ltr,
+      leadingIcon: Symbols.credit_card_rounded,
       inputFormatters: [
         FilteringTextInputFormatter.digitsOnly,
         LengthLimitingTextInputFormatter(delegateIdMaxDigits),
       ],
-      style: Theme.of(context).textTheme.bodyLarge,
-      decoration: _buildM3InputDecoration(
-        context: context,
-        labelText: 'الرقم القومي (14) أو الهوية الإماراتية (15) للباسورد *',
-        helperText: 'يُعتمد رقم الهوية ككلمة مرور افتراضية لتسجيل دخول المندوب',
-        desktop: desktop,
-        prefixIcon: Icon(
-          Symbols.credit_card_rounded,
-          size: 20,
-          color: colorScheme.primary,
-        ),
-      ),
       validator: (v) {
-        if (v == null || v.trim().isEmpty) return 'يرجى إدخال الرقم القومي';
+        if (v == null || v.trim().isEmpty) return AppLocalizations.of(context)!.adfEnterNationalId;
         if (!isValidDelegateId(v)) {
-          return 'الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784';
+          return AppLocalizations.of(context)!.adfInvalidNationalId;
         }
         return null;
       },
     );
   }
+
+  /// Name, father's name and family name side by side, then phone and ID.
+  ///
+  /// TAS-924: the names go one under the other when the system font is
+  /// large (130% or more) or when a third of the width cannot hold the longest
+  /// name label (the kit label is one line and must never be cut).
+  List<Widget> _personalFields() => [
+    const RequiredFieldsNote(),
+    LayoutBuilder(
+      builder: (context, constraints) {
+        final l10n = AppLocalizations.of(context)!;
+        final labels = [
+          l10n.adfFirstName,
+          l10n.adfFatherName,
+          l10n.adfFamilyName,
+        ];
+        final names = [
+          _buildNameField(
+            _firstNameController,
+            labels[0],
+            key: const Key('add_delegate_first_name_field'),
+          ),
+          _buildNameField(
+            _secondNameController,
+            labels[1],
+            key: const Key('add_delegate_second_name_field'),
+          ),
+          _buildNameField(
+            _thirdNameController,
+            labels[2],
+            key: const Key('add_delegate_third_name_field'),
+          ),
+        ];
+        final scaler = MediaQuery.textScalerOf(context);
+        // The style the outlined field draws its resting label with.
+        final theme = Theme.of(context);
+        final style = theme.textTheme.bodyLarge?.merge(
+          theme.inputDecorationTheme.labelStyle,
+        );
+        var widestLabel = 0.0;
+        for (final label in labels) {
+          final painter = TextPainter(
+            text: TextSpan(text: '$label *', style: style),
+            textDirection: Directionality.of(context),
+            locale: Localizations.localeOf(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          if (painter.width > widestLabel) widestLabel = painter.width;
+          painter.dispose();
+        }
+        // The outlined field's start and end padding around its label, plus
+        // the 48dp error icon the kit field shows after a failed validate.
+        const fieldChrome = 2 * TashilSpacing.lg + TashilSpacing.sm + 48;
+        final perField = (constraints.maxWidth - 2 * TashilSpacing.sm) / 3;
+        final stacked =
+            scaler.scale(1) >= 1.3 || perField < widestLabel + fieldChrome;
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              names[0],
+              const SizedBox(height: TashilSpacing.lg),
+              names[1],
+              const SizedBox(height: TashilSpacing.lg),
+              names[2],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: names[0]),
+            const SizedBox(width: TashilSpacing.sm),
+            Expanded(child: names[1]),
+            const SizedBox(width: TashilSpacing.sm),
+            Expanded(child: names[2]),
+          ],
+        );
+      },
+    ),
+    _buildPhoneField(),
+    _buildNationalIdField(),
+  ];
 
   Widget _buildPersonalInfoCard(ColorScheme colorScheme) {
     return Card(
@@ -904,29 +930,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _buildNameField(_firstNameController, 'الاسم الأول *'),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildNameField(_secondNameController, 'اسم الأب *'),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildNameField(_thirdNameController, 'اللقب *'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildPhoneField(colorScheme),
-            const SizedBox(height: 12),
-            _buildNationalIdField(colorScheme),
-          ],
-        ),
+        child: FormColumn(gap: TashilSpacing.md, children: _personalFields()),
       ),
     );
   }
@@ -945,29 +949,32 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         child: Column(
           children: [
             _buildImagePickerTile(
-              title: 'الصورة الشخصية للمندوب *',
-              subtitle: 'صورة واضحة للوجه بخلفية مضيئة',
+              title: AppLocalizations.of(context)!.adfProfilePhotoTitle,
+              subtitle: AppLocalizations.of(context)!.adfProfilePhotoHint,
               icon: Icons.account_circle_rounded,
               file: _profileImage,
               onPick: () => _pickImage((f) => _profileImage = f),
+              actionKey: const ValueKey('add_delegate_pick_profile'),
               onRemove: () => setState(() => _profileImage = null),
             ),
             const Divider(height: 20),
             _buildImagePickerTile(
-              title: 'بطاقة الرقم القومي (الوجه) *',
-              subtitle: 'صورة واضحة لوجه البطاقة القومية',
+              title: AppLocalizations.of(context)!.adfIdFrontTitle,
+              subtitle: AppLocalizations.of(context)!.adfIdFrontHint,
               icon: Icons.featured_play_list_rounded,
               file: _nationalIdFront,
               onPick: () => _pickImage((f) => _nationalIdFront = f),
+              actionKey: const ValueKey('add_delegate_pick_id_front'),
               onRemove: () => setState(() => _nationalIdFront = null),
             ),
             const Divider(height: 20),
             _buildImagePickerTile(
-              title: 'بطاقة الرقم القومي (الظهر) *',
-              subtitle: 'صورة واضحة لظهر البطاقة القومية',
+              title: AppLocalizations.of(context)!.adfIdBackTitle,
+              subtitle: AppLocalizations.of(context)!.adfIdBackHint,
               icon: Icons.flip_rounded,
               file: _nationalIdBack,
               onPick: () => _pickImage((f) => _nationalIdBack = f),
+              actionKey: const ValueKey('add_delegate_pick_id_back'),
               onRemove: () => setState(() => _nationalIdBack = null),
             ),
           ],
@@ -983,9 +990,36 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     required File? file,
     required VoidCallback onPick,
     required VoidCallback onRemove,
+    Key? actionKey,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Row(
+    // TAS-977: with a large font (same switch as the name fields, TAS-924) the
+    // button goes under the text, so long words keep the whole row width and
+    // are not broken in the middle («Delegate' / s»). Same pattern as TAS-811.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final Widget action = file != null
+        ? IconButton(
+            key: actionKey,
+            icon: Icon(Icons.close_rounded, color: colorScheme.error, size: 20),
+            onPressed: onRemove,
+            tooltip: AppLocalizations.of(context)!.delete,
+          )
+        : OutlinedButton.icon(
+            key: actionKey,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: onPick,
+            icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
+            label: Text(
+              AppLocalizations.of(context)!.editDlgChoose,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          );
+    final content = Row(
       children: [
         if (file != null)
           ClipRRect(
@@ -1023,24 +1057,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
             ],
           ),
         ),
-        if (file != null)
-          IconButton(
-            icon: Icon(Icons.close_rounded, color: colorScheme.error, size: 20),
-            onPressed: onRemove,
-            tooltip: 'حذف',
-          )
-        else
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: onPick,
-            icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
-            label: Text('اختيار', style: Theme.of(context).textTheme.bodySmall),
-          ),
+        if (!stacked) action,
+      ],
+    );
+    if (!stacked) return content;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        content,
+        const SizedBox(height: 8),
+        Align(alignment: AlignmentDirectional.centerEnd, child: action),
       ],
     );
   }
@@ -1155,7 +1181,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     final l10n = AppLocalizations.of(context);
     final bridge = HrShellLink.bridge;
     return Container(
-      height: 64,
+      height: hrHeaderHeight(context), // TAS-949: grows with the font
       padding: const EdgeInsetsDirectional.only(start: 8, end: 20),
       decoration: BoxDecoration(
         color: colorScheme.surface,
@@ -1182,27 +1208,38 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'مناديب الشركة',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    // TAS-949 note 5: the breadcrumb shrinks instead of
+                    // overflowing sideways with a large font.
+                    Flexible(
+                      child: Text(
+                        AppLocalizations.of(context)!.hrShellDelegatesTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ),
                     Icon(
-                      Icons.chevron_left_rounded,
+                      // Points to the next crumb in both directions.
+                      Directionality.of(context) == TextDirection.rtl
+                          ? Icons.chevron_left_rounded
+                          : Icons.chevron_right_rounded,
                       size: 16,
                       color: colorScheme.onSurfaceVariant,
                     ),
-                    Text(
-                      l10n?.addDelegate ?? 'إضافة مندوب',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                    Flexible(
+                      child: Text(
+                        l10n!.addDelegate,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ),
                   ],
                 ),
                 Text(
-                  'إضافة مندوب لمنظمة جديدة',
+                  AppLocalizations.of(context)!.adfTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(
@@ -1238,57 +1275,23 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       const SizedBox(height: 16),
       AddDelegateSectionCard(
         icon: Icons.badge_rounded,
-        title: 'البيانات الشخصية للمندوب',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _buildNameField(
-                    _firstNameController,
-                    'الاسم الأول *',
-                    desktop: true,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildNameField(
-                    _secondNameController,
-                    'اسم الأب *',
-                    desktop: true,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildNameField(
-                    _thirdNameController,
-                    'اللقب *',
-                    desktop: true,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _buildPhoneField(colorScheme, desktop: true),
-            const SizedBox(height: 16),
-            _buildNationalIdField(colorScheme, desktop: true),
-          ],
-        ),
+        title: AppLocalizations.of(context)!.adfPersonalSection,
+        // TAS-640: `FormColumn` keeps the fields at 560dp inside the
+        // desktop column; the column split itself is unchanged.
+        child: FormColumn(children: _personalFields()),
       ),
       const SizedBox(height: 16),
       AddDelegateSectionCard(
         icon: Icons.upload_file_rounded,
-        title: 'المستندات والصور المرفقة',
+        title: AppLocalizations.of(context)!.adfDocumentsSection,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: AddDelegateImageSlot(
                 key: const ValueKey('add_delegate_slot_profile'),
-                title: 'الصورة الشخصية للمندوب *',
-                subtitle: 'صورة واضحة للوجه بخلفية مضيئة',
+                title: AppLocalizations.of(context)!.adfProfilePhotoTitle,
+                subtitle: AppLocalizations.of(context)!.adfProfilePhotoHint,
                 icon: Icons.account_circle_rounded,
                 image: _previewOf(_profileImage),
                 onPick: () => _pickImage((f) => _profileImage = f),
@@ -1299,8 +1302,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
             Expanded(
               child: AddDelegateImageSlot(
                 key: const ValueKey('add_delegate_slot_id_front'),
-                title: 'بطاقة الرقم القومي (الوجه) *',
-                subtitle: 'صورة واضحة لوجه البطاقة القومية',
+                title: AppLocalizations.of(context)!.adfIdFrontTitle,
+                subtitle: AppLocalizations.of(context)!.adfIdFrontHint,
                 icon: Icons.featured_play_list_rounded,
                 image: _previewOf(_nationalIdFront),
                 onPick: () => _pickImage((f) => _nationalIdFront = f),
@@ -1311,8 +1314,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
             Expanded(
               child: AddDelegateImageSlot(
                 key: const ValueKey('add_delegate_slot_id_back'),
-                title: 'بطاقة الرقم القومي (الظهر) *',
-                subtitle: 'صورة واضحة لظهر البطاقة القومية',
+                title: AppLocalizations.of(context)!.adfIdBackTitle,
+                subtitle: AppLocalizations.of(context)!.adfIdBackHint,
                 icon: Icons.flip_rounded,
                 image: _previewOf(_nationalIdBack),
                 onPick: () => _pickImage((f) => _nationalIdBack = f),
@@ -1333,8 +1336,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         AddDelegateSectionCard(
           key: const ValueKey('add_delegate_payment_section'),
           icon: Symbols.payments_rounded,
-          title:
-              'الاشتراك والدفع (${SubscriptionCycleHelper.getRemainingMonthsInCycle()} أشهر - ${SubscriptionCycleHelper.formatEgp(SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID))} ج.م)',
+          title: _paidSectionTitle,
           child: _buildPaymobCard(colorScheme),
         ),
       ],
@@ -1480,40 +1482,46 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'ملخص الطلب',
+                  AppLocalizations.of(context)!.adfSummaryTitle,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 12),
                 AddDelegateSummaryLine(
-                  label: 'السلسلة الأساسية',
+                  label: AppLocalizations.of(context)!.adfBaseChain,
                   value: selection.kept.isEmpty
                       ? '—'
-                      : selection.kept.first.name,
+                      : localizeChainName(
+                          selection.kept.first.name,
+                          AppLocalizations.of(context),
+                        ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'بعد الاعتماد يتربط المندوب تلقائياً بكل سلاسل الشركة.',
+                  AppLocalizations.of(context)!.adfLinkedAfterApproval,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const Divider(height: 20),
                 AddDelegateSummaryLine(
-                  label: 'المندوب',
+                  label: AppLocalizations.of(context)!.adfSummaryDelegate,
                   value: name.isEmpty ? '—' : name,
                 ),
                 AddDelegateSummaryLine(
-                  label: 'رقم الهاتف',
+                  label: AppLocalizations.of(context)!.phoneNumber,
                   value: phone.isEmpty ? '—' : phone,
                   ltrValue: phone.isNotEmpty,
                 ),
-                AddDelegateSummaryLine(label: 'الصور', value: '$images من 3'),
+                AddDelegateSummaryLine(
+                  label: AppLocalizations.of(context)!.adfSummaryPhotos,
+                  value: AppLocalizations.of(context)!.adfPhotosCount(images, 3),
+                ),
                 const Divider(height: 20),
                 AddDelegateSummaryLine(
-                  label: 'تكلفة الاشتراك',
+                  label: AppLocalizations.of(context)!.adfSubscriptionCost,
                   value: _isFree
-                      ? 'مجاناً 0 ج.م'
-                      : '${SubscriptionCycleHelper.formatEgp(fee)} ج.م',
+                      ? AppLocalizations.of(context)!.adfFreeZero
+                      : AppLocalizations.of(context)!.amountEgp(SubscriptionCycleHelper.formatEgp(fee)),
                   emphasize: true,
                 ),
                 const SizedBox(height: 16),
@@ -1529,7 +1537,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                   onPressed: _isSubmitting
                       ? null
                       : () => Navigator.of(context).maybePop(),
-                  child: const Text('إلغاء'),
+                  child: Text(AppLocalizations.of(context)!.cancel),
                 ),
               ],
             );

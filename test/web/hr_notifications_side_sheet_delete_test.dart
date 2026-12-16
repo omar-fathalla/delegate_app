@@ -19,6 +19,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/web/hr_system/hr_notifications_side_sheet.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -240,5 +241,29 @@ void main() {
     await t.pumpAndSettle();
     await closeSheet(t);
     verifyNever(() => deleteOne(any()));
+  });
+
+  // TAS-1008: Esc closes the sheet like the barrier and ×, through the same
+  // pop, so the pending delete is sent too.
+  testWidgets('Esc closes the sheet', (t) async {
+    await open(t, const Right(null));
+    final sheet = find.byKey(const ValueKey('hr_notifications_side_sheet'));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(sheet, findsNothing);
+  });
+
+  testWidgets('Esc with the snackbar up sends the delete once', (t) async {
+    final deleteOne = await open(t, const Right(null));
+    await deleteFromMenu(t);
+    expect(find.text(_deleted), findsOneWidget);
+    verifyNever(() => deleteOne(any()));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('hr_notifications_side_sheet')),
+      findsNothing,
+    );
+    verify(() => deleteOne(any())).called(1);
   });
 }

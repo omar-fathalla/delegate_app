@@ -2,6 +2,8 @@
 // rule reads `resource.data`), so «missing» must come from that error, but
 // only with a Firebase user. A push-opened page (no back stack) offers «back
 // to home» and sends system back to `/`.
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
@@ -140,6 +142,49 @@ void main() {
     });
   });
 
+  // TAS-1028: network errors are read again by themselves, answers are not.
+  test('taskLoadErrorIsTransient: network yes, refusals and others no', () {
+    FirebaseException fe(String c) =>
+        FirebaseException(plugin: 'cloud_firestore', code: c);
+    for (final c in [
+      'unavailable',
+      'deadline-exceeded',
+      'unauthenticated',
+      'aborted',
+    ]) {
+      expect(taskLoadErrorIsTransient(fe(c)), isTrue, reason: c);
+    }
+    expect(taskLoadErrorIsTransient(TimeoutException('t')), isTrue);
+    for (final c in ['permission-denied', 'not-found', 'invalid-argument']) {
+      expect(taskLoadErrorIsTransient(fe(c)), isFalse, reason: c);
+    }
+    expect(taskLoadErrorIsTransient(StateError('x')), isFalse);
+  });
+
+  testWidgets('permission-denied is read once, not retried', (tester) async {
+    firestoreHasAuthUser = () => true;
+    var calls = 0;
+    await tester.pumpWidget(
+      _arApp(
+        home: TaskDetailsLoaderScreen(
+          taskId: 't1',
+          delegate: _delegate(),
+          firestore: FakeFirebaseFirestore(),
+          fetchTask: (_) async {
+            calls++;
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.byKey(const Key('task_loader_missing')), findsOneWidget);
+  });
+
   testWidgets('permission-denied + Firebase user: «missing», no retry', (
     tester,
   ) async {
@@ -148,7 +193,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('task_loader_missing')), findsOneWidget);
-    expect(find.text('المهمة دي مش موجودة أو مابقتش متاحة ليك.'), findsOneWidget);
+    expect(
+      find.text('المهمة دي مش موجودة أو مابقتش متاحة ليك.'),
+      findsOneWidget,
+    );
     expect(find.byType(FilledButton), findsNothing);
   });
 

@@ -15,7 +15,9 @@ import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:delegate_app/core/services/push_route.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,16 +39,29 @@ DateTime _sheetNow() => hrNotificationsSheetDebugNow?.call() ?? DateTime.now();
 const double _kFullScreenBreakpoint = 600;
 const int _kPageSize = 15;
 
+/// How long a closed sheet waits for a delete it sent on close (TAS-1017).
+const Duration _kDeleteSettleWait = Duration(seconds: 10);
+
 /// Opens the HR notifications side sheet from the reading end (the left
 /// edge in RTL), like every other HR side sheet (TAS-137).
 ///
 /// No-ops unless [WebRuntimePolicy.isWeb] is true, so a mobile call cannot
 /// replace [NotificationsPage]. [bloc] is for previews; the app builds one
 /// from the same factory the notifications page uses.
+///
+/// [onUnreadCount] gets the sheet's unread count while it is open, so the
+/// header bell can follow «تعليم الكل»، القراءة والحذف at once (TAS-957).
+///
+/// Known limit (TAS-1010, option أ): a delete sent because the sheet closed
+/// with its undo snackbar still up has no place to show a failure. The
+/// failure snackbar lives in the sheet, which is gone by then, so the error
+/// is not shown; the card simply comes back the next time the sheet opens.
+/// No data is lost, and the bell follows the restored count (TAS-1017).
 Future<void> showHrNotificationsSideSheet(
   BuildContext context, {
   required Delegate delegate,
   NotificationBloc? bloc,
+  ValueChanged<int>? onUnreadCount,
 }) async {
   if (!WebRuntimePolicy.isWeb) return;
 
@@ -56,31 +71,30 @@ Future<void> showHrNotificationsSideSheet(
       ?.notifier;
   final ownsBloc = bloc == null;
   final resolved = bloc ?? di.sl<NotificationBloc>();
+  // TAS-825: the sheet counts unread items from the list, so no
+  // SubscribeToUnreadCount (a second full fetch that could land late).
   if (ownsBloc) {
-    resolved
-      ..add(
-        LoadNotifications(
-          delegateUid: delegate.uid,
-          organizationId: delegate.organizationUID,
-          phoneNumber: delegate.phoneNumber,
-          userRole: delegate.role.name,
-          accountCreatedAt: delegate.createdAt,
-        ),
-      )
-      ..add(
-        SubscribeToUnreadCount(
-          delegateUid: delegate.uid,
-          organizationId: delegate.organizationUID,
-          phoneNumber: delegate.phoneNumber,
-          userRole: delegate.role.name,
-          accountCreatedAt: delegate.createdAt,
-        ),
-      );
+    resolved.add(
+      LoadNotifications(
+        delegateUid: delegate.uid,
+        organizationId: delegate.organizationUID,
+        phoneNumber: delegate.phoneNumber,
+        userRole: delegate.role.name,
+        accountCreatedAt: delegate.createdAt,
+      ),
+    );
   }
 
   final scrim = Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32);
   final direction = Directionality.of(context);
   bridge?.setSheetOpen(true);
+  final unreadSub = onUnreadCount == null
+      ? null
+      : resolved.stream
+            .where((s) => s is NotificationLoaded)
+            .map((s) => (s as NotificationLoaded).unreadCount)
+            .distinct()
+            .listen(onUnreadCount);
   try {
     await Navigator.of(context).push<void>(
       _HrNotificationsSheetRoute(
@@ -99,13 +113,23 @@ Future<void> showHrNotificationsSideSheet(
     );
   } finally {
     bridge?.setSheetOpen(false);
-    if (ownsBloc) await resolved.close();
     final node = bridge?.notificationsFocus;
     if (node != null && node.context != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (node.context != null) node.requestFocus();
       });
     }
+    // A delete sent on pop (undo snackbar still up) reaches the bloc a few
+    // microtasks later and lowers the count at once; if the server refuses
+    // it, the bloc puts the count back when the answer comes (TAS-1017).
+    // Keep the bell listening and the bloc open until then: Bloc.close drops
+    // any state emitted after it, and the bell would stay on the lowered
+    // count until its own server read answered. Bounded, so a write that
+    // never answers (offline) does not hold the bloc open.
+    await Future<void>.delayed(Duration.zero);
+    await resolved.deletesSettled.timeout(_kDeleteSettleWait, onTimeout: () {});
+    await unreadSub?.cancel();
+    if (ownsBloc) await resolved.close();
   }
 }
 
@@ -191,11 +215,23 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
 
   void _markAll() {
     final delegate = widget.delegate;
-    context.read<NotificationBloc>().add(
+    final bloc = context.read<NotificationBloc>();
+    final state = bloc.state;
+    // TAS-825: the unread ids on screen (own and shared), so the shared
+    // ones get readBy too.
+    final ids = state is NotificationLoaded
+        ? [
+            for (final n in state.notifications)
+              if (!n.isRead) n.id,
+          ]
+        : const <String>[];
+    if (ids.isEmpty) return;
+    bloc.add(
       MarkAllAsRead(
         delegateUid: delegate.uid,
         organizationId: delegate.organizationUID,
         phoneNumber: delegate.phoneNumber,
+        notificationIds: ids,
       ),
     );
   }
@@ -272,6 +308,9 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
 
   /// The sheet is closing (barrier, ×, Esc, opening a notification): send
   /// every delete whose undo snackbar is still up.
+  ///
+  /// Known limit (TAS-1010): a failure of a delete sent here is not shown,
+  /// see [showHrNotificationsSideSheet].
   void _sendPendingDeletes() {
     for (final send in _deleteOnClose.values.toList()) {
       send();
@@ -385,7 +424,18 @@ class _HrNotificationsSheetState extends State<_HrNotificationsSheet> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) _sendPendingDeletes();
       },
-      child: placed,
+      // TAS-1008: the sheet's own Scaffold registers a DismissIntent action
+      // (for its drawer) that sits under the route's, so the default Esc
+      // shortcut stopped there and the sheet stayed open. Catch Esc above
+      // the Scaffold and pop the same way the barrier and × do, so the
+      // PopScope above sends any pending delete.
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).maybePop(),
+        },
+        child: placed,
+      ),
     );
   }
 
@@ -855,7 +905,10 @@ class _OverflowMenuState extends State<_OverflowMenu> {
           ),
         PopupMenuItem(
           value: 'delete',
-          child: _MenuRow(icon: Icons.delete_rounded, label: AppLocalizations.of(context)!.delete),
+          child: _MenuRow(
+            icon: Icons.delete_rounded,
+            label: AppLocalizations.of(context)!.delete,
+          ),
         ),
       ],
     );
@@ -1317,7 +1370,11 @@ Future<void> _openTarget(
 ) async {
   if (notification.type == 'task' && (notification.taskId ?? '').isNotEmpty) {
     if (GoRouter.maybeOf(context) == null) return;
-    context.push('/tasks/${notification.taskId}', extra: delegate);
+    // TAS-532: with the task's chain, like NotificationListItem.
+    context.push(
+      taskLocation(notification.taskId!, org: notification.organizationId),
+      extra: delegate,
+    );
     return;
   }
   try {

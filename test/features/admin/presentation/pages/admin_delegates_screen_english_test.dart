@@ -165,7 +165,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('All chains (1)'), findsWidgets);
-    expect(find.text('All statuses (1)'), findsWidgets);
+    // TAS-640: status filter is FilterChips with counts (no «all» entry).
+    expect(find.text('Active (1)'), findsOneWidget);
     _expectNoArabic(t, 'the Delegates tab');
 
     // ⋮ menu.
@@ -227,7 +228,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('جميع السلاسل (1)'), findsWidgets);
-    expect(find.text('جميع الحالات (1)'), findsWidgets);
+    expect(find.text('نشط (1)'), findsOneWidget);
     await _openMenu(t);
     expect(find.text('تعديل البيانات'), findsOneWidget);
     expect(find.text('الاسم أو الموبايل أو الصور'), findsOneWidget);

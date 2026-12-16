@@ -55,3 +55,15 @@ test("empty company yields no company-scoped recipients; global approvers still 
   ];
   assert.deepEqual(L.photoPermissionNotifyUserIds(users, "", "o1"), ["sa"]);
 });
+
+// TAS-910: a review notification never goes to a broadcast delegateUid.
+test("photoReviewNotifyTarget refuses broadcast forms only", () => {
+  for (const ok of ["d1", "AbC_9-x", "legacy.id+1", "x".repeat(129)]) {
+    assert.equal(L.photoReviewNotifyTarget(ok), ok);
+  }
+  for (const bad of ["all", "delegates", "supervisor_co1", "phone_01000000000", "company_co1",
+    "delegates_co1", "role_super_admin", "hr", "organizationAdmin", "admin", "", " d1", "a/b",
+    null, undefined, 5, {id: "d1"}]) {
+    assert.equal(L.photoReviewNotifyTarget(bad), null, String(bad));
+  }
+});

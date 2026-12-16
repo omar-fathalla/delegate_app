@@ -283,7 +283,7 @@ void main() {
           },
         );
         expect(askedFor, 'seed-fake-t3');
-        expect(find.text('Terminal 3 branches (2)'), findsOneWidget);
+        expect(find.text('2 branches'), findsOneWidget);
         expect(find.text('General'), findsOneWidget);
         // English mode: no Arabic text left in the sheet.
         expect(find.textContaining(RegExp('[؀-ۿ]')), findsNothing);
@@ -334,6 +334,11 @@ void main() {
           find.byKey(const ValueKey('photo_request_branches_problem')),
           findsOneWidget,
         );
+        // TAS-856: a failed load is not «0 branches».
+        expect(
+          find.byKey(const ValueKey('photo_request_branch_count')),
+          findsNothing,
+        );
 
         await tester.tap(
           find.byKey(const ValueKey('photo_request_branches_retry')),
@@ -342,7 +347,47 @@ void main() {
         await tester.pump();
         expect(calls, 2);
         expect(submit(tester).onPressed, isNotNull);
-        expect(find.text('Terminal 3 branches (1)'), findsOneWidget);
+        expect(find.text('1 branch'), findsOneWidget);
+      });
+
+      testWidgets('$who: partial load → no request, retry shown (TAS-758)', (
+        tester,
+      ) async {
+        // One of the two reads failed: the list may miss chain branches,
+        // so it must not be sent as the whole chain.
+        var calls = 0;
+        await pumpSheet(
+          tester,
+          hr: hr,
+          load: (_) async {
+            calls++;
+            return calls == 1
+                ? ChainBranches([_b('z1', 'T3 Arrivals Hall')], partial: true)
+                : ChainBranches([
+                    _b('z1', 'T3 Arrivals Hall'),
+                    _b('z2', 'T3 Departures'),
+                  ]);
+          },
+        );
+        expect(submit(tester).onPressed, isNull);
+        expect(
+          find.byKey(const ValueKey('photo_request_branches_problem')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('photo_request_branches_retry')),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('photo_request_branches_retry')),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(calls, 2);
+        expect(submit(tester).onPressed, isNotNull);
+        expect(find.text('2 branches'), findsOneWidget);
+        verifyNever(() => bloc.add(any()));
       });
     }
 
@@ -375,7 +420,7 @@ void main() {
         load: (_) async => ChainBranches([_b('z1', 'T3 Arrivals Hall')]),
       );
       expect(find.text('إرسال طلب إذن تصوير جديد'), findsOneWidget);
-      expect(find.text('فروع Terminal 3 (1)'), findsOneWidget);
+      expect(find.text('فرع واحد'), findsOneWidget);
       expect(find.text('عام'), findsOneWidget);
     });
   });

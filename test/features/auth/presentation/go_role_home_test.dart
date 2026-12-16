@@ -3,6 +3,7 @@
 // auto-login and, without «remember me», sends the person to the login screen.
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/auth/presentation/go_role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -22,38 +23,39 @@ import 'package:mocktail/mocktail.dart';
 
 class _MockAuthBloc extends Mock implements AuthBloc {}
 
-Delegate _delegate(UserRole role) => Delegate(
-  uid: 'd1',
-  firstName: 'مندوب',
-  middleName: 'M',
-  lastName: 'تجريبي',
-  fullName: 'مندوب تجريبي',
-  nationalityID: '12345678901234',
-  motherName: 'Mother',
-  city: 'Alexandria',
-  phoneNumber: '+201000000000',
-  gender: DelegateGender.male,
-  position: DelegatePosition.promoter,
-  birthDate: DateTime(1990, 1, 1),
-  organizationUID: 'org1',
-  companyUID: 'comp1',
-  organizationName: 'منظمة',
-  companyName: 'شركة',
-  status: DelegateStatus.active,
-  delegatePublicId: 'pub1',
-  allReceiptCodes: const [],
-  createdAt: DateTime(2026, 1, 1),
-  createdBy: 'system',
-  hasPendingUpdate: false,
-  isDeductedFromCompany: false,
-  isPrinted: false,
-  isProfileComplete: true,
-  numberOfDocuments: 0,
-  paymentAmount: 0,
-  version: 1,
-  documents: const [],
-  role: role,
-);
+Delegate _delegate(UserRole role, {String uid = 'd1', String org = 'org1'}) =>
+    Delegate(
+      uid: uid,
+      firstName: 'مندوب',
+      middleName: 'M',
+      lastName: 'تجريبي',
+      fullName: 'مندوب تجريبي',
+      nationalityID: '12345678901234',
+      motherName: 'Mother',
+      city: 'Alexandria',
+      phoneNumber: '+201000000000',
+      gender: DelegateGender.male,
+      position: DelegatePosition.promoter,
+      birthDate: DateTime(1990, 1, 1),
+      organizationUID: org,
+      companyUID: 'comp1',
+      organizationName: 'منظمة',
+      companyName: 'شركة',
+      status: DelegateStatus.active,
+      delegatePublicId: 'pub1',
+      allReceiptCodes: const [],
+      createdAt: DateTime(2026, 1, 1),
+      createdBy: 'system',
+      hasPendingUpdate: false,
+      isDeductedFromCompany: false,
+      isPrinted: false,
+      isProfileComplete: true,
+      numberOfDocuments: 0,
+      paymentAmount: 0,
+      version: 1,
+      documents: const [],
+      role: role,
+    );
 
 /// Records where «home» went and what `extra` it carried.
 class _Landing extends StatelessWidget {
@@ -125,6 +127,55 @@ void main() {
       final s = AuthAuthenticated(delegate: _delegate(UserRole.admin));
       expect(roleHomeTarget(s, isWeb: false).location, '/admin/home');
       expect(roleHomeTarget(s, isWeb: true).location, '/hr/home');
+    });
+
+    // TAS-532: a chain switch moves CurrentSession, not the bloc.
+    group('after a chain switch (CurrentSession)', () {
+      tearDown(CurrentSession.reset);
+
+      test('bloc on o1, session on o2: extra is the o2 copy', () {
+        final o1 = _delegate(UserRole.delegate, uid: 'd-o1', org: 'o1');
+        final o2 = _delegate(UserRole.delegate, uid: 'd-o2', org: 'o2');
+        CurrentSession.set(o2);
+        final t = roleHomeTarget(AuthAuthenticated(delegate: o1), isWeb: false);
+        expect(t.location, '/home');
+        expect(t.extra, same(o2));
+      });
+
+      test(
+        'bloc admin copy, session delegate copy: /home with the delegate',
+        () {
+          final admin = _delegate(UserRole.admin, uid: 'a-o1', org: 'o1');
+          final field = _delegate(UserRole.delegate, uid: 'd-o2', org: 'o2');
+          CurrentSession.set(field);
+          final t = roleHomeTarget(
+            AuthAuthenticated(delegate: admin),
+            isWeb: false,
+          );
+          expect(t.location, '/home');
+          expect(t.extra, same(field));
+        },
+      );
+
+      test(
+        'bloc delegate copy, session admin copy: /admin/home with admin',
+        () {
+          final field = _delegate(UserRole.delegate, uid: 'd-o1', org: 'o1');
+          final admin = _delegate(UserRole.admin, uid: 'a-o2', org: 'o2');
+          CurrentSession.set(admin);
+          final t = roleHomeTarget(
+            AuthAuthenticated(delegate: field),
+            isWeb: false,
+          );
+          expect(t.location, '/admin/home');
+          expect(t.extra, same(admin));
+        },
+      );
+
+      test('signed out: / even with a session copy left', () {
+        CurrentSession.set(_delegate(UserRole.delegate));
+        expect(roleHomeTarget(const AuthUnauthenticated()).location, '/');
+      });
     });
 
     test('not signed in, device mismatch, no bloc: / (splash decides)', () {

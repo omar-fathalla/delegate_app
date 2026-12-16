@@ -4,7 +4,7 @@ import {normalizePhone} from "./delegate_login_logic";
 import {
   Caller, decideClaim, decideInviteRegistration, decideStaffCreate, isValidEmail,
   normalizeEmail, setupEmail, staffCreateEnabled, isSuperRole, adminCounterPath, scopeBlockReason,
-  inviteScope, isOrphanInviteAccount, storedStaffRole, inviteWasClaimed, memberDocPaths, normalizedEmails,
+  inviteScope, orphanRefusalReason, storedStaffRole, inviteWasClaimed, memberDocPaths, normalizedEmails,
 } from "./staff_accounts_logic";
 import {claimBackedCaller, staffClaimsFor} from "./staff_claims";
 import {takeStaffRate as takeRate} from "./staff_rate";
@@ -374,13 +374,14 @@ export const registerInvitedAdmin = functions.region("us-central1")
         const existing = await admin.auth().getUserByEmail(email);
         const profile = await admin.firestore().collection("users").doc(existing.uid).get();
         const links = await accountLinks(existing.uid, inv.email, scope);
-        if (isOrphanInviteAccount({
+        const reason = orphanRefusalReason({
           customClaims: existing.customClaims ?? null,
           providerIds: existing.providerData.map((x) => x.providerId),
           disabled: existing.disabled,
           hasProfile: profile.exists,
           ...links,
-        })) {
+        });
+        if (reason === null) {
           // Two calls at once: the second may find the account already gone,
           // or already made again by the first. Neither is an error.
           try {
@@ -394,12 +395,20 @@ export const registerInvitedAdmin = functions.region("us-central1")
               ...(displayName ? {displayName} : {}),
             });
           } catch (c) {
-            if ((c as {code?: string})?.code === "auth/email-already-exists") return {created: false};
+            if ((c as {code?: string})?.code === "auth/email-already-exists") {
+              // TAS-691: another call made the account again first (oldUid is
+              // the deleted orphan, not the new account); no email in the log.
+              console.info("registerInvitedAdmin: orphan replaced by a concurrent call",
+                {inviteId, oldUid: existing.uid, reason: "concurrent"});
+              return {created: false};
+            }
             throw c;
           }
           console.info("registerInvitedAdmin: orphan account replaced", {inviteId, oldUid: existing.uid});
           return {created: true, replaced: true};
         }
+        // TAS-691: support can tell why the page's sign-in then fails.
+        console.info("registerInvitedAdmin: existing account kept", {inviteId, uid: existing.uid, reason});
         return {created: false};
       }
       if (code === "auth/invalid-password") fail("invalid-argument", "weak_password");

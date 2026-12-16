@@ -3,6 +3,10 @@ import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.d
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/services/branches_session_cache.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/features/attendance/data/attendance_viewer_scope.dart';
+import 'package:delegate_app/features/hr/data/hr_day_scope.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
@@ -171,6 +175,10 @@ class HRDelegateAttendanceDetailScreen extends StatefulWidget {
   @visibleForTesting
   static FirebaseFirestore Function()? debugFirestore;
 
+  /// Tests set the signed-in viewer's scope (TAS-980) instead of Auth.
+  @visibleForTesting
+  static Future<AttendanceViewerScope> Function()? debugViewerScope;
+
   @override
   State<HRDelegateAttendanceDetailScreen> createState() =>
       _HRDelegateAttendanceDetailScreenState();
@@ -249,12 +257,14 @@ Future<void> openHrDelegateAttendanceDetailById(
 }
 
 /// The delegate of a detail URL (TAS-190), or null when there is no such
-/// delegate in [hrDelegate]'s company or the read fails.
+/// delegate in [hrDelegate]'s company (or chain) or the read fails.
 ///
 /// Reads the company's delegate directory
 /// (`organizations/{org}/companies/{company}/delegates/{id}`) first, then the
-/// `users/{id}` profile, which must carry the same `companyUID`. Without a
-/// company the HR user cannot be scoped, so nothing is shown.
+/// `users/{id}` profile, which must carry the same `companyUID`. A chain
+/// account with no company (chain admin, TAS-980) gets the profile when it
+/// is in its chain (`organizationUID` or `organizationUIDs`). With neither a
+/// company nor a chain nothing is shown.
 Future<Delegate?> loadHrDelegateForDetailUrl({
   required FirebaseFirestore firestore,
   required String delegateId,
@@ -262,8 +272,34 @@ Future<Delegate?> loadHrDelegateForDetailUrl({
 }) async {
   final companyUID = hrDelegate.companyUID.trim();
   final id = delegateId.trim();
-  if (companyUID.isEmpty || id.isEmpty) return null;
   final org = hrDelegate.organizationUID.trim();
+  if (id.isEmpty) return null;
+  if (companyUID.isEmpty) {
+    if (org.isEmpty || org == 'all') return null;
+    try {
+      final doc = await firestore.collection('users').doc(id).get();
+      final data = doc.data();
+      if (doc.exists && data != null) {
+        final orgs = <String>{
+          data['organizationUID']?.toString().trim() ?? '',
+          if (data['organizationUIDs'] is List)
+            for (final o in data['organizationUIDs'] as List)
+              o.toString().trim(),
+        };
+        if (orgs.contains(org)) {
+          return DelegateModel.fromJson(
+            {...Map<String, dynamic>.from(data), 'organizationUID': org},
+            id,
+          );
+        }
+      }
+    } catch (_) {
+      // The rules refuse users/{id} when the delegate's main chain is
+      // another one (linked to this chain by organizationUIDs only, TAS-991):
+      // fall back to the delegate's copy in this chain below.
+    }
+    return _chainDelegateCopy(firestore: firestore, delegateId: id, org: org);
+  }
   if (org.isNotEmpty && org != 'all') {
     try {
       final doc = await firestore
@@ -301,6 +337,46 @@ Future<Delegate?> loadHrDelegateForDetailUrl({
   }
 }
 
+/// TAS-991: the delegate's copy in the chain admin's chain
+/// (`organizations/{org}/companies/{c}/delegates/{id}`), read through
+/// `collectionGroup('delegates')` with `organizationUID == org` and
+/// `uid == id`, which `cgDelegateStaffReadOk` proves for a chain admin. The
+/// copy under `organizations/$org/companies/` wins over other paths the
+/// group also covers, in a stable order (by path), so a reload shows the same
+/// one. Built with the requested [delegateId] and this chain, so the screen's
+/// branches and a manual edit stay in the admin's chain. Null when there is
+/// no such copy (e.g. a copy without `uid`) or the read fails.
+Future<Delegate?> _chainDelegateCopy({
+  required FirebaseFirestore firestore,
+  required String delegateId,
+  required String org,
+}) async {
+  try {
+    final snap = await firestore
+        .collectionGroup('delegates')
+        .where('organizationUID', isEqualTo: org)
+        .where('uid', isEqualTo: delegateId)
+        .limit(5)
+        .get();
+    if (snap.docs.isEmpty) return null;
+    final nested = 'organizations/$org/companies/';
+    final docs = [...snap.docs]
+      ..sort((a, b) {
+        final an = a.reference.path.startsWith(nested) ? 0 : 1;
+        final bn = b.reference.path.startsWith(nested) ? 0 : 1;
+        return an != bn
+            ? an.compareTo(bn)
+            : a.reference.path.compareTo(b.reference.path);
+      });
+    return DelegateModel.fromJson(
+      {...docs.first.data(), 'organizationUID': org},
+      delegateId,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
 class _HrDelegateDetailMissing extends StatelessWidget {
   const _HrDelegateDetailMissing({required this.inShell});
 
@@ -323,40 +399,92 @@ class _HrDelegateDetailMissing extends StatelessWidget {
   }
 }
 
-/// Reads a delegate's attendance logs, scoped to one company (TAS-120).
+/// One `attendance_logs` equality filter of the detail screen (TAS-980).
+typedef HrDetailAttendanceFilter = ({String field, String value});
+
+/// The filters the detail screen sends for the signed-in [scope] (TAS-980).
 ///
-/// HR and other company staff may only read logs whose `companyId` (or
-/// `companyUID`) is their own company (`canReadAttendance` in
-/// firestore.rules). Firestore checks a query against the rules before it
-/// runs, so a query on `delegateId`/`userId` alone is rejected with
-/// permission-denied even when every matching log is in the company. The
-/// `companyId` filter makes the query provable. Attendance writes always set
-/// `companyId`.
-///
-/// Returns the merged docs (by id) from the `delegateId` and legacy `userId`
-/// queries. An empty [companyId] leaves the query unscoped (global staff).
+/// Firestore checks a query against the rules before it runs, so a query on
+/// `delegateId`/`userId` alone is rejected with permission-denied even when
+/// every matching log is the viewer's. Each filter makes it provable:
+/// - company staff: `companyId == their company` (TAS-120);
+/// - chain staff with no company (chain admin): `organizationId == chain`
+///   and, for older logs, `organizationUID == chain` (`staffAttendanceTenantOk`
+///   accepts both; `canReadOrgAdminAttendanceByOrgId` needs organizationId);
+/// - super admin / technical support: the delegate's company as before, or
+///   no filter when the delegate has none (the rules allow them);
+/// - `self` / `denied`: null, nothing is read.
+@visibleForTesting
+List<HrDetailAttendanceFilter>? hrDetailAttendanceFilters(
+  AttendanceViewerScope scope, {
+  required String delegateCompanyId,
+}) {
+  final plan = hrDayQueryPlan(scope);
+  if (!plan.isBlocked) {
+    if (plan.attendanceField == 'organizationId') {
+      return [
+        (field: 'organizationId', value: plan.value),
+        (field: 'organizationUID', value: plan.value),
+      ];
+    }
+    return [(field: plan.attendanceField, value: plan.value)];
+  }
+  if (scope.kind == AttendanceViewerScopeKind.global) {
+    final co = delegateCompanyId.trim();
+    return co.isEmpty ? const [] : [(field: 'companyId', value: co)];
+  }
+  return null;
+}
+
+/// Reads a delegate's attendance logs with the viewer's [filters]
+/// ([hrDetailAttendanceFilters]). Returns the merged docs (by id) from the
+/// `delegateId` and legacy `userId` queries of every filter. An empty
+/// [filters] list sends unfiltered queries (global staff only). A refused
+/// `organizationUID` query (older logs only) is skipped, so it never hides
+/// the sessions the `organizationId` query did read (TAS-980 review).
 @visibleForTesting
 Future<Map<String, Map<String, dynamic>>> fetchDelegateAttendanceDocs({
   required FirebaseFirestore firestore,
   required List<String> identifiers,
-  required String companyId,
+  required List<HrDetailAttendanceFilter> filters,
 }) async {
   final ids = identifiers.take(30).toList();
   if (ids.isEmpty) return {};
-  Query<Map<String, dynamic>> base = firestore.collection(
+  final Query<Map<String, dynamic>> all = firestore.collection(
     kAttendanceCollection,
   );
-  if (companyId.isNotEmpty) {
-    base = base.where('companyId', isEqualTo: companyId);
+  Future<QuerySnapshot<Map<String, dynamic>>?> read(
+    Query<Map<String, dynamic>> q, {
+    required bool optional,
+  }) async {
+    try {
+      return await q.get();
+    } on FirebaseException catch (e) {
+      if (optional && e.code == 'permission-denied') return null;
+      rethrow;
+    }
   }
+
+  final scoped = filters.isEmpty
+      ? [(query: all, optional: false)]
+      : [
+          for (final f in filters)
+            (
+              query: all.where(f.field, isEqualTo: f.value),
+              optional: f.field == 'organizationUID',
+            ),
+        ];
   final results = await Future.wait([
-    base.where('delegateId', whereIn: ids).get(),
-    // Legacy logs keyed by userId.
-    base.where('userId', whereIn: ids).get(),
+    for (final s in scoped) ...[
+      read(s.query.where('delegateId', whereIn: ids), optional: s.optional),
+      // Legacy logs keyed by userId.
+      read(s.query.where('userId', whereIn: ids), optional: s.optional),
+    ],
   ]);
   return {
     for (final snap in results)
-      for (final doc in snap.docs) doc.id: doc.data(),
+      if (snap != null)
+        for (final doc in snap.docs) doc.id: doc.data(),
   };
 }
 
@@ -662,6 +790,8 @@ String hrAttendanceLoadErrorMessage(Object error, [AppLocalizations? l10n]) {
         return l.hrDetailErrNetwork;
     }
   }
+  // TAS-980: the viewer's claims could not be read (offline).
+  if (error is NetworkFailure) return l.hrDetailErrNetwork;
   return l.hrDetailErrGeneric;
 }
 
@@ -722,13 +852,32 @@ class _HRDelegateAttendanceDetailScreenState
       HRDelegateAttendanceDetailScreen.debugFirestore?.call() ??
       FirebaseFirestore.instance;
 
-  /// The viewer's company. The screen is only opened from the HR shell, so
-  /// this is the HR user's company; the delegate's company is a fallback.
-  String get _scopeCompanyId {
-    final hrCompany = widget.hrDelegate?.companyUID.trim() ?? '';
-    return hrCompany.isNotEmpty
-        ? hrCompany
-        : widget.delegate.companyUID.trim();
+  /// TAS-980: the signed-in viewer's scope from `users/{auth.uid}` + token
+  /// claims (the source the rules read, as in TAS-852), not from
+  /// [HRDelegateAttendanceDetailScreen.hrDelegate].
+  /// Cached per Auth uid, as in the attendance tab (TAS-980 review).
+  String? _viewerScopeUid;
+  AttendanceViewerScope? _viewerScope;
+
+  Future<AttendanceViewerScope> _resolveViewerScope() async {
+    final override = HRDelegateAttendanceDetailScreen.debugViewerScope;
+    if (override != null) return override();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return AttendanceViewerScope.denied;
+    if (_viewerScopeUid == user.uid && _viewerScope != null) {
+      return _viewerScope!;
+    }
+    final scope = await resolveHrDayViewerScope(
+      readClaims: () async =>
+          (await user.getIdTokenResult()).claims ?? const {},
+      readUserDoc: () async =>
+          (await _db.collection('users').doc(user.uid).get()).data(),
+    );
+    if (scope != AttendanceViewerScope.denied) {
+      _viewerScopeUid = user.uid;
+      _viewerScope = scope;
+    }
+    return scope;
   }
 
   void _showLoadError(Object e) {
@@ -790,11 +939,22 @@ class _HRDelegateAttendanceDetailScreenState
     // TAS-362: start date of the «forgotten session = zero» rule.
     await MissingCheckOutRule.ensureLoaded(_db);
 
-    // Company-scoped, merged and deduplicated by document ID.
+    // Scoped to the viewer (TAS-980), merged and deduplicated by doc ID.
+    final filters = hrDetailAttendanceFilters(
+      await _resolveViewerScope(),
+      delegateCompanyId: widget.delegate.companyUID,
+    );
+    if (filters == null) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'TAS-980: no attendance scope for this account',
+      );
+    }
     final rawDocs = await fetchDelegateAttendanceDocs(
       firestore: _db,
       identifiers: identifiers.toList(),
-      companyId: _scopeCompanyId,
+      filters: filters,
     );
     if (!mounted) return;
     final l10n = _l10n;
@@ -3414,23 +3574,11 @@ class _EditAttendanceSheetState extends State<_EditAttendanceSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Drag handle on mobile bottom sheet
-        if (widget.isBottomSheet)
-          Center(
-            child: Container(
-              width: 38,
-              height: 4.5,
-              margin: const EdgeInsets.only(top: 10, bottom: 6),
-              decoration: BoxDecoration(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
+        // 1. TAS-625: on the mobile sheet the drag handle comes from the theme.
 
         // 2. Header
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          padding: EdgeInsets.fromLTRB(16, widget.isBottomSheet ? 0 : 8, 16, 10),
           child: Row(
             children: [
               Container(
@@ -4186,23 +4334,11 @@ class _SessionDetailsSheet extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Drag handle on mobile bottom sheet
-        if (isBottomSheet)
-          Center(
-            child: Container(
-              width: 38,
-              height: 4.5,
-              margin: const EdgeInsets.only(top: 10, bottom: 6),
-              decoration: BoxDecoration(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-          ),
+        // 1. TAS-625: on the mobile sheet the drag handle comes from the theme.
 
         // 2. Header
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          padding: EdgeInsets.fromLTRB(16, isBottomSheet ? 0 : 8, 16, 10),
           child: Row(
             children: [
               CircleAvatar(

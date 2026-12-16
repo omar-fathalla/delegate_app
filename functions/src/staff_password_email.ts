@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import {logAppCheck} from "./app_check_log";
+import {appCheckEnforced, logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {
@@ -188,7 +188,7 @@ async function callerRoleOf(uid: string, email: string | undefined, emailVerifie
  */
 export const requestStaffPasswordReset = functions
   .region("us-central1")
-  .runWith({timeoutSeconds: 30, memory: "256MB"})
+  .runWith({timeoutSeconds: 30, memory: "256MB", enforceAppCheck: appCheckEnforced("requestStaffPasswordReset")})
   .https.onCall(async (data: unknown, context) => {
     logAppCheck("requestStaffPasswordReset", context);
     const payload = data && typeof data === "object" ? data as Record<string, unknown> : {};
@@ -240,7 +240,7 @@ export const requestStaffPasswordReset = functions
  */
 export const completeStaffPasswordSetup = functions
   .region("us-central1")
-  .runWith({timeoutSeconds: 30, memory: "256MB"})
+  .runWith({timeoutSeconds: 30, memory: "256MB", enforceAppCheck: appCheckEnforced("completeStaffPasswordSetup")})
   .https.onCall(async (data: unknown, context) => {
     logAppCheck("completeStaffPasswordSetup", context);
     const payload = data && typeof data === "object" ? data as Record<string, unknown> : {};

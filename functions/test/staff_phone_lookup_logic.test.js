@@ -160,3 +160,43 @@ test("countsAgainstIpWindow: only the owner of the account is free", () => {
   // no staff account for the phone counts, even signed in
   assert.equal(countsAgainstIpWindow(null, pw("staff-1", "hr@example.com")), true);
 });
+
+// TAS-998: an account with no name must not become «Admin» when it is a
+// marketing role (the app shows the role name instead).
+function nameOf(role, names) {
+  return publicStaffProfile("uid-n", {role, email: "n@example.com", ...names}, "010").displayName;
+}
+
+test("TAS-998: empty-name marketing roles get an empty displayName", () => {
+  const empty = {displayName: "", fullName: "  ", firstName: "", lastName: ""};
+  for (const role of [
+    "marketing",
+    "marketing_promotion",
+    "marketing-promotion",
+    "marketingPromotion",
+    "branches_marketing_manager",
+    "branches-marketing-manager",
+    "branchesMarketingManager",
+    "branches_marketing",
+  ]) {
+    assert.equal(nameOf(role, empty), "", role);
+  }
+});
+
+test("TAS-998: empty-name non-marketing staff still get Admin", () => {
+  for (const role of ["admin", "company_admin", "super_admin", "hr", "supervisor"]) {
+    assert.equal(nameOf(role, {}), "Admin", role);
+  }
+});
+
+test("TAS-998: firstName + lastName are used when display names are empty", () => {
+  assert.equal(nameOf("marketing", {firstName: " Sara ", lastName: "Ali"}), "Sara Ali");
+  assert.equal(nameOf("admin", {firstName: "Sara"}), "Sara");
+  assert.equal(nameOf("marketing", {lastName: "Ali"}), "Ali");
+});
+
+test("TAS-998: displayName / fullName / name win over firstName + lastName", () => {
+  assert.equal(nameOf("marketing", {displayName: "Mona", firstName: "Sara", lastName: "Ali"}), "Mona");
+  assert.equal(nameOf("marketing", {fullName: "Mona Adel", firstName: "Sara"}), "Mona Adel");
+  assert.equal(nameOf("admin", {name: "Omar"}), "Omar");
+});

@@ -274,7 +274,12 @@ service cloud.firestore {
       return signedIn() && delegateOtpOk() && id is string && id != '' && (
         id == request.auth.uid ||
         rawClaim('delegateId') == id ||
-        rawClaimListHas('delegateIds', id)
+        rawClaimListHas('delegateIds', id) ||
+        // TAS-719: fitDelegateClaims dropped the whole delegateIds key (claim
+        // size cap). Only delegate tokens without the key read the membership
+        // doc; full delegate tokens and staff tokens never pay the get().
+        (rawClaim('role') == 'delegate' && !request.auth.token.keys().hasAny(['delegateIds'])
+          && membershipListHas('delegateIds', id))
       );
     }
 
@@ -296,13 +301,15 @@ service cloud.firestore {
         && value in get(/databases/$(database)/documents/delegate_memberships/$(myDelegateId())).data.get(key, []);
     }
 
+    // TAS-719: an empty id never matches (a token with no orgId / companyId
+    // claim made rawClaim(...) == '' true for a doc with no organizationUID).
     function delegateInOrg(orgId) {
-      return isDelegate() && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
+      return isDelegate() && orgId != '' && (rawClaim('orgId') == orgId || rawClaimListHas('orgIds', orgId)
         || membershipListHas('orgIds', orgId));
     }
 
     function delegateInCompany(compId) {
-      return isDelegate() && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
+      return isDelegate() && compId != '' && (rawClaim('companyId') == compId || rawClaimListHas('companyIds', compId)
         || membershipListHas('companyIds', compId));
     }
 
@@ -321,15 +328,21 @@ service cloud.firestore {
     }
 
     // Signed in with a staff token (not a delegate custom token).
+    // TAS-1005: the phone-change probe user (phchg_<uid>) only proves a new
+    // number to confirmDelegatePhoneChange; it is no staff token.
     function staffToken() {
-      return request.auth != null && request.auth.token.get('role', '') != 'delegate';
+      return request.auth != null
+        && request.auth.token.get('role', '') != 'delegate'
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
 
     function delegateOwns(id) {
       return isDelegate() && (
         id == request.auth.uid ||
         rawClaim('delegateId') == id ||
-        rawClaimListHas('delegateIds', id)
+        rawClaimListHas('delegateIds', id) ||
+        // TAS-719: same fallback as ownsDelegateId (isDelegate() already holds).
+        (!request.auth.token.keys().hasAny(['delegateIds']) && membershipListHas('delegateIds', id))
       );
     }
 
@@ -1227,9 +1240,10 @@ service cloud.firestore {
       // Global staff (super admin, technical support) write anything here.
       return !ch.hasAny(['nationalId', 'nationalityID'])
         && (r in superAdminRoleList() || r in techRoleList()
-          || !ch.hasAny(['status', 'isActive', 'statusReason'])
-          // orgAdminStatusFlipOk is hasOnly-gated: no isActive there.
-          || orgAdminStatusFlipOk(r))
+          // TAS-797: no client status flip for the chain admin any more; it
+          // suspends / re-activates only through setDelegateAccountStatus
+          // (web) and setDelegateHold (app), both Admin SDK.
+          || !ch.hasAny(['status', 'isActive', 'statusReason']))
         && (!ch.hasAny(['status']) || !(r in techRoleList()) || techStatusMoveOk(
           delegateStatusLower(resource.data.get('status', '')),
           delegateStatusLower(request.resource.data.get('status', ''))));
@@ -1247,45 +1261,6 @@ service cloud.firestore {
         : (s0 == 'rejected' ? false
           : (s1 != 'active' || s0 in ['suspended', 'inactive']));
     }
-
-    // TAS-680 (user decision 2026-12-01): the chain admin suspends and
-    // re-activates delegates of its own chain (scope: staffManagesDelegate,
-    // users.organizationUID in the path's orgId), with exactly the HR web's
-    // writes (suspendDelegateDirectly$ / activateDelegateDirectly$).
-    // active -> suspended ('suspend'), suspended -> active ('activate') only.
-    // Grok review: an allow-list of admin suspension reasons, so any money
-    // suspension (subscription_expired, billing_cycle_reset, any spelling)
-    // stays with payment / global staff (TAS-441); holds other than
-    // admin_suspend block too.
-    function orgAdminStatusFlipOk(r) {
-      let st0 = delegateStatusLower(resource.data.get('status', ''));
-      let st1 = request.resource.data.get('status', '');
-      let why1 = request.resource.data.get('statusReason', '');
-      let why0 = resource.data.get('statusReason', '');
-      let holds = resource.data.get('holds', {});
-      return r in orgAdminRoleList()
-        && changedKeys().hasOnly(['status', 'statusReason', 'latestRequestId', 'pendingAction',
-          'updatedAt', 'updatedBy'])
-        && ((st0 == 'active' && st1 == 'suspended' && why1 == 'suspend')
-          || (st0 == 'suspended' && st1 == 'active' && why1 == 'activate'
-            && ((why0 in ['suspend', 'admin_suspend', ''] || why0 == null)
-              && (!(holds is map) || holds.keys().hasOnly(['admin_suspend']))
-              // User decision 2026-12-01: the free base chain (fathalla
-              // market, config/subscriptions.freeChainOrgUids) is never paid:
-              // its admin re-activates after the web's billing-cycle reset.
-              // Never a subscription_expired suspension, in any chain.
-              || (why0 == 'billing_cycle_reset'
-                && (!(holds is map) || holds.keys().hasOnly(['admin_suspend', 'billing_cycle_reset']))
-                && freeChainOrg(resource.data.get('organizationUID', ''))))));
-    }
-
-    function freeChainOrg(org) {
-      let cfg = /databases/$(database)/documents/config/subscriptions;
-      return org is string && org != '' && exists(cfg)
-        && org in get(cfg).data.get('freeChainOrgUids', []);
-    }
-
-
 
     // ==================== SHARED: ORGANIZATIONS AND COMPANIES ====================
 
@@ -1772,9 +1747,30 @@ service cloud.firestore {
           // collection-group rule below covers cross-chain / org / global reads.
           allow read: if signedIn() && callerCompany() != '' && callerCompany() == compId;
           // TAS-56: token split so a delegate's deny is a rule, not the budget.
-          allow create: if signedIn() && (staffToken()
-            ? staffTargetOk(orgId, compId, true)
-            : (delegateInOrg(orgId) && delegateInCompany(compId)));
+          // TAS-909: a new request is always pending and unreviewed, and names
+          // the company and chain of its path. Without this anyone allowed to
+          // create could write it already approved and skip the review (and
+          // onPhotoPermissionCreated notifies reviewers only for pending).
+          // Cheap data checks first, before staffTargetOk's users/{uid} get().
+          function photoCreateDataOk(orgId, compId) {
+            let d = request.resource.data;
+            return d.get('status', '') == 'pending'
+              && d.get('approvedBy', null) == null
+              && !d.keys().hasAny(['approvedAt', 'approvedByName', 'rejectedBy',
+                'rejectedAt', 'reviewedBy', 'reviewedAt', 'rejectionReason'])
+              && d.get('companyUID', '') == compId
+              && d.get('organizationUID', '') == orgId;
+          }
+          // TAS-910: requestedBy is the creator itself. It becomes the
+          // notification's delegateUid on review, and onNotificationCreated
+          // broadcasts 'all' / 'supervisor_<co>' / 'phone_<n>'. Staff: the
+          // auth uid (cheap compare before the users/{uid} get). Delegate:
+          // one of its own ids, after the scope checks (same membership doc).
+          allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
+            ? (request.resource.data.get('requestedBy', '') == request.auth.uid
+              && staffTargetOk(orgId, compId, true))
+            : (delegateInOrg(orgId) && delegateInCompany(compId)
+              && ownsDelegateId(request.resource.data.get('requestedBy', ''))));
           // Approving or toggling isSupervisorEnabled is super-admin,
           // technical support, or marketing-promotion (Mohamed 2026-11-10
           // 22:14), with marketing-promotion scoped to their org and to
@@ -2005,10 +2001,9 @@ service cloud.firestore {
 
         allow read: if signedIn() && (
           taskStaffScope(resource.data.get('companyId', '')) > 0
-          || (delegateInOrg(orgId) && (
-            resource.data.companyId == claimString('companyId')
-            || claimListHas('companyIds', resource.data.companyId)
-          ))
+          // TAS-719: delegateInCompany falls back to delegate_memberships
+          // when fitDelegateClaims dropped companyIds.
+          || (delegateInOrg(orgId) && delegateInCompany(resource.data.companyId))
         );
         allow create: if signedIn()
           && taskStaffScope(request.resource.data.get('companyId', '')) > 0
@@ -2035,7 +2030,7 @@ service cloud.firestore {
             return claimString('role') == 'delegate'
               && delegateInOrg(orgId)
               && taskCo is string && taskCo != ''
-              && (claimString('companyId') == taskCo || claimListHas('companyIds', taskCo))
+              && delegateInCompany(taskCo)
               && task.get('assignedTo', '') in ['all', 'الكل', 'all_marketing_promotion', 'all_branch_marketing']
               && task.get('status', '') != 'cancelled'
               && d.keys().hasOnly(['status', 'notes', 'completedAt', 'updatedAt'])
@@ -2100,11 +2095,10 @@ service cloud.firestore {
                 ['pending', 'rejected', 'deleted', 'disabled', 'suspended', 'inactive'];
           }
           // Field delegate (login token) of this org and the task's company.
+          // TAS-719: delegateInOrg/delegateInCompany (isDelegate() + the
+          // delegate_memberships fallback when the claim lists were dropped).
           function proofDelegateIn(taskCo) {
-            return claimString('role') == 'delegate'
-              && delegateOtpOk()
-              && (claimString('orgId') == orgId || claimListHas('orgIds', orgId))
-              && (claimString('companyId') == taskCo || claimListHas('companyIds', taskCo));
+            return delegateInOrg(orgId) && delegateInCompany(taskCo);
           }
           function proofStaffCoOk(taskCo, ud) {
             return taskOrgOf(ud) == orgId
@@ -2387,12 +2381,13 @@ service cloud.firestore {
       // deny comes from a rule and not from the 1000-expression budget.
       allow read: if signedIn() && (
         request.auth.token.get('role', '') == 'delegate'
-          // Claims only (no users/{uid} read): primary org/company, or any
-          // chain/company in orgIds/companyIds.
-          ? (claimString('orgId') == resource.data.get('organizationUID', '')
-            || claimListHas('orgIds', resource.data.get('organizationUID', ''))
-            || claimString('companyId') == resource.data.get('companyUID', '')
-            || claimListHas('companyIds', resource.data.get('companyUID', '')))
+          // Claims (no users/{uid} read): primary org/company, or any
+          // chain/company in orgIds/companyIds. TAS-719: when
+          // fitDelegateClaims dropped those lists, delegate_memberships
+          // (one get). OR between chain and company stays: a doc with no
+          // organizationUID is still readable by company.
+          ? (delegateInOrg(resource.data.get('organizationUID', ''))
+            || delegateInCompany(resource.data.get('companyUID', '')))
           : (companyScoped() || orgScoped() || isGlobalStaff())
       );
       // TAS-56: no create here. Creates go through the nested path, which
@@ -2422,8 +2417,9 @@ service cloud.firestore {
       // Own-id first so a collection-group query where delegateUID==uid
       // is provable without an organizationUID constraint. Still own data only.
       allow read: if signedIn() && (
+        // TAS-719: no delegateOwns(x) next to ownsDelegateId(x) (same ids and
+        // the same membership fallback; the copy only spent the budget).
         ownsDelegateId(resource.data.get('delegateUID', ''))
-        || delegateOwns(resource.data.get('delegateUID', ''))
         || isGlobalStaff() || orgScoped() || companyScoped() || delegateInOrg(resource.data.organizationUID)
       );
       // TAS-56: nested create only (see photo_permissions).
@@ -2627,9 +2623,7 @@ service cloud.firestore {
             && (ownsDelegateId(resource.data.delegateId)
               || ownsDelegateId(resource.data.userId))))
         : (ownsDelegateId(resource.data.delegateId)
-          || ownsDelegateId(resource.data.userId)
-          || delegateOwns(resource.data.delegateId)
-          || delegateOwns(resource.data.userId)));
+          || ownsDelegateId(resource.data.userId)));
     }
 
 
@@ -2961,9 +2955,11 @@ service cloud.firestore {
       // does not fold them into the delegate query budget.
       function canReadOwnNotification() {
         return signedIn() && !isPrivilegedStaffAlert() && (
+          // TAS-719: no delegateOwns(delegateUid) here. ownsDelegateId already
+          // covers it (same ids, plus the membership fallback), and the
+          // extra copy pushed a colleague's deny over the 1000-expression budget.
           ownsDelegateId(resource.data.get('delegateUid', ''))
           || ownsDelegateId(resource.data.get('userId', ''))
-          || delegateOwns(resource.data.get('delegateUid', ''))
           || (isDelegate() && claimListHas('phones', resource.data.get('phoneNumber', '')))
           || (isDelegate() && claimListHas('phones', resource.data.get('delegateUid', '')))
         );
@@ -3008,7 +3004,24 @@ service cloud.firestore {
           ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
           : resource.data.get('delegateUid', '') in roleBroadcastTargets()
             ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-            : canReadNotificationGeneral());
+            : staffToken() && isOrgScopedStaff() && !orgScoped()
+              ? canReadNotificationOtherChain()
+              : canReadNotificationGeneral());
+      }
+
+      // TAS-853: an org admin or marketing token on a doc of another chain.
+      // Once 'all'/'delegates' and the role broadcasts are decided above,
+      // canReadNotificationGeneral grants it only its own phone number, so
+      // decide that here: another chain's doc is refused by this condition,
+      // not by the 1000-expression budget. Its own chain's docs still go
+      // through canReadNotificationGeneral, unchanged. Only a real phone on
+      // the users doc matches: an empty or null one would match a doc with
+      // no phoneNumber, '' or null.
+      function canReadNotificationOtherChain() {
+        let p = userDoc().get('phoneNumber', '');
+        return !isPrivilegedStaffAlert() && userExists()
+          && p is string && p != ''
+          && resource.data.get('phoneNumber', '') == p;
       }
 
       // TAS-339: repeated helpers are bound once with let (lazy, same values),
@@ -3155,9 +3168,10 @@ service cloud.firestore {
         let t = resource.data.get('delegateUid', '');
         let u = resource.data.get('userId', '');
         return signedIn() && delegateOtpOk() && !isPrivilegedStaffAlert() && (
-          (t is string && t != '' && (t == request.auth.uid || t == claimString('delegateId')
-            || claimListHas('delegateIds', t) || claimListHas('phones', t)))
-          || (u is string && u != '' && (u == request.auth.uid || u == claimString('delegateId')))
+          // TAS-719: ownsDelegateId adds the delegate_memberships fallback
+          // (delegate tokens without delegateIds only).
+          ownsDelegateId(t) || claimListHas('phones', t)
+          || ownsDelegateId(u)
           || claimListHas('phones', resource.data.get('phoneNumber', ''))
         );
       }
@@ -3221,18 +3235,15 @@ service cloud.firestore {
 
     match /fcm_tokens/{tokenId} {
       allow read: if signedIn() && (
-        ownsDelegateId(tokenId) || delegateOwns(tokenId) || isGlobalStaff()
+        ownsDelegateId(tokenId) || isGlobalStaff()
       );
-      allow create, update, delete: if signedIn() && (
-        ownsDelegateId(tokenId) || delegateOwns(tokenId)
-      );
+      // TAS-719: ownsDelegateId covers delegateOwns (same ids, same fallback).
+      allow create, update, delete: if signedIn() && ownsDelegateId(tokenId);
 
       // TAS-258: one doc per app install, so every device of the user gets
       // pushes. Owner only (no staff reads); functions read it via Admin SDK.
       match /devices/{deviceId} {
-        allow read, delete: if signedIn() && (
-          ownsDelegateId(tokenId) || delegateOwns(tokenId)
-        );
+        allow read, delete: if signedIn() && ownsDelegateId(tokenId);
         allow create, update: if signedIn()
           && deviceId.size() <= 128
           && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
@@ -3241,7 +3252,7 @@ service cloud.firestore {
           && request.resource.data.token.size() <= 4096
           && (!('platform' in request.resource.data)
             || request.resource.data.platform in ['android', 'ios'])
-          && (ownsDelegateId(tokenId) || delegateOwns(tokenId));
+          && ownsDelegateId(tokenId);
       }
     }
 
@@ -3287,12 +3298,10 @@ service cloud.firestore {
           && resource.data.organizationId == callerOrg();
       }
 
+      // TAS-719: ownsDelegateId (uid / delegateId / delegateIds, or
+      // delegate_memberships when the claim list was dropped).
       function delegatePenaltyTargetOk(targetId) {
-        return targetId is string && targetId != '' && (
-          targetId == request.auth.uid
-          || claimString('delegateId') == targetId
-          || claimListHas('delegateIds', targetId)
-        );
+        return ownsDelegateId(targetId);
       }
 
       function delegatePenaltySelfReadOk() {
@@ -3305,8 +3314,7 @@ service cloud.firestore {
       function delegatePenaltyListOk() {
         return delegateOtpOk()
           && resource.data.get('targetDelegateId', '') != ''
-          && (resource.data.get('targetDelegateId', '') == request.auth.uid
-            || claimListHas('delegateIds', resource.data.get('targetDelegateId', '')));
+          && ownsDelegateId(resource.data.get('targetDelegateId', ''));
       }
 
       // TAS-266: one pass over the caller's users doc (let), like
@@ -3421,7 +3429,12 @@ service cloud.firestore {
         let disputed = string(resource.data.get('status', '')).upper() == 'DISPUTED';
         return !keys.hasAny(penaltyServerKeys())
           && (!disputed || !keys.hasAny(['status', 'fineAmount', 'targetDelegateId', 'delegateUid']))
-          && (!keys.hasAny(['status']) || !penaltyServerStatus(request.resource.data.get('status', '')));
+          && (!keys.hasAny(['status']) || !penaltyServerStatus(request.resource.data.get('status', '')))
+          // TAS-827: an app version from before LATE_ARRIVAL reads that
+          // category as "other" and saves it back as OTHER. Refuse that
+          // write instead of losing the type (no field = not affected).
+          && (resource.data.get('category', '') != 'LATE_ARRIVAL'
+            || request.resource.data.get('category', '') != 'OTHER');
       }
 
       // List/get: delegate vs staff split (1k expr cap — avoid evaluating both paths).
@@ -3445,7 +3458,12 @@ service cloud.firestore {
     // company's staff can no longer change another company's fines.
     match /penalty_rules/{ruleId} {
       allow read: if knownIdentity();
-      allow create, update, delete: if staffToken() && isSuperAdmin();
+      allow create, delete: if staffToken() && isSuperAdmin();
+      // TAS-827: same LATE_ARRIVAL -> OTHER guard as penalties (an old app
+      // version saving the rule back as OTHER is refused).
+      allow update: if staffToken() && isSuperAdmin()
+        && (resource.data.get('category', '') != 'LATE_ARRIVAL'
+          || request.resource.data.get('category', '') != 'OTHER');
     }
 
 
@@ -3807,7 +3825,9 @@ service cloud.firestore {
             && org != '' && docOrg == org && !isBaseChainOrg(org))
           // TAS-666: a delete_delegate request is read by the admin of every
           // chain that holds the delegate in the request's company. The list
-          // is server-only (onDeleteDelegateRequestCreated, base chain left out).
+          // is server-only (onDeleteDelegateRequestCreated). TAS-858: the base
+          // chain is listed too when it holds the delegate in that company;
+          // the branch above still hides its other requests (TAS-254).
           || (r in orgAdminCoreRoles()
             && org != '' && org in d.get('deleteApproverOrgUids', []))
           || (r in companyAdminHrRoles()
@@ -4021,16 +4041,17 @@ service cloud.firestore {
       // Same principals as before (global, company admin / supervisor / HR,
       // org admin), one users read, tenant from the doc's companyUID /
       // organizationUID.
-      function receiptCodeStaffOk(d) {
+      // TAS-921: global staff pass; everyone else also needs `rule` (below).
+      function receiptCodeStaffOk(d, rule) {
         let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
         let r = u.get('role', '');
         let co = u.get('companyUID', '');
         let org = u.get('organizationUID', '');
         return r in staffRoleListGlobal()
-          || (co is string && co != '' && d.get('companyUID', '') == co
+          || (rule && ((co is string && co != '' && d.get('companyUID', '') == co
             && r in companyAdminHrRoles())
           || (org is string && org != '' && d.get('organizationUID', '') == org
-            && r in orgAdminRoleList());
+            && r in orgAdminRoleList())));
       }
 
       allow read: if signedIn() && (isStaffWriter() || isDelegate());
@@ -4038,10 +4059,23 @@ service cloud.firestore {
       // and only that company / chain (or global staff) may approve or
       // release it. A set on an existing code is an update, so another
       // company's reserved code cannot be taken over.
-      allow create: if staffToken() && receiptCodeStaffOk(request.resource.data);
-      allow update: if staffToken() && receiptCodeStaffOk(resource.data)
-        && receiptCodeStaffOk(request.resource.data);
-      allow delete: if staffToken() && receiptCodeStaffOk(resource.data);
+      // TAS-921: a receipt code is used once in the whole system. Outside
+      // global staff (and the Admin SDK in the functions):
+      // - create reserves a new code only, as 'reserved', for one request;
+      // - update only moves it to 'approved' and cannot touch requestId or
+      //   the company (so a blind set from any client cannot take over a
+      //   reservation, even inside the same company);
+      // - delete releases a code that is still 'reserved' (a rejected or
+      //   failed request). An approved code stays used.
+      allow create: if staffToken() && receiptCodeStaffOk(request.resource.data,
+        request.resource.data.get('status', '') == 'reserved'
+          && request.resource.data.get('requestId', '') != '');
+      allow update: if staffToken() && receiptCodeStaffOk(resource.data,
+        request.resource.data.get('status', '') == 'approved'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'approvedAt', 'approvedBy', 'delegateUID', 'updatedAt']));
+      allow delete: if staffToken() && receiptCodeStaffOk(resource.data,
+        resource.data.get('status', '') == 'reserved');
     }
 
     // ==================== MOBILE: BILLING ====================
@@ -4207,8 +4241,14 @@ service cloud.firestore {
       allow update: if (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped())
           || unbindScopeKeyOk())
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys'
-        ]);
+          'delegateUid', 'organizationUID', 'companyUID', 'id', 'scopeKeys',
+          'requestedDeviceId', 'reason', 'createdAt'
+        ])
+        // TAS-824 / TAS-873: staff touch a request only while it is pending
+        // (decide it). Approved / closed requests are read-only for clients;
+        // the server (Admin SDK) consumes and closes them.
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['pending', 'approved', 'rejected'];
       allow delete: if false;
     }
 
@@ -4221,10 +4261,12 @@ service cloud.firestore {
       // delegate's own geofence claim). No client may create or change them.
       // Update checks the changed keys only, so merge writes of old app builds
       // (which never send these fields) keep working.
+      // TAS-713: mockNotifiedAt (the detection the server alerted for) is
+      // server-only too.
       function trackingServerKeysUntouched() {
         let ks = ['verifiedStatus', 'verifiedDistanceMeters', 'verifiedBranchLat',
           'verifiedBranchLng', 'verifiedBranchRadius', 'verifiedReason', 'verifiedAt',
-          'statusMismatch', 'scopeMismatch'];
+          'statusMismatch', 'scopeMismatch', 'mockNotifiedAt'];
         return resource == null
           ? !request.resource.data.keys().hasAny(ks)
           : !changedKeys().hasAny(ks);
@@ -4353,10 +4395,8 @@ service cloud.firestore {
       allow read: if staffToken() && isGlobalStaff();
       allow read: if staffToken() && isCompanyScopedStaff() && companyScoped();
       allow read: if staffToken() && isOrgScopedStaff() && orgScoped();
-      allow read: if signedIn() && (
-        ownsDelegateId(resource.data.delegateUid)
-        || delegateOwns(resource.data.delegateUid)
-      );
+      // TAS-719: ownsDelegateId covers delegateOwns (same ids, same fallback).
+      allow read: if signedIn() && ownsDelegateId(resource.data.delegateUid);
       // TAS-46: the owner files the request as pending only, with nothing
       // already resolved; approval and rejection are staff updates. The
       // delegate app never updates its own request (create or cancel only).
@@ -4370,8 +4410,7 @@ service cloud.firestore {
         && staffTargetOk('', resource.data.get('companyUID', ''), false);
       allow delete: if isGlobalStaff()
         || (isCompanyScopedStaff() && companyScoped())
-        || (ownsDelegateId(resource.data.delegateUid) && resource.data.status == 'pending')
-        || (delegateOwns(resource.data.delegateUid) && resource.data.status == 'pending');
+        || (ownsDelegateId(resource.data.delegateUid) && resource.data.status == 'pending');
     }
 
     match /floor_checks/{checkId} {

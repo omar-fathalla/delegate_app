@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
@@ -38,6 +39,34 @@ class PhotoOfflineDataSource {
         if (oldVersion < 6) 'ALTER TABLE $tableName ADD COLUMN claimedBy TEXT',
         if (oldVersion < 7) 'ALTER TABLE $tableName ADD COLUMN timeTrusted INTEGER',
       ];
+
+  /// TAS-646: opens the queue on [factory] (an FFI SQLite in tests) with the
+  /// real schema and migration, and makes it the queue's database unless
+  /// [asQueue] is false (a reference database only). The app never calls
+  /// this; it opens `photo_offline.db` through [database].
+  @visibleForTesting
+  static Future<Database> openForTest(
+    DatabaseFactory factory, {
+    String path = inMemoryDatabasePath,
+    int version = schemaVersion,
+    bool asQueue = true,
+  }) async {
+    final ds = PhotoOfflineDataSource();
+    final db = await factory.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: version,
+        onCreate: ds._createDB,
+        onUpgrade: ds._onUpgrade,
+      ),
+    );
+    if (asQueue) _database = db;
+    return db;
+  }
+
+  /// TAS-646: sets (or clears, with null) the queue's database in tests.
+  @visibleForTesting
+  static set debugDatabase(Database? db) => _database = db;
 
   Future<Database> get database async {
     if (_database != null) return _database!;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:delegate_app/core/services/sensitive_clipboard.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +23,13 @@ class TashilCopyIconButton extends StatefulWidget {
     required this.announcement,
     this.copiedTooltip = 'تم النسخ',
     this.feedbackDuration = const Duration(seconds: 2),
+    this.sensitive = false,
   });
+
+  /// TAS-829: a secret. On Android 13+ the clipboard preview shows dots
+  /// instead of the text ([SensitiveClipboard]). Android only: on iOS and
+  /// web it is a normal copy.
+  final bool sensitive;
 
   /// The value put on the clipboard. Never shown or announced.
   final String text;
@@ -47,7 +54,11 @@ class _TashilCopyIconButtonState extends State<TashilCopyIconButton> {
   bool _copied = false;
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.text));
+    if (widget.sensitive) {
+      await SensitiveClipboard.copy(widget.text);
+    } else {
+      await Clipboard.setData(ClipboardData(text: widget.text));
+    }
     if (!mounted) return;
     _reset?.cancel();
     setState(() => _copied = true);

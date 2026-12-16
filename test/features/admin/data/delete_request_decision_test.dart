@@ -3,6 +3,8 @@
 // technical support or the delegate's chain admin. The app never deletes the
 // delegate itself, and the chain admin sees the delete requests of its chain
 // through deleteApproverOrgUids. Fake data only.
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -45,6 +47,9 @@ Map<String, dynamic> _deleteReq({String type = 'delete_delegate'}) => {
 };
 
 Widget _app(Widget child) => MaterialApp(
+  locale: const Locale('ar'),
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   theme: AppTheme.lightTheme(),
   home: Directionality(
     textDirection: TextDirection.rtl,
@@ -303,13 +308,14 @@ void main() {
       String type = 'delete_delegate',
       String viewerOrg = 'o1',
       bool checked = true,
+      List<String> approvers = const ['o1'],
     }) => t.pumpWidget(
       _app(
         SubscriptionRequestPendingActions(
           request: DelegateSubscriptionRequest.fromMap({
             ..._deleteReq(type: type),
             if (checked) 'deleteCheck': 'ok',
-            if (checked) 'deleteApproverOrgUids': ['o1'],
+            if (checked) 'deleteApproverOrgUids': approvers,
           }, 'r1'),
           role: role,
           viewerOrganizationUID: viewerOrg,
@@ -325,11 +331,26 @@ void main() {
       expect(find.text('رفض طلب الحذف'), findsOneWidget);
     });
 
+    // TAS-858: the server lists the base chain when it holds the delegate in
+    // the request's company; then its admin decides like any listed chain.
+    testWidgets('base chain admin listed by the server approves or rejects', (
+      t,
+    ) async {
+      await pump(
+        t,
+        UserRole.organizationAdmin,
+        viewerOrg: 'base',
+        approvers: const ['base', 'o1'],
+      );
+      expect(find.text('اعتماد الحذف النهائي'), findsOneWidget);
+      expect(find.text('رفض طلب الحذف'), findsOneWidget);
+    });
+
     // Grok review: a chain admin outside deleteApproverOrgUids (e.g. the
-    // base chain, which sees the request in its list) gets no buttons; the
+    // base chain when it does not hold the delegate) gets no buttons; the
     // server would refuse it with org_not_approver.
     for (final org in ['base', '']) {
-      testWidgets('chain admin of "$org" (not a reviewing chain) only waits', (
+      testWidgets('chain admin of "$org" not in deleteApproverOrgUids only waits', (
         t,
       ) async {
         await pump(t, UserRole.organizationAdmin, viewerOrg: org);

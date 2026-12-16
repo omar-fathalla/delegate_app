@@ -4,7 +4,6 @@
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
-import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -92,9 +91,7 @@ Future<void> _pumpSideColumn(WidgetTester t) async {
                       onHowToLink: () {},
                     ),
                     const SizedBox(height: 16),
-                    HrHomeDutiesCard(
-                      duties: adminHomeDuties(_supervisor(), isArabic: true),
-                    ),
+                    HrHomeDutiesCard(delegate: _supervisor()),
                   ],
                 ),
               ),

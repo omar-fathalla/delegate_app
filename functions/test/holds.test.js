@@ -208,6 +208,33 @@ test("TAS-721: chain admin removes admin_suspend only in own chain; company role
     "hold_not_allowed");
 });
 
+test("TAS-877: billing_cycle_reset remove in a paid chain when the delegate is paid for the period", () => {
+  const target = {orgId: "o1", companyId: "c1"};
+  const org = {uid: "oa", role: "organization-admin", organizationUID: "o1"};
+  const tech = {uid: "t", role: "technical-support"};
+  const sup = {uid: "s", role: "super-admin"};
+  const co = {uid: "ca", role: "admin", organizationUID: "o1", companyUID: "c1"};
+  for (const caller of [org, tech]) {
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "remove", "",
+      {freeChain: false, paidForPeriod: true}).ok, true, caller.role);
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "remove", "",
+      {freeChain: false, paidForPeriod: false}).reason, "hold_not_allowed", caller.role);
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "remove", "",
+      {freeChain: false}).reason, "hold_not_allowed", caller.role);
+    assert.equal(H.decideSetDelegateHold(caller, target, "billing_cycle_reset", "add", "",
+      {paidForPeriod: true}).ok, true, caller.role);
+  }
+  // A company admin still never touches billing_cycle_reset.
+  assert.equal(H.decideSetDelegateHold(co, target, "billing_cycle_reset", "remove", "",
+    {freeChain: false, paidForPeriod: true}).reason, "hold_not_allowed");
+  // Out of the chain admin's scope: paid or not, refused.
+  assert.equal(H.decideSetDelegateHold(org, {orgId: "o2", companyId: "c1"}, "billing_cycle_reset", "remove", "",
+    {paidForPeriod: true}).reason, "out_of_scope");
+  assert.equal(H.decideSetDelegateHold(sup, target, "billing_cycle_reset", "remove", "", {}).ok, true);
+  assert.equal(H.isSuperAdminRole("super-admin"), true);
+  assert.equal(H.isSuperAdminRole("organization-admin"), false);
+});
+
 test("TAS-721: billing_cycle_reset remove by chain admin / tech support only in a free chain", () => {
   const target = {orgId: "o1", companyId: "c1"};
   const org = {uid: "oa", role: "organization-admin", organizationUID: "o1"};

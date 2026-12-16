@@ -41,6 +41,10 @@ abstract final class DelegateOtpConfig {
 
   static const Duration resendCooldown = Duration(seconds: 60);
 
+  /// Short wait before "resend" after a send that failed (TAS-897), so
+  /// repeated taps do not run into Firebase `too-many-requests`.
+  static const Duration sendFailureCooldown = Duration(seconds: 10);
+
   static bool? _pinned;
   static DelegateOtpFlagSource? _source;
 

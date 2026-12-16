@@ -53,9 +53,18 @@ enum DelegateMessage {
   /// or the server did not send one).
   accountStopped,
 
+  /// TAS-1037: the delegate's account was deleted from every chain (no live
+  /// copy is left on the server) while this session was open.
+  removed,
+
   /// 1.10: the administration signed delegates out. An admin reason, when
   /// there is one, shows under the fixed title.
   signInAgain,
+
+  /// TAS-875: a supervisor replaced the ID card, so the session closed and
+  /// the card waits for the administration's review (server code
+  /// `forceLogoutCode: id_card_changed`).
+  idCardChanged,
 
   /// 2.4: the app could not read this phone's id.
   deviceUnreadable,
@@ -240,11 +249,23 @@ DelegateMessageText delegateMessageText(
         body: l.delegateMsgAccountStoppedBody,
         actions: const [supervisor],
       );
+    case DelegateMessage.removed:
+      return DelegateMessageText(
+        title: l.delegateMsgRemovedTitle,
+        body: l.delegateMsgRemovedBody,
+        actions: const [supervisor],
+      );
     case DelegateMessage.signInAgain:
       final reason = detail?.trim() ?? '';
       return DelegateMessageText(
         title: l.delegateMsgSignInAgainTitle,
         body: reason.isEmpty ? l.delegateMsgSignInAgainBody : reason,
+        actions: const [DelegateMessageAction.ok],
+      );
+    case DelegateMessage.idCardChanged:
+      return DelegateMessageText(
+        title: l.delegateMsgSignInAgainTitle,
+        body: l.delegateMsgIdCardChangedBody,
         actions: const [DelegateMessageAction.ok],
       );
     case DelegateMessage.deviceUnreadable:

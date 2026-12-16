@@ -13,6 +13,54 @@ class ServerFailure extends Failure {
   const ServerFailure([super.message]);
 }
 
+/// TAS-903: the storage upload intent was refused. [reason] is one of the
+/// `kIntent*` codes (storage_upload_intent.dart) for the screen to show in
+/// the app language; [message] keeps the Arabic text.
+class StorageIntentFailure extends ServerFailure {
+  const StorageIntentFailure(
+    super.message, {
+    required this.reason,
+    this.problemCode,
+  });
+
+  final String reason;
+  final String? problemCode;
+
+  @override
+  List<Object> get props => [message, reason, problemCode ?? ''];
+}
+
+/// TAS-917: a delegate subscription request (`submitSubscriptionRequest`)
+/// was refused before it was saved. [reason] is one of the `kSubmit*` codes
+/// (`subscription_submit_failure.dart`) for the screen to show in the app
+/// language; [message] keeps the Arabic text callers showed before.
+/// [companyName] fills the duplicate-in-another-company text, [code] is the
+/// Firestore code of a failed save, and [problemCode] the problem number of
+/// an unexpected error (never the raw exception text).
+class SubscriptionSubmitFailure extends ServerFailure {
+  const SubscriptionSubmitFailure(
+    super.message, {
+    required this.reason,
+    this.companyName,
+    this.code,
+    this.problemCode,
+  });
+
+  final String reason;
+  final String? companyName;
+  final String? code;
+  final String? problemCode;
+
+  @override
+  List<Object> get props => [
+    message,
+    reason,
+    companyName ?? '',
+    code ?? '',
+    problemCode ?? '',
+  ];
+}
+
 /// TAS-554: a [ServerFailure] from a [FirebaseException] that keeps its
 /// `code` (e.g. `permission-denied`), so callers such as the photo queue can
 /// tell a refusal a retry will not fix from a network error. Same message
@@ -61,6 +109,15 @@ class GeofenceOutsideFailure extends ServerFailure {
 /// `is ServerFailure` paths keep working.
 class AttendanceOfflineFailure extends ServerFailure {
   const AttendanceOfflineFailure(super.message);
+}
+
+/// The branch read before a check-in (`resolveBranch`) could not reach the
+/// server: no network answer, or it took too long. Still a [ServerFailure]
+/// with the same message, so other callers are unchanged; check-in turns it
+/// into [AttendanceOfflineFailure] and saves on the phone instead of
+/// refusing the delegate.
+class BranchUnreachableFailure extends ServerFailure {
+  const BranchUnreachableFailure(super.message);
 }
 
 class CacheFailure extends Failure {

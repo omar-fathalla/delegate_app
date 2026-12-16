@@ -24,6 +24,8 @@ const BRANCH_NAME = "Fake Branch Alpha";
 const DELEGATES = [
   ["seed-fake-del-alpha-1", "seed-fake-co-alpha", 8, 5],
   ["seed-fake-del-alpha-2", "seed-fake-co-alpha", 8, 40],
+  // TAS-872: company beta on the same branch: dev-marketing-2-branches checks
+  // that the company-alpha marketing account does NOT see it (TAS-570).
   ["seed-fake-del-beta-1", "seed-fake-co-beta", 9, 10],
 ];
 

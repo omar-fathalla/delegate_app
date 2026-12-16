@@ -62,7 +62,10 @@ appId: com.tashil.delegate.dev
 - extendedWaitUntil:
     visible: "البيانات الشخصية للمندوب"
     timeout: 30000
-- assertVisible: "رقم الهاتف \\(لتسجيل الدخول\\) \\*"
+# TAS-924/TAS-976: the label is «رقم الهاتف» (read «…، مطلوب» by RequiredLabel) and
+# «يُستخدم لتسجيل الدخول» moved to its supporting text, so check both.
+- assertVisible: "رقم الهاتف[\\s\\S]*"
+- assertVisible: "[\\s\\S]*يُستخدم لتسجيل الدخول[\\s\\S]*"
 - tapOn: "رجوع|Back"
 
 - tapOn: "متابعة طلبات الاعتمادات والمناديب الجدد[\\s\\S]*"

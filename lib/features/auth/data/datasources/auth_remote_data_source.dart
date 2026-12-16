@@ -190,6 +190,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return const AuthFailure(
           'بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.',
         );
+      // TAS-896: the phone step of the login could not be prepared.
+      case 'phone_linked_elsewhere':
+        return const AuthFailure(
+          'رقم الجوال مرتبط بحساب آخر، فلا يمكن إرسال رمز التحقق. تواصل مع الدعم الفني.',
+          'phone_linked_elsewhere',
+        );
+      case 'otp_phone_unavailable':
+        return const AuthFailure(
+          'تعذر تجهيز التحقق من رقم الجوال. يرجى المحاولة مرة أخرى.',
+          'otp_phone_unavailable',
+        );
       case 'rate_limited':
         return const DelegateRateLimitFailure(
           'تم تجاوز عدد المحاولات. يرجى المحاولة لاحقاً.',
@@ -206,6 +217,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               .trim(),
           requestCreatedAtMs: at is num ? at.toInt() : null,
         );
+      // TAS-1035: App Check rejected the request; not the delegate's data.
+      case 'app_check':
+        return const AuthFailure(appCheckRejectedMessage, 'app_check');
       case 'invalid_device':
         return const AuthFailure(
           'تعذر قراءة معرّف هذا الجهاز. أعد فتح التطبيق وحاول مرة أخرى.',
@@ -607,6 +621,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'slow_network',
         );
       }
+      // TAS-1035: App Check rejected the lookup; not the phone or password.
+      if (error.reason == 'app_check') {
+        throw const AuthFailure(appCheckRejectedMessage, 'app_check');
+      }
       if (error.reason == 'retry' || error.reason == 'unavailable') {
         throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
       }
@@ -750,12 +768,29 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ? UserRole.branchesMarketingManager
         : UserRole.admin;
 
+    // TAS-998: displayName / fullName / name, then firstName + lastName. A
+    // marketing account with no name stays empty (its screens show the role
+    // name, and «Check» writes «مشرف الصالة»); other staff keep «Admin».
     final displayName = _stringField(userData, const [
       'displayName',
       'fullName',
       'name',
     ]);
-    final resolvedName = displayName.isEmpty ? 'Admin' : displayName;
+    final joinedName = [
+      _stringField(userData, const ['firstName']),
+      _stringField(userData, const ['lastName']),
+    ].where((part) => part.isNotEmpty).join(' ');
+    final isMarketingRole =
+        mappedRole == UserRole.marketing ||
+        mappedRole == UserRole.marketingPromotion ||
+        mappedRole == UserRole.branchesMarketingManager;
+    final resolvedName = displayName.isNotEmpty
+        ? displayName
+        : joinedName.isNotEmpty
+        ? joinedName
+        : isMarketingRole
+        ? ''
+        : 'Admin';
 
     return DelegateModel(
       uid: uid,
@@ -769,7 +804,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       phoneNumber: normalizedPhone,
       gender: DelegateGender.male,
       position: DelegatePosition.supervisor,
-      birthDate: DateTime.now(),
+      birthDate: null,
       organizationUID: _stringField(userData, const [
         'organizationUID',
         'organizationId',

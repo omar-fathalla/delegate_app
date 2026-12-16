@@ -3,6 +3,7 @@ import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
+import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:dartz/dartz.dart' show Either, Left;
@@ -17,7 +18,7 @@ import 'package:delegate_app/features/attendance/domain/usecases/get_history_pag
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
 import 'package:delegate_app/core/services/review_service.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart'
-    show OfflineAttendanceRejected;
+    show OfflineAttendanceRejected, offlineSyncSentBefore;
 
 part 'attendance_event.dart';
 part 'attendance_state.dart';
@@ -41,6 +42,12 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
 
   /// Syncs still running: the spinner stays until the last one ends.
   int _syncsRunning = 0;
+
+  /// TAS-823: overlapping syncs (a quiet one, a pull, network back) may
+  /// share one repository run and get the same result. They say it once:
+  /// [_lastSync] is set only when the last of the group ends, and it
+  /// announces when any sync of the group asked to.
+  bool _groupAnnounce = false;
 
   AttendanceHistoryLoaded _withSync(AttendanceHistoryLoaded loaded) =>
       loaded.copyWith(syncStatus: _syncStatus, lastSync: _lastSync);
@@ -336,16 +343,24 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     if (event.userId.trim().isEmpty) return;
 
     _syncsRunning++;
+    _groupAnnounce = _groupAnnounce || event.announce;
     _syncStatus = SyncStatus.inProgress;
     _emitSync(emit);
 
     Either<Failure, AttendanceSyncOutcome> result;
     try {
       result = await syncAttendance(SyncAttendanceParams(userId: event.userId));
-    } catch (e) {
+    } catch (e, st) {
       // Never leave the spinner on for good (_syncsRunning) on a throw.
       // Only the sync status is shown, never this text (TAS-451 guard).
+      // TAS-823: recorded (prod only) by its type and stack only: the
+      // message may carry a path or a value of the delegate.
       debugPrint('attendance sync threw: $e');
+      CrashlyticsService.recordError(
+        e.runtimeType.toString(),
+        st,
+        reason: 'attendance sync threw',
+      ).ignore();
       result = const Left(ServerFailure());
     }
 
@@ -364,14 +379,21 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
 
     // TAS-628: kept on the bloc too, so it shows on the next loaded
     // history if the tab is loading right now (no waiting on the stream).
+    // TAS-823: one result per group of overlapping syncs, with the status
+    // of the one that ends last (they usually share one run, so one result).
     _syncsRunning--;
-    _syncStatus = _syncsRunning > 0 ? SyncStatus.inProgress : status;
-    _lastSync = AttendanceSyncResult(
-      id: ++_syncCount,
-      status: status,
-      announce: event.announce,
-      offline: result.fold((_) => false, (o) => o.offline),
-    );
+    if (_syncsRunning > 0) {
+      _syncStatus = SyncStatus.inProgress;
+    } else {
+      _syncStatus = status;
+      _lastSync = AttendanceSyncResult(
+        id: ++_syncCount,
+        status: status,
+        announce: _groupAnnounce,
+        offline: result.fold((_) => false, (o) => o.offline),
+      );
+      _groupAnnounce = false;
+    }
     _emitSync(emit);
 
     // Read the history again: after a sync that sent something (it shows
@@ -380,8 +402,15 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     // refused record; otherwise the cached history stays on screen while
     // the new one loads (and if that load fails).
     final succeeded = status == SyncStatus.success;
+    // TAS-843: a run that stopped on the network (still «failed», a record
+    // is waiting) may have delivered records before: show them as sent.
+    // Only over a cached history (the reload keeps it on screen if the
+    // network is still down); never an error screen in place of the tab.
+    final reloadSent =
+        result.fold(offlineSyncSentBefore, (_) => 0) > 0 &&
+        _cachedHistoryState.containsKey(_cacheKey(event.userId, ''));
     if (isClosed) return;
-    if (succeeded || event.reloadHistory || rejected) {
+    if (succeeded || event.reloadHistory || rejected || reloadSent) {
       if (rejected) _invalidateUserCache(event.userId);
       add(
         HistoryRequested(

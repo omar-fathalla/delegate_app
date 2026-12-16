@@ -7,8 +7,9 @@
  * - Approver chains and delete targets come from the delegate's copies in the
  *   request's company only (organizations/{org}/companies/{co}/delegates/{uid}),
  *   never from client-written fields (organizationUIDs, other companies).
- * - The base (free) chain's admin is left out: every delegate is linked to it
- *   (TAS-254), so its admin would review every chain's deletes.
+ * - TAS-858 (user decision 2026-12-12, 1-b): the base (free) chain counts
+ *   like any chain. Every delegate is linked to it (TAS-254), so its admin
+ *   reviews almost every company's delete requests; TAS-666 had left it out.
  * - The caller's role and chain come from the ID-token claims (TAS-23).
  */
 
@@ -100,14 +101,17 @@ export function copyInCompany(path: string, data: Record<string, unknown>, compa
   return (str(data.companyUID) || str(data.companyId)) === companyUid;
 }
 
-/** Chains of the nested copies, without the base (free) chains, sorted. */
-export function approverOrgsFromCopies(paths: string[], baseChainOrgs: string[]): string[] {
-  const base = new Set(baseChainOrgs.map(str).filter(Boolean));
+/**
+ * Chains of the nested copies, sorted. TAS-858 (user decision 2026-12-12):
+ * the base (free) chain counts too, so its admin sees and decides a delete
+ * request for a delegate it holds in the request's company.
+ */
+export function approverOrgsFromCopies(paths: string[]): string[] {
   const out = new Set<string>();
   for (const p of paths) {
     const seg = p.split("/");
     if (seg.length === 6 && seg[0] === "organizations" && seg[2] === "companies" && seg[1]) {
-      if (!base.has(seg[1])) out.add(seg[1]);
+      out.add(seg[1]);
     }
   }
   return [...out].sort();
@@ -196,7 +200,9 @@ export function chainAdminNotifications(
       body: `${sup} طالب حذف المندوب ${name}${company ? ` (${company})` : ""}. راجع الطلب من «طلبات المناديب».`,
       type: "delegate_delete_request",
       requestId,
+      // The app's org-admin query filters on organizationId (TAS-851).
       organizationUID: a.org,
+      organizationId: a.org,
       companyUID: requestCompanyUid(req),
       isRead: false,
     },

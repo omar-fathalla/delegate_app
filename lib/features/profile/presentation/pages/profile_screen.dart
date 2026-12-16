@@ -1,10 +1,12 @@
-import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/profile/data/delegate_chain_copies.dart';
+import 'package:delegate_app/features/profile/data/delete_delegate_records.dart';
+import 'package:delegate_app/features/profile/presentation/utils/delegate_delete_flow.dart';
+import 'package:delegate_app/core/network/connectivity_status.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/delete_delegate_request_sheet.dart';
@@ -17,6 +19,7 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_delegates_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/profile/presentation/widgets/doc_review_widgets.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/utils/delegate_position_label.dart';
@@ -28,6 +31,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/profile/data/datasources/supervisor_delegate_doc_reupload_remote.dart';
 import 'package:delegate_app/features/profile/presentation/utils/document_review.dart';
+import 'package:delegate_app/features/profile/presentation/utils/supervisor_doc_failure_text.dart';
 
 /// TAS-659 (user decision 2026-11-30): on a delegate's profile the company
 /// supervisor ([UserRole.admin]) sends «طلب حذف» like the delegate card,
@@ -382,11 +386,12 @@ class _ProfileBody extends StatelessWidget {
               label: l10n.phoneNumber,
               value: delegate.phoneNumber,
             ),
-            _InfoRow(
-              icon: Icons.cake_outlined,
-              label: l10n.birthDate,
-              value: dateFormat.format(delegate.birthDate),
-            ),
+            if (delegate.birthDate case final birthDate?)
+              _InfoRow(
+                icon: Icons.cake_outlined,
+                label: l10n.birthDate,
+                value: dateFormat.format(birthDate),
+              ),
             _InfoRow(
               icon: Icons.location_city_outlined,
               label: l10n.cityLabel,
@@ -431,7 +436,7 @@ class _ProfileBody extends StatelessWidget {
               icon: delegate.isProfileComplete
                   ? Icons.check_circle_outline
                   : Icons.warning_amber_rounded,
-              label: 'Profile Status',
+              label: l10n.profileStatusLabel,
               value: delegate.isProfileComplete
                   ? l10n.profileComplete
                   : l10n.profileIncomplete,
@@ -668,177 +673,36 @@ class _ProfileBody extends StatelessWidget {
     if (confirmed != true) return;
     if (!context.mounted) return;
 
-    // Show loading progress dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Center(
-        child: Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: TashilSpacing.lg),
-                Text(
-                  isArabic ? 'جاري حذف المندوب...' : 'Deleting delegate...',
-                  style: Theme.of(ctx).textTheme.titleSmall,
-                ),
-              ],
-            ),
-          ),
-        ),
+    // TAS-667: the steps each role may run (delegateDeleteStepsByRole), a
+    // partial delete reported as such, and no hanging dialog offline.
+    final authState = context.read<AuthBloc>().state;
+    if (authState is! AuthAuthenticated) return;
+    final me = authState.delegate;
+    final caller = DelegateDeleteCaller(
+      role: me.role,
+      organizationUID: me.organizationUID,
+    );
+    await runDelegateDeleteFlow(
+      context,
+      isArabic: isArabic,
+      isOnline: ConnectivityStatus.instance.recheck,
+      onDeleted: AdminDelegatesBloc.clearCache,
+      delete: () => deleteDelegateRecords(
+        FirebaseFirestore.instance,
+        uid: delegate.uid,
+        companyUID: delegate.companyUID,
+        caller: caller,
+        deleteStorage: () async {
+          final folderRef = FirebaseStorage.instance.ref(
+            'delegate_documents/${delegate.uid}',
+          );
+          final listRes = await folderRef.listAll();
+          for (final item in listRes.items) {
+            await item.delete();
+          }
+        },
       ),
     );
-
-    try {
-      final firestore = FirebaseFirestore.instance;
-
-      // 1. Delete from organizations subcollection
-      if (delegate.companyUID.isNotEmpty) {
-        // TAS-536: every chain copy read in parallel, same docs as before.
-        final copies = await findDelegateChainCopies(
-          firestore,
-          companyUID: delegate.companyUID,
-          uid: delegate.uid,
-        );
-        await Future.wait(copies.map((c) => c.reference.delete()));
-      }
-
-      // 2. CollectionGroup query deletion to ensure no orphan doc exists
-      try {
-        final groupQuery = await firestore
-            .collectionGroup('delegates')
-            .where('uid', isEqualTo: delegate.uid)
-            .get();
-        for (final doc in groupQuery.docs) {
-          await doc.reference.delete();
-        }
-      } catch (_) {}
-
-      // 3. Delete from delegate_requests if exists
-      try {
-        final reqRef = firestore
-            .collection('delegate_requests')
-            .doc(delegate.uid);
-        final reqSnap = await reqRef.get();
-        if (reqSnap.exists) {
-          await reqRef.delete();
-        }
-        // Company is the tenant: company staff list by companyUID (any chain).
-        // Org-admin lists by organizationUID. Never run an unscoped list query.
-        Query<Map<String, dynamic>>? cleanupRequestsQuery() {
-          Query<Map<String, dynamic>> q = firestore.collection(
-            'delegate_requests',
-          );
-          Delegate? me;
-          try {
-            final state = context.read<AuthBloc>().state;
-            if (state is AuthAuthenticated) me = state.delegate;
-          } catch (_) {}
-          if (me != null &&
-              (me.role == UserRole.superAdmin ||
-                  me.role == UserRole.technicalSupport)) {
-            if (delegate.companyUID.isNotEmpty) {
-              return q.where('companyUID', isEqualTo: delegate.companyUID);
-            }
-            return q;
-          }
-          if (me != null && me.role == UserRole.organizationAdmin) {
-            final org = me.organizationUID.isNotEmpty
-                ? me.organizationUID
-                : delegate.organizationUID;
-            if (org.isEmpty) return null;
-            return q.where('organizationUID', isEqualTo: org);
-          }
-          if (delegate.companyUID.isEmpty) return null;
-          return q.where('companyUID', isEqualTo: delegate.companyUID);
-        }
-
-        final cleanupQuery = cleanupRequestsQuery();
-        if (cleanupQuery != null) {
-          if (delegate.nationalityID.isNotEmpty) {
-            final reqById = await cleanupQuery
-                .where('nationalId', isEqualTo: delegate.nationalityID.trim())
-                .get();
-            for (final doc in reqById.docs) {
-              await doc.reference.delete();
-            }
-          }
-          if (delegate.phoneNumber.isNotEmpty) {
-            final cleanPhone = delegate.phoneNumber
-                .replaceAll(RegExp(r'\s+'), '')
-                .trim();
-            final reqByPhone = await cleanupQuery
-                .where('phoneNumber', isEqualTo: cleanPhone)
-                .get();
-            for (final doc in reqByPhone.docs) {
-              await doc.reference.delete();
-            }
-          }
-        }
-      } catch (_) {}
-
-      // 4. Delete associated notifications
-      try {
-        final notifs = await firestore
-            .collection('notifications')
-            .where('requestId', isEqualTo: delegate.uid)
-            .get();
-        for (final n in notifs.docs) {
-          await n.reference.delete();
-        }
-      } catch (_) {}
-
-      // 5. Delete from users collection if role is delegate/promoter
-      try {
-        final userDoc = firestore.collection('users').doc(delegate.uid);
-        final uSnap = await userDoc.get();
-        if (uSnap.exists) {
-          final role = uSnap.data()?['role']?.toString().toLowerCase();
-          if (role == 'delegate' || role == 'promoter' || role == null) {
-            await userDoc.delete();
-          }
-        }
-      } catch (_) {}
-
-      // 6. Delete storage assets if any
-      try {
-        final storage = FirebaseStorage.instance;
-        final folderRef = storage.ref('delegate_documents/${delegate.uid}');
-        final listRes = await folderRef.listAll();
-        for (final item in listRes.items) {
-          await item.delete();
-        }
-      } catch (_) {}
-
-      // 7. Clear delegates cache
-      AdminDelegatesBloc.clearCache();
-
-      if (context.mounted) {
-        Navigator.pop(context); // Dismiss progress dialog
-        AppSnackBar.showSuccess(
-          context,
-          isArabic
-              ? '✅ تم حذف المندوب بنجاح'
-              : '✅ Delegate deleted successfully',
-        );
-        Navigator.pop(context, true); // Return to previous screen with true
-      }
-    } catch (e, st) {
-      if (context.mounted) {
-        Navigator.pop(context); // Dismiss progress dialog
-        // TAS-451: no raw error text (10.2).
-        AppSnackBar.showError(
-          context,
-          unexpectedProblemText(e, st, 'deleteDelegate'),
-        );
-      }
-    }
   }
 
   // ─── Tab 2: Documents ───────────────────────────────────────────
@@ -914,7 +778,7 @@ class _ProfileBody extends StatelessWidget {
         list.add(
           _DisplayDocument(
             id: 'nationalIdFront',
-            title: 'بطاقة الرقم القومي (الوجه)',
+            title: l10n.profileDocNationalIdFront,
             imageUrl: doc.displayUrl,
             status: doc.documentStatus,
             docType: 'nationalIdFront',
@@ -927,7 +791,7 @@ class _ProfileBody extends StatelessWidget {
           list.add(
             _DisplayDocument(
               id: 'nationalIdBack',
-              title: 'بطاقة الرقم القومي (الظهر)',
+              title: l10n.profileDocNationalIdBack,
               imageUrl: doc.secondaryDisplayUrl,
               status: doc.documentStatus,
               docType: 'nationalIdBack',
@@ -981,27 +845,11 @@ class _ProfileBody extends StatelessWidget {
     if (reviewerUid == null) return;
     String? reason;
     if (!approve) {
-      final controller = TextEditingController();
-      reason = await showDialog<String>(
+      // TAS-933: a stray tap outside must not drop a typed reason.
+      reason = await showTashilDialog<String>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('سبب الرفض'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('رفض'),
-            ),
-          ],
-        ),
+        barrierDismissible: false,
+        builder: (_) => const DocRejectReasonDialog(),
       );
       if (reason == null || reason.isEmpty) return;
     }
@@ -1017,7 +865,9 @@ class _ProfileBody extends StatelessWidget {
       if (!context.mounted) return;
       AppSnackBar.showSuccess(
         context,
-        approve ? 'تم اعتماد ${item.title}' : 'تم رفض ${item.title}',
+        approve
+            ? AppLocalizations.of(context)!.profileDocApproved(item.title)
+            : AppLocalizations.of(context)!.profileDocRejected(item.title),
       );
       context.read<ProfileBloc>().add(
         LoadProfile(
@@ -1026,9 +876,13 @@ class _ProfileBody extends StatelessWidget {
           companyUID: delegate.companyUID,
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
       if (context.mounted) {
-        AppSnackBar.showError(context, supervisorDocReplaceErrorMessage(e));
+        // TAS-882: the failure reason in the app language.
+        AppSnackBar.showError(
+          context,
+          supervisorDocFailureText(AppLocalizations.of(context)!, e, st),
+        );
       }
     }
   }
@@ -1052,7 +906,7 @@ class _ProfileBody extends StatelessWidget {
     )) {
       AppSnackBar.showError(
         context,
-        'المندوب مستني مراجعة البطاقة الجديدة. تقدر تغيّر الصورة أو الإيصال بعد ما الإدارة توافق.',
+        AppLocalizations.of(context)!.profileDocReplaceBlockedDuringIdReview,
       );
       return;
     }
@@ -1069,7 +923,7 @@ class _ProfileBody extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'تحديث ${item.title}',
+                AppLocalizations.of(ctx)!.profileDocEditSheetTitle(item.title),
                 style: Theme.of(
                   ctx,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -1087,7 +941,7 @@ class _ProfileBody extends StatelessWidget {
                     color: Theme.of(ctx).colorScheme.onPrimary,
                   ),
                 ),
-                title: const Text('التقاط صورة بالكاميرا'),
+                title: Text(AppLocalizations.of(ctx)!.profileDocEditTakePhoto),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
@@ -1102,7 +956,9 @@ class _ProfileBody extends StatelessWidget {
                     color: Theme.of(ctx).colorScheme.secondary,
                   ),
                 ),
-                title: const Text('اختيار صورة من المعرض'),
+                title: Text(
+                  AppLocalizations.of(ctx)!.profileDocEditPickFromGallery,
+                ),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
             ],
@@ -1121,16 +977,16 @@ class _ProfileBody extends StatelessWidget {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => const Center(
+      builder: (ctx) => Center(
         child: Card(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text('جاري رفع وتحديث المستند...'),
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(AppLocalizations.of(ctx)!.profileDocEditUploading),
               ],
             ),
           ),
@@ -1169,8 +1025,12 @@ class _ProfileBody extends StatelessWidget {
           AppSnackBar.showSuccess(
             context,
             supervisorReuploadSendsDelegateToReview(item.docType)
-                ? 'تم تحديث ${item.title}. المندوب هيقف لحد ما الإدارة تراجع البطاقة.'
-                : 'تم تحديث ${item.title} وهيتراجع من الإدارة، والمندوب يفضل شغال.',
+                ? AppLocalizations.of(
+                    context,
+                  )!.profileDocEditSupervisorIdSent(item.title)
+                : AppLocalizations.of(
+                    context,
+                  )!.profileDocEditSupervisorDocSent(item.title),
           );
           context.read<ProfileBloc>().add(
             LoadProfile(
@@ -1193,7 +1053,10 @@ class _ProfileBody extends StatelessWidget {
         );
         if (context.mounted) {
           Navigator.pop(context);
-          AppSnackBar.showSuccess(context, 'تم تحديث ${item.title} بنجاح!');
+          AppSnackBar.showSuccess(
+            context,
+            AppLocalizations.of(context)!.profileDocEditUpdated(item.title),
+          );
           context.read<ProfileBloc>().add(
             LoadProfile(
               uid: delegate.uid,
@@ -1307,7 +1170,7 @@ class _ProfileBody extends StatelessWidget {
         AppSnackBar.showSuccess(
           context,
           // TAS-467 (9.3).
-          'اترفع ${item.title}، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع',
+          AppLocalizations.of(context)!.profileDocEditSentForReview(item.title),
         );
         context.read<ProfileBloc>().add(
           LoadProfile(
@@ -1317,10 +1180,14 @@ class _ProfileBody extends StatelessWidget {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       if (context.mounted) {
         Navigator.pop(context); // dismiss progress dialog
-        AppSnackBar.showError(context, supervisorDocReplaceErrorMessage(e));
+        // TAS-882: the failure reason in the app language.
+        AppSnackBar.showError(
+          context,
+          supervisorDocFailureText(AppLocalizations.of(context)!, e, st),
+        );
       }
     }
   }
@@ -1648,29 +1515,8 @@ class _DocumentCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            errorWidget: (context, url, error) => Container(
-                              color: colorScheme.surfaceContainerHighest,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 32,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'فشل التحميل',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            errorWidget: (context, url, error) =>
+                                const DocImageLoadError(),
                           ),
                         )
                       : Container(
@@ -1798,7 +1644,7 @@ class _DocumentCard extends StatelessWidget {
                               ),
                               onPressed: () => onReview!(true),
                               child: Text(
-                                'اعتماد',
+                                l10n.profileDocApprove,
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
                             ),
@@ -1817,7 +1663,7 @@ class _DocumentCard extends StatelessWidget {
                               ),
                               onPressed: () => onReview!(false),
                               child: Text(
-                                'رفض',
+                                l10n.profileDocReject,
                                 style: Theme.of(context).textTheme.labelSmall,
                               ),
                             ),
@@ -1839,7 +1685,7 @@ class _DocumentCard extends StatelessWidget {
                       onPressed: onEdit,
                       icon: const Icon(Icons.edit_rounded, size: 13),
                       label: Text(
-                        'تعديل / استبدال',
+                        l10n.profileDocEditReplace,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
