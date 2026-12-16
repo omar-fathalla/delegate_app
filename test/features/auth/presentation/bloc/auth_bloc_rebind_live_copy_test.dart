@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/services/device_binding_service.dart';
+import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/core/services/session_management_service.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
@@ -41,6 +42,7 @@ Delegate _copy({
   String phone = '01000000018',
   String nid = 'nid',
   String? orgName,
+  UserRole role = UserRole.delegate,
 }) => Delegate(
   uid: uid,
   firstName: 'Test',
@@ -71,6 +73,7 @@ Delegate _copy({
   paymentAmount: 0,
   version: 1,
   documents: const [],
+  role: role,
 );
 
 void main() {
@@ -108,6 +111,7 @@ void main() {
   });
 
   tearDown(() async {
+    FirestoreSessionSubscriptions.instance.debugReset();
     await copies.close();
     CurrentSession.reset();
   });
@@ -115,6 +119,7 @@ void main() {
   AuthBloc build({
     required Future<SessionVerificationResult> Function(Delegate d) session,
     Stream<Delegate>? sessionCopyChanges,
+    bool Function(Delegate d)? deviceMismatch,
   }) => AuthBloc(
     loginUseCase: MockLogin(),
     checkAutoLoginUseCase: checkAutoLogin,
@@ -128,6 +133,11 @@ void main() {
     sessionCheck: session,
     deviceCheck: (d) async {
       deviceChecked.add(d);
+      if (deviceMismatch?.call(d) ?? false) {
+        return const DeviceVerificationResult(
+          status: DeviceVerificationStatus.mismatched,
+        );
+      }
       return _ok;
     },
     watchDelegate: ({required delegate, required onHeld, onMissing}) =>
@@ -206,6 +216,52 @@ void main() {
         // The second re-check ran on the live copy, not the deleted path.
         expect(checked.last, path(second));
         verify(() => logout(any())).called(1);
+      },
+    );
+
+    test('a live copy bound to another device: stays, no rebind', () async {
+      var checks = 0;
+      final bloc = build(
+        session: (_) async => ++checks == 1
+            ? const SessionVerificationResult.valid()
+            : SessionVerificationResult.rebound(second),
+        deviceMismatch: (d) => path(d) == path(second),
+      );
+      final states = await signInThen(
+        bloc,
+        () => bloc.add(DelegateDocMissingDetected(first)),
+      );
+      expect(states.last, AuthAuthenticated(delegate: first));
+      expect(watched, [path(first)]);
+      expect(saved, isEmpty);
+      verifyNever(() => logout(any()));
+    });
+
+    test(
+      'a switch while re-checking ends the re-check (no rebind, no logout)',
+      () async {
+        const moved = SessionVerificationResult.invalid(
+          reason: 'moved',
+          companyChanged: true,
+        );
+        var checks = 0;
+        final gate = Completer<void>();
+        final bloc = build(
+          session: (d) async {
+            if (++checks == 1) return const SessionVerificationResult.valid();
+            await gate.future;
+            return moved;
+          },
+        );
+        final states = await signInThen(bloc, () async {
+          bloc.add(DelegateDocMissingDetected(first));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          bloc.add(AuthDelegateUpdated(second));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          gate.complete();
+        });
+        expect(states.last, AuthAuthenticated(delegate: second));
+        verifyNever(() => logout(any()));
       },
     );
 
@@ -291,6 +347,24 @@ void main() {
       expect(states.last, AuthAuthenticated(delegate: second));
       expect(watched, [path(first), path(second)]);
     });
+
+    test(
+      'a switch to a copy with another role stops the old listener',
+      () async {
+        final bloc = build(
+          session: (_) async => const SessionVerificationResult.valid(),
+        );
+        final dummy = StreamController<int>().stream.listen((_) {});
+        await signInThen(bloc, () {
+          FirestoreSessionSubscriptions.instance.register(
+            SessionManagementService.delegateHoldWatchKey,
+            dummy,
+          );
+          bloc.add(AuthDelegateUpdated(_copy(org: 'o4', role: UserRole.admin)));
+        });
+        expect(FirestoreSessionSubscriptions.instance.length, 0);
+      },
+    );
 
     test('the real CurrentSession.set reaches the bloc', () async {
       final bloc = build(

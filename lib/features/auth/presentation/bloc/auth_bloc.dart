@@ -207,7 +207,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       SessionManagementService.delegateDocPath(b);
 
   void _startHoldWatch(Delegate delegate) {
-    if (delegate.role != UserRole.delegate) return;
+    if (delegate.role != UserRole.delegate) {
+      // TAS-1040: a switch to a copy that is not watched (another role)
+      // must not leave the old delegate copy's listener running.
+      FirestoreSessionSubscriptions.instance
+          .cancel(SessionManagementService.delegateHoldWatchKey)
+          .ignore();
+      return;
+    }
     try {
       watchDelegate(
         delegate: delegate,
@@ -257,10 +264,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     DelegateDocMissingDetected event,
     Emitter<AuthState> emit,
   ) async {
+    // TAS-1040: a switch to another copy while re-checking ends the
+    // re-check; the new copy has its own listener.
+    bool stillOnDeletedCopy() {
+      final current = state;
+      return current is AuthAuthenticated &&
+          !_explicitLogout &&
+          _sameCopy(current.delegate, event.delegate);
+    }
+
     for (final wait in missingDocRechecks) {
-      if (state is! AuthAuthenticated || _explicitLogout) return;
+      if (!stillOnDeletedCopy()) return;
       if (wait > Duration.zero) await Future<void>.delayed(wait);
-      if (state is! AuthAuthenticated || _explicitLogout) return;
+      if (!stillOnDeletedCopy()) return;
       final SessionVerificationResult result;
       try {
         result = await sessionCheck(event.delegate);
@@ -273,8 +289,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         // TAS-1040: the own copy is gone but a live copy in the same
         // company passed the checks: move the session there.
         final current = state;
-        if (current is! AuthAuthenticated || _explicitLogout) return;
+        if (current is! AuthAuthenticated || !stillOnDeletedCopy()) return;
         if (!isSameSignedInPerson(current.delegate, copy)) return;
+        // The same device check a cold start on that copy runs. A mismatch
+        // does not sign out here (the copy's mirror may lag); the session
+        // stays and the next cold start decides, as it would anyway.
+        try {
+          if ((await deviceCheck(copy)).isMismatched) return;
+        } catch (_) {
+          return;
+        }
+        if (!stillOnDeletedCopy()) return;
         emit(AuthAuthenticated(delegate: copy, rebound: true));
         _startHoldWatch(copy);
         try {
@@ -282,7 +307,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         } catch (_) {}
         return;
       }
-      if (state is! AuthAuthenticated || _explicitLogout) return;
+      if (!stillOnDeletedCopy()) return;
       _explicitLogout = true;
       try {
         await FirestoreSessionSubscriptions.instance.cancelAll();

@@ -389,6 +389,9 @@ class SessionManagementService {
     // here. Its own hold / forced sign-out still applies. TAS-1040: once the
     // own doc is confirmed gone, the session moves to that copy (state,
     // cache and live listener) instead of staying on the deleted path.
+    // With several copies in the company, the first one that passes wins;
+    // a held one signs out only when none passes.
+    SessionVerificationResult? firstFailure;
     for (final d in live.values) {
       if (_companyOf(d) != compId) continue;
       final parts = d.reference.path.split('/');
@@ -400,9 +403,14 @@ class SessionManagementService {
         lastSignIn: lastSignIn,
         sessionStart: sessionStart,
       );
-      if (!result.isValid || !confirmedMissing) return result;
+      if (!result.isValid) {
+        firstFailure ??= result;
+        continue;
+      }
+      if (!confirmedMissing) return result;
       return SessionVerificationResult.rebound(liveCopyFrom(delegate, d));
     }
+    if (firstFailure != null) return firstFailure;
     for (final d in live.values) {
       final newCompId = _companyOf(d);
       if (newCompId.isEmpty || newCompId == compId) continue;
@@ -433,9 +441,10 @@ class SessionManagementService {
 
   /// TAS-1040: the session's [current] delegate moved to the live chain
   /// copy [doc] of the same person (the session's own copy was deleted).
-  /// The copy's own fields win; the path decides the chain, company and id
-  /// (like the login's copy list), and the person-wide values the session
-  /// already merged (every chain name, the oldest creation date) stay.
+  /// The copy's own fields win, its role included (like the login's copy
+  /// list); the path decides the chain, company and id, and the person-wide
+  /// values the session already merged (every chain name, the oldest
+  /// creation date) stay.
   static Delegate liveCopyFrom(
     Delegate current,
     DocumentSnapshot<Map<String, dynamic>> doc,
@@ -446,7 +455,6 @@ class SessionManagementService {
       uid: parts[5],
       organizationUID: parts[1],
       companyUID: parts[3],
-      role: current.role,
       allOrganizationNames: current.allOrganizationNames,
       createdAt: current.createdAt,
     );

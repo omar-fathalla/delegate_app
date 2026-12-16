@@ -115,6 +115,32 @@ void main() {
       expect(r.liveCopy, isNull);
     });
 
+    test('a held copy and a fine copy: the fine one is taken', () async {
+      final fs = FakeFirebaseFirestore();
+      await fs.doc('organizations/o2/companies/c1/delegates/d1').set({
+        'phoneNumber': '01000000018',
+        'status': 'suspended',
+      });
+      await fs.doc('organizations/o3/companies/c1/delegates/d1').set({
+        'phoneNumber': '01000000018',
+        'status': 'active',
+      });
+      final r = await check(fs);
+      expect(r.isValid, isTrue);
+      expect(r.liveCopy?.organizationUID, 'o3');
+    });
+
+    test('the copy keeps its own role (like the login list)', () async {
+      final fs = FakeFirebaseFirestore();
+      await fs.doc('organizations/o2/companies/c1/delegates/d1').set({
+        'phoneNumber': '01000000018',
+        'status': 'active',
+        'role': 'marketing_promotion',
+      });
+      final r = await check(fs);
+      expect(r.liveCopy?.role, isNot(UserRole.delegate));
+    });
+
     test('the own doc still exists: no copy is handed over', () async {
       final fs = FakeFirebaseFirestore();
       await fs.doc('organizations/o1/companies/c1/delegates/d1').set({

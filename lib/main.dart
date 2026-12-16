@@ -387,6 +387,12 @@ class _MyAppState extends State<MyApp> {
                   if (state is AuthAuthenticated && state.rebound) {
                     final copy = state.delegate;
                     appRouter.go(homePathForRole(copy.role), extra: copy);
+                    // Pushes follow the copy's id (a no-op when the same).
+                    di.sl<PushNotificationService>()
+                        .initialize(copy.uid)
+                        .catchError((Object e) {
+                      debugPrint('FCM Init Error: $e');
+                    });
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       final nav =
                           appRouter.routerDelegate.navigatorKey.currentContext;
