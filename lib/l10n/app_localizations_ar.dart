@@ -10912,7 +10912,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get mktCannotShowImage => 'تعذّر عرض الصورة';
 
   @override
-  String get mktRemoveBranchTitle => 'حذف الفرع';
+  String get mktRemoveBranchTitle => 'إزالة الفرع من القائمة';
+
+  @override
+  String get mktRemoveBranchAction => 'إزالة';
 
   @override
   String mktRemoveBranchConfirm(String branch) {

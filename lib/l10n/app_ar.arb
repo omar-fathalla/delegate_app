@@ -5502,7 +5502,11 @@
   "mktNoDelegateData": "لا توجد بيانات للمندوب",
   "mktCannotOpenAttendance": "تعذّر فتح سجل الحضور",
   "mktCannotShowImage": "تعذّر عرض الصورة",
-  "mktRemoveBranchTitle": "حذف الفرع",
+  "mktRemoveBranchTitle": "إزالة الفرع من القائمة",
+  "mktRemoveBranchAction": "إزالة",
+  "@mktRemoveBranchAction": {
+    "description": "TAS-1038: confirm button that takes a branch off the followed list (the branch itself is not deleted)"
+  },
   "mktRemoveBranchConfirm": "هل تريد إزالة \"{branch}\" من قائمة فروعك المتابعة؟",
   "mktNoBranchesToExport": "لا توجد فروع لتصدير بياناتها",
   "mktLoadBranchesFailed": "فشل في جلب الفروع",
