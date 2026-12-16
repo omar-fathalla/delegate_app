@@ -5758,5 +5758,7 @@
   "kitFieldError": "خطأ",
   "kitFieldValid": "صحيح",
   "kitFieldClear": "مسح",
-  "kitFieldReadOnly": "للقراءة بس، مش بيتعدّل"
+  "kitFieldReadOnly": "للقراءة بس، مش بيتعدّل",
+  "trackingNotificationTitle": "تسهيل: الشيفت شغال",
+  "trackingNotificationText": "موقعك بيتسجل لحد الانصراف"
 }
