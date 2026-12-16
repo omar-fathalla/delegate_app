@@ -825,7 +825,7 @@
   "@account": {
     "description": "Account section header"
   },
-  "privacyPolicyDesc": "تطبيق تسهيل للموظفين هو تطبيق لإدارة القوى العاملة والفرق الميدانية تشغّله شركة Switch Point (https://www.sw-point.com). جهة عملك هي المتحكّمة في بيانات عملك، بينما تشغّل Switch Point التطبيق وتستضيف البيانات بأمان. لطلبات الخصوصية أو البيانات تواصل عبر support@sw-point.com.",
+  "privacyPolicyDesc": "تطبيق تسهيل للموظفين هو تطبيق لإدارة القوى العاملة والفرق الميدانية تشغّله شركة Switch Point (\u2066https://www.sw-point.com\u2069). جهة عملك هي المتحكّمة في بيانات عملك، بينما تشغّل Switch Point التطبيق وتستضيف البيانات بأمان. لطلبات الخصوصية أو البيانات تواصل عبر \u2066support@sw-point.com\u2069.",
   "@privacyPolicyDesc": {
     "description": "Main privacy policy description"
   },
@@ -849,7 +849,7 @@
   "@dataSecurity": {
     "description": "Data security section title"
   },
-  "dataSecurityDesc": "تُشفَّر البيانات أثناء النقل والتخزين وتُستضاف على Firebase وعلى Google Cloud (قاعدة بيانات Cloud Firestore في المنطقة المتعددة بالولايات المتحدة nam5). وعند اكتشاف موقع GPS وهمي أو مزيف، يتحقق التطبيق من عنوان IP العام للجهاز عبر ipapi.co (ويُستخدم ipify.org كبديل احتياطي) لمكافحة التلاعب. لا نبيع بياناتك الشخصية، ويمكنك إرسال طلبات الاطلاع أو التصحيح أو الحذف إلى support@sw-point.com.",
+  "dataSecurityDesc": "تُشفَّر البيانات أثناء النقل والتخزين وتُستضاف على Firebase وعلى Google Cloud (قاعدة بيانات Cloud Firestore في المنطقة المتعددة بالولايات المتحدة nam5). وعند اكتشاف موقع GPS وهمي أو مزيف، يتحقق التطبيق من عنوان IP العام للجهاز عبر \u2066ipapi.co\u2069 (ويُستخدم \u2066ipify.org\u2069 كبديل احتياطي) لمكافحة التلاعب. لا نبيع بياناتك الشخصية، ويمكنك إرسال طلبات الاطلاع أو التصحيح أو الحذف إلى \u2066support@sw-point.com\u2069.",
   "@dataSecurityDesc": {
     "description": "Data security section description"
   },
