@@ -365,12 +365,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       }
       _pendingCheckInIds.remove(pendingKey);
 
-      DateTime currentTime;
-      try {
-        currentTime = sl<TrustedTimeService>().now;
-      } catch (_) {
-        currentTime = DateTime.now();
-      }
+      final currentTime = attendanceAlertTime();
 
       unawaited(
         _notifySupervisorsOfAttendance(
@@ -585,12 +580,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         debugPrint('Auto-close orphaned check-in warning: $e');
       }
 
-      DateTime currentOutTime;
-      try {
-        currentOutTime = sl<TrustedTimeService>().now;
-      } catch (_) {
-        currentOutTime = DateTime.now();
-      }
+      final currentOutTime = attendanceAlertTime();
 
       unawaited(
         _notifySupervisorsOfAttendance(
@@ -1750,6 +1740,21 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       throwFirestoreFailure(e, 'فشل في حفظ بيانات الفرع.');
     } catch (_) {
       throwUnexpectedFailure('حدث خطأ غير متوقع أثناء حفظ بيانات الفرع.');
+    }
+  }
+
+  /// TAS-849: the clock written in the supervisors' check-in / check-out
+  /// alert. `TrustedTimeService.now` adds a Dart Stopwatch to the last server
+  /// sync, and the Stopwatch stops while the phone is in deep sleep, so the
+  /// alert said e.g. 12:14 ص for a 10:58 ص check-in (about 100 of 2,165 on
+  /// 10-11 Dec). `nowWithTrust` counts the sleep with the boot clock
+  /// (TAS-556), so the text matches the record's server time.
+  @visibleForTesting
+  static DateTime attendanceAlertTime() {
+    try {
+      return sl<TrustedTimeService>().nowWithTrust().at.toLocal();
+    } catch (_) {
+      return DateTime.now();
     }
   }
 
