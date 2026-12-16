@@ -1,4 +1,5 @@
-// TAS-541: this build asks delegateLoginV2 for the dlg_<hash> Auth uid.
+// TAS-541: this release build stays on the legacy Auth uid (no uidScheme),
+// because the PR B functions are not on prod yet.
 // Builds without `uidScheme` keep uid == delegate doc id on the server.
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/features/auth/data/datasources/delegate_login_api.dart';
@@ -12,7 +13,7 @@ class _MockCallable extends Mock implements HttpsCallable {}
 class _MockResult extends Mock implements HttpsCallableResult<dynamic> {}
 
 void main() {
-  test('delegateLoginV2 payload carries uidScheme "dlg"', () async {
+  test('delegateLoginV2 payload has no uidScheme (legacy uid)', () async {
     final functions = _MockFunctions();
     final callable = _MockCallable();
     final result = _MockResult();
@@ -30,7 +31,7 @@ void main() {
     final payload =
         verify(() => callable.call<dynamic>(captureAny())).captured.single
             as Map;
-    expect(payload['uidScheme'], 'dlg');
-    expect(delegateUidScheme, 'dlg');
+    expect(payload.containsKey('uidScheme'), isFalse);
+    expect(delegateUidScheme, isNull);
   });
 }
