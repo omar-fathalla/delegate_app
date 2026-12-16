@@ -37,6 +37,8 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/features/auth/domain/role_home.dart';
+import 'package:delegate_app/features/home/presentation/switch_delegate_chain.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
@@ -379,6 +381,31 @@ class _MyAppState extends State<MyApp> {
                     syncManagerExists: () =>
                         di.sl.checkLazySingletonInstanceExists<SyncManager>(),
                   );
+                  // TAS-1040: the chain copy in use was deleted and the
+                  // session moved to a live copy: open that copy's home
+                  // (the open screens still hold the deleted one).
+                  if (state is AuthAuthenticated && state.rebound) {
+                    final copy = state.delegate;
+                    appRouter.go(homePathForRole(copy.role), extra: copy);
+                    // Pushes follow the copy's id (a no-op when the same).
+                    di.sl<PushNotificationService>()
+                        .initialize(copy.uid)
+                        .catchError((Object e) {
+                      debugPrint('FCM Init Error: $e');
+                    });
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      final nav =
+                          appRouter.routerDelegate.navigatorKey.currentContext;
+                      if (nav == null || !nav.mounted) return;
+                      final l10n = AppLocalizations.of(nav);
+                      if (l10n == null) return;
+                      showTashilSnackBar(
+                        nav,
+                        l10n.switchedToOrg(delegateChainLabel(copy)),
+                      );
+                    });
+                    return;
+                  }
                   if (state is AuthUnauthenticated && state.fromLogout) {
                     final path =
                         appRouter.routeInformationProvider.value.uri.path;

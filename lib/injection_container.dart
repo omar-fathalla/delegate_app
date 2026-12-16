@@ -190,6 +190,9 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       // start instead of up to an hour later.
       authTokenRevoked: () =>
           SessionManagementService.authTokenRevoked(auth: sl<FirebaseAuth>()),
+      // TAS-1040: the live chain copy the session moved to is remembered
+      // only when «تذكرني» saved one.
+      refreshCachedDelegate: (d) => sl<RefreshCachedDelegate>()(d),
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),
