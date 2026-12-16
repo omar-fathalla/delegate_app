@@ -51,11 +51,11 @@
 	<key>NSCameraUsageDescription</key>
 	<string>We need access to your camera to take a selfie for attendance check-in and to take photos you attach to tasks.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>We need access to your location even in the background to track delegate routes and update task statuses in real-time.</string>
+	<string>Tashil Employee uses your location in the background during an active shift to verify branch attendance and provide live field tracking until you check out, log out, or your supervisor disables tracking. Location is not collected outside active shifts.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>We need access to your location to ensure all app features work correctly while performing your tasks.</string>
+	<string>Tashil Employee uses your location during an active shift for field attendance and live tracking until check-out, logout, or supervisor disable. Location is not collected outside active shifts.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>We need access to your location to verify delegate locations and accurately record attendance check-ins and check-outs.</string>
+	<string>Tashil Employee uses your location to verify your presence at assigned branches for attendance check-in and check-out, and for live tracking during active shifts.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>We need permission to save the generated QR code to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
