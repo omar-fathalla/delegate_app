@@ -112,10 +112,11 @@ appId: com.tashil.delegate.dev
 # Remove the branch, then add it back.
 - tapOn: "خيارات الفرع"
 - tapOn: "إزالة الفرع من القائمة"
+# TAS-1038 made this an AlertDialog: title «إزالة الفرع من القائمة», confirm «إزالة» (TAS-1050).
 - extendedWaitUntil:
-    visible: "حذف الفرع"
+    visible: "إزالة"
     timeout: 15000
-- tapOn: "حذف"
+- tapOn: "إزالة"
 - extendedWaitUntil:
     visible: "لم تضف أي فرع بعد|ابحث عن فرع.*"
     timeout: 30000
