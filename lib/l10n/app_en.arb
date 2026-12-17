@@ -11049,5 +11049,9 @@
   "kitFieldClear": "Clear",
   "@kitFieldClear": {"description": "TAS-962 design kit text field (every form)"},
   "kitFieldReadOnly": "Read only, can't be changed",
-  "@kitFieldReadOnly": {"description": "TAS-962 design kit text field (every form)"}
+  "@kitFieldReadOnly": {"description": "TAS-962 design kit text field (every form)"},
+  "trackingNotificationTitle": "Tashil: shift running",
+  "@trackingNotificationTitle": {"description": "TAS-1049 title of the fixed Android notification shown while shift tracking runs"},
+  "trackingNotificationText": "Your location is recorded until check-out",
+  "@trackingNotificationText": {"description": "TAS-1049 body of the fixed Android notification shown while shift tracking runs"}
 }

@@ -11888,4 +11888,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kitFieldReadOnly => 'Read only, can\'t be changed';
+
+  @override
+  String get trackingNotificationTitle => 'Tashil: shift running';
+
+  @override
+  String get trackingNotificationText =>
+      'Your location is recorded until check-out';
 }

@@ -19828,6 +19828,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Read only, can\'t be changed'**
   String get kitFieldReadOnly;
+
+  /// TAS-1049 title of the fixed Android notification shown while shift tracking runs
+  ///
+  /// In en, this message translates to:
+  /// **'Tashil: shift running'**
+  String get trackingNotificationTitle;
+
+  /// TAS-1049 body of the fixed Android notification shown while shift tracking runs
+  ///
+  /// In en, this message translates to:
+  /// **'Your location is recorded until check-out'**
+  String get trackingNotificationText;
 }
 
 class _AppLocalizationsDelegate

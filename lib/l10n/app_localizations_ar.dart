@@ -11789,4 +11789,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get kitFieldReadOnly => 'للقراءة بس، مش بيتعدّل';
+
+  @override
+  String get trackingNotificationTitle => 'تسهيل: الشيفت شغال';
+
+  @override
+  String get trackingNotificationText => 'موقعك بيتسجل لحد الانصراف';
 }

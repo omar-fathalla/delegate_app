@@ -6,6 +6,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:delegate_app/core/providers/locale_provider.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'delegate_tracking_service.dart';
 import '../../domain/utils/ping_request.dart';
 import '../../domain/utils/shift_closed_on_server.dart' as shift_rules;
@@ -593,6 +596,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
 
       LocationSettings locationSettings;
       if (defaultTargetPlatform == TargetPlatform.android) {
+        // TAS-1049: read here, so the start and every restart use the
+        // current app language.
+        final languageCode = await trackingNotificationLanguage();
         locationSettings = AndroidSettings(
           accuracy: LocationAccuracy.high,
           distanceFilter: 15, // إرسال تحديث عند التحرك 15 متراً
@@ -601,7 +607,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
           // service with a fixed notification for the whole shift, so the
           // location keeps updating with the screen off. Started while the
           // app is open (check-in), so no ACCESS_BACKGROUND_LOCATION.
-          foregroundNotificationConfig: trackingForegroundNotification(),
+          foregroundNotificationConfig: trackingForegroundNotification(
+            languageCode: languageCode,
+          ),
         );
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
         locationSettings = AppleSettings(
@@ -840,24 +848,42 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   ) => shift_rules.shiftClosedOnServer(data, shiftCheckInTime);
 }
 
+/// TAS-1049: the saved app language, or null. A failed read never blocks
+/// tracking: the notification falls back to Arabic.
+Future<String?> trackingNotificationLanguage() async {
+  try {
+    return LocaleProvider.savedLanguageCode(
+      await SharedPreferences.getInstance(),
+    );
+  } catch (e) {
+    debugPrint('⚠️ [DelegateTrackingEngine] app language unreadable: $e');
+    return null;
+  }
+}
+
 /// TAS-364: the shift notification (message 4.1 in
 /// USER-SCENARIOS/01-delegate-messages.md). Shown while tracking runs and
 /// removed when the session stops (check-out or logout).
-ForegroundNotificationConfig trackingForegroundNotification() =>
-    const ForegroundNotificationConfig(
-      notificationTitle: 'تسهيل: الشيفت شغال',
-      notificationText: 'موقعك بيتسجل لحد الانصراف',
-      enableWakeLock: true,
-      setOngoing: true,
-      // Release builds shrink resources and drop mipmap/ic_launcher (the
-      // geolocator default), so without an explicit icon Android replaced
-      // this notification with "<app> is running". launcher_icon is kept
-      // because the manifest and local notifications use it.
-      notificationIcon: AndroidResource(
-        name: 'launcher_icon',
-        defType: 'mipmap',
-      ),
-    );
+/// TAS-1049: in the app language; `en` is English, anything else Arabic
+/// (lookupAppLocalizations throws for other codes).
+ForegroundNotificationConfig trackingForegroundNotification({
+  String? languageCode,
+}) {
+  final l10n = lookupAppLocalizations(
+    Locale(languageCode == 'en' ? 'en' : 'ar'),
+  );
+  return ForegroundNotificationConfig(
+    notificationTitle: l10n.trackingNotificationTitle,
+    notificationText: l10n.trackingNotificationText,
+    enableWakeLock: true,
+    setOngoing: true,
+    // Release builds shrink resources and drop mipmap/ic_launcher (the
+    // geolocator default), so without an explicit icon Android replaced
+    // this notification with "<app> is running". launcher_icon is kept
+    // because the manifest and local notifications use it.
+    notificationIcon: AndroidResource(name: 'launcher_icon', defType: 'mipmap'),
+  );
+}
 
 /// TAS-783: the doc [DelegateTrackingEngine.holdStaleDoc] keeps the engine
 /// away from, by its `checkInTime` / `checkOutTime` (captured from the last
