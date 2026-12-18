@@ -1,6 +1,6 @@
 import * as functions from "firebase-functions/v1";
 import * as admin from "firebase-admin";
-import {photoPermissionNotifyUserIds} from "./photo_permission_notify_logic";
+import {photoPermissionNotifyUserIds, photoReviewNotifyTarget} from "./photo_permission_notify_logic";
 import {pushDataFor} from "./notification_push_logic";
 import {
   sendMulticastAndPrune,
@@ -132,8 +132,16 @@ export const onPhotoPermissionUpdated = functions.firestore
         return null;
       }
 
-      const requestedBy = after.requestedBy;
-      if (!requestedBy) return null;
+      // TAS-910: never a broadcast target (all, supervisor_*, phone_*, roles).
+      const requestedBy = photoReviewNotifyTarget(after.requestedBy);
+      if (!requestedBy) {
+        if (after.requestedBy) {
+          console.warn("onPhotoPermissionUpdated: requestedBy is a broadcast form, no notification", {
+            organizationId, companyId, permissionId,
+          });
+        }
+        return null;
+      }
 
       let notificationTitle = "تحديث إذن التصوير";
       let notificationBody = `تم تحديث حالة إذن التصوير لشركة ${after.companyName || ""}`;
@@ -305,6 +313,8 @@ export const onNotificationCreated = functions.firestore
   });
 
 export {delegateLoginV2} from "./delegate_login";
+// TAS-807: the super admin signs a delegate out of every chain.
+export {forceLogoutDelegatePerson} from "./force_logout_person";
 export {onDelegateLinkDeleted} from "./delegate_link_deleted";
 export {confirmDelegateOtp} from "./confirm_delegate_otp";
 export {staffPhoneLookup} from "./staff_phone_lookup";
@@ -335,7 +345,12 @@ export {setDelegateHold} from "./set_delegate_hold";
 export {supervisorReuploadDelegateDocument} from "./supervisor_delegate_doc_reupload";
 export {privilegedReuploadDelegateDocument} from "./privileged_delegate_doc_reupload";
 export {reviewDocReuploadRequest, remindPendingDocReuploads} from "./doc_reupload_request";
+export {onDelegateDirectDocWrite} from "./direct_doc_write";
 export {approveDelegateDocuments} from "./approve_delegate_documents";
+// TAS-666: delete_delegate requests decided on the server.
+export {approveDelegateDeleteRequest, onDeleteDelegateRequestCreated} from "./delete_delegate_request";
+// TAS-1020: a chain admin's direct delete removes the delegate from every chain of the company.
+export {deleteDelegateFromAllChains} from "./delete_delegate_all_chains";
 // TAS-711: «يخصم من الشركة» (super admin approval + the company balance).
 export {approveCompanyDeductionRequest, settleCompanyBalance} from "./company_deduction";
 export {getCompanySubscriptionTerms, verifyFreeChainRequest} from "./free_chain";
@@ -382,6 +397,7 @@ export {remindPendingLeaves} from "./leave_reminders";
 export {onLeaveRequestDecided, onUnbindRequestDecided} from "./request_decision_notify";
 export {onBranchLocationReportWritten} from "./branch_location_report_notify";
 export {delegateCheckIn, delegateCheckOut, branchAttendanceQr} from "./attendance_callables";
+export {requestPhotoPermission} from "./photo_permission_request";
 export {hrAddManualAttendance} from "./hr_manual_attendance";
 export {requestDelegatePhoneChange, confirmDelegatePhoneChange} from "./delegate_phone_change";
 export {onDelegateStatsWrite} from "./delegate_stats";

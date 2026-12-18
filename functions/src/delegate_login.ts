@@ -1,7 +1,8 @@
 import * as admin from "firebase-admin";
-import {logAppCheck} from "./app_check_log";
+import {appCheckEnforced, logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
-import {moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
+import {DelegatePhoneLinkError, ensureDelegatePhone, moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
+import {DELEGATE_OTP_SESSIONS, OTP_SESSION_TTL_MS} from "./delegate_otp_session_logic";
 import {unbindScopeKeys} from "./device_unbind_notify_logic";
 import {
   DelegateCandidate,
@@ -9,28 +10,24 @@ import {
   DELEGATE_MEMBERSHIPS_COLLECTION,
   buildCompactDelegateClaims,
   buildDelegateMembership,
-  candidateFromDelegateDoc,
   clearedRateLimit,
   createdAtMillis,
   decideDeviceBinding,
-  evaluateCandidates,
   lockStatus,
-  normalizeNationalId,
-  DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
   optionalDeviceLabel,
   parseOtpEnforcementEnabled,
-  phoneQueryVariants,
+  phoneToE164,
   rateLimitDocId,
+  nationalIdRateLimitDocId,
+  badCredentialsDetails,
   readString,
   recordFailedAttempt,
   stableDelegateAuthUid,
   DLG_UID_SCHEME,
   delegateAuthUid,
   requestedUidScheme,
-  collidingDelegateIds,
   validateDeviceId,
   validateLoginInput,
-  isStaffAccountRecord,
   deviceMismatchDetails,
   describeQueryError,
 } from "./delegate_login_logic";
@@ -38,9 +35,16 @@ import {SUPERVISOR_CONTACT_ROLE_SPELLINGS, pickSupervisorContact} from "./superv
 import {IP_WINDOW_MS, callerIp, ipWindowNext} from "./staff_phone_lookup_logic";
 import {hasDelegateIdentity, isDeletedDelegateStatus} from "./delegate_identity";
 // TAS-486: fail-closed delegate lookups.
-import {DelegateLookupFailedError, delegateLookupPlan, runDelegateLookups} from "./delegate_login_logic";
+import {DelegateLookupFailedError} from "./delegate_login_logic";
+// TAS-807: the person match shared with forceLogoutDelegatePerson, and the
+// requireReLogin clear after a successful token.
+import {matchDelegatePerson} from "./delegate_person_match";
+import {clearReLoginFlags} from "./force_logout_person";
+// TAS-884: membership + stored claims fail closed.
+import {persistDelegateSession} from "./delegate_login_persist";
+import {personCopies} from "./force_logout_logic";
 // TAS-507: one pending unbind request per (uid, device).
-import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequests} from "./delegate_login_logic";
+import {UnbindRequestRef, loginUnbindRequestId, resolveUnbindRequestsInTransaction} from "./delegate_login_logic";
 
 const RATE_LIMIT_COLLECTION = "delegate_login_rate_limits";
 const DEVICE_BINDINGS = "deviceBindings";
@@ -71,7 +75,7 @@ const UNBIND_REQUESTS = "device_unbind_requests";
  */
 export const delegateLoginV2 = functions
   .region("us-central1")
-  .runWith({ timeoutSeconds: 30, memory: "256MB" })
+  .runWith({timeoutSeconds: 30, memory: "256MB", enforceAppCheck: appCheckEnforced("delegateLoginV2")})
   .https.onCall(async (data: unknown, context) => {
     logAppCheck("delegateLoginV2", context);
     try {
@@ -129,17 +133,54 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
-  const candidates = await findCandidates(validated.phone, validated.nationalId);
-  const decision = evaluateCandidates(candidates);
+  // TAS-682: a second counter on the national ID. Read before the lookup,
+  // but it only replaces a failed answer (wrong_phone / wrong_national_id /
+  // not_found) with rate_limited: a login where both match is never blocked,
+  // so holding a national ID alone cannot lock its owner out.
+  const nidKey = nationalIdRateLimitDocId(validated.nationalId);
+  const nidLock = await readLock(nidKey);
 
-  // TAS-29: an unknown phone and a wrong national ID answer exactly the
-  // same, so the callable no longer tells which phones are registered.
-  if (decision.outcome === "not_found" || decision.outcome === "bad_credentials") {
+  // TAS-807: the person match (lookup, decision, staff guard, id collision)
+  // is shared with forceLogoutDelegatePerson; the refusals stay here.
+  // TAS-541: dlg_ uid only for builds that ask for it (older builds compare
+  // the Auth uid to the delegate doc id).
+  const uidScheme = requestedUidScheme(payload.uidScheme);
+  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
+  // or overwrite the claims of, a staff account whose uid was planted as a
+  // delegate doc id. TAS-476: checked before the device binding, so a refused
+  // attempt writes no binding, files no unbind request, consumes no approved
+  // request and returns no supervisor details. It always counts as a failure.
+  // TAS-541 (Grok round 2, note 1): checked on the doc id (legacy uid) and on
+  // the dlg_ uid, since the claims carry the doc id whatever the scheme. Any
+  // other id that is a staff uid is dropped from the claims.
+  const match = await matchDelegatePerson(validated, {
+    primaryAuthUids: (primaryId) => [stableDelegateAuthUid(primaryId), delegateAuthUid(primaryId, uidScheme)],
+  });
+  const candidates = match.candidates;
+  const decision = match.decision;
+
+  // TAS-682 (user decision 2026-12-01, replaces the single TAS-29 answer):
+  // say which field is wrong. Still unauthenticated + bad_credentials, so
+  // older builds show the generic message; details carry `field` only,
+  // never profile or supervisor data.
+  if (
+    decision.outcome === "not_found" ||
+    decision.outcome === "wrong_national_id" ||
+    decision.outcome === "wrong_phone"
+  ) {
     await writeFailure(phoneKey);
+    await writeFailure(nidKey);
+    if (nidLock.locked) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many attempts. Try again later.",
+        { reason: "rate_limited", retryAfterSeconds: nidLock.retryAfterSeconds },
+      );
+    }
     throw new functions.https.HttpsError(
       "unauthenticated",
       "Phone or national ID is incorrect.",
-      { reason: "bad_credentials" },
+      badCredentialsDetails(decision.outcome),
     );
   }
   if (decision.outcome === "profile_missing") {
@@ -170,20 +211,9 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     );
   }
 
-  // TAS-541: dlg_ uid only for builds that ask for it (older builds compare
-  // the Auth uid to the delegate doc id).
-  const uidScheme = requestedUidScheme(payload.uidScheme);
   const legacyUid = stableDelegateAuthUid(decision.primary.id);
   const uid = delegateAuthUid(decision.primary.id, uidScheme);
-  // TAS-22 (hotfix live on prod since 2026-11-20): never mint a token for,
-  // or overwrite the claims of, a staff account whose uid was planted as a
-  // delegate doc id. TAS-476: checked before the device binding, so a refused
-  // attempt writes no binding, files no unbind request, consumes no approved
-  // request and returns no supervisor details. It always counts as a failure.
-  // TAS-541 (Grok round 2, note 1): checked on the doc id (legacy uid) and on
-  // the dlg_ uid, since the claims carry the doc id whatever the scheme. Any
-  // other id that is a staff uid is dropped from the claims.
-  if (await isStaffAccount(legacyUid) || (uid !== legacyUid && await isStaffAccount(uid))) {
+  if (match.outcome === "staff") {
     await writeFailure(phoneKey);
     console.error("delegateLoginV2 refused: delegate id collides with a staff account", decision.primary.id);
     throw new functions.https.HttpsError(
@@ -192,18 +222,9 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       { reason: "account_inactive" },
     );
   }
-  const staffIds: string[] = [];
-  for (const id of decision.ids) {
-    if (id !== decision.primary.id && await isStaffAccount(stableDelegateAuthUid(id))) staffIds.push(id);
-  }
-  if (staffIds.length > 0) {
-    console.error("delegateLoginV2 dropped ids: delegate id collides with a staff account", staffIds);
-  }
-
   // TAS-541 (Grok note 3): an id another live doc holds for someone else
   // never reaches the claims. A colliding primary refuses the login.
-  const colliding = await collidingIdsFor(decision.ids, candidates, validated);
-  if (colliding.indexOf(decision.primary.id) !== -1) {
+  if (match.outcome === "collision") {
     await writeFailure(phoneKey);
     await recordIdCollision(decision.primary.id, candidates);
     console.error("delegateLoginV2 refused: delegate_id_collision", decision.primary.id);
@@ -214,15 +235,18 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       { reason: "account_inactive", inactiveReason: "id_collision" },
     );
   }
-  if (colliding.length > 0) {
-    console.error("delegateLoginV2 dropped ids: delegate_id_collision", colliding);
+  if (match.outcome !== "ok") {
+    // Unreachable: every refused decision returned above.
+    throw new functions.https.HttpsError("internal", "Sign-in is temporarily unavailable.", { reason: "unavailable" });
   }
-  const ids = decision.ids.filter(
-    (id) => colliding.indexOf(id) === -1 && staffIds.indexOf(id) === -1,
-  );
-  const profiles = candidates.filter(
-    (candidate) => ids.indexOf(candidate.id) !== -1,
-  );
+  if (match.staffIds.length > 0) {
+    console.error("delegateLoginV2 dropped ids: delegate id collides with a staff account", match.staffIds);
+  }
+  if (match.colliding.length > 0) {
+    console.error("delegateLoginV2 dropped ids: delegate_id_collision", match.colliding);
+  }
+  const ids = match.ids;
+  const profiles = match.profiles;
   const deviceDecision = await enforceDeviceBinding({
     uid,
     legacyUid,
@@ -243,6 +267,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   }
   if (deviceDecision.action === "mismatch") {
     await clearFailures(phoneKey);
+    await clearFailures(nidKey);
     throw new functions.https.HttpsError(
       "failed-precondition",
       "This account is bound to another device.",
@@ -275,50 +300,54 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       profiles: ids.length,
     });
   }
-  try {
-    await admin.firestore()
+  // TAS-884: both writes must land, or the sign-in fails closed (no token,
+  // no failed attempt recorded).
+  await persistDelegateSession({
+    delegateId: decision.primary.id,
+    bytes: fitted.bytes,
+    writeMembership: () => admin.firestore()
       .collection(DELEGATE_MEMBERSHIPS_COLLECTION)
       .doc(decision.primary.id)
       .set({
         ...buildDelegateMembership(profiles, ids),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         source: "delegateLoginV2",
-      });
-  } catch (error) {
-    console.error("delegateLoginV2 membership write failed", {
-      delegateId: decision.primary.id,
-      message: String((error as Error)?.message ?? error),
-    });
+      }),
+    storeClaims: () => storeDelegateClaims(admin.auth(), uid, claims),
+  });
+  const siblingUid = uid === legacyUid ? delegateAuthUid(decision.primary.id, DLG_UID_SCHEME) : legacyUid;
+  // TAS-896: the app runs the phone step when the server enforces OTP or the
+  // app says it will (Remote Config on before enforcement). The phone must
+  // sit on this Auth user before the app sends the code (sign-up is disabled,
+  // TAS-17), and an OTP session opens for confirmDelegateOtp.
+  const phoneStep = otpEnforcement || payload.otpStep === true;
+  if (phoneStep) {
+    await prepareOtpStep(uid, siblingUid, validated.phone, deviceDecision.deviceId, decision.primary.id);
+  } else {
+    // TAS-541: the OTP-linked phone follows the account this build uses, both
+    // ways (dlg_ build after a legacy one, and an older build after dlg_).
+    try {
+      await moveDelegatePhone(admin.auth(), siblingUid, uid);
+    } catch (error) {
+      console.error("delegateLoginV2 phone move failed", decision.primary.id);
+    }
   }
 
-  try {
-    // TAS-303: create the Auth user on the first login so the claims are
-    // stored on it, not only in this session's custom token.
-    await storeDelegateClaims(admin.auth(), uid, claims);
-  } catch (error) {
-    // TAS-674: never silent. A failed set leaves the stored user without
-    // claims, and the next ID token refresh drops role/orgId/companyId.
-    console.error("delegateLoginV2 claims update failed", {
-      delegateId: decision.primary.id,
-      bytes: fitted.bytes,
-      code: String((error as {code?: unknown})?.code ?? ""),
-      message: String((error as Error)?.message ?? error),
-    });
-  }
-  // TAS-541: the OTP-linked phone follows the account this build uses, both
-  // ways (dlg_ build after a legacy one, and an older build after dlg_).
-  try {
-    await moveDelegatePhone(
-      admin.auth(),
-      uid === legacyUid ? delegateAuthUid(decision.primary.id, DLG_UID_SCHEME) : legacyUid,
-      uid,
-    );
-  } catch (error) {
-    console.error("delegateLoginV2 phone move failed", decision.primary.id);
-  }
-
-  const token = await admin.auth().createCustomToken(uid, claims);
+  // TAS-1030: no developer claims in the token. They would stay in every ID
+  // token of this session and win over setCustomUserClaims (a phone change
+  // never reached it). storeDelegateClaims ran above (persistDelegateSession),
+  // so the session reads the stored claims and later changes on refresh.
+  const token = await admin.auth().createCustomToken(uid);
+  // TAS-807: only after the token exists (a failed token clears nothing).
+  // Best effort, never throws: a failed clear does not fail the sign-in.
+  // With OTP on, this runs before the OTP step; the app decides by the
+  // forceLogoutAt stamp, not by this flag (TAS-807 part 2).
+  // TAS-807 / Grok review 15:42: clear the flag on every copy the forced
+  // sign-out stamps (any status), not only the copies this sign-in uses, so
+  // a suspended or pending copy activated later does not sign out again.
+  await clearReLoginFlags(personCopies(candidates));
   await clearFailures(phoneKey);
+  await clearFailures(nidKey);
   console.log("delegateLoginV2 success", {
     delegateId: decision.primary.id,
     profiles: ids.length,
@@ -370,6 +399,52 @@ async function mismatchContact(
 }
 
 /** Server switch. Missing doc / read error => false so login stays open. */
+/**
+ * TAS-896: puts the login phone on the Auth user and opens the OTP session.
+ * Fails closed: without a linked phone the app's code cannot be sent, so the
+ * sign-in stops with a fixed reason instead of a token. Logs carry no phone.
+ */
+async function prepareOtpStep(
+  uid: string,
+  siblingUid: string,
+  phone: string,
+  deviceId: string,
+  delegateId: string,
+): Promise<void> {
+  try {
+    const result = await ensureDelegatePhone(admin.auth(), uid, [siblingUid], phoneToE164(phone));
+    if (result !== "already") console.log("delegateLoginV2 otp phone", {delegateId, result});
+  } catch (error) {
+    const reason = error instanceof DelegatePhoneLinkError ? error.reason : "otp_phone_unavailable";
+    console.error("delegateLoginV2 otp phone failed", {delegateId, reason});
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      reason === "phone_linked_elsewhere" ?
+        "This phone number belongs to another account." :
+        "Phone verification is temporarily unavailable.",
+      {reason},
+    );
+  }
+  const nowMs = Date.now();
+  try {
+    await admin.firestore().collection(DELEGATE_OTP_SESSIONS).doc(uid).set({
+      uid,
+      delegateId,
+      deviceId,
+      createdAt: admin.firestore.Timestamp.fromMillis(nowMs),
+      expiresAt: admin.firestore.Timestamp.fromMillis(nowMs + OTP_SESSION_TTL_MS),
+      consumedAuthTime: null,
+    });
+  } catch (error) {
+    console.error("delegateLoginV2 otp session write failed", {delegateId});
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Phone verification is temporarily unavailable.",
+      {reason: "otp_phone_unavailable"},
+    );
+  }
+}
+
 async function readOtpEnforcementEnabled(): Promise<boolean> {
   try {
     const snap = await admin.firestore().doc(OTP_ENFORCEMENT_DOC).get();
@@ -378,33 +453,6 @@ async function readOtpEnforcementEnabled(): Promise<boolean> {
     console.error("delegateLoginV2 otp enforcement read failed");
     return false;
   }
-}
-
-/**
- * TAS-541: ids in this login that another live delegate doc (same doc id,
- * other path) holds for a different person. Found by the `uid` field
- * (collection-group index); a copy with no `uid` field is not seen until the
- * TAS-540 backfill.
- */
-async function collidingIdsFor(
-  ids: string[],
-  candidates: DelegateCandidate[],
-  login: { phone: string; nationalId: string },
-): Promise<string[]> {
-  if (ids.length === 0) return [];
-  // Firestore "in" takes 10 values: query every id, in chunks (fail closed).
-  const docs: admin.firestore.QueryDocumentSnapshot[] = [];
-  for (let i = 0; i < ids.length; i += 10) {
-    const part = await admin.firestore().collectionGroup("delegates")
-      .where("uid", "in", ids.slice(i, i + 10)).get();
-    docs.push(...part.docs);
-  }
-  const snap = { docs };
-  const others = snap.docs
-    .filter((doc) => ids.indexOf(doc.id) !== -1)
-    .map((doc) => ({ id: doc.id, path: doc.ref.path, data: doc.data() as Record<string, unknown> }));
-  const ownPaths = new Set(candidates.map((c) => c.path).filter((p): p is string => !!p));
-  return collidingDelegateIds(ids, others, ownPaths, login);
 }
 
 /**
@@ -427,22 +475,6 @@ async function recordIdCollision(id: string, candidates: DelegateCandidate[]): P
   } catch (error) {
     console.error("delegateLoginV2 collision record failed", id);
   }
-}
-
-async function isStaffAccount(uid: string): Promise<boolean> {
-  let record: admin.auth.UserRecord | null = null;
-  try {
-    record = await admin.auth().getUser(uid);
-  } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (code !== "auth/user-not-found") throw error;
-  }
-  const userDoc = await admin.firestore().collection("users").doc(uid).get();
-  return isStaffAccountRecord({
-    claimRole: record?.customClaims?.role,
-    hasPassword: !!record?.providerData.some((p) => p.providerId === "password"),
-    userDocRole: userDoc.exists ? userDoc.get("role") : "",
-  });
 }
 
 // TAS-29: per caller IP window on top of the per-phone lock, so the callable
@@ -566,11 +598,20 @@ async function enforceDeviceBinding(input: {
       : null;
     const fixedSnap = await tx.get(fixedRequestRef);
     const fixedData = fixedSnap.exists ? fixedSnap.data() || {} : null;
-    const requests = resolveUnbindRequests({
+    // TAS-547 / TAS-545: every request this transaction may write that is not
+    // the fixed doc (pending to update, approved to consume, superseded ones
+    // to cancel) is read again here first, so only the fresh copy is written.
+    const requests = await resolveUnbindRequestsInTransaction({
       queried,
       fixed: fixedData ? unbindRequestRef(fixedSnap.id, fixedData) : null,
+      fixedId: fixedRequestRef.id,
       deviceId: input.deviceId,
       legacyDeviceId: input.legacyDeviceId,
+      readRequests: async (ids) => {
+        const snaps = await tx.getAll(...ids.map((id) => db.collection(UNBIND_REQUESTS).doc(id)));
+        return snaps.map((requestSnap) =>
+          requestSnap.exists ? unbindRequestRef(requestSnap.id, requestSnap.data() || {}) : null);
+      },
     });
     const approved = requests.approved;
     const pending = requests.pending;
@@ -614,6 +655,9 @@ async function enforceDeviceBinding(input: {
         boundDeviceId: decision.boundDeviceId,
       });
       if (requests.write === "update") {
+        // TAS-547: the request may be the delegate's own (submitUnbindRequest
+        // in the app) with their own reason: keep it.
+        delete payload.reason;
         tx.set(requestRef, payload, { merge: true });
       } else {
         tx.create(requestRef, { ...payload, createdAt: admin.firestore.FieldValue.serverTimestamp() });
@@ -646,6 +690,22 @@ async function enforceDeviceBinding(input: {
         consumedAt: now,
         consumedDeviceId: decision.deviceId,
       });
+      // TAS-545: the bind closes every other approved request (an old one for
+      // another device, an admin reset) and this device's pending ones. All
+      // were read in this transaction and are still open, so a decision or a
+      // consume made meanwhile is never overwritten (the transaction retries).
+      // The status moves away from pending/approved without a decision, so
+      // onUnbindRequestDecided sends nothing to the delegate.
+      const superseded = new Set([...requests.supersededApprovedIds, ...requests.supersededPendingIds]);
+      superseded.delete(decision.consumeRequestId);
+      for (const id of superseded) {
+        tx.update(db.collection(UNBIND_REQUESTS).doc(id), {
+          status: "cancelled",
+          cancelledReason: "superseded_by_bind",
+          supersededBy: decision.consumeRequestId,
+          cancelledAt: now,
+        });
+      }
     }
     return decision;
   });
@@ -757,55 +817,4 @@ async function mirrorBoundDevice(
       }
     }
   }));
-}
-
-async function findCandidates(
-  phone: string,
-  nationalId: string,
-): Promise<DelegateCandidate[]> {
-  const variants = phoneQueryVariants(phone);
-  const docs = await queryDelegates(variants, nationalId);
-  const candidates: DelegateCandidate[] = [];
-  const seen = new Set<string>();
-
-  for (const doc of docs) {
-    if (seen.has(doc.ref.path)) continue;
-    seen.add(doc.ref.path);
-    // TAS-674: shared with scripts/backfill-delegate-claims.js.
-    const candidate = candidateFromDelegateDoc(
-      doc.ref.path,
-      doc.id,
-      doc.data() as Record<string, unknown>,
-      {phone, nationalId},
-    );
-    if (candidate) candidates.push(candidate);
-  }
-
-  return candidates;
-}
-
-// TAS-486: any failed lookup throws DelegateLookupFailedError (fail closed).
-// It is thrown inside findCandidates, before writeFailure, so a server fault
-// never counts as a wrong attempt, and the catch in delegateLoginV2 answers
-// internal + reason "unavailable" ("try again"), not bad_credentials.
-async function queryDelegates(
-  variants: string[],
-  nationalId: string,
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const db = admin.firestore();
-  const docs = await runDelegateLookups<admin.firestore.QueryDocumentSnapshot>(
-    delegateLookupPlan(variants, normalizeNationalId(nationalId)),
-    async (field, value, startAfter) => {
-      let query: admin.firestore.Query = db.collectionGroup("delegates")
-        .where(field, "==", value)
-        .orderBy(admin.firestore.FieldPath.documentId())
-        .limit(DELEGATE_LOGIN_LOOKUP_PAGE_SIZE);
-      if (startAfter) query = query.startAfter(startAfter);
-      return (await query.get()).docs;
-    },
-    DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
-  );
-  const byPath = new Map<string, admin.firestore.QueryDocumentSnapshot>();
-  for (const doc of docs) byPath.set(doc.ref.path, doc);
-  return Array.from(byPath.values());
 }

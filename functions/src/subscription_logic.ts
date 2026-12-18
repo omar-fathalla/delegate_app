@@ -9,6 +9,8 @@
  * - One subscription per delegate covers all chains (add_organization is free).
  */
 
+import {requestTypeOf} from "./request_type";
+
 export const TIME_ZONE = "Africa/Cairo";
 export const PERIOD_FEE_EGP = 500;
 export const MONTHS_PER_PERIOD = 6;
@@ -431,7 +433,7 @@ function str(v: unknown): string {
  */
 export function isAppAddedRegistration(requestId: string, data: Record<string, unknown>): boolean {
   return (
-    str(data.requestType || REQUEST_TYPE_NEW) === REQUEST_TYPE_NEW &&
+    requestTypeOf(data) === REQUEST_TYPE_NEW &&
     str(data.status) === "approved" &&
     str(data.supervisorUid) !== "" &&
     str(data.existingDelegateUid) === "" &&
@@ -441,7 +443,7 @@ export function isAppAddedRegistration(requestId: string, data: Record<string, u
 
 /** Delegate uids a request pays for (new_delegate: itself; renewal: the selected list). */
 export function coveredUids(requestId: string, data: Record<string, unknown>): string[] {
-  const type = str(data.requestType || REQUEST_TYPE_NEW);
+  const type = requestTypeOf(data);
   if (type === REQUEST_TYPE_NEW) return [requestId];
   if (type === REQUEST_TYPE_RENEWAL && Array.isArray(data.coveredDelegateUids)) {
     return [...new Set(data.coveredDelegateUids.map(str).filter((u) => u !== ""))];

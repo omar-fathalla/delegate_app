@@ -13,6 +13,19 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 
+/// TAS-681: [AuthRemoteDataSource.refreshDelegateProfiles] result.
+class DelegateProfilesRead {
+  final List<DelegateModel> delegates;
+  final bool fromServer;
+  final Set<String>? allowedIds;
+
+  const DelegateProfilesRead({
+    required this.delegates,
+    required this.fromServer,
+    this.allowedIds,
+  });
+}
+
 abstract class AuthRemoteDataSource {
   /// Staff lookup by phone. Uses `staffPhoneLookup` when it is deployed.
   /// Falls back to the `users` collection only when that callable is missing.
@@ -25,7 +38,9 @@ abstract class AuthRemoteDataSource {
   /// collectionGroup('delegates') phone query as login; the rules allow it
   /// for the phones in the delegate token). Used to refresh the
   /// «تبديل المنظمة» list, which [getDelegatesByPhone] (staff only) never did.
-  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber);
+  /// TAS-681: also says whether every snapshot came from the server, and
+  /// which delegate ids the last sign-in allowed.
+  Future<DelegateProfilesRead> refreshDelegateProfiles(String phoneNumber);
 
   /// Verifies phone + national ID with `delegateLoginV2`, then signs in with
   /// the returned custom token. Does not compare the national ID on the device.
@@ -157,10 +172,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   Failure _failureForDelegateLogin(DelegateLoginException error) {
     switch (error.reason) {
       case 'not_found':
-      case 'bad_credentials':
         return const DelegateCredentialsFailure(
           'رقم الهاتف أو الرقم القومي غير صحيح',
         );
+      case 'bad_credentials':
+        // TAS-682: details.field says which one is wrong.
+        return delegateCredentialsFailureFor(error.details['field']);
       case 'account_inactive':
         // TAS-450: the server says why (details.inactiveReason); older
         // servers send no reason and the generic message stays.
@@ -172,6 +189,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         // TAS-373: a supervisor replaced the ID card; review, not suspension.
         return const AuthFailure(
           'بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.',
+        );
+      // TAS-896: the phone step of the login could not be prepared.
+      case 'phone_linked_elsewhere':
+        return const AuthFailure(
+          'رقم الجوال مرتبط بحساب آخر، فلا يمكن إرسال رمز التحقق. تواصل مع الدعم الفني.',
+          'phone_linked_elsewhere',
+        );
+      case 'otp_phone_unavailable':
+        return const AuthFailure(
+          'تعذر تجهيز التحقق من رقم الجوال. يرجى المحاولة مرة أخرى.',
+          'otp_phone_unavailable',
         );
       case 'rate_limited':
         return const DelegateRateLimitFailure(
@@ -189,6 +217,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               .trim(),
           requestCreatedAtMs: at is num ? at.toInt() : null,
         );
+      // TAS-1035: App Check rejected the request; not the delegate's data.
+      case 'app_check':
+        return const AuthFailure(appCheckRejectedMessage, 'app_check');
       case 'invalid_device':
         return const AuthFailure(
           'تعذر قراءة معرّف هذا الجهاز. أعد فتح التطبيق وحاول مرة أخرى.',
@@ -277,8 +308,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   Future<List<DelegateModel>> _loadDelegateModelsByPhone(
-    String normalizedPhone,
-  ) async {
+    String normalizedPhone, {
+    void Function(bool fromServer)? onRead,
+  }) async {
     final variants = egyptianPhoneVariants(normalizedPhone);
     final byPath = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
 
@@ -287,6 +319,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         firestore.collectionGroup('delegates').where(field, whereIn: variants),
         'delegate login $field',
       );
+      // TAS-681: `serverAndCache` offline returns the cache without an
+      // error, so the snapshot itself says where it came from.
+      onRead?.call(snap != null && !snap.metadata.isFromCache);
       for (final doc
           in snap?.docs ??
               const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
@@ -299,6 +334,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       try {
         await collect('phone');
       } catch (error) {
+        onRead?.call(false);
         debugPrint('delegate phone-field fallback skipped: $error');
       }
     }
@@ -378,8 +414,48 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<List<DelegateModel>> refreshDelegateProfiles(String phoneNumber) {
-    return _loadDelegateModelsByPhone(_normalizePhone(phoneNumber));
+  Future<DelegateProfilesRead> refreshDelegateProfiles(String phoneNumber) async {
+    var fromServer = true;
+    final models = await _loadDelegateModelsByPhone(
+      _normalizePhone(phoneNumber),
+      onRead: (server) => fromServer = fromServer && server,
+    );
+    return DelegateProfilesRead(
+      delegates: models,
+      fromServer: fromServer,
+      // Nothing read: the merge keeps the saved list, no allow list needed
+      // (and no extra wait offline).
+      allowedIds: models.isEmpty ? null : await _signInAllowedDelegateIds(),
+    );
+  }
+
+  /// TAS-681: the delegate ids the last sign-in allowed: the `delegateIds`
+  /// claim, or `delegate_memberships/{delegateId}` when the claim was
+  /// dropped to fit the size limit (TAS-674), else the primary id alone.
+  /// Null when nothing is known.
+  Future<Set<String>?> _signInAllowedDelegateIds() async {
+    try {
+      final user = firebaseAuth.currentUser;
+      if (user == null) return null;
+      final claims = (await user.getIdTokenResult()).claims ?? const {};
+      final primary = claims['delegateId'];
+      final ids = <String>{if (primary is String && primary.isNotEmpty) primary};
+      final listed = claims['delegateIds'];
+      if (listed is List) return {...ids, ...listed.whereType<String>()};
+      final memberOf = ids.isNotEmpty ? ids.first : user.uid;
+      final doc = await firestore
+          .collection('delegate_memberships')
+          .doc(memberOf)
+          .get()
+          .timeout(const Duration(seconds: 8));
+      final stored = doc.data()?['delegateIds'];
+      if (stored is List) return {...ids, ...stored.whereType<String>()};
+      // No list anywhere: the primary id is still known to be allowed.
+      return ids.isEmpty ? null : ids;
+    } catch (error) {
+      debugPrint('delegate allowed ids unavailable: $error');
+    }
+    return null;
   }
 
   @override
@@ -527,8 +603,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       return [model];
     } on StaffPhoneLookupException catch (error) {
       // TAS-655: which call failed (before or after the password).
-      debugPrint('staff lookup failed: ${error.reason} '
-          '(signed in: ${firebaseAuth.currentUser != null})');
+      debugPrint(
+        'staff lookup failed: ${error.reason} '
+        '(signed in: ${firebaseAuth.currentUser != null})',
+      );
       // TAS-655: no users-query fallback; it is denied by the rules and
       // turned every lookup failure into «ضعف الاتصال».
       if (error.reason == 'no_network') {
@@ -542,6 +620,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'النت بطيء. استنى ثواني وجرّب تاني.',
           'slow_network',
         );
+      }
+      // TAS-1035: App Check rejected the lookup; not the phone or password.
+      if (error.reason == 'app_check') {
+        throw const AuthFailure(appCheckRejectedMessage, 'app_check');
       }
       if (error.reason == 'retry' || error.reason == 'unavailable') {
         throw const AuthFailure('فيه مشكلة عندنا. جرّب تاني.', 'unavailable');
@@ -686,12 +768,29 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ? UserRole.branchesMarketingManager
         : UserRole.admin;
 
+    // TAS-998: displayName / fullName / name, then firstName + lastName. A
+    // marketing account with no name stays empty (its screens show the role
+    // name, and «Check» writes «مشرف الصالة»); other staff keep «Admin».
     final displayName = _stringField(userData, const [
       'displayName',
       'fullName',
       'name',
     ]);
-    final resolvedName = displayName.isEmpty ? 'Admin' : displayName;
+    final joinedName = [
+      _stringField(userData, const ['firstName']),
+      _stringField(userData, const ['lastName']),
+    ].where((part) => part.isNotEmpty).join(' ');
+    final isMarketingRole =
+        mappedRole == UserRole.marketing ||
+        mappedRole == UserRole.marketingPromotion ||
+        mappedRole == UserRole.branchesMarketingManager;
+    final resolvedName = displayName.isNotEmpty
+        ? displayName
+        : joinedName.isNotEmpty
+        ? joinedName
+        : isMarketingRole
+        ? ''
+        : 'Admin';
 
     return DelegateModel(
       uid: uid,
@@ -705,7 +804,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       phoneNumber: normalizedPhone,
       gender: DelegateGender.male,
       position: DelegatePosition.supervisor,
-      birthDate: DateTime.now(),
+      birthDate: null,
       organizationUID: _stringField(userData, const [
         'organizationUID',
         'organizationId',

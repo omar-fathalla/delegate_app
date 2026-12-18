@@ -43,9 +43,10 @@ appId: com.tashil.delegate.dev
     visible: "كل الفروع"
     timeout: 10000
 
-# History: a day row of the month («السبت، 28 نوفمبر 2026 | 3»).
+# History: a day row of the month («السبت، 28 نوفمبر 2026 | 3»). Any month
+# and year: a fixed month name failed once the month changed.
 - scrollUntilVisible:
-    element: ".*، \\d+ نوفمبر 2026.*"
+    element: ".*، \\d+ \\S+ \\d{4}.*"
     direction: DOWN
     timeout: 15000
     visibilityPercentage: 30

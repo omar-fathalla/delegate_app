@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:io';
 
@@ -16,7 +17,6 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -173,9 +173,10 @@ class _PhotoDetailsPageState extends State<PhotoDetailsPage> {
     if (sent && mounted) Navigator.of(context).pop(true);
   }
 
-  String _fullTime(DateTime t) => DateFormat(
-    'EEEE، d MMMM • h:mm a',
+  String _fullTime(DateTime t) => fullDayDateFormat(
     Localizations.localeOf(context).languageCode,
+    withYear: false,
+    suffix: ' • h:mm a',
   ).format(t);
 
   /// «منذ ساعتين», «أمس», «منذ 3 أيام» (7).

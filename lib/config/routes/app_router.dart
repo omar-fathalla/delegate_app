@@ -5,21 +5,20 @@ import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart'
 import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
 import 'package:delegate_app/features/update/presentation/pages/update_required_screen.dart';
-import 'package:delegate_app/features/home/presentation/pages/main_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/profile/presentation/pages/user_profile_screen.dart';
 import 'package:delegate_app/features/profile/presentation/pages/profile_screen.dart';
 import 'package:delegate_app/features/profile/presentation/bloc/profile_bloc.dart';
-import 'package:delegate_app/features/admin/presentation/pages/admin_main_screen.dart';
-import 'package:delegate_app/web/admin_desktop/admin_desktop_shell_web.dart';
+// TAS-528: role shells come through role_shells.dart (deferred on web);
+// never import a shell screen here, or it lands back in main.dart.js.
+import 'package:delegate_app/config/routes/role_shells/role_shells.dart';
+import 'package:delegate_app/web/admin_desktop/admin_desktop_shell_routing.dart';
 import 'package:delegate_app/web/hr_system/web_hr_system_redirect_web.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/presentation/pages/branch_details_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/company_details_screen.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/entities/company.dart';
-import 'package:delegate_app/features/marketing/presentation/pages/marketing_main_screen.dart';
-import 'package:delegate_app/features/accountant/presentation/pages/accountant_main_screen.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_access_gate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
@@ -34,12 +33,12 @@ import 'package:delegate_app/features/feedback/presentation/pages/submit_feedbac
 import 'package:delegate_app/features/feedback/presentation/pages/my_feedbacks_screen.dart';
 import 'package:delegate_app/features/feedback/presentation/pages/admin_feedbacks_screen.dart';
 import 'package:delegate_app/features/admin/presentation/pages/company_search_screen.dart';
-import 'package:delegate_app/features/marketing_search/presentation/pages/marketing_search_screen.dart';
 import 'package:delegate_app/features/feedback/presentation/bloc/feedback_bloc.dart';
 import 'package:delegate_app/features/feedback/presentation/bloc/admin_feedback_bloc.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:delegate_app/core/services/analytics_trackers.dart';
 
 // Photo Permission Feature Imports
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
@@ -52,6 +51,9 @@ import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_
 
 final appRouter = GoRouter(
   initialLocation: '/',
+  // TAS-683: named pageless routes only; router pages are reported by
+  // attachAnalyticsRouteTracking (main.dart). No-op outside store builds.
+  observers: [AnalyticsNavigatorObserver()],
   // Forced update (TAS-66): while the gate blocks, every location (deep links,
   // notification taps, the logout redirect in main.dart) lands on the update
   // page. Re-evaluated whenever the gate decision changes.
@@ -85,7 +87,7 @@ final appRouter = GoRouter(
       // Splash → login: M3 fade-through (90ms out + 210ms in). The header
       // colour equals the splash colour, so only the sheet content fades in.
       pageBuilder: (context, state) {
-        AdminDesktopShellWeb.clearPendingPage();
+        AdminDesktopShellRouting.clearPendingPage();
         return AppMotionPage.fadeThrough(
           state: state,
           child: const LoginScreen(),
@@ -95,7 +97,7 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/hr/login',
       pageBuilder: (context, state) {
-        AdminDesktopShellWeb.clearPendingPage();
+        AdminDesktopShellRouting.clearPendingPage();
         return AppMotionPage.fadeThrough(
           state: state,
           child: const HrLoginScreen(),
@@ -120,7 +122,7 @@ final appRouter = GoRouter(
         }
         return AppMotionPage.fadeThrough(
           state: state,
-          child: MainScreen(
+          child: delegateHomeShell(
             key: ValueKey('${delegate.uid}_${delegate.organizationUID}_${delegate.companyUID}'),
             delegate: delegate,
           ),
@@ -135,7 +137,7 @@ final appRouter = GoRouter(
         final page = state.uri.queryParameters['p'];
         if (delegate == null) {
           if (WebRuntimePolicy.isWeb) {
-            AdminDesktopShellWeb.takeInitialPage(
+            AdminDesktopShellRouting.takeInitialPage(
               signedIn: false,
               useShell: false,
               queryPage: page,
@@ -147,7 +149,7 @@ final appRouter = GoRouter(
           );
         }
         if (WebHrSystemRedirect.appliesTo(delegate)) {
-          AdminDesktopShellWeb.clearPendingPage();
+          AdminDesktopShellRouting.clearPendingPage();
           return AppMotionPage.fadeThrough(
             state: state,
             child: WebHrSystemRedirect(delegate: delegate),
@@ -158,17 +160,17 @@ final appRouter = GoRouter(
           // Web-only desktop shell (>= 840dp); mobile/narrow keep AdminMainScreen.
           child: Builder(
             builder: (context) {
-              final useShell = AdminDesktopShellWeb.shouldUse(context, delegate);
-              final initial = AdminDesktopShellWeb.takeInitialPage(
+              final useShell = AdminDesktopShellRouting.shouldUse(context, delegate);
+              final initial = AdminDesktopShellRouting.takeInitialPage(
                 signedIn: true,
                 useShell: useShell,
                 queryPage: page,
               );
-              if (!useShell) {
-                return AdminMainScreen(delegate: delegate);
-              }
-              return AdminDesktopShellWeb(
-                  delegate: delegate, initialPage: initial);
+              return adminHomeShell(
+                delegate: delegate,
+                useShell: useShell,
+                initialPage: initial,
+              );
             },
           ),
         );
@@ -186,7 +188,7 @@ final appRouter = GoRouter(
         }
         return AppMotionPage.fadeThrough(
           state: state,
-          child: MarketingMainScreen(delegate: delegate),
+          child: marketingHomeShell(delegate: delegate),
         );
       },
     ),
@@ -202,7 +204,7 @@ final appRouter = GoRouter(
         }
         return AppMotionPage.fadeThrough(
           state: state,
-          child: AccountantMainScreen(delegate: delegate),
+          child: accountantHomeShell(delegate: delegate),
         );
       },
     ),
@@ -279,6 +281,8 @@ final appRouter = GoRouter(
           child: TaskDetailsLoaderScreen(
             taskId: taskId,
             delegate: delegate,
+            // TAS-532: the chain the task lives in (push / notification).
+            org: taskOrgParam(state.uri.queryParameters['org']),
           ),
         );
       },
@@ -373,7 +377,7 @@ final appRouter = GoRouter(
         final organizationUID = state.extra as String?;
         return AppMotionPage.sharedAxis(
           state: state,
-          child: MarketingSearchScreen(organizationUID: organizationUID),
+          child: marketingSearchShell(organizationUID: organizationUID),
         );
       },
     ),

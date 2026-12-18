@@ -333,3 +333,37 @@ export function mirrorUserStatusPlan(opts: {
   }
   return null;
 }
+
+/**
+ * TAS-1020: the writes that still make sense after re-reading the copies
+ * right before writing ([livePaths]: copy paths that exist now).
+ * - A delegate with no copy left in any chain (deleted from every chain
+ *   meanwhile) gets no write at all: no create, no copy merge, no users merge.
+ * - A copy merge goes only to a copy that still exists (a merge set on a
+ *   deleted copy would bring it back as a stub).
+ */
+export function keepLiveWrites<
+  C extends {uid: string},
+  M extends {uid: string; kind: "copy" | "user"; ref: {path: string}},
+>(opts: {
+  creates: C[];
+  merges: M[];
+  livePaths: Set<string>;
+  chainIds: string[];
+  copyPath: (uid: string, orgId: string) => string;
+}): {creates: C[]; merges: M[]; goneUids: string[]} {
+  const alive = new Map<string, boolean>();
+  const isAlive = (uid: string) => {
+    let v = alive.get(uid);
+    if (v === undefined) {
+      v = opts.chainIds.some((o) => opts.livePaths.has(opts.copyPath(uid, o)));
+      alive.set(uid, v);
+    }
+    return v;
+  };
+  const creates = opts.creates.filter((c) => isAlive(c.uid));
+  const merges = opts.merges.filter((m) =>
+    isAlive(m.uid) && (m.kind === "user" || opts.livePaths.has(m.ref.path)));
+  const goneUids = [...new Set([...opts.creates, ...opts.merges].map((w) => w.uid))].filter((u) => !isAlive(u));
+  return {creates, merges, goneUids};
+}

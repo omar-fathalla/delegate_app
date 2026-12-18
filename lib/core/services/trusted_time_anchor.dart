@@ -132,3 +132,50 @@ OfflineTimeCapture decideOfflineCapture({
     syncedAtMs: anchor.serverMs,
   );
 }
+
+/// TAS-556: a photo's capture time and whether it came from the server's
+/// clock. [at] is always UTC (the instant stored as `deviceCapturedAt`).
+class TrustedNow {
+  TrustedNow({required DateTime at, required this.trusted}) : at = at.toUtc();
+
+  final DateTime at;
+  final bool trusted;
+
+  @override
+  String toString() => 'TrustedNow($at, trusted: $trusted)';
+}
+
+/// TAS-556: pure decision behind [TrustedTimeService.nowWithTrust]. One
+/// reading gives both the time and the flag, in this order:
+/// 1. synced in this run and the boot clock works: server time at the sync
+///    plus the boot clock since then (counts deep sleep, ignores the phone's
+///    clock), trusted;
+/// 2. synced in this run, no boot clock (web, tests): server time plus the
+///    stopwatch, trusted;
+/// 3. not synced in this run: [offline] (the saved anchor, like an offline
+///    check-in), or the phone's clock untrusted when there is no anchor store.
+TrustedNow decideTrustedNow({
+  required bool syncedThisRun,
+  required int baseServerMs,
+  required int? bootAtSyncMs,
+  required int? bootNowMs,
+  required int stopwatchMs,
+  required int wallNowMs,
+  required OfflineTimeCapture? Function() offline,
+}) {
+  DateTime utc(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  if (syncedThisRun) {
+    if (bootAtSyncMs != null && bootNowMs != null && bootNowMs >= bootAtSyncMs) {
+      return TrustedNow(
+        at: utc(baseServerMs + (bootNowMs - bootAtSyncMs)),
+        trusted: true,
+      );
+    }
+    return TrustedNow(at: utc(baseServerMs + stopwatchMs), trusted: true);
+  }
+  final capture = offline();
+  if (capture != null) {
+    return TrustedNow(at: utc(capture.atMs), trusted: capture.trusted);
+  }
+  return TrustedNow(at: utc(wallNowMs), trusted: false);
+}

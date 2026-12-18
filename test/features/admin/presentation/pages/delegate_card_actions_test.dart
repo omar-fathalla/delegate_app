@@ -1,6 +1,8 @@
 // TAS-601: the delegate card's ⋮ menu keeps the pills' conditions per role.
 import 'package:delegate_app/features/admin/presentation/pages/admin_delegates_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,7 +60,8 @@ void main() {
     ]);
   });
 
-  test('company supervisor on a Fathalla delegate: no delete request', () {
+  // TAS-802: the delete request shows on Fathalla delegates too.
+  test('company supervisor on a Fathalla delegate: delete request', () {
     final sup = _d(uid: 'sup', role: UserRole.admin);
     final fathalla = _d(
       uid: 'del-f',
@@ -70,7 +73,7 @@ void main() {
       delegate: fathalla,
       showHold: false,
     );
-    expect(actions, isNot(contains(DelegateCardAction.deleteRequest)));
+    expect(actions, contains(DelegateCardAction.deleteRequest));
     expect(actions, contains(DelegateCardAction.penalty));
   });
 
@@ -116,6 +119,9 @@ void main() {
       String? picked;
       await t.pumpWidget(
         MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Center(
               child: DelegateActionsMenuButton(

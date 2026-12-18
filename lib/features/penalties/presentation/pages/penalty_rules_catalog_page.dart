@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/design/money.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +7,9 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
 import 'package:delegate_app/features/penalties/data/models/penalty_rule_model.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_money.dart';
 
 /// Item representation for the catalog that merges live Firestore rule data
 /// with operational actions/details from the standard schedule.
@@ -54,14 +56,32 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
   bool _isLoading = true;
   List<CatalogViolationItem> _allRules = [];
 
+  /// TAS-767: the rules are shared by every company. A viewer of one
+  /// company sees its currency (AED / EGP); a viewer without a company
+  /// (super admin) sees the numbers alone.
+  final _currencies = CompanyCurrencyCache();
+
+  String get _viewerCompanyId => widget.currentDelegate.companyUID.trim();
+
+  PayrollCurrency? get _currency =>
+      _viewerCompanyId.isEmpty ? null : _currencies.of(_viewerCompanyId);
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _currencies.addListener(_onCurrencies);
+    _currencies.ensure([_viewerCompanyId]);
     _loadRules();
   }
 
   @override
   void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    _currencies.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -85,11 +105,14 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       List<CatalogViolationItem> loaded = [];
 
       if (snapshot.docs.isNotEmpty) {
-        final rulesList = snapshot.docs
-            .map((doc) => PenaltyRuleModel.fromFirestore(doc))
-            .toList();
-
-        int counter = 1;
+        // TAS-930: same order as the "record violation" sheet, and the
+        // official number N of `standard_N` as the item number, so one rule
+        // shows one number everywhere. Custom rules continue after the
+        // highest official number.
+        final rulesList = sortPenaltyRules(
+          snapshot.docs.map((doc) => PenaltyRuleModel.fromFirestore(doc)),
+        );
+        final numbers = penaltyRuleDisplayNumbers(rulesList);
         for (final r in rulesList) {
           // Find matching entry in standard schedule for operational notes if available
           StandardViolation? matchedStandard;
@@ -106,7 +129,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
           loaded.add(
             CatalogViolationItem(
               id: r.id,
-              displayIndex: counter++,
+              displayIndex: numbers[r.id]!,
               title: r.title,
               defaultFine: r.defaultFine,
               repeatedFine: r.repeatedFine ?? matchedStandard?.repeatedFine,
@@ -186,7 +209,12 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();
         final matchTitle = r.title.toLowerCase().contains(q);
-        final matchCategory = r.category.displayName.toLowerCase().contains(q);
+        // TAS-866: match the Arabic name and the name in the app language.
+        final matchCategory = r.category.displayName.toLowerCase().contains(q) ||
+            r.category
+                .localizedName(AppLocalizations.of(context)!)
+                .toLowerCase()
+                .contains(q);
         final matchAction1 = (r.action1 ?? '').toLowerCase().contains(q);
         final matchAction2 = (r.action2 ?? '').toLowerCase().contains(q);
         return matchTitle || matchCategory || matchAction1 || matchAction2;
@@ -205,6 +233,8 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
         return Icons.data_usage_rounded;
       case ViolationCategory.theft:
         return Icons.warning_amber_rounded;
+      case ViolationCategory.lateArrival:
+        return Icons.schedule_rounded;
       case ViolationCategory.other:
         return Icons.assignment_late_rounded;
     }
@@ -433,6 +463,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       ViolationCategory.unauthorizedPhotography,
       ViolationCategory.dataMissing,
       ViolationCategory.theft,
+      ViolationCategory.lateArrival,
       ViolationCategory.other,
     ];
 
@@ -623,7 +654,11 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                                 ),
                               ),
                               Text(
-                                Money.formatEgp(item.defaultFine),
+                                ruleAmountLabel(
+                                  item.defaultFine,
+                                  AppLocalizations.of(context)!,
+                                  currency: _currency,
+                                ),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.primary,
@@ -668,7 +703,11 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                               ),
                               Text(
                                 hasRepeated
-                                    ? Money.formatEgp(item.repeatedFine!)
+                                    ? ruleAmountLabel(
+                                        item.repeatedFine!,
+                                        AppLocalizations.of(context)!,
+                                        currency: _currency,
+                                      )
                                     : AppLocalizations.of(context)!.perManagementDecision,
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,

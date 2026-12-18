@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'dart:ui' as ui;
+import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -53,6 +55,40 @@ class TrackingMapBranch {
   }
 }
 
+/// TAS-752: points the camera can use: each delegate's last position (or
+/// its branch when it has none), then the extra [branches]. A missing
+/// coordinate (0) is skipped, so a session without a point never centers the
+/// map in the ocean at (0, 0).
+List<LatLng> trackingMapValidPoints(
+  Iterable<DelegateTrackingSession> sessions,
+  Iterable<TrackingMapBranch> branches,
+) {
+  final points = <LatLng>[];
+  for (final s in sessions) {
+    final lat = s.lastLatitude ?? s.branchLat;
+    final lng = s.lastLongitude ?? s.branchLng;
+    if (lat != 0 && lng != 0) points.add(LatLng(lat, lng));
+  }
+  for (final b in branches) {
+    if (b.latitude != 0 && b.longitude != 0) {
+      points.add(LatLng(b.latitude, b.longitude));
+    }
+  }
+  return points;
+}
+
+/// TAS-752: whether data that arrived after the map was created should move
+/// the camera. Only once per map ([didFitToData] is set by the first fit
+/// that found points), never while a delegate is selected, and only when
+/// there is a real point. So a search or filter that empties the list and
+/// fills it again does not jump the camera away from where the user is.
+bool shouldFitTrackingMapToNewData({
+  required bool didFitToData,
+  required bool hasSelectedDelegate,
+  required List<LatLng> validPoints,
+}) =>
+    !didFitToData && !hasSelectedDelegate && validPoints.isNotEmpty;
+
 class TrackingLiveMapView extends StatefulWidget {
   final List<DelegateTrackingSession> sessions;
   final ValueChanged<DelegateTrackingSession> onToggleTracking;
@@ -101,8 +137,14 @@ class TrackingLiveMapView extends StatefulWidget {
 }
 
 class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
+  /// TAS-730: text follows the app language.
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   GoogleMapController? _mapController;
   DelegateTrackingSession? _selectedSession;
+
+  /// TAS-752: set by the first [_fitMapBounds] that found a point.
+  bool _didFitToData = false;
 
   late final DelegateTrackingService _trackingService =
       widget.trackingService ?? DelegateTrackingService();
@@ -153,10 +195,14 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
         }
       }
     }
-    // Branches arrive after the map was created: fit to them once.
-    if (oldWidget.branches.isEmpty &&
-        widget.branches.isNotEmpty &&
-        _selectedSession == null) {
+    // TAS-752: delegates or branches arrive after the map was created (slow
+    // network): fit to them once. The initial camera is read only once.
+    if (!_didFitToData &&
+        shouldFitTrackingMapToNewData(
+          didFitToData: _didFitToData,
+          hasSelectedDelegate: _selectedSession != null,
+          validPoints: trackingMapValidPoints(widget.sessions, widget.branches),
+        )) {
       _fitMapBounds();
     }
   }
@@ -520,7 +566,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'مسار اليوم',
+                        _l10n.ltRouteToday,
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
@@ -540,7 +586,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                       Icon(Icons.timeline_rounded, size: 12, color: colorScheme.onSurfaceVariant),
                       const SizedBox(width: 3),
                       Text(
-                        '$pointsCount نقطة',
+                        _l10n.ltPointsCount(pointsCount),
                         style: textTheme.bodySmall?.copyWith(
                           fontSize: 10.5,
                           color: colorScheme.onSurfaceVariant,
@@ -551,7 +597,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                       Icon(Icons.straighten_rounded, size: 12, color: colorScheme.onSurfaceVariant),
                       const SizedBox(width: 3),
                       Text(
-                        '$distanceKmStr كم',
+                        _l10n.ltDistanceKm(distanceKmStr),
                         style: textTheme.bodySmall?.copyWith(
                           fontSize: 10.5,
                           color: colorScheme.onSurfaceVariant,
@@ -563,7 +609,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                         Icon(Icons.speed_rounded, size: 12, color: colorScheme.primary),
                         const SizedBox(width: 3),
                         Text(
-                          '${speed.toStringAsFixed(1)} كم/س',
+                          _l10n.ltSpeedKmh(speed.toStringAsFixed(1)),
                           style: textTheme.bodySmall?.copyWith(
                             fontSize: 10.5,
                             color: colorScheme.primary,
@@ -614,7 +660,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
               IconButton(
                 icon: const Icon(Icons.center_focus_strong_rounded, size: 18),
                 color: colorScheme.primary,
-                tooltip: 'توسيط نطاق المسار والمندوب',
+                tooltip: _l10n.ltCenterRouteAndDelegate,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
                   padding: EdgeInsets.zero,
@@ -633,7 +679,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 18),
                 color: colorScheme.onSurfaceVariant,
-                tooltip: 'إغلاق المسار',
+                tooltip: _l10n.ltCloseRoute,
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
                   padding: EdgeInsets.zero,
@@ -655,7 +701,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       _selectSession(_selectedSession);
     }
     if (mounted) {
-      showTashilSnackBar(context, 'تم تحديث بيانات التتبع الحية');
+      showTashilSnackBar(context, _l10n.ltLiveDataRefreshed);
     }
   }
 
@@ -663,13 +709,13 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     final now = DateTime.now();
     final diff = now.difference(time);
     if (diff.inSeconds < 45) {
-      return 'الآن';
+      return _l10n.ltJustNow;
     } else if (diff.inMinutes < 60) {
-      return 'منذ ${diff.inMinutes} د';
+      return _l10n.ltMinutesAgo(diff.inMinutes);
     } else {
       final hour = time.hour > 12 ? time.hour - 12 : (time.hour == 0 ? 12 : time.hour);
       final minute = time.minute.toString().padLeft(2, '0');
-      final period = time.hour >= 12 ? 'م' : 'ص';
+      final period = time.hour >= 12 ? _l10n.ltTimePm : _l10n.ltTimeAm;
       return '$hour:$minute $period';
     }
   }
@@ -684,7 +730,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      showTashilSnackBar(context, 'تعذر بدء المكالمة الهاتفية.');
+      showTashilSnackBar(context, _l10n.ltCallFailed);
     }
   }
 
@@ -726,49 +772,56 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       );
     }
 
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hasSelected = _selectedSession != null;
-        // حساب موضع زر المناديب ليكون متجاوباً تماماً فوق بطاقة المندوب دون الطفو لمنتصف الشاشة
-        final double bottomOffset;
-        if (hasSelected) {
-          bottomOffset = constraints.maxHeight < 620 ? 155 : 180;
-        } else {
-          bottomOffset = 20;
-        }
-
-        return Stack(
-          children: [
-            _buildMapContent(context),
-            if (widget.sessions.isNotEmpty)
-              PositionedDirectional(
-                bottom: bottomOffset,
-                start: 16,
-                child: FloatingActionButton.extended(
-                  heroTag: 'mobile_delegates_sheet_btn',
-                  elevation: 3,
-                  backgroundColor: colorScheme.surfaceContainerHigh,
-                  foregroundColor: colorScheme.primary,
-                  onPressed: () => _showMobileDelegatesSheet(context),
-                  icon: const Icon(Icons.people_alt_rounded, size: 20),
-                  label: Text(
-                    hasSelected
-                        ? 'المناديب (${widget.sessions.length})'
-                        : 'المناديب الحاضرين (${widget.sessions.length})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+    // TAS-768: the map is always the first child of this same Stack, so
+    // selecting or closing a delegate never rebuilds the native map view.
+    // With a delegate selected the button sits right above the card (inside
+    // the card's Positioned), so it follows the card's real height.
+    final hasSessions = widget.sessions.isNotEmpty;
+    final hasSelected = _selectedSession != null;
+    return Stack(
+      children: [
+        _buildMapContent(
+          context,
+          mobileSheetButton: hasSessions && hasSelected
+              ? _buildMobileSheetButton(context, hasSelected: true)
+              : null,
+        ),
+        if (hasSessions && !hasSelected)
+          PositionedDirectional(
+            bottom: 20,
+            start: 16,
+            child: _buildMobileSheetButton(context, hasSelected: false),
+          ),
+      ],
     );
   }
 
-  Widget _buildMapContent(BuildContext context) {
+  Widget _buildMobileSheetButton(
+    BuildContext context, {
+    required bool hasSelected,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return FloatingActionButton.extended(
+      key: const ValueKey('mobile-delegates-sheet-btn'),
+      heroTag: 'mobile_delegates_sheet_btn',
+      elevation: 3,
+      backgroundColor: colorScheme.surfaceContainerHigh,
+      foregroundColor: colorScheme.primary,
+      onPressed: () => _showMobileDelegatesSheet(context),
+      icon: const Icon(Icons.people_alt_rounded, size: 20),
+      label: Text(
+        hasSelected
+            ? _l10n.ltDelegatesCount(widget.sessions.length)
+            : _l10n.ltPresentDelegatesCount(widget.sessions.length),
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+      ),
+    );
+  }
+
+  Widget _buildMapContent(
+    BuildContext context, {
+    Widget? mobileSheetButton,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
@@ -786,18 +839,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       }
     }
 
-    // 1. حساب المركز الافتراضي
-    LatLng initialCenter = const LatLng(30.0444, 31.2357); // Cairo default
-    if (widget.sessions.isNotEmpty) {
-      final first = widget.sessions.first;
-      initialCenter = LatLng(
-        first.lastLatitude ?? first.branchLat,
-        first.lastLongitude ?? first.branchLng,
-      );
-    } else if (widget.branches.isNotEmpty) {
-      final first = widget.branches.first;
-      initialCenter = LatLng(first.latitude, first.longitude);
-    }
+    // 1. حساب المركز الافتراضي: أول نقطة صالحة، والقاهرة لو مفيش بيانات خالص
+    final firstPoints = trackingMapValidPoints(widget.sessions, widget.branches);
+    final LatLng initialCenter = firstPoints.isNotEmpty
+        ? firstPoints.first
+        : const LatLng(30.0444, 31.2357); // Cairo fallback
 
     // 2. تجميع دوائر نطاق الفروع
     final Set<Circle> circles = {};
@@ -861,8 +907,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
           icon: _branchMarker ??
               BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
           infoWindow: InfoWindow(
-            title: 'فرع: ${BranchDisplayCache.instance.displayName(s.branchName)}',
-            snippet: 'نطاق الأمان: ${s.geofenceRadius.toInt()} متر',
+            title: _l10n.ltMarkerBranch(
+              BranchDisplayCache.instance.displayName(s.branchName),
+            ),
+            snippet: _l10n.ltMarkerRadius(s.geofenceRadius.toInt()),
           ),
         ),
       );
@@ -877,7 +925,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
           position: LatLng(start.latitude, start.longitude),
           icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueCyan),
           infoWindow: InfoWindow(
-            title: 'نقطة الانطلاق (البداية)',
+            title: _l10n.ltMarkerStart,
             snippet: _formatTime(start.timestamp),
           ),
         ),
@@ -900,15 +948,16 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
         markerIcon = _orangeMarker ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
         final excess = (s.currentDistanceMeters - s.geofenceRadius).toInt();
-        statusSnippet = '🟠 خارج النطاق بـ $excess متر';
+        statusSnippet = _l10n.ltMarkerOutside(excess);
       } else if (s.isOffline) {
         markerIcon = _greyMarker ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueYellow);
-        statusSnippet = '⚪ غير متصل بالشبكة / لم يسجل';
+        statusSnippet = _l10n.ltMarkerOffline;
       } else {
         markerIcon = _greenMarker ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
-        statusSnippet = '🟢 داخل النطاق (${s.currentDistanceMeters.toInt()}م)';
+        statusSnippet =
+            _l10n.ltMarkerInside(s.currentDistanceMeters.toInt());
       }
 
       markers.add(
@@ -990,7 +1039,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                 backgroundColor: colorScheme.surface,
                 foregroundColor: colorScheme.primary,
                 onPressed: () => _fitMapBounds(forceLocalScope: true),
-                tooltip: 'توسيط النطاق المحلي (المحافظة/المندوب)',
+                tooltip: _l10n.ltCenterLocal,
                 child: const Icon(Icons.crop_free_rounded),
               ),
               const SizedBox(height: 8),
@@ -1000,7 +1049,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                   backgroundColor: colorScheme.surface,
                   foregroundColor: colorScheme.primary,
                   onPressed: widget.onRefresh,
-                  tooltip: 'تحديث فوري',
+                  tooltip: _l10n.ltRefreshNow,
                   child: const Icon(Icons.refresh_rounded),
                 ),
             ],
@@ -1036,30 +1085,43 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
             bottom: 16,
             left: 16,
             right: 16,
-            child: DelegateTrackingCard(
-              session: activeSession,
-              onClose: () => _selectSession(null),
-              onFocusOnMap: () {
-                if (_activeBreadcrumbs.isNotEmpty) {
-                  _fitTrailBounds(_activeBreadcrumbs);
-                } else {
-                  _focusOnDelegate(activeSession!);
-                }
-              },
-              onRefreshPing: () {
-                final requestPing = widget.onRequestPing;
-                if (requestPing != null) {
-                  requestPing(activeSession!);
-                } else {
-                  _refreshTrackingData(activeSession!);
-                }
-              },
-              onToggleTracking: (val) {
-                widget.onToggleTracking(activeSession!);
-              },
-              onClearMockFlag: widget.onClearMockFlag == null
-                  ? null
-                  : () => widget.onClearMockFlag!(activeSession!),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (mobileSheetButton != null) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: mobileSheetButton,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                DelegateTrackingCard(
+                  session: activeSession,
+                  onClose: () => _selectSession(null),
+                  onFocusOnMap: () {
+                    if (_activeBreadcrumbs.isNotEmpty) {
+                      _fitTrailBounds(_activeBreadcrumbs);
+                    } else {
+                      _focusOnDelegate(activeSession!);
+                    }
+                  },
+                  onRefreshPing: () {
+                    final requestPing = widget.onRequestPing;
+                    if (requestPing != null) {
+                      requestPing(activeSession!);
+                    } else {
+                      _refreshTrackingData(activeSession!);
+                    }
+                  },
+                  onToggleTracking: (val) {
+                    widget.onToggleTracking(activeSession!);
+                  },
+                  onClearMockFlag: widget.onClearMockFlag == null
+                      ? null
+                      : () => widget.onClearMockFlag!(activeSession!),
+                ),
+              ],
             ),
           ),
       ],
@@ -1159,14 +1221,14 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'المناديب الحاضرين',
+                        _l10n.ltPresentDelegates,
                         style: textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
                         ),
                       ),
                       Text(
-                        '$totalCount مندوب مسجل حضور اليوم',
+                        _l10n.ltCheckedInToday(totalCount),
                         style: textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                           fontSize: 11,
@@ -1179,7 +1241,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                   IconButton.filledTonal(
                     iconSize: 18,
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'تحديث الحاضرين',
+                    tooltip: _l10n.ltRefreshPresent,
                     onPressed: widget.onRefresh,
                     icon: const Icon(Icons.sync_rounded),
                   ),
@@ -1194,7 +1256,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
               controller: _searchController,
               onChanged: (val) => setState(() => _searchQuery = val.trim()),
               decoration: InputDecoration(
-                hintText: 'بحث بالاسم أو الفرع...',
+                hintText: _l10n.ltPanelSearchHint,
                 hintStyle: textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
@@ -1230,26 +1292,29 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
             child: Row(
               children: [
                 _buildFilterChip(
-                  label: 'الكل ($totalCount)',
+                  label: _l10n.ltAllCount(totalCount),
                   isSelected: _statusFilter == 'all',
                   onTap: () => setState(() => _statusFilter = 'all'),
                 ),
                 const SizedBox(width: 6),
                 _buildFilterChip(
-                  label: '🟢 داخل ($insideCount)',
+                  label: _l10n.ltInsideCountShort(insideCount),
+                  dotColor: HrStatusColors.of(context).success,
                   isSelected: _statusFilter == 'inside',
                   onTap: () => setState(() => _statusFilter = 'inside'),
                 ),
                 const SizedBox(width: 6),
                 _buildFilterChip(
-                  label: '🟠 خارج ($outsideCount)',
+                  label: _l10n.ltOutsideCountShort(outsideCount),
+                  dotColor: HrStatusColors.of(context).warning,
                   isSelected: _statusFilter == 'outside',
                   onTap: () => setState(() => _statusFilter = 'outside'),
                 ),
                 if (offlineCount > 0) ...[
                   const SizedBox(width: 6),
                   _buildFilterChip(
-                    label: '⚪ غير متصل ($offlineCount)',
+                    label: _l10n.ltOfflineCount(offlineCount),
+                    dotColor: Theme.of(context).colorScheme.outline,
                     isSelected: _statusFilter == 'offline',
                     onTap: () => setState(() => _statusFilter = 'offline'),
                   ),
@@ -1277,8 +1342,8 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                           const SizedBox(height: 8),
                           Text(
                             widget.sessions.isEmpty
-                                ? 'لم يتم تسجيل حضور أي مندوب اليوم بعد'
-                                : 'لا توجد نتائج مطابقة للبحث',
+                                ? _l10n.ltNoCheckInsYet
+                                : _l10n.ltNoSearchResults,
                             textAlign: TextAlign.center,
                             style: textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
@@ -1289,7 +1354,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                             TextButton.icon(
                               onPressed: widget.onRefresh,
                               icon: const Icon(Icons.refresh_rounded, size: 16),
-                              label: const Text('تحديث القائمة'),
+                              label: Text(_l10n.ltRefreshList),
                             ),
                           ],
                         ],
@@ -1309,13 +1374,15 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                       if (s.isOutside) {
                         statusColor = const Color(0xFFC65102);
                         final excess = (s.currentDistanceMeters - s.geofenceRadius).toInt();
-                        statusText = 'خارج النطاق ($excessم)';
+                        statusText = _l10n.ltOutsideZoneMeters(excess);
                       } else if (s.isOffline) {
                         statusColor = const Color(0xFF757575);
-                        statusText = 'غير متصل';
+                        statusText = _l10n.ltStatusOffline;
                       } else {
                         statusColor = const Color(0xFF2E7D32);
-                        statusText = 'داخل النطاق (${s.currentDistanceMeters.toInt()}م)';
+                        statusText = _l10n.ltInsideZoneMeters(
+                          s.currentDistanceMeters.toInt(),
+                        );
                       }
 
                       return Material(
@@ -1438,7 +1505,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                   IconButton(
                                     icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
                                     color: const Color(0xFF2E7D32),
-                                    tooltip: 'اتصال هاتفي بالمندوب (${s.delegatePhone})',
+                                    tooltip: _l10n.ltCallDelegate(s.delegatePhone),
                                     visualDensity: VisualDensity.compact,
                                     style: IconButton.styleFrom(
                                       padding: EdgeInsets.zero,
@@ -1457,7 +1524,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                         ? colorScheme.primary
                                         : colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
                                   ),
-                                  tooltip: 'تحديد الموقع على الخريطة',
+                                  tooltip: _l10n.ltLocateOnMap,
                                   visualDensity: VisualDensity.compact,
                                   style: IconButton.styleFrom(
                                     padding: EdgeInsets.zero,
@@ -1486,6 +1553,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     required String label,
     required bool isSelected,
     required VoidCallback onTap,
+    Color? dotColor,
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -1508,14 +1576,30 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
             width: 1,
           ),
         ),
-        child: Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-            color: isSelected
-                ? colorScheme.onPrimaryContainer
-                : colorScheme.onSurfaceVariant,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dotColor != null) ...[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1547,6 +1631,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
 
   Widget _buildLegendWidget(ColorScheme colorScheme) {
     return InkWell(
+      key: const ValueKey('tracking-map-legend'),
       onTap: () => setState(() => _isLegendExpanded = !_isLegendExpanded),
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
@@ -1578,7 +1663,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                       Icon(Icons.info_outline_rounded, size: 13, color: colorScheme.primary),
                       const SizedBox(width: 4),
                       Text(
-                        'دليل الألوان',
+                        _l10n.ltColorGuide,
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
@@ -1590,11 +1675,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  _buildLegendItem('داخل النطاق', const Color(0xFF2E7D32)),
+                  _buildLegendItem(_l10n.ltFilterInside, const Color(0xFF2E7D32)),
                   const SizedBox(height: 4),
-                  _buildLegendItem('خارج النطاق', const Color(0xFFC65102)),
+                  _buildLegendItem(_l10n.ltFilterOutside, const Color(0xFFC65102)),
                   const SizedBox(height: 4),
-                  _buildLegendItem('غير متصل', const Color(0xFF757575)),
+                  _buildLegendItem(_l10n.ltStatusOffline, const Color(0xFF757575)),
                 ],
               )
             : Row(
@@ -1628,7 +1713,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'دليل الألوان',
+                    _l10n.ltColorGuide,
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
@@ -1676,19 +1761,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     }
 
     // 2. تجميع الإحداثيات الصالحة للمناديب والفروع
-    final validPoints = <LatLng>[];
-    for (final s in widget.sessions) {
-      final lat = s.lastLatitude ?? s.branchLat;
-      final lng = s.lastLongitude ?? s.branchLng;
-      if (lat != 0 && lng != 0) {
-        validPoints.add(LatLng(lat, lng));
-      }
-    }
-    for (final b in widget.branches) {
-      validPoints.add(LatLng(b.latitude, b.longitude));
-    }
+    final validPoints = trackingMapValidPoints(widget.sessions, widget.branches);
 
     if (validPoints.isEmpty) return;
+    _didFitToData = true;
 
     if (validPoints.length == 1) {
       _mapController!.animateCamera(

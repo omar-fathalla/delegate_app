@@ -3,6 +3,7 @@
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
+import 'package:delegate_app/features/auth/domain/phone_country.dart';
 import 'package:delegate_app/features/auth/domain/usecases/login.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
@@ -157,10 +158,11 @@ void main() {
     expect(headline.left, greaterThan(sheet.right));
   });
 
-  testWidgets('form shows +20, the new remember label and support buttons', (t) async {
+  testWidgets('form shows the country picker, the remember label and support buttons', (t) async {
     await pump(t, web: true);
-    expect(find.byKey(const ValueKey('login_phone_country_code')), findsOneWidget);
+    expect(find.byKey(const ValueKey('phone_country_picker')), findsOneWidget);
     expect(find.text('+20'), findsOneWidget);
+    expect(find.text('رقم الجوال المسجَّل في الشركة'), findsOneWidget);
     expect(find.text('البقاء متصلاً على هذا الجهاز'), findsOneWidget);
     expect(find.text('تذكرني'), findsNothing);
     expect(find.byKey(const ValueKey('login_support_whatsapp')), findsOneWidget);
@@ -203,5 +205,171 @@ void main() {
     expect(find.byKey(const ValueKey('login_web_map')), findsNothing);
     expect(find.byKey(const ValueKey('login_support_whatsapp')), findsOneWidget);
     expect(find.byKey(const ValueKey('login_submit')), findsOneWidget);
+  });
+
+  // TAS-759: the web HR login picks the country like the mobile login.
+  Finder picker() => find.byKey(const ValueKey('phone_country_picker'));
+  Finder phone() => find.byKey(const ValueKey('login_phone'));
+
+  Future<LoginRequested> submit(WidgetTester t) async {
+    await t.enterText(
+      find.byKey(const ValueKey('login_staff_password')),
+      'fake-pass-123',
+    );
+    await t.ensureVisible(find.byKey(const ValueKey('login_submit')));
+    await t.tap(find.byKey(const ValueKey('login_submit')));
+    await t.pump();
+    final captured = verify(() => bloc.add(captureAny())).captured;
+    return captured.whereType<LoginRequested>().single;
+  }
+
+  Future<void> pickUae(WidgetTester t) async {
+    await t.tap(picker());
+    await t.pumpAndSettle();
+    await t.tap(
+      find.byKey(ValueKey('phone_country_${PhoneCountry.uae.name}')).last,
+    );
+    await t.pumpAndSettle();
+  }
+
+  for (final locale in const [Locale('ar'), Locale('en')]) {
+    final lang = locale.languageCode;
+
+    testWidgets('[$lang] Egypt is the default and sends 01…', (t) async {
+      localeProvider.setLocale(locale);
+      addTearDown(() => localeProvider.setLocale(const Locale('ar')));
+      await pump(t, web: true, locale: locale);
+      expect(
+        find.byKey(const ValueKey('phone_country_dial_code')),
+        findsOneWidget,
+      );
+      expect(
+        t
+            .widget<Text>(find.byKey(const ValueKey('phone_country_dial_code')))
+            .data,
+        '+20',
+      );
+      await t.enterText(phone(), '1012345678');
+      final req = await submit(t);
+      expect(req.phoneNumber, '01012345678');
+    });
+
+    testWidgets('[$lang] choosing the UAE sends 05…', (t) async {
+      localeProvider.setLocale(locale);
+      addTearDown(() => localeProvider.setLocale(const Locale('ar')));
+      await pump(t, web: true, locale: locale);
+      await pickUae(t);
+      expect(
+        t
+            .widget<Text>(find.byKey(const ValueKey('phone_country_dial_code')))
+            .data,
+        '+971',
+      );
+      await t.enterText(phone(), '500072897');
+      final req = await submit(t);
+      expect(req.phoneNumber, '0500072897');
+      expect(req.mode, LoginMode.staff);
+    });
+
+    testWidgets('[$lang] picker sits on the left of the LTR digits', (t) async {
+      localeProvider.setLocale(locale);
+      addTearDown(() => localeProvider.setLocale(const Locale('ar')));
+      await pump(t, web: true, locale: locale);
+      final field = t.getRect(phone());
+      final pick = t.getRect(picker());
+      final digits = t.getRect(
+        find.descendant(of: phone(), matching: find.byType(EditableText)),
+      );
+      expect(pick.center.dx, lessThan(field.center.dx));
+      expect(pick.right, lessThanOrEqualTo(digits.left));
+      final editable = t.widget<EditableText>(
+        find.descendant(of: phone(), matching: find.byType(EditableText)),
+      );
+      expect(editable.textDirection, TextDirection.ltr);
+      expect(editable.textAlign, TextAlign.left);
+    });
+  }
+
+  testWidgets('the validator checks the composed number', (t) async {
+    await pump(t, web: true);
+    // 201012345678 is invalid as raw text; composed for Egypt it is 01….
+    await t.enterText(phone(), '201012345678');
+    final req = await submit(t);
+    expect(req.phoneNumber, '01012345678');
+  });
+
+  testWidgets('a short number is rejected', (t) async {
+    await pump(t, web: true);
+    await t.enterText(phone(), '12345');
+    await t.enterText(
+      find.byKey(const ValueKey('login_staff_password')),
+      'fake-pass-123',
+    );
+    await t.ensureVisible(find.byKey(const ValueKey('login_submit')));
+    await t.tap(find.byKey(const ValueKey('login_submit')));
+    await t.pump();
+    verifyNever(() => bloc.add(any(that: isA<LoginRequested>())));
+  });
+
+  testWidgets('autofill of +971… picks the UAE and keeps the local digits', (
+    t,
+  ) async {
+    await pump(t, web: true);
+    await t.enterText(phone(), '+971500072897');
+    await t.pump();
+    expect(
+      t
+          .widget<Text>(find.byKey(const ValueKey('phone_country_dial_code')))
+          .data,
+      '+971',
+    );
+    expect(
+      t
+          .widget<TextField>(
+            find.descendant(of: phone(), matching: find.byType(TextField)),
+          )
+          .controller!
+          .text,
+      '500072897',
+    );
+    final req = await submit(t);
+    expect(req.phoneNumber, '0500072897');
+  });
+
+  testWidgets('autofill of +20… keeps Egypt and all the digits', (t) async {
+    await pump(t, web: true);
+    await pickUae(t);
+    await t.enterText(phone(), '+201012345678');
+    await t.pump();
+    expect(
+      t
+          .widget<Text>(find.byKey(const ValueKey('phone_country_dial_code')))
+          .data,
+      '+20',
+    );
+    final req = await submit(t);
+    expect(req.phoneNumber, '01012345678');
+  });
+
+  testWidgets('the picker is locked while signing in', (t) async {
+    when(() => bloc.state).thenReturn(AuthLoading());
+    WebRuntimePolicy.debugIsWebOverride = true;
+    t.view.physicalSize = const Size(1280, 900);
+    t.view.devicePixelRatio = 1;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF6750A4)),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
+        home: BlocProvider<AuthBloc>.value(
+          value: bloc,
+          child: const LoginScreen(),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 500));
+    final menu = t.widget<PopupMenuButton<PhoneCountry>>(picker());
+    expect(menu.enabled, isFalse);
   });
 }

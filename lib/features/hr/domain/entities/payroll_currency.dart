@@ -19,6 +19,14 @@ enum PayrollCurrency {
       ? PayrollCurrency.aed
       : PayrollCurrency.egp;
 
+  /// TAS-767: the Arabic label for text stored in Arabic whatever the
+  /// reader's language (notification bodies): «ج.م» / «د.إ». Same values as
+  /// `hrPayCurrencySuffix` / `payrollCurrencyAed` in `app_ar.arb`.
+  String get labelAr => switch (this) {
+    PayrollCurrency.egp => 'ج.م',
+    PayrollCurrency.aed => 'د.إ',
+  };
+
   /// `EGP` / «ج.م», `AED` / «د.إ».
   String label(AppLocalizations l10n) => switch (this) {
     PayrollCurrency.egp => l10n.hrPayCurrencySuffix,

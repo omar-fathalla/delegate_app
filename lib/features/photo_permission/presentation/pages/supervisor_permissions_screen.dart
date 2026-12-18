@@ -1,4 +1,5 @@
 import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,13 +9,13 @@ import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import '../widgets/company_name_with_code.dart';
-import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
-import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
 import '../../domain/entities/photo_permission_departments.dart';
+import '../widgets/photo_request_branches.dart';
 import 'captured_photos_view_screen.dart';
 import 'monthly_photo_report_screen.dart';
 import 'delegate_camera_capture_screen.dart';
@@ -41,6 +42,9 @@ class SupervisorPermissionsScreen extends StatefulWidget {
 }
 
 class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScreen> {
+  /// TAS-730: text follows the app language.
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   String _selectedFilter = 'all'; // Options: 'all', 'active', 'pending', 'expired'
 
   @override
@@ -56,7 +60,6 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             companyUID: widget.supervisorDelegate.companyUID,
           ),
         );
-    context.read<BranchBloc>().add(BranchLoadRequested());
   }
 
   bool get _isSuperAdmin => widget.supervisorDelegate.role == UserRole.superAdmin;
@@ -68,19 +71,16 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.delete_forever_rounded),
-        title: const Text('تأكيد حذف إذن التصوير'),
-        content: Text(
-          'هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة "${permission.companyName}" نهائياً؟\n\n'
-          'سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.',
-        ),
+        title: Text(_l10n.sppDeleteTitle),
+        content: Text(_l10n.sppDeleteBody(permission.companyName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف نهائي'),
+            child: Text(_l10n.sppDeleteForever),
           ),
         ],
       ),
@@ -105,14 +105,14 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
     return Scaffold(
       appBar: widget.showAppBar
           ? AppBar(
-              title: const Text(
-                'أذونات التصوير',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              title: Text(
+                _l10n.photoPermissions2,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               actions: [
                 IconButton(
                   icon: const Icon(Icons.photo_library_rounded),
-                  tooltip: 'الأرشيف الشهري لصور الشركة',
+                  tooltip: _l10n.sppMonthlyArchiveTooltip,
                   onPressed: () {
                     Navigator.push(
                       context,
@@ -129,6 +129,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                   },
                 ),
                 IconButton(
+                  tooltip: AppLocalizations.of(context)!.refreshAction,
                   icon: const Icon(Icons.refresh_rounded),
                   onPressed: _loadData,
                 ),
@@ -136,15 +137,31 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             )
           : null,
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
+        // TAS-932: a refused duplicate request is a snackbar plus a reload,
+        // not a load failure: keep the list instead of the error view.
+        buildWhen: (_, state) =>
+            !(state is PhotoPermissionError && state.alreadyExists),
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              state.requested ? _l10n.photoReqSent : state.message,
+            );
             _loadData();
           } else if (state is PhotoPermissionActionSuccess) {
             showTashilSnackBar(context, state.message);
             _loadData();
           } else if (state is PhotoPermissionError) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(
+              context,
+              photoPermissionErrorText(
+                state,
+                existsText: _l10n.sppAlreadyActive,
+              ),
+            );
+            // TAS-856: a refused duplicate is not a load failure: bring the
+            // list (with the existing permission) back under the snackbar.
+            if (state.alreadyExists) _loadData();
           }
         },
         builder: (context, state) {
@@ -233,7 +250,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'منظومة تصوير العروض والتقارير',
+                                  _l10n.sppHeaderTitle,
                                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.onPrimaryContainer,
@@ -241,7 +258,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'توثيق العروض الميدانية للمشرف ومتابعة تقارير المناديب',
+                                  _l10n.sppHeaderSubtitle,
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
                                   ),
@@ -278,7 +295,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                                 },
                                 icon: const Icon(Icons.camera_alt_rounded, size: 18),
                                 label: Text(
-                                  'التقاط صورة',
+                                  _l10n.sppTakePhoto,
                                   style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
                                 ),
                               ),
@@ -309,7 +326,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               },
                               icon: const Icon(Icons.photo_library_rounded, size: 18),
                               label: Text(
-                                'الأرشيف الشهري',
+                                _l10n.sppMonthlyArchive,
                                 style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold,),
                               ),
                             ),
@@ -328,13 +345,13 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _buildFilterChip('all', 'الكل (${permissions.length})', theme),
+                        _buildFilterChip('all', _l10n.sppFilterAll(permissions.length), theme),
                         const SizedBox(width: 8),
-                        _buildFilterChip('active', 'النشطة (${activeList.length})', theme),
+                        _buildFilterChip('active', _l10n.sppFilterActive(activeList.length), theme),
                         const SizedBox(width: 8),
-                        _buildFilterChip('pending', 'المعلقة (${pendingList.length})', theme),
+                        _buildFilterChip('pending', _l10n.sppFilterPending(pendingList.length), theme),
                         const SizedBox(width: 8),
-                        _buildFilterChip('expired', 'المنتهية (${expiredList.length})', theme),
+                        _buildFilterChip('expired', _l10n.sppFilterExpired(expiredList.length), theme),
                       ],
                     ),
                   ),
@@ -377,14 +394,18 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                     Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
                     const SizedBox(height: 16),
                     Text(
-                      state.message,
+                      // TAS-856: never the raw «exists» code.
+                      photoPermissionErrorText(
+                        state,
+                        existsText: _l10n.sppAlreadyActive,
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: colorScheme.error),
                     ),
                     const SizedBox(height: 16),
                     FilledButton.tonal(
                       onPressed: _loadData,
-                      child: const Text('إعادة المحاولة'),
+                      child: Text(_l10n.retry),
                     ),
                   ],
                 ),
@@ -399,7 +420,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
               children: [
                 SizedBox(
                   height: MediaQuery.of(context).size.height * 0.7,
-                  child: const Center(child: Text('اضغط على تحديث لجلب البيانات.')),
+                  child: Center(child: Text(_l10n.sppPullToLoad)),
                 ),
               ],
             ),
@@ -411,7 +432,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           : FloatingActionButton.extended(
               heroTag: 'supervisor_permissions_fab',
               onPressed: () => _showCreateRequestSheet(context),
-              label: const Text('طلب إذن تصوير'),
+              label: Text(_l10n.sppRequestPermission),
               icon: const Icon(Icons.add_a_photo_rounded),
             ),
     );
@@ -446,7 +467,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           ),
           const SizedBox(height: 12),
           Text(
-            'لا توجد أذونات تطابق هذا الفلتر',
+            _l10n.sppNoMatch,
             style: theme.textTheme.titleSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -457,8 +478,12 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
   }
 
   Widget _buildEmptyState(ThemeData theme) {
+    // TAS-856: side padding and centred text, so a long line never starts
+    // at the screen edge.
     return Center(
-      child: Column(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: TashilSpacing.xl),
+        child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
@@ -468,7 +493,8 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           ),
           const SizedBox(height: 16),
           Text(
-            'لا توجد أذونات تصوير مسجلة',
+            _l10n.sppEmptyTitle,
+            textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
               color: theme.colorScheme.onSurfaceVariant,
@@ -477,13 +503,15 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           if (widget.supervisorDelegate.role != UserRole.organizationAdmin) ...[
             const SizedBox(height: 8),
             Text(
-              'اضغط على الزر بالأسفل لطلب إذن جديد لشركتك.',
+              _l10n.sppEmptyMessage,
+              textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
             ),
           ],
         ],
+      ),
       ),
     );
   }
@@ -498,9 +526,9 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
     final semantic = TashilSemanticColors.of(context);
     final (String statusText, Color statusBg, Color statusFg) =
         switch (permission.status) {
-      'approved' => ('مقبول', semantic.successContainer, semantic.onSuccessContainer),
-      'rejected' => ('مرفوض', colorScheme.errorContainer, colorScheme.onErrorContainer),
-      _ => ('معلق', semantic.warningContainer, semantic.onWarningContainer),
+      'approved' => (_l10n.sppStatusApproved, semantic.successContainer, semantic.onSuccessContainer),
+      'rejected' => (_l10n.sppStatusRejected, colorScheme.errorContainer, colorScheme.onErrorContainer),
+      _ => (_l10n.sppStatusPending, semantic.warningContainer, semantic.onWarningContainer),
     };
 
     final isFocused = permission.uid == widget.focusPermissionId;
@@ -561,7 +589,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                permission.isSupervisorEnabled ? 'مفعّل' : 'معطّل',
+                                permission.isSupervisorEnabled ? _l10n.sppEnabled : _l10n.sppDisabled,
                                 style: HrFont.labelSmallOf(context)?.copyWith(
                                   color: permission.isSupervisorEnabled
                                       ? colorScheme.primary
@@ -634,7 +662,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
             ),
             const SizedBox(height: 12),
             Text(
-              'الفترة المصرحة ($daysCount يوم):',
+              _l10n.sppAllowedPeriod(daysCount),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),
@@ -645,7 +673,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                 Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'من: ${dateFormat.format(permission.startDate)}  -  إلى: ${dateFormat.format(permission.endDate)}',
+                  _l10n.sppDateRange(
+                    dateFormat.format(permission.startDate),
+                    dateFormat.format(permission.endDate),
+                  ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -661,14 +692,19 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                   Icon(Icons.category_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                   const SizedBox(width: TashilSpacing.sm),
                   Text(
-                    'القسم: ${permission.department}',
+                    _l10n.sppDepartment(
+                      photoDepartmentLabel(_l10n, permission.department!),
+                    ),
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ],
               ),
             ],
             const SizedBox(height: 10),
-            ExpandableBranchText(branchNames: permission.branchNames),
+            ExpandableBranchText(
+              branchNames: permission.branchNames,
+              status: permission.status,
+            ),
             if (isApproved || _isSuperAdmin) ...[
               const Divider(height: 24),
               Row(
@@ -677,12 +713,12 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                   if (_isSuperAdmin)
                     IconButton.filled(
                       onPressed: () => _confirmDeletePermission(context, permission),
-                      tooltip: 'حذف الإذن نهائياً',
+                      tooltip: _l10n.sppDeleteTooltip,
                       icon: const Icon(Icons.delete_forever_rounded, size: 20),
                     )
                   else
                     Text(
-                      'إجراءات الإذن:',
+                      _l10n.sppActions,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.bold,
@@ -719,7 +755,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                               },
                               icon: const Icon(Icons.photo_camera_rounded, size: 16),
                               label: Text(
-                                'التقاط صورة',
+                                _l10n.sppTakePhoto,
                                 style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold),
                               ),
                               style: FilledButton.styleFrom(
@@ -743,7 +779,7 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
                             },
                             icon: const Icon(Icons.collections_rounded, size: 16),
                             label: Text(
-                              'عرض الصور',
+                              _l10n.sppViewPhotos,
                               style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.w600),
                             ),
                             style: TextButton.styleFrom(
@@ -764,34 +800,19 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
 
   void _showCreateRequestSheet(BuildContext context) {
     if (widget.supervisorDelegate.role == UserRole.organizationAdmin) return;
-    final state = context.read<PhotoPermissionBloc>().state;
-    if (state is PhotoPermissionsLoaded) {
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      final hasActiveOrPending = state.permissions.any((p) {
-        final isPending = p.status.toLowerCase() == 'pending';
-        final isActive = p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart);
-        return isPending || isActive;
-      });
-
-      if (hasActiveOrPending) {
-        showTashilSnackBar(context, '⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.');
-        return;
-      }
-    }
-
+    // TAS-932: no check on the loaded list here. The list is a one-time
+    // snapshot of the company's permissions and may be stale (a request
+    // refused meanwhile still shows as pending), so requestPhotoPermission
+    // decides: it checks the company across chains in a transaction, and an
+    // `already-exists` answer shows the message and reloads the list.
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (modalContext) {
-        return MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: context.read<BranchBloc>()),
-            BlocProvider.value(value: context.read<PhotoPermissionBloc>()),
-          ],
-          child: _CreateRequestBottomSheet(
+        return BlocProvider.value(
+          value: context.read<PhotoPermissionBloc>(),
+          child: SupervisorPhotoRequestSheet(
             supervisorDelegate: widget.supervisorDelegate,
             parentContext: context,
           ),
@@ -801,20 +822,30 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
   }
 }
 
-class _CreateRequestBottomSheet extends StatefulWidget {
+/// The supervisor's «request photo permission» sheet. TAS-758: the
+/// branches are the supervisor's own chain only ([PhotoRequestBranches]),
+/// and the text follows the app language.
+class SupervisorPhotoRequestSheet extends StatefulWidget {
   final Delegate supervisorDelegate;
   final BuildContext parentContext;
 
-  const _CreateRequestBottomSheet({
+  /// Tests pass the chain's branches; the app reads Firestore.
+  final PhotoRequestBranchesLoad? loadBranches;
+
+  const SupervisorPhotoRequestSheet({
+    super.key,
     required this.supervisorDelegate,
     required this.parentContext,
+    this.loadBranches,
   });
 
   @override
-  State<_CreateRequestBottomSheet> createState() => _CreateRequestBottomSheetState();
+  State<SupervisorPhotoRequestSheet> createState() => _SupervisorPhotoRequestSheetState();
 }
 
-class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
+class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestSheet> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   late DateTime _startDate;
   late DateTime _endDate;
   String? _selectedDepartment;
@@ -824,8 +855,7 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
     super.initState();
     _startDate = DateTime.now();
     _endDate = DateTime.now().add(const Duration(days: 30));
-    _selectedDepartment = kPhotoPermissionDepartments.first;
-    context.read<BranchBloc>().add(BranchLoadRequested());
+    _selectedDepartment = kDefaultPhotoPermissionDepartment.storedValue;
   }
 
   @override
@@ -845,26 +875,13 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
           right: 24,
           bottom: media.viewInsets.bottom + 24,
         ),
-        child: BlocBuilder<BranchBloc, BranchState>(
-          builder: (context, state) {
-            List<Branch> branches = [];
-            if (state is BranchLoaded) {
-              final allBranches = state.branches;
-              final orgUID = widget.supervisorDelegate.organizationUID.trim();
-              final orgName = widget.supervisorDelegate.organizationName.trim().toLowerCase();
-
-              branches = allBranches.where((b) {
-                final matchUID = orgUID.isNotEmpty && (b.organizationUID ?? '').trim() == orgUID;
-                final matchName = orgName.isNotEmpty &&
-                    b.organizationName != null &&
-                    (b.organizationName!.trim().toLowerCase() == orgName ||
-                        b.organizationName!.trim().toLowerCase().contains(orgName) ||
-                        orgName.contains(b.organizationName!.trim().toLowerCase()));
-                return matchUID || matchName;
-              }).toList();
-            }
-
-            final isLoadingBranches = state is BranchLoading;
+        child: PhotoRequestBranches(
+          organizationUID: widget.supervisorDelegate.organizationUID,
+          load: widget.loadBranches,
+          builder: (context, branchesState, retryBranches) {
+            final branches = branchesState.branches;
+            final isLoadingBranches = branchesState.loading;
+            final chainName = widget.supervisorDelegate.organizationName.trim();
 
             return SingleChildScrollView(
               child: Column(
@@ -872,15 +889,21 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'إرسال طلب إذن تصوير جديد',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      // TAS-856: a long title wraps instead of pushing the
+                      // close button off screen.
+                      Expanded(
+                        child: Text(
+                          _l10n.hrTabsSendNewPhotoRequest,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       IconButton(
+                        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -903,18 +926,18 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                           children: [
                             Icon(Icons.category_rounded, color: colorScheme.primary, size: 20),
                             const SizedBox(width: 8),
-                            Text(
-                              'القسم المطلوب للتصوير:',
+                            Flexible(child: Text(
+                              _l10n.hrTabsDepartmentToPhotograph,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 10),
                         DropdownButtonFormField<String>(
                           initialValue: _selectedDepartment,
-                          hint: const Text('اختر القسم (إرشادات التصوير)'),
+                          hint: Text(_l10n.photoReqDepartmentHint),
                           isExpanded: true,
                           decoration: InputDecoration(
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -924,11 +947,11 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                             filled: true,
                             fillColor: colorScheme.surface,
                           ),
-                          items: kPhotoPermissionDepartments.map((dept) {
+                          items: PhotoPermissionDepartment.values.map((dept) {
                             return DropdownMenuItem<String>(
-                              value: dept,
+                              value: dept.storedValue,
                               child: Text(
-                                dept,
+                                dept.label(_l10n),
                                 style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600,),
                               ),
                             );
@@ -957,32 +980,32 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Flexible(child: Row(
                               children: [
                                 Icon(Icons.timer_rounded, color: colorScheme.primary, size: 20),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'مدة إذن التصوير:',
+                                Flexible(child: Text(
+                                  _l10n.hrTabsPermissionDuration,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
-                                ),
+                                )),
                               ],
-                            ),
-                            Container(
+                            )),
+                            Flexible(child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
                                 color: colorScheme.primary,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
-                                'شهر واحد (30 يوم)',
+                                _l10n.hrTabsOneMonth,
                                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                   color: colorScheme.onPrimary,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -990,10 +1013,10 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                           children: [
                             Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
-                            Text(
-                              'تاريخ البداية (اليوم): ${DateFormat('yyyy-MM-dd').format(_startDate)}',
+                            Flexible(child: Text(
+                              _l10n.photoReqStartDateToday(DateFormat('yyyy-MM-dd').format(_startDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 4),
@@ -1001,10 +1024,10 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                           children: [
                             Icon(Icons.event_available_rounded, size: 16, color: colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
-                            Text(
-                              'تاريخ النهاية تلقائياً: ${DateFormat('yyyy-MM-dd').format(_endDate)}',
+                            Flexible(child: Text(
+                              _l10n.photoReqEndDateAuto(DateFormat('yyyy-MM-dd').format(_endDate)),
                               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            ),
+                            )),
                           ],
                         ),
                       ],
@@ -1025,58 +1048,65 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Flexible(child: Row(
                               children: [
                                 Icon(Icons.store_rounded, color: colorScheme.secondary, size: 20),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'نطاق الفروع:',
+                                Flexible(child: Text(
+                                  _l10n.hrTabsBranchScope,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
-                                ),
+                                )),
                               ],
-                            ),
+                            )),
                             if (isLoadingBranches)
                               const SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            else
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: colorScheme.secondary,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  widget.supervisorDelegate.organizationName.isNotEmpty
-                                      ? 'فروع ${widget.supervisorDelegate.organizationName} (${branches.length})'
-                                      : 'جميع الفروع (${branches.length})',
-                                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                    color: colorScheme.onSecondary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                            else if (!branchesState.failed)
+                              // TAS-856: the count only, so it always shows.
+                              // Not after a failed load: that is not «no
+                              // branches» (the error line says why).
+                              PhotoRequestBranchCountChip(
+                                count: branches.length,
+                                borderRadius: TashilRadius.extraLarge,
                               ),
                           ],
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          widget.supervisorDelegate.organizationName.isNotEmpty
-                              ? 'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع (${widget.supervisorDelegate.organizationName}) فقط.'
-                              : 'سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة بدون استثناء.',
+                          chainName.isNotEmpty
+                              ? _l10n.photoReqAppliesChainBranches(chainName)
+                              : _l10n.hrTabsPermissionAppliesAllBranches,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
+                        ),
+                        // TAS-856: the branch names under the count.
+                        if (branchesState.canSubmit) ...[
+                          const SizedBox(height: 8),
+                          ExpandableBranchText(
+                            branchNames: branches.map((b) => b.branchName).toList(),
+                            status: 'pending',
+                          ),
+                        ],
+                        PhotoRequestBranchesProblem(
+                          state: branchesState,
+                          retry: retryBranches,
+                          failedText: _l10n.photoReqBranchesLoadFailed,
+                          emptyText: _l10n.photoReqNoBranches,
+                          retryLabel: _l10n.retry,
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: (isLoadingBranches || branches.isEmpty)
+                  PhotoRequestSubmitButton(
+                    borderRadius: TashilRadius.medium,
+                    onPressed: !branchesState.canSubmit
                         ? null
                         : () {
                             widget.parentContext.read<PhotoPermissionBloc>().add(
@@ -1095,18 +1125,6 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
                                 );
                             Navigator.pop(context);
                           },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      widget.supervisorDelegate.organizationName.isNotEmpty
-                          ? 'إرسال الطلب للاعتماد (فروع ${widget.supervisorDelegate.organizationName})'
-                          : 'إرسال الطلب للاعتماد (شامل كل الفروع)',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold,),
-                    ),
                   ),
                 ],
               ),
@@ -1121,20 +1139,38 @@ class _CreateRequestBottomSheetState extends State<_CreateRequestBottomSheet> {
 class ExpandableBranchText extends StatefulWidget {
   final List<String> branchNames;
 
-  const ExpandableBranchText({super.key, required this.branchNames});
+  /// The permission's status (TAS-856): a request that is not approved
+  /// (pending, rejected…) lists the *requested* branches; approved, and null
+  /// (the old behaviour), the approved ones.
+  final String? status;
+
+  const ExpandableBranchText({
+    super.key,
+    required this.branchNames,
+    this.status,
+  });
+
+  /// Anything but approved is a request, the same split as the card's
+  /// status badge; null keeps the old «approved» text.
+  bool get _isRequest {
+    final s = status?.toLowerCase().trim();
+    return s != null && s != 'approved';
+  }
 
   @override
   State<ExpandableBranchText> createState() => _ExpandableBranchTextState();
 }
 
 class _ExpandableBranchTextState extends State<ExpandableBranchText> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final text = widget.branchNames.map(BranchDisplayCache.instance.displayName).join('، ');
+    final text = widget.branchNames.map(BranchDisplayCache.instance.displayName).join(_l10n.listSeparator);
 
     final hasBranches = widget.branchNames.isNotEmpty;
 
@@ -1167,19 +1203,25 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
                   color: hasBranches ? colorScheme.primary : colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
-                Text(
+                Flexible(
+                  child: Text(
                   hasBranches
-                      ? 'الفروع المعتمدة (${widget.branchNames.length})'
-                      : 'لا توجد فروع معتمدة',
+                      ? (widget._isRequest
+                            ? _l10n.sppRequestedBranches(widget.branchNames.length)
+                            : _l10n.sppApprovedBranches(widget.branchNames.length))
+                      : (widget._isRequest
+                            ? _l10n.sppNoRequestedBranches
+                            : _l10n.sppNoApprovedBranches),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: hasBranches ? colorScheme.primary : colorScheme.onSurfaceVariant,
                   ),
                 ),
+                ),
                 if (hasBranches) ...[
                   const SizedBox(width: 8),
                   Text(
-                    _isExpanded ? 'عرض أقل' : 'عرض المزيد',
+                    _isExpanded ? _l10n.sppShowLess : _l10n.sppShowMore,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.primary,
@@ -1230,6 +1272,10 @@ class _ExpandableBranchTextState extends State<ExpandableBranchText> {
     );
   }
 }
+
+/// `approvedBy` written for a tech-support account with no name
+/// (`MarketingPermissionsScreen._approverText`). Stored data: stays Arabic.
+const String kTechSupportApproverText = 'الدعم الفني';
 
 class ApproverNameText extends StatefulWidget {
   final String approvedBy;
@@ -1433,10 +1479,12 @@ class _ApproverNameTextState extends State<ApproverNameText> {
       debugPrint('Error resolving name: $e');
     }
 
-    ApproverNameText._userNameCache[text] = text;
+    // An id the viewer cannot read (a chain admin, for a company supervisor)
+    // shows as «Chain administration», never the raw uid.
+    ApproverNameText._userNameCache[text] = '';
     if (mounted) {
       setState(() {
-        _resolvedName = text;
+        _resolvedName = '';
         _isLoading = false;
       });
     }
@@ -1478,7 +1526,17 @@ class _ApproverNameTextState extends State<ApproverNameText> {
       );
     }
 
-    final displayName = _resolvedName ?? widget.approvedBy;
+    final name = _resolvedName ?? widget.approvedBy;
+    final l10n = AppLocalizations.of(context)!;
+    // TAS-906: an unnamed tech-support approval is stored as the Arabic
+    // «الدعم الفني» (kept in Firestore); outside Arabic it is shown
+    // translated. Arabic shows the stored text as before.
+    final displayName = name.trim().isEmpty
+        ? l10n.approverChainAdministration
+        : (name.trim() == kTechSupportApproverText &&
+              Localizations.localeOf(context).languageCode != 'ar')
+        ? l10n.roleTechSupport
+        : name;
     return Text(
       '${widget.prefix}$displayName',
       style: widget.style,

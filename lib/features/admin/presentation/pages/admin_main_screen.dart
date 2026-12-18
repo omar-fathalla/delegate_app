@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
@@ -78,6 +79,11 @@ class AdminMainScreen extends StatefulWidget {
   @visibleForTesting
   static Stream<int> Function(String collection)? debugPendingCounts;
 
+  /// Tests: replaces the role's tab screens (same count and order), so the
+  /// shell can be pumped without every tab's Firebase data, TAS-627.
+  @visibleForTesting
+  static List<Widget> Function(Delegate delegate)? debugScreens;
+
   @override
   State<AdminMainScreen> createState() => _AdminMainScreenState();
 }
@@ -95,12 +101,21 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   int _pendingUnbinds = 0;
   final List<StreamSubscription<int>> _badgeSubs = [];
 
+  /// TAS-627: one FAB slot per tab index (not per widget: the branches
+  /// marketing manager's BranchHomeScreen is rebuilt in every build). A tab's
+  /// FAB is drawn on this shell's Scaffold, so a snackbar that stays until
+  /// closed (TAS-593) floats above it instead of covering it.
+  late final List<ShellFabSlot> _fabSlots;
+
   @override
   void initState() {
     super.initState();
     _listenSupervisorBadges();
     final delegate = widget.delegate;
-    if (isSuperAdmin) {
+    final debugScreens = AdminMainScreen.debugScreens;
+    if (debugScreens != null) {
+      _screens = debugScreens(delegate);
+    } else if (isSuperAdmin) {
       _screens = [
         SuperAdminDashboardScreen(
           delegate: delegate,
@@ -201,6 +216,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         HRLeavesAndExcusesScreen(hrDelegate: delegate, showAppBar: false),
       ];
     }
+    _fabSlots = List.generate(_screens.length, (_) => ShellFabSlot());
   }
 
   @override
@@ -208,8 +224,18 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     for (final sub in _badgeSubs) {
       sub.cancel();
     }
+    for (final slot in _fabSlots) {
+      slot.dispose();
+    }
     super.dispose();
   }
+
+  /// TAS-627: the current tab's FAB, keyed by tab so the Scaffold runs its
+  /// FAB switch transition and never keeps the old tab's FAB.
+  Widget _shellFab() => ShellFabOutlet(
+    key: ValueKey('shellFab$_currentIndex'),
+    slot: _fabSlots[_currentIndex],
+  );
 
   Stream<int> _pendingCount(String collection) {
     final override = AdminMainScreen.debugPendingCounts;
@@ -292,6 +318,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         lazy: true,
         children: _indexedScreens,
       ),
+      floatingActionButton: _shellFab(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: selectTab,
@@ -308,19 +335,23 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   }
 
   List<Widget> get _indexedScreens {
-    if (!isBranchesMarketingManager) return _screens;
     // The lazy stack mounts BranchHomeScreen the first time tab index 2 is
     // selected (or when REAL_TEST starts on that tab). Its live listener only
     // runs while the tab is selected (TAS-231).
+    // TAS-627: every tab gets its index's FAB slot on the shell.
     return [
       for (var i = 0; i < _screens.length; i++)
-        if (i == 2)
-          BranchHomeScreen(
-            marketingUser: widget.delegate,
-            isActive: _currentIndex == 2,
-          )
-        else
-          _screens[i],
+        ShellFabHost(
+          slot: _fabSlots[i],
+          child: isBranchesMarketingManager &&
+                  i == 2 &&
+                  AdminMainScreen.debugScreens == null
+              ? BranchHomeScreen(
+                  marketingUser: widget.delegate,
+                  isActive: _currentIndex == 2,
+                )
+              : _screens[i],
+        ),
     ];
   }
 
@@ -764,16 +795,16 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               : _currentIndex == 1
               ? l10n.tasks
               : _currentIndex == 2
-              ? 'أذونات التصوير'
-              : 'المخالفات والغرامات')
+              ? l10n.photoPermissions2
+              : l10n.adminPenaltiesTitle)
         : isBranchesMarketingManager
         ? (_currentIndex == 0
               ? l10n.home
               : _currentIndex == 1
-              ? (isArabic ? 'أذونات التصوير' : 'Photo Permissions')
+              ? l10n.photoPermissions2
               : _currentIndex == 2
               ? l10n.roleBranchMarketing
-              : (isArabic ? 'المخالفات والغرامات' : 'Penalties'))
+              : l10n.adminPenaltiesTitle)
         : (_currentIndex == 0
               ? (delegate.fullName.isNotEmpty ? delegate.fullName : delegate.firstName)
               : _currentIndex == 1
@@ -915,8 +946,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                   child: IconButton(
                     icon: const Icon(Icons.notifications_rounded),
                     tooltip: l10n.notifications,
-                    onPressed: () {
-                      context.push('/notifications', extra: delegate);
+                    // TAS-825: read the count again when the page closes.
+                    onPressed: () async {
+                      final bloc = context.read<NotificationBloc>();
+                      await context.push('/notifications', extra: delegate);
+                      if (bloc.isClosed) return;
+                      bloc.add(
+                        SubscribeToUnreadCount(
+                          delegateUid: delegate.uid,
+                          organizationId: delegate.organizationUID,
+                          phoneNumber: delegate.phoneNumber,
+                          userRole: delegate.role.name,
+                          accountCreatedAt: delegate.createdAt,
+                        ),
+                      );
                     },
                   ),
                 );
@@ -929,7 +972,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           buildPopupItem(
             value: 'profile',
             icon: Icons.person_rounded,
-            title: 'الملف الشخصي',
+            title: l10n.profile,
           ),
           if (isSuperAdmin ||
               isTechnicalSupport ||
@@ -938,7 +981,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             buildPopupItem(
               value: 'delegate_subscriptions',
               icon: Icons.how_to_reg_rounded,
-              title: 'طلبات اشتراك واعتماد المناديب',
+              title: l10n.hrShellSubscriptionsTitle,
             ),
             if (canCreateSubscriptionRenewal(
               role: widget.delegate.role,
@@ -947,7 +990,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'delegate_renewal',
                 icon: Icons.autorenew_rounded,
-                title: SubscriptionRenewalScreen.title,
+                title: l10n.hrShellRenewalTitle,
               ),
             if (canCreateSubscriptionRenewal(
               role: widget.delegate.role,
@@ -956,40 +999,40 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'company_payment_history',
                 icon: Icons.history_rounded,
-                title: CompanyPaymentHistoryPage.title,
+                title: l10n.supervisorPaymentHistoryTitle,
               ),
             if (isSuperAdmin) ...[
               buildPopupItem(
                 value: 'super_admin_hr_system',
                 customIcon: buildBadgeIcon(Icons.badge_rounded, 'leave_requests'),
-                title: isArabic ? 'نظام HR (HR System)' : 'HR System',
+                title: l10n.adminMenuHrSystem,
               ),
             ] else ...[
               buildPopupItem(
                 value: 'hr_attendance',
                 icon: Icons.co_present_rounded,
-                title: isArabic ? 'سجل الحضور والانصراف' : 'Attendance & Departure',
+                title: l10n.hrShellAttendanceTitle,
               ),
               buildPopupItem(
                 value: 'delegate_tracking',
                 icon: Icons.radar_rounded,
-                title: AppLocalizations.of(context)!.liveTrackingTitle,
+                title: l10n.liveTrackingTitle,
               ),
               buildPopupItem(
                 value: 'leaves_and_excuses',
                 customIcon: buildBadgeIcon(Icons.event_note_rounded, 'leave_requests'),
-                title: 'طلبات الإجازات والأعذار',
+                title: l10n.hrShellLeavesTitle,
               ),
               buildPopupItem(
                 value: 'monthly_payroll',
                 icon: Icons.account_balance_wallet_rounded,
-                title: 'مسير الرواتب والعمولات',
+                title: l10n.hrShellPayrollTitle,
               ),
             ],
             buildPopupItem(
               value: 'device_unbind_requests',
               customIcon: buildBadgeIcon(Icons.phonelink_lock_rounded, 'device_unbind_requests'),
-              title: 'طلبات فك وربط الأجهزة',
+              title: l10n.hrShellDevicesTitle,
             ),
             // TAS-397: company supervisor reviews; chain admin and global
             // staff close forwarded reports. Not HR or other roles.
@@ -998,31 +1041,31 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'branch_location_reports',
                 icon: Icons.wrong_location_rounded,
-                title: BranchReportsScreenTexts.title,
+                title: l10n.hrShellBranchReportsTitle,
               ),
             buildPopupItem(
               value: 'anti_fraud',
               icon: Icons.security_rounded,
-              title: 'تدقيق الأمان ومكافحة الاحتيال',
+              title: l10n.hrShellFraudTitle,
             ),
             if (isSuperAdmin) ...[
               buildPopupItem(
                 value: 'super_admin_photos_and_permissions',
                 icon: Icons.photo_library_rounded,
-                title: 'الصور وأذونات التصوير',
+                title: l10n.adminMenuPhotosAndPermissions,
               ),
             ] else ...[
               buildPopupItem(
                 value: 'field_photos',
                 icon: Icons.photo_library_rounded,
-                title: 'الصور والزيارات الميدانية',
+                title: l10n.hrShellPhotosTitle,
               ),
             ],
             if (!isSuperAdmin) ...[
               buildPopupItem(
                 value: 'attendance_adjustments',
                 icon: Icons.history_edu_rounded,
-                title: isArabic ? 'سجل تعديلات الحضور والانصراف' : 'Attendance Adjustments Log',
+                title: l10n.hrShellAdjustmentsTitle,
               ),
             ],
           ],
@@ -1030,18 +1073,18 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             buildPopupItem(
               value: 'branches',
               icon: Icons.storefront_rounded,
-              title: 'الفروع',
+              title: l10n.branches,
             ),
             buildPopupItem(
               value: 'branch_attendance',
               icon: Icons.co_present_rounded,
-              title: 'متابعة حضور الفروع',
+              title: l10n.mktBranchAttendanceTitle,
             ),
             if (isSuperAdmin) ...[
               buildPopupItem(
                 value: 'session_control',
                 icon: Icons.sync_lock_rounded,
-                title: 'إدارة جلسات المناديب والخروج الإجباري',
+                title: l10n.adminMenuSessionControl,
               ),
               buildPopupItem(
                 value: 'create_admin',
@@ -1053,14 +1096,14 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: manageDelegatesMenuValue,
                 icon: Icons.groups_rounded,
-                title: manageDelegatesMenuTitleAr,
+                title: l10n.adminMenuManageDelegates,
               ),
             ],
             if (isTechnicalSupport) ...[
               buildPopupItem(
                 value: 'photo_permissions',
                 icon: Icons.photo_library_rounded,
-                title: 'أذونات التصوير',
+                title: l10n.photoPermissions2,
               ),
             ],
             buildPopupItem(
@@ -1071,20 +1114,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             buildPopupItem(
               value: 'manage_feedbacks',
               icon: Icons.feedback_rounded,
-              title: 'إدارة المقترحات',
+              title: l10n.adminMenuFeedbacks,
             ),
             if (isTechnicalSupport) ...[
               buildPopupItem(
                 value: 'send_notification',
                 icon: Icons.send_rounded,
-                title: 'إرسال إشعار جديد',
+                title: l10n.adminMenuSendNotification,
               ),
             ],
             if (delegate.role != UserRole.technicalSupport && !isSuperAdmin) ...[
               buildPopupItem(
                 value: 'permissions_report',
                 icon: Icons.analytics_rounded,
-                title: 'تقرير أذونات التصوير',
+                title: l10n.adminMenuPermissionsReport,
               ),
             ],
             if (delegate.role != UserRole.technicalSupport) ...[
@@ -1096,12 +1139,12 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               buildPopupItem(
                 value: 'collections',
                 icon: Icons.request_quote_rounded,
-                title: 'التحصيلات والفواتير',
+                title: l10n.adminMenuCollections,
               ),
               buildPopupItem(
                 value: 'wallets_management',
                 icon: Icons.account_balance_wallet_rounded,
-                title: 'إدارة المحافظ والمستحقات',
+                title: l10n.adminMenuWallets,
               ),
             ],
           ],
@@ -1114,7 +1157,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             buildPopupItem(
               value: 'tasks',
               icon: Icons.task_alt_rounded,
-              title: isArabic ? 'المهام' : 'Tasks',
+              title: l10n.tasks,
             ),
           if (!isSuperAdmin &&
               !isTechnicalSupport &&
@@ -1123,24 +1166,24 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             buildPopupItem(
               value: 'supervisor_photo_permissions',
               icon: Icons.collections_rounded,
-              title: isArabic ? 'أذونات التصوير' : 'Photo Permissions',
+              title: l10n.hrTabsPhotoPermissions,
             ),
 
           if (isBranchesMarketingManager) ...[
             buildPopupItem(
               value: 'tasks',
               icon: Icons.task_alt_rounded,
-              title: isArabic ? 'إدارة المهام' : 'Tasks Management',
+              title: l10n.adminMenuTasksManagement,
             ),
             buildPopupItem(
               value: 'search',
               icon: Icons.person_search_rounded,
-              title: isArabic ? 'الاستعلامات والبحث' : 'Search',
+              title: l10n.adminMenuSearch,
             ),
             buildPopupItem(
               value: 'permissions_report',
               icon: Icons.analytics_rounded,
-              title: isArabic ? 'تقرير أذونات التصوير' : 'Photo Permissions Report',
+              title: l10n.adminMenuPermissionsReport,
             ),
           ],
 
@@ -1148,9 +1191,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             buildPopupItem(
               value: 'private_label_hub',
               icon: Icons.sell_rounded,
-              title: isArabic
-                  ? 'مركز العلامة الخاصة (Private Label)'
-                  : 'Private Label Hub',
+              title: l10n.adminMenuPrivateLabelHub,
             ),
           ],
 
@@ -1158,7 +1199,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
           buildPopupItem(
             value: 'penalty_rules_catalog',
             icon: Icons.menu_book_rounded,
-            title: isArabic ? 'لائحة الغرامات والجزاءات' : 'Penalty Rules Catalog',
+            title: l10n.hrShellPenaltyCatalogTitle,
           ),
 
           // نظام الغرامات في القائمة للأدوار التي لا تملكه كتبويب سفلي مباشر (في أسفل القائمة فوق الإعدادات)
@@ -1167,7 +1208,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
             buildPopupItem(
               value: 'penalties_management',
               icon: Icons.gavel_rounded,
-              title: 'نظام الغرامات والمخالفات',
+              title: l10n.hrShellPenaltiesTitle,
             ),
           ],
 
@@ -1195,6 +1236,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         lazy: true,
         children: _indexedScreens,
       ),
+      floatingActionButton: _shellFab(),
       // TAS-600: the official NavigationBar (C-17) on its own
       // surfaceContainer from the theme, no extra frame or alpha border, for
       // every role that opens this shell.
@@ -1279,15 +1321,15 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                     selectedIcon: const Icon(Icons.task_alt_rounded),
                     label: l10n.tasks,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                  NavigationDestination(
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.photoPermissions2,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.gavel_rounded),
-                    selectedIcon: Icon(Icons.gavel_rounded),
-                    label: 'الغرامات',
+                  NavigationDestination(
+                    icon: const Icon(Icons.gavel_rounded),
+                    selectedIcon: const Icon(Icons.gavel_rounded),
+                    label: l10n.adminPenaltiesTab,
                   ),
                 ],
               )
@@ -1305,20 +1347,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                     selectedIcon: const Icon(Icons.home_rounded),
                     label: l10n.home,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.photo_library_rounded),
-                    selectedIcon: Icon(Icons.photo_library_rounded),
-                    label: 'أذونات التصوير',
+                  NavigationDestination(
+                    icon: const Icon(Icons.photo_library_rounded),
+                    selectedIcon: const Icon(Icons.photo_library_rounded),
+                    label: l10n.photoPermissions2,
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.store_rounded),
                     selectedIcon: const Icon(Icons.store_rounded),
                     label: l10n.branches,
                   ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.gavel_rounded),
-                    selectedIcon: Icon(Icons.gavel_rounded),
-                    label: 'الغرامات',
+                  NavigationDestination(
+                    icon: const Icon(Icons.gavel_rounded),
+                    selectedIcon: const Icon(Icons.gavel_rounded),
+                    label: l10n.adminPenaltiesTab,
                   ),
                 ],
               )

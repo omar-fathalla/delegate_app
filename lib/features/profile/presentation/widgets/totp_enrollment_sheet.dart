@@ -1,16 +1,17 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/auth/data/datasources/totp_mfa.dart';
+import 'package:delegate_app/features/auth/presentation/otp_messages.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/totp_code_form.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/core/design/widgets/copy_icon_button.dart';
 
-import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// TOTP two-step verification enrollment from the profile (TAS-207).
-
-const String twoStepTitle = 'التحقق بخطوتين';
+/// Texts follow the app language (TAS-746).
 
 /// Only super admins enroll from the app (user decision on TAS-207: not
 /// technical support, not organization admins).
@@ -44,7 +45,7 @@ class TwoStepVerificationButton extends StatelessWidget {
       padding: const EdgeInsets.only(top: 12),
       child: SizedBox(
         width: double.infinity,
-        child: ElevatedButton.icon(
+        child: FilledButton.tonalIcon(
           key: const ValueKey('two_step_verification_button'),
           onPressed: () => showTotpEnrollmentSheet(
             context,
@@ -52,19 +53,12 @@ class TwoStepVerificationButton extends StatelessWidget {
                 clientFactory?.call() ??
                 FirebaseTotpEnrollmentClient(FirebaseAuth.instance),
           ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: colorScheme.secondaryContainer,
-            foregroundColor: colorScheme.onSecondaryContainer,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
           icon: const Icon(Icons.verified_user_rounded),
-          label: const Text(
-            twoStepTitle,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          label: Text(
+            AppLocalizations.of(context)!.twoStepTitle,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: colorScheme.onSecondaryContainer,
+            ),
           ),
         ),
       ),
@@ -106,7 +100,7 @@ class TotpEnrollmentPanel extends StatefulWidget {
 class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
   _Step _step = _Step.loading;
   TotpEnrollmentStart? _start;
-  String? _error;
+  Failure? _failure;
 
   @override
   void initState() {
@@ -117,7 +111,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
   Future<void> _load() async {
     setState(() {
       _step = _Step.loading;
-      _error = null;
+      _failure = null;
     });
     try {
       if (await widget.client.isEnrolled()) {
@@ -134,13 +128,13 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
       if (!mounted) return;
       setState(() {
         _step = _Step.failed;
-        _error = failure.message;
+        _failure = failure;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _step = _Step.failed;
-        _error = totpGenericMessage;
+        _failure = null;
       });
     }
   }
@@ -148,21 +142,18 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final textStyle = TextStyle(
-      fontSize: 14,
+    final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context)!;
+    final textStyle = textTheme.bodyMedium?.copyWith(
       color: colorScheme.onSurfaceVariant,
     );
     final children = <Widget>[
       Icon(Icons.verified_user_rounded, color: colorScheme.primary, size: 36),
       const SizedBox(height: 12),
       Text(
-        twoStepTitle,
+        l10n.twoStepTitle,
         textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: colorScheme.onSurface,
-        ),
+        style: textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
       ),
       const SizedBox(height: 16),
     ];
@@ -186,46 +177,42 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
           const SizedBox(height: 8),
           Text(
             _step == _Step.done
-                ? 'تم تفعيل التحقق بخطوتين. من الدخول القادم هيُطلب منك الرمز من تطبيق المصادقة.'
-                : 'التحقق بخطوتين مفعّل على حسابك.',
+                ? l10n.totpEnrollDone
+                : l10n.totpEnrollAlreadyOn,
             key: const ValueKey('totp_enrolled_message'),
             textAlign: TextAlign.center,
             style: textStyle,
           ),
           const SizedBox(height: 20),
-          _closeButton(colorScheme),
+          _closeButton(colorScheme, l10n),
         ]);
       case _Step.failed:
         children.addAll([
           Text(
-            _error ?? totpGenericMessage,
+            localizedTotpError(l10n, _failure),
             key: const ValueKey('totp_enroll_error'),
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: colorScheme.error),
+            style: textTheme.bodyMedium?.copyWith(color: colorScheme.error),
           ),
           const SizedBox(height: 20),
           _connectedButtons(
             colorScheme,
-            leftLabel: 'إغلاق',
+            leftLabel: l10n.totpEnrollClose,
             onLeft: widget.onClose,
-            rightLabel: 'إعادة المحاولة',
+            rightLabel: l10n.retry,
             onRight: _load,
           ),
         ]);
       case _Step.setup:
         final start = _start!;
         children.addAll([
-          Text(
-            '1. امسح الرمز ده من تطبيق المصادقة (مثل Google Authenticator)، '
-            'أو انسخ المفتاح وأضفه يدوياً.',
-            style: textStyle,
-          ),
+          Text(l10n.totpEnrollScanStep, style: textStyle),
           const SizedBox(height: 16),
           Center(
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: TashilColors.qrBackground,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: colorScheme.outlineVariant),
               ),
@@ -233,7 +220,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
                 key: const ValueKey('totp_qr'),
                 data: start.qrCodeUrl,
                 size: 184,
-                backgroundColor: Colors.white,
+                backgroundColor: TashilColors.qrBackground,
               ),
             ),
           ),
@@ -249,42 +236,36 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: SelectableText(
+                    // TAS-829: plain Text, not SelectableText: the system
+                    // «Copy» would skip the sensitive clipboard below.
+                    child: Text(
                       start.secretKey,
                       key: const ValueKey('totp_secret'),
                       textDirection: TextDirection.ltr,
-                      style: TextStyle(
+                      style: textTheme.bodyMedium?.copyWith(
                         fontFamily: 'monospace',
-                        fontSize: 14,
                         color: colorScheme.onSurface,
                       ),
                     ),
                   ),
-                  IconButton(
+                  TashilCopyIconButton(
                     key: const ValueKey('totp_copy_secret'),
-                    tooltip: 'نسخ المفتاح',
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: start.secretKey),
-                      );
-                      if (!context.mounted) return;
-                      final messenger = ScaffoldMessenger.maybeOf(context);
-                      if (messenger != null) {
-                        showTashilSnackBarOn(messenger, 'تم نسخ المفتاح');
-                      }
-                    },
+                    text: start.secretKey,
+                    tooltip: l10n.totpCopySecret,
+                    // Fixed text: never announce the TOTP secret (TAS-637).
+                    announcement: l10n.totpSecretCopied,
+                    sensitive: true,
                   ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          Text('2. $totpCodeHint', style: textStyle),
+          Text(l10n.totpEnrollCodeStep(l10n.totpCodeHint), style: textStyle),
           const SizedBox(height: 12),
           TotpCodeForm(
             autofocus: false,
-            confirmLabel: 'تفعيل',
+            confirmLabel: l10n.totpEnable,
             onSubmit: widget.client.finish,
             onVerified: () => setState(() => _step = _Step.done),
             onCancel: widget.onClose,
@@ -299,7 +280,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
     );
   }
 
-  Widget _closeButton(ColorScheme colorScheme) {
+  Widget _closeButton(ColorScheme colorScheme, AppLocalizations l10n) {
     return Center(
       child: OutlinedButton(
         key: const ValueKey('totp_enroll_close'),
@@ -308,7 +289,7 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
           minimumSize: const Size(120, 44),
           padding: const EdgeInsets.symmetric(horizontal: 16),
         ),
-        child: const Text('إغلاق'),
+        child: Text(l10n.totpEnrollClose),
       ),
     );
   }

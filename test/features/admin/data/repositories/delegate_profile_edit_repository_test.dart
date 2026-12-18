@@ -112,4 +112,140 @@ void main() {
       expect(result.imagesFailed, isFalse);
     });
   });
+
+  // TAS-754: the screen shows its own texts in the app language, so every
+  // text this file writes carries an issue code, and server texts do not.
+  group('issue codes (TAS-754)', () {
+    Future<void> noEdit({
+      String? fullName,
+      String? phoneNumber,
+      String? personalPhotoPath,
+      String? nationalIdFrontPath,
+      String? nationalIdBackPath,
+    }) async {}
+
+    test('a successful save has no Arabic message the screen would show',
+        () async {
+      final result = await saveDelegateProfileEdit(
+        upload: ({required delegateUid, required kind, required file}) async =>
+            'p',
+        edit: noEdit,
+        delegateUid: 'd1',
+        fullName: 'Maria Santos',
+      );
+      expect(result.saved, isTrue);
+      expect(result.issue, isNull);
+      final shown = delegateProfileEditText(
+        issue: result.issue,
+        message: null,
+        fallback: 'Delegate changes saved in all chains.',
+        imageUnreadable: 'x',
+        imagesFailed: 'x',
+        noChanges: 'x',
+        textSavedImagesFailed: 'x',
+      );
+      expect(shown, 'Delegate changes saved in all chains.');
+    });
+
+    test('name saved and photo failed is tagged textSavedImagesFailed',
+        () async {
+      final result = await saveDelegateProfileEdit(
+        upload: ({required delegateUid, required kind, required file}) async {
+          throw StateError('network');
+        },
+        edit: noEdit,
+        delegateUid: 'd1',
+        fullName: 'Maria Santos',
+        personalPhoto:
+            XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'p.jpg'),
+      );
+      expect(result.imagesFailed, isTrue);
+      expect(result.issue, DelegateProfileEditIssue.textSavedImagesFailed);
+    });
+
+    test('only photos and the upload failed: imagesFailed code is thrown',
+        () async {
+      await expectLater(
+        saveDelegateProfileEdit(
+          upload: ({required delegateUid, required kind, required file}) async {
+            throw StateError('network');
+          },
+          edit: noEdit,
+          delegateUid: 'd1',
+          idFront: XFile.fromData(Uint8List.fromList([1]), name: 'f.jpg'),
+        ),
+        throwsA(isA<DelegateProfileEditException>().having(
+          (e) => e.issue,
+          'issue',
+          DelegateProfileEditIssue.imagesFailed,
+        )),
+      );
+    });
+
+    test('an unreadable photo keeps its own code through the save', () async {
+      await expectLater(
+        saveDelegateProfileEdit(
+          upload: ({required delegateUid, required kind, required file}) async {
+            throw DelegateProfileEditException(
+              'تعذر قراءة الصورة.',
+              issue: DelegateProfileEditIssue.imageUnreadable,
+            );
+          },
+          edit: noEdit,
+          delegateUid: 'd1',
+          personalPhoto: XFile.fromData(Uint8List(0), name: 'p.jpg'),
+        ),
+        throwsA(isA<DelegateProfileEditException>().having(
+          (e) => e.issue,
+          'issue',
+          DelegateProfileEditIssue.imageUnreadable,
+        )),
+      );
+    });
+
+    test('nothing changed is tagged noChanges', () async {
+      await expectLater(
+        saveDelegateProfileEdit(
+          upload: ({required delegateUid, required kind, required file}) async =>
+              'p',
+          edit: noEdit,
+          delegateUid: 'd1',
+        ),
+        throwsA(isA<DelegateProfileEditException>().having(
+          (e) => e.issue,
+          'issue',
+          DelegateProfileEditIssue.noChanges,
+        )),
+      );
+    });
+
+    String text(DelegateProfileEditIssue? issue, String? message) =>
+        delegateProfileEditText(
+          issue: issue,
+          message: message,
+          fallback: 'FALLBACK',
+          imageUnreadable: 'UNREADABLE',
+          imagesFailed: 'IMAGES',
+          noChanges: 'NOCHANGE',
+          textSavedImagesFailed: 'TEXT_SAVED',
+        );
+
+    test('each code maps to its app-language text, never the Arabic message',
+        () {
+      const arabic = 'نص عربي';
+      expect(text(DelegateProfileEditIssue.imageUnreadable, arabic),
+          'UNREADABLE');
+      expect(text(DelegateProfileEditIssue.imagesFailed, arabic), 'IMAGES');
+      expect(text(DelegateProfileEditIssue.noChanges, arabic), 'NOCHANGE');
+      expect(text(DelegateProfileEditIssue.textSavedImagesFailed, arabic),
+          'TEXT_SAVED');
+      expect(text(DelegateProfileEditIssue.failed, arabic), 'FALLBACK');
+    });
+
+    test('a server text with no code is shown as is, empty falls back', () {
+      expect(text(null, 'Delegate is suspended'), 'Delegate is suspended');
+      expect(text(null, '  '), 'FALLBACK');
+      expect(text(null, null), 'FALLBACK');
+    });
+  });
 }

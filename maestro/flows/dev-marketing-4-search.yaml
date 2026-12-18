@@ -27,8 +27,15 @@ appId: com.tashil.delegate.dev
     visible: ".*Fake Company Alpha.*"
     timeout: 30000
 - tapOn: ".*Fake Company Alpha.*"
+# TAS-770: the list has no fixed order and other tickets' seed delegates live
+# in Fake Company Alpha, so alpha-1 can sit below the fold on 360dp. Wait for
+# the list to load (any delegate card), then scroll to alpha-1.
 - extendedWaitUntil:
-    visible: ".*Fake Delegate alpha 1.*"
+    visible: ".*Fake .*Delegate.*"
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*Fake Delegate alpha 1.*"
+    direction: DOWN
     timeout: 30000
 - tapOn: "رجوع|Back"
 
@@ -37,6 +44,15 @@ appId: com.tashil.delegate.dev
 - tapOn:
     id: "delegate_search_name"
 - inputText: "Fake Delegate alpha 2"
+# TAS-801: close the keyboard right after typing (it is surely open here),
+# so later taps do not land on Gboard keys. Never after the profile return:
+# the search unfocuses, and with no keyboard Android hideKeyboard is a back
+# press that leaves the screen (TAS-551, TAS-552).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - tapOn: "بحث عن المندوب"
 - extendedWaitUntil:
     visible: ".*Fake Delegate alpha 2.*"
@@ -49,7 +65,23 @@ appId: com.tashil.delegate.dev
 - tapOn: "رجوع|Back"
 
 # Clear all results.
+# TAS-801: on the Pixel_6a the Gboard voice-typing permission dialog covered
+# the app here and the taps went to the keyboard (TAS-595 run, step-172).
+- runFlow:
+    when:
+      visible: "Allow Gboard to record audio\\?"
+    commands:
+      - tapOn: "Don.t allow"
+- scrollUntilVisible:
+    element: "مسح البحث"
+    direction: UP
+    timeout: 15000
 - tapOn: "مسح البحث"
+# The button only shows with results (success / empty), so its absence
+# proves the clear ran.
+- extendedWaitUntil:
+    notVisible: "مسح البحث"
+    timeout: 15000
 - extendedWaitUntil:
     visible: ".*لم يتم البحث بعد.*"
     timeout: 15000

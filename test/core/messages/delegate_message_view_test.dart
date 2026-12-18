@@ -90,6 +90,25 @@ void main() {
     expect(launched.single.path, isNot('01012345678'));
   });
 
+  testWidgets(
+    'TAS-682: wrong phone on a new phone: «كلّم المشرف» calls support',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final launched = <Uri>[];
+      await open(tester, DelegateMessage.wrongPhone, launched: launched);
+      expect(
+        find.textContaining('رقم الموبايل ده مش متسجل عليك'),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('delegate_message_contactSupervisor')),
+      );
+      await tester.pumpAndSettle();
+      expect(launched.single.scheme, 'tel');
+      expect(launched.single.path, isNotEmpty);
+    },
+  );
+
   test('an empty supervisor list keeps the last known numbers', () async {
     SharedPreferences.setMockInitialValues({});
     await SupervisorContactCache.save(['01012345678']);

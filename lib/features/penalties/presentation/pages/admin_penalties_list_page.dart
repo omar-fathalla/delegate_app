@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,9 +23,13 @@ import 'package:delegate_app/features/penalties/presentation/widgets/penalty_res
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_creator_helper.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
+import 'package:delegate_app/features/penalties/presentation/utils/penalty_money.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
+import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
 import 'admin_create_penalty_page.dart';
 import 'penalty_rules_settings_page.dart';
 import 'package:delegate_app/features/penalties/domain/entities/standard_violation.dart';
+import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 
 class AdminPenaltiesListPage extends StatefulWidget {
   final Delegate adminDelegate;
@@ -65,9 +70,19 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
   String? _pinnedViolationTitle;
   List<PenaltyEntity> _latestPenalties = [];
 
+  /// TAS-755: each penalty's amount in its company's currency; the total
+  /// is summed per currency, never dirhams plus pounds.
+  final _currencies = CompanyCurrencyCache();
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _currencies.addListener(_onCurrencies);
+    _currencies.ensure([widget.adminDelegate.companyUID]);
     _loadData();
     _loadBranchesAndPinned();
     _loadPinnedViolation();
@@ -75,6 +90,8 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   @override
   void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    _currencies.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -273,7 +290,6 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -288,25 +304,13 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
             final isAllSelected = _selectedViolationTitle == null || _selectedViolationTitle == 'all';
 
+            // TAS-625: colour, shape and drag handle come from the sheet theme.
             return Material(
-              color: colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              clipBehavior: Clip.antiAlias,
+              type: MaterialType.transparency,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
                 children: [
-                  // Drag Handle
-                  Container(
-                    margin: const EdgeInsets.only(top: 10, bottom: 6),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-
                   // Header
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -368,6 +372,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             prefixIcon: const Icon(Icons.search_rounded, size: 20),
                             suffixIcon: searchController.text.isNotEmpty
                                 ? IconButton(
+                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                                     icon: const Icon(Icons.clear_rounded, size: 18),
                                     onPressed: () {
                                       searchController.clear();
@@ -519,7 +524,6 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -537,25 +541,13 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                 (tempSelection.length == _availableBranches.length &&
                     _availableBranches.isNotEmpty);
 
+            // TAS-625: colour, shape and drag handle come from the sheet theme.
             return Material(
-              color: colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              clipBehavior: Clip.antiAlias,
+              type: MaterialType.transparency,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
                 children: [
-                  // Drag Handle
-                  Container(
-                    margin: const EdgeInsets.only(top: 10, bottom: 6),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-
                   // Header
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -614,6 +606,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             prefixIcon: const Icon(Icons.search_rounded, size: 20),
                             suffixIcon: searchController.text.isNotEmpty
                                 ? IconButton(
+                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                                     icon: const Icon(Icons.clear_rounded, size: 18),
                                     onPressed: () {
                                       searchController.clear();
@@ -974,7 +967,31 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Scaffold(
+    // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
+    // Scaffold, so a snackbar that stays until closed floats above it.
+    final Widget? fab = _readOnly
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: () async {
+              final res = await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(
+                    value: context.read<PenaltyBloc>(),
+                    child: AdminCreatePenaltyPage(
+                      adminDelegate: widget.adminDelegate,
+                    ),
+                  ),
+                ),
+              );
+              if (res == true) {
+                _loadData();
+              }
+            },
+            icon: const Icon(Icons.add_rounded),
+            label: Text(AppLocalizations.of(context)!.penNewPenalty),
+          );
+    final shellHosted = ShellFabHost.maybeOf(context) != null;
+    final scaffold = Scaffold(
       appBar: widget.showAppBar
           ? AppBar(
               title: Text(
@@ -1011,27 +1028,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               ],
             )
           : null,
-      floatingActionButton: _readOnly
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () async {
-                final res = await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BlocProvider.value(
-                      value: context.read<PenaltyBloc>(),
-                      child: AdminCreatePenaltyPage(
-                        adminDelegate: widget.adminDelegate,
-                      ),
-                    ),
-                  ),
-                );
-                if (res == true) {
-                  _loadData();
-                }
-              },
-              icon: const Icon(Icons.add_rounded),
-              label: Text(AppLocalizations.of(context)!.penNewPenalty),
-            ),
+      floatingActionButton: shellHosted ? null : fab,
       body: Column(
         children: [
           // 1. Top Multi-Branch & Filter Section
@@ -1090,9 +1087,12 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
                   // Statistics summary calculations
                   final totalCount = filteredList.length;
-                  final totalFines = filteredList.fold<double>(
-                    0.0,
-                    (acc, item) => acc + item.fineAmount,
+                  _currencies.ensure(state.penalties.map((p) => p.companyId));
+                  final totalFines = penaltyTotalLabel(
+                    filteredList,
+                    _currencies.of,
+                    AppLocalizations.of(context)!,
+                    fallback: _currencies.of(widget.adminDelegate.companyUID),
                   );
                   final pendingCount = filteredList.where((p) =>
                       p.status == PenaltyStatus.pendingBranchesMarketing ||
@@ -1130,6 +1130,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                       index: index,
                                       child: _AdminPenaltyCard(
                                         penalty: p,
+                                        currency: _currencies.of(p.companyId),
                                         currentDelegate: widget.adminDelegate,
                                         isReadOnly: _readOnly,
                                         onStatusChanged: (newStatus) {
@@ -1157,6 +1158,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
           ),
         ],
       ),
+    );
+    return ShellFab(
+      fab: shellHosted ? fab : null,
+      child: scaffold,
     );
   }
 
@@ -1469,6 +1474,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
+                    tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                       icon: const Icon(Icons.clear_rounded, size: 18),
                       onPressed: () {
                         _searchController.clear();
@@ -1604,7 +1610,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
   Widget _buildStatsBar(
     ColorScheme colorScheme,
     int totalCount,
-    double totalFines,
+    String totalFines,
     int pendingCount,
   ) {
     return Container(
@@ -1630,7 +1636,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
             AppLocalizations.of(context)!.total,
             // TAS-605 (Grok note 1): the total sums every filtered penalty,
             // rejected and cancelled too, so it is a plain sum with no sign.
-            Money.formatEgp(totalFines),
+            totalFines,
             Icons.monetization_on_rounded,
             colorScheme.onSurface,
           ),
@@ -1718,8 +1724,12 @@ class _AdminPenaltyCard extends StatefulWidget {
   final ValueChanged<PenaltyStatus> onStatusChanged;
   final VoidCallback? onDelete;
 
+  /// TAS-755: the currency of the penalty's company.
+  final PayrollCurrency currency;
+
   const _AdminPenaltyCard({
     required this.penalty,
+    this.currency = PayrollCurrency.egp,
     required this.currentDelegate,
     required this.isReadOnly,
     required this.onStatusChanged,
@@ -1854,7 +1864,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             border: Border.all(color: statusColor.withValues(alpha: 0.3)),
                           ),
                           child: Text(
-                            widget.penalty.status.displayName,
+                            widget.penalty.status.localizedName(AppLocalizations.of(context)!),
                             style: HrFont.labelSmallOf(context)?.copyWith(
                               color: statusColor,
                               fontWeight: FontWeight.bold,
@@ -1954,7 +1964,12 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                   // Fine Amount
                   Text(
-                    penaltyAmountLabel(widget.penalty),
+                    penaltyAmountLabel(
+                      widget.penalty,
+                      currency: widget.currency.label(
+                        AppLocalizations.of(context)!,
+                      ),
+                    ),
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
@@ -1994,7 +2009,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
               Row(
                 children: [
                   Text(
-                    widget.penalty.category.displayName,
+                    widget.penalty.category.localizedName(AppLocalizations.of(context)!),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w500,
@@ -2286,9 +2301,14 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                   children: [
                     Icon(Icons.badge_rounded, size: 13, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
-                    Flexible(
+                    // TAS-845: the name takes all the free space up to the
+                    // date (no Spacer sharing it) and ends with «…». The
+                    // hand-made «اتصال» chip is gone: the card's one call
+                    // button is the IconButton.filled in the action row.
+                    Expanded(
                       child: Text(
                         AppLocalizations.of(context)!.editorName(widget.penalty.createdByName),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
@@ -2296,33 +2316,6 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    InkWell(
-                      onTap: () => _callCreator(context, widget.penalty),
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: colorScheme.primary.withValues(alpha: 0.35)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.phone_in_talk_rounded, size: 11, color: colorScheme.primary),
-                            const SizedBox(width: 3),
-                            Text(
-                              AppLocalizations.of(context)!.callAction,
-                              style: HrFont.labelSmallOf(context)?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
                     Icon(Icons.schedule_rounded, size: 13, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     Text(
@@ -2360,7 +2353,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               .map((st) {
                             return PopupMenuItem(
                               value: st,
-                              child: Text(st.displayName, style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
+                              child: Text(st.localizedName(AppLocalizations.of(context)!), style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
                             );
                           }).toList(),
                           child: Container(
@@ -2375,7 +2368,7 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    widget.penalty.status.displayName,
+                                    widget.penalty.status.localizedName(AppLocalizations.of(context)!),
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 1,
                                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -2397,13 +2390,22 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     // Call creator action button
                     // TAS-384 (Grok note 3): every icon button on the card
                     // is the same filled primary button.
-                    IconButton.filled(
-                      style: IconButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
+                    // TAS-845: the card's only call button. Same key / Maestro
+                    // id as the company page card (TAS-622). `compact` on
+                    // purpose, like the edit / delete buttons in this row.
+                    tashilMaestroDevSemantics(
+                      identifier: 'penalty_call_${widget.penalty.penaltyId}',
+                      label: AppLocalizations.of(context)!.callAction,
+                      button: true,
+                      child: IconButton.filled(
+                        key: ValueKey('penalty_call_${widget.penalty.penaltyId}'),
+                        style: IconButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
+                        tooltip: AppLocalizations.of(context)!.penCallIssuer(widget.penalty.createdByName),
+                        onPressed: () => _callCreator(context, widget.penalty),
                       ),
-                      icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
-                      tooltip: AppLocalizations.of(context)!.penCallIssuer(widget.penalty.createdByName),
-                      onPressed: () => _callCreator(context, widget.penalty),
                     ),
 
                     if (!widget.isReadOnly &&
@@ -2604,7 +2606,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 /// TAS-605 (Grok note 1): a penalty's amount with «−» only when payroll
 /// deducts it (the same statuses as [isPayrollDeductiblePenaltyStatus]);
 /// pending, rejected, disputed and cancelled ones show the plain amount.
-String penaltyAmountLabel(PenaltyEntity penalty) =>
+/// [currency] is the company's label (TAS-755: `AED` / `EGP` in English).
+String penaltyAmountLabel(
+  PenaltyEntity penalty, {
+  String currency = Money.currency,
+}) =>
     isPayrollDeductiblePenaltyStatus(penalty.status.toFirestoreString())
-        ? Money.deductionEgp(penalty.fineAmount)
-        : Money.formatEgp(penalty.fineAmount);
+        ? Money.deductionEgp(penalty.fineAmount, currency: currency)
+        : Money.formatEgp(penalty.fineAmount, currency: currency);

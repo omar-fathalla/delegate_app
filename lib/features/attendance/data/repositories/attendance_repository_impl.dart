@@ -5,9 +5,11 @@ import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_local_data_source.dart';
+import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance.dart';
 import 'package:delegate_app/features/attendance/domain/entities/attendance_pagination_result.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_action_messages.dart';
@@ -25,6 +27,12 @@ import 'package:delegate_app/features/attendance/data/models/attendance_model.da
 import 'package:delegate_app/injection_container.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
+
+/// TAS-683: told once per new offline-queue run that started with records
+/// waiting, with how it ended (set in `injection_container.dart` to the
+/// Analytics tracker; null = nothing). Must not throw or change the sync.
+void Function(Either<Failure, AttendanceSyncOutcome> result)?
+offlineSyncRunObserver;
 
 class AttendanceRepositoryImpl implements AttendanceRepository {
   final AttendanceRemoteDataSource remoteDataSource;
@@ -200,17 +208,24 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
       // --- Anti-Fraud Geofencing ---
       if (branchName != null) {
-        await _verifyGeofence(
-          userLat: lat,
-          userLong: long,
-          branchRef: AttendanceBranchRef(
-            branchId: branchId,
-            branchOrganizationUID: (branchOrganizationUID ?? organizationId)
-                .trim(),
-            branchName: branchName,
-          ),
-          isCheckIn: true,
-        );
+        try {
+          await _verifyGeofence(
+            userLat: lat,
+            userLong: long,
+            branchRef: AttendanceBranchRef(
+              branchId: branchId,
+              branchOrganizationUID: (branchOrganizationUID ?? organizationId)
+                  .trim(),
+              branchName: branchName,
+            ),
+            isCheckIn: true,
+          );
+        } on BranchUnreachableFailure {
+          // Weak network: the branch could not be read from the server.
+          // Save on the phone (geofence on the saved coordinates) instead of
+          // refusing the check-in; the server re-checks when it is sent.
+          throw const AttendanceOfflineFailure(kCheckInOfflineMessage);
+        }
       }
 
       final result = await remoteDataSource.checkIn(
@@ -728,44 +743,204 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   /// delegate is told why). Anything else (no network, server busy, signed
   /// out) stops and keeps the rest for the next try. Same key twice gives one
   /// record, so a retry after a lost answer is safe.
+  ///
+  /// TAS-787: one run at a time per delegate. A call while a run is going
+  /// joins it (no item is sent twice) and asks for one more pass, for what
+  /// was queued meanwhile. Every caller gets the same result. A refusal
+  /// ([OfflineAttendanceRejected]) is also put in [OfflineRejections], and
+  /// only the delegate shell shows it, whoever started the run.
   @override
-  Future<Either<Failure, void>> syncPendingAttendance({String? userId}) async {
+  Future<Either<Failure, AttendanceSyncOutcome>> syncPendingAttendance({
+    String? userId,
+  }) async {
     final uid = userId?.trim() ?? '';
-    if (uid.isEmpty) return const Right(null);
+    if (uid.isEmpty) return const Right(AttendanceSyncOutcome.nothing);
+    final running = _syncRuns[uid];
+    if (running != null) {
+      running.rerun = true;
+      return running.done;
+    }
+    // TAS-683: a new run (not a join) with records waiting is one offline
+    // sync for Analytics, whoever started it. Read-only.
+    final observer = offlineSyncRunObserver;
+    final hadPending = observer != null && offlineQueue.pendingCount(uid) > 0;
+    final run = _SyncRun();
+    _syncRuns[uid] = run;
+    run.done = _runSync(uid, run);
+    try {
+      final result = await run.done;
+      if (hadPending) {
+        try {
+          observer(result);
+        } catch (_) {}
+      }
+      return result;
+    } finally {
+      if (identical(_syncRuns[uid], run)) _syncRuns.remove(uid);
+    }
+  }
+
+  final Map<String, _SyncRun> _syncRuns = {};
+
+  Future<Either<Failure, AttendanceSyncOutcome>> _runSync(
+    String uid,
+    _SyncRun run,
+  ) async {
+    final r = await _runPasses(uid, run);
+    final failure = r.fold((f) => f, (_) => null);
+    if (failure is! OfflineAttendanceRejected) return r;
+    OfflineRejections.report(uid, failure.message);
+    // TAS-790: say whether something is still waiting, so the attendance
+    // tab can tell «not sent» apart from «all done, one refused».
+    final stillQueued = offlineQueue.pendingCount(uid) > 0;
+    return Left(
+      OfflineAttendanceRejected(
+        failure.message,
+        stillQueued: stillQueued,
+        sent: failure.sent,
+      ),
+    );
+  }
+
+  Future<Either<Failure, AttendanceSyncOutcome>> _runPasses(
+    String uid,
+    _SyncRun run,
+  ) async {
+    Either<Failure, AttendanceSyncOutcome>? rejection;
+    var sent = 0;
+    while (true) {
+      run.rerun = false;
+      final pass = await _syncPendingOnce(uid);
+      // TAS-841: what every pass sent, not only the last one; «offline»
+      // only when the whole run sent nothing.
+      // TAS-843: a pass that stopped on the network or a refusal still
+      // counts what it delivered before stopping.
+      sent += pass.fold(offlineSyncSentBefore, (o) => o.sent);
+      final total = sent;
+      final r = pass
+          .map(
+            (o) => AttendanceSyncOutcome(
+              sent: total,
+              offline: o.offline && total == 0,
+            ),
+          )
+          .leftMap(
+            (f) => switch (f) {
+              // Includes a later pass that found no network (it sent 0).
+              NetworkFailure() when total > 0 => OfflineSyncStopped(
+                sent: total,
+              ),
+              OfflineAttendanceRejected() => OfflineAttendanceRejected(
+                f.message,
+                stillQueued: f.stillQueued,
+                sent: total,
+              ),
+              _ => f,
+            },
+          );
+      final isRejection = r.fold(
+        (f) => f is OfflineAttendanceRejected,
+        (_) => false,
+      );
+      if (isRejection) rejection ??= r;
+      // A refusal already took items off the queue: keep it, the delegate
+      // must hear it even if a later pass hits the network.
+      if (r.isLeft() && !isRejection) return _withSent(rejection, sent) ?? r;
+      if (!run.rerun || offlineQueue.pendingCount(uid) == 0) {
+        return _withSent(rejection, sent) ?? r;
+      }
+    }
+  }
+
+  /// TAS-843: a refusal kept from an earlier pass, with the run's total.
+  static Either<Failure, AttendanceSyncOutcome>? _withSent(
+    Either<Failure, AttendanceSyncOutcome>? rejection,
+    int sent,
+  ) => rejection?.leftMap(
+    (f) => f is OfflineAttendanceRejected
+        ? OfflineAttendanceRejected(
+            f.message,
+            stillQueued: f.stillQueued,
+            sent: sent,
+          )
+        : f,
+  );
+
+  Future<Either<Failure, AttendanceSyncOutcome>> _syncPendingOnce(
+    String uid,
+  ) async {
     final items = offlineQueue.pending(uid);
-    if (items.isEmpty) return const Right(null);
+    // TAS-841: nothing to send is not a failure, but offline it is not
+    // «تمت المزامنة» either: say so, from the same check as a real send.
+    if (items.isEmpty) {
+      return Right(AttendanceSyncOutcome(offline: !await _hasConnection()));
+    }
     if (!await _hasConnection()) {
       return const Left(NetworkFailure(kOfflineSyncRetryMessage));
     }
     final rejected = <String>[];
     final droppedCheckIns = <String>{};
-    for (final a in items) {
+    var sent = 0;
+    // TAS-790: a refusal already took an item off the queue, so it must be
+    // returned even when a later item stops the pass on the network.
+    // TAS-843: keeps how many items this pass already delivered.
+    Either<Failure, AttendanceSyncOutcome> stop() => rejected.isEmpty
+        ? Left(
+            sent == 0
+                ? const NetworkFailure(kOfflineSyncRetryMessage)
+                : OfflineSyncStopped(sent: sent),
+          )
+        : Left(
+            OfflineAttendanceRejected(
+              offlineRecordRejectedMessage(rejected.first),
+              sent: sent,
+            ),
+          );
+    for (final (i, a) in items.indexed) {
       if (!a.isCheckIn && droppedCheckIns.contains(a.attendanceId)) {
-        await offlineQueue.remove(uid, a.id);
         continue;
       }
       try {
-        await remoteDataSource.sendOfflineAction(a);
+        // TAS-783: only the last action of the queue hands the tracking
+        // engine its check-in time (inA, outA, inB: B's, never A's).
+        await remoteDataSource.sendOfflineAction(
+          a,
+          adoptTime: i == items.length - 1,
+        );
         await offlineQueue.remove(uid, a.id);
+        sent++;
       } on ServerFailure catch (f) {
         // Refused on purpose: AttendanceServerRefused, or outside the branch
         // (GeofenceOutsideFailure, TAS-397). Other server failures retry.
         if (f is! AttendanceServerRefused && f is! GeofenceOutsideFailure) {
-          return const Left(NetworkFailure(kOfflineSyncRetryMessage));
+          return stop();
         }
         await offlineQueue.remove(uid, a.id);
-        if (a.isCheckIn) droppedCheckIns.add(a.id);
+        if (a.isCheckIn) {
+          droppedCheckIns.add(a.id);
+          // TAS-790: its check-out goes now, not only when this pass reaches
+          // it: if the network stops the pass first, the next pass would
+          // send it for a record that does not exist and refuse it again.
+          for (final o in offlineQueue.pending(uid)) {
+            if (!o.isCheckIn && o.attendanceId == a.id) {
+              await offlineQueue.remove(uid, o.id);
+            }
+          }
+        }
         rejected.add(f.message);
       } catch (_) {
-        return const Left(NetworkFailure(kOfflineSyncRetryMessage));
+        return stop();
       }
     }
     if (rejected.isNotEmpty) {
       return Left(
-        OfflineAttendanceRejected(offlineRecordRejectedMessage(rejected.first)),
+        OfflineAttendanceRejected(
+          offlineRecordRejectedMessage(rejected.first),
+          sent: sent,
+        ),
       );
     }
-    return const Right(null);
+    return Right(AttendanceSyncOutcome(sent: sent));
   }
 
   @override
@@ -802,7 +977,44 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
 /// TAS-363: a record saved offline was refused by the server when sent.
 class OfflineAttendanceRejected extends ServerFailure {
-  const OfflineAttendanceRejected(super.message);
+  const OfflineAttendanceRejected(
+    super.message, {
+    this.stillQueued = false,
+    this.sent = 0,
+  });
+
+  /// TAS-790: other records are still waiting to be sent (the run stopped
+  /// on the network after the refusal).
+  final bool stillQueued;
+
+  /// TAS-843: records the run delivered before it stopped.
+  final int sent;
+
+  @override
+  List<Object> get props => [message, stillQueued, sent];
+}
+
+/// TAS-843: the sync stopped on the network (the run still failed, a record
+/// is waiting), after [sent] records already reached the server.
+class OfflineSyncStopped extends NetworkFailure {
+  const OfflineSyncStopped({this.sent = 0}) : super(kOfflineSyncRetryMessage);
+
+  final int sent;
+
+  @override
+  List<Object> get props => [message, sent];
+}
+
+/// TAS-843: how many records a failed sync delivered before it stopped.
+int offlineSyncSentBefore(Failure failure) => switch (failure) {
+  OfflineSyncStopped(:final sent) => sent,
+  OfflineAttendanceRejected(:final sent) => sent,
+  _ => 0,
+};
+
+class _SyncRun {
+  late Future<Either<Failure, AttendanceSyncOutcome>> done;
+  bool rerun = false;
 }
 
 class _OfflineCheckInArgs {

@@ -77,9 +77,12 @@ void main() {
       expect(profileCanRequestDelete(viewer: supervisor, target: _d()), isTrue);
     });
 
-    test('not for a Fathalla delegate (the bug the M31 batch found)', () {
+    // TAS-802 (user decision 2026-12-09): Fathalla delegates too.
+    test('also for a Fathalla delegate, direct or linked', () {
       final linked = _d(allOrgs: const ['فتح الله (تجريبي)']);
-      expect(profileCanRequestDelete(viewer: supervisor, target: linked), isFalse);
+      final direct = _d(orgName: 'فتح الله ماركت');
+      expect(profileCanRequestDelete(viewer: supervisor, target: linked), isTrue);
+      expect(profileCanRequestDelete(viewer: supervisor, target: direct), isTrue);
     });
 
     test('not for itself, not for other roles, not signed out', () {

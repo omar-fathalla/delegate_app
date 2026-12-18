@@ -13,6 +13,7 @@
  */
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
+import {penaltyCurrency} from "./company_currency";
 import {notifyPenaltyChange} from "./penalty_delegate_notify";
 import {
   ManagerUser,
@@ -42,8 +43,10 @@ export const onPenaltyCreated = functions.firestore
     const penaltyId = context.params.penaltyId as string;
     const penalty = snap.data() || {};
     const db = admin.firestore();
+    // TAS-767: the company's currency, read once for every notification.
+    const currency = await penaltyCurrency(db, penalty);
     const del = await notifyPenaltyChange(db, penaltyId, null, penalty,
-      {eventMs: Date.parse(context.timestamp)});
+      {eventMs: Date.parse(context.timestamp), currency});
     if (del.delegate) functions.logger.info("onPenaltyCreated: delegate notified", {penaltyId});
     const org = penaltyOrganizationId(penalty);
     if (!org) {
@@ -56,7 +59,7 @@ export const onPenaltyCreated = functions.firestore
       const ref = db.collection("notifications").doc(penaltyManagerNotificationId(penaltyId, r.uid));
       try {
         await ref.create({
-          ...penaltyManagerNotification(penaltyId, penalty, r),
+          ...penaltyManagerNotification(penaltyId, penalty, r, currency),
           createdAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         written++;

@@ -118,7 +118,8 @@ Future<T?> showPrivateLabelSheet<T>({
   );
 }
 
-/// Standard frame: drag handle (mobile), header, scrollable body, bottom actions.
+/// Standard frame: header, scrollable body, bottom actions (the drag handle on
+/// mobile comes from the sheet theme).
 class PrivateLabelSheetFrame extends StatelessWidget {
   final PrivateLabelSheetLayout layout;
   final IconData icon;
@@ -153,22 +154,9 @@ class PrivateLabelSheetFrame extends StatelessWidget {
       mainAxisSize: layout.expand ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (layout.isSheet)
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 4),
-            child: Center(
-              child: Container(
-                width: 38,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-          ),
+        // TAS-625: on the sheet the drag handle comes from the sheet theme.
         Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(20, layout.isSheet ? 8 : 20, 12, 12),
+          padding: EdgeInsetsDirectional.fromSTEB(20, layout.isSheet ? 0 : 20, 12, 12),
           child: Row(
             children: [
               Container(

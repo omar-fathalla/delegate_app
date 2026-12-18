@@ -3,6 +3,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/web/hr_system/hr_home_side_cards_web.dart';
 
 Future<void> _pump(WidgetTester t, HrHomeChainsCard card) async {
@@ -93,5 +95,45 @@ void main() {
     expect(find.text('+2 طلبات أخرى'), findsOneWidget);
     await t.tap(find.byKey(HrHomeChainsCard.pendingAllKey));
     expect(openedAll, 1);
+  });
+
+  // TAS-941: pending join requests show the chain name in the app language.
+  testWidgets('pending requests: chain names translated (en)', (t) async {
+    t.view.physicalSize = const Size(400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: 352,
+              child: HrHomeChainsCard(
+                chains: const ['كارفور'],
+                selected: null,
+                onSelected: (_) {},
+                onAddChain: () {},
+                pendingRequests: const ['فتح الله (تجريبي)', 'Fake Chain Z'],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final pending = find.byKey(HrHomeChainsCard.pendingKey);
+    expect(
+      find.descendant(of: pending, matching: find.text('Fathalla Market')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: pending, matching: find.text('Fake Chain Z')),
+      findsOneWidget,
+    );
+    expect(find.text('فتح الله (تجريبي)'), findsNothing);
+    expect(find.text('Carrefour'), findsOneWidget);
   });
 }

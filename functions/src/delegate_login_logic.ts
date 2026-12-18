@@ -79,6 +79,11 @@ export interface DelegateCandidate {
   supervisorPhone?: string;
   /** False for a ghost doc (no name, national ID or phone). Missing = true. */
   hasIdentity?: boolean;
+  /**
+   * TAS-807 (Grok note 1): the doc carries requireReLogin == true (a forced
+   * sign-out). delegateLoginV2 clears the flag only on these docs.
+   */
+  requireReLogin?: boolean;
 }
 
 /**
@@ -131,7 +136,16 @@ export function pickInactiveReason(candidates: DelegateCandidate[]): InactiveRea
 export type CandidateDecision =
   | { outcome: "ok"; primary: DelegateCandidate; ids: string[] }
   | { outcome: "not_found" }
-  | { outcome: "bad_credentials" }
+  /**
+   * TAS-682: the login phone belongs to a live, real profile, but no
+   * profile on that phone has the national ID that was typed.
+   */
+  | { outcome: "wrong_national_id" }
+  /**
+   * TAS-682: the national ID belongs to a live, active profile on another
+   * phone, and no profile on the login phone may sign in.
+   */
+  | { outcome: "wrong_phone" }
   | { outcome: "inactive"; idReview?: boolean; inactiveReason: InactiveReason }
   /** Only ghost docs matched: the profile no longer exists. */
   | { outcome: "profile_missing" }
@@ -263,6 +277,15 @@ export function isLoginDenied(status: unknown): boolean {
 /** Enforced suspend in any company blocks sign-in everywhere (not shadow holds alone). */
 export function isGlobalLoginBlockedProfile(candidate: DelegateCandidate): boolean {
   return String(candidate.status ?? "").trim().toLowerCase() === "suspended";
+}
+
+/**
+ * TAS-373 / TAS-772: pending because a supervisor replaced the ID card. A
+ * pending profile without this reason (a new registration) is not one.
+ */
+export function isIdUnderReviewProfile(candidate: DelegateCandidate): boolean {
+  return String(candidate.status ?? "").trim().toLowerCase() === "pending" &&
+    candidate.statusReason === "supervisor_id_reupload";
 }
 
 export const DELEGATE_LOGIN_LOOKUP_PAGE_SIZE = 200;
@@ -430,15 +453,42 @@ export function selectPrimaryDelegate(candidates: DelegateCandidate[]): Delegate
   return ordered[0];
 }
 
+/**
+ * The sign-in decision (TAS-682 table, first row that applies wins):
+ * 1. no candidate: not_found.
+ * 2. no profile has both the national ID and the login phone, and the login
+ *    phone belongs to a live, real profile: wrong_national_id (the phone
+ *    wins, so another profile's national ID is not revealed).
+ * 3. the phone is only on deleted / ghost profiles, no national ID match:
+ *    not_found.
+ * 4. national ID only on ghosts: profile_missing.
+ * 5. national ID on a suspended profile: inactive (no reason when on
+ *    another phone).
+ * 6. national ID only on deleted profiles: deleted.
+ * 6b. TAS-772: any live profile pending with supervisor_id_reupload:
+ *    inactive, idReview only when that profile is on the login phone
+ *    (another active profile does not let the delegate in). Applies only
+ *    when some live profile is on the login phone; otherwise rows 7-8.
+ * 7. national ID on a live, active profile on another phone, and no profile
+ *    on the login phone may sign in: wrong_phone.
+ * 8. national ID only on pending / rejected profiles on another phone:
+ *    inactive, reason "other".
+ * 9. the rest (inactive on the login phone, ok) as before.
+ */
 export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDecision {
   if (candidates.length === 0) return { outcome: "not_found" };
-  const matched = candidates.filter((candidate) => candidate.nationalIdMatches);
-  if (matched.length === 0) {
-    if (candidates.some((candidate) => candidate.phoneMatchesLogin !== false)) {
-      return { outcome: "bad_credentials" };
-    }
-    return { outcome: "not_found" };
+  const onLoginPhone = (candidate: DelegateCandidate) => candidate.phoneMatchesLogin !== false;
+  const bothMatch = candidates.some(
+    (candidate) => candidate.nationalIdMatches && onLoginPhone(candidate),
+  );
+  if (!bothMatch && candidates.some((candidate) =>
+    onLoginPhone(candidate) &&
+    candidate.hasIdentity !== false &&
+    !isDeletedDelegateStatus(candidate.status))) {
+    return { outcome: "wrong_national_id" };
   }
+  const matched = candidates.filter((candidate) => candidate.nationalIdMatches);
+  if (matched.length === 0) return { outcome: "not_found" };
   // A ghost doc (device fields only, re-created by an old app after the
   // delegate was deleted) is never a sign-in profile.
   const real = matched.filter((candidate) => candidate.hasIdentity !== false);
@@ -452,24 +502,49 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   }
   const live = real.filter((candidate) => !isDeletedDelegateStatus(candidate.status));
   if (live.length === 0) return { outcome: "deleted" };
+  // TAS-772: a supervisor replaced the ID card on one profile (TAS-373), and
+  // the card is one per person, so every profile waits for the admin review,
+  // even an active autoLink copy in another chain. Checked before `allowed`
+  // (like globalBlocks), or an active copy would let the delegate in.
+  // When no live profile is on the login phone, nothing could sign in
+  // anyway: the TAS-682 rows below answer (wrong_phone, counted against the
+  // national ID rate limit) without revealing the review.
+  const idReviews = live.filter((candidate) => isIdUnderReviewProfile(candidate));
+  if (idReviews.length > 0 && live.some(onLoginPhone)) {
+    const samePhone = idReviews.filter(onLoginPhone);
+    if (samePhone.length > 0) {
+      return { outcome: "inactive", idReview: true, inactiveReason: pickInactiveReason(samePhone) };
+    }
+    // Found by national ID on another phone: no review notice (like
+    // globalBlocks); only a denied profile on the login phone gives a reason.
+    return {
+      outcome: "inactive",
+      inactiveReason: pickInactiveReason(
+        live.filter((candidate) => onLoginPhone(candidate) && isLoginDenied(candidate.status)),
+      ),
+    };
+  }
   const allowed = live.filter(
     (candidate) => candidate.phoneMatchesLogin !== false && !isLoginDenied(candidate.status),
   );
   if (allowed.length === 0) {
-    // TAS-373: a supervisor replaced the ID card; the delegate waits for
-    // the admin review (clear message instead of the generic refusal).
-    const idReview = live.some((candidate) =>
-      String(candidate.status ?? "").trim().toLowerCase() === "pending" &&
-      candidate.statusReason === "supervisor_id_reupload");
+    // TAS-682: the national ID is right but this phone is not the one an
+    // active profile is registered on (the user decision: say so). When a
+    // profile on this phone has the national ID too (pending, rejected, ID
+    // under review), the phone is right: its own reason below explains it.
+    if (
+      !live.some(onLoginPhone) &&
+      live.some((candidate) => !isLoginDenied(candidate.status))
+    ) {
+      return { outcome: "wrong_phone" };
+    }
     // Only profiles on the login phone explain the refusal; a profile found
-    // by national ID on another phone gives no reason ("other").
+    // by national ID on another phone gives no reason ("other"). (An ID
+    // under review, TAS-373, was answered above.)
     const denied = live.filter(
       (candidate) => candidate.phoneMatchesLogin !== false && isLoginDenied(candidate.status),
     );
-    const inactiveReason = pickInactiveReason(denied);
-    return idReview ?
-      { outcome: "inactive", idReview: true, inactiveReason } :
-      { outcome: "inactive", inactiveReason };
+    return { outcome: "inactive", inactiveReason: pickInactiveReason(denied) };
   }
   const primary = selectPrimaryDelegate(allowed);
   const ids = allowed.map((candidate) => candidate.id).sort();
@@ -648,6 +723,31 @@ export function clearedRateLimit(now: number): RateLimitState {
 
 export function rateLimitDocId(normalizedPhone: string): string {
   return crypto.createHash("sha256").update(normalizedPhone).digest("hex");
+}
+
+/**
+ * TAS-682: the second counter, on the national ID. Built from the
+ * normalized value, so Arabic digits or spaces count on the same doc. It
+ * only hides wrong_phone / wrong_national_id / not_found after 5 failures
+ * (rate_limited instead); it never blocks a login where both match, and it
+ * does not stop guessing the phone of a known national ID (a right guess
+ * still signs in). The real guard for that is the IP window until TAS-573.
+ */
+export function nationalIdRateLimitDocId(nationalId: string): string {
+  return rateLimitDocId("nid:" + normalizeNationalId(nationalId));
+}
+
+/**
+ * TAS-682: the error details for a credential failure. Never any profile
+ * or supervisor data: only the reason, and which field when known. The
+ * reason stays bad_credentials so older builds show the generic message.
+ */
+export function badCredentialsDetails(
+  outcome: "wrong_phone" | "wrong_national_id" | "not_found",
+): { reason: "bad_credentials"; field?: "phone" | "national_id" } {
+  if (outcome === "wrong_phone") return { reason: "bad_credentials", field: "phone" };
+  if (outcome === "wrong_national_id") return { reason: "bad_credentials", field: "national_id" };
+  return { reason: "bad_credentials" };
 }
 
 export type DeviceBindingAction =
@@ -965,6 +1065,10 @@ export function isAdminResetRequest(request: UnbindRequestRef): boolean {
  * TAS-520: is this request for the device logging in? The same id, or an id
  * from an old build of the same phone under the moves decideDeviceBinding
  * allows: Build.ID to aid_ (TAS-261), IDFV to ikc_ (TAS-409).
+ * TAS-546: and back, a request for ikc_X from the same install that now sends
+ * only its IDFV X (old build or Keychain error), as decideDeviceBinding allows
+ * for a binding on ikc_X. The binding then goes to X and moves to ikc_X once
+ * on the next login that sends ikc_X with legacy X.
  */
 export function unbindRequestIsForDevice(
   requestedDeviceId: string,
@@ -980,6 +1084,7 @@ export function unbindRequestIsForDevice(
       current.startsWith(ANDROID_ID_PREFIX)) {
     return true;
   }
+  if (isIdfv(current) && asked === IOS_KEYCHAIN_PREFIX + current) return true;
   return isIdfv(asked) && current.startsWith(IOS_KEYCHAIN_PREFIX) &&
     (asked === legacy || current === IOS_KEYCHAIN_PREFIX + asked);
 }
@@ -992,7 +1097,25 @@ export function unbindRequestIsForDevice(
  * - otherApprovedDeviceId: the device of an approved request this device may
  *   not take (used as the bound device when nothing is bound yet).
  * - pending: this device's own pending request; another device's pending
- *   request is never touched.
+ *   request is never touched. TAS-547: a request with this exact device id
+ *   first, then one from an old build of the same phone (the same rules as
+ *   for approved, unbindRequestIsForDevice), so updating the app does not
+ *   make a second request for the same phone. Build.ID is not unique
+ *   (TAS-261): another phone of the same delegate with the same model and
+ *   firmware takes over that old request and writes its own device id and
+ *   model on it. Accepted: it is the same delegate, and the supervisor sees
+ *   the new phone's details.
+ * - reread: requests read again inside the binding transaction (TAS-547);
+ *   they win over the query's copy like the fixed doc, and null means the doc
+ *   is gone.
+ * - supersededApprovedIds / supersededPendingIds (TAS-545): what a bind that
+ *   consumes `approved` closes. Every other approved request (for a device or
+ *   an admin reset with none), so no old approval stays open with no end, and
+ *   every pending request of this device (the exact id or an old build of the
+ *   same phone, as for `pending`), so the supervisor does not see a request
+ *   for a phone that is bound already. Another device's pending request stays
+ *   (TAS-520: approving it later is a new decision). Empty when nothing can be
+ *   consumed.
  * - write: where a mismatch writes this device's pending request:
  *   "update" (its pending request exists), "create_fixed" (the fixed doc does
  *   not exist), or "create_random" (the fixed doc is closed: completed,
@@ -1004,18 +1127,27 @@ export function resolveUnbindRequests(input: {
   fixed: UnbindRequestRef | null;
   deviceId: string;
   legacyDeviceId?: string;
+  reread?: Map<string, UnbindRequestRef | null>;
 }): {
   approved: UnbindRequestRef | null;
   otherApprovedDeviceId: string;
+  /** TAS-545: the request otherApprovedDeviceId comes from ("" if none). */
+  otherApprovedRequestId: string;
   pending: UnbindRequestRef | null;
+  supersededApprovedIds: string[];
+  supersededPendingIds: string[];
   write: "update" | "create_fixed" | "create_random";
 } {
   const fixed = input.fixed;
   // The fixed doc is read inside the binding transaction, so it is newer than
   // the same doc from the query: it wins, even when it is now closed.
   const byId = new Map<string, UnbindRequestRef>();
+  const reread = input.reread || new Map<string, UnbindRequestRef | null>();
+  for (const [id, r] of reread) {
+    if (r) byId.set(id, r);
+  }
   for (const r of [...(fixed ? [fixed] : []), ...input.queried]) {
-    if (!byId.has(r.id)) byId.set(r.id, r);
+    if (!byId.has(r.id) && !reread.has(r.id)) byId.set(r.id, r);
   }
   const open = [...byId.values()].filter((r) => r.status === "pending" || r.status === "approved");
   const forThisDevice = (r: UnbindRequestRef) =>
@@ -1023,9 +1155,84 @@ export function resolveUnbindRequests(input: {
   const approvedAll = open.filter((r) => r.status === "approved");
   const approved = approvedAll.find(forThisDevice) || approvedAll.find(isAdminResetRequest) || null;
   const other = approved ? null : approvedAll.find((r) => r.requestedDeviceId.trim() !== "");
-  const pending = open.find((r) => r.status === "pending" && r.requestedDeviceId.trim() === input.deviceId.trim()) || null;
+  const pendingAll = open.filter((r) => r.status === "pending");
+  const pending = pendingAll.find((r) => r.requestedDeviceId.trim() === input.deviceId.trim()) ||
+    pendingAll.find(forThisDevice) || null;
   const write = pending ? "update" : fixed ? "create_random" : "create_fixed";
-  return {approved, otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "", pending, write};
+  const supersededApprovedIds = approved
+    ? approvedAll.filter((r) => r.id !== approved.id).map((r) => r.id)
+    : [];
+  const supersededPendingIds = approved
+    ? pendingAll
+      .filter((r) => r.requestedDeviceId.trim() === input.deviceId.trim() || forThisDevice(r))
+      .map((r) => r.id)
+    : [];
+  return {
+    approved,
+    otherApprovedDeviceId: other ? other.requestedDeviceId.trim() : "",
+    otherApprovedRequestId: other ? other.id : "",
+    pending,
+    supersededApprovedIds,
+    supersededPendingIds,
+    write,
+  };
+}
+
+/**
+ * TAS-547: resolveUnbindRequests, then read the chosen pending request again
+ * inside the binding transaction before it is updated (the fixed doc is read
+ * there already). A supervisor may approve or reject it between the query
+ * and the transaction; a merge on the query's copy would turn it back to
+ * pending and lose that decision. The fresh copy wins and the choice is made
+ * again.
+ * TAS-545: the same for every request the transaction may write: the approved
+ * request it consumes and the superseded ones it cancels. Another login may
+ * have cancelled or consumed them after this login's query (the query is not
+ * read again when the transaction retries), so only the fresh copy counts.
+ * The approved request for another device that would refuse this login
+ * (otherApprovedDeviceId) is read again too.
+ * Each round reads every id not read yet in one round trip (tx.getAll), until
+ * every request in the answer is the fixed doc or one read in the transaction.
+ * readRequests must be a transaction read, called before any write, and
+ * answer in the order of the ids (null: the doc is gone).
+ */
+export async function resolveUnbindRequestsInTransaction(input: {
+  queried: UnbindRequestRef[];
+  fixed: UnbindRequestRef | null;
+  fixedId: string;
+  deviceId: string;
+  legacyDeviceId?: string;
+  readRequests: (ids: string[]) => Promise<Array<UnbindRequestRef | null>>;
+}): Promise<ReturnType<typeof resolveUnbindRequests>> {
+  const reread = new Map<string, UnbindRequestRef | null>();
+  // The fixed doc was read in the transaction: when it is gone, the query's
+  // copy of it is stale too.
+  if (!input.fixed) reread.set(input.fixedId, null);
+  const resolve = () => resolveUnbindRequests({
+    queried: input.queried,
+    fixed: input.fixed,
+    deviceId: input.deviceId,
+    legacyDeviceId: input.legacyDeviceId,
+    reread,
+  });
+  let requests = resolve();
+  // Each round reads at least one new id, so this ends after at most one read
+  // per request.
+  for (;;) {
+    const ids = [
+      ...(requests.approved ? [requests.approved.id] : []),
+      ...(requests.pending ? [requests.pending.id] : []),
+      // A closed approval for another device must not refuse this login.
+      ...(requests.otherApprovedRequestId ? [requests.otherApprovedRequestId] : []),
+      ...requests.supersededApprovedIds,
+      ...requests.supersededPendingIds,
+    ];
+    const toRead = [...new Set(ids)].filter((id) => id !== input.fixedId && !reread.has(id));
+    if (toRead.length === 0) return requests;
+    const fresh = await input.readRequests(toRead);
+    toRead.forEach((id, i) => reread.set(id, fresh[i] ?? null));
+    requests = resolve();
+  }
 }
 
 /**
@@ -1133,6 +1340,7 @@ export function candidateFromDelegateDoc(
     supervisorName: readString(data, ["supervisorName"]),
     supervisorPhone: readString(data, ["supervisorPhone"]),
     hasIdentity: hasDelegateIdentity(data),
+    requireReLogin: data.requireReLogin === true,
     createdAtMillis: createdAtMillis(data.createdAt ?? data.hiredAt ?? data.startDate),
     nationalIdMatches,
     phoneMatchesLogin: storedPhone === login.phone,

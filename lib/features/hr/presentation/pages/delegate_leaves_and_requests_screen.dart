@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
@@ -24,10 +25,12 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' hide Bidi, TextDirection;
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/hr/data/leave_attachment_path.dart';
 import 'package:delegate_app/features/hr/domain/leave_overlap.dart';
 import 'package:delegate_app/features/hr/domain/services/leave_notification_target.dart';
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/features/hr/presentation/request_duration.dart';
 
 class DelegateLeavesAndRequestsScreen extends StatefulWidget {
   final Delegate delegate;
@@ -712,7 +715,7 @@ class _DelegateLeavesAndRequestsScreenState
               end.month == start.month &&
               end.day == start.day);
       if (sameDay) {
-        period = DateFormat('EEEE، d MMMM', locale).format(start);
+        period = fullDayDate(start, locale, withYear: false);
       } else if (end.month == start.month && end.year == start.year) {
         period = '${start.day} – ${DateFormat('d MMMM', locale).format(end)}';
       } else {
@@ -722,17 +725,15 @@ class _DelegateLeavesAndRequestsScreenState
     }
 
     // «ساعة / ساعتين / 3 ساعات», never «1.0 ساعة» (user review 27 Nov).
-    // One and two read as the word alone; more is the number + plural.
-    final whole = hours == hours.roundToDouble();
-    final n = isHourly ? hours.round() : days;
-    final h = whole ? '${hours.toInt()}' : hours.toStringAsFixed(1);
-    final word = (!isHourly || whole) && (n == 1 || n == 2);
-    final amount = word
-        ? (isHourly ? l10n.reqHoursWord(n) : l10n.reqDaysWord(n))
-        : (isHourly ? h : '$days');
-    final unit = word
-        ? l10n.reqDurationLabel
-        : (isHourly ? l10n.reqHoursWord(n) : l10n.reqDaysWord(n));
+    // TAS-756: the word alone is Arabic only; English shows «2 hours».
+    final duration = RequestDuration.of(
+      l10n,
+      isHourly: isHourly,
+      hours: hours,
+      days: days,
+    );
+    final amount = duration.amount;
+    final unit = duration.unit;
     final (Color bg, Color fg, String label) = switch (status) {
       'approved' => (
         semantic?.successContainer ?? cs.primaryContainer,
@@ -1019,7 +1020,6 @@ class _DelegateLeavesAndRequestsScreenState
     DateTime endDate = startDate;
 
     bool isHourly = !_isAnnualLeaveEnabled;
-    const double hoursCount = 2.0;
     TimeOfDay fromTime = const TimeOfDay(hour: 9, minute: 0);
     TimeOfDay toTime = const TimeOfDay(hour: 11, minute: 0);
 
@@ -1067,6 +1067,16 @@ class _DelegateLeavesAndRequestsScreenState
             }
             if (!_isAnnualLeaveEnabled && selectedType == 'annual') {
               showTashilSnackBar(context, l10n.annualNotActive);
+              return;
+            }
+            // TAS-756: the hours come from the picked times (was always 2).
+            final fromMinutes = fromTime.hour * 60 + fromTime.minute;
+            final toMinutes = toTime.hour * 60 + toTime.minute;
+            final hoursCount = isHourly
+                ? hourlyRequestHours(fromMinutes, toMinutes)
+                : null;
+            if (isHourly && hoursCount == null) {
+              showTashilSnackBar(context, l10n.reqToTimeAfterFrom);
               return;
             }
             // TAS-370: the same backdate limit the rules enforce, and no
@@ -1133,11 +1143,18 @@ class _DelegateLeavesAndRequestsScreenState
                 final bytes = await pickedAttachment!.readAsBytes();
                 final fileName =
                     '${DateTime.now().millisecondsSinceEpoch}_${pickedAttachment!.name}';
+                // TAS-679: the path names the chain, so a company outside
+                // trimmed claims is proven by that chain's delegate doc.
                 final storageRef = FirebaseStorage.instance.ref().child(
-                  'leave_attachments/${widget.delegate.companyUID}/${widget.delegate.uid}/$fileName',
+                  leaveAttachmentStoragePath(
+                    organizationUID: widget.delegate.organizationUID,
+                    companyUID: widget.delegate.companyUID,
+                    uid: widget.delegate.uid,
+                    fileName: fileName,
+                  ),
                 );
                 final metadata = SettableMetadata(
-                  contentType: 'image/jpeg',
+                  contentType: leaveAttachmentContentType(fileName),
                   customMetadata: {
                     'companyUID': widget.delegate.companyUID,
                     'delegateUid': widget.delegate.uid,
@@ -1165,9 +1182,13 @@ class _DelegateLeavesAndRequestsScreenState
                   'organizationUID': widget.delegate.organizationUID,
                   'type': selectedType,
                   'isHourly': isHourly,
-                  'hoursCount': isHourly ? hoursCount : null,
+                  'hoursCount': hoursCount,
                   'fromTime': fromTimeFormatted,
                   'toTime': toTimeFormatted,
+                  // TAS-756: the times as numbers; the text above changes
+                  // with the language («9:00 AM» / Arabic digits).
+                  'fromMinutes': isHourly ? fromMinutes : null,
+                  'toMinutes': isHourly ? toMinutes : null,
                   'startDate': Timestamp.fromDate(startDate),
                   'endDate': Timestamp.fromDate(endDate),
                   'daysCount': finalDays,

@@ -91,7 +91,6 @@ class _SplashScreenState extends State<SplashScreen>
             });
           });
         } else if (state is AuthDeviceMismatchState) {
-          final authBloc = context.read<AuthBloc>();
           context.go('/login');
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
@@ -101,8 +100,12 @@ class _SplashScreenState extends State<SplashScreen>
                 currentDeviceModel: state.currentDeviceModel,
                 delegateName: state.delegate.fullName,
                 delegate: state.delegate,
-                // TAS-736: the saved session tries again once approved.
-                onRetry: () => authBloc.add(CheckAutoLoginRequested()),
+                signedOut: true,
+                // TAS-736 review 1: no «حاول مرة أخرى» here. The bloc
+                // already signed out and cleared the saved session, so a
+                // retry would land on an empty login form. The login form
+                // files the request (server login) and opens this dialog
+                // again with «حاول مرة أخرى».
               );
             }
           });

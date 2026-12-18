@@ -39,7 +39,10 @@ appId: com.tashil.delegate.dev
     visible: ".*Fake Delegate beta 4.*مندوب.*Fake Company Beta.*"
     timeout: 60000
 - assertNotVisible: ".*Fake Delegate beta 4.*مشرف.*"
-- assertVisible: "FAKE-BETA-4.*"
+# TAS-872: the seed writes FAKE-BETA-4, but the public-id trigger (TAS-246)
+# only keeps DEL-n codes and puts the canonical DEL-n on every copy. The code
+# and its label are one element («DEL-6371\nكود المندوب»).
+- assertVisible: "DEL-\\d+\\nكود المندوب"
 - runFlow:
     file: ../subflows/pop-from-user-profile.yaml
 

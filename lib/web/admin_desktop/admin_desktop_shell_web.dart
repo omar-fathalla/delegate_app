@@ -12,13 +12,13 @@ import 'package:delegate_app/features/hr/domain/device_unbind_requests_scope.dar
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
-import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/admin/presentation/pages/admin_main_screen.dart';
 import 'package:delegate_app/features/notifications/presentation/bloc/notification_bloc.dart';
 import 'package:delegate_app/core/widgets/app_logout_modal.dart';
 import 'package:delegate_app/web/admin_desktop/admin_desktop_home_web.dart';
 import 'package:delegate_app/web/admin_desktop/admin_desktop_list_detail_web.dart';
 import 'package:delegate_app/web/admin_desktop/admin_desktop_attendance_web.dart';
+import 'package:delegate_app/web/admin_desktop/admin_desktop_shell_routing.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
@@ -31,8 +31,10 @@ import 'package:delegate_app/features/hr/presentation/pages/hr_device_unbind_req
 import 'package:delegate_app/features/profile/presentation/pages/user_profile_screen.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
+export 'package:delegate_app/web/admin_desktop/admin_desktop_shell_routing.dart'
+    show kAdminDesktopMinWidth;
+
 /// M3 window-size breakpoints (dp).
-const double kAdminDesktopMinWidth = 840;
 const double kAdminDrawerMinWidth = 1200;
 const double kAdminContentMaxWidth = 1200;
 
@@ -70,46 +72,29 @@ class AdminDesktopShellWeb extends StatefulWidget {
   static const kAllToolsKey = 'all_tools';
 
   /// Tab keys used in the `p` query parameter.
-  static const tabKeys = ['home', 'delegates', 'attendance', 'requests'];
+  static const tabKeys = AdminDesktopShellRouting.tabKeys;
 
   /// Extra pages shown inside the shell's content area.
-  static const extraKeys = [
-    'tasks',
-    'supervisor_photo_permissions',
-    'penalties_management',
-    'device_unbind_requests',
-    'profile',
-    'settings',
-  ];
+  static const extraKeys = AdminDesktopShellRouting.extraKeys;
 
-  /// `p` captured by the router while the splash restores the session after
-  /// a reload (the splash navigates to `/admin/home` without the query).
-  static String? pendingPage;
+  // The router-side state lives in [AdminDesktopShellRouting] (TAS-528: the
+  // router must not import this deferred library). Kept here as forwarders.
+  static String? get pendingPage => AdminDesktopShellRouting.pendingPage;
+  static set pendingPage(String? value) =>
+      AdminDesktopShellRouting.pendingPage = value;
 
-  /// Drops a page remembered for a session that has ended or that does not
-  /// get this shell.
-  static void clearPendingPage() => pendingPage = null;
+  static void clearPendingPage() => AdminDesktopShellRouting.clearPendingPage();
 
-  /// Signed-out: remember a known `?p=` for after the splash.
-  /// Signed-in: the page to open. When [useShell] is false the remembered
-  /// page is dropped so the next supervisor does not inherit it.
   static String? takeInitialPage({
     required bool signedIn,
     required bool useShell,
     required String? queryPage,
-  }) {
-    if (!signedIn) {
-      if (isKnownPage(queryPage)) pendingPage = queryPage;
-      return null;
-    }
-    if (!useShell) {
-      pendingPage = null;
-      return null;
-    }
-    final initial = isKnownPage(queryPage) ? queryPage : pendingPage;
-    pendingPage = null;
-    return initial;
-  }
+  }) =>
+      AdminDesktopShellRouting.takeInitialPage(
+        signedIn: signedIn,
+        useShell: useShell,
+        queryPage: queryPage,
+      );
 
   /// Test hook: receives every URL the shell writes.
   @visibleForTesting
@@ -120,33 +105,22 @@ class AdminDesktopShellWeb extends StatefulWidget {
       ? Uri(path: '/admin/home')
       : Uri(path: '/admin/home', queryParameters: {'p': page});
 
-  static bool isKnownPage(String? p) =>
-      p != null && (tabKeys.contains(p) || extraKeys.contains(p));
+  static bool isKnownPage(String? p) => AdminDesktopShellRouting.isKnownPage(p);
 
-  /// Only company supervisors (admin role with a company) get the desktop
-  /// shell. Every other role reaching /admin/home, and accounts without a
-  /// companyUID, keep their existing layout on web.
   static bool shouldUse(BuildContext context, Delegate delegate) =>
-      shouldUseFor(
-        isWeb: WebRuntimePolicy.isWeb,
-        delegate: delegate,
-        width: MediaQuery.sizeOf(context).width,
-      );
+      AdminDesktopShellRouting.shouldUse(context, delegate);
 
   @visibleForTesting
   static bool shouldUseFor({
     required bool isWeb,
     required Delegate delegate,
     required double width,
-  }) {
-    if (!isWeb) return false;
-    if (homePathForRole(delegate.role) != '/admin/home') return false;
-    if (adminShellKindFor(delegate.role) != AdminShellKind.companySupervisor) {
-      return false;
-    }
-    if (delegate.companyUID.trim().isEmpty) return false;
-    return width >= kAdminDesktopMinWidth;
-  }
+  }) =>
+      AdminDesktopShellRouting.shouldUseFor(
+        isWeb: isWeb,
+        delegate: delegate,
+        width: width,
+      );
 
   @override
   State<AdminDesktopShellWeb> createState() => _AdminDesktopShellWebState();
@@ -324,28 +298,35 @@ class _AdminDesktopShellWebState extends State<AdminDesktopShellWeb> {
 
   Widget _notificationsButton(AppLocalizations l10n) {
     final d = widget.delegate;
-    Widget button(int unread) => Badge(
-          isLabelVisible: unread > 0,
-          label: Text('$unread'),
-          child: IconButton(
-            tooltip: l10n.notifications,
-            icon: const Icon(Symbols.notifications_rounded),
-            onPressed: () => context.push('/notifications', extra: d),
-          ),
-        );
-    if (!di.sl.isRegistered<NotificationBloc>()) return button(0);
-    return BlocProvider(
-      create: (_) => di.sl<NotificationBloc>()
-        ..add(SubscribeToUnreadCount(
+    SubscribeToUnreadCount subscribe() => SubscribeToUnreadCount(
           delegateUid: d.uid,
           organizationId: d.organizationUID,
           phoneNumber: d.phoneNumber,
           userRole: d.role.name,
           accountCreatedAt: d.createdAt,
-        )),
+        );
+    Widget button(int unread, {NotificationBloc? bloc}) => Badge(
+          isLabelVisible: unread > 0,
+          label: Text('$unread'),
+          child: IconButton(
+            tooltip: l10n.notifications,
+            icon: const Icon(Symbols.notifications_rounded),
+            // TAS-825: read the count again when the page closes.
+            onPressed: () async {
+              await context.push('/notifications', extra: d);
+              if (bloc == null || bloc.isClosed) return;
+              bloc.add(subscribe());
+            },
+          ),
+        );
+    if (!di.sl.isRegistered<NotificationBloc>()) return button(0);
+    return BlocProvider(
+      create: (_) => di.sl<NotificationBloc>()..add(subscribe()),
       child: BlocBuilder<NotificationBloc, NotificationState>(
-        builder: (context, state) =>
-            button(state is NotificationLoaded ? state.unreadCount : 0),
+        builder: (context, state) => button(
+          state is NotificationLoaded ? state.unreadCount : 0,
+          bloc: context.read<NotificationBloc>(),
+        ),
       ),
     );
   }

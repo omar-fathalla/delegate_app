@@ -9,10 +9,14 @@ import 'package:delegate_app/core/providers/locale_provider.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/services/app_check_bootstrap.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
+import 'package:delegate_app/core/services/analytics_trackers.dart';
 import 'package:delegate_app/core/services/app_bloc_observer.dart';
 import 'package:delegate_app/core/services/firestore_client_health.dart';
 import 'package:delegate_app/core/services/push_notification_service.dart';
 import 'package:delegate_app/core/services/push_navigation.dart';
+import 'package:delegate_app/core/services/push_route.dart' show pushValue;
 import 'package:delegate_app/core/services/web_path_to_hash.dart';
 import 'package:delegate_app/core/config/app_env.dart';
 import 'package:delegate_app/core/time/cairo_clock.dart';
@@ -33,11 +37,14 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/features/auth/domain/role_home.dart';
+import 'package:delegate_app/features/home/presentation/switch_delegate_chain.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/core/services/sync_manager.dart';
+import 'package:delegate_app/core/services/photo_queue_auth_hook.dart';
 import 'l10n/app_localizations_delegates.dart';
 
 @pragma('vm:entry-point')
@@ -108,6 +115,8 @@ Future<void> bootstrapDelegateAppForPatrol() async {
 
   // TAS-16: App Check in monitoring mode (nothing enforced). Fire-and-forget;
   // errors are swallowed so startup never waits on or fails because of it.
+  // TAS-1032: keep it here, before di.init and any Firestore / Storage use:
+  // on web a request sent before activate carries no App Check token.
   activateAppCheckMonitoring();
 
   if (AppEnv.isDev) {
@@ -169,6 +178,21 @@ void main() async {
     CrashlyticsService.initialize().catchError((e) {
       debugPrint('Crashlytics Init Error: $e');
     });
+
+    // TAS-683: Analytics, store builds only (no-op in dev / User Test).
+    // Started after AppVersionGate.refresh() (in the bootstrap above) so it
+    // decides after that fetch; never awaited here.
+    unawaited(
+      AnalyticsService.initialize(
+        prefs: di.sl<SharedPreferences>(),
+        gateReady: () => AppVersionGate.ready,
+      ),
+    );
+    attachAnalyticsRouteTracking(appRouter);
+    attachUpdatePromptTracking(
+      decision: AppVersionGate.decision,
+      platform: defaultTargetPlatform,
+    );
   }
 
   if (kIsWeb) {
@@ -188,6 +212,10 @@ void main() async {
   final pushTapGuard = PushTapGuard();
   PushNotificationService.onNotificationTap = (data) async {
     final ticket = pushTapGuard.begin();
+    // TAS-683: the push kind only (fixed list, else `other`).
+    AnalyticsService.logEvent(AnalyticsEvents.notificationOpen, {
+      AnalyticsParams.type: pushValue(data, 'type') ?? AnalyticsValues.other,
+    });
     final target = await resolvePushTarget(
       data,
       viewer: () => viewerFromContext(
@@ -345,6 +373,39 @@ class _MyAppState extends State<MyApp> {
                   : content;
               return BlocListener<AuthBloc, AuthState>(
                 listener: (context, state) {
+                  // TAS-594: queued photos show and upload right after the
+                  // app counts the delegate as signed in (every path).
+                  photoQueueOnAuthState(
+                    state,
+                    syncManager: () => di.sl<SyncManager>(),
+                    syncManagerExists: () =>
+                        di.sl.checkLazySingletonInstanceExists<SyncManager>(),
+                  );
+                  // TAS-1040: the chain copy in use was deleted and the
+                  // session moved to a live copy: open that copy's home
+                  // (the open screens still hold the deleted one).
+                  if (state is AuthAuthenticated && state.rebound) {
+                    final copy = state.delegate;
+                    appRouter.go(homePathForRole(copy.role), extra: copy);
+                    // Pushes follow the copy's id (a no-op when the same).
+                    di.sl<PushNotificationService>()
+                        .initialize(copy.uid)
+                        .catchError((Object e) {
+                      debugPrint('FCM Init Error: $e');
+                    });
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      final nav =
+                          appRouter.routerDelegate.navigatorKey.currentContext;
+                      if (nav == null || !nav.mounted) return;
+                      final l10n = AppLocalizations.of(nav);
+                      if (l10n == null) return;
+                      showTashilSnackBar(
+                        nav,
+                        l10n.switchedToOrg(delegateChainLabel(copy)),
+                      );
+                    });
+                    return;
+                  }
                   if (state is AuthUnauthenticated && state.fromLogout) {
                     final path =
                         appRouter.routeInformationProvider.value.uri.path;

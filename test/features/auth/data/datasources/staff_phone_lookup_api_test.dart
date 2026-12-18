@@ -93,4 +93,18 @@ void main() {
     fails(StateError('boom'));
     expect(await reasonOf(), 'retry');
   });
+
+  // TAS-1035: a reasonless unauthenticated is App Check, unless the signed-in
+  // session itself is broken (then the old «try again»).
+  test('unauthenticated without a reason: app_check or retry', () async {
+    final refusal = FirebaseFunctionsException(
+      code: 'unauthenticated',
+      message: 'Unauthenticated',
+    );
+    fails(refusal);
+    api = FirebaseStaffPhoneLookupApi(functions, authTokenCheck: () async => true);
+    expect(await reasonOf(), 'app_check');
+    api = FirebaseStaffPhoneLookupApi(functions, authTokenCheck: () async => false);
+    expect(await reasonOf(), 'retry');
+  });
 }

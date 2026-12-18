@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -7,7 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// Where «back to home» lands (TAS-564).
 ///
-/// A signed-in person goes straight to their role home with the [Delegate] in
+/// A signed-in person goes straight to the role home of the copy in use
+/// ([CurrentSession], else the [AuthBloc] one) with that [Delegate] in
 /// `extra` (the home routes fall back to the splash without it). Going to `/`
 /// instead re-runs auto-login, which finds no cached delegate when the person
 /// signed in without «remember me» and sends them to the login screen.
@@ -18,10 +20,11 @@ import 'package:material_ui/material_ui.dart';
   bool? isWeb,
 }) {
   if (state is AuthAuthenticated) {
-    return (
-      location: landingPathForRole(state.delegate.role, isWeb: isWeb),
-      extra: state.delegate,
-    );
+    // TAS-532: a chain switch updates [CurrentSession], not the bloc, so the
+    // copy in use is the session one. Location and extra come from the same
+    // copy: copies of one phone can have different roles.
+    final d = CurrentSession.delegate ?? state.delegate;
+    return (location: landingPathForRole(d.role, isWeb: isWeb), extra: d);
   }
   return (location: '/', extra: null);
 }

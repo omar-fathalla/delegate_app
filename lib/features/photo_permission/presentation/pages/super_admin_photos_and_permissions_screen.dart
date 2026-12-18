@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'dart:io';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
@@ -1154,9 +1155,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         builder: (ctx) => StatefulBuilder(
+          // TAS-625: the drag handle comes from the sheet theme.
           builder: (ctx, modalSetState) => Padding(
             padding: EdgeInsets.only(
-              top: 16,
               left: 16,
               right: 16,
               bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
@@ -1165,15 +1166,6 @@ class _SuperAdminPhotosAndPermissionsScreenState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
                   buildPickerContent(modalSetState),
                 ],
               ),
@@ -1904,20 +1896,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
+        // TAS-625: the drag handle comes from the sheet theme.
         builder: (ctx) => Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
               Icon(confirmIcon, color: confirmColor, size: 36),
               const SizedBox(height: 10),
               Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
@@ -3169,7 +3153,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       const SizedBox(width: 3),
                       Expanded(
                         child: Text(
-                          DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                          DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                           style: TextStyle(fontSize: 9.5, color: colorScheme.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -3252,7 +3236,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                      DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                       style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8)),
                     ),
                     if (photo.comment.isNotEmpty) ...[
@@ -3358,7 +3342,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             ],
                             const Spacer(),
                             Text(
-                              DateFormat('yyyy/MM/dd - hh:mm a', 'ar').format(photo.capturedAt),
+                              DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
                               style: const TextStyle(color: Colors.white70, fontSize: 11),
                             ),
                           ],

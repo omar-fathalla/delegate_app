@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -621,6 +623,13 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   ).then((_) => _refreshPendingDelegateRequestsCount());
                 },
               ),
+              // TAS-979: the only mobile entry to company search / details.
+              _buildActionButton(
+                key: const Key('super_admin_company_search'),
+                label: AppLocalizations.of(context)!.searchCompanies,
+                icon: Icons.search_rounded,
+                onTap: () => context.push('/admin/company-search'),
+              ),
               _buildActionButton(
                 label: 'تقرير الإيصالات',
                 icon: Icons.receipt_long_rounded,
@@ -1235,6 +1244,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   }
 
   Widget _buildActionButton({
+    Key? key,
     required String label,
     required IconData icon,
     required VoidCallback? onTap,
@@ -1244,6 +1254,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     final colorScheme = theme.colorScheme;
 
     return Card(
+      key: key,
       elevation: 0,
       margin: EdgeInsets.zero,
       color: colorScheme.surfaceContainerLow,

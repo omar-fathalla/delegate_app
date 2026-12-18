@@ -2,8 +2,8 @@ import 'package:delegate_app/features/photo_permission/data/datasources/photo_pe
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
@@ -22,10 +22,14 @@ class BranchesMarketingHomeScreen extends StatefulWidget {
   final Delegate delegate;
   final Function(int tabIndex) onNavigateTab;
 
+  /// Tests pass a fake; the app uses the default instance.
+  final FirebaseFirestore? firestore;
+
   const BranchesMarketingHomeScreen({
     super.key,
     required this.delegate,
     required this.onNavigateTab,
+    this.firestore,
   });
 
   @override
@@ -176,14 +180,15 @@ class _BranchesMarketingHomeScreenState
   ) {
     final l10n = AppLocalizations.of(context)!;
     final delegate = widget.delegate;
+    // TAS-998: an account with no name shows its role (from l10n).
     final displayName = delegate.fullName.isNotEmpty
         ? delegate.fullName
-        : (delegate.firstName.isNotEmpty ? delegate.firstName : 'مدير التسويق');
+        : (delegate.firstName.isNotEmpty
+              ? delegate.firstName
+              : l10n.roleBranchesMarketingManager);
 
     final now = DateTime.now();
-    final dateFormatted = isArabic
-        ? DateFormat('EEEE، d MMMM y', 'ar').format(now)
-        : DateFormat('EEEE, MMMM d, y').format(now);
+    final dateFormatted = fullDayDate(now, isArabic ? 'ar' : 'en');
 
     return Container(
       width: double.infinity,
@@ -363,7 +368,7 @@ class _BranchesMarketingHomeScreenState
       // TAS-90: subscribed once per scope, not on every build.
       streamKey: (companyUID, organizationUID),
       create: () => photoPermissionsTenantQuery(
-        FirebaseFirestore.instance,
+        widget.firestore ?? FirebaseFirestore.instance,
         companyUID: companyUID,
         organizationUID: organizationUID,
       ).streamResilient(

@@ -74,10 +74,13 @@ for (const [name, opts] of [
 
 test("delegateLoginV2 looks up candidates before any writeFailure and has no swallowing catch", () => {
   const src = fs.readFileSync(path.join(__dirname, "../src/delegate_login.ts"), "utf8");
-  const find = src.indexOf("await findCandidates(");
+  const find = src.indexOf("await matchDelegatePerson(");
   const firstFailure = src.indexOf("await writeFailure(phoneKey)");
   assert.ok(find > 0 && firstFailure > find);
-  assert.match(src, /runDelegateLookups</);
+  // TAS-807: the lookup moved to the shared person match.
+  const match = fs.readFileSync(path.join(__dirname, "../src/delegate_person_match.ts"), "utf8");
+  assert.match(match, /runDelegateLookups</);
+  assert.doesNotMatch(match, /async function paginatedDelegatesEqual/);
   assert.doesNotMatch(src, /async function paginatedDelegatesEqual/);
   assert.match(src, /reason: "unavailable"/);
 });

@@ -1,3 +1,7 @@
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,15 +10,26 @@ import 'package:go_router/go_router.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/home/presentation/pages/delegate_home_screen.dart';
 import 'package:delegate_app/features/home/presentation/chain_auto_switch_session.dart';
+import 'package:delegate_app/features/home/presentation/switch_delegate_chain.dart';
 import 'package:delegate_app/features/attendance/presentation/pages/attendance_screen.dart';
+import 'package:delegate_app/features/attendance/presentation/shift_tracking_keeper.dart';
+import 'package:delegate_app/features/attendance/presentation/offline_queue_sender.dart';
+import 'package:delegate_app/features/attendance/presentation/l10n/attendance_message_l10n.dart';
+import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
+import 'package:delegate_app/features/attendance/domain/repositories/attendance_repository.dart';
+import 'package:delegate_app/core/network/connectivity_status.dart';
+import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/features/attendance/domain/usecases/get_history_paginated.dart';
+import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/monthly_photo_report_screen.dart';
 import 'package:delegate_app/features/photo_permission/presentation/photo_reports_refresh.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
-import 'package:delegate_app/features/auth/domain/usecases/cache_delegate.dart';
+import 'package:delegate_app/features/auth/domain/usecases/refresh_cached_delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.dart';
@@ -23,6 +38,7 @@ import 'package:delegate_app/features/penalties/presentation/pages/company_penal
 import 'package:delegate_app/features/penalties/presentation/pages/penalty_rules_catalog_page.dart';
 import 'package:delegate_app/features/admin/presentation/pages/delegate_subscription_requests_page.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/admin/presentation/pages/manage_organizations_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
@@ -34,6 +50,26 @@ import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+/// TAS-787 / TAS-1009: the shell's sender for what was saved offline. It
+/// listens to the queue's [AttendanceOfflineQueue.changes], so a check-in or
+/// check-out saved on a weak network (no network event) is retried while
+/// the app stays open.
+@visibleForTesting
+OfflineQueueSender offlineQueueSenderFor({
+  required String delegateId,
+  required AttendanceRepository repository,
+  required AttendanceOfflineQueue queue,
+  required ValueListenable<bool> offline,
+  required void Function(String message) onRejected,
+}) => OfflineQueueSender(
+  delegateId: delegateId,
+  send: () => repository.syncPendingAttendance(userId: delegateId),
+  pendingCount: () => queue.pendingCount(delegateId),
+  offline: offline,
+  onRejected: onRejected,
+  queueChanges: queue.changes,
+);
+
 /// The copy of [current] in [latest] whose organization or company name
 /// differs from the cached one, or null when nothing changed.
 Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
@@ -105,6 +141,65 @@ class _MainScreenState extends State<MainScreen> {
     }
     _loadAllDelegates();
     _watchPendingRequests();
+    _keepShiftTracking();
+    _sendOfflineQueue();
+  }
+
+  /// TAS-708: tracking comes back for an open shift when the app opens on
+  /// any tab, not only when the attendance tab is built.
+  ShiftTrackingKeeper? _keeper;
+
+  void _keepShiftTracking() {
+    _keeper?.dispose();
+    _keeper = null;
+    if (!WebRuntimePolicy.liveTrackingEnabled) return;
+    if (!di.sl.isRegistered<GetHistoryPaginated>()) return;
+    final d = widget.delegate;
+    _keeper = ShiftTrackingKeeper(
+      delegateId: d.uid,
+      loadOpenShift: openShiftFrom(
+        di.sl<GetHistoryPaginated>(),
+        userId: d.uid,
+        nationalityID: d.nationalityID,
+        phoneNumber: d.phoneNumber,
+      ),
+      // TAS-784: a tracking doc left on the last shift is moved to this one.
+      repairTrackingDoc: di.sl.isRegistered<AttendanceRemoteDataSource>()
+          ? (open) =>
+                di.sl<AttendanceRemoteDataSource>().repairTrackingForOpenShift(
+                  delegateId: d.uid,
+                  attendanceId: open.id,
+                )
+          : null,
+      checkInQueued: (id) =>
+          DelegateTrackingEngine.pendingOfflineCheckIn?.call(id) ?? false,
+    )..attach();
+  }
+
+  /// TAS-787: what was saved offline is sent from any tab (open, resume,
+  /// network back), not only once the attendance tab is built.
+  OfflineQueueSender? _queueSender;
+
+  void _sendOfflineQueue() {
+    _queueSender?.dispose();
+    _queueSender = null;
+    if (!di.sl.isRegistered<AttendanceRepository>() ||
+        !di.sl.isRegistered<AttendanceOfflineQueue>()) {
+      return;
+    }
+    final uid = widget.delegate.uid;
+    final queue = di.sl<AttendanceOfflineQueue>();
+    ConnectivityStatus.instance.start();
+    _queueSender = offlineQueueSenderFor(
+      delegateId: uid,
+      repository: di.sl<AttendanceRepository>(),
+      queue: queue,
+      offline: ConnectivityStatus.instance.isOffline,
+      onRejected: (message) {
+        if (!mounted) return;
+        AppSnackBar.showError(context, attendanceMessageOf(context, message));
+      },
+    )..attach();
   }
 
   StreamSubscription<int>? _pendingSub;
@@ -139,11 +234,15 @@ class _MainScreenState extends State<MainScreen> {
       });
       _loadAllDelegates();
       _watchPendingRequests();
+      _keepShiftTracking();
+      _sendOfflineQueue();
     }
   }
 
   @override
   void dispose() {
+    _keeper?.dispose();
+    _queueSender?.dispose();
     _pendingSub?.cancel();
     _bar.dispose();
     for (final slot in _fabSlots) {
@@ -162,8 +261,11 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _loadAllDelegates() async {
-    final result = await di.sl<AuthRepository>().getCachedAllDelegates();
+    final repo = di.sl<AuthRepository>();
+    var cached = const <Delegate>[];
+    final result = await repo.getCachedAllDelegates();
     result.fold((_) {}, (delegates) {
+      cached = delegates;
       if (mounted) setState(() => _allDelegates = _filterDelegatesForContext(delegates));
     });
 
@@ -172,19 +274,34 @@ class _MainScreenState extends State<MainScreen> {
       // TAS-272: a delegate refreshes its own copies in every chain; the
       // staff lookup returned nothing for delegates, so new chains never
       // showed up until a re-login.
-      final repo = di.sl<AuthRepository>();
-      final remoteResult = widget.delegate.role == UserRole.delegate
-          ? await repo.refreshDelegateProfiles(widget.delegate.phoneNumber)
-          : await repo.getDelegatesByPhone(widget.delegate.phoneNumber);
-      remoteResult.fold((_) {}, (latestDelegates) {
-        if (latestDelegates.isNotEmpty) {
-          di.sl<AuthRepository>().cacheAllDelegates(latestDelegates);
-          _adoptFreshNames(latestDelegates);
-          if (mounted) {
-            setState(() => _allDelegates = _filterDelegatesForContext(latestDelegates));
-          }
-        }
-      });
+      if (widget.delegate.role == UserRole.delegate) {
+        final remote = await repo.refreshDelegateProfiles(widget.delegate.phoneNumber);
+        remote.fold((_) {}, (read) {
+          // TAS-681: a server read that failed falls back to the phone's
+          // Firestore cache, which may hold one chain only; writing that over
+          // the saved list hid «تبديل المنظمة» and the auto chain switch
+          // until the next login. Merge instead of replacing.
+          final merged = mergeDelegateChains(
+            cached: cached,
+            fresh: read.delegates,
+            fromServer: read.fromServer,
+            allowedIds: read.allowedIds,
+          );
+          _adoptLatest(merged, read.delegates);
+        });
+      } else {
+        final remote = await repo.getDelegatesByPhone(widget.delegate.phoneNumber);
+        remote.fold((_) {}, (latest) => _adoptLatest(latest, latest));
+      }
+    }
+  }
+
+  void _adoptLatest(List<Delegate> list, List<Delegate> freshCopies) {
+    if (list.isEmpty) return;
+    di.sl<AuthRepository>().cacheAllDelegates(list);
+    _adoptFreshNames(freshCopies);
+    if (mounted) {
+      setState(() => _allDelegates = _filterDelegatesForContext(list));
     }
   }
 
@@ -199,7 +316,8 @@ class _MainScreenState extends State<MainScreen> {
     final match = freshProfileFor(current, latest);
     if (match == null || !mounted) return;
     setState(() => _fresh = match);
-    di.sl<CacheDelegate>()(match);
+    // TAS-831: refresh only; never remembers a user without «تذكرني».
+    di.sl<RefreshCachedDelegate>()(match);
   }
 
   void _showLogoutDialog(BuildContext context) {
@@ -216,6 +334,7 @@ class _MainScreenState extends State<MainScreen> {
           if (value == 'profile') {
             context.push('/user-profile', extra: delegate);
           } else if (value == 'penalties') {
+            AnalyticsService.logEvent(AnalyticsEvents.penaltyViewed); // TAS-683
             Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => BlocProvider(
@@ -348,6 +467,10 @@ class _MainScreenState extends State<MainScreen> {
               delegate: delegate,
               memberships: _allDelegates,
               onAutoSwitchChain: _autoSwitchPaused ? null : _autoSwitchToChain,
+              // TAS-681: «غيّر السلسلة» next to the outside-the-zone status.
+              onSwitchChain: _allDelegates.length > 1
+                  ? () => _showOrgSwitcher(context, Theme.of(context).colorScheme)
+                  : null,
             ),
           )
         else
@@ -390,8 +513,8 @@ class _MainScreenState extends State<MainScreen> {
         target.companyUID == previous.companyUID) {
       return;
     }
-    final cacheDelegate = di.sl<CacheDelegate>();
-    await cacheDelegate(target);
+    final refreshDelegate = di.sl<RefreshCachedDelegate>();
+    await refreshDelegate(target);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -427,7 +550,7 @@ class _MainScreenState extends State<MainScreen> {
                 // This MainScreen is already gone (keyed by org): use the
                 // router captured before the switch.
                 ChainAutoSwitchSession.pause(previous.uid);
-                await cacheDelegate(previous);
+                await refreshDelegate(previous);
                 ChainAutoSwitchSession.openTabAfterSwitch(1);
                 router.go(homePathForRole(previous.role), extra: previous);
               },
@@ -439,20 +562,10 @@ class _MainScreenState extends State<MainScreen> {
     autoHide = Timer(const Duration(seconds: 15), hideBanner);
   }
 
-  Future<void> _switchToOrganization(Delegate delegate) async {
-    // A chain picked by hand wins over location for this login (TAS-245).
-    ChainAutoSwitchSession.pause(delegate.uid);
-    final cacheDelegate = di.sl<CacheDelegate>();
-    await cacheDelegate(delegate);
-    if (mounted) {
-      final orgLabel = delegate.companyName.isNotEmpty
-          ? '${delegate.organizationName} - ${delegate.companyName}'
-          : delegate.organizationName;
-      showTashilSnackBar(context, AppLocalizations.of(context)!.switchedToOrg(orgLabel));
-
-      context.go(homePathForRole(delegate.role), extra: delegate);
-    }
-  }
+  // A chain picked by hand wins over location for this login (TAS-245);
+  // the same switch the task loader uses (TAS-532).
+  Future<void> _switchToOrganization(Delegate delegate) =>
+      switchDelegateChain(context, delegate);
 
   void _showOrgSwitcher(BuildContext context, ColorScheme colorScheme) {
     final currentDelegate = widget.delegate;
@@ -473,9 +586,7 @@ class _MainScreenState extends State<MainScreen> {
               const SizedBox(width: 12),
               Text(
                 l10n.switchOrganization,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: colorScheme.onSurface,
                 ),
               ),
@@ -523,19 +634,15 @@ class _MainScreenState extends State<MainScreen> {
                     delegate.organizationName.isNotEmpty
                         ? delegate.organizationName
                         : AppLocalizations.of(context)!.unknownOrganization,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       color: colorScheme.onSurface,
                     ),
                   ),
                   subtitle: subtitleText.isNotEmpty
                       ? Text(
                           subtitleText,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         )
                       : null,
                   trailing: isCurrentOrg

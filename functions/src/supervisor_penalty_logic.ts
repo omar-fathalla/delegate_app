@@ -10,8 +10,12 @@
  *   general-manager approval) and is deducted from that month's payroll.
  */
 
+import {CompanyCurrency, companyCurrencyFromCode} from "./company_currency";
+
+// TAS-827: LATE_ARRIVAL added. Deploy this to production before the app
+// version that offers it, or the supervisor gets "نوع المخالفة غير صحيح.".
 export const PENALTY_CATEGORIES = [
-  "UNAUTHORIZED_PHOTOGRAPHY", "DATA_MISSING", "THEFT", "PROTOCOL_BREACH", "OTHER",
+  "UNAUTHORIZED_PHOTOGRAPHY", "DATA_MISSING", "THEFT", "PROTOCOL_BREACH", "LATE_ARRIVAL", "OTHER",
 ];
 export const MAX_FINE = 10000;
 
@@ -44,7 +48,8 @@ export function parsePenaltyInput(data: unknown): {error: string} | PenaltyInput
   if (incidentDescription.length > 1000) return {error: "الوصف طويل جداً."};
   const fineAmount = Number(d.fineAmount);
   if (!Number.isFinite(fineAmount) || fineAmount <= 0 || fineAmount > MAX_FINE) {
-    return {error: `قيمة الجزاء لازم تكون أكبر من صفر ولا تزيد عن ${MAX_FINE} ج.م.`};
+    // TAS-767: no currency word, the company (and so its currency) is not read yet.
+    return {error: `قيمة الجزاء لازم تكون أكبر من صفر ولا تزيد عن ${MAX_FINE}.`};
   }
   return {
     targetDelegateId, title, category, incidentDescription,
@@ -136,6 +141,8 @@ export function buildPenaltyDoc(args: {
   supervisorName: string;
   supervisorPhone: string;
   targetName: string;
+  /** TAS-767: the company's currency (company_payroll_configs). Missing = EGP. */
+  currency?: CompanyCurrency;
 }): Record<string, unknown> {
   const {input} = args;
   return {
@@ -155,7 +162,7 @@ export function buildPenaltyDoc(args: {
     category: input.category,
     incidentDescription: input.incidentDescription,
     fineAmount: input.fineAmount,
-    currency: "EGP",
+    currency: companyCurrencyFromCode(args.currency),
     status: "ISSUED",
     evidenceFiles: [],
     targetDelegateId: input.targetDelegateId,
@@ -193,6 +200,8 @@ export function penaltyDocIdFor(requestId: string): string {
  * same delegate, amount, title, category and description. Anything else
  * (an edited amount, another supervisor, a doc a client wrote at that id) is
  * a conflict, never a silent success.
+ * TAS-767: `currency` is not compared on purpose: a company whose currency
+ * changed between two tries of the same request is still the same request.
  */
 export function isSameSupervisorPenalty(
   existing: Record<string, unknown>,

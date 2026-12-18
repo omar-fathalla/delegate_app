@@ -176,7 +176,7 @@ export function planResponse(input: RespondInput, penalty: Record<string, unknow
     }
     return {
       status: "ACKNOWLEDGED",
-      update: {status: "ACKNOWLEDGED", acknowledgedAt: NOW, acknowledgedBy: caller.uid, updatedAt: NOW},
+      update: {status: "ACKNOWLEDGED", acknowledgedAt: NOW, acknowledgedBy: target, updatedAt: NOW},
     };
   }
 
@@ -208,7 +208,7 @@ export function planResponse(input: RespondInput, penalty: Record<string, unknow
       statusBeforeDispute: status,
       disputeReason: input.reason,
       disputedAt: NOW,
-      disputedBy: caller.uid,
+      disputedBy: target,
       updatedAt: NOW,
     },
   };

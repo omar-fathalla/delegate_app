@@ -17,11 +17,21 @@
  * users/{uid}.role (TAS-23).
  */
 
+import {requestTypeOf} from "./request_type";
+
 export type ApproverRole = "super_admin" | "tech_support";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
+
+/**
+ * TAS-722 (Grok review 3): the request type as the rules read it. Trimming
+ * or defaulting '' to new_delegate let a request the rules saw as another
+ * type pass here as a new_delegate. TAS-780: moved to request_type.ts so
+ * every function reads it the same way; re-exported here for old callers.
+ */
+export {requestTypeOf};
 
 /** Letters only, lower case ("Super_Admin " -> "superadmin"), like normRoleStr. */
 function roleKey(v: unknown): string {
@@ -76,7 +86,7 @@ export type Decision = {ok: true} | {ok: false; reason: string};
 
 /** Delegate doc id bound to the request (techReqOk). */
 export function boundDelegateId(requestId: string, req: Record<string, unknown>): string {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   return ty === "add_organization" ? str(req.existingDelegateUid) : requestId;
 }
 
@@ -90,7 +100,7 @@ export function checkRequest(
   requestId: string,
   req: Record<string, unknown>,
 ): Decision {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
@@ -100,7 +110,7 @@ export function checkRequest(
   // the super admin's approveCompanyDeductionRequest (it bills the company).
   // This staff path never approves an unsettled one, for any role.
   if (str(req.paymentMethod) === "company_deduction"
-    && !["paid", "waived", "not_required"].includes(str(req.paymentStatus))) {
+    && !["paid", "waived"].includes(str(req.paymentStatus))) {
     return {ok: false, reason: "company_deduction_needs_decision"};
   }
   return checkRequestState(requestId, req);
@@ -131,7 +141,7 @@ export function checkRequestState(
   requestId: string, req: Record<string, unknown>,
   opts: {companyDeductionBilling?: boolean} = {},
 ): Decision {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate" && ty !== "add_organization") return {ok: false, reason: "unsupported_request_type"};
   if (str(req.actionType) === "update_national_id") return {ok: false, reason: "unsupported_request_type"};
   if (req.status !== "pending") return {ok: false, reason: "request_not_pending"};
@@ -146,7 +156,9 @@ export function checkRequestState(
   // The one exception: approveCompanyDeductionRequest marks a company_deduction
   // request paid in the same transaction that approves it (TAS-711).
   const billedNow = opts.companyDeductionBilling === true && method === "company_deduction";
-  if (ty === "new_delegate" && method !== "" && !billedNow && !["paid", "waived", "not_required"].includes(pay)) {
+  // TAS-722: not_required is not settled for a new_delegate (the server
+  // writes it only on update_national_id / doc_reupload).
+  if (ty === "new_delegate" && method !== "" && !billedNow && !["paid", "waived"].includes(pay)) {
     return {ok: false, reason: method === "free_chain" ? "free_chain_unverified" : "payment_not_settled"};
   }
   if (req.orgCompanyCheck !== "ok") return {ok: false, reason: "org_company_check_not_ok"};
@@ -160,7 +172,7 @@ export function checkRequestState(
  * the supervisor's own organization or one of the request's organizationUIDs.
  */
 export function orgAllowed(orgId: string, req: Record<string, unknown>, supervisorOrg: string): boolean {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (orgId === str(req.organizationUID)) return true;
   if (ty !== "new_delegate") return false;
   const list = Array.isArray(req.organizationUIDs) ? req.organizationUIDs : [];
@@ -415,7 +427,7 @@ export function subscriptionBound(
   req: Record<string, unknown>,
   doc: Record<string, unknown>,
 ): boolean {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate") return true;
   const sub = doc.subscription;
   if (!sub || typeof sub !== "object") return true;
@@ -433,7 +445,7 @@ export function subscriptionAmountFix(
   req: Record<string, unknown>,
   doc: Record<string, unknown>,
 ): number | null {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   if (ty !== "new_delegate") return null;
   const sub = doc.subscription;
   if (!sub || typeof sub !== "object") return null;
@@ -460,7 +472,7 @@ export function alreadyApplied(
  * new_delegate (orgAllowed accepts nothing else for add_organization).
  */
 export function requestChains(req: Record<string, unknown>): string[] {
-  const ty = str(req.requestType) || "new_delegate";
+  const ty = requestTypeOf(req);
   const out: string[] = [];
   const add = (v: unknown) => {
     const id = str(v);

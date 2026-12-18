@@ -67,6 +67,39 @@ test("checkRequest mirrors techRequestReviewOk / payment / org check", () => {
     req({requestType: "add_organization", existingDelegateUid: "d9"})), {ok: true});
 });
 
+test("TAS-722: not_required never settles a new_delegate; old add_organization keeps working", () => {
+  for (const m of ["paymob", "company_deduction", "free_chain"]) {
+    const r = req({paymentMethod: m, paymentStatus: "not_required"});
+    for (const role of ["tech_support", "super_admin"]) {
+      assert.equal(L.checkRequest(role, "ts", "r1", r).ok, false, `${m} ${role}`);
+    }
+    assert.equal(L.checkRequestState("r1", r).ok, false, m);
+  }
+  assert.equal(L.checkRequest("super_admin", "ts", "r1",
+    req({paymentMethod: "company_deduction", paymentStatus: "not_required"})).reason, "company_deduction_needs_decision");
+  assert.equal(L.checkRequestState("r1",
+    req({paymentMethod: "paymob", paymentStatus: "not_required"})).reason, "payment_not_settled");
+  // waived still settles; add_organization from a pre-TAS-700 app is not a payment request.
+  assert.deepEqual(L.checkRequestState("r1", req({paymentMethod: "paymob", paymentStatus: "waived"})), {ok: true});
+  assert.deepEqual(L.checkRequest("tech_support", "ts", "r1", req({requestType: "add_organization",
+    existingDelegateUid: "d9", paymentMethod: "free_promotion", paymentStatus: "not_required"})), {ok: true});
+});
+
+test("TAS-722 (Grok review 3): the server reads requestType like the rules, no trim, no '' default", () => {
+  assert.equal(L.requestTypeOf({}), "new_delegate");
+  assert.equal(L.requestTypeOf({requestType: "renewal"}), "renewal");
+  for (const t of ["", " ", " new_delegate", "New_Delegate", 1, null]) {
+    assert.equal(L.requestTypeOf({requestType: t}), typeof t === "string" ? t : "", String(t));
+    const r = req({requestType: t, paymentMethod: "", paymentStatus: "pending"});
+    assert.equal(L.checkRequestState("r1", r).reason, "unsupported_request_type", String(t));
+    assert.equal(L.checkRequest("tech_support", "ts", "r1", r).reason, "unsupported_request_type", String(t));
+  }
+  // A legacy request with no requestType and no method is still a new_delegate.
+  const legacy = req({paymentMethod: ""});
+  delete legacy.requestType;
+  assert.deepEqual(L.checkRequestState("r1", legacy), {ok: true});
+});
+
 test("orgAllowed mirrors techReqOk", () => {
   assert.equal(L.orgAllowed("o1", req(), ""), true);
   assert.equal(L.orgAllowed("o2", req(), ""), true);

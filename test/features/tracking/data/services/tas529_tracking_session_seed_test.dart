@@ -189,7 +189,9 @@ void main() {
       expect(d['branchName'], 'فرع');
     });
 
-    test('a new shift with an old flag alerts the supervisor again', () async {
+    // TAS-713: the alert itself is the server's (onDelegateTrackingWritten),
+    // fired by this new mockDetectedAt.
+    test('a new shift with an old flag marks it again (new mockDetectedAt)', () async {
       await doc().set({
         ...existing(yesterday),
         'isTrackingEnabled': true,
@@ -203,7 +205,7 @@ void main() {
         currentLng: 31,
         isMocked: true,
       );
-      expect((await db.collection('notifications').get()).docs, hasLength(1));
+      expect((await db.collection('notifications').get()).docs, isEmpty);
       final at = (await doc().get()).data()!['mockDetectedAt'] as Timestamp;
       expect(at.toDate().isAfter(today), isTrue);
     });
@@ -252,7 +254,7 @@ void main() {
       expect((await db.collection('security_audit_logs').get()).docs, isEmpty);
     });
 
-    test('offline point (no server transaction): no flag write, no alert', () async {
+    test('offline point (no server transaction): no flag write', () async {
       await doc().set({
         ...existing(yesterday),
         'isTrackingEnabled': true,
@@ -272,8 +274,10 @@ void main() {
       }
       expect((await db.collection('notifications').get()).docs, isEmpty);
       expect((await doc().get()).data()!['isMockLocationDetected'], isFalse);
-      // Back online: one alert, then none for the next points.
+      // Back online: one flag write (the server alerts on it), then the
+      // next points leave mockDetectedAt alone.
       service.debugBeforeStatusTransaction = null;
+      Timestamp? firstMark;
       for (var i = 0; i < 3; i++) {
         await service.updateLocationAndCheckGeofence(
           delegateId: 'del_1',
@@ -281,8 +285,13 @@ void main() {
           currentLng: 31,
           isMocked: true,
         );
+        final at = (await doc().get()).data()!['mockDetectedAt'] as Timestamp?;
+        expect(at, isNotNull);
+        firstMark ??= at;
+        expect(at, firstMark, reason: 'one mark per shift');
       }
-      expect((await db.collection('notifications').get()).docs, hasLength(1));
+      expect((await doc().get()).data()!['isMockLocationDetected'], isTrue);
+      expect((await db.collection('notifications').get()).docs, isEmpty);
     });
   });
 }

@@ -4,13 +4,16 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     // ==================== HELPER FUNCTIONS ====================
+    // TAS-1005: the phone-change probe user's token opens nothing.
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
     // Anonymous tokens count as authenticated. Use this to close that hole.
     function isNonAnonymous() {
       return request.auth != null
-        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.auth.token.get('phone_change_probe', false) != true;
     }
 
     function isStorageGlobalRole(role) {
@@ -574,12 +577,29 @@ service firebase.storage {
       allow delete: if isNonAnonymous() && storageIsSelf(uploaderUid);
     }
 
+    // TAS-883: the chain admin (no companyUID) reads the web ID-doc folders of
+    // the companies in its own chain. Read only, and never marketing / the
+    // accountant: unlike orgStaffOwnsCompany it is tied to the orgId in the
+    // path and to organization-admin roles only.
+    function orgAdminOwnsCompany(orgId, compId) {
+      let u = firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+      return isNonAnonymous()
+        && storageOrgAdminRole(u.get('role', ''))
+        && orgId != ''
+        && u.get('organizationUID', '') == orgId
+        && firestore.exists(/databases/(default)/documents/organizations/$(orgId)/companies/$(compId));
+    }
+
     // Web stores ID documents at
     // organizations/{org}/companies/{co}/delegates/{uid}/...
     // Tenant-scope by the company segment so those paths stay usable
     // without an intent (the web repo is not changed in this PR).
     match /organizations/{orgId}/companies/{compId}/delegates/{delegateUid}/{allPaths=**} {
-      allow read, delete: if (canAccessWebIdDocs(compId)
+      // TAS-883: read and delete are two rules so the chain admin gets read only.
+      allow read: if (canAccessWebIdDocs(compId)
+        || orgAdminOwnsCompany(orgId, compId)
+        || (isNonAnonymous() && storageIsSelf(delegateUid)));
+      allow delete: if (canAccessWebIdDocs(compId)
         || (isNonAnonymous() && storageIsSelf(delegateUid)));
       allow create, update: if (canAccessWebIdDocs(compId)
         || (isNonAnonymous() && storageIsSelf(delegateUid)))
@@ -592,10 +612,15 @@ service firebase.storage {
     // The files already in documents/ stay readable, but no client uploads,
     // overwrites or deletes there any more (Storage ORs matches, so the
     // block lives in this one match, not in a second one).
+    // TAS-679: leave_attachments has its own match below (staff writes are
+    // limited to canAccessWebIdDocs there), so it is left out here too.
     match /organizations/{orgId}/companies/{compId}/{segment}/{rest=**} {
-      allow read: if (segment != 'delegates' && canAccessCompanyFiles(compId));
-      allow delete: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId));
-      allow create, update: if (segment != 'delegates' && segment != 'documents' && canAccessCompanyFiles(compId))
+      allow read: if (segment != 'delegates' && segment != 'leave_attachments'
+        && canAccessCompanyFiles(compId));
+      allow delete: if (segment != 'delegates' && segment != 'documents'
+        && segment != 'leave_attachments' && canAccessCompanyFiles(compId));
+      allow create, update: if (segment != 'delegates' && segment != 'documents'
+        && segment != 'leave_attachments' && canAccessCompanyFiles(compId))
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
@@ -717,6 +742,42 @@ service firebase.storage {
         && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
     }
 
+    // TAS-679: new app path organizations/{org}/companies/{co}/leave_attachments/{uid}/...
+    // The chain in the path lets a company outside trimmed claims be proven
+    // by that chain's delegate doc (one get(), the permission photos way),
+    // instead of delegate_memberships, which Storage could not read on
+    // tashil-dev. In a company the claims list, the path's chain must be the
+    // token's chain (no files under a made-up chain). A delegate doc in the
+    // other chain under another id than storageMyDelegateId() is refused
+    // (known, TAS-719). Staff rules are the old path's; the company match
+    // above leaves leave_attachments out.
+    // TAS-1019: one branch per request, never both. The token's primary
+    // company: callerDelegateMayWriteStorage (exists + get, two reads). Any
+    // other company, also one in companyIds: that company's delegate doc
+    // (delegateTokenWritesInChainDoc, one get), so the hold is checked on the
+    // company of the path and a request never needs a third read (Storage
+    // allows two; over the limit the rule errors and denies).
+    function leaveChainDelegateWrite(orgId, compId, uid) {
+      return storageIsSelf(uid)
+        && (compId == request.auth.token.get('companyId', '')
+          ? (orgId == request.auth.token.get('orgId', '')
+            && callerDelegateMayWriteStorage())
+          : delegateTokenWritesInChainDoc(orgId, compId));
+    }
+    match /organizations/{orgId}/companies/{compId}/leave_attachments/{uid}/{allPaths=**} {
+      allow read: if isDelegateToken()
+        ? ((delegateTokenReadsCompany(compId) && storageIsSelf(uid))
+          || delegateTokenIsDelegate(uid))
+        : (canAccessCompanyFiles(compId) || leaveOrgStaffRead(compId));
+      allow delete: if isDelegateToken()
+        ? leaveChainDelegateWrite(orgId, compId, uid)
+        : canAccessWebIdDocs(compId);
+      allow create, update: if (isDelegateToken()
+        ? leaveChainDelegateWrite(orgId, compId, uid)
+        : canAccessWebIdDocs(compId))
+        && uploadOk(20, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|application/pdf');
+    }
+
     // ==================== DELEGATE REGISTRATION & SUBSCRIPTION DOCUMENTS ====================
     // P-1: the folder owner (uid == folder id), company staff / HR / org-admin
     // of the SAME company, and super-admin / technical support.
@@ -811,6 +872,9 @@ service firebase.storage {
     // catch-all here would undo the tighter rule above.
     // Storage ORs overlapping matches, so tenant-scoped prefixes must be
     // excluded from this catch-all or the tighter rules above are undone.
+    // TAS-596: quarantine/ (orphan photos moved by an admin-SDK script) is
+    // closed to every client, global staff included; it comes back only
+    // through the script's --rollback.
     match /{firstSegment}/{rest=**} {
       allow read: if (isStorageStaff()
         && firstSegment != 'delegate_documents'
@@ -824,7 +888,8 @@ service firebase.storage {
         && firstSegment != 'feedback_screenshots'
         && firstSegment != 'public'
         && firstSegment != 'task_images'
-        && firstSegment != 'task_proof');
+        && firstSegment != 'task_proof'
+        && firstSegment != 'quarantine');
       // TAS-62: unknown top-level prefixes are not tenant scoped, so only
       // global staff may write them (company staff keep reading).
       allow delete: if isStorageGlobalStaff()
@@ -839,7 +904,8 @@ service firebase.storage {
         && firstSegment != 'feedback_screenshots'
         && firstSegment != 'public'
         && firstSegment != 'task_images'
-        && firstSegment != 'task_proof';
+        && firstSegment != 'task_proof'
+        && firstSegment != 'quarantine';
       allow create, update: if isStorageGlobalStaff()
         && firstSegment != 'delegate_documents'
         && firstSegment != 'delegate_subscription_receipts'
@@ -853,6 +919,7 @@ service firebase.storage {
         && firstSegment != 'public'
         && firstSegment != 'task_images'
         && firstSegment != 'task_proof'
+        && firstSegment != 'quarantine'
         && uploadOk(50, 'image/(jpeg|jpg|png|webp|gif|heic|heif)|application/octet-stream|video/.*|audio/.*|application/pdf');
     }
     match /{singleFile} {

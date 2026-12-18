@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'package:delegate_app/features/photo_permission/domain/photo_permission_failures.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart' show UserRole;
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +14,7 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import '../models/photo_permission_model.dart';
+import '../../domain/entities/photo_permission_list.dart';
 import '../models/captured_photo_model.dart';
 
 abstract class PhotoPermissionRemoteDataSource {
@@ -98,6 +101,7 @@ abstract class PhotoPermissionRemoteDataSource {
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   });
@@ -128,6 +132,10 @@ abstract class PhotoPermissionRemoteDataSource {
   });
 }
 
+/// One call of the `requestPhotoPermission` callable; returns its data.
+typedef PhotoPermissionRequestCall =
+    Future<Object?> Function(Map<String, dynamic> request);
+
 class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSource {
   final FirebaseFirestore firestore;
   final FirebaseStorage storage;
@@ -135,7 +143,11 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
   PhotoPermissionRemoteDataSourceImpl({
     required this.firestore,
     required this.storage,
-  });
+    PhotoPermissionRequestCall? requestCall,
+  }) : _requestCall = requestCall ?? _defaultRequestCall;
+
+  /// Calls `requestPhotoPermission` (TAS-905). Tests pass a fake.
+  final PhotoPermissionRequestCall _requestCall;
 
   @override
   Future<PhotoPermissionModel> requestPermission({
@@ -150,61 +162,61 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required String requestedBy,
     String? department,
   }) async {
+    // TAS-905: the server checks «no active or pending permission for the
+    // company» and writes the new one in one transaction (two requests at
+    // the same moment used to both pass). It also builds the document:
+    // status and reviewer never come from here, and [requestedBy] is kept
+    // only when it names the caller.
     try {
-      // Company is the tenant: check every chain so a nested-path list
-      // (historically over the 1000-expression budget) cannot hide an
-      // active or pending permission on another chain.
-      final existingDocs = await firestore
-          .collectionGroup('photo_permissions')
-          .where('companyUID', isEqualTo: companyUID)
-          .get();
-
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-
-      final hasActiveOrPending = existingDocs.docs.any((doc) {
-        final perm = PhotoPermissionModel.fromFirestore(doc);
-        final status = perm.status.toLowerCase();
-        final isPending = status == 'pending';
-        final isActive = status == 'approved' && !perm.endDate.isBefore(todayStart);
-        return isPending || isActive;
+      final data = await _requestCall({
+        'organizationUID': organizationUID,
+        'companyUID': companyUID,
+        'branchIds': branchIds,
+        'branchNames': branchNames,
+        'startDateMs': startDate.millisecondsSinceEpoch,
+        'endDateMs': endDate.millisecondsSinceEpoch,
+        // The caller's own profile id in this chain; the server keeps it
+        // only when it is one of the caller's ids, else uses the token's.
+        'requestedBy': requestedBy,
+        if (department != null && department.isNotEmpty)
+          'department': department,
+        // Display fallbacks only, when the company doc has no name / code.
+        'companyName': companyName,
+        'companyCode': ?companyCode,
       });
-
-      if (hasActiveOrPending) {
-        throw 'يوجد بالفعل إذن تصوير فعال أو قيد المراجعة لهذه الشركة. لا يمكن إرسال طلب جديد حتى انتهاء الإذن الحالي.';
+      final permission = data is Map ? data['permission'] : null;
+      if (permission is! Map) {
+        throw const ServerFailure('فشل في إنشاء طلب إذن التصوير.');
       }
-
-      final docRef = firestore
-          .collection('organizations')
-          .doc(organizationUID)
-          .collection('companies')
-          .doc(companyUID)
-          .collection('photo_permissions')
-          .doc();
-
-      final model = PhotoPermissionModel(
-        uid: docRef.id,
-        organizationUID: organizationUID,
-        companyUID: companyUID,
-        companyName: companyName,
-        companyCode: companyCode,
-        branchIds: branchIds,
-        branchNames: branchNames,
-        startDate: startDate,
-        endDate: endDate,
-        status: 'pending',
-        requestedBy: requestedBy,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        isSupervisorEnabled: true,
-        department: department,
+      return PhotoPermissionModel.fromJson(
+        Map<String, dynamic>.from(permission),
       );
-
-      await docRef.set(model.toFirestore());
-      return model;
-    } on FirebaseException catch (e) {
+    } on FirebaseFunctionsException catch (e) {
+      final details = e.details;
+      final reason = details is Map ? details['reason'] : null;
+      if (e.code == 'already-exists' && reason == kPhotoPermissionExistsCode) {
+        // TAS-856: a typed failure, not Arabic text; the screens translate.
+        throw const PhotoPermissionExistsFailure();
+      }
+      final serverText = details is Map ? details['message'] : null;
+      if (e.code == 'invalid-argument' &&
+          serverText is String &&
+          serverText.isNotEmpty) {
+        // The server says what is wrong (a branch of another chain, dates).
+        throw CodedServerFailure(serverText, e.code);
+      }
+      // Network, deadline and lost-session messages as before.
       throwFirestoreFailure(e, 'فشل في إنشاء طلب إذن التصوير.');
     }
+  }
+
+  static Future<Object?> _defaultRequestCall(
+    Map<String, dynamic> request,
+  ) async {
+    final result = await FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable('requestPhotoPermission').call<Object?>(request);
+    return result.data;
   }
 
   @override
@@ -336,7 +348,11 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             .map((doc) => PhotoPermissionModel.fromFirestore(doc))
             .toList();
         docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
+        // TAS-878: tell the bloc when this is a local-cache answer.
+        return PhotoPermissionList(
+          docs,
+          isFromCache: snapshot.metadata.isFromCache,
+        );
       } else if (companyUID.isEmpty) {
         // Marketing / org-admin: constrain to their organization so the
         // collection-group query is authorized (N-2 spinner).
@@ -349,7 +365,11 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             .map((doc) => PhotoPermissionModel.fromFirestore(doc))
             .toList();
         docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
+        // TAS-878: tell the bloc when this is a local-cache answer.
+        return PhotoPermissionList(
+          docs,
+          isFromCache: snapshot.metadata.isFromCache,
+        );
       } else {
         // Supervisor fetching for their company across every chain.
         final snapshot = await firestore
@@ -362,7 +382,11 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             .toList();
         
         docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
+        // TAS-878: tell the bloc when this is a local-cache answer.
+        return PhotoPermissionList(
+          docs,
+          isFromCache: snapshot.metadata.isFromCache,
+        );
       }
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في جلب طلبات إذن التصوير.');
@@ -381,20 +405,23 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       }
 
       final snapshot = await query.getResilient();
-
-      final now = DateTime.now();
-      final todayStart = DateTime(now.year, now.month, now.day);
-      final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
-      
-      // التصفية محلياً في الذاكرة لجميع الأذونات الفعالة اليوم
-      return snapshot.docs
+      final models = snapshot.docs
           .map((doc) => PhotoPermissionModel.fromFirestore(doc))
-          .where((permission) =>
-              permission.status.toLowerCase() == 'approved' &&
-              permission.isSupervisorEnabled != false &&
-              !permission.startDate.isAfter(todayEnd) &&
-              !permission.endDate.isBefore(todayStart))
           .toList();
+
+      // TAS-878: a local-cache answer comes back unfiltered, so the bloc can
+      // see a permission the supervisor closed (and drop the saved copy)
+      // before it filters with [isPhotoPermissionActiveOn] itself.
+      if (snapshot.metadata.isFromCache) {
+        return PhotoPermissionList(models, isFromCache: true);
+      }
+
+      // التصفية محلياً في الذاكرة لجميع الأذونات الفعالة اليوم
+      final now = DateTime.now();
+      return PhotoPermissionList(
+        models.where((p) => isPhotoPermissionActiveOn(p, now)).toList(),
+        isFromCache: false,
+      );
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في جلب الأذونات الجارية حالياً.');
     }
@@ -433,6 +460,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   }) async {
@@ -453,6 +481,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       latitude: latitude,
       longitude: longitude,
       capturedAt: capturedAt,
+      timeTrusted: timeTrusted,
       watermarkFailed: watermarkFailed,
       photoId: photoId,
     );
@@ -479,6 +508,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
     required double latitude,
     required double longitude,
     required DateTime capturedAt,
+    required bool timeTrusted,
     required bool watermarkFailed,
     required String photoId,
   }) async {
@@ -556,6 +586,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         await docRef.set(capturedPhotoWriteData(
           model,
           legacyUrl: legacyUrl,
+          timeTrusted: timeTrusted,
           watermarkFailed: watermarkFailed,
         ));
       } on FirebaseException catch (e) {
@@ -1161,17 +1192,23 @@ Future<bool> capturedPhotoAlreadyWritten(
 /// was taken (TAS-537: the model's `capturedAt`, not the upload time; the
 /// rules accept a late upload only when it falls inside the permission).
 /// `watermarkFailed` is written only when the stamp failed (audit only).
+/// TAS-556: `timeTrusted` is always written (true or false), so a doc
+/// without it was written by an older app version. It says whether
+/// `deviceCapturedAt` came from the server's clock; the app writes it, so it
+/// is for audit only.
 /// TAS-42: [legacyUrl] is also written as `photoUrl` for app versions that
 /// only read the URL (see [LegacyStorageUrls]).
 Map<String, dynamic> capturedPhotoWriteData(
   CapturedPhotoModel model, {
   String? legacyUrl,
+  required bool timeTrusted,
   bool watermarkFailed = false,
 }) {
   final data = model.toFirestore();
   if (legacyUrl != null && legacyUrl.isNotEmpty) data['photoUrl'] = legacyUrl;
   data['deviceCapturedAt'] = data['capturedAt'];
   data['capturedAt'] = FieldValue.serverTimestamp();
+  data['timeTrusted'] = timeTrusted;
   if (watermarkFailed) data['watermarkFailed'] = true;
   return data;
 }

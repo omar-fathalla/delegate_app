@@ -1,5 +1,17 @@
 {
   "@@locale": "ar",
+  "adminMenuHrSystem": "نظام HR (HR System)",
+  "adminMenuPhotosAndPermissions": "الصور وأذونات التصوير",
+  "adminMenuSessionControl": "إدارة جلسات المناديب والخروج الإجباري",
+  "adminMenuManageDelegates": "المناديب — تعديل وإيقاف",
+  "adminMenuFeedbacks": "إدارة المقترحات",
+  "adminMenuSendNotification": "إرسال إشعار جديد",
+  "adminMenuPermissionsReport": "تقرير أذونات التصوير",
+  "adminMenuCollections": "التحصيلات والفواتير",
+  "adminMenuWallets": "إدارة المحافظ والمستحقات",
+  "adminMenuTasksManagement": "إدارة المهام",
+  "adminMenuSearch": "الاستعلامات والبحث",
+  "adminMenuPrivateLabelHub": "مركز العلامة الخاصة (Private Label)",
   "appTitle": "تسهيل",
   "@appTitle": {
     "description": "App title"
@@ -88,9 +100,21 @@
   "@tooManyLoginAttempts": {
     "description": "Delegate login lockout message"
   },
+  "loginOtpPhoneLinkedElsewhere": "رقم الجوال مرتبط بحساب آخر، فلا يمكن إرسال رمز التحقق. تواصل مع الدعم الفني.",
+  "@loginOtpPhoneLinkedElsewhere": {
+    "description": "TAS-896: the delegate's phone sits on another Auth account (staff or another delegate)"
+  },
+  "loginOtpPhoneUnavailable": "تعذر تجهيز التحقق من رقم الجوال. يرجى المحاولة مرة أخرى.",
+  "@loginOtpPhoneUnavailable": {
+    "description": "TAS-896: the server could not prepare the phone step of the delegate login"
+  },
   "loginTemporarilyUnavailable": "تعذر تسجيل الدخول حالياً. يرجى المحاولة مرة أخرى.",
   "@loginTemporarilyUnavailable": {
     "description": "Delegate login service unavailable"
+  },
+  "appCheckRejected": "النسخة دي من التطبيق أو الجهاز ده مش متأكد منه. حدّث التطبيق من المتجر، ولو المشكلة فضلت كلّم الدعم الفني.",
+  "@appCheckRejected": {
+    "description": "TAS-1035: App Check rejected a sign-in, staff lookup or password reset call (not wrong data, not an expired session)."
   },
   "rememberMe": "تذكرني",
   "@rememberMe": {
@@ -348,11 +372,7 @@
       }
     }
   },
-  "inProgress": "جاري...",
   "missingCheckOut": "انصراف مش متسجل",
-  "@inProgress": {
-    "description": "Ongoing session indicator"
-  },
   "fullName": "الاسم الكامل",
   "@fullName": {
     "description": "Full name label"
@@ -396,6 +416,105 @@
   "personalPhoto": "الصورة الشخصية",
   "@personalPhoto": {
     "description": "Personal photo document"
+  },
+  "profileDocReplaceBlockedDuringIdReview": "المندوب مستني مراجعة البطاقة الجديدة. تقدر تغيّر الصورة أو الإيصال بعد ما الإدارة توافق.",
+  "@profileDocReplaceBlockedDuringIdReview": {
+    "description": "TAS-864 supervisor tries to change a pending delegate's photo or receipt while the new ID card waits for review"
+  },
+  "profileDocEditSheetTitle": "تحديث {title}",
+  "@profileDocEditSheetTitle": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditTakePhoto": "التقاط صورة بالكاميرا",
+  "@profileDocEditTakePhoto": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditPickFromGallery": "اختيار صورة من المعرض",
+  "@profileDocEditPickFromGallery": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditUploading": "جاري رفع وتحديث المستند...",
+  "@profileDocEditUploading": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditSupervisorIdSent": "تم تحديث {title}. المندوب هيقف لحد ما الإدارة تراجع البطاقة.",
+  "@profileDocEditSupervisorIdSent": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditSupervisorDocSent": "تم تحديث {title} وهيتراجع من الإدارة، والمندوب يفضل شغال.",
+  "@profileDocEditSupervisorDocSent": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditUpdated": "تم تحديث {title} بنجاح!",
+  "@profileDocEditUpdated": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocEditSentForReview": "اترفع {title}، ومستني مراجعة. تقدر تشتغل عادي لحد ما يتراجع",
+  "@profileDocEditSentForReview": {
+    "description": "TAS-864 document replace flow on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocNationalIdFront": "بطاقة الرقم القومي (الوجه)",
+  "@profileDocNationalIdFront": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocNationalIdBack": "بطاقة الرقم القومي (الظهر)",
+  "@profileDocNationalIdBack": {
+    "description": "TAS-864 document replace flow on the delegate profile"
+  },
+  "profileDocEditReplace": "تعديل / استبدال",
+  "@profileDocEditReplace": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocApprove": "اعتماد",
+  "@profileDocApprove": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocReject": "رفض",
+  "@profileDocReject": {
+    "description": "TAS-864 document card and review on the delegate profile"
+  },
+  "profileDocApproved": "تم اعتماد {title}",
+  "@profileDocApproved": {
+    "description": "TAS-864 document card and review on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDocRejected": "تم رفض {title}",
+  "@profileDocRejected": {
+    "description": "TAS-864 document card and review on the delegate profile",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
   },
   "nationalId": "رقم الهوية الوطنية",
   "@nationalId": {
@@ -706,7 +825,7 @@
   "@account": {
     "description": "Account section header"
   },
-  "privacyPolicyDesc": "توضح سياسة الخصوصية هذه كيف نقوم بجمع، استخدام، والإفصاح عن معلوماتك الشخصية عند استخدامك لخدمات المندوب. نحن ملتزمون بحماية خصوصيتك وضمان التعامل مع بياناتك بشكل آمن.",
+  "privacyPolicyDesc": "تطبيق تسهيل للموظفين هو تطبيق لإدارة القوى العاملة والفرق الميدانية تشغّله شركة Switch Point (\u2066https://www.sw-point.com\u2069). جهة عملك هي المتحكّمة في بيانات عملك، بينما تشغّل Switch Point التطبيق وتستضيف البيانات بأمان. لطلبات الخصوصية أو البيانات تواصل عبر \u2066support@sw-point.com\u2069.",
   "@privacyPolicyDesc": {
     "description": "Main privacy policy description"
   },
@@ -714,7 +833,7 @@
   "@locationData": {
     "description": "Location data section title"
   },
-  "locationDataDesc": "يجمع تطبيقنا بيانات الموقع لتمكين تتبع الطلبات في الوقت الفعلي ومطابقة المناديب مع الطلبات القريبة حتى عندما يكون التطبيق مغلقاً أو غير مستخدم. هذه البيانات أساسية للوظيفة الأساسية لخدمتنا.",
+  "locationDataDesc": "يقرأ التطبيق موقعك عبر GPS عند تسجيل الحضور والانصراف للتحقق من وجودك في الفرع. وإذا فعّلته شركتك، يعمل التتبع المباشر فقط أثناء الشيفت النشط حتى الانصراف أو تسجيل الخروج أو إيقافه من المشرف. لا يتم جمع الموقع أبداً عند الانصراف أو تسجيل الخروج.",
   "@locationDataDesc": {
     "description": "Location data section description"
   },
@@ -722,7 +841,7 @@
   "@cameraAccess": {
     "description": "Camera access section title"
   },
-  "cameraAccessDesc": "نطلب الوصول إلى الكاميرا للسماح لك بالتقاط صور الفواتير، الطرود أو إثباتات التوصيل. يتم التقاط الصور فقط عندما تستخدم ميزة الكاميرا بوضوح داخل التطبيق.",
+  "cameraAccessDesc": "يُستخدم الوصول إلى الكاميرا والصور فقط عندما تلتقط أو ترفع صور العمل الميداني (مثل صور الأرفف والعروض والميرتشنديزنج) أو صورة ملفك الشخصي.",
   "@cameraAccessDesc": {
     "description": "Camera access section description"
   },
@@ -730,9 +849,17 @@
   "@dataSecurity": {
     "description": "Data security section title"
   },
-  "dataSecurityDesc": "نطبّق معايير الأمان المعتمدة في الصناعة لحماية بياناتك. نحن لا نبيع بياناتك الشخصية. تتم مشاركة معلوماتك فقط مع الشركاء المعتمدين لمعالجة الخدمات.",
+  "dataSecurityDesc": "تُشفَّر البيانات أثناء النقل والتخزين وتُستضاف على Firebase وعلى Google Cloud (قاعدة بيانات Cloud Firestore في المنطقة المتعددة بالولايات المتحدة nam5). وعند اكتشاف موقع GPS وهمي أو مزيف، يتحقق التطبيق من عنوان IP العام للجهاز عبر \u2066ipapi.co\u2069 (ويُستخدم \u2066ipify.org\u2069 كبديل احتياطي) لمكافحة التلاعب. لا نبيع بياناتك الشخصية، ويمكنك إرسال طلبات الاطلاع أو التصحيح أو الحذف إلى \u2066support@sw-point.com\u2069.",
   "@dataSecurityDesc": {
     "description": "Data security section description"
+  },
+  "fullPrivacyPolicy": "سياسة الخصوصية الكاملة",
+  "@fullPrivacyPolicy": {
+    "description": "Label for the clickable link to the full online privacy policy"
+  },
+  "swPointPrivacyUrl": "https://www.sw-point.com/privacy",
+  "@swPointPrivacyUrl": {
+    "description": "Full online privacy policy URL"
   },
   "contactUs": "تواصل معنا",
   "@contactUs": {
@@ -754,7 +881,7 @@
   "@uaeOffice": {
     "description": "UAE office label"
   },
-  "swPointWebsite": "https://sw-point.com/",
+  "swPointWebsite": "https://www.sw-point.com",
   "@swPointWebsite": {
     "description": "SwitchPoint website value"
   },
@@ -887,6 +1014,10 @@
     "description": "Checked in today card title"
   },
   "absentToday": "الغائبون",
+  "onLeaveToday": "في إجازة",
+  "@onLeaveToday": {
+    "description": "TAS-739: delegates on an approved full-day leave today (not absent)"
+  },
   "addTask": "إضافة مهمة",
   "@addTask": {
     "description": "Button text to add a new task"
@@ -1294,7 +1425,10 @@
   "routeNotFoundTitle": "الصفحة مش موجودة",
   "routeNotFoundBody": "اللينك ده قديم أو غلط. ارجع للرئيسية وكمّل من هناك.",
   "backToHome": "الرجوع للرئيسية",
-  "taskNotFound": "المهمة دي مش موجودة أو اتمسحت.",
+  "taskNotFound": "المهمة دي مش موجودة أو مابقتش متاحة ليك.",
+  "taskInOtherChain": "المهمة دي في سلسلة {chain}.",
+  "taskSwitchChainAndOpen": "بدّل للسلسلة دي وافتح المهمة",
+  "taskChainUnavailable": "المهمة دي في سلسلة مش متاحة على حسابك.",
   "prescribedActionLabel": "الإجراء في اللائحة",
   "incidentDetailsHint": "اكتب اللي حصل. النص ده بيوصل للمندوب كسبب الجزاء.",
   "roleCompanyAdmin": "مسؤول شركة",
@@ -1391,7 +1525,6 @@
   "recentBranchActivity": "آخر النشاط",
   "viewLog": "عرض السجل",
   "unknownBranch": "فرع غير محدد",
-  "onShift": "على رأس العمل",
   "durationHm": "{hours} س {minutes} د",
   "branchLabel": "الفرع: {cleanBranchName}",
   "homeRequestsSubtitle": "قدّم طلبات الإجازة والأعذار وتابع رصيدك",
@@ -1662,7 +1795,9 @@
   "attOutsideCheckOutConfirm": "انصراف",
   "attOutsideCheckOutCancel": "إلغاء",
   "attLocationUnavailable": "تعذّر تحديد موقعك. فعّل GPS.",
+  "attLocationUnknown": "تعذّر تحديد موقعك.",
   "attInsideBranchWithDistance": "أنت داخل نطاق فرع {branch} ({meters} متر)",
+  "attPickBranchTitle": "أنت داخل نطاق أكثر من فرع. اختر الفرع الذي تعمل فيه",
   "attOutsideBranchWithRadius": "أنت خارج نطاق الفرع ({meters} متر). النطاق المسموح: {radius} متر.",
   "attEnsureGps": "تأكد من تشغيل GPS وانتظر حتى يُحدَّد موقعك.",
   "attCannotActOutside": "لا يمكنك {action} وأنت خارج نطاق الفرع ({distance}). كن داخل الفرع.",
@@ -1777,6 +1912,7 @@
   "notificationDeleted": "تم حذف الإشعار",
   "notificationDeleteFailed": "تعذّر حذف الإشعار. حاول مرة أخرى.",
   "allNotificationsDeleteFailed": "تعذّر حذف الإشعارات. حاول مرة أخرى.",
+  "markAllReadFailed": "تعذّر تعليم الإشعارات كمقروءة. حاول مرة أخرى.",
   "systemAdministration": "إدارة النظام",
   "senderLine": "المرسل: {name} ({role})",
   "markAsRead": "تحديد كمقروء",
@@ -2074,6 +2210,61 @@
   "catUnauthorizedPhoto": "تصوير بدون إذن رسمي",
   "catDataMissing": "عدم تفعيل خصائص / بيانات ناقصة",
   "catOther": "أخرى",
+  "prsPageTitle": "إعدادات ولائحة الغرامات",
+  "prsPageSubtitle": "إدارة بنود المخالفات وضوابط السرية والظهور",
+  "prsSyncTitle": "مزامنة اللائحة الرسمية",
+  "prsSyncBody": "سيتم استيراد أي بنود مفقودة من اللائحة الرسمية المعتمدة ({count} مخالفة)، ولن تتغير البنود الموجودة. هل تود المتابعة؟",
+  "prsSyncAction": "مزامنة",
+  "prsSyncAddedSnack": "{count, plural, =1{تمت إضافة بند واحد ناقص من اللائحة الرسمية.} =2{تمت إضافة بندين ناقصين من اللائحة الرسمية.} few{تمت إضافة {count} بنود ناقصة من اللائحة الرسمية.} other{تمت إضافة {count} بندًا ناقصًا من اللائحة الرسمية.}}",
+  "prsSyncNothingMissingSnack": "كل بنود اللائحة الرسمية موجودة بالفعل، ولم يتغير شيء.",
+  "prsSyncError": "فشل في مزامنة اللائحة الرسمية: {error}",
+  "prsSeedErrorTitle": "تعذّر تحميل اللائحة الرسمية",
+  "prsSeedErrorBody": "لا توجد بنود غرامات بعد، وفشلت إضافة اللائحة الرسمية. تحقق من الاتصال ثم أعد المحاولة.",
+  "prsAddFab": "إضافة غرامة",
+  "prsStatTotal": "إجمالي البنود",
+  "prsConfidentialShort": "سرية ومقيدة",
+  "prsPublicShort": "عامة",
+  "prsSearchHint": "بحث في بنود الغرامات أو التصنيفات...",
+  "prsFilterConfidential": "سرية ومقيدة (4 أدوار فقط)",
+  "prsConfidentialRule": "غرامة سرية ومقيدة",
+  "prsPublicRule": "غرامة عامة",
+  "prsConfidentialExplain": "هذه الغرامة مقيدة وسرية، ومرئية فقط لـ:\n• المشرف العام (Super Admin)\n• الدعم الفني (Technical Support)\n• أدمن / مشرف الشركة المعني\n• المندوب المعني بالمخالفة فقط.",
+  "prsPublicExplain": "هذه الغرامة عامة وتظهر لكافة المشرفين ومديري تسويق الفروع المعنيين.",
+  "prsGotIt": "حسناً",
+  "prsConfidentialTooltip": "غرامة سرية (اضغط للتفاصيل)",
+  "prsPublicTooltip": "غرامة عامة (اضغط للتفاصيل)",
+  "prsMakePublicTooltip": "إلغاء التقييد (تحويل لعامة)",
+  "prsMakeConfidentialTooltip": "تقييد الغرامة (تحويل لسرية ومقيدة)",
+  "prsEditTooltip": "تعديل",
+  "prsFirstFineTooltip": "الغرامة الأولى",
+  "prsRepeatFineTooltip": "في حال التكرار",
+  "prsEmptyTitle": "لا توجد بنود غرامات تطابق بحثك",
+  "prsEmptyBody": "يمكنك إضافة غرامة جديدة عبر الزر العائم بالأسفل أو مزامنة اللائحة الرسمية.",
+  "prsRestrictedSnack": "تم تقييد الغرامة ({title}) لتصبح سرية ومحصورة لـ 4 أدوار فقط.",
+  "prsUnrestrictedSnack": "تم إلغاء تقييد الغرامة ({title}) لتصبح عامة.",
+  "prsToggleError": "فشل في تعديل حالة سرية الغرامة: {error}",
+  "prsEditRuleTitle": "تعديل بند الغرامة",
+  "prsAddRuleTitle": "إضافة غرامة جديدة",
+  "prsFormSection": "بيانات الغرامة والمخالفة",
+  "prsNameLabel": "اسم الغرامة / المخالفة *",
+  "prsNameHint": "مثال: التأخر عن موعد العمل، عدم حيازة بطاقة تعريف...",
+  "prsNameRequired": "يرجى إدخال اسم الغرامة",
+  "prsFirstFineLabel": "قيمة الغرامة الأولى *",
+  "prsRequired": "مطلوب",
+  "prsInvalidAmount": "أدخل مبلغ صحيح",
+  "prsRepeatFineLabel": "قيمة التكرار (اختياري)",
+  "prsCategoryLabel": "تصنيف المخالفة",
+  "prsConfidentialSwitchHint": "عند التفعيل: لا تظهر إلا للسوبر أدمن، الدعم الفني، مشرف الشركة، والمندوب المعني.",
+  "prsUpdatedSnack": "تم تحديث بيانات الغرامة بنجاح.",
+  "prsAddedSnack": "تم إضافة بند الغرامة الجديد بنجاح.",
+  "prsSaveError": "فشل في حفظ بند الغرامة: {error}",
+  "prsSaveChanges": "حفظ التعديلات",
+  "prsAddRuleButton": "إضافة الغرامة",
+  "prsDeleteConfirmTitle": "تأكيد الحذف",
+  "prsDeleteConfirmBody": "هل أنت متأكد من حذف بند الغرامة:\n\"{title}\" من اللائحة؟",
+  "prsDeletedSnack": "تم حذف بند الغرامة بنجاح.",
+  "prsDeleteError": "فشل في حذف البند: {error}",
+  "catLateArrival": "تأخير عن الحضور",
   "themeModeTitle": "المظهر",
   "themeModeSystem": "تلقائي (حسب الموبايل)",
   "themeModeSystemHint": "يتبع إعداد الوضع الداكن في جهازك",
@@ -2238,6 +2429,9 @@
   "@deviceLockRetryHint": {
     "description": "TAS-736: tells the delegate how to sign in once the unbind request is approved"
   },
+  "deviceLockSignInHint": "سجّل الدخول برقمك وكلمة السر من الشاشة الجاية علشان طلب تغيير الجهاز يوصل للمشرف. وبعد ما يوافق، اضغط «حاول مرة أخرى».",
+  "deviceLockGoToLoginButton": "تسجيل الدخول",
+  "deviceLockNotSent": "الطلب ماوصلش للمشرف. حاول تاني بعد شوية أو كلّم المشرف.",
   "deviceLockSubmitting": "جاري إرسال الطلب...",
   "@deviceLockSubmitting": {
     "description": "Busy label while the unbind request is being sent"
@@ -2311,6 +2505,9 @@
   "@profileIdentityEditViaSupervisor": {
     "description": "Hint under the delegate's personal info: delegates cannot edit identity fields themselves (TAS-72)"
   },
+  "attOutsideChainBranches": "أنت خارج نطاق فروع {chain}",
+  "attMoveCloserInChain": "اقترب من فرع في {chain} لتسجيل الحضور",
+  "attSwitchChain": "غيّر السلسلة",
   "attYouAreAtChainBranch": "أنت في {chain} - {branch}",
   "autoSwitchedToChainBranch": "أنت في {branch} — تم التبديل تلقائياً إلى {chain}",
   "autoSwitchUndo": "تراجع",
@@ -2341,6 +2538,7 @@
   "phoneChangeErrExpired": "الطلب انتهى. ابدأ من الأول.",
   "phoneChangeErrWrongCode": "الكود غلط. اتأكد منه وجرّب تاني.",
   "phoneChangeErrGeneric": "حصلت مشكلة. جرّب تاني بعد شوية.",
+  "phoneChangeErrNoProfile": "مش لاقيين بياناتك بالرقم ده. اخرج وادخل تاني بالرقم الجديد.",
   "countryEgypt": "مصر",
   "countryUae": "الإمارات",
   "phoneCountryLabel": "كود الدولة",
@@ -2425,6 +2623,10 @@
   "homeCurrentChain": "السلسلة الحالية",
   "delegateMsgBadCredentialsTitle": "البيانات مش مظبوطة",
   "delegateMsgBadCredentialsBody": "اتأكد من رقم الموبايل اللي الشركة سجّلتك بيه، والرقم القومي (14 رقم). لو مش فاكر الرقم، المشرف يعرفه",
+  "delegateMsgWrongPhoneTitle": "رقم الموبايل غلط",
+  "delegateMsgWrongPhoneBody": "رقم الموبايل ده مش متسجل عليك. كلّم المشرف بتاعك يتأكد من رقمك.",
+  "delegateMsgWrongNationalIdTitle": "رقم البطاقة غلط",
+  "delegateMsgWrongNationalIdBody": "رقم البطاقة اللي كتبته غلط. كلّم المشرف بتاعك يتأكد منه.",
   "delegateMsgTooManyAttemptsTitle": "استنى شوية",
   "delegateMsgTooManyAttemptsBody": "جرّبت كذا مرة غلط، فالدخول اتقفل شوية علشان حماية حسابك. جرّب تاني بعد 15 دقيقة",
   "delegateMsgNoInternetTitle": "مفيش نت",
@@ -2445,8 +2647,11 @@
   "delegateMsgRejectedBody": "الإدارة رفضت الطلب. المشرف يقدر يعرّفك السبب ويقدّم تاني",
   "delegateMsgAccountStoppedTitle": "حسابك واقف",
   "delegateMsgAccountStoppedBody": "حسابك مش شغال دلوقتي. كلّم المشرف بتاعك يعرّفك السبب",
+  "delegateMsgRemovedTitle": "حسابك اتشال من الشركة",
+  "delegateMsgRemovedBody": "الإدارة شالت حسابك من كل السلاسل، فالجلسة اتقفلت. لو ده غلط، كلّم المشرف.",
   "delegateMsgSignInAgainTitle": "محتاج تدخل تاني",
   "delegateMsgSignInAgainBody": "فيه تحديث في النظام. ادخل بنفس رقم الموبايل والرقم القومي",
+  "delegateMsgIdCardChangedBody": "بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.",
   "delegateMsgDeviceUnreadableTitle": "فيه مشكلة في الموبايل",
   "delegateMsgDeviceUnreadableBody": "اقفل التطبيق خالص وافتحه تاني. لو فضلت، كلّم الدعم",
   "delegateMsgNotAllowedTitle": "مش قادرين نفتح ده",
@@ -2621,9 +2826,16 @@
   "hrAttReasonVpn": "رصد اتصال مشبوه عبر VPN/Proxy",
   "hrAttReasonFarAway": "تسجيل من مسافة بعيدة جداً عن الفرع ({distance}م)",
   "hrAttReasonOutsideRadius": "تسجيل خارج نطاق الفرع ({distance}م - الحد المسموح: {radius}م)",
+  "hrAttReasonUnauthorizedDevice": "محاولة فتح الحساب من هاتف غير مقترن",
+  "hrAttReasonGeofenceBreach": "خروج مؤكد عن نطاق الفرع أثناء الدوام ({distance}م)",
   "hrAttReasonOutsideGeofence": "تسجيل خارج النطاق الجغرافي للفرع",
   "hrAttReasonInsideClean": "مطابق للنطاق الجغرافي للفرع ({distance}م) وبدون تنبيهات احتيال",
   "hrAttReasonClean": "سليم وبدون تنبيهات احتيال",
+  "hrAttPickCompanyOrChain": "اختار شركة أو سلسلة من شاشة الأدمن عشان تشوف الحضور.",
+  "hrAttViewerDenied": "حسابك مالوش صلاحية يشوف الحضور ده.",
+  "hrAttViewerCheckFailed": "تعذّر التحقق من حسابك. اتأكد من الإنترنت وجرّب تاني.",
+  "hrAttAuditLoadError": "تعذّر تحميل تنبيهات الأمان لليوم، فالحضور مش معروض. جرّب تاني.",
+  "hrAttLeavesLoadError": "تعذّر تحميل الإجازات المعتمدة، فالحضور مش معروض. جرّب تاني.",
   "hrAttRefreshError": "فشل تحديث بيانات الحضور: {error}",
   "hrAttNoRecordsToExport": "لا توجد سجلات لتصديرها.",
   "hrAttDailyCsvHeader": "اسم المندوب,رقم الهاتف,التاريخ,وقت الحضور,وقت الانصراف,صافي ساعات العمل,الفرع,مؤشر النزاهة (%),حالة النزاهة الرقمية,فحص Fake GPS,فحص الـ VPN,حالة النطاق الجغرافي,المسافة المقدرة بالمتر,حالة الحضور,بيانات الجهاز,معرف الجهاز UUID",
@@ -2766,7 +2978,7 @@
   "hrAttManualNoBranch": "بدون فرع",
   "hrAttManualNotes": "ملاحظة (اختياري)",
   "hrAttManualPickTime": "اختر الوقت",
-  "hrAttManualHint": "الأوقات بتوقيت القاهرة. تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. إذا كان للمندوب حضور في هذا اليوم، فعدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة. الحضور اليدوي لليوم الحالي يمنع المندوب من تسجيل حضور آخر في الفرع نفسه اليوم.",
+  "hrAttManualHint": "الأوقات بالتوقيت المحلي للشركة. تُحسب الجلسة حضورًا عاديًا في الرواتب، وتظهر بعلامة «يدوي» مع السبب. إذا كان للمندوب حضور في هذا اليوم، فعدّل الجلسة الموجودة بدلًا من إضافة جلسة جديدة. الحضور اليدوي لليوم الحالي يمنع المندوب من تسجيل حضور آخر في الفرع نفسه اليوم.",
   "hrAttManualNeedDate": "اختر اليوم",
   "hrAttManualNeedTimes": "اختر وقت الحضور ووقت الانصراف",
   "hrAttManualOutBeforeIn": "يجب أن يكون وقت الانصراف بعد وقت الحضور",
@@ -3368,7 +3580,7 @@
   "hrTabsProfile": "الملف",
   "hrTabsFieldPhotosAndVisits": "الصور والزيارات الميدانية",
   "hrTabsRefreshData": "تحديث البيانات",
-  "hrTabsPhotoPermissionExists": "⚠️ يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.",
+  "hrTabsPhotoPermissionExists": "يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.",
   "hrTabsRequestPhotoPermission": "طلب إذن تصوير",
   "hrTabsConfirmDeletePhoto": "تأكيد حذف الصورة",
   "hrTabsDeletePhotoBody": "هل أنت متأكد من حذف هذه الصورة المرسلة من المندوب \"{delegate}\" بفرع \"{branch}\"؟\n\nسيتم حذف الصورة بشكل نهائي من قاعدة البيانات ومساحة التخزين.",
@@ -3415,6 +3627,7 @@
   "hrTabsExpired": "منتهي",
   "hrTabsDepartment": "القسم: {department}",
   "hrTabsApprovedBranches": "الفروع المعتمدة ({count}):",
+  "hrTabsRequestedBranches": "الفروع المطلوبة ({count}):",
   "hrTabsCancelRequest": "إلغاء الطلب",
   "hrTabsViewPermissionPhotos": "عرض صور هذا الإذن",
   "hrTabsAllCompanyBranches": "جميع فروع الشركة",
@@ -3426,9 +3639,7 @@
   "hrTabsStartDate": "تاريخ البداية: {date}",
   "hrTabsEndDate": "تاريخ النهاية: {date}",
   "hrTabsBranchScope": "نطاق الفروع:",
-  "hrTabsAllBranchesCount": "جميع الفروع ({count})",
   "hrTabsPermissionAppliesAllBranches": "سيتم تطبيق إذن التصوير تلقائياً على كافة فروع الشركة المعتمدة.",
-  "hrTabsSubmitForApproval": "إرسال الطلب للاعتماد (شامل كل الفروع)",
   "hrTabsChainsLoadError": "تعذر تحميل السلاسل الآن. تحقق من الاتصال وحاول مرة أخرى.",
   "hrTabsChainsSubmitError": "تعذر إرسال الطلب الآن، حاول مرة أخرى.",
   "hrTabsAddCompanyChains": "إضافة سلاسل للشركة",
@@ -3530,7 +3741,7 @@
   "penFirstOccurrence": "المرة الأولى (أول واقعة)",
   "penRepeatOccurrence": "مخالفة مكررة (المرة الثانية)",
   "penFineAmount": "قيمة الغرامة المستحقة",
-  "penEgpBySchedule": "ج.م (محدد باللائحة)",
+  "penCurrencyBySchedule": "{currency} (محدد باللائحة)",
   "penChooseViolationForAmount": "الرجاء اختيار المخالفة لتحديد المبلغ",
   "penInvalidAmount": "مبلغ غير صحيح",
   "penIncidentDetails": "تفاصيل الواقعة",
@@ -3577,9 +3788,9 @@
   "penSupReason": "سبب الجزاء",
   "penSupReasonRequired": "اكتب سبب الجزاء",
   "penSupReasonTooLong": "السبب طويل (أقصى 120 حرف)",
-  "penSupAmount": "قيمة الجزاء (ج.م)",
+  "penSupAmount": "قيمة الجزاء ({currency})",
   "penSupAmountPositive": "اكتب قيمة أكبر من صفر",
-  "penSupAmountMax": "أقصى قيمة {max} ج.م",
+  "penSupAmountMax": "أقصى قيمة {max} {currency}",
   "penSupDetails": "تفاصيل (اختياري)",
   "penSupSubmit": "تسجيل الجزاء",
   "penNoIssuerPhone": "لم يتم العثور على رقم هاتف متاح لمحرر المخالفة ({name})",
@@ -3587,5 +3798,1967 @@
   "payrollCurrencyAed": "د.إ",
   "payrollAmount": "{amount} {currency}",
   "payrollPerHour": "{currency}/س",
-  "payrollHourlyRate": "{rate} {currency}/س"
+  "payrollHourlyRate": "{rate} {currency}/س",
+  "ltJustNow": "الآن",
+  "ltMinutesAgo": "منذ {minutes} د",
+  "ltTimeAm": "ص",
+  "ltTimePm": "م",
+  "ltStatusSuspended": "موقوف",
+  "ltStatusForgotSignature": "نسيان توقيع",
+  "ltStatusCheckedOut": "منصرف",
+  "ltStatusOffline": "غير متصل",
+  "ltStatusGrace": "سماح ({seconds}ث)",
+  "ltStatusOutsideBy": "خارج (+{meters}م)",
+  "ltStatusInsideAt": "داخل ({meters}م)",
+  "ltPresent": "حاضر",
+  "ltAvatarFallback": "م",
+  "ltTrackingOn": "تتبع نشط",
+  "ltStopped": "متوقف",
+  "ltMoving": "متحرك",
+  "ltCallFailed": "تعذر بدء المكالمة الهاتفية.",
+  "ltWhatsAppFailed": "تعذر فتح تطبيق واتساب.",
+  "ltMapsFailed": "تعذر فتح تطبيق الخرائط.",
+  "ltCallFailedShort": "تعذر بدء المكالمة الهاتفية",
+  "ltWhatsAppFailedShort": "تعذر فتح تطبيق واتساب",
+  "ltMapsFailedShort": "تعذر فتح تطبيق الخرائط",
+  "ltNoPhone": "رقم الهاتف غير متوفر",
+  "ltNoCoordinates": "إحداثيات الموقع غير متوفرة لهذا المندوب",
+  "ltPingCheckedOut": "المندوب {name} سجّل انصرافه، ولا يوجد تتبع حالياً.",
+  "ltPingNoTracking": "المندوب {name} لم يبدأ التتبع اليوم.",
+  "ltPingNotAllowed": "لا يمكن طلب موقع {name}: لم يبدأ التتبع اليوم، أو المندوب خارج نطاق صلاحياتك.",
+  "ltPingNotConfirmed": "طلب الموقع لم يصل للخادم بعد، وسيُرسل تلقائياً عند عودة الاتصال.",
+  "ltPingFailed": "تعذّر إرسال طلب الموقع. حاول مرة أخرى.",
+  "ltPingSent": "تم إرسال طلب الموقع إلى هاتف {name}، وسيتحدث موقعه عندما يرد الهاتف.",
+  "ltPingAnswered": "تم تحديث موقع {name}.",
+  "ltPingNoAnswer": "لم يرد هاتف {name}. قد يكون التطبيق مغلقاً، أو التتبع متوقفاً على هاتفه، أو نسخة التطبيق عنده قديمة. ويظهر آخر تحديث حقيقي له.",
+  "ltTrackingEnabledFor": "تم تفعيل التتبع الميداني للمندوب {name}",
+  "ltTrackingDisabledFor": "تم إيقاف التتبع الميداني للمندوب {name}",
+  "ltToggleFailed": "فشل تحديث حالة التتبع للمندوب. يرجى المحاولة لاحقاً.",
+  "ltTrackingNotAllowed": "غير مسموح لك بتغيير حالة التتبع لهذا المندوب.",
+  "ltMockFlagCleared": "اتشالت علامة الموقع الوهمي من {name}",
+  "ltMockFlagClearFailed": "ماقدرناش نشيل العلامة. جرّب تاني.",
+  "ltEnableAllTitle": "تفعيل التتبع للجميع",
+  "ltDisableAllTitle": "إيقاف التتبع للجميع",
+  "ltEnableAllConfirm": "هل ترغب في تفعيل التتبع الميداني الحي لجميع المناديب الحاضرين اليوم ({count} مندوب)؟",
+  "ltDisableAllConfirm": "هل ترغب في إيقاف التتبع الميداني لجميع المناديب الحاضرين ({count} مندوب)؟",
+  "ltConfirmEnable": "تأكيد التفعيل",
+  "ltConfirmDisable": "تأكيد الإيقاف",
+  "ltBulkEnabled": "تم تفعيل التتبع الميداني لـ {count} مندوب بنجاح.",
+  "ltBulkDisabled": "تم إيقاف التتبع الميداني لجميع المناديب بنجاح.",
+  "ltBulkFailed": "حدث خطأ أثناء تنفيذ الإجراء الجماعي. حاول مرة أخرى.",
+  "ltShowList": "عرض القائمة",
+  "ltShowLiveMap": "عرض الخريطة الحية",
+  "ltRefreshPresent": "تحديث الحاضرين",
+  "ltRefreshPresentData": "تحديث بيانات الحاضرين",
+  "ltEmptyNoneTitle": "لا يوجد مناديب مسجلين حضور في الفروع اليوم",
+  "ltEmptyNoMatchTitle": "لا توجد نتائج مطابقة لخيارات الفلترة الحالية",
+  "ltEmptyNoneMessage": "عند تسجيل أي مندوب لحضوره في الفرع، سيظهر تلقائياً هنا لتتمكن من تفعيل التتبع المباشر.",
+  "ltEmptyNoMatchMessage": "جرّب البحث باسم آخر أو تغيير خيارات الفلترة المحددة.",
+  "ltSearchHint": "بحث باسم المندوب أو الفرع أو الهاتف...",
+  "ltFilterAllStatuses": "جميع الحالات",
+  "ltFilterTrackingActive": "التتبع مفعّل",
+  "ltFilterInside": "داخل النطاق",
+  "ltFilterOutside": "خارج النطاق",
+  "ltFilterOfflineOrNotCheckedIn": "غير متصل / لم يسجل",
+  "ltLabelWithCount": "{label} ({count})",
+  "ltFilterByStatus": "فلترة حسب الحالة",
+  "ltFilterByBranch": "فلترة حسب الفرع",
+  "ltDisableAllCount": "إيقاف التتبع للجميع ({count})",
+  "ltEnableAllCount": "تفعيل التتبع للجميع ({count})",
+  "ltEmptyMapNoneTitle": "لا يوجد مناديب حاضرون الآن",
+  "ltEmptyMapNoMatchTitle": "لا توجد نتائج مطابقة للفلترة الحالية",
+  "ltEmptyMapNoMatchMessage": "غيّر البحث أو الفلترة لعرض المناديب على الخريطة.",
+  "ltEmptyMapNoBranches": "سيظهر المناديب على الخريطة عند تسجيل حضورهم.",
+  "ltEmptyMapWithBranches": "تظهر فروع الشركة على الخريطة، وسيظهر المناديب عند تسجيل حضورهم.",
+  "ltDetailedList": "قائمة تفصيلية ({count})",
+  "ltInsideZoneCount": "{count} داخل النطاق",
+  "ltOutsideZoneCount": "{count} خارج النطاق",
+  "ltInsideShortCount": "{count} داخل",
+  "ltOutsideShortCount": "{count} خارج",
+  "ltStatTracking": "التتبع",
+  "ltStatInside": "داخل",
+  "ltLoadErrorTitle": "تعذّر تحميل التتبع المباشر",
+  "ltLoadErrorMessage": "حدث خطأ أثناء جلب بيانات المناديب. تأكد من الاتصال ثم أعد المحاولة.",
+  "ltStillLoadingTitle": "ما زلنا نحمّل المناديب",
+  "ltStillLoadingMessage": "الاتصال بطيء ولم تصل البيانات من الخادم بعد. تأكد من الاتصال ثم أعد المحاولة.",
+  "ltMismatchLabel": "موقع غير مطابق",
+  "ltMismatchTooltip": "حالة الموقع المرسلة من جهاز المندوب لا تطابق حساب الخادم من موقع الفرع",
+  "ltMockDetected": "تم رصد استخدام تطبيق موقع وهمي!",
+  "ltMockClearHint": "دوس عشان تشيل العلامة بعد المراجعة",
+  "ltMockClearTitle": "تشيل علامة الموقع الوهمي؟",
+  "ltMockClearBody": "راجعت موقف {name}؟ العلامة هتختفي، وهترجع تاني لو التطبيق شاف موقع وهمي.",
+  "ltMockClearAction": "شيل العلامة",
+  "ltBatteryTooltip": "نسبة شحن البطارية: {level}",
+  "ltNotAvailable": "غير متوفر",
+  "ltSpeedTooltip": "سرعة التحرك الحالية",
+  "ltSpeedKm": "{speed} كم",
+  "ltMotionMoving": "حالة الحركة: متحرك",
+  "ltMotionStopped": "حالة الحركة: متوقف",
+  "ltLastSignalTooltip": "توقيت آخر إشارة: {time}",
+  "ltTrackingStale": "التتبع واقف • {time}",
+  "ltTrackingStaleTooltip": "مفيش إشارة من موبايل المندوب من {time}. لو التطبيق عنده في الخلفية، التتبع بيرجع أول ما يفتحه.",
+  "ltCall": "اتصال هاتفي",
+  "ltWhatsApp": "واتساب",
+  "ltCenterRoute": "توسيط المسار على الخريطة",
+  "ltShowOnMap": "عرض على الخريطة",
+  "ltRefreshSignal": "تحديث الإشارة",
+  "ltSwipeHint": "اسحب أفقياً لعرض كافة بيانات الجدول",
+  "ltColDelegate": "المندوب",
+  "ltColBranch": "الفرع",
+  "ltColAttendance": "الحضور",
+  "ltColZone": "نطاق التواجد",
+  "ltColTracking": "حالة التتبع",
+  "ltColLive": "القياسات الحية",
+  "ltColActions": "إجراءات",
+  "ltShowDelegateOnMap": "عرض التتبع المباشر للمندوب على الخريطة",
+  "ltUnspecified": "غير محدد",
+  "ltSpeedKmh": "{speed} كم/س",
+  "ltCallPhone": "اتصال هاتفياً",
+  "ltMessageWhatsApp": "مراسلة عبر واتساب",
+  "ltShowLiveOnMap": "عرض التتبع المباشر على الخريطة",
+  "ltRequestLocation": "طلب تحديث الموقع",
+  "ltRouteToday": "مسار اليوم",
+  "ltPointsCount": "{count} نقطة",
+  "ltDistanceKm": "{distance} كم",
+  "ltCenterRouteAndDelegate": "توسيط نطاق المسار والمندوب",
+  "ltCloseRoute": "إغلاق المسار",
+  "ltLiveDataRefreshed": "تم تحديث بيانات التتبع الحية",
+  "ltDelegatesCount": "المناديب ({count})",
+  "ltPresentDelegatesCount": "المناديب الحاضرين ({count})",
+  "ltMarkerBranch": "فرع: {branch}",
+  "ltMarkerRadius": "نطاق الأمان: {meters} متر",
+  "ltMarkerStart": "نقطة الانطلاق (البداية)",
+  "ltMarkerOutside": "خارج النطاق بـ {meters} متر",
+  "ltMarkerOffline": "غير متصل بالشبكة / لم يسجل",
+  "ltMarkerInside": "داخل النطاق ({meters}م)",
+  "ltCenterLocal": "توسيط النطاق المحلي (المحافظة/المندوب)",
+  "ltRefreshNow": "تحديث فوري",
+  "ltPresentDelegates": "المناديب الحاضرين",
+  "ltCheckedInToday": "{count} مندوب مسجل حضور اليوم",
+  "ltPanelSearchHint": "بحث بالاسم أو الفرع...",
+  "ltAllCount": "الكل ({count})",
+  "ltInsideCountShort": "داخل ({count})",
+  "ltOutsideCountShort": "خارج ({count})",
+  "ltOfflineCount": "غير متصل ({count})",
+  "ltNoCheckInsYet": "لم يتم تسجيل حضور أي مندوب اليوم بعد",
+  "ltNoSearchResults": "لا توجد نتائج مطابقة للبحث",
+  "ltRefreshList": "تحديث القائمة",
+  "ltOutsideZoneMeters": "خارج النطاق ({meters}م)",
+  "ltInsideZoneMeters": "داخل النطاق ({meters}م)",
+  "ltCallDelegate": "اتصال هاتفي بالمندوب ({phone})",
+  "ltLocateOnMap": "تحديد الموقع على الخريطة",
+  "ltColorGuide": "دليل الألوان",
+  "sppDeleteTitle": "تأكيد حذف إذن التصوير",
+  "sppDeleteBody": "هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"{company}\" نهائياً؟\n\nسيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.",
+  "sppDeleteForever": "حذف نهائي",
+  "sppMonthlyArchiveTooltip": "الأرشيف الشهري لصور الشركة",
+  "sppHeaderTitle": "منظومة تصوير العروض والتقارير",
+  "sppHeaderSubtitle": "توثيق العروض الميدانية للمشرف ومتابعة تقارير المناديب",
+  "sppTakePhoto": "التقاط صورة",
+  "sppMonthlyArchive": "الأرشيف الشهري",
+  "sppFilterAll": "الكل ({count})",
+  "sppFilterActive": "النشطة ({count})",
+  "sppFilterPending": "المعلقة ({count})",
+  "sppFilterExpired": "المنتهية ({count})",
+  "sppPullToLoad": "اضغط على تحديث لجلب البيانات.",
+  "sppRequestPermission": "طلب إذن تصوير",
+  "sppNoMatch": "لا توجد أذونات تطابق هذا الفلتر",
+  "sppEmptyTitle": "لا توجد أذونات تصوير مسجلة",
+  "sppEmptyMessage": "اضغط على الزر بالأسفل لطلب إذن جديد لشركتك.",
+  "sppStatusApproved": "مقبول",
+  "sppStatusRejected": "مرفوض",
+  "sppStatusPending": "معلق",
+  "sppEnabled": "مفعّل",
+  "sppDisabled": "معطّل",
+  "sppAllowedPeriod": "الفترة المصرحة ({days} يوم):",
+  "sppDateRange": "من: {start}  -  إلى: {end}",
+  "sppDepartment": "القسم: {department}",
+  "sppDeleteTooltip": "حذف الإذن نهائياً",
+  "sppActions": "إجراءات الإذن:",
+  "sppViewPhotos": "عرض الصور",
+  "sppAlreadyActive": "يوجد بالفعل إذن تصوير فعال أو معلق قيد المراجعة لهذه الشركة. لا يمكن تقديم طلب جديد حتى انتهاء الإذن الحالي.",
+  "sppApprovedBranches": "الفروع المعتمدة ({count})",
+  "sppRequestedBranches": "الفروع المطلوبة ({count})",
+  "sppNoRequestedBranches": "مفيش فروع مطلوبة",
+  "sppNoApprovedBranches": "لا توجد فروع معتمدة",
+  "sppShowLess": "عرض أقل",
+  "sppShowMore": "عرض المزيد",
+  "listSeparator": "، ",
+  "reqToTimeAfterFrom": "وقت النهاية لازم يكون بعد وقت البداية",
+  "hrExcuseApprove": "اعتماد الطلب",
+  "hrExcuseApprovedSnack": "تم اعتماد طلب \"{name}\" بنجاح",
+  "hrExcuseApproveFailed": "فشل في اعتماد الطلب: {error}",
+  "hrExcuseRejectedSnack": "تم رفض طلب \"{name}\"",
+  "supDelAllStatusesHint": "كل الحالات",
+  "supDelAllChainsCount": "جميع السلاسل ({count})",
+  "supDelAllStatusesCount": "جميع الحالات ({count})",
+  "supDelFollowUpRequests": "متابعة طلبات الاعتمادات والمناديب الجدد (قيد الانتظار / المعتمدة)",
+  "supDelActionsTooltip": "إجراءات المندوب",
+  "supDelSuspendTitle": "إيقاف المندوب",
+  "supDelReactivateTitle": "إعادة تفعيل المندوب",
+  "supDelSuspendBody": "هل تريد إيقاف المندوب \"{name}\"؟\n\nسيتم إيقاف حساب المندوب وتسجيل خروجه. إذا كان عليه إيقاف آخر (مثل انتهاء الاشتراك) فسيبقى موقوفاً حتى تُرفع كل أسباب الإيقاف.",
+  "supDelReactivateBody": "هل تريد إعادة تفعيل المندوب \"{name}\"؟\n\nسيتم رفع إيقاف الإدارة فقط. إذا كان المندوب موقوفاً لسبب آخر (مثل انتهاء الاشتراك) فسيبقى موقوفاً.",
+  "supDelConfirmSuspend": "تأكيد إيقاف",
+  "supDelConfirmReactivate": "تأكيد إعادة تفعيل",
+  "supDelOutOfScope": "هذا المندوب خارج نطاق صلاحيتك.",
+  "supDelHoldNotAllowed": "لا يمكنك رفع هذا الإيقاف.",
+  "supDelHoldSeededNotAllowed": "هذا الإيقاف قديم وسببه غير معروف، ويرفعه الدعم الفني أو مدير النظام فقط.",
+  "supDelHoldMissingStillSuspended": "هذا الإيقاف غير موجود. المندوب ما زال موقوفاً لسبب آخر.",
+  "supDelHoldMissing": "هذا الإيقاف غير موجود على حساب المندوب.",
+  "supDelHoldNoPermission": "ليس لديك صلاحية إيقاف أو إعادة تفعيل هذا المندوب.",
+  "supDelHoldCallerInactive": "حسابك غير نشط.",
+  "supDelHoldStatusNotActionable": "لا يمكن تغيير حالة هذا المندوب حالياً.",
+  "supDelHoldFailed": "تعذر إتمام العملية. حاول مرة أخرى.",
+  "supDelSuspendedDone": "تم إيقاف المندوب.",
+  "supDelAdminHoldLiftedStillSuspended": "تم رفع إيقاف الإدارة. المندوب ما زال موقوفاً لسبب آخر.",
+  "supDelReactivatedDone": "تم إعادة تفعيل المندوب.",
+  "supDelForceLogoutTitle": "تسجيل خروج إجباري",
+  "supDelForceLogoutBody": "هل تريد إجبار المندوب \"{name}\" على تسجيل الخروج؟\n\nسيتم إعادته لشاشة تسجيل الدخول لإدخال رقم الهاتف والرقم القومي للتحقق من شركته الحالية وتحديث بياناته.",
+  "supDelForceLogoutConfirm": "تأكيد الخروج الإجباري",
+  "supDelForceLogoutDone": "تم تسجيل خروج المندوب \"{name}\" بنجاح.",
+  "supDelForceLogoutFailed": "فشل تنفيذ تسجيل الخروج الإجباري",
+  "supDelForceLogoutNotFound": "المندوب ده مش موجود في الشركة دي.",
+  "supDelForceLogoutNotAllowed": "مش مسموح لك تعمل خروج إجباري للمندوب ده.",
+  "supDelForceLogoutSignIn": "سجّل دخول تاني وبعدين جرّب.",
+  "supDelForceLogoutMissingData": "بيانات المندوب ناقصة، فمش هينفع نعمل له خروج إجباري.",
+  "supDelForceLogoutRetry": "حصلت مشكلة في السيرفر، حاول تاني.",
+  "supDelForceLogoutNetwork": "تعذر إنهاء الجلسة. تأكد من الاتصال بالإنترنت.",
+  "supDelForceLogoutServiceMissing": "الخدمة دي مش متاحة لسه، حاول بعدين.",
+  "supDelForceLogoutSingleCopy": "اتعمل خروج للمندوب \"{name}\" من النسخة دي بس، الرقم القومي ناقص أو مش مطابق",
+  "supDelLinkedChainsCount": "السلاسل والمنظمات التابع لها ({count})",
+  "supDelPrimaryChip": "الأساسية",
+  "supDelMenuEdit": "تعديل البيانات",
+  "supDelMenuEditHint": "الاسم أو الموبايل أو الصور",
+  "supDelMenuPenalty": "إضافة جزاء",
+  "supDelMenuPenaltyHint": "بيتسجل على طول ويتخصم من المرتب",
+  "supDelMenuSuspend": "إيقاف المندوب",
+  "supDelMenuSuspendHint": "بيوقف الحساب ويسجّل خروجه",
+  "supDelMenuReactivate": "إعادة تفعيل",
+  "supDelMenuReactivateHint": "بيرفع إيقاف الإدارة بس",
+  "supDelMenuForceLogout": "خروج إجباري",
+  "supDelMenuForceLogoutHint": "للتحقق من الشركة",
+  "supDelMenuDeleteRequest": "طلب حذف",
+  "supDelMenuDeleteRequestHint": "طلب للإدارة العليا بحذف المندوب نهائياً",
+  "editDlgTitle": "تعديل بيانات المندوب",
+  "editDlgFallbackName": "مندوب",
+  "editDlgNameRequired": "الاسم مطلوب",
+  "editDlgPhoneLabel": "رقم الموبايل",
+  "editDlgPhoneHelper": "سيتم رفض الرقم إن كان مسجلاً لمندوب آخر",
+  "editDlgPhoneRequired": "رقم الموبايل مطلوب",
+  "editDlgPhoneIncomplete": "رقم الموبايل غير مكتمل",
+  "editDlgPersonalPhoto": "الصورة الشخصية",
+  "editDlgPersonalPhotoHint": "اختيار صورة جديدة يستبدل الصورة الحالية مباشرة",
+  "editDlgIdFront": "صورة البطاقة الأمامية",
+  "editDlgIdFrontHint": "وجه بطاقة الرقم القومي",
+  "editDlgIdBack": "صورة البطاقة الخلفية",
+  "editDlgIdBackHint": "ظهر بطاقة الرقم القومي",
+  "editDlgIdNumber": "الرقم القومي",
+  "editDlgNotAvailable": "غير متوفر",
+  "editDlgIdLockedNote": "لا يمكن تعديل الرقم القومي مباشرة. أرسل طلباً للإدارة العليا أو الدعم الفني للاعتماد.",
+  "editDlgRequestIdChange": "طلب تعديل الرقم القومي",
+  "editDlgSaving": "جاري الحفظ...",
+  "editDlgChoose": "اختيار",
+  "editDlgNoChanges": "لم يتم تغيير أي بيان.",
+  "editDlgImagesFailed": "تعذر رفع الصور. حاول مرة أخرى.",
+  "editDlgSaved": "تم حفظ تعديلات المندوب في كل السلاسل.",
+  "editDlgSaveFailed": "تعذر حفظ التعديلات. حاول مرة أخرى.",
+  "editDlgTextSavedImagesFailed": "تم حفظ الاسم ورقم الموبايل، وتعذر رفع الصور. حاول رفع الصور مرة أخرى.",
+  "editDlgImageUnreadable": "تعذر قراءة الصورة.",
+  "editDlgIdRequestSent": "تم إرسال طلب تعديل الرقم القومي للإدارة العليا.",
+  "delDlgSent": "تم إرسال طلب حذف المندوب إلى الإدارة العليا (Super Admin) للاعتماد بنجاح.",
+  "delDlgTitle": "طلب حذف المندوب من المنظومة",
+  "delDlgSubtitle": "إرسال طلب رسمي للإدارة العليا لاعتماد الحذف النهائي",
+  "delDlgInfo": "بعد إرسال الطلب، ستراجعه الإدارة العليا (Super Admin)، وعند اعتماده يُحذف المندوب وبياناته من جميع السلاسل.",
+  "delDlgReasonLabel": "سبب طلب الحذف (اختياري)",
+  "delDlgReasonHint": "اكتب سبب الحذف (مثال: انتهاء فترة العمل، استقالة، مخالفة...)",
+  "delDlgSubmit": "إرسال طلب الحذف",
+  "afFraudDaysTooltip": "تم رصد محاولات تزييف في {count} {count, plural, =1{يوم واحد} =2{يومين مختلفين} other{أيام مختلفة}}",
+  "@afFraudDaysTooltip": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afFraudRecordSnack": "سجل المندوب: رُصدت محاولات التزييف في {count} {count, plural, =1{يوم واحد} =2{يومين مختلفين} other{أيام مختلفة}}.",
+  "@afFraudRecordSnack": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afContactOfficial": "مسؤول {company}",
+  "@afContactOfficial": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afCompanySupervisor": "مشرف الشركة",
+  "@afCompanySupervisor": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDirectSupervisorOfDelegate": "المشرف المباشر للمندوب",
+  "@afDirectSupervisorOfDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDirectSupervisor": "المشرف المباشر",
+  "@afDirectSupervisor": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCompanyAdmin": "مسؤول الشركة",
+  "@afCompanyAdmin": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactsSheetTitle": "مشرفو ومسؤولو الشركة",
+  "@afContactsSheetTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactsSheetCompany": "شركة: {company} ({count} أرقام متاحة)",
+  "@afContactsSheetCompany": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afContactsSheetCount": "قائمة الأرقام المتاحة ({count})",
+  "@afContactsSheetCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afClose": "إغلاق",
+  "@afClose": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afContactAvatarFallback": "م",
+  "@afContactAvatarFallback": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCall": "اتصال هاتفي",
+  "@afCall": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afWhatsApp": "مراسلة عبر واتساب",
+  "@afWhatsApp": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afFetchingContacts": "جاري جلب أرقام مشرفي الشركة...",
+  "@afFetchingContacts": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoContactsForCompany": "لم يتم العثور على أرقام مسجلة لمشرفي شركة ({company}).",
+  "@afNoContactsForCompany": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afNoContacts": "لم يتم العثور على أرقام مسجلة لمشرفي الشركة.",
+  "@afNoContacts": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallDelegate": "اتصال بالمندوب",
+  "@afCallDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallingSupervisor": "الاتصال بمشرف الشركة ({name}): {phone}",
+  "@afCallingSupervisor": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "afNoLogsToExport": "لا توجد سجلات لتصديرها حالياً",
+  "@afNoLogsToExport": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvIndex": "م",
+  "@afCsvIndex": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvDelegateName": "اسم المندوب",
+  "@afCsvDelegateName": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvPhone": "رقم الهاتف",
+  "@afCsvPhone": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvDevice": "الجهاز المستخدم",
+  "@afCsvDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvCompany": "اسم الشركة",
+  "@afCsvCompany": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvBranch": "الفرع المرصود",
+  "@afCsvBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvAttemptTime": "تاريخ وتوقيت المحاولة",
+  "@afCsvAttemptTime": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvCoords": "الإحداثيات المرصودة (Lat, Lng)",
+  "@afCsvCoords": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvLat": "خط العرض (Latitude)",
+  "@afCsvLat": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvLng": "خط الطول (Longitude)",
+  "@afCsvLng": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvMapLink": "رابط خرائط جوجل (Google Maps)",
+  "@afCsvMapLink": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvNetwork": "موقع اتصال الإنترنت الفعلي (ISP & Location)",
+  "@afCsvNetwork": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvIp": "عنوان الـ IP",
+  "@afCsvIp": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvActionType": "نوع العملية",
+  "@afCsvActionType": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvStatus": "حالة الرصد",
+  "@afCsvStatus": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvStatusBlocked": "محظورة (Fake GPS)",
+  "@afCsvStatusBlocked": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCsvShareText": "تقرير سجلات كشف التزييف والأمان (Fake GPS Audit Report) - {date}",
+  "@afCsvShareText": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afExportError": "حدث خطأ أثناء تصدير الملف: {error}",
+  "@afExportError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnspecified": "غير محدد",
+  "@afUnspecified": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnknown": "غير معروف",
+  "@afUnknown": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegateIdMissing": "تعذر تحديد معرف المندوب",
+  "@afDelegateIdMissing": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceTitle": "فك ربط الجهاز",
+  "@afUnbindDeviceTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceConfirm": "هل أنت متأكد من فك ربط جهاز المندوب \"{name}\"؟",
+  "@afUnbindDeviceConfirm": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnbindDeviceInfo": "سيتمكن المندوب من ربط جهازه الجديد تلقائياً بمجرد تسجيل دخوله القادم.",
+  "@afUnbindDeviceInfo": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCancel": "إلغاء",
+  "@afCancel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afConfirmUnbind": "تأكيد فك الربط",
+  "@afConfirmUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDeviceDone": "تم فك ربط جهاز المندوب \"{name}\" بنجاح. يستطيع الآن الدخول من هاتفه الجديد.",
+  "@afUnbindDeviceDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnbindDeviceError": "حدث خطأ أثناء فك الربط: {error}",
+  "@afUnbindDeviceError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afLogIdMissing": "تعذر تحديد معرف السجل الأمني",
+  "@afLogIdMissing": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogTitle": "حذف السجل الأمني",
+  "@afDeleteLogTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogConfirm": "هل أنت متأكد من حذف سجل المخالفة الأمني للمندوب \"{name}\"؟",
+  "@afDeleteLogConfirm": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afConfirmDelete": "تأكيد الحذف",
+  "@afConfirmDelete": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogDone": "تم حذف السجل الأمني بنجاح",
+  "@afDeleteLogDone": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLogError": "حدث خطأ أثناء الحذف: {error}",
+  "@afDeleteLogError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afUnspecifiedDevice": "جهاز غير محدد",
+  "@afUnspecifiedDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDaysCount": "{count, plural, =1{يوم واحد (1)} =2{يومان (2)} other{{count} أيام}}",
+  "@afDaysCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afIncidentDetected": "تم رصد محاولة تزييف موقع جغرافي (Fake GPS) بواسطة جهاز ({device})",
+  "@afIncidentDetected": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentDuring": " أثناء {action}",
+  "@afIncidentDuring": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentAtBranch": " بفرع {branch}",
+  "@afIncidentAtBranch": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentOnDate": " بتاريخ {date}",
+  "@afIncidentOnDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentNetwork": "، مع رصد اتصاله بالإنترنت من موقع ({location})",
+  "@afIncidentNetwork": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "location": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentDays": "، مع توثيق رصد تزييف الموقع للمندوب في ({days} منفصلة)",
+  "@afIncidentDays": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "afIncidentEnd": "، وتم اعتراض الإحداثيات وتوثيق الواقعة في سجل الأمان.",
+  "@afIncidentEnd": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTitle": "سجل الأمان وكشف التزييف",
+  "@afTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRefresh": "تحديث",
+  "@afRefresh": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afExportExcel": "تصدير إكسيل",
+  "@afExportExcel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearchResults": "نتائج البحث عن: \"{query}\" ({count} سجل)",
+  "@afSearchResults": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afClear": "إلغاء",
+  "@afClear": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDetectedViolations": "سجلات محاولات التزييف المكتشفة ({count})",
+  "@afDetectedViolations": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afLogClean": "سجل الأمان نظيف تماماً",
+  "@afLogClean": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLogCleanBody": "لم يتم تسجيل أي محاولات لاستخدام برامج Fake Location مطابقة للبحث المحدد.",
+  "@afLogCleanBody": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afMonitorTitle": "منظومة كشف التزييف والأمان",
+  "@afMonitorTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afMonitorSubtitle": "رصد محاولات الـ Fake GPS وبصمات الأجهزة المخالفة",
+  "@afMonitorSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatTotal": "إجمالي المحاولات",
+  "@afStatTotal": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatToday": "اليوم",
+  "@afStatToday": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatDelegates": "المناديب",
+  "@afStatDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatDevices": "الأجهزة",
+  "@afStatDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColDelegate": "المندوب / الموظف",
+  "@afColDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColBranch": "الفرع والشركة",
+  "@afColBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColDevice": "الجهاز والشبكة",
+  "@afColDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColAttempt": "توقيت المحاولة والموقع",
+  "@afColAttempt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afColActions": "الإجراءات والقرارات",
+  "@afColActions": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnspecifiedDelegate": "مندوب غير محدد",
+  "@afUnspecifiedDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnknownDevice": "جهاز غير معروف",
+  "@afUnknownDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBlocked": "محظورة",
+  "@afBlocked": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afOperation": "العملية: {action}",
+  "@afOperation": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "afViewOnMap": "عرض الموقع على الخريطة",
+  "@afViewOnMap": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCallCompanySupervisor": "اتصال بمشرف الشركة ({company})",
+  "@afCallCompanySupervisor": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afTheCompany": "الشركة",
+  "@afTheCompany": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afWhatsAppDelegate": "مراسلة المندوب عبر واتساب",
+  "@afWhatsAppDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afIssuePenalty": "تطبيق مخالفة وغرامة للمندوب",
+  "@afIssuePenalty": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindDelegateDevice": "فك ربط جهاز المندوب",
+  "@afUnbindDelegateDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeleteLog": "حذف السجل",
+  "@afDeleteLog": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceUsed": "الجهاز المستخدم: {device}",
+  "@afDeviceUsed": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afBranchLabel": "الفرع: {branch}",
+  "@afBranchLabel": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "afCompanyLabel": "الشركة: {company}",
+  "@afCompanyLabel": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "afAttemptTimeLabel": "توقيت المحاولة: ",
+  "@afAttemptTimeLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afCoordsLabel": "الإحداثيات المرصودة: ",
+  "@afCoordsLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afShowOnMap": "عرض بالخريطة",
+  "@afShowOnMap": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNetworkLabel": "اتصال الإنترنت الفعلي: ",
+  "@afNetworkLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionTypeLabel": "نوع العملية: ",
+  "@afActionTypeLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTabViolations": "سجلات كشف التزييف",
+  "@afTabViolations": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTabDevices": "ربط أجهزة المناديب",
+  "@afTabDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSectionsTitle": "أقسام الرقابة",
+  "@afSectionsTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSectionsSubtitle": "سجلات الاحتيال والأجهزة",
+  "@afSectionsSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearchHint": "بحث بالمندوب، الشركة، الفرع، أو نوع الجهاز...",
+  "@afSearchHint": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afClearSearch": "مسح البحث",
+  "@afClearSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRunSearch": "تنفيذ البحث",
+  "@afRunSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afFilterBranches": "تصفية الفروع",
+  "@afFilterBranches": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDetectedBranches": "جميع الفروع المرصودة",
+  "@afAllDetectedBranches": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllBranchesCount": "جميع الفروع ({count})",
+  "@afAllBranchesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAllCount": "الكل ({count})",
+  "@afAllCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afTodayCount": "اليوم ({count})",
+  "@afTodayCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBindingTitle": "منظومة قفل وربط أجهزة المناديب",
+  "@afBindingTitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBindingSubtitle": "حساب كل مندوب مقترن بهاتفه المعتمد لمنع تبادل الحسابات",
+  "@afBindingSubtitle": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatBound": "مقترنة",
+  "@afStatBound": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatAvailable": "متاحة",
+  "@afStatAvailable": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afStatUnbindRequests": "طلبات فك",
+  "@afStatUnbindRequests": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchHintRequests": "بحث بالاسم، الهاتف، أو الجهاز...",
+  "@afDeviceSearchHintRequests": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchHintAll": "بحث بالاسم، الهاتف، الشركة، أو الجهاز...",
+  "@afDeviceSearchHintAll": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afSearch": "بحث",
+  "@afSearch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDeviceSearchResultsRequests": "نتائج البحث عن: \"{query}\" ({count} طلب)",
+  "@afDeviceSearchResultsRequests": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afDeviceSearchResultsDelegates": "نتائج البحث عن: \"{query}\" ({count} مندوب)",
+  "@afDeviceSearchResultsDelegates": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afUnbindRequestsCount": "طلبات فك الارتباط ({count})",
+  "@afUnbindRequestsCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afPendingCount": "{count} معلق",
+  "@afPendingCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBoundDevicesCount": "الأجهزة المقترنة ({count})",
+  "@afBoundDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afBoundDevices": "الأجهزة المقترنة",
+  "@afBoundDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAvailableDevicesCount": "الأجهزة المتاحة للربط ({count})",
+  "@afAvailableDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAvailableDevices": "الأجهزة المتاحة للربط",
+  "@afAvailableDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDelegatesDevicesCount": "كافة المناديب والأجهزة ({count})",
+  "@afAllDelegatesDevicesCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afAllDelegatesDevices": "كافة المناديب والأجهزة",
+  "@afAllDelegatesDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afUnbindRequestsUnderReview": "طلبات فك الارتباط قيد المراجعة ({count})",
+  "@afUnbindRequestsUnderReview": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afNeedsAction": "تتطلب اتخاذ إجراء",
+  "@afNeedsAction": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoPendingUnbind": "لا توجد طلبات فك ارتباط معلقة حالياً",
+  "@afNoPendingUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoMatchingUnbind": "لا توجد طلبات فك مطابقة للبحث",
+  "@afNoMatchingUnbind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afAllDevicesRegular": "كافة حسابات وأجهزة المناديب منتظمة، ويمكنك استعراض وإدارة قائمة الأجهزة بالكامل.",
+  "@afAllDevicesRegular": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBrowseAllDelegates": "استعراض كافة المناديب والأجهزة",
+  "@afBrowseAllDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLoadingDevices": "جاري تحميل بيانات أجهزة المناديب...",
+  "@afLoadingDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afTapToLoadDevices": "اضغط لتحميل بيانات أجهزة المناديب",
+  "@afTapToLoadDevices": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afLoadNow": "تحميل البيانات الآن",
+  "@afLoadNow": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegatesListCount": "قائمة المناديب وحالة الأجهزة ({count})",
+  "@afDelegatesListCount": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "afRefreshDelegates": "تحديث بيانات المناديب",
+  "@afRefreshDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afNoMatchingDelegates": "لا يوجد مناديب مطابقين للبحث",
+  "@afNoMatchingDelegates": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afDelegate": "مندوب",
+  "@afDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBoundNow": "الجهاز المقترن حالياً: ",
+  "@afBoundNow": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRequestedDevice": "الجهاز الجديد المطلوب: ",
+  "@afRequestedDevice": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afReason": "السبب: {reason}",
+  "@afReason": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "afRequestDate": "تاريخ الطلب: {date}",
+  "@afRequestDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afTheDelegate": "المندوب",
+  "@afTheDelegate": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afApproveUnbindBody": "هل تريد الموافقة على طلب فك ارتباط جهاز \"{name}\"؟\n\nسيتم إزالة قفل الجهاز القديم، وإرسال إشعار للمندوب ليتمكن من تسجيل الدخول من جهازه الجديد واعتماده تلقائياً.",
+  "@afApproveUnbindBody": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afApproveUnbindDone": "تمت الموافقة وفك ارتباط جهاز \"{name}\" بنجاح",
+  "@afApproveUnbindDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afApproveUnbindError": "حدث خطأ أثناء فك الارتباط: {error}",
+  "@afApproveUnbindError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectUnbindBody": "هل أنت متأكد من رفض طلب فك الارتباط للمندوب \"{name}\"؟",
+  "@afRejectUnbindBody": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectReasonLabel": "سبب الرفض (اختياري)",
+  "@afRejectReasonLabel": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRejectReasonHint": "مثال: يلزم مراجعة الإدارة أولاً",
+  "@afRejectReasonHint": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afRejectUnbindDone": "تم رفض طلب فك ارتباط \"{name}\"",
+  "@afRejectUnbindDone": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "afRejectUnbindError": "حدث خطأ أثناء رفض الطلب: {error}",
+  "@afRejectUnbindError": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "afBoundDevice": "الجهاز المقترن: {device}",
+  "@afBoundDevice": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "afBoundDate": "تاريخ الاعتماد: {date}",
+  "@afBoundDate": {
+    "description": "TAS-775 anti-fraud audit screen",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "afAvailableToBind": "متاح للربط: سيتم اعتماد أول هاتف يسجل منه المندوب تلقائياً.",
+  "@afAvailableToBind": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckInOut": "تسجيل حضور/انصراف",
+  "@afActionCheckInOut": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckInOutAlt": "تسجيل الحضور/الانصراف",
+  "@afActionCheckInOutAlt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckIn": "تسجيل حضور",
+  "@afActionCheckIn": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionCheckOut": "تسجيل انصراف",
+  "@afActionCheckOut": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionGeofenceCheck": "فحص النطاق الجغرافي",
+  "@afActionGeofenceCheck": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionAutoBranch": "تحديد الفرع تلقائياً",
+  "@afActionAutoBranch": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionUnauthorizedDeviceLogin": "محاولة تسجيل دخول من جهاز غير مصرح به",
+  "@afActionUnauthorizedDeviceLogin": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionEndDelegateSession": "إنهاء جلسة مندوب (فردي)",
+  "@afActionEndDelegateSession": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionEndCompanySessions": "إنهاء جلسات شركة كاملة (جماعي)",
+  "@afActionEndCompanySessions": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afActionGlobalReset": "خروج طارئ عام لجميع المناديب (Global Reset)",
+  "@afActionGlobalReset": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "afBranchDeviceSwitchAttempt": "محاولة تبديل جهاز",
+  "@afBranchDeviceSwitchAttempt": {
+    "description": "TAS-775 anti-fraud audit screen"
+  },
+  "duApprove": "فك الارتباط",
+  "@duApprove": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duReject": "رفض",
+  "@duReject": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duConfirmReject": "رفض",
+  "@duConfirmReject": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duApproveTitle": "فك الارتباط؟",
+  "@duApproveTitle": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duRejectTitle": "رفض الطلب؟",
+  "@duRejectTitle": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duCancel": "إلغاء",
+  "@duCancel": {
+    "description": "TAS-775 device unbind buttons (DeviceUnbindLabels)"
+  },
+  "duRequestClosed": "تم إغلاق هذا الطلب بالفعل ولا يحتاج إلى قرار.",
+  "@duRequestClosed": {
+    "description": "TAS-545 approve/reject on an unbind request that is no longer pending"
+  },
+  "duStatusCancelled": "ملغي",
+  "@duStatusCancelled": {
+    "description": "TAS-545 status label of an unbind request closed by the server"
+  },
+  "photoDeptGeneral": "عام",
+  "@photoDeptGeneral": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptCanned": "معلبات",
+  "@photoDeptCanned": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptSpices": "عطارة",
+  "@photoDeptSpices": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptGroceryFrozen": "بقالة ومجمدات",
+  "@photoDeptGroceryFrozen": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptSweets": "حلويات",
+  "@photoDeptSweets": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptDetergents": "منظفات",
+  "@photoDeptDetergents": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptBeauty": "تجميل",
+  "@photoDeptBeauty": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptPaper": "ورقيات",
+  "@photoDeptPaper": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptComputers": "الكمبيوتر ومستلزماته",
+  "@photoDeptComputers": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptClothingFurnishings": "قسم الملابس والمفروشات",
+  "@photoDeptClothingFurnishings": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoDeptHomeAppliances": "ادوات واجهزة منزلية",
+  "@photoDeptHomeAppliances": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqDepartmentHint": "اختر القسم (إرشادات التصوير)",
+  "@photoReqDepartmentHint": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqStartDateToday": "تاريخ البداية (اليوم): {date}",
+  "@photoReqStartDateToday": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqEndDateAuto": "تاريخ النهاية تلقائياً: {date}",
+  "@photoReqEndDateAuto": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqAppliesChainBranches": "سيتم تطبيق إذن التصوير تلقائياً على كافة فروع ({chain}) فقط.",
+  "@photoReqAppliesChainBranches": {
+    "description": "TAS-758 photo permission request",
+    "placeholders": {
+      "chain": {
+        "type": "String"
+      }
+    }
+  },
+  "photoReqBranchesCount": "{count, plural, =0{مفيش فروع} =1{فرع واحد} =2{فرعين} few{{count} فروع} many{{count} فرع} other{{count} فرع}}",
+  "photoReqSubmitForApproval": "إرسال الطلب للاعتماد",
+  "photoReqBranchesLoadFailed": "تعذّر تحميل فروع السلسلة، ولا يمكن إرسال الطلب. حاول مرة أخرى.",
+  "@photoReqBranchesLoadFailed": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqNoBranches": "لا توجد فروع لهذه السلسلة بعد، ولا يمكن إرسال الطلب.",
+  "@photoReqNoBranches": {
+    "description": "TAS-758 photo permission request"
+  },
+  "photoReqSent": "اتبعت طلب إذن التصوير للموافقة",
+  "@photoReqSent": {
+    "description": "TAS-758 photo permission request"
+  },
+  "approverChainAdministration": "إدارة السلسلة",
+  "branchReportAction": "الفرع مكانه غلط؟",
+  "@branchReportAction": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetTitle": "الفرع مكانه غلط؟",
+  "@branchReportSheetTitle": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSheetIntro": "اختار الفرع اللي إنت واقف فيه دلوقتي. المشرف هيراجع البلاغ، ومكان الفرع مش هيتغير غير بعد ما يتراجع.",
+  "@branchReportSheetIntro": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNearest": "الأقرب ليك",
+  "@branchReportNearest": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteLabel": "ملاحظة (اختياري)",
+  "@branchReportNoteLabel": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportNoteHint": "مثلاً: أنا واقف قدام باب الفرع",
+  "@branchReportNoteHint": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSend": "ابعت البلاغ",
+  "@branchReportSend": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportChooseBranch": "اختار الفرع الأول",
+  "@branchReportChooseBranch": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportSent": "البلاغ اتبعت للمشرف",
+  "@branchReportSent": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportMockedWarning": "موقعك جاي من برنامج تغيير مكان، والمشرف هيشوف ده.",
+  "@branchReportMockedWarning": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportDistance": "على بُعد {distance} حسب السيستم",
+  "@branchReportDistance": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "distance": {}
+    }
+  },
+  "branchReportKm": "{km} كم",
+  "@branchReportKm": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "km": {}
+    }
+  },
+  "branchReportMeters": "{meters} متر",
+  "@branchReportMeters": {
+    "description": "TAS-769 branch location report sheet",
+    "placeholders": {
+      "meters": {}
+    }
+  },
+  "branchReportAlreadyOpen": "عندك بلاغ مفتوح عن الفرع ده. استنى رد المشرف.",
+  "@branchReportAlreadyOpen": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "branchReportFailed": "البلاغ ماتبعتش. اتأكد من النت وجرّب تاني.",
+  "@branchReportFailed": {
+    "description": "TAS-769 branch location report sheet"
+  },
+  "usageAnalyticsTitle": "مشاركة إحصائيات الاستخدام",
+  "@usageAnalyticsTitle": {
+    "description": "TAS-683 settings switch: share usage statistics (Firebase Analytics)"
+  },
+  "usageAnalyticsSubtitle": "إحصائيات عن استعمال التطبيق تساعدنا نحسّنه، من غير اسمك أو رقمك أو موقعك.",
+  "@usageAnalyticsSubtitle": {
+    "description": "TAS-683 settings switch hint"
+  },
+  "privacyUsageAnalytics": "إحصائيات الاستخدام",
+  "@privacyUsageAnalytics": {
+    "description": "TAS-683 privacy policy section title: usage statistics"
+  },
+  "privacyUsageAnalyticsDesc": "نسخة المتجر من التطبيق ترسل إحصائيات استخدام عن طريق Google Analytics for Firebase: الشاشات التي تُفتح، ونجاح أو فشل الدخول والحضور والانصراف والمزامنة، ونوع الإشعار الذي فُتح. ومعها نوع حسابك (مثل مندوب أو موارد بشرية) ورمز مُشفّر لشركتك يُستخدم لتجميع الأرقام فقط. لا ترسل اسمك أو رقم هاتفك أو الرقم القومي أو موقعك أو فرعك، ولا أي معرّف إعلاني. يمكنك إيقافها في أي وقت من الإعدادات، «مشاركة إحصائيات الاستخدام».",
+  "@privacyUsageAnalyticsDesc": {
+    "description": "TAS-683 privacy policy section: what Firebase Analytics collects"
+  },
+  "adminHomeChainsRequested": "تم إرسال طلب ضم {count} سلسلة للشركة. بعد الموافقة تظهر فروعها لكل المناديب النشطين المدفوع اشتراكهم.",
+  "adminAttSheetTitle": "سجل حضور وانصراف اليوم",
+  "adminAttSheetCheckedIn": "الحاضرون اليوم ({count})",
+  "adminAttSheetAbsent": "الغائبون اليوم ({count})",
+  "adminAttSheetTotal": "إجمالي المناديب ({count})",
+  "adminAttSheetSearchHint": "ابحث باسم المندوب أو رقم الهاتف...",
+  "adminAttSheetEmpty": "لا توجد بيانات مناديب تطابق هذا البحث",
+  "adminAttSheetPhone": "الهاتف: {phone}",
+  "adminAttSheetPresent": "حاضر",
+  "adminAttSheetCheckIn": "الحضور: {time}",
+  "adminAttSheetCheckOut": "الانصراف: {time}",
+  "adminAttSheetNoCheckOut": "لم يسجل انصراف بعد",
+  "adminAttSheetBranchPrefix": "الفرع: ",
+  "penaltyStatusLabelPendingBranchesMarketing": "بانتظار موافقة مدير تسويق الفروع",
+  "penaltyStatusLabelRejectedByBranchesMarketing": "مرفوضة من مدير تسويق الفروع",
+  "penaltyStatusLabelPendingGeneralManager": "بانتظار موافقة المدير العام",
+  "penaltyStatusLabelRejectedByGeneralManager": "مرفوضة من المدير العام",
+  "penaltyStatusLabelIssued": "محررة وموافق عليها",
+  "penaltyStatusLabelAcknowledged": "تم الإشعار",
+  "penaltyStatusLabelDeducted": "تم الخصم",
+  "penaltyStatusLabelDisputed": "قيد الاعتراض",
+  "penaltyStatusLabelCancelled": "ملغاة",
+  "dsrTitleAdmin": "متابعة اعتمادات وطلبات المناديب",
+  "dsrTitleStaff": "طلبات تسجيل واشتراك المناديب",
+  "dsrFinancialReportTooltip": "التقرير المالي والجرد",
+  "dsrCompanyBillingTooltip": "مستحقات الشركات",
+  "dsrLoadError": "حدث خطأ أثناء تحميل الطلبات. حاول مرة أخرى.",
+  "dsrFilterAll": "الكل {count}",
+  "dsrFilterPending": "قيد الانتظار {count}",
+  "dsrFilterApproved": "المعتمدة {count}",
+  "dsrFilterRejected": "المرفوضة {count}",
+  "dsrSearchHint": "البحث باسم المندوب، الشركة، أو الهاتف...",
+  "dsrTotal": "الإجمالي: {count}",
+  "dsrEmptySearchTitle": "لا توجد نتائج مطابقة للبحث",
+  "dsrEmptySearchSubtitle": "جرب البحث باسم آخر أو رقم هاتف مختلف",
+  "dsrEmptyPendingTitle": "لا توجد طلبات اشتراك معلقة حالياً",
+  "dsrEmptyPendingSubtitle": "تمت مراجعة واعتماد كافة طلبات المناديب المسجلة بنجاح",
+  "dsrEmptyApprovedTitle": "لا توجد طلبات معتمدة",
+  "dsrEmptyApprovedSubtitle": "لم يتم اعتماد أي طلبات في هذه الدورة حتى الآن",
+  "dsrEmptyRejectedTitle": "لا توجد طلبات مرفوضة",
+  "dsrEmptyRejectedSubtitle": "سجل الطلبات المرفوضة فارغ تماماً",
+  "dsrEmptyAllTitle": "لا توجد طلبات اشتراك",
+  "dsrEmptyAllSubtitle": "لم يتم تقديم أي طلبات تسجيل حتى الآن",
+  "dsrShowAll": "عرض جميع الطلبات",
+  "dsrApproveNid": "اعتماد تعديل الرقم القومي",
+  "dsrRejectNid": "رفض تعديل الرقم القومي",
+  "dsrNidApproveBody": "اعتماد تغيير الرقم القومي للمندوب \"{name}\" من {from} إلى {to}؟ سيتم التحديث في كل سجلات الشركة بعد التحقق من عدم التكرار.",
+  "dsrNidRejectBody": "رفض طلب تعديل الرقم القومي للمندوب \"{name}\" (المقترح: {proposed}).",
+  "dsrRejectReasonHint": "اكتب سبب الرفض هنا...",
+  "dsrRejectReasonLabel": "سبب الرفض",
+  "dsrRejectReasonRequired": "يرجى إدخال سبب الرفض",
+  "dsrCancel": "إلغاء",
+  "dsrApproveChange": "اعتماد التعديل",
+  "dsrConfirmReject": "تأكيد الرفض",
+  "dsrApproveDocs": "اعتماد المستندات",
+  "dsrRejectDocs": "رفض المستندات",
+  "dsrDocsApproveBody": "اعتماد {docs} للمندوب \"{name}\". لو البطاقة اتغيرت، المندوب هيقدر يدخل تاني.",
+  "dsrDocsRejectBody": "رفض {docs} للمندوب \"{name}\". المشرف يقدر يرفع غيرها.",
+  "dsrDocsApproved": "تم اعتماد المستندات.",
+  "dsrDocsRejected": "تم رفض المستندات.",
+  "dsrReviewFailed": "تعذر إتمام المراجعة. حاول مرة أخرى.",
+  "dsrNidApproved": "تم اعتماد الرقم القومي الجديد وتحديثه في كل السلاسل.",
+  "dsrNidRejected": "تم رفض طلب تعديل الرقم القومي.",
+  "dsrDeleteConfirmTitle": "تأكيد حذف المندوب نهائياً",
+  "dsrApproveConfirmTitle": "تأكيد الاعتماد",
+  "dsrDeleteConfirmBody": "هل أنت متأكد من الموافقة على طلب الحذف للمندوب \"{name}\" المقدم من المشرف {supervisor}؟\n\n⚠️ تحذير: سيتم حذف المندوب وكافة بياناته وسجلاته نهائياً من قاعدة البيانات والمنظومة، ولا يمكن التراجع عن هذا الإجراء.\n\n",
+  "dsrDeleteReason": "سبب طلب الحذف: {reason}",
+  "dsrSubjectRenewal": "تجديد {name}",
+  "dsrSubjectDelegate": "المندوب \"{name}\"",
+  "dsrCompanyDeductionConfirmBody": "اعتماد {subject} بالخصم من حساب الشركة {company}؟\n\nالمبلغ التقريبي {amount} لدورة {cycle}، والخادم بيحسب المبلغ النهائي بالتناسب ويضيفه على مستحقات الشركة. المندوب بيتفعّل بعد الاعتماد على طول.",
+  "dsrAddOrgConfirmBody": "هل أنت متأكد من الموافقة على ربط المندوب \"{name}\" بسلسلة \"{org}\"؟ (بدون رسوم: الاشتراك الواحد يغطي كل السلاسل)\n\n",
+  "dsrApproveConfirmBody": "هل أنت متأكد من اعتماد المندوب \"{name}\" وتفعيل اشتراكه بقيمة {amount} ({months}، {payment}) حتى نهاية دورة {cycle}؟\n\n",
+  "dsrPaymentMethodLine": "طريقة الدفع: {method}",
+  "dsrReceiptCodeSuffix": " (كود: {code})",
+  "dsrConfirmDelete": "تأكيد الحذف النهائي",
+  "dsrApproveCompanyDeduction": "اعتماد الخصم من الشركة",
+  "dsrApproveActivate": "اعتماد وتفعيل",
+  "dsrDeletedSuccess": "تم حذف المندوب {name} نهائياً من المنظومة بنجاح.",
+  "dsrApprovedSuccess": "تم اعتماد المندوب {name} بنجاح وتفعيل حسابه!",
+  "dsrFollowUpTitle": "إكمال اعتماد المندوب",
+  "dsrClose": "إغلاق",
+  "dsrRetry": "إعادة المحاولة",
+  "dsrFollowUpDone": "تم إكمال بيانات حساب المندوب بنجاح.",
+  "dsrRejectDeleteTitle": "رفض طلب حذف المندوب",
+  "dsrRejectRequestTitle": "رفض طلب المندوب",
+  "dsrRejectDeleteBody": "يرجى توضيح سبب رفض طلب حذف المندوب \"{name}\":",
+  "dsrRejectRequestBody": "يرجى توضيح سبب رفض طلب المندوب \"{name}\":",
+  "dsrDeleteRejectedSuccess": "تم رفض طلب حذف المندوب {name}.",
+  "dsrRejectedSuccess": "تم رفض الطلب وإشعار المشرف بالسبب.",
+  "dsrImageLoadFailed": "فشل تحميل الصورة",
+  "dsrDeleteBanner": "طلب حذف مندوب نهائياً من المنظومة",
+  "dsrDocReuploadBanner": "المشرف غيّر {docs}، ومستنية المراجعة",
+  "dsrNidBanner": "طلب تعديل الرقم القومي: {from} إلى {to}",
+  "dsrAddOrgBanner": "طلب ربط بسلسلة إضافية: {from} ➔ {to}",
+  "dsrCurrentOrg": "المنظمة الحالية",
+  "dsrDeleteNoReason": "طلب حذف مقدم من المشرف بدون سبب إضافي",
+  "dsrIdFront": "وجه البطاقة",
+  "dsrIdBack": "ظهر البطاقة",
+  "dsrProfilePhoto": "الصورة الشخصية",
+  "dsrPaymentReceipt": "إيصال الدفع",
+  "dsrIdFrontOf": "بطاقة الرقم القومي (الوجه) - {name}",
+  "dsrIdBackOf": "بطاقة الرقم القومي (الظهر) - {name}",
+  "dsrProfilePhotoOf": "الصورة الشخصية - {name}",
+  "dsrPaymentReceiptOf": "إيصال الدفع - {name}",
+  "dsrEditRequest": "تعديل بيانات الطلب",
+  "dsrStatusDeleteDone": "تم تنفيذ الحذف النهائي للمندوب بنجاح{by}!",
+  "dsrStatusNidApproved": "تم اعتماد الرقم القومي الجديد{by}",
+  "dsrStatusDocsApproved": "تم اعتماد المستندات{by}",
+  "dsrStatusActivated": "تم اعتماد وتفعيل المندوب بنجاح{by}!",
+  "dsrStatusDeleteRejected": "تم رفض طلب الحذف: {reason}{by}",
+  "dsrStatusRejected": "تم رفض الطلب: {reason}{by}",
+  "dsrNoReason": "بدون سبب",
+  "dsrPaymentStartFailed": "تعذر فتح صفحة الدفع. حاول مرة أخرى.",
+  "dsrChipFreePromo": "مجاني (سجل 2026)",
+  "dsrChipCompanyDeduction": "خصم شركة",
+  "dsrChipInstaPay": "انستاباي",
+  "dsrInstaPayReceiptTooltip": "عرض إشعار تحويل انستاباي",
+  "dsrInstaPayReceiptOf": "إشعار تحويل انستاباي - {name}",
+  "dsrChipPaymob": "دفع إلكتروني عبر Paymob",
+  "dsrAmountEgp": "{amount} ج.م",
+  "dsrMonthsCount": "{count, plural, =1{{count} شهر} other{{count} أشهر}}",
+  "dsrMonthsShort": "{count} ش",
+  "dsrChipBranchReceipt": "إيصال إلكتروني",
+  "dsrReceiptCode": "كود: {code}",
+  "dsrViewReceiptTooltip": "عرض الإيصال الإلكتروني",
+  "dsrReceiptOf": "إيصال إلكتروني - كود {code}",
+  "dsrBadgePendingDelete": "معلق للحذف",
+  "dsrBadgeDeleted": "تم الحذف",
+  "dsrBadgeRejected": "مرفوض",
+  "dsrBadgeCancelled": "ملغى",
+  "dsrBadgeExpired": "منتهٍ",
+  "dsrBadgeAwaitingPaymob": "بانتظار الدفع الإلكتروني",
+  "dsrBadgePaymentFailed": "فشل الدفع",
+  "dsrBadgePaidAwaitingApproval": "مدفوع — بانتظار الاعتماد",
+  "dsrBadgePaidNeedsReview": "مدفوع — يحتاج مراجعة: {reason}",
+  "dsrBadgePending": "قيد الانتظار",
+  "dsrBadgeApproved": "معتمد",
+  "dsrWaitPaymob": "بانتظار الدفع الإلكتروني. لا يمكن الاعتماد قبل تأكيد الدفع.",
+  "dsrWaitCompanyDeduction": "يخصم من الشركة: بانتظار موافقة السوبر أدمن، والمبلغ يتضاف على حساب الشركة بعد الموافقة.",
+  "dsrWaitRenewal": "طلب التجديد يُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني.",
+  "dsrWaitReview": "الطلب قيد الانتظار وبانتظار المراجعة والاعتماد.",
+  "dsrApproveDelete": "اعتماد الحذف النهائي",
+  "dsrRejectDelete": "رفض طلب الحذف",
+  "dsrRejectRequest": "رفض الطلب",
+  "dsrPayNow": "ادفع الآن",
+  "dsrPayWait": "فيه صفحة دفع مفتوحة، تقدر تحاول بعد {time}",
+  "dsrPmCompanyDeduction": "خصم من حساب الشركة",
+  "dsrPmInstaPay": "تحويل عبر انستاباي (InstaPay)",
+  "dsrPmBranchReceipt": "إيصال إلكتروني من تسويق الفرع",
+  "dsrPmFreePromotion": "مجاني (سجل 2026)",
+  "dsrPmPaymob": "دفع إلكتروني (Paymob)",
+  "dsrPmNotRequired": "بدون رسوم (مشمول في اشتراك المندوب)",
+  "dsrPmFreeChain": "مجاني (السلسلة الأساسية)",
+  "dsrPsPending": "بانتظار الدفع",
+  "dsrPsPaid": "مدفوع",
+  "dsrPsFailed": "فشل الدفع",
+  "dsrPsWaived": "مجاني (سجل 2026)",
+  "dsrPsNotRequired": "بدون رسوم",
+  "dsrPsExpired": "منتهية",
+  "dsrPsRefunded": "تم استرداد الدفع",
+  "dsrPsVoided": "تم إلغاء الدفع",
+  "dsrDocIdCard": "البطاقة",
+  "dsrDocPersonalPhoto": "الصورة الشخصية",
+  "dsrDocPaymentReceipt": "إيصال الدفع",
+  "dsrDocsGeneric": "مستندات",
+  "dsrRenewalHead": "{count, plural, other{طلب تجديد ({count} مندوب)}}",
+  "dsrRenewalCompanyDeductionTail": "يخصم من الشركة • بانتظار موافقة السوبر أدمن",
+  "dsrRenewalAutoTail": "يُعتمد تلقائياً بعد الدفع",
+  "dsrFailRenewalAuto": "طلبات التجديد تُعتمد تلقائياً بعد تأكيد الدفع الإلكتروني (Paymob)، ولا تحتاج اعتماداً يدوياً.",
+  "dsrFailPaymentNotSettled": "لا يمكن اعتماد المندوب قبل تأكيد دفع الاشتراك إلكترونياً (Paymob).",
+  "dsrFailChainUnavailable": "لا يمكن الطلب على سلسلة غير متاحة. حدّث الصفحة واختر سلسلة أخرى.",
+  "dsrFailAddOrgNeedsSubscription": "لا يمكن اعتماد ربط سلسلة إضافية إلا لمندوب له اشتراك نشط في الشركة. التغطية واحدة: جدّد الاشتراك مرة واحدة ثم أضف السلسلة بدون رسوم.",
+  "dsrFailRegisterCompanyDenied": "تعذر تسجيل الشركة في السلسلة الجديدة: ليس لديك صلاحية على كل السلاسل المطلوبة.",
+  "dsrFailApprovalDenied": "تعذّر اعتماد الطلب ولم يُحفظ أي تغيير. تأكد أن الطلب ما زال قيد المراجعة. إذا كان على المندوب مستندات كثيرة قيد المراجعة فيعتمده السوبر أدمن.",
+  "dsrFailAddOrgStaleId": "تعذّر اعتماد طلب إضافة السلسلة لأن الرقم القومي على الطلب لا يطابق الرقم الحالي للمندوب. أعد المحاولة بعد تحديث الرقم، أو اعتمده من حساب سوبر أدمن.",
+  "dsrFailFollowUp": "تم اعتماد الطلب وتفعيل المندوب، لكن تعذّر إكمال بيانات حسابه. اضغط \"إعادة المحاولة\".",
+  "dsrFailFollowUpRetry": "تعذّر إكمال بيانات حساب المندوب، حاول مرة أخرى.",
+  "dsrFailApprove": "فشل اعتماد طلب المندوب. حاول مرة أخرى.",
+  "dsrFailReject": "فشل رفض الطلب. حاول مرة أخرى.",
+  "dsrFailCompanyDeduction": "تعذر اعتماد طلب الخصم من الشركة.",
+  "dsrFailDelete": "فشل حذف المندوب. حاول مرة أخرى.",
+  "dsrFailDeleteReject": "فشل رفض طلب الحذف. حاول مرة أخرى.",
+  "dsrBadgePaidNeedsReviewNoReason": "مدفوع — يحتاج مراجعة",
+  "dsrDocsJoinPair": "{first} و{next}",
+  "phoneOtpTitle": "تأكيد رقم الجوال",
+  "phoneOtpSentTo": "أدخل رمز التحقق المرسل إلى",
+  "phoneOtpEnterCode": "أدخل رمز التحقق",
+  "phoneOtpResend": "إعادة إرسال الرمز",
+  "phoneOtpResendIn": "{seconds, plural, =0{إعادة الإرسال بعد {seconds} ث} =1{إعادة الإرسال بعد ثانية} =2{إعادة الإرسال بعد ثانيتين} few{إعادة الإرسال بعد {seconds} ثوانٍ} many{إعادة الإرسال بعد {seconds} ثانية} other{إعادة الإرسال بعد {seconds} ثانية}}",
+  "phoneOtpInvalidCode": "الرمز غير صحيح. حاول مرة أخرى.",
+  "phoneOtpExpired": "انتهت صلاحية الرمز. أعد الإرسال ثم أدخل الرمز الجديد.",
+  "phoneOtpAlreadyInUse": "هذا الرقم مرتبط بحساب آخر. لا يمكن ربطه بهذا الحساب.",
+  "phoneOtpRetrySignIn": "حاول تسجيل الدخول مرة أخرى.",
+  "phoneOtpNotSignedIn": "انتهت جلسة الدخول. سجّل الدخول من جديد.",
+  "phoneOtpGeneric": "تعذر التحقق من الرقم. حاول مرة أخرى.",
+  "phoneOtpSendFailed": "تعذر إرسال رمز التحقق. حاول مرة أخرى.",
+  "otpConfirm": "تأكيد",
+  "twoStepTitle": "التحقق بخطوتين",
+  "totpCodeHint": "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة (مثل Google Authenticator).",
+  "totpCodeLengthError": "أدخل الرمز المكوّن من 6 أرقام",
+  "totpInvalidCode": "رمز التحقق غير صحيح. تأكد من الرمز الحالي في تطبيق المصادقة وحاول مرة أخرى.",
+  "totpSessionExpired": "انتهت مهلة التحقق. ارجع وأدخل كلمة المرور من جديد.",
+  "totpRecentLogin": "لأمان حسابك، سجّل الخروج ثم ادخل من جديد، وبعدها فعّل التحقق بخطوتين.",
+  "totpGenericError": "تعذر التحقق من الرمز حالياً. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.",
+  "mfaUnsupported": "هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.",
+  "totpPasswordChangeSubtitle": "مطلوب لتأكيد تغيير كلمة المرور.",
+  "totpEnrollDone": "تم تفعيل التحقق بخطوتين. من الدخول القادم هيُطلب منك الرمز من تطبيق المصادقة.",
+  "totpEnrollAlreadyOn": "التحقق بخطوتين مفعّل على حسابك.",
+  "totpEnrollClose": "إغلاق",
+  "totpEnrollScanStep": "1. امسح الرمز ده من تطبيق المصادقة (مثل Google Authenticator)، أو انسخ المفتاح وأضفه يدوياً.",
+  "totpEnrollCodeStep": "2. {hint}",
+  "totpCopySecret": "نسخ المفتاح",
+  "totpSecretCopied": "تم نسخ المفتاح",
+  "totpEnable": "تفعيل",
+  "marketingPhotoPermissionsTab": "أذونات التصوير",
+  "marketingPhotoPermissionsNavLabel": "التصوير",
+  "marketingAddBranch": "إضافة فرع",
+  "marketingPinnedDepartments": "أقسام مثبتة ({count})",
+  "mktFloorStatusTitle": "تحديد حالة التواجد بالصالة",
+  "mktTheDelegate": "المندوب",
+  "mktFloorPresentVerified": "متواجد بالصالة (تم التحقق)",
+  "mktFloorPresentHint": "المندوب حاضر ومتواجد في مكانه/الستاند",
+  "mktFloorMissing": "غير متواجد بالصالة",
+  "mktFloorMissingHint": "مسجل حضور في التطبيق لكنه غير متواجد فعلياً",
+  "mktFloorReset": "إعادة تعيين (لم يتم المرور بعد)",
+  "mktBranchAttendanceTitle": "متابعة حضور الفروع",
+  "mktExpandAll": "فتح الكل",
+  "mktCollapseAll": "طي الكل",
+  "mktChangeDate": "تغيير التاريخ",
+  "mktRefresh": "تحديث",
+  "mktNoBranchesYet": "لم تضف أي فرع بعد",
+  "mktAddBranchesHint": "أضف فروعك لمتابعة الحضور اليومي",
+  "mktLoadingNamesPhotos": "جاري استكمال الأسماء والصور…",
+  "mktLastSyncAt": "آخر مزامنة ناجحة مع السيرفر: {time}",
+  "mktSearchDelegateOrCompany": "ابحث باسم المندوب أو الشركة",
+  "mktClearSearch": "مسح البحث",
+  "mktFollowedBranches": "الفروع المتابعة ({count})",
+  "mktNoAttendance": "مفيش حضور",
+  "mktBranchSummary": "{present} حاضر • {checkedOut} منصرف • اتراجع {verified} من {total}",
+  "mktExportBranchSheet": "تصدير كشف الفرع (Excel)",
+  "mktRemoveBranchFromList": "إزالة الفرع من القائمة",
+  "mktBranchOptions": "خيارات الفرع",
+  "mktLoadingBranchData": "جاري تحميل بيانات الفرع...",
+  "mktNoDelegateMatchesSearch": "لا يوجد مندوب مطابق للبحث في هذا الفرع",
+  "mktNoAttendanceToday": "لا يوجد حضور اليوم",
+  "mktFloorRounds": "المرور على المناديب",
+  "mktCheckedOfTotal": "{verified} من {total} ({percent})",
+  "mktFilterAll": "الكل",
+  "mktFilterNotCheckedOut": "لم ينصرف",
+  "mktFilterRemaining": "المتبقي للمرور",
+  "mktFilterChecked": "اتراجع",
+  "mktFilterMissing": "غير متواجد",
+  "mktFilterCheckedOut": "منصرف",
+  "mktPresent": "حاضر",
+  "mktAllChecked": "اكتمل المرور على جميع مناديب الفرع!",
+  "mktCheckedDelegates": "تم التحقق من {count} مندوب",
+  "mktMissingSuffix": " ورصد {count} غير متواجد",
+  "mktShowAllDelegates": "عرض جميع المناديب",
+  "mktEmptyNoMatch": "لا توجد عناصر مطابقة",
+  "mktEmptyAllCheckedOut": "جميع المناديب في هذا الفرع قاموا بتسجيل الانصراف",
+  "mktEmptyNoneCheckedOut": "لم يقم أي مندوب بتسجيل الانصراف بعد",
+  "mktEmptyNoneChecked": "لم يتم التحقق من أي مندوب بعد",
+  "mktEmptyNoneMissing": "لا يوجد أي مندوب رُصد كغير متواجد",
+  "mktShowAll": "عرض الكل",
+  "mktDelegateFallback": "مندوب",
+  "mktCheckedAt": "اتراجع {time}",
+  "mktMissingAt": "غير متواجد {time}",
+  "mktCheckDone": "تم المرور",
+  "mktCheck": "فحص",
+  "mktTapToUndo": "اضغط للإلغاء، أو ضغطة مطولة لتغيير الحالة",
+  "mktTapToConfirm": "اضغط لتأكيد التواجد بالصالة، أو ضغطة مطولة للخيارات",
+  "mktNoDelegateData": "لا توجد بيانات للمندوب",
+  "mktCannotOpenAttendance": "تعذّر فتح سجل الحضور",
+  "mktCannotShowImage": "تعذّر عرض الصورة",
+  "mktRemoveBranchTitle": "إزالة الفرع من القائمة",
+  "mktRemoveBranchAction": "إزالة",
+  "@mktRemoveBranchAction": {
+    "description": "TAS-1038: confirm button that takes a branch off the followed list (the branch itself is not deleted)"
+  },
+  "mktRemoveBranchConfirm": "هل تريد إزالة \"{branch}\" من قائمة فروعك المتابعة؟",
+  "mktNoBranchesToExport": "لا توجد فروع لتصدير بياناتها",
+  "mktLoadBranchesFailed": "فشل في جلب الفروع",
+  "mktChooseChain": "اختر السلسلة / المنظمة",
+  "mktSearchBranch": "ابحث عن فرع...",
+  "mktNoBranchesForChain": "لا توجد فروع مطابقة لهذه السلسلة",
+  "mktBranchFallback": "فرع",
+  "mktAdded": "مضاف",
+  "docReplaceErrNotAllowed": "حسابك مش مسموحله يبدّل مستندات المناديب.",
+  "docReplaceErrOutOfScope": "المندوب ده مش في نطاق شركتك، فمش هتقدر تبدّل مستنداته.",
+  "docReplaceErrDelegateNotFound": "المندوب ده مش موجود، أو اتمسح.",
+  "docReplaceErrSignInAgain": "محتاج تسجّل دخول تاني.",
+  "docReplaceErrMissingFields": "فيه بيانات ناقصة في الطلب. اقفل الشاشة وجرّب تاني.",
+  "docReplaceErrInvalidPath": "الصورة اترفعت في مكان غلط. صوّرها وارفعها تاني.",
+  "docReplaceErrUnknownDocType": "نوع المستند ده مش معروف. حدّث التطبيق وجرّب تاني.",
+  "docReplaceErrDelegateNotActive": "المندوب ده مش شغال دلوقتي (مستني مراجعة أو موقوف)، فمش هتقدر تبدّل مستنداته.",
+  "docReplaceErrSelf": "مش هتقدر تبدّل مستنداتك من هنا.",
+  "docReplaceErrServerUpdate": "تعذر تحديث المستند على الخادم. حاول مرة أخرى.",
+  "docReplaceErrReviewUpdate": "تعذر تحديث حالة المستند على الخادم. حاول مرة أخرى.",
+  "docReplaceErrUploadCanceled": "تم إلغاء رفع المستند.",
+  "docReplaceErrUploadNetwork": "الصورة ماترفعتش. اتأكد من النت وجرّب تاني",
+  "uploadIntentErrFolderRequired": "تعذر تحديد مجلد المستندات.",
+  "uploadIntentErrCompanyRequired": "اختر الشركة أولاً ثم أعد المحاولة.",
+  "uploadIntentErrOtherCompany": "لا يمكن رفع المستندات لمجلد يخص شركة أخرى.",
+  "uploadIntentErrSignIn": "يجب تسجيل الدخول أولاً.",
+  "uploadIntentErrTaskNotAllowed": "لا يمكن إرفاق إثبات لهذه المهمة.",
+  "uploadIntentErrNoPermission": "ليس لديك صلاحية رفع مستندات لهذا المجلد.",
+  "uploadIntentErrFailed": "تعذر تجهيز مجلد المستندات. أعد المحاولة.",
+  "docReplaceErrInvalidInput": "فيه بيانات ناقصة أو مش صحيحة. راجعها وجرّب تاني.",
+  "docReplaceErrProblem": "حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم {code}",
+  "docReplaceErrServerDenied": "مش هتقدر تعدّل مستندات المندوب ده دلوقتي.",
+  "docReplaceErrNotFound": "مالقيناش المندوب أو المستند ده. حدّث الصفحة وجرّب تاني.",
+  "docReplaceErrStateChanged": "المستند ده مايتعدلش في حالته دي (ممكن يكون اتراجع خلاص). حدّث الصفحة وجرّب تاني.",
+  "docReplaceErrInvalidLink": "رابط المستند مش صالح. ارفع الصورة تاني.",
+  "docReplaceErrOtherBucket": "رابط المستند من برّه تخزين التطبيق. ارفع الصورة تاني.",
+  "docReplaceErrFileMissing": "الملف مش موجود في التخزين. ارفعه تاني وجرّب.",
+  "docReplaceErrDelegateNotEditable": "المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.",
+  "docReplaceErrRejectionReasonRequired": "اكتب سبب الرفض.",
+  "docReplaceErrDocNotFound": "المندوب ده مالوش المستند ده. حدّث الصفحة وجرّب تاني.",
+  "docReplaceErrAlreadyApproved": "المستند ده معتمد خلاص.",
+  "marketingLockedChainFallback": "السلسلة",
+  "adminPenaltiesTitle": "المخالفات والغرامات",
+  "adminPenaltiesTab": "الغرامات",
+  "profileStatusLabel": "حالة الملف",
+  "uploadIntentErrNetwork": "تعذر الاتصال. اتأكد من النت وجرّب تاني.",
+  "uploadIntentErrProblem": "حصلت مشكلة. جرّب تاني، ولو فضلت كلّم الدعم وقولّه الرقم {code}",
+  "chainReqPanelTitle": "طلبات ضم سلاسل ({count})",
+  "chainReqCompanyLine": "{count, plural, other{طلب ضم {count} سلسلة}} · {supervisor}",
+  "chainReqApproveAll": "موافقة على الكل",
+  "chainReqApprove": "موافقة",
+  "chainReqReject": "رفض",
+  "chainReqReasonHint": "اكتب السبب (اختياري)",
+  "chainReqApprovedMessage": "{count, plural, other{تمت الموافقة على {count} طلب ضم. فروع السلسلة ستظهر لمناديب الشركة النشطين المدفوع اشتراكهم.}}",
+  "chainReqRejectedMessage": "{count, plural, other{تم رفض {count} طلب ضم.}}",
+  "chainReqChainUnavailable": "السلسلة غير متاحة (غير موجودة أو مخفية). ارفض الطلب.",
+  "chainReqDecisionFailed": "تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.",
+  "adfFixErrors": "يرجى استكمال البيانات المطلوبة وتصحيح الأخطاء.",
+  "adfAlreadyInCompany": "المندوب ده متسجل بالفعل في الشركة.",
+  "adfUploadProfilePhoto": "يرجى رفع الصورة الشخصية للمندوب.",
+  "adfUploadIdPhotos": "يرجى رفع صورة بطاقة الرقم القومي (الوجه والظهر).",
+  "adfReceiptCodeFiveDigits": "كود الإيصال الإلكتروني يجب أن يتكون من 5 أرقام بالضبط.",
+  "adfAttachBranchReceipt": "يرجى إرفاق صورة الإيصال الإلكتروني من تسويق الفرع.",
+  "adfAttachInstaPayReceipt": "يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.",
+  "adfCheckoutFailedTitle": "تعذر بدء الدفع الإلكتروني",
+  "adfCheckoutFailedBody": "{error}\n\nتم حفظ طلب التسجيل، لكن لم يبدأ الدفع. يمكنك إعادة المحاولة من شاشة الاعتمادات.",
+  "adfBackToDelegates": "العودة للمناديب",
+  "adfOpenApprovals": "عرض شاشة الاعتمادات",
+  "adfSentFreePromotion": "تم إرسال طلب تسجيل المندوب بنجاح (مجاناً ضمن العرض الترويجي)! بانتظار اعتماد الإدارة.",
+  "adfSentFreeChain": "الطلب اتبعت مجاناً (السلسلة الأساسية)، ومستني اعتماد الإدارة.",
+  "adfSentByCompany": "الطلب اتبعت للإدارة، وهيتفعّل المندوب بعد الموافقة، والمبلغ يتضاف على حساب الشركة.",
+  "adfSentAwaitingPayment": "تم إرسال طلب التسجيل بانتظار الدفع الإلكتروني، ثم اعتماد الدعم الفني.",
+  "adfSentTitle": "تم إرسال الطلب بنجاح",
+  "adfSentBody": "تم إرسال طلب تسجيل المندوب بنجاح! يمكنك الآن متابعة حالة اعتماد المندوب (قيد الانتظار / تم الاعتماد / مرفوض) من شاشة الاعتمادات.",
+  "adfTitle": "إضافة مندوب لمنظمة جديدة",
+  "adfPersonalSection": "البيانات الشخصية للمندوب",
+  "adfDocumentsSection": "المستندات والصور المرفقة",
+  "adfPromoSectionTitle": "الاشتراك والربط (مجاناً حتى 31/12)",
+  "adfFreeChainSectionTitle": "الاشتراك (مجاني: السلسلة الأساسية)",
+  "adfPaidSectionTitle": "الاشتراك والدفع ({months} أشهر - {fee} ج.م)",
+  "adfBaseChainMissing": "تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.",
+  "adfLoadingCompany": "جاري تحميل بيانات الشركة...",
+  "adfBaseChainNote": "المندوب هيتسجل في الشركة على {chain}، وبعد الاعتماد بيتربط تلقائياً بكل السلاسل المضافة للشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».",
+  "adfEnterPhone": "يرجى إدخال رقم الهاتف",
+  "adfInvalidPhone": "يرجى إدخال رقم هاتف مصري صحيح (11 رقم يبدأ بـ 01)",
+  "adfEnterNationalId": "يرجى إدخال الرقم القومي",
+  "adfInvalidNationalId": "الرقم القومي 14 رقماً، أو الهوية الإماراتية 15 رقماً تبدأ بـ 784",
+  "adfProfilePhotoTitle": "الصورة الشخصية للمندوب *",
+  "adfProfilePhotoHint": "صورة واضحة للوجه بخلفية مضيئة",
+  "adfIdFrontTitle": "بطاقة الرقم القومي (الوجه) *",
+  "adfIdFrontHint": "صورة واضحة لوجه البطاقة القومية",
+  "adfIdBackTitle": "بطاقة الرقم القومي (الظهر) *",
+  "adfIdBackHint": "صورة واضحة لظهر البطاقة القومية",
+  "adfSummaryTitle": "ملخص الطلب",
+  "adfBaseChain": "السلسلة الأساسية",
+  "adfLinkedAfterApproval": "بعد الاعتماد يتربط المندوب تلقائياً بكل سلاسل الشركة.",
+  "adfSummaryDelegate": "المندوب",
+  "adfSummaryPhotos": "الصور",
+  "adfPhotosCount": "{count} من {total}",
+  "adfSubscriptionCost": "تكلفة الاشتراك",
+  "adfFreeZero": "مجاناً 0 ج.م",
+  "subFailDuplicateSameCompany": "يوجد مندوب بهذا الرقم القومي أو رقم الهاتف مسجل بالفعل في هذه الشركة.",
+  "subFailDuplicateOtherCompany": "مسجل بالفعل في شركة أخرى. يرجى حذفه منها أولاً.",
+  "subFailDuplicateOtherNamedCompany": "مسجل بالفعل في شركة: {company}. يرجى حذفه منها أولاً.",
+  "subFailOrgAdminNoCompany": "مسؤول السلسلة لا يسجّل المندوب مباشرة. سجّل المندوب من حساب مشرف أو أدمن الشركة.",
+  "subFailNationalIdFormat": "الرقم القومي يجب أن يكون 14 رقماً.",
+  "subFailNoCompany": "اختر الشركة أولاً ثم أعد المحاولة.",
+  "subFailRateLimited": "تم تجاوز عدد محاولات التحقق. حاول مرة أخرى بعد قليل.",
+  "subFailDuplicateCheckFailed": "تعذر التحقق من تسجيل المندوب. حاول مرة أخرى.",
+  "subFailReceiptCodeLength": "كود الإيصال الخماسي مطلوب ويجب أن يتكون من 5 أرقام بالضبط.",
+  "subFailReceiptImageMissing": "يرجى إرفاق صورة الإيصال الإلكتروني الصادر من تسويق الفرع.",
+  "subFailInstaPayImageMissing": "يرجى إرفاق صورة إيصال التحويل أو إشعار الدفع من تطبيق انستاباي.",
+  "subFailReceiptCheckFailed": "تعذر التحقق من رقم الإيصال، حاول تاني",
+  "subFailReceiptCodeUsed": "الرقم ده مستخدم قبل كده، برجاء التواصل مع الإدارة",
+  "subFailSaveDenied": "تعذر إرسال طلب التسجيل: لا توجد صلاحية لحفظ الطلب. تواصل مع الدعم الفني. ({code})",
+  "subFailSaveNetwork": "تعذر إرسال طلب التسجيل: تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى. ({code})",
+  "subFailSaveFailedCode": "تعذر إرسال طلب التسجيل. حاول مرة أخرى. ({code})",
+  "subFailSaveFailed": "تعذر إرسال طلب التسجيل. حاول مرة أخرى.",
+  "mppActiveTitle": "أذونات التصوير النشطة",
+  "mppManageTitle": "إدارة واعتماد أذونات التصوير",
+  "mppRefresh": "تحديث البيانات",
+  "mppTabPending": "طلبات معلقة",
+  "mppTabOngoing": "الأذونات الجارية",
+  "mppFilterSheetTitle": "تصفية وتثبيت الأقسام",
+  "mppAllDepartments": "كل الأقسام",
+  "mppFilterSheetHint": "يمكنك اختيار أكثر من قسم معاً لعرضها وتثبيتها كفلتر افتراضي:",
+  "mppPinOn": "تثبيت الفلتر مفعل",
+  "mppPinAsDefault": "تثبيت الفلتر كافتراضي",
+  "mppPinAllHint": "سيتم فتح الشاشة دائماً على كل الأقسام",
+  "mppPinSaveHint": "سيتم حفظ {departments} كافتراضي عند فتح التطبيق",
+  "mppShowAllDepartments": "عرض كل الأقسام",
+  "mppApply": "تطبيق ({departments})",
+  "mppPinnedOne": "تم تثبيت قسم ({department}) كفلتر افتراضي",
+  "mppPinnedMany": "تم تثبيت {departments} كفلتر افتراضي",
+  "mppPinnedCount": "{count, plural, other{تم تثبيت ({count}) قسم كفلتر افتراضي}}",
+  "mppUnpinned": "تم إلغاء تثبيت الفلتر",
+  "mppPickDepartmentFirst": "يرجى اختيار قسم أو أكثر أولاً لتثبيته كافتراضي",
+  "mppUnpinFilter": "إلغاء تثبيت الفلتر",
+  "mppPinFilter": "تثبيت الفلتر",
+  "mppNoScope": "لا يمكن عرض أذونات التصوير بدون منظمة أو شركة مرتبطة بالحساب.",
+  "mppNoPendingInDepartments": "لا توجد طلبات تصوير معلقة في الأقسام المحددة",
+  "mppNoPending": "لا توجد طلبات تصوير معلقة حالياً",
+  "mppLoadingData": "جاري تحميل البيانات...",
+  "mppSearchHint": "البحث بكود الشركة أو اسم الشركة",
+  "mppClearSearch": "مسح البحث",
+  "mppFilterExpiredRejected": "المنتهية / المرفوضة ({count})",
+  "mppNoSearchResults": "لا توجد نتائج تطابق \"{query}\"",
+  "mppNoPermissionsInDepartments": "لا توجد أذونات تصوير في الأقسام المحددة",
+  "mppNoActivePermissions": "لا توجد أذونات تصوير نشطة في الوقت الحالي",
+  "mppNoPermissions": "لا توجد أذونات تصوير في الوقت الحالي",
+  "mppLoadingOngoing": "جاري تحميل الأذونات الجارية...",
+  "mppCardDates": "{start} ← {end} · {days}",
+  "mppDaysCount": "{count, plural, other{{count} يوم}}",
+  "mppBranchesCount": "{count, plural, other{{count} فروع}}",
+  "mppSupervisorEnabled": "مفعّل للمشرف",
+  "mppReject": "رفض",
+  "mppApproveAction": "موافقة",
+  "mppFieldPhotos": "الصور الميدانية",
+  "mppContactSupervisor": "تواصل مع مشرف الشركة",
+  "mppEditDuration": "تعديل المدة",
+  "mppDeletePermission": "حذف الإذن",
+  "mppPermissionOptions": "خيارات الإذن",
+  "mppStatusAwaitingApproval": "في انتظار الاعتماد",
+  "mppStatusExpired": "منتهي",
+  "mppStatusPaused": "معطل مؤقتاً",
+  "mppStatusActive": "نشط",
+  "mppNoBranches": "لا توجد فروع مسجلة",
+  "mppSupervisorDetails": "بيانات مشرف الشركة",
+  "mppSupervisorLoading": "جاري البحث عن بيانات المشرف...",
+  "mppCompanySupervisor": "مشرف الشركة",
+  "mppSupervisorName": "اسم المشرف:",
+  "mppPhoneNumber": "رقم الهاتف:",
+  "mppPhoneNotRegistered": "غير مسجل بالمنظومة",
+  "mppAllowedDepartment": "القسم المصرح:",
+  "mppPhoneCall": "اتصال هاتف",
+  "mppNoSupervisorPhone": "لا يتوفر رقم هاتف مسجل لهذا المشرف في الوقت الحالي.",
+  "mppEditDurationTitle": "تعديل مدة إذن التصوير",
+  "mppCompanyLabel": "الشركة: {company}",
+  "mppStartDate": "تاريخ البداية:",
+  "mppEndDate": "تاريخ النهاية:",
+  "mppQuickDurations": "مدد سريعة محددة:",
+  "mppSixMonths": "6 شهور",
+  "mppOneYear": "سنة",
+  "mppEndBeforeStart": "تاريخ النهاية يسبق البداية!",
+  "mppTotalDays": "إجمالي عدد الأيام:",
+  "mppSaveDuration": "حفظ المدة الجديدة",
+  "mppDeleteQuestion": "هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"{company}\" نهائياً؟",
+  "mppDeleteWarning": "سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.",
+  "mppRequestedBranches": "{count, plural, other{الفروع المطلوبة للتصوير ({count})}}",
+  "firestoreReloadMessage": "حدث خطأ في الاتصال – أعد تحميل الصفحة",
+  "deferredUpdateTitle": "فيه نسخة جديدة من النظام",
+  "deferredUpdateMessage": "الصفحة دي اتحدثت. أعد تحميل الصفحة علشان تفتح النسخة الجديدة.",
+  "deferredOfflineMessage": "الصفحة دي محتاجة إنترنت علشان تفتح أول مرة. اتصل بالإنترنت وجرّب تاني.",
+  "firestoreReloadButton": "إعادة تحميل الصفحة",
+  "mktExportNoRecords": "لا توجد سجلات مطابقة للخيارات المحددة",
+  "mktExportSuccess": "تم تصدير كشف Excel بنجاح: {fileName}",
+  "mktExportFailed": "حدث خطأ أثناء التصدير: {error}",
+  "mktExportSheetTitle": "تصدير كشف الحضور إلى Excel",
+  "mktExportTargetBranch": "الفرع المستهدف:",
+  "mktExportAllBranches": "جميع الفروع المتابعة ({count})",
+  "mktExportScope": "نطاق التصدير:",
+  "mktExportNotCheckedOutTitle": "المناديب الذين لم ينصرفوا فقط",
+  "mktExportPresentCount": "{count} حاضر",
+  "mktExportNotCheckedOutBody": "تصدير اسم الشركة، المندوب، اليوم، ورقم التليفون للمتواجدين بالفرع",
+  "mktExportFullTitle": "كشف الحضور الكامل (الكل)",
+  "mktExportDelegateCount": "{count} مندوب",
+  "mktExportFullBody": "يشمل كافة المناديب الحاضرين والمنصرفين خلال اليوم",
+  "mktExportButton": "تصدير Excel",
+  "adfFirstName": "الاسم الأول",
+  "adfFatherName": "اسم الأب",
+  "adfFamilyName": "اللقب",
+  "adfPhoneLabel": "رقم الهاتف",
+  "adfPhoneSupporting": "يُستخدم لتسجيل الدخول، مثال: 01xxxxxxxxx",
+  "adfNationalIdLabel": "رقم الهوية",
+  "adfNationalIdSupporting": "الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب",
+  "adfBannerFreeTitle": "عرض ترويجي مجاني ممتد لنهاية العام",
+  "adfBannerPaidTitle": "دورة الاشتراك النصف سنوية المطبقة",
+  "adfBannerFreeBody": "الخدمة مجانية بالكامل لجميع السلاسل والمنظمات حتى {date}",
+  "adfCycleTitleH1": "دورة النصف الأول ({year}) • 1 يناير حتى 30 يونيو",
+  "adfCycleTitleH2": "دورة النصف الثاني ({year}) • 1 يوليو حتى 31 ديسمبر",
+  "adfCycleShortH1": "النصف الأول {year}",
+  "adfCycleShortH2": "النصف الثاني {year}",
+  "adfPayOnline": "دفع إلكتروني",
+  "adfPayByCompany": "يخصم من الشركة",
+  "adfPayByCompanyTitle": "يخصم من حساب الشركة",
+  "adfPayPaymobTitle": "الدفع إلكترونيًا عبر Paymob",
+  "adfPaidMonthsUntil": "{months, plural, =1{اشتراك {months} شهر حتى نهاية {cycle}.} other{اشتراك {months} أشهر حتى نهاية {cycle}.}}",
+  "adfOneSubscriptionAllChains": "الاشتراك الواحد يغطي كل السلاسل.",
+  "adfPayByCompanyNote": "الطلب يروح للإدارة، ويتفعّل المندوب بعد موافقتها، والمبلغ يتضاف على حساب الشركة.",
+  "adfPaymobNote": "يتم تفعيل المندوب بعد تأكيد الدفع واعتماد المستندات.",
+  "adfSubmitBusy": "جاري رفع البيانات وإرسال الطلب...",
+  "adfSubmitFree": "إرسال طلب التسجيل (مجاناً)",
+  "adfSubmit": "إرسال طلب التسجيل",
+  "adfFreeOfferBadge": "عرض خاص حتى {date}",
+  "adfFreeCardTitle": "اشتراك ومتابعة مجاناً بالكامل حتى {date}",
+  "adfFreeCardNote": "يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى {date} بدون أي رسوم اشتراك.",
+  "adfBenefitChainsTitle": "إضافة غير محدودة لكافة السلاسل الشريكة",
+  "adfBenefitChainsBody": "سجل مناديبك في زهران ماركت، جملة ماركت، كارفور، وبيت الجملة.",
+  "adfBenefitAttendanceTitle": "متابعة لحظية للحضور والانصراف",
+  "adfBenefitAttendanceBody": "تقارير ميدانية موحدة لضبط التواجد والالتزام بساعات العمل.",
+  "adfBenefitPhotosTitle": "رفع تقارير وأذونات التصوير الميداني",
+  "adfBenefitPhotosBody": "إدارة وتفعيل أذونات التصوير الشهرية ومراجعة معروضات المندوب.",
+  "adfBenefitNoPaymentTitle": "بدون أي إجراء مالي أو إيصالات",
+  "adfBenefitNoPaymentBody": "لا يلزم سداد أي مبالغ أو إرفاق إيصالات دفع خلال فترة العرض.",
+  "adfFreeCardReassurance": "سيتم اعتماد وتفعيل حساب المندوب فور مراجعة المستندات من الدعم الفني.",
+  "adfFreeChainTitle": "مجاني (السلسلة الأساسية)",
+  "adfFreeChainBody": "الشركة مسجّلة في سلاسل مجانية بس، فالمندوب الجديد مش هيدفع حاجة. لو الشركة دخلت سلسلة مدفوعة قبل الاعتماد، الطلب هيترفض وتعمل طلب جديد بالدفع.",
+  "kitRequiredFieldsNote": "العلامة * معناها إن الحقل مطلوب",
+  "kitFieldRequiredSemantics": "{label}، مطلوب",
+  "kitFieldError": "خطأ",
+  "kitFieldValid": "صحيح",
+  "kitFieldClear": "مسح",
+  "kitFieldReadOnly": "للقراءة بس، مش بيتعدّل",
+  "trackingNotificationTitle": "تسهيل: الشيفت شغال",
+  "trackingNotificationText": "موقعك بيتسجل لحد الانصراف"
 }

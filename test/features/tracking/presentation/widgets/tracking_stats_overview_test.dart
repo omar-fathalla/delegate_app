@@ -1,3 +1,5 @@
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/features/tracking/presentation/widgets/tracking_stats_overview.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,9 @@ void main() {
     final theme = AppTheme.lightTheme();
     await t.pumpWidget(
       MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: theme,
         home: Directionality(
           textDirection: TextDirection.rtl,

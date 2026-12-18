@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/features/photo_permission/presentation/widgets/company_name_with_code.dart';
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
 
@@ -39,6 +41,9 @@ void main() {
     testWidgets('is completely collapsed by default and does not render branch text', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
           home: Scaffold(
             body: ExpandableBranchText(branchNames: branches),
           ),
@@ -72,9 +77,12 @@ void main() {
 
     testWidgets('handles empty branches list cleanly without expand button', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
           home: Scaffold(
-            body: ExpandableBranchText(branchNames: []),
+            body: const ExpandableBranchText(branchNames: []),
           ),
         ),
       );

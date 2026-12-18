@@ -571,8 +571,10 @@ official `SnackBar` and `ScaffoldMessenger`). Live: playground tab
 - For short, low-priority updates about something the app already did
   ("اتبعت للطابعة", "اتشال صنف من السلة"). Anything that needs a decision
   or blocks work is a dialog; lasting state (offline) is a banner.
-- Text only: no icons, links or styled text. One line where possible,
-  two at most (longer text is cut with an ellipsis).
+- Text only: no icons, links or styled text. Write it short, one line
+  where possible, but the whole text is always shown, never cut with an
+  ellipsis (TAS-593 review): the snackbar stays until closed so people
+  can read it, and long error messages were the reason for that rule.
 - At most one action, a text button ("تراجع"), never a filled button and
   never "إلغاء" (closing is the close button's job). A long action label
   moves to its own line (Flutter does this).
@@ -585,11 +587,23 @@ official `SnackBar` and `ScaffoldMessenger`). Live: playground tab
   or `showTashilSnackBarOn(messenger, …)` (or `AppSnackBar`, which calls
   it). Building a `SnackBar` or calling `showSnackBar` anywhere else fails
   `test/design/no_direct_snackbar_test.dart`.
+- A snackbar belongs to the messenger it was shown on. The HR web
+  notifications side sheet has its own messenger, so when the sheet closes
+  with an undo snackbar still up, the delete is sent then, but a failure of
+  that delete is not shown (known limit, TAS-1010): the sheet and its bloc
+  are already gone, and the card comes back the next time the sheet opens.
 - One at a time. Newer information replaces the current snackbar
   straight away (sync progress, then the result); they never stack.
 - Floating from the theme: above the FAB and the navigation bar, never
   in front of them. On compact it spans the width with margins; from
   600dp it is centred, at most 560dp wide, never flush to an edge.
+- A floating snackbar is drawn over the body; it does not push it up. A
+  scroll page whose last item is an action and that has no FAB or
+  navigation bar under it (Settings with "تسجيل الخروج") wraps its scroll
+  view in `SnackBarClearance` and adds the `clearance` it gets
+  (`kTashilSnackBarClearance` while a snackbar is up, `0` otherwise) to its
+  bottom padding, so the last item scrolls clear of the bar and stays
+  tappable (TAS-844). Don't hand-pad one page instead.
 - Also show the result where the action happened (the save button turns
   into "اتحفظ"), so people who miss the snackbar still see it.
 
