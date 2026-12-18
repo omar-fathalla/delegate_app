@@ -17,20 +17,49 @@ function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-/** The time window of check-ins the job queries: [now-48h, now-11.5h]. */
-export function window(nowMs: number): {fromMs: number; toMs: number} {
-  return {fromMs: nowMs - LOOKBACK_MS, toMs: nowMs - FORGOTTEN_AFTER_MS};
+/** Where the rule start date lives (same doc the app reads, MissingCheckOutRule). */
+export const RULE_CONFIG_PATH = "system_config/attendance_rules";
+export const RULE_FROM_FIELD = "missingCheckOutRuleFrom";
+
+/**
+ * Start of the rule in ms from the config doc, or null when the rule is off
+ * (doc missing, field missing, or not a Timestamp). Sessions that started
+ * before this date are never marked or notified (user decision 2026-12-18:
+ * the rule starts from the deploy date, not retroactive).
+ */
+export function ruleFromMs(config: Doc): number | null {
+  const v = (config || {})[RULE_FROM_FIELD] as {toMillis?: unknown} | null | undefined;
+  if (v == null || typeof v !== "object" || typeof v.toMillis !== "function") return null;
+  const ms = (v.toMillis as () => unknown)();
+  return typeof ms === "number" && Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * The time window of check-ins the job queries: [now-48h, now-11.5h], and
+ * never before the rule start date.
+ */
+export function window(nowMs: number, ruleFrom: number | null = null): {fromMs: number; toMs: number} {
+  const fromMs = Math.max(nowMs - LOOKBACK_MS, ruleFrom ?? -Infinity);
+  return {fromMs, toMs: nowMs - FORGOTTEN_AFTER_MS};
 }
 
 /**
  * True when the record is an open check-in old enough to be forgotten and not
- * handled yet. Firestore cannot query a missing field, so the job queries by
- * type + time and filters here.
+ * handled yet, and it started on or after the rule start date ([ruleFrom];
+ * null = rule off = false). Firestore cannot query a missing field, so the
+ * job queries by type + time and filters here.
  */
-export function isForgotten(data: Doc, checkInMs: number | null, nowMs: number): boolean {
+export function isForgotten(
+  data: Doc,
+  checkInMs: number | null,
+  nowMs: number,
+  ruleFrom: number | null,
+): boolean {
   const d = data || {};
+  if (ruleFrom == null) return false; // rule off: mark nothing
   if (str(d.type) !== "check_in") return false;
   if (checkInMs == null || nowMs - checkInMs < FORGOTTEN_AFTER_MS) return false;
+  if (checkInMs < ruleFrom) return false; // started before the rule: never marked
   if (d.checkOutTime != null) return false; // closed (by the delegate, HR, or an old app build)
   if (d.missingCheckOut === true || d.isAutoCheckOut === true) return false;
   return true;
