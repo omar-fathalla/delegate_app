@@ -99,8 +99,8 @@ fv_got "$fv_c" >/dev/null && fail "a commit without .fvmrc must stop with an err
 grep -q 'flutter-3\.[0-9]' scripts/local_ci.sh && fail "scripts/local_ci.sh hard-codes a Flutter version again"
 rm -rf "$fv_repo"
 
-# TAS-988: merge_guard refuses a rules PR while its base gained rules changes
-# the head does not have. A fake `gh` on PATH answers from env vars and logs
+# TAS-988 / TAS-965: merge_guard refuses a PR while its base gained changes
+# that need the same CI jobs and the head does not have them. A fake `gh` on PATH answers from env vars and logs
 # a merge call instead of merging.
 mg_dir="$(mktemp -d)"
 cat > "$mg_dir/gh" <<'FAKE'
@@ -143,6 +143,23 @@ mg_run 'firestore.rules\n' '300\nlib/x.dart\n' && fail "merge_guard merged on a 
 # (e) one file of the list alone is enough.
 mg_run 'scripts/build_firestore_rules.js\n' '1\ntest/rules/deploy-rules-budget.json\n' \
   && fail "merge_guard missed build_firestore_rules.js / deploy-rules-budget.json"
+# TAS-965: any CI job the PR and the newer base changes share refuses, not
+# only the rules. (f) the TAS-964 case: two Dart PRs, the second one behind.
+mg_run 'lib/hr/day.dart\n' '1\nlib/hr/other.dart\n' && fail "merge_guard merged a Dart PR behind Dart changes (TAS-964)"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge on a stale Dart PR"
+# (g) non-Dart files that break the Dart build count too.
+for f in pubspec.yaml lib/l10n/app_ar.arb analysis_options.yaml; do
+  mg_run 'lib/a.dart\n' "1\n$f\n" && fail "merge_guard merged a Dart PR behind a $f change"
+done
+mg_run 'functions/src/a.ts\n' '1\nfunctions/src/b.ts\n' && fail "merge_guard merged a functions PR behind functions changes"
+# (h) docs-only on either side, or unrelated jobs -> merged.
+mg_run 'lib/a.dart\n' '2\ndocs/x.md\nREADME.md\n' || fail "merge_guard refused a Dart PR behind docs-only changes"
+mg_run 'docs/x.md\n' '1\nlib/x.dart\n' || fail "merge_guard refused a docs-only PR"
+mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard refused a functions PR behind a Dart-only change"
+# (i) a workflow change needs every job, so any code change behind it refuses.
+mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a Dart PR behind a ci.yml change"
+# (j) a docs-only PR is not compared at all (a failing compare does not refuse it).
+mg_run 'docs/x.md\n' '' fail || fail "merge_guard compared a docs-only PR"
 rm -rf "$mg_dir"
 
 echo "OK test/scripts/ci_tooling_test.sh"
