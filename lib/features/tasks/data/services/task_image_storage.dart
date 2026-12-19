@@ -197,6 +197,10 @@ class TaskImageFetcher {
   @visibleForTesting
   static TaskImageFetcher? debugOverride;
 
+  /// Default fetcher for widgets that were not given one: the test seam when
+  /// set, otherwise a real fetcher. Production code never sets the seam.
+  static TaskImageFetcher resolve() => debugOverride ?? TaskImageFetcher();
+
   /// True when the caller can see the task but is not a grant reader.
   static bool isAccessDenied(Object error) {
     final text = error.toString().toLowerCase();

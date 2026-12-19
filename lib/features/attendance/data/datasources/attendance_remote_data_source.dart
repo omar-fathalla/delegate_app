@@ -658,30 +658,6 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     return response.items;
   }
 
-  String _normalizePhone(String phone) {
-    const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-
-    String normalized = phone.trim();
-    normalized = normalized.replaceAll(RegExp(r'[^\d+٠-٩]'), '');
-
-    for (int i = 0; i < arabic.length; i++) {
-      normalized = normalized.replaceAll(arabic[i], english[i]);
-    }
-
-    if (normalized.startsWith('+20')) {
-      normalized = '0${normalized.substring(3)}';
-    } else if (normalized.startsWith('+2')) {
-      normalized = normalized.substring(2);
-    } else if (normalized.startsWith('0020')) {
-      normalized = '0${normalized.substring(4)}';
-    } else if (normalized.startsWith('002')) {
-      normalized = normalized.substring(3);
-    }
-
-    return normalized;
-  }
-
   @override
   Future<PaginationResponse<AttendanceModel>> getHistoryPaginated(
     String userId,

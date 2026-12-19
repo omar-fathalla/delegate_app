@@ -370,25 +370,6 @@ class SubscriptionCycleHelper {
     return cairoTime(at).isAfter(endCairo);
   }
 
-  static DateTime? _coverageEnd(
-    Map<String, dynamic> subscription,
-    String period,
-  ) {
-    final raw = subscription['periodEnd'] ?? subscription['period_end'];
-    if (raw is String && raw.length >= 10) {
-      final parsed = DateTime.tryParse(raw.substring(0, 10));
-      if (parsed != null) {
-        return DateTime(parsed.year, parsed.month, parsed.day, 23, 59, 59);
-      }
-    }
-    final m = RegExp(r'^(\d{4})_H([12])$').firstMatch(period);
-    if (m == null) return null;
-    final year = int.parse(m.group(1)!);
-    return m.group(2) == '1'
-        ? DateTime(year, 6, 30, 23, 59, 59)
-        : DateTime(year, 12, 31, 23, 59, 59);
-  }
-
   // -------------------------------------------------------- advance renewal
 
   /// Default length of the advance-renewal window (Cairo calendar days).
