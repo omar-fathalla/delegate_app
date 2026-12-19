@@ -12,6 +12,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/private_label/domain/entities/private_label_permissions.dart';
 import 'package:delegate_app/features/private_label/data/datasources/private_label_permissions_remote_data_source.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 
 /// الشاشة الرئيسية الترحيبية لمسؤول تسويق العروض الترويجية (Marketing Promotion Home)
 /// تعرض الترحيب بالاسم، ودليل المهام والمسؤوليات، ولوحة المؤشرات المفلترة بالأقسام المثبتة، والإرشادات التشغيلية
@@ -204,18 +205,25 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
             children: [
               Container(
                 padding: const EdgeInsets.all(9),
+                // TAS-384: an icon in a square on a card is primary / onPrimary.
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
-                child: Icon(Icons.sell_rounded, size: 20, color: colorScheme.onPrimaryContainer),
+                child: Icon(Icons.sell_rounded, size: 20, color: colorScheme.onPrimary),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    // TAS-937: the «Private Label» chip drops under the
+                    // title when the line is too short (320dp, text x1.3);
+                    // the title is never cut.
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: TashilSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           isArabic ? 'مركز العلامة الخاصة' : 'Private Label Hub',
@@ -224,7 +232,6 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
@@ -233,8 +240,7 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                           ),
                           child: Text(
                             'Private Label',
-                            style: TextStyle(
-                              fontSize: 10,
+                            style: theme.textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: colorScheme.primary,
                             ),
@@ -249,7 +255,6 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                           : 'All capture, audit, and report tools unified in one tab',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
-                        fontSize: 11.5,
                       ),
                     ),
                   ],
@@ -266,8 +271,7 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                   children: [
                     Text(
                       isArabic ? 'فتح' : 'Open',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
                       ),

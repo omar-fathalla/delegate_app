@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -162,6 +163,85 @@ void main() {
     // Verify onNavigateTab was called with 3 (the Private Label tab index)
     expect(navigatedTab, equals(3));
   });
+
+  // TAS-937: on a 320dp phone with the font at 130% the title row of the
+  // «Private Label Hub» card overflowed by ~95px. The «Private Label» chip
+  // now drops under the title, and the title is shown whole.
+  for (final locale in const [Locale('ar'), Locale('en')]) {
+    for (final (width, scale) in const [
+      (320.0, 1.0),
+      (320.0, 1.3),
+      (360.0, 1.0),
+      (360.0, 1.3),
+    ]) {
+      for (final pinned in [false, true]) {
+        testWidgets(
+          'TAS-937: shortcut card fits at ${width.toInt()}dp x$scale '
+          '${locale.languageCode}${pinned ? ' with pinned departments' : ''}',
+          (tester) async {
+            SharedPreferences.setMockInitialValues({
+              if (pinned)
+                'pinned_photo_departments_promo123': ['Dept One', 'Dept Two'],
+            });
+            tester.view.physicalSize = Size(width, 1600);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            await tester.pumpWidget(
+              MaterialApp(
+                localizationsDelegates: const [
+                  AppLocalizations.delegate,
+                  GlobalMaterialLocalizations.delegate,
+                  GlobalWidgetsLocalizations.delegate,
+                  GlobalCupertinoLocalizations.delegate,
+                ],
+                supportedLocales: const [Locale('ar'), Locale('en')],
+                locale: locale,
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: Size(width, 1600),
+                    textScaler: TextScaler.linear(scale),
+                  ),
+                  child: Scaffold(
+                    body: MarketingPromotionHomeScreen(
+                      delegate: _createPromoDelegate(),
+                      firestore: fakeFirestore,
+                      onNavigateTab: (_) {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            streamController.add(const PrivateLabelPermissions(
+              userId: 'promo123',
+              canCapture: true,
+              canReviewAudit: true,
+            ));
+            await tester.pump(Duration.zero);
+            await tester.pump();
+
+            final title = locale.languageCode == 'ar'
+                ? 'مركز العلامة الخاصة'
+                : 'Private Label Hub';
+            // The card is drawn (the test would pass without it otherwise).
+            expect(find.text(title), findsOneWidget);
+            expect(find.text('Private Label'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.text(title),
+            );
+            expect(paragraph.didExceedMaxLines, isFalse);
+            final screen = tester.getRect(find.byType(Scaffold));
+            for (final f in [find.text(title), find.text('Private Label')]) {
+              final r = tester.getRect(f);
+              expect(r.left, greaterThanOrEqualTo(screen.left));
+              expect(r.right, lessThanOrEqualTo(screen.right));
+            }
+          },
+        );
+      }
+    }
+  }
 
   testWidgets('TAS-90: live pulse query is built once across rebuilds', (
     tester,
