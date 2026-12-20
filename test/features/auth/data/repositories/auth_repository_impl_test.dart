@@ -111,6 +111,15 @@ class MockAuthLocalDataSource implements AuthLocalDataSource {
   List<DelegateModel> getCachedAllDelegatesData() {
     return cachedAllDelegates;
   }
+
+  // TAS-946: not used by the repository.
+  @override
+  Future<void> refreshCachedAllDelegatesData(
+    List<DelegateModel> delegates,
+  ) async {}
+
+  @override
+  void forgetUnsavedAllDelegates() {}
 }
 
 void main() {
