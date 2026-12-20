@@ -225,10 +225,19 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
               : null,
           body: SafeArea(
             top: !widget.showAppBar,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24.0,
-                vertical: 16.0,
+            // TAS-960: the submit button ends the page. Opened as a route
+            // (app bar) nothing sits under it, so a snackbar that stays
+            // (TAS-593) would cover it without the clearance. As a tab of
+            // the technical-support shell (no app bar) the shell's
+            // navigation bar is under it: no extra room there.
+            child: SnackBarClearance(
+              builder: (context, clearance) => SingleChildScrollView(
+              key: const Key('create_admin_scroll'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                24,
+                16,
+                24,
+                16 + (widget.showAppBar ? clearance : 0),
               ),
               child: Form(
                 key: _formKey,
@@ -591,6 +600,7 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                       width: double.infinity,
                       height: 54,
                       child: FilledButton.icon(
+                        key: const Key('create_admin_submit'),
                         onPressed: isLoading ? null : _submitForm,
                         icon: const Icon(Icons.person_add_rounded),
                         label: isLoading
@@ -623,6 +633,7 @@ class _CreateAdminViewState extends State<_CreateAdminView> {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         );

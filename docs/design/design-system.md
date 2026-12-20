@@ -603,7 +603,14 @@ official `SnackBar` and `ScaffoldMessenger`). Live: playground tab
   view in `SnackBarClearance` and adds the `clearance` it gets
   (`kTashilSnackBarClearance` while a snackbar is up, `0` otherwise) to its
   bottom padding, so the last item scrolls clear of the bar and stays
-  tappable (TAS-844). Don't hand-pad one page instead.
+  tappable (TAS-844). Don't hand-pad one page instead. Wrap each vertical
+  scroll view that ends with the action, never a `TabBarView` / `PageView`
+  or the whole body (it only follows the scroll view right under it).
+  Pages using it (TAS-960): settings, create task, task details (read view
+  and edit form), add delegate (mobile form, desktop summary), edit
+  delegate, create admin (route only; as a shell tab the navigation bar is
+  under it), add branch, send feedback; `test/design/snackbar_clearance_pages_test.dart`
+  keeps the list.
 - Also show the result where the action happened (the save button turns
   into "اتحفظ"), so people who miss the snackbar still see it.
 
