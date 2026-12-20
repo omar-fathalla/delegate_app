@@ -805,10 +805,10 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
     // refused meanwhile still shows as pending), so requestPhotoPermission
     // decides: it checks the company across chains in a transaction, and an
     // `already-exists` answer shows the message and reloads the list.
+    // TAS-961: colour, shape and drag handle from the sheet theme.
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (modalContext) {
         return BlocProvider.value(
           value: context.read<PhotoPermissionBloc>(),
@@ -864,13 +864,12 @@ class _SupervisorPhotoRequestSheetState extends State<SupervisorPhotoRequestShee
     final colorScheme = theme.colorScheme;
     final media = MediaQuery.of(context);
 
+    // TAS-961: the modal sheet draws the surface, shape and drag handle.
     return Material(
-      color: colorScheme.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: Padding(
         padding: EdgeInsets.only(
-          top: 24,
+          top: 0,
           left: 24,
           right: 24,
           bottom: media.viewInsets.bottom + 24,

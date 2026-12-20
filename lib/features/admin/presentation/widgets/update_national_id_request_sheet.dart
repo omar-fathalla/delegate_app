@@ -56,10 +56,10 @@ class UpdateNationalIdRequestSheet extends StatefulWidget {
         ),
       );
     }
+    // TAS-961: colour, shape and drag handle from the sheet theme.
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => sheet,
     );
   }
@@ -108,10 +108,14 @@ class _UpdateNationalIdRequestSheetState
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final isSheet = MediaQuery.of(context).size.width <= 768 &&
+        context.findAncestorWidgetOfExactType<Dialog>() == null;
+    // TAS-961: transparent, the modal sheet (theme) or the Dialog draws the
+    // surface; the sheet's theme drag handle gives the top space.
     final content = Material(
-      color: colorScheme.surface,
+      type: MaterialType.transparency,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottom),
+        padding: EdgeInsets.fromLTRB(20, isSheet ? 0 : 20, 20, 20 + bottom),
         child: Form(
           key: _formKey,
           child: Column(
@@ -180,17 +184,7 @@ class _UpdateNationalIdRequestSheetState
       ),
     );
 
-    final isSheet = MediaQuery.of(context).size.width <= 768 &&
-        context.findAncestorWidgetOfExactType<Dialog>() == null;
-    if (isSheet) {
-      return Container(
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(top: false, child: content),
-      );
-    }
+    if (isSheet) return SafeArea(top: false, child: content);
     return content;
   }
 }

@@ -186,10 +186,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       return;
     }
 
+    // TAS-961: colour, shape and drag handle from the sheet theme.
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (modalContext) {
         return BlocProvider.value(
           value: _photoBloc,
@@ -2084,16 +2084,15 @@ class _HrPhotoRequestSheetState
     // Web dialog: [HrSheetFrame] draws the title, close button and padding,
     // so the sheet chrome below turns into a plain pass-through.
     final framed = widget.framed;
+    // TAS-961: the modal sheet draws the surface, shape and drag handle
+    // (theme), so this stays transparent in both hosts.
     return Material(
-      type: framed ? MaterialType.transparency : MaterialType.canvas,
-      color: framed ? null : colorScheme.surface,
-      borderRadius: framed ? null : const BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
-      clipBehavior: framed ? Clip.none : Clip.antiAlias,
+      type: MaterialType.transparency,
       child: Padding(
         padding: framed
             ? EdgeInsets.zero
             : EdgeInsets.only(
-                top: 24,
+                top: 0,
                 left: 24,
                 right: 24,
                 bottom: media.viewInsets.bottom + 24,
