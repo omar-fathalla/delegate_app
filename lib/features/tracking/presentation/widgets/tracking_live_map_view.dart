@@ -700,9 +700,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     if (_selectedSession != null) {
       _selectSession(_selectedSession);
     }
-    if (mounted) {
-      showTashilSnackBar(context, _l10n.ltLiveDataRefreshed);
-    }
+    // TAS-959: no "refreshed" snackbar, onRefresh is not awaited.
   }
 
   String _formatTime(DateTime time) {

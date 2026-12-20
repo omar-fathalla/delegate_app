@@ -53,6 +53,8 @@ String supervisorDocFailureText(
       return l10n.docReplaceErrOtherBucket;
     case 'object_not_found':
       return l10n.docReplaceErrFileMissing;
+    case 'storage_check_failed':
+      return l10n.docReplaceErrStorageCheckFailed;
     case 'delegate_not_editable':
       return l10n.docReplaceErrDelegateNotEditable;
     case 'rejection_reason_required':

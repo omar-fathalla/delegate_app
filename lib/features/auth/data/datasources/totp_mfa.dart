@@ -29,6 +29,12 @@ const String totpSessionExpiredMessage =
     'انتهت مهلة التحقق. ارجع وأدخل كلمة المرور من جديد.';
 const String totpRecentLoginMessage =
     'لأمان حسابك، سجّل الخروج ثم ادخل من جديد، وبعدها فعّل التحقق بخطوتين.';
+const String totpUnverifiedEmailMessage =
+    'لازم تأكّد إيميل حسابك الأول قبل تفعيل التحقق بخطوتين. '
+    'ابعت رابط التأكيد وافتحه من إيميلك، وبعدين حاول تاني.';
+const String totpUnverifiedEmailCode = 'email_not_verified';
+const String totpVerificationEmailFailedMessage =
+    'تعذر إرسال رابط التأكيد. حاول مرة أخرى بعد شوية.';
 const String totpGenericMessage =
     'تعذر التحقق من الرمز حالياً. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
 
@@ -49,6 +55,10 @@ String totpErrorMessage(String code) {
       return totpSessionExpiredMessage;
     case 'requires-recent-login':
       return totpRecentLoginMessage;
+    // TAS-1054: Firebase refuses TOTP for an account whose email is not
+    // verified. It used to fall through to the «check your internet» text.
+    case 'unverified-email':
+      return totpUnverifiedEmailMessage;
     default:
       return totpGenericMessage;
   }
@@ -60,6 +70,7 @@ String totpErrorCode(String code) {
   if (message == totpInvalidCodeMessage) return 'invalid_mfa_code';
   if (message == totpSessionExpiredMessage) return 'mfa_session_expired';
   if (message == totpRecentLoginMessage) return 'requires_recent_login';
+  if (message == totpUnverifiedEmailMessage) return totpUnverifiedEmailCode;
   return 'mfa_failed';
 }
 
@@ -127,6 +138,14 @@ abstract class TotpEnrollmentClient {
   /// True when the user already has a second factor.
   Future<bool> isEnrolled();
 
+  /// True when Firebase will accept a TOTP enrollment for this account:
+  /// its email is verified (or it has no email). Reloads the user first so
+  /// a link opened a moment ago counts (TAS-1054).
+  Future<bool> isEmailVerified();
+
+  /// Sends the email verification link. Throws [AuthFailure].
+  Future<void> sendEmailVerification();
+
   /// Creates a new TOTP secret. Throws [AuthFailure].
   Future<TotpEnrollmentStart> start();
 
@@ -154,6 +173,33 @@ class FirebaseTotpEnrollmentClient implements TotpEnrollmentClient {
   Future<bool> isEnrolled() async {
     final factors = await _user.multiFactor.getEnrolledFactors();
     return factors.isNotEmpty;
+  }
+
+  @override
+  Future<bool> isEmailVerified() async {
+    final user = _user;
+    try {
+      await user.reload();
+    } on FirebaseAuthException catch (error) {
+      throw totpFailure(error);
+    }
+    final fresh = auth.currentUser ?? user;
+    if ((fresh.email ?? '').trim().isEmpty) return true;
+    return fresh.emailVerified;
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    try {
+      await _user.sendEmailVerification();
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(
+        totpVerificationEmailFailedMessage,
+        error.code == 'too-many-requests'
+            ? 'verification_email_throttled'
+            : 'verification_email_failed',
+      );
+    }
   }
 
   @override
