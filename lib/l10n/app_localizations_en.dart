@@ -12427,4 +12427,67 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trackingNotificationText =>
       'Your location is recorded until check-out';
+
+  @override
+  String get mpHomePulseTitle => 'Live Operations Pulse';
+
+  @override
+  String get mpHomePrivateLabelHub => 'Private Label Hub';
+
+  @override
+  String get mpHomePrivateLabelHubSubtitle =>
+      'All capture, audit, and report tools unified in one tab';
+
+  @override
+  String get mpHomeOpen => 'Open';
+
+  @override
+  String mpHomeWelcome(String name) {
+    return 'Welcome, $name';
+  }
+
+  @override
+  String get mpHomeRoleTitle => 'Marketing Promotion Manager';
+
+  @override
+  String get mpHomeResponsibilities => 'Core Responsibilities:';
+
+  @override
+  String get mpHomeDutyApproveTitle => 'Approve Photo Permissions';
+
+  @override
+  String get mpHomeDutyApproveSubtitle =>
+      'Review & approve company photo permission requests with departments & dates.';
+
+  @override
+  String get mpHomeDutyTasksSubtitle =>
+      'Send & monitor operational tasks to branch marketing specialists for display readiness.';
+
+  @override
+  String get mpHomeDutyAuditTitle => 'Audit Field Captured Photos';
+
+  @override
+  String get mpHomeDutyAuditSubtitle =>
+      'Review uploaded store photos from delegates across approved branches.';
+
+  @override
+  String get mpHomePendingRequests => 'Pending Requests';
+
+  @override
+  String get mpHomeActivePermissions => 'Active Permissions';
+
+  @override
+  String get mpHomeGuidanceTitle => 'Operational Best Practices';
+
+  @override
+  String get mpHomeGuidancePin =>
+      'Pin your assigned departments to filter relevant photo requests instantly.';
+
+  @override
+  String get mpHomeGuidanceContact =>
+      'Use the supervisor contact icon next to delete for fast phone & WhatsApp adjustments.';
+
+  @override
+  String get mpHomeGuidanceTasks =>
+      'Assign precise tasks to branch marketing specialists with store locations & requirements.';
 }
