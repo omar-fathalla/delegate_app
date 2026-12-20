@@ -14,6 +14,8 @@ import {
   supervisorBroadcastCompany,
   supervisorRecipientUids,
 } from "./supervisor_broadcast_push";
+import {needsServerText} from "./delegate_alert_text_logic";
+import {serverGeofenceText} from "./delegate_alert_text";
 
 admin.initializeApp();
 
@@ -186,9 +188,18 @@ export const onNotificationCreated = functions.firestore
   .document("notifications/{notificationId}")
   .onCreate(async (snap, context) => {
     const notification = snap.data();
-    const { delegateUid, title, body, organizationId, companyId, type, phoneNumber, taskId } = notification;
+    const { delegateUid, organizationId, companyId, type, phoneNumber, taskId } = notification;
+    let { title, body } = notification;
     // organizationId / companyId / type / taskId are still read below for
     // the broadcast branches; single-recipient data comes from pushDataFor.
+
+    // TAS-1066: a delegate's geofence alert gets the server's words, never
+    // the phone's (a modified app could fake the fake-GPS warning).
+    if (needsServerText(notification)) {
+      const text = await serverGeofenceText(admin.firestore(), snap.ref, notification);
+      title = text.title;
+      body = text.body;
+    }
 
     if (!title || !body) return null;
 
