@@ -87,6 +87,7 @@
     "test:e2e:tas713-mock-alert": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas713 \"node --test functions/test/delegate_tracking_mock.emulator.test.js\"",
     "test:rules:tas529": "bash scripts/emulators_exec.sh --only firestore --project demo-tas529 \"node --test test/rules/tas529-tracking-owner-fields.test.js\"",
     "test:rules:tas784": "bash scripts/emulators_exec.sh --only firestore --project demo-tas784 \"node --test test/rules/tas784-keeper-repair.test.js\"",
+    "test:scripts:tas501": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas501 \"node --test --test-concurrency=1 functions/test/delegate_public_id_backfill.emulator.test.js functions/test/delegate_public_id.emulator.test.js\"",
     "test:scripts:tas540": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas540 \"node --test --test-concurrency=1 functions/test/backfill_delegate_uid.test.js\"",
     "test:scripts:tas596": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas596 \"node --test --test-concurrency=1 functions/scripts/tas596-quarantine.emulator.test.js\"",
     "test:scripts:tas914": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore,auth --project demo-tas914 \"node --test --test-concurrency=1 functions/scripts/tas914-close-orphan-requests.emulator.test.js\"",

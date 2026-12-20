@@ -1,13 +1,19 @@
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
+import 'tz_subset_data.g.dart';
 
 /// Africa/Cairo helpers for civil calendar days (Live Tracking, etc.).
 ///
 /// Uses [package:timezone] with an explicit cached [tz.Location] for
-/// `Africa/Cairo`. Never calls [tz.setLocalLocation] and never uses device
-/// local / [DateTime.toLocal] for day math.
+/// `Africa/Cairo`. Never sets a device or company zone as [tz.local] (it stays
+/// UTC) and never uses device local / [DateTime.toLocal] for day math.
 ///
 /// Pinned dependency: `timezone: 0.11.2` (embedded IANA tzdb **2026e**, TAS-375).
+///
+/// TAS-1027: only the zones the app uses (`Africa/Cairo`, `Asia/Dubai`, see
+/// [tzSubsetZoneNames]) are loaded, from `tz_subset_data.g.dart`
+/// (`dart run tool/gen_tz_subset.dart`), instead of the whole IANA database
+/// (`package:timezone/data/latest.dart`, ~836 KB of the web main.dart.js).
 class CairoClock {
   CairoClock._();
 
@@ -18,7 +24,13 @@ class CairoClock {
   /// Safe to call more than once.
   static void ensureInitialized() {
     if (_initialized && _cairo != null) return;
-    tzdata.initializeTimeZones();
+    for (final location in buildTzSubsetLocations()) {
+      tz.timeZoneDatabase.add(location);
+    }
+    // Same state `initializeTimeZones()` left behind: tz.local is UTC (it is a
+    // `late` variable in package:timezone and would throw if never set).
+    tz.timeZoneDatabase.add(tz.UTC);
+    tz.setLocalLocation(tz.UTC);
     _cairo = tz.getLocation('Africa/Cairo');
     _initialized = true;
   }

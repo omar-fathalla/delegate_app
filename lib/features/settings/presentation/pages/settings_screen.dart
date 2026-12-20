@@ -20,7 +20,26 @@ import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/hr_account_pages.dart';
 import 'package:delegate_app/core/config/app_env.dart';
 import 'package:delegate_app/features/consent/employee_consent_screen.dart';
-import 'package:delegate_app/features/playground/playground_launcher.dart';
+import 'package:delegate_app/core/deferred/deferred_library_loader.dart';
+// TAS-1027: the playground is dev-only, so keep it out of main.dart.js.
+import 'package:delegate_app/features/playground/playground_launcher.dart'
+    deferred as playground;
+
+/// TAS-1027: loads the deferred playground library once (a failed load is
+/// dropped, so the next tap retries).
+final DeferredLibraryLoader _playgroundLoader = DeferredLibraryLoader(
+  playground.loadLibrary,
+);
+
+Future<void> _openPlayground(BuildContext context) async {
+  try {
+    await _playgroundLoader.ensureLoaded();
+  } catch (_) {
+    return;
+  }
+  if (!context.mounted) return;
+  await playground.PlaygroundLauncher.open(context);
+}
 
 class SettingsScreen extends StatelessWidget {
   final Delegate delegate;
@@ -243,7 +262,7 @@ class SettingsScreen extends StatelessWidget {
                     context: context,
                     icon: Symbols.widgets_rounded,
                     title: 'مكونات التصميم (نسخة المطورين)',
-                    onTap: () => PlaygroundLauncher.open(context),
+                    onTap: () => _openPlayground(context),
                   ),
                 FutureBuilder<PackageInfo>(
                   future: PackageInfo.fromPlatform(),
