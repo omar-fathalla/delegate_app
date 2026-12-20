@@ -594,13 +594,21 @@ class _AddBranchViewState extends State<_AddBranchView> {
               : null,
           backgroundColor: colorScheme.surface,
           body: SafeArea(
-            child: SingleChildScrollView(
+            // TAS-960: the save button ends the page, with no FAB or
+            // navigation bar under it (always opened as a route); a
+            // snackbar that stays (TAS-593) would cover it without the
+            // clearance.
+            child: SnackBarClearance(
+              builder: (context, clearance) => SingleChildScrollView(
+              key: const Key('add_branch_scroll'),
               physics: _isMapTouching
                   ? const NeverScrollableScrollPhysics()
                   : const ClampingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24.0,
-                vertical: 16.0,
+              padding: EdgeInsetsDirectional.fromSTEB(
+                24,
+                16,
+                24,
+                16 + clearance,
               ),
               child: Form(
                 key: _formKey,
@@ -1079,6 +1087,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                       width: double.infinity,
                       height: 54,
                       child: FilledButton.icon(
+                        key: const Key('add_branch_save'),
                         onPressed: isSaving ? null : _saveBranch,
                         icon: const Icon(Icons.save_outlined),
                         label: isSaving
@@ -1113,6 +1122,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         );

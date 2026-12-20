@@ -684,13 +684,17 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         _currentStatus != TaskStatus.cancelled;
     final hasNotes = (_task.notes ?? '').trim().isNotEmpty;
 
-    return ListView(
+    // TAS-960: the next-step / save / delete buttons end the page, with no
+    // FAB or navigation bar under them; a snackbar that stays (TAS-593)
+    // would cover them without the clearance.
+    return SnackBarClearance(
+      builder: (context, clearance) => ListView(
       key: const Key('task_read_view'),
-      padding: const EdgeInsetsDirectional.fromSTEB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         TashilSpacing.page,
         TashilSpacing.sm,
         TashilSpacing.page,
-        TashilSpacing.xxl,
+        TashilSpacing.xxl + clearance,
       ),
       children: [
         if (overdue > 0)
@@ -870,6 +874,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           ),
         ],
       ],
+      ),
     );
   }
 
@@ -879,10 +884,16 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     AppLocalizations l10n,
     ThemeData theme,
   ) {
-    return SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: TashilSpacing.page,
-                vertical: TashilSpacing.sm,
+    // TAS-960: same clearance for the sender's edit form (save / delete
+    // end it).
+    return SnackBarClearance(
+      builder: (context, clearance) => SingleChildScrollView(
+              key: const Key('task_edit_form'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                TashilSpacing.page,
+                TashilSpacing.sm,
+                TashilSpacing.page,
+                TashilSpacing.sm + clearance,
               ),
               // TAS-356: outlined fields, read-only values on Card.filled,
               // priority and status as kit ButtonGroups (C-06), the main
@@ -1174,7 +1185,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                   ],
                 ],
               ),
-            );
+            ),
+    );
   }
 
   /// A read-only value on the screen's one card style (TAS-356).
