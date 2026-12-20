@@ -686,19 +686,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       Row(
                         children: [
                           Expanded(
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.green,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    TashilRadius.medium,
-                                  ),
-                                ),
-                              ),
+                            // TAS-956: theme roles, no hand-picked green.
+                            child: FilledButton.icon(
                               onPressed: () {
                                 Navigator.pop(modalContext);
                                 _openPhone(phone);
@@ -706,27 +695,13 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               icon: const Icon(Icons.call_rounded, size: 20),
                               label: Text(
                                 AppLocalizations.of(context)!.mppPhoneCall,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
                               ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF25D366),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    TashilRadius.medium,
-                                  ),
-                                ),
-                              ),
+                            // TAS-956: tonal, no WhatsApp brand hex.
+                            child: FilledButton.tonalIcon(
                               onPressed: () {
                                 Navigator.pop(modalContext);
                                 _openWhatsApp(phone);
@@ -737,9 +712,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               ),
                               label: Text(
                                 AppLocalizations.of(context)!.whatsapp,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
                               ),
                             ),
                           ),
@@ -749,17 +721,20 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withValues(alpha: 0.1),
+                          color: TashilSemanticColors.of(
+                            context,
+                          ).warningContainer,
                           borderRadius: BorderRadius.circular(
                             TashilRadius.medium,
                           ),
-                          border: Border.all(color: Colors.orange.shade300),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               Icons.info_outline_rounded,
-                              color: Colors.orange,
+                              color: TashilSemanticColors.of(
+                                context,
+                              ).onWarningContainer,
                               size: 20,
                             ),
                             SizedBox(width: 8),
@@ -769,7 +744,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   context,
                                 )!.mppNoSupervisorPhone,
                                 style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: Colors.orange),
+                                    ?.copyWith(
+                                      color: TashilSemanticColors.of(
+                                        context,
+                                      ).onWarningContainer,
+                                    ),
                               ),
                             ),
                           ],
@@ -1530,14 +1509,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         ? const Icon(Icons.check_circle_rounded, size: 16)
                         : const Icon(Icons.apps_rounded, size: 16),
                     selected: isAll,
-                    selectedColor: colorScheme.primaryContainer,
-                    checkmarkColor: colorScheme.primary,
-                    labelStyle: TextStyle(
-                      color: isAll
-                          ? colorScheme.primary
-                          : colorScheme.onSurface,
-                      fontWeight: isAll ? FontWeight.bold : FontWeight.normal,
-                    ),
                     onSelected: (val) {
                       setSheetState(() => tempSelected.clear());
                     },
@@ -1552,16 +1523,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         ),
                       ),
                       selected: isSelected,
-                      selectedColor: colorScheme.primary,
-                      checkmarkColor: Colors.white,
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? Colors.white
-                            : colorScheme.onSurface,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.w500,
-                      ),
                       onSelected: (val) {
                         setSheetState(() {
                           if (val) {
@@ -1584,13 +1545,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
+                  // TAS-956: pinned is a state, not a warning: tertiary.
                   color: tempPinned
-                      ? Colors.amber.withValues(alpha: 0.15)
+                      ? colorScheme.tertiaryContainer
                       : colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(TashilRadius.large),
                   border: Border.all(
                     color: tempPinned
-                        ? Colors.amber.shade700
+                        ? colorScheme.tertiary
                         : colorScheme.outlineVariant,
                   ),
                 ),
@@ -1600,7 +1562,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                       Icons.push_pin_rounded,
                       size: 20,
                       color: tempPinned
-                          ? Colors.amber.shade900
+                          ? colorScheme.onTertiaryContainer
                           : colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 10),
@@ -1616,7 +1578,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: tempPinned
-                                      ? Colors.amber.shade900
+                                      ? colorScheme.onTertiaryContainer
                                       : colorScheme.onSurface,
                                 ),
                           ),
@@ -1636,10 +1598,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     ),
                     Switch(
                       value: tempPinned,
-                      activeTrackColor: Colors.amber.shade700,
+                      activeTrackColor: colorScheme.tertiary,
                       thumbColor: WidgetStateProperty.resolveWith((states) {
                         if (states.contains(WidgetState.selected)) {
-                          return Colors.white;
+                          return colorScheme.onTertiary;
                         }
                         return null;
                       }),
@@ -2019,94 +1981,51 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    ChoiceChip(
-                      label: Text(
+                    // TAS-956: FilterChip with theme defaults (the old choice chip is
+                    // not an M3 variant); one status at a time.
+                    for (final (key, label) in [
+                      (
+                        'all',
                         AppLocalizations.of(
                           context,
                         )!.sppFilterAll(permissions.length),
                       ),
-                      selected: _selectedStatusFilter == 'all',
-                      onSelected: (val) {
-                        if (val) {
-                          setState(() {
-                            _stopFocus();
-                            _selectedStatusFilter = 'all';
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(
+                      (
+                        'active',
                         AppLocalizations.of(
                           context,
                         )!.sppFilterActive(activeList.length),
                       ),
-                      selected: _selectedStatusFilter == 'active',
-                      selectedColor: Colors.green.withValues(alpha: 0.2),
-                      labelStyle: TextStyle(
-                        color: _selectedStatusFilter == 'active'
-                            ? Colors.green.shade800
-                            : null,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      onSelected: (val) {
-                        if (val) {
-                          setState(() {
-                            _stopFocus();
-                            _selectedStatusFilter = 'active';
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(
+                      (
+                        'pending',
                         AppLocalizations.of(
                           context,
                         )!.sppFilterPending(pendingList.length),
                       ),
-                      selected: _selectedStatusFilter == 'pending',
-                      selectedColor: Colors.orange.withValues(alpha: 0.2),
-                      labelStyle: TextStyle(
-                        color: _selectedStatusFilter == 'pending'
-                            ? Colors.orange.shade800
-                            : null,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      onSelected: (val) {
-                        if (val) {
-                          setState(() {
-                            _stopFocus();
-                            _selectedStatusFilter = 'pending';
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(
+                      (
+                        'expired',
                         AppLocalizations.of(
                           context,
                         )!.mppFilterExpiredRejected(expiredList.length),
                       ),
-                      selected: _selectedStatusFilter == 'expired',
-                      selectedColor: Colors.red.withValues(alpha: 0.2),
-                      labelStyle: TextStyle(
-                        color: _selectedStatusFilter == 'expired'
-                            ? Colors.red.shade800
-                            : null,
-                        fontWeight: FontWeight.bold,
+                    ])
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: TashilSpacing.sm,
+                        ),
+                        child: FilterChip(
+                          label: Text(label),
+                          selected: _selectedStatusFilter == key,
+                          onSelected: (val) {
+                            if (val) {
+                              setState(() {
+                                _stopFocus();
+                                _selectedStatusFilter = key;
+                              });
+                            }
+                          },
+                        ),
                       ),
-                      onSelected: (val) {
-                        if (val) {
-                          setState(() {
-                            _stopFocus();
-                            _selectedStatusFilter = 'expired';
-                          });
-                        }
-                      },
-                    ),
                   ],
                 ),
               ),
@@ -2246,12 +2165,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                           horizontal: 8,
                           vertical: 4,
                         ),
+                        // TAS-956: pending = warning container pair.
                         decoration: BoxDecoration(
-                          color: Colors.orange.withValues(alpha: 0.15),
+                          color: TashilSemanticColors.of(
+                            context,
+                          ).warningContainer,
                           borderRadius: BorderRadius.circular(
                             TashilRadius.small,
                           ),
-                          border: Border.all(color: Colors.orange.shade300),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -2259,7 +2180,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                             Icon(
                               Icons.schedule_rounded,
                               size: 13,
-                              color: Colors.orange,
+                              color: TashilSemanticColors.of(
+                                context,
+                              ).onWarningContainer,
                             ),
                             SizedBox(width: 4),
                             Text(
@@ -2268,7 +2191,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                               )!.mppStatusAwaitingApproval,
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
-                                    color: Colors.orange,
+                                    color: TashilSemanticColors.of(
+                                      context,
+                                    ).onWarningContainer,
                                     fontWeight: FontWeight.bold,
                                   ),
                             ),
@@ -2362,10 +2287,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.person_rounded,
                               size: 11,
-                              color: Colors.white,
+                              color: colorScheme.onPrimary,
                             ),
                             const SizedBox(width: 4),
                             ConstrainedBox(
@@ -2388,7 +2313,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 maxLines: 1,
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
-                                      color: Colors.white,
+                                      color: colorScheme.onPrimary,
                                       fontWeight: FontWeight.bold,
                                     ),
                               ),
@@ -2566,8 +2491,9 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   );
                                 },
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.red,
-                                  side: const BorderSide(color: Colors.red),
+                                  // Destructive action: error outline.
+                                  foregroundColor: colorScheme.error,
+                                  side: BorderSide(color: colorScheme.error),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                     vertical: 8,
@@ -2586,7 +2512,7 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              ElevatedButton.icon(
+                              FilledButton.icon(
                                 onPressed: () {
                                   context.read<PhotoPermissionBloc>().add(
                                     ApprovePermissionRequested(
@@ -2599,9 +2525,14 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                     ),
                                   );
                                 },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.green,
-                                  foregroundColor: Colors.white,
+                                // TAS-956: approve = success roles.
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: TashilSemanticColors.of(
+                                    context,
+                                  ).success,
+                                  foregroundColor: TashilSemanticColors.of(
+                                    context,
+                                  ).onSuccess,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                     vertical: 8,
@@ -2986,7 +2917,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
   }
 
   /// Compact status pill (TAS-392): container role + its on colour, no
-  /// border. Pending is the only state that asks for attention.
+  /// border. TAS-956: pending = warning, active = success; rejected and
+  /// expired are values, not errors, so they stay neutral.
   Widget _buildStatusBadge(PhotoPermission permission) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -2994,17 +2926,18 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
     final todayStart = DateTime(now.year, now.month, now.day);
     final status = permission.status.toLowerCase();
     final l10n = AppLocalizations.of(context)!;
+    final semantic = TashilSemanticColors.of(context);
 
     final (String label, Color bg, Color fg) = switch (status) {
       'pending' => (
         l10n.mppStatusAwaitingApproval,
-        colorScheme.tertiaryContainer,
-        colorScheme.onTertiaryContainer,
+        semantic.warningContainer,
+        semantic.onWarningContainer,
       ),
       'rejected' => (
         l10n.sppStatusRejected,
-        colorScheme.errorContainer,
-        colorScheme.onErrorContainer,
+        colorScheme.surfaceContainerHighest,
+        colorScheme.onSurfaceVariant,
       ),
       _ when permission.endDate.isBefore(todayStart) => (
         l10n.mppStatusExpired,
@@ -3018,8 +2951,8 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
       ),
       _ => (
         l10n.mppStatusActive,
-        colorScheme.primaryContainer,
-        colorScheme.onPrimaryContainer,
+        semantic.successContainer,
+        semantic.onSuccessContainer,
       ),
     };
     return Container(
