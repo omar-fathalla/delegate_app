@@ -113,7 +113,8 @@ void main() {
     expect(src, contains('Timestamp.fromDate(readFrom)'));
     expect(src, contains('kAttendanceDocIdKey: doc.id'));
     expect(src, contains('logsForDay(e.value, startOfDay, now)'));
-    expect(src, contains('l10n.hrAttFromYesterday(Bidi.ltr('));
+    // Whitespace-insensitive: dart format may break the call over lines.
+    expect(src, matches(RegExp(r'l10n\.hrAttFromYesterday\(\s*Bidi\.ltr\(')));
   });
 
   test('attendance_logs has the (scope, timestamp) indexes', () {

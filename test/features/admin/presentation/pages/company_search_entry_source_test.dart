@@ -34,10 +34,8 @@ void main() {
       'lib/features/admin/presentation/pages/admin_home_screen.dart',
     ).readAsStringSync();
     expect(src, contains("Key('admin_quick_company_search')"));
-    expect(
-      src,
-      contains("context.push(\n                '/admin/company-search',"),
-    );
+    // Whitespace-insensitive: dart format decides where the call breaks.
+    expect(src, matches(RegExp(r"context\.push\(\s*'/admin/company-search',")));
     expect(src, contains('extra: adminDelegate.organizationUID'));
   });
 

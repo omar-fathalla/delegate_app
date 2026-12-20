@@ -22,7 +22,8 @@ void main() {
     expect(header, contains('style: tt.titleMedium'));
     expect(
       header,
-      isNot(contains('headlineSmall?.copyWith(\n                fontWeight')),
+      // Whitespace-insensitive: dart format decides where the call breaks.
+      isNot(matches(RegExp(r'headlineSmall\?\.copyWith\(\s*fontWeight'))),
     );
     expect(header, isNot(contains('secondaryContainer')));
     expect(header, contains('Skeleton.circle'));
