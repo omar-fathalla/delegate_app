@@ -127,6 +127,38 @@ export interface PendingChange {
   newPhone: string;
   status: string;
   expiresAtMs: number;
+  /** TAS-967: the profile number when the change was requested ("" on old requests). */
+  oldPhone?: string;
+}
+
+/**
+ * TAS-967: once the new number is proven (it is on the delegate's Auth user,
+ * or the probe token was checked), a confirm that failed (network, closed
+ * sheet) may finish after the 15 min TTL, for this long. Only for requests
+ * that stored oldPhone, so a later edit by staff is never overwritten.
+ */
+export const PHONE_CHANGE_RESUME_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** TAS-967: true when the request may still finish at [nowMs]. */
+export function withinConfirmWindow(p: PendingChange, nowMs: number, proven: boolean): boolean {
+  if (nowMs <= p.expiresAtMs) return true;
+  return proven && !!p.oldPhone && nowMs <= p.expiresAtMs + PHONE_CHANGE_RESUME_MS;
+}
+
+/**
+ * TAS-967 (Grok note 2): staff (editDelegateProfile) may have changed the
+ * number after the request. A copy on a number that is neither the old nor
+ * the new one means the profile changed: the confirm must not overwrite it.
+ * Old requests (no oldPhone) keep the TTL as their only guard.
+ */
+export function profileChangedSince(p: PendingChange | null, ownPhones: string[]): boolean {
+  if (!p || !p.oldPhone) return false;
+  const old = normalizePhone(p.oldPhone);
+  const next = normalizePhone(p.newPhone);
+  return ownPhones.some((ph) => {
+    const n = normalizePhone(ph);
+    return n !== old && n !== next;
+  });
 }
 
 export function decideConfirm(input: {
@@ -140,11 +172,14 @@ export function decideConfirm(input: {
   if (!p || p.status !== "pending") {
     return deny("not-found", "no_request", "Start the phone change again.");
   }
-  if (input.nowMs > p.expiresAtMs) {
+  const auth = input.authPhoneE164 ? normalizePhone(input.authPhoneE164) : "";
+  const proven = !!auth && auth === p.newPhone;
+  // TAS-967: Firebase puts a number on the user only after an OTP on it, so
+  // the Auth number is the proof; past the TTL it still finishes the change.
+  if (!withinConfirmWindow(p, input.nowMs, proven)) {
     return deny("failed-precondition", "expired", "The request expired. Start again.");
   }
-  const auth = input.authPhoneE164 ? normalizePhone(input.authPhoneE164) : "";
-  if (!auth || auth !== p.newPhone) {
+  if (!proven) {
     return deny("failed-precondition", "phone_not_verified", "Verify the new number with the code first.");
   }
   if (input.otherDelegateWithPhone || input.staffWithPhone) {

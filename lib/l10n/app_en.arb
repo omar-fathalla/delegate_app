@@ -2696,7 +2696,6 @@
   "unpinDefaultGroup": "Unpin default group",
   "pinSelectedAsDefault": "Pin selected branches as default",
   "refreshFinesData": "Refresh fines data",
-  "finesDataRefreshed": "Fines data refreshed",
   "pinnedDefaultGroup": "Pinned default group",
   "showAll": "Show all",
   "mySummary": "Summary",
@@ -6094,7 +6093,6 @@
   "penPinnedDefaultBranches": "Pinned default branches",
   "penPinBranchesTooltip": "Pin the selected branches as the default on open",
   "penRefreshPenalties": "Refresh penalties",
-  "penPenaltiesRefreshed": "Penalties refreshed",
   "penTypeAllItems": "Penalty type: all items",
   "penItemLabel": "Item: {title}",
   "@penItemLabel": {
@@ -7034,10 +7032,6 @@
   },
   "ltCloseRoute": "Close route",
   "@ltCloseRoute": {
-    "description": "TAS-730 live tracking / photo permissions"
-  },
-  "ltLiveDataRefreshed": "Live tracking data refreshed",
-  "@ltLiveDataRefreshed": {
     "description": "TAS-730 live tracking / photo permissions"
   },
   "ltDelegatesCount": "Delegates ({count})",
@@ -10121,6 +10115,26 @@
   "@totpGenericError": {
     "description": "TAS-746 OTP / two-step verification screens"
   },
+  "totpEmailUnverified": "Verify your account's email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I've verified it”.",
+  "@totpEmailUnverified": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpSendVerificationEmail": "Send verification link",
+  "@totpSendVerificationEmail": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpVerificationEmailSent": "We sent a verification link to your email. Open it, then tap “I've verified it”.",
+  "@totpVerificationEmailSent": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpEmailVerifiedRetry": "I've verified it",
+  "@totpEmailVerifiedRetry": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpVerificationEmailFailed": "Couldn't send the verification link. Try again in a little while.",
+  "@totpVerificationEmailFailed": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
   "mfaUnsupported": "This account uses a two-step verification method the app doesn't support. Please contact technical support.",
   "@mfaUnsupported": {
     "description": "TAS-746 OTP / two-step verification screens"
@@ -10553,6 +10567,8 @@
   "@docReplaceErrOtherBucket": {"description": "TAS-902 document replace/review refusal (details.reason)"},
   "docReplaceErrFileMissing": "The file isn't in storage. Upload it again, then try again.",
   "@docReplaceErrFileMissing": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrStorageCheckFailed": "We couldn't check the document file right now. Try again.",
+  "@docReplaceErrStorageCheckFailed": {"description": "TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed"},
   "docReplaceErrDelegateNotEditable": "This delegate was deleted or disabled, so their documents can't be changed.",
   "@docReplaceErrDelegateNotEditable": {"description": "TAS-902 document replace/review refusal (details.reason)"},
   "docReplaceErrRejectionReasonRequired": "Write the reason for the rejection.",
@@ -10599,6 +10615,18 @@
   "@adfFixErrors": {"description": "TAS-925 add delegate form"},
   "adfAlreadyInCompany": "This delegate is already registered in the company.",
   "@adfAlreadyInCompany": {"description": "TAS-925 add delegate form"},
+  "adfBlockPendingRequest": "This delegate already has a request under review. A new request can't be sent until it is reviewed.",
+  "@adfBlockPendingRequest": {"description": "TAS-963 add delegate duplicate check"},
+  "adfBlockAlreadyInCompany": "This delegate is already registered in the company and is linked automatically to every company chain. To add a new chain, use «Add chains to the company».",
+  "@adfBlockAlreadyInCompany": {"description": "TAS-963 add delegate duplicate check"},
+  "adfLookupFailed": "Couldn't check the registered delegates. Try again.",
+  "@adfLookupFailed": {"description": "TAS-963 add delegate duplicate check"},
+  "adfLookupMultipleIdentities": "More than one identity was found for the same delegate in this company. Contact technical support.",
+  "@adfLookupMultipleIdentities": {"description": "TAS-963 add delegate duplicate check"},
+  "adfLookupPhoneWithoutNationalId": "This phone number belongs to a delegate without a confirmed national ID. This request can't be linked to that identity. Check the national ID and phone number.",
+  "@adfLookupPhoneWithoutNationalId": {"description": "TAS-963 add delegate duplicate check"},
+  "adfLookupPhoneNationalIdMismatch": "This phone number belongs to a delegate with a different national ID. This request can't be linked to that identity. Check the national ID and phone number.",
+  "@adfLookupPhoneNationalIdMismatch": {"description": "TAS-963 add delegate duplicate check"},
   "adfUploadProfilePhoto": "Upload the delegate's personal photo.",
   "@adfUploadProfilePhoto": {"description": "TAS-925 add delegate form"},
   "adfUploadIdPhotos": "Upload the national ID card photos (front and back).",

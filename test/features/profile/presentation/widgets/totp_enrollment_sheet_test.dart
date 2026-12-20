@@ -15,17 +15,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class _FakeEnrollment implements TotpEnrollmentClient {
-  _FakeEnrollment({this.enrolled = false, this.startError});
+  _FakeEnrollment({
+    this.enrolled = false,
+    this.startError,
+    this.emailVerified = true,
+    this.sendError,
+  });
 
   bool enrolled;
+  bool emailVerified;
   final Failure? startError;
+  final Failure? sendError;
   final finished = <String>[];
+  int verificationEmails = 0;
+  int starts = 0;
 
   @override
   Future<bool> isEnrolled() async => enrolled;
 
   @override
+  Future<bool> isEmailVerified() async => emailVerified;
+
+  @override
+  Future<void> sendEmailVerification() async {
+    final error = sendError;
+    if (error != null) throw error;
+    verificationEmails++;
+  }
+
+  @override
   Future<TotpEnrollmentStart> start() async {
+    starts++;
     final error = startError;
     if (error != null) throw error;
     return const TotpEnrollmentStart(
@@ -363,6 +383,94 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(_en.totpEnrollAlreadyOn), findsOneWidget);
       expect(arabic, findsNothing);
+    });
+  });
+
+  // TAS-1054: an unverified email used to end in «check your internet».
+  group('TAS-1054 unverified email', () {
+    test('unverified-email maps to its own message and code', () {
+      expect(totpErrorMessage('unverified-email'), totpUnverifiedEmailMessage);
+      expect(totpErrorCode('unverified-email'), totpUnverifiedEmailCode);
+      expect(totpErrorMessage('unverified-email'), isNot(totpGenericMessage));
+    });
+
+    testWidgets('checks the email first, sends the link, then enrolls', (
+      tester,
+    ) async {
+      final client = _FakeEnrollment(emailVerified: false);
+      await tester.pumpWidget(
+        _host(TotpEnrollmentPanel(client: client, onClose: () {})),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(_ar.totpEmailUnverified), findsOneWidget);
+      expect(find.text(_ar.totpGenericError), findsNothing);
+      expect(find.byType(QrImageView), findsNothing);
+      expect(client.starts, 0, reason: 'no TOTP secret before the email');
+
+      await tester.tap(find.byKey(const ValueKey('totp_send_verification')));
+      await tester.pumpAndSettle();
+      expect(client.verificationEmails, 1);
+      expect(find.text(_ar.totpVerificationEmailSent), findsOneWidget);
+
+      // Still unverified: «I've verified it» keeps the same step.
+      await tester.tap(find.text(_ar.totpEmailVerifiedRetry));
+      await tester.pumpAndSettle();
+      expect(find.text(_ar.totpEmailUnverified), findsOneWidget);
+      expect(client.starts, 0);
+
+      client.emailVerified = true;
+      await tester.tap(find.text(_ar.totpEmailVerifiedRetry));
+      await tester.pumpAndSettle();
+      expect(client.starts, 1);
+      expect(find.byType(QrImageView), findsOneWidget);
+    });
+
+    testWidgets('unverified-email from start() shows the same step', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          TotpEnrollmentPanel(
+            client: _FakeEnrollment(
+              startError: AuthFailure(
+                totpErrorMessage('unverified-email'),
+                totpErrorCode('unverified-email'),
+              ),
+            ),
+            onClose: () {},
+          ),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(_en.totpEmailUnverified), findsOneWidget);
+      expect(find.text(_en.totpSendVerificationEmail), findsOneWidget);
+      expect(find.text(_en.totpGenericError), findsNothing);
+    });
+
+    testWidgets('a failed send shows its own error', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          TotpEnrollmentPanel(
+            client: _FakeEnrollment(
+              emailVerified: false,
+              sendError: const AuthFailure(
+                totpVerificationEmailFailedMessage,
+                'verification_email_throttled',
+              ),
+            ),
+            onClose: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('totp_send_verification')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_ar.totpVerificationEmailFailed), findsOneWidget);
+      expect(find.text(_ar.totpVerificationEmailSent), findsNothing);
     });
   });
 }
