@@ -117,6 +117,18 @@ abstract class AppLocalizations {
   /// **'Delegate sessions and forced logout'**
   String get adminMenuSessionControl;
 
+  /// TAS-1011 app bar title of the super admin session control screen
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions and forced logout'**
+  String get adminSessionControlTitle;
+
+  /// TAS-1011 app bar subtitle of the super admin session control screen
+  ///
+  /// In en, this message translates to:
+  /// **'Direct admin control to make delegates verify again'**
+  String get adminSessionControlSubtitle;
+
   /// TAS-953 admin header menu item
   ///
   /// In en, this message translates to:

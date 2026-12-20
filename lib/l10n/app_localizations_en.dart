@@ -20,6 +20,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminMenuSessionControl => 'Delegate sessions and forced logout';
 
   @override
+  String get adminSessionControlTitle => 'Sessions and forced logout';
+
+  @override
+  String get adminSessionControlSubtitle =>
+      'Direct admin control to make delegates verify again';
+
+  @override
   String get adminMenuManageDelegates => 'Delegates — edit and suspend';
 
   @override
