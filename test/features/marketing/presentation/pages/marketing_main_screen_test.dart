@@ -377,6 +377,34 @@ void main() {
     },
   );
 
+  // TAS-1077: in English the header menu has no Arabic item (الملف الشخصي,
+  // تقارير الصور الميدانية, المخالفات والغرامات were fixed Arabic).
+  for (final role in [UserRole.marketing, UserRole.marketingPromotion]) {
+    testWidgets('English header menu has no Arabic: ${role.name}', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildTestApp(
+          MarketingMainScreen(delegate: _createDelegateWithRole(role)),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pump(const Duration(milliseconds: 300));
+      final items = find.byWidgetPredicate((w) => w is PopupMenuItem<String>);
+      expect(items, findsWidgets);
+      final arabic = RegExp('[\u0600-\u06FF]');
+      final texts = find
+          .descendant(of: items, matching: find.byType(Text))
+          .evaluate()
+          .map((e) => (e.widget as Text).data ?? '')
+          .toList();
+      expect(texts, isNotEmpty);
+      expect(texts.where(arabic.hasMatch), isEmpty, reason: '$texts');
+    });
+  }
+
   // TAS-854: the bottom bar follows the app language for both lists.
   Future<List<String>> navLabels(
     WidgetTester tester,

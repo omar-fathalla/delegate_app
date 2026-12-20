@@ -3388,11 +3388,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get companiesCount => 'عدد الشركات';
 
   @override
-  String companiesN(Object count) {
-    return '$count شركة';
-  }
-
-  @override
   String get filterByCompany => 'تصفية حسب الشركة:';
 
   @override
@@ -12325,6 +12320,168 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get trackingNotificationText => 'موقعك بيتسجل لحد الانصراف';
+
+  @override
+  String get sadReceiptsIntro =>
+      'إحصائيات إيصالات الدفع الإلكتروني والنظام لحظة بلحظة مع التحديث المباشر.';
+
+  @override
+  String get sadReceiptsStatsTitle => 'إحصائيات إيصالات الدفع';
+
+  @override
+  String get sadUploadedWithPhoto => 'مرفوعة بالصورة';
+
+  @override
+  String get sadUploadedWithPhotoSub => 'إيصال دفع إلكتروني مخزن';
+
+  @override
+  String get sadEmptyPending => 'ملفات فارغة / معلقة';
+
+  @override
+  String get sadEmptyPendingSub => 'بدون صورة أو لم يتم الرفع';
+
+  @override
+  String get sadApprovedReceipts => 'إيصالات معتمدة';
+
+  @override
+  String get sadApprovedReceiptsSub => 'تمت مراجعتها واعتمادها';
+
+  @override
+  String get sadCompanyDeduction => 'خصم من الشركة';
+
+  @override
+  String get sadCompanyDeductionSub => 'مندوب بنظام الخصم';
+
+  @override
+  String get sadQuickActions => 'إجراءات سريعة';
+
+  @override
+  String get sadDelegateSubscriptionRequests => 'طلبات اشتراك المناديب';
+
+  @override
+  String get sadReceiptsReport => 'تقرير الإيصالات';
+
+  @override
+  String get sadSubscriptionsFinancialReport => 'التقرير المالي للاشتراكات';
+
+  @override
+  String get sadPhotosAndPermissions => 'الصور وأذونات التصوير';
+
+  @override
+  String get sadAddBranch => 'إضافة فرع';
+
+  @override
+  String get sadCreateAdmin => 'إنشاء أدمن جديد';
+
+  @override
+  String get sadFinesSettings => 'إعدادات الغرامات';
+
+  @override
+  String get sadWalletsAndDues => 'إدارة المحافظ والمستحقات';
+
+  @override
+  String get sadManagersAndSupport => 'إدارة المديرين والدعم الفني';
+
+  @override
+  String get sadPrivateLabelPermissions => 'صلاحيات Private Label';
+
+  @override
+  String get sadFeedbackIntro =>
+      'لوحة متابعة المقترحات والشكاوى وبلاغات مشاكل الفروع والمستخدمين.';
+
+  @override
+  String get sadFeedbackStatsTitle => 'إحصائيات إدارة المقترحات والشكاوى';
+
+  @override
+  String get sadTotalSuggestions => 'إجمالي المقترحات';
+
+  @override
+  String get sadTotalSuggestionsSub => 'مقترح وشكوى مبعوثة';
+
+  @override
+  String get sadUnderReview => 'قيد المراجعة';
+
+  @override
+  String get sadUnderReviewSub => 'في انتظار رد الدعم الفني';
+
+  @override
+  String get sadInProgress => 'قيد المعالجة';
+
+  @override
+  String get sadInProgressSub => 'جاري العمل عليها';
+
+  @override
+  String get sadResolved => 'تم الحل والمكالمة';
+
+  @override
+  String get sadResolvedSub => 'مقترح وشكوى مكتملة';
+
+  @override
+  String get sadDelegateSessions => 'إدارة جلسات المناديب';
+
+  @override
+  String get sadManageSuggestions => 'إدارة المقترحات';
+
+  @override
+  String get sadFakeDetection => 'كشف التزييف والأجهزة';
+
+  @override
+  String get sadBroadcastNotifications => 'بث الإشعارات السحابية';
+
+  @override
+  String get sadMarketingManagement => 'إدارة التسويق';
+
+  @override
+  String get sadFinesLog => 'سجل الغرامات والمخالفات';
+
+  @override
+  String get sadLatestFeedback => 'أحدث المقترحات والشكاوى الواردة';
+
+  @override
+  String get sadViewAll => 'عرض الكل';
+
+  @override
+  String get sadNoFeedback => 'لا توجد مقترحات أو شكاوى مسجلة حتى الآن';
+
+  @override
+  String sadWelcome(String name) {
+    return 'أهلاً بك، $name';
+  }
+
+  @override
+  String sadDelegatesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مندوب',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sadStatsLoadFailed(String error) {
+    return 'فشل تحميل الإحصائيات: $error';
+  }
+
+  @override
+  String get ppActionRequestCanceled => 'تم إلغاء طلب التصوير.';
+
+  @override
+  String get ppActionRequestCancelFailed =>
+      'تعذّر إلغاء طلب التصوير. جرّب تاني.';
+
+  @override
+  String get ppActionPermissionDeleteFailed =>
+      'تعذّر حذف إذن التصوير. جرّب تاني.';
+
+  @override
+  String get marketingMenuFieldPhotoReports => 'تقارير الصور الميدانية';
+
+  @override
+  String get logoutConfirmSemantics => 'تأكيد تسجيل الخروج';
+
+  @override
+  String get hrShellNavAttendance => 'الحضور';
 
   @override
   String get mpHomePulseTitle => 'المؤشرات والنبض اللحظي';

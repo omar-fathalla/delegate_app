@@ -5959,12 +5959,6 @@ abstract class AppLocalizations {
   /// **'Companies'**
   String get companiesCount;
 
-  /// No description provided for @companiesN.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} companies'**
-  String companiesN(Object count);
-
   /// No description provided for @filterByCompany.
   ///
   /// In en, this message translates to:
@@ -20722,6 +20716,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your location is recorded until check-out'**
   String get trackingNotificationText;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Live statistics of electronic payment receipts and the system, updated in real time.'**
+  String get sadReceiptsIntro;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Payment receipt statistics'**
+  String get sadReceiptsStatsTitle;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded with a photo'**
+  String get sadUploadedWithPhoto;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Stored electronic payment receipt'**
+  String get sadUploadedWithPhotoSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Empty / pending files'**
+  String get sadEmptyPending;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'No photo, or not uploaded'**
+  String get sadEmptyPendingSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Approved receipts'**
+  String get sadApprovedReceipts;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed and approved'**
+  String get sadApprovedReceiptsSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction'**
+  String get sadCompanyDeduction;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates on the deduction plan'**
+  String get sadCompanyDeductionSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Quick actions'**
+  String get sadQuickActions;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate subscription requests'**
+  String get sadDelegateSubscriptionRequests;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Receipts report'**
+  String get sadReceiptsReport;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Subscriptions financial report'**
+  String get sadSubscriptionsFinancialReport;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Photos and photo permissions'**
+  String get sadPhotosAndPermissions;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Add a branch'**
+  String get sadAddBranch;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new admin'**
+  String get sadCreateAdmin;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Fines settings'**
+  String get sadFinesSettings;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Wallets and dues'**
+  String get sadWalletsAndDues;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Managers and technical support'**
+  String get sadManagersAndSupport;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Private Label permissions'**
+  String get sadPrivateLabelPermissions;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Follow suggestions, complaints, and branch and user problem reports.'**
+  String get sadFeedbackIntro;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions and complaints statistics'**
+  String get sadFeedbackStatsTitle;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Total suggestions'**
+  String get sadTotalSuggestions;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions and complaints sent'**
+  String get sadTotalSuggestionsSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Under review'**
+  String get sadUnderReview;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for technical support'**
+  String get sadUnderReviewSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get sadInProgress;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Being worked on'**
+  String get sadInProgressSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved and called'**
+  String get sadResolved;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Completed suggestions and complaints'**
+  String get sadResolvedSub;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate sessions'**
+  String get sadDelegateSessions;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Manage suggestions'**
+  String get sadManageSuggestions;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Fake location and device detection'**
+  String get sadFakeDetection;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud notification broadcast'**
+  String get sadBroadcastNotifications;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Marketing management'**
+  String get sadMarketingManagement;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Fines and violations log'**
+  String get sadFinesLog;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Latest suggestions and complaints'**
+  String get sadLatestFeedback;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get sadViewAll;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'No suggestions or complaints yet'**
+  String get sadNoFeedback;
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome, {name}'**
+  String sadWelcome(String name);
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 delegate} other{{count} delegates}}'**
+  String sadDelegatesCount(int count);
+
+  /// TAS-1077 super admin dashboard (English text)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the statistics: {error}'**
+  String sadStatsLoadFailed(String error);
+
+  /// TAS-1065 HR snackbar after cancelling a photo request
+  ///
+  /// In en, this message translates to:
+  /// **'Photo request cancelled.'**
+  String get ppActionRequestCanceled;
+
+  /// TAS-1065 HR snackbar when cancelling a photo request fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t cancel the photo request. Try again.'**
+  String get ppActionRequestCancelFailed;
+
+  /// TAS-1065 snackbar when deleting a photo permission fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the photo permission. Try again.'**
+  String get ppActionPermissionDeleteFailed;
+
+  /// TAS-1077 promotion header menu item
+  ///
+  /// In en, this message translates to:
+  /// **'Field photo reports'**
+  String get marketingMenuFieldPhotoReports;
+
+  /// TAS-1077 screen reader label of the logout confirm button
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm logout'**
+  String get logoutConfirmSemantics;
+
+  /// TAS-1075 HR phone NavigationBar attendance tab: short enough for 72dp at the bar's 1.3 text scale cap
+  ///
+  /// In en, this message translates to:
+  /// **'Check-ins'**
+  String get hrShellNavAttendance;
 
   /// TAS-1059: promotion home (mpHomePulseTitle).
   ///
