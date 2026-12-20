@@ -34,22 +34,23 @@ async function resolveScopeKeys(data: Record<string, unknown>): Promise<string[]
   const delegateUid = str(data.delegateUid);
   if (delegateUid) {
     try {
-      // TAS-938 (Grok note 4): the doc of this id first (delegateLoginV2
-      // writes the primary's id); with none, the newest doc that lists the
-      // id, so an old primary's stale doc never wins.
+      // TAS-938 (Grok 20 Dec note 2-b): the newest sign-in among the doc of
+      // this id and every doc that lists it (updatedAt is the sign-in's own
+      // time; a rebuild writes refreshedAt), so an old primary's doc never
+      // wins over a later primary's.
       const col = admin.firestore().collection(DELEGATE_MEMBERSHIPS_COLLECTION);
-      const own = await col.doc(delegateUid).get();
-      let m: Record<string, unknown> = {};
-      if (own.exists) {
-        m = own.data() || {};
-      } else {
-        const snap = await col.where("delegateIds", "array-contains", delegateUid).limit(20).get();
-        const newest = pickNewestMembership(snap.docs.map((d) => {
-          const t = d.get("updatedAt") as {toMillis?: () => number} | undefined;
-          return {data: d.data(), updatedAtMs: t && typeof t.toMillis === "function" ? t.toMillis() : 0};
-        }));
-        m = newest ? newest.data : {};
-      }
+      const [own, snap] = await Promise.all([
+        col.doc(delegateUid).get(),
+        col.where("delegateIds", "array-contains", delegateUid).limit(20).get(),
+      ]);
+      const ms = (d: FirebaseFirestore.DocumentSnapshot) => {
+        const t = d.get("updatedAt") as {toMillis?: () => number} | undefined;
+        return {data: d.data() || {}, updatedAtMs: t && typeof t.toMillis === "function" ? t.toMillis() : 0};
+      };
+      const candidates = snap.docs.filter((d) => d.id !== delegateUid).map(ms);
+      if (own.exists) candidates.push(ms(own));
+      const newest = pickNewestMembership(candidates);
+      const m: Record<string, unknown> = newest ? newest.data : {};
       if (Array.isArray(m.orgIds)) orgIds.push(...m.orgIds);
       if (Array.isArray(m.companyIds)) companyIds.push(...m.companyIds);
     } catch (e) {
