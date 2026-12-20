@@ -66,3 +66,26 @@ test("pickNewestMembership takes the newest updatedAt (old primary loses)", () =
   assert.equal(out.id, "new");
   assert.equal(L.pickNewestMembership([]), null);
 });
+
+// TAS-938 (Grok 20 Dec): review fixes.
+test("(أ) note 1: every live link of the remaining ids is asked to sign in again, not only the primary's", () => {
+  // A (primary) in o1, B (another id) in o2, C deleted in o3. The app may be open on B.
+  const next = {delegateIds: ["A", "B"], orgIds: ["o1", "o2"], companyIds: ["c1", "c2"]};
+  const docs = [doc("o1", "c1", "A"), doc("o2", "c2", "B"), doc("o3", "c3", "C"),
+    doc("o2", "c2", "X"), doc("o1", "c2", "B", {status: "deleted", phoneNumber: "1"})];
+  assert.deepEqual(L.reloginPaths(next, docs, p("o3", "c3", "C")), [p("o1", "c1", "A"), p("o2", "c2", "B")]);
+});
+
+test("note 3: the span of candidate paths shows when the 300 cap cuts", () => {
+  const m = {delegateIds: ["A"], orgIds: Array.from({length: 18}, (_, i) => `o${i}`),
+    companyIds: Array.from({length: 18}, (_, i) => `c${i}`)};
+  assert.equal(L.membershipCandidateCount(m), 324);
+  assert.equal(L.membershipCandidatePaths(m).length, 300);
+});
+
+test("(ج) note 2-b: the newest sign-in wins even when the request names the old primary", () => {
+  const oldPrimary = {data: {delegateIds: ["A", "B"], orgIds: ["o1", "o3"]}, updatedAtMs: 1000};
+  const newPrimary = {data: {delegateIds: ["A", "B"], orgIds: ["o1", "o3", "o4"]}, updatedAtMs: 5000};
+  assert.equal(L.pickNewestMembership([newPrimary, oldPrimary]), newPrimary);
+  assert.equal(L.pickNewestMembership([oldPrimary, newPrimary]), newPrimary);
+});

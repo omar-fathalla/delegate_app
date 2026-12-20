@@ -13,10 +13,11 @@ import {
   LinkDocView,
   MEMBERSHIP_CHANGED_CODE,
   MEMBERSHIP_CHANGED_REASON,
-  isLiveLink,
+  membershipCandidateCount,
   membershipCandidatePaths,
   readMembershipLists,
   rebuildMembership,
+  reloginPaths,
   sameMembership,
 } from "./delegate_membership_refresh_logic";
 import {identityMatchSkipReason, planRequestOnDelegateDeleted} from "./check_delegate_duplicate_logic";
@@ -364,10 +365,11 @@ function updatedAtMs(v: unknown): number {
  * every stored chain x company x id (copies with no `uid`). No live link
  * left -> the doc is deleted. The write is in a transaction that skips the
  * doc when delegateLoginV2 rewrote it meanwhile (updatedAt moved), so a
- * newer sign-in is never overwritten. When the lists changed and the
- * primary still has a live doc, the primary is asked to sign in again
- * (requireReLogin, TAS-807), so its stored claims are rebuilt too (Grok
- * note 3, option 2: link deletes are rare).
+ * newer sign-in is never overwritten; the rebuild keeps updatedAt and
+ * writes refreshedAt. When the lists changed, every live link of the
+ * remaining ids is asked to sign in again (requireReLogin, TAS-807, on
+ * whichever copy the app is open), so the stored claims are rebuilt too
+ * (Grok note 3, option 2: link deletes are rare; 20 Dec note 1).
  */
 async function refreshDelegateMemberships(
   db: admin.firestore.Firestore,
@@ -386,16 +388,30 @@ async function refreshDelegateMemberships(
       docs.push({path: d.ref.path, id: d.id, data: d.data()});
     };
     for (const id of stored.delegateIds) {
-      const byUid = await db.collectionGroup("delegates").where("uid", "==", id).limit(50).get();
+      const byUid = await db.collectionGroup("delegates").where("uid", "==", id).limit(200).get();
+      if (byUid.size >= 200) {
+        functions.logger.warn("onDelegateLinkDeleted uid lookup hit its limit", {membership: m.id, id});
+      }
       byUid.docs.forEach(add);
     }
     const paths = membershipCandidatePaths(stored);
+    if (membershipCandidateCount(stored) > paths.length) {
+      // Grok 20 Dec note 3: copies with no uid past the cap are not read.
+      functions.logger.warn("onDelegateLinkDeleted candidate paths capped", {
+        membership: m.id, span: membershipCandidateCount(stored), read: paths.length,
+      });
+    }
     for (let i = 0; i < paths.length; i += 100) {
       const refs = paths.slice(i, i + 100).map((p) => db.doc(p));
       if (refs.length > 0) (await db.getAll(...refs)).forEach(add);
     }
     const next = rebuildMembership(stored, docs, deletedPath);
     const readAt = updatedAtMs(m.get("updatedAt"));
+    // Grok 20 Dec notes 2 and 4: updatedAt stays the sign-in's own time (a
+    // rebuild never makes an old primary's doc look newer than a later
+    // sign-in), the rebuild writes refreshedAt. Only a sign-in (updatedAt
+    // moved) skips the doc; another rebuild meanwhile does not: both rebuild
+    // from the live links, so the later write is as right as the first.
     const outcome = await db.runTransaction(async (tx) => {
       const again = await tx.get(m.ref);
       if (!again.exists) return "gone";
@@ -404,10 +420,11 @@ async function refreshDelegateMemberships(
         tx.delete(m.ref);
         return "deleted";
       }
-      if (sameMembership(next, stored)) return "unchanged";
+      if (sameMembership(next, readMembershipLists(again.data()))) return "unchanged";
       tx.set(m.ref, {
         ...next,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: again.get("updatedAt") ?? null,
+        refreshedAt: admin.firestore.FieldValue.serverTimestamp(),
         source: "onDelegateLinkDeleted",
       });
       return "rebuilt";
@@ -416,10 +433,8 @@ async function refreshDelegateMemberships(
       path: deletedPath, membership: m.id, outcome,
       before: stored.delegateIds.length, after: next ? next.delegateIds.length : 0,
     });
-    if (outcome !== "rebuilt") continue;
-    const primaryLive = docs
-      .filter((d) => d.id === m.id && isLiveLink(d, new Set([m.id]), deletedPath))
-      .map((d) => d.path);
+    if (outcome !== "rebuilt" || next === null) continue;
+    const primaryLive = reloginPaths(next, docs, deletedPath);
     if (primaryLive.length === 0) continue;
     const fields = forceLogoutFields(
       {reason: MEMBERSHIP_CHANGED_REASON, by: "system:onDelegateLinkDeleted", code: MEMBERSHIP_CHANGED_CODE},
