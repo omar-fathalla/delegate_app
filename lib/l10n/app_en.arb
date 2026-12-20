@@ -930,6 +930,115 @@
   "@privacyPolicy": {
     "description": "Privacy policy setting label"
   },
+  "employeeConsentTitle": "Your privacy at work",
+  "@employeeConsentTitle": {
+    "description": "TAS-850 consent screen title (Document 03 part b)"
+  },
+  "employeeConsentBody": "Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Photos you take are saved with the branch, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.",
+  "@employeeConsentBody": {
+    "description": "TAS-850 consent text, verbatim from Document 03 part (b). Changing it needs kEmployeeConsentVersion raised."
+  },
+  "employeeConsentBox1": "I have read the Privacy Policy and understand how my location and photos are used.",
+  "@employeeConsentBox1": {
+    "description": "TAS-850 checkbox 1"
+  },
+  "employeeConsentBox2": "I consent to location use during my work sessions only.",
+  "@employeeConsentBox2": {
+    "description": "TAS-850 checkbox 2"
+  },
+  "employeeConsentBox3": "I explicitly consent to my data being stored and processed outside my country of work.",
+  "@employeeConsentBox3": {
+    "description": "TAS-850 checkbox 3"
+  },
+  "employeeConsentRequired": "Required",
+  "@employeeConsentRequired": {
+    "description": "TAS-850 note under checkbox 1"
+  },
+  "employeeConsentRequiredGps": "Required to use GPS attendance",
+  "@employeeConsentRequiredGps": {
+    "description": "TAS-850 note under checkbox 2"
+  },
+  "employeeConsentRequiredApp": "Required to use the app",
+  "@employeeConsentRequiredApp": {
+    "description": "TAS-850 note under checkbox 3"
+  },
+  "employeeConsentAccept": "Accept and continue",
+  "@employeeConsentAccept": {
+    "description": "TAS-850 accept button"
+  },
+  "employeeConsentNotNow": "Not now",
+  "@employeeConsentNotNow": {
+    "description": "TAS-850 not now button"
+  },
+  "employeeConsentReadPolicy": "Read the Privacy Policy",
+  "@employeeConsentReadPolicy": {
+    "description": "TAS-850 read policy button"
+  },
+  "employeeConsentLimitedTitle": "Consent not given yet",
+  "@employeeConsentLimitedTitle": {
+    "description": "TAS-850 limited screen title"
+  },
+  "employeeConsentLimitedBody": "You can't use the app before you consent to how your data is stored and processed. You can review the consent at any time, read the Privacy Policy, or log out.",
+  "@employeeConsentLimitedBody": {
+    "description": "TAS-850 limited screen text after Not now"
+  },
+  "employeeConsentReview": "Review consent",
+  "@employeeConsentReview": {
+    "description": "TAS-850 limited screen button"
+  },
+  "employeeConsentGpsPaused": "GPS attendance is paused until you consent to location use. You can consent in Settings, or ask HR to record your attendance manually.",
+  "@employeeConsentGpsPaused": {
+    "description": "TAS-850 card when box 2 is not given"
+  },
+  "employeeConsentSettingsTitle": "Privacy and consent",
+  "@employeeConsentSettingsTitle": {
+    "description": "TAS-850 settings tile and page title"
+  },
+  "employeeConsentStatusGiven": "You consented to location use during work (version {version}).",
+  "@employeeConsentStatusGiven": {
+    "description": "TAS-850 status line",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "employeeConsentStatusNoGps": "You consented to use the app without location use.",
+  "@employeeConsentStatusNoGps": {
+    "description": "TAS-850 status line, box 2 not given"
+  },
+  "employeeConsentStatusNone": "You have not consented yet.",
+  "@employeeConsentStatusNone": {
+    "description": "TAS-850 status line, no consent"
+  },
+  "employeeConsentWithdraw": "Withdraw consent",
+  "@employeeConsentWithdraw": {
+    "description": "TAS-850 withdraw button"
+  },
+  "employeeConsentWithdrawConfirm": "Tracking stops at once, and you can't use the app until you consent again.",
+  "@employeeConsentWithdrawConfirm": {
+    "description": "TAS-850 withdraw dialog text"
+  },
+  "employeeConsentRequestData": "Request my data",
+  "@employeeConsentRequestData": {
+    "description": "TAS-850 request data button"
+  },
+  "employeeConsentRequestDataMessage": "I request to see my personal data stored in Tashil Employee (or to delete it).",
+  "@employeeConsentRequestDataMessage": {
+    "description": "TAS-850 prefilled feedback text"
+  },
+  "liveTrackingOnBanner": "Live tracking is ON. Your location is shared with your supervisor during this work session.",
+  "@liveTrackingOnBanner": {
+    "description": "TAS-850 tracking status banner, on"
+  },
+  "liveTrackingOffBanner": "Live tracking is OFF.",
+  "@liveTrackingOffBanner": {
+    "description": "TAS-850 tracking status banner, off"
+  },
+  "liveTrackingSupervisorOn": "Your supervisor turned live tracking on. It stops when you check out.",
+  "@liveTrackingSupervisorOn": {
+    "description": "TAS-850 snackbar when supervisor enables tracking"
+  },
   "helpCenter": "Help center",
   "@helpCenter": {
     "description": "Help center setting label"

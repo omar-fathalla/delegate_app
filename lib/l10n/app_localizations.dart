@@ -1317,6 +1317,162 @@ abstract class AppLocalizations {
   /// **'Privacy policy'**
   String get privacyPolicy;
 
+  /// TAS-850 consent screen title (Document 03 part b)
+  ///
+  /// In en, this message translates to:
+  /// **'Your privacy at work'**
+  String get employeeConsentTitle;
+
+  /// TAS-850 consent text, verbatim from Document 03 part (b). Changing it needs kEmployeeConsentVersion raised.
+  ///
+  /// In en, this message translates to:
+  /// **'Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Photos you take are saved with the branch, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.'**
+  String get employeeConsentBody;
+
+  /// TAS-850 checkbox 1
+  ///
+  /// In en, this message translates to:
+  /// **'I have read the Privacy Policy and understand how my location and photos are used.'**
+  String get employeeConsentBox1;
+
+  /// TAS-850 checkbox 2
+  ///
+  /// In en, this message translates to:
+  /// **'I consent to location use during my work sessions only.'**
+  String get employeeConsentBox2;
+
+  /// TAS-850 checkbox 3
+  ///
+  /// In en, this message translates to:
+  /// **'I explicitly consent to my data being stored and processed outside my country of work.'**
+  String get employeeConsentBox3;
+
+  /// TAS-850 note under checkbox 1
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get employeeConsentRequired;
+
+  /// TAS-850 note under checkbox 2
+  ///
+  /// In en, this message translates to:
+  /// **'Required to use GPS attendance'**
+  String get employeeConsentRequiredGps;
+
+  /// TAS-850 note under checkbox 3
+  ///
+  /// In en, this message translates to:
+  /// **'Required to use the app'**
+  String get employeeConsentRequiredApp;
+
+  /// TAS-850 accept button
+  ///
+  /// In en, this message translates to:
+  /// **'Accept and continue'**
+  String get employeeConsentAccept;
+
+  /// TAS-850 not now button
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get employeeConsentNotNow;
+
+  /// TAS-850 read policy button
+  ///
+  /// In en, this message translates to:
+  /// **'Read the Privacy Policy'**
+  String get employeeConsentReadPolicy;
+
+  /// TAS-850 limited screen title
+  ///
+  /// In en, this message translates to:
+  /// **'Consent not given yet'**
+  String get employeeConsentLimitedTitle;
+
+  /// TAS-850 limited screen text after Not now
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t use the app before you consent to how your data is stored and processed. You can review the consent at any time, read the Privacy Policy, or log out.'**
+  String get employeeConsentLimitedBody;
+
+  /// TAS-850 limited screen button
+  ///
+  /// In en, this message translates to:
+  /// **'Review consent'**
+  String get employeeConsentReview;
+
+  /// TAS-850 card when box 2 is not given
+  ///
+  /// In en, this message translates to:
+  /// **'GPS attendance is paused until you consent to location use. You can consent in Settings, or ask HR to record your attendance manually.'**
+  String get employeeConsentGpsPaused;
+
+  /// TAS-850 settings tile and page title
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy and consent'**
+  String get employeeConsentSettingsTitle;
+
+  /// TAS-850 status line
+  ///
+  /// In en, this message translates to:
+  /// **'You consented to location use during work (version {version}).'**
+  String employeeConsentStatusGiven(String version);
+
+  /// TAS-850 status line, box 2 not given
+  ///
+  /// In en, this message translates to:
+  /// **'You consented to use the app without location use.'**
+  String get employeeConsentStatusNoGps;
+
+  /// TAS-850 status line, no consent
+  ///
+  /// In en, this message translates to:
+  /// **'You have not consented yet.'**
+  String get employeeConsentStatusNone;
+
+  /// TAS-850 withdraw button
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw consent'**
+  String get employeeConsentWithdraw;
+
+  /// TAS-850 withdraw dialog text
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking stops at once, and you can\'t use the app until you consent again.'**
+  String get employeeConsentWithdrawConfirm;
+
+  /// TAS-850 request data button
+  ///
+  /// In en, this message translates to:
+  /// **'Request my data'**
+  String get employeeConsentRequestData;
+
+  /// TAS-850 prefilled feedback text
+  ///
+  /// In en, this message translates to:
+  /// **'I request to see my personal data stored in Tashil Employee (or to delete it).'**
+  String get employeeConsentRequestDataMessage;
+
+  /// TAS-850 tracking status banner, on
+  ///
+  /// In en, this message translates to:
+  /// **'Live tracking is ON. Your location is shared with your supervisor during this work session.'**
+  String get liveTrackingOnBanner;
+
+  /// TAS-850 tracking status banner, off
+  ///
+  /// In en, this message translates to:
+  /// **'Live tracking is OFF.'**
+  String get liveTrackingOffBanner;
+
+  /// TAS-850 snackbar when supervisor enables tracking
+  ///
+  /// In en, this message translates to:
+  /// **'Your supervisor turned live tracking on. It stops when you check out.'**
+  String get liveTrackingSupervisorOn;
+
   /// Help center setting label
   ///
   /// In en, this message translates to:
