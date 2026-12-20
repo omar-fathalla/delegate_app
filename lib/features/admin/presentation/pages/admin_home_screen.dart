@@ -55,6 +55,15 @@ import 'package:delegate_app/features/admin/presentation/widgets/company_exclusi
 
 /// Org-admin must query only their organization. Company supervisors
 /// keep the company-wide (empty org) path so they can see every chain.
+/// TAS-973: a chain (organization) admin with no company. The attendance
+/// sheet reads every company of the chain for this user instead of the
+/// `companies/''/delegates` path, which was empty (blocked on the web).
+@visibleForTesting
+bool isChainAdminWithoutCompany(Delegate d) =>
+    d.role == UserRole.organizationAdmin &&
+    d.organizationUID.isNotEmpty &&
+    d.companyUID.isEmpty;
+
 String _dashboardOrganizationUID(Delegate d) {
   if (d.role == UserRole.organizationAdmin) return d.organizationUID;
   return d.companyUID.isNotEmpty ? '' : d.organizationUID;
@@ -1927,6 +1936,36 @@ class _AttendanceDetailsBottomSheetState
                 orgsList.isNotEmpty ? orgsList : entry.value.allOrganizationNames,
           ));
         }
+      } else if (isChainAdminWithoutCompany(widget.adminDelegate)) {
+        // TAS-973: a chain admin with no company reads every company of the
+        // chain, the same list the «إجمالي المناديب» count and the HR tab use.
+        final orgId = widget.adminDelegate.organizationUID;
+        var orgName = _formatChainName(widget.adminDelegate.organizationName);
+        if (orgName.isEmpty) {
+          try {
+            final orgDoc = await firestore.collection('organizations').doc(orgId).get();
+            orgName = _formatChainName(
+                (orgDoc.data()?['name'] ?? orgDoc.data()?['title'] ?? orgId).toString());
+          } catch (_) {
+            orgName = _formatChainName(orgId);
+          }
+        }
+        orgNamesById[orgId] = orgName;
+        discoveredOrgs[orgId] = orgName;
+        final result = await sl<GetCompanyDelegates>()(
+          GetCompanyDelegatesParams(organizationUID: orgId, companyUID: ''),
+        );
+        result.fold((_) {}, (page) {
+          // The data source builds DelegateModel; the entity type is wider.
+          for (final d in page.delegates.whereType<DelegateModel>()) {
+            delegates.add(d.copyWith(
+              organizationUID: d.organizationUID.isEmpty ? orgId : d.organizationUID,
+              organizationName: d.organizationName.isEmpty
+                  ? orgName
+                  : _formatChainName(d.organizationName),
+            ));
+          }
+        });
       } else if (!WebRuntimePolicy.skipEmptyCompanyDelegateDirectory(
         companyUID: widget.adminDelegate.companyUID,
       )) {
@@ -2625,36 +2664,55 @@ class _AttendanceDetailsBottomSheetState
                                       ),
                                       if (isCheckedIn) ...[
                                         const Divider(height: 20),
-                                        Row(
+                                        // TAS-999: check-in and check-out wrap to two lines
+                                        // when «من الأمس» makes them too wide (360dp).
+                                        Wrap(
+                                          spacing: 16,
+                                          runSpacing: 4,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
                                           children: [
-                                            Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              l10n.adminAttSheetCheckIn(
-                                                // TAS-585: a session from last night says «from yesterday».
-                                                sameDay(item.checkInTime!, DateTime.now())
-                                                    ? Bidi.ltr(timeFormat.format(item.checkInTime!))
-                                                    : l10n.hrAttFromYesterday(Bidi.ltr(timeFormat.format(item.checkInTime!))),
-                                              ),
-                                              style: theme.textTheme.bodyMedium?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                              ),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
+                                                const SizedBox(width: 6),
+                                                Flexible(
+                                                  child: Text(
+                                                    l10n.adminAttSheetCheckIn(
+                                                      // TAS-585: a session from last night says «from yesterday».
+                                                      sameDay(item.checkInTime!, DateTime.now())
+                                                          ? Bidi.ltr(timeFormat.format(item.checkInTime!))
+                                                          : l10n.hrAttFromYesterday(Bidi.ltr(timeFormat.format(item.checkInTime!))),
+                                                    ),
+                                                    key: const ValueKey('admin_att_sheet_check_in'),
+                                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            const SizedBox(width: 16),
-                                            Icon(
-                                              Icons.logout_rounded,
-                                              size: 16,
-                                              color: item.checkOutTime != null ? colorScheme.secondary : colorScheme.outline,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              item.checkOutTime != null
-                                                  ? l10n.adminAttSheetCheckOut(Bidi.ltr(timeFormat.format(item.checkOutTime!)))
-                                                  : l10n.adminAttSheetNoCheckOut,
-                                              style: theme.textTheme.bodyMedium?.copyWith(
-                                                fontWeight: item.checkOutTime != null ? FontWeight.bold : FontWeight.normal,
-                                                color: item.checkOutTime != null ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
-                                              ),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.logout_rounded,
+                                                  size: 16,
+                                                  color: item.checkOutTime != null ? colorScheme.secondary : colorScheme.outline,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Flexible(
+                                                  child: Text(
+                                                    item.checkOutTime != null
+                                                        ? l10n.adminAttSheetCheckOut(Bidi.ltr(timeFormat.format(item.checkOutTime!)))
+                                                        : l10n.adminAttSheetNoCheckOut,
+                                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                                      fontWeight: item.checkOutTime != null ? FontWeight.bold : FontWeight.normal,
+                                                      color: item.checkOutTime != null ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),
