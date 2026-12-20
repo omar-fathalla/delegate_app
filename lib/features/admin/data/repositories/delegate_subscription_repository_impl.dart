@@ -875,6 +875,15 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         reviewerName: reviewerName,
       );
     }
+    // TAS-1022 (Grok note 2): national-id updates and document re-uploads
+    // carry existingDelegateUid and are decided on their own paths; this
+    // activation path must never run for them, even if a page calls it.
+    if (request.isNationalIdUpdateRequest || request.requestType == kRequestTypeDocReupload) {
+      return const Left(SubscriptionDecisionFailure(
+        'نوع الطلب لا يُعتمد بهذه الطريقة.',
+        SubscriptionDecisionReason.serverMessage,
+      ));
+    }
     try {
       final now = DateTime.now();
 
@@ -930,10 +939,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         'reviewedAt': now.toIso8601String(),
       };
 
-      final targetDelegateUid = (request.existingDelegateUid != null &&
-              request.existingDelegateUid!.trim().isNotEmpty)
-          ? request.existingDelegateUid!.trim()
-          : request.id;
+      // TAS-1022: the same delegate id the server binds the request to
+      // (boundDelegateId in approve_delegate_documents_logic.ts):
+      // existingDelegateUid for add_organization only, the request id for
+      // any other type, so the super-admin batch and the tech-support
+      // placeholders + callable all land on one doc.
+      final bound = boundDelegateIdOf(
+        requestId: request.id,
+        requestType: request.requestType,
+        existingDelegateUid: request.existingDelegateUid,
+      );
+      final targetDelegateUid = bound.isNotEmpty ? bound : request.id;
 
       // TAS-1007: a receipt code held by another request or delegate stops
       // the approval before anything is written, as the web functions do
@@ -2287,6 +2303,21 @@ String liveNationalIdFrom(List<Map<String, dynamic>> docs, {required String fall
   return fallback.trim();
 }
 
+/// TAS-1022: the delegate doc id a delegate_requests doc is bound to, as
+/// the server's boundDelegateId (approve_delegate_documents_logic.ts):
+/// [existingDelegateUid] (trimmed) for 'add_organization' only, [requestId]
+/// for any other type. [requestType] is read by requestTypeOf (no trim), so
+/// ' add_organization' is not add_organization, like the server and rules.
+/// May return '' for an add_organization request with no existingDelegateUid.
+String boundDelegateIdOf({
+  required String requestId,
+  required String requestType,
+  String? existingDelegateUid,
+}) {
+  if (requestType != 'add_organization') return requestId;
+  return (existingDelegateUid ?? '').trim();
+}
+
 /// TAS-446: the callable's cheap checks, run by the app before step 1 so a
 /// request it would refuse leaves no orphan 'pending' placeholders. Null =
 /// go on; otherwise the Arabic message (same text as the server's).
@@ -2307,9 +2338,11 @@ String? techApprovalPrecheck({
     return 'نوع الطلب لا يُعتمد بهذه الطريقة.';
   }
   final uid = reviewerUid.trim();
-  final bound = type == 'add_organization'
-      ? (request['existingDelegateUid'] ?? '').toString().trim()
-      : requestId;
+  final bound = boundDelegateIdOf(
+    requestId: requestId,
+    requestType: type,
+    existingDelegateUid: request['existingDelegateUid']?.toString(),
+  );
   if (uid.isNotEmpty &&
       ((request['supervisorUid'] ?? '').toString().trim() == uid ||
           (request['createdBy'] ?? '').toString().trim() == uid ||

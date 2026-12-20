@@ -528,4 +528,90 @@ void main() {
             reviewerUid: 'ts'),
         contains('نوع الطلب'));
   });
+
+  test('TAS-1022: boundDelegateIdOf matches the server boundDelegateId', () {
+    String b(Map<String, dynamic> r) => boundDelegateIdOf(
+          requestId: 'r1',
+          requestType: requestTypeOf(r),
+          existingDelegateUid: r['existingDelegateUid']?.toString(),
+        );
+    expect(b({'requestType': 'new_delegate', 'existingDelegateUid': 'd9'}), 'r1');
+    expect(b({'requestType': 'add_organization', 'existingDelegateUid': ' d9 '}), 'd9');
+    expect(b({'existingDelegateUid': 'd9'}), 'r1'); // legacy: no requestType = new_delegate
+    expect(b({'requestType': ' add_organization', 'existingDelegateUid': 'd9'}), 'r1');
+    expect(b({'requestType': 'add_organization'}), '');
+    // Parity with the precheck: an own add_organization request is the bound id.
+    expect(
+        techApprovalPrecheck(
+            request: {'status': 'pending', 'orgCompanyCheck': 'ok', 'requestType': 'add_organization', 'existingDelegateUid': 'ts'},
+            requestId: 'r1',
+            existing: const [null],
+            reviewerUid: 'ts'),
+        contains('قمت بإنشائه'));
+    // new_delegate with existingDelegateUid == reviewer is not bound to the reviewer.
+    expect(
+        techApprovalPrecheck(
+            request: {'status': 'pending', 'orgCompanyCheck': 'ok', 'requestType': 'new_delegate', 'existingDelegateUid': 'ts'},
+            requestId: 'r1',
+            existing: const [null],
+            reviewerUid: 'ts'),
+        isNull);
+  });
+
+  test('TAS-1022: tech support, new_delegate with existingDelegateUid: placeholder and callable on the request id', () async {
+    final db = FakeFirebaseFirestore();
+    final req = {..._req, 'existingDelegateUid': 'dlg-exist'};
+    await _seed(db, delegateDoc: false);
+    await db.doc('delegate_requests/r1').set(req);
+    when(() => callable.call<dynamic>(any())).thenAnswer((_) async => _MockResult());
+    final result = await approveAsTech(db, req);
+    expect(result.isRight(), isTrue);
+    final payload = verify(() => callable.call<dynamic>(captureAny())).captured.single as Map;
+    expect(payload['requestId'], 'r1');
+    expect((await db.doc(_path).get()).data()!['status'], 'pending');
+    expect((await db.doc('organizations/o1/companies/c1/delegates/dlg-exist').get()).exists, isFalse);
+  });
+
+  test('TAS-1022: super-admin, new_delegate with existingDelegateUid: activates the request id doc', () async {
+    final db = FakeFirebaseFirestore();
+    final req = {..._req, 'existingDelegateUid': 'dlg-exist'};
+    await _seed(db, delegateDoc: false);
+    await db.doc('delegate_requests/r1').set(req);
+    final repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage(), functions: functions);
+    final result = await repo.approveSubscriptionRequest(
+      request: DelegateSubscriptionRequest.fromMap(req, 'r1'),
+      reviewerUid: 'sa',
+      reviewerName: 'SA',
+      reviewerRole: 'superAdmin',
+    );
+    expect(result.isRight(), isTrue);
+    expect((await db.doc(_path).get()).data()!['status'], 'active');
+    expect((await db.doc('organizations/o1/companies/c1/delegates/dlg-exist').get()).exists, isFalse);
+    expect((await db.doc('users/r1').get()).exists, isTrue);
+    expect((await db.doc('users/dlg-exist').get()).exists, isFalse);
+  });
+
+  test('TAS-1022: national-id update and doc re-upload never take the activation path', () async {
+    for (final extra in <Map<String, dynamic>>[
+      {'requestType': 'update_national_id'},
+      {'requestType': 'doc_reupload'},
+    ]) {
+      final db = FakeFirebaseFirestore();
+      final req = {..._req, ...extra, 'existingDelegateUid': 'dlg-exist'};
+      await _seed(db, delegateDoc: false);
+      await db.doc('delegate_requests/r1').set(req);
+      final repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage(), functions: functions);
+      final result = await repo.approveSubscriptionRequest(
+        request: DelegateSubscriptionRequest.fromMap(req, 'r1'),
+        reviewerUid: 'sa',
+        reviewerName: 'SA',
+        reviewerRole: 'superAdmin',
+      );
+      expect(result.isLeft(), isTrue, reason: '$extra');
+      expect((await db.doc('delegate_requests/r1').get()).data()!['status'], 'pending');
+      expect((await db.doc('organizations/o1/companies/c1/delegates/dlg-exist').get()).exists, isFalse);
+      expect((await db.doc(_path).get()).exists, isFalse);
+    }
+    verifyNever(() => functions.httpsCallable(any()));
+  });
 }
