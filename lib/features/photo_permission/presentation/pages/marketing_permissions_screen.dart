@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
 import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -914,7 +916,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                     initialDate: tempStart,
                     firstDate: DateTime(2020),
                     lastDate: DateTime(2035),
-                    locale: const Locale('ar'),
                   );
                   if (picked != null) {
                     setModalState(() {
@@ -976,7 +977,6 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                         : tempEnd,
                     firstDate: tempStart,
                     lastDate: DateTime(2035),
-                    locale: const Locale('ar'),
                   );
                   if (picked != null) {
                     setModalState(() {
@@ -1402,10 +1402,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 previous is! PhotoPermissionError),
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
             _loadData();
           } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
             _loadData();
           } else if (state is PhotoPermissionError ||
               state is PhotoPermissionActionFailure) {
@@ -2757,8 +2757,15 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                   ),
                   Switch(
                     value: permission.isSupervisorEnabled,
-                    onChanged: (val) {
-                      context.read<PhotoPermissionBloc>().add(
+                    onChanged: (val) async {
+                      final bloc = context.read<PhotoPermissionBloc>();
+                      // TAS-990: turning a permission off stops the
+                      // delegates' photos, so it is confirmed first.
+                      // Turning it on needs no question.
+                      if (!val && !await _confirmPause(context, permission)) {
+                        return;
+                      }
+                      bloc.add(
                         TogglePermissionRequested(
                           organizationUID: permission.organizationUID,
                           companyUID: permission.companyUID,
@@ -2916,6 +2923,32 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
         ),
       ),
     );
+  }
+
+  /// TAS-990: asks before the supervisor switch turns a permission off.
+  Future<bool> _confirmPause(
+    BuildContext context,
+    PhotoPermission permission,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showTashilDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l10n.mppPauseTitle),
+        content: Text(l10n.mppPauseBody(permission.companyName)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(l10n.mppPauseConfirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   /// Compact status pill (TAS-392): container role + its on colour, no
