@@ -419,6 +419,24 @@ export function isSamePersonDoc(
 }
 
 /**
+ * TAS-501: are two delegate docs the same person? The national ID when both
+ * have one; else the normalized phone when both have one; else there is
+ * nothing to compare ("no_data", callers treat it as a collision: fail closed).
+ */
+export function sameDelegateIdentity(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): "same" | "different" | "no_data" {
+  const na = extractNationalId(a);
+  const nb = extractNationalId(b);
+  if (na && nb) return nationalIdsMatch(na, nb) ? "same" : "different";
+  const pa = normalizePhone(extractPhone(a));
+  const pb = normalizePhone(extractPhone(b));
+  if (pa && pb) return pa === pb ? "same" : "different";
+  return "no_data";
+}
+
+/**
  * The ids to drop from a login decision: ids that another live delegate doc
  * (same doc id, different path) holds for a different person.
  */

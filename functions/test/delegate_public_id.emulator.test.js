@@ -22,19 +22,19 @@ test("several chains, several codes -> oldest everywhere; no code -> one new cod
   await db.doc("users/u1").set({role: "delegate", delegatePublicId: "DEL-6595"});
 
   const r1 = await enforceSinglePublicId(db, "u1");
-  assert.deepEqual(r1, {code: "DEL-6389", written: 3});
+  assert.deepEqual(r1, {code: "DEL-6389", written: 3, collisions: []});
   for (const path of [p("A", "u1"), p("B", "u1"), p("C", "u1"), "users/u1"]) {
     assert.equal((await db.doc(path).get()).data().delegatePublicId, "DEL-6389", path);
   }
   assert.equal((await db.doc(p("F", "u1")).get()).data().delegatePublicId, undefined);
-  assert.deepEqual(await enforceSinglePublicId(db, "u1"), {code: "DEL-6389", written: 0});
+  assert.deepEqual(await enforceSinglePublicId(db, "u1"), {code: "DEL-6389", written: 0, collisions: []});
 
   await db.doc("counters/delegates").set({count: 6897});
   await db.doc(p("A", "u2")).set({...base, uid: "u2"});
   await db.doc(p("B", "u2")).set({...base, uid: "u2"});
   await db.doc(p("A", "u3")).set({...base, uid: "u3", status: "pending"});
-  assert.deepEqual(await enforceSinglePublicId(db, "u2"), {code: "DEL-6898", written: 2});
+  assert.deepEqual(await enforceSinglePublicId(db, "u2"), {code: "DEL-6898", written: 2, collisions: []});
   assert.equal((await db.doc(p("B", "u2")).get()).data().delegatePublicId, "DEL-6898");
-  assert.deepEqual(await enforceSinglePublicId(db, "u3"), {code: "", written: 0});
+  assert.deepEqual(await enforceSinglePublicId(db, "u3"), {code: "", written: 0, collisions: []});
   assert.equal((await db.doc("counters/delegates").get()).data().count, 6898);
 });
