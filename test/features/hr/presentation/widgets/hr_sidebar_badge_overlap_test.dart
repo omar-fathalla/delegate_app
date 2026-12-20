@@ -2,6 +2,8 @@
 // counts («Device unlink requests» 8, «Leaves and excuses» 5) sat on the
 // item's icon and covered the label's first letter. Labelled rows now show
 // the count at the end of the row; it must never touch the icon or label.
+import 'dart:io';
+
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
@@ -169,4 +171,25 @@ void main() {
       );
     }
   }
+
+  // Same bug in the phone header menu (seen on the emulator, 360dp at
+  // 200%): the leave and device rows wrapped their icon in a count Badge.
+  // They now pass the count as a trailing Badge.
+  test('HR header menu shows pending counts at the row end', () {
+    final src = File(
+      'lib/features/hr/presentation/pages/hr_main_screen.dart',
+    ).readAsStringSync();
+    final menu = src.substring(
+      src.indexOf('PopupMenuItem<String> buildMenuItem('),
+      src.indexOf("value: 'monthly_payroll'"),
+    );
+    expect(menu, isNot(contains('icon: _buildLeaveRequestsBadge(')));
+    expect(menu, contains('trailing: _buildPendingCountBadge('));
+    final devices = src.substring(
+      src.indexOf("value: 'device_unbind_requests',"),
+      src.indexOf("value: 'anti_fraud'"),
+    );
+    expect(devices, isNot(contains('icon: _buildDeviceRequestsBadge(')));
+    expect(devices, contains('trailing: _buildPendingCountBadge('));
+  });
 }

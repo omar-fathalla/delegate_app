@@ -571,6 +571,31 @@ class _HRMainScreenState extends State<HRMainScreen> {
     );
   }
 
+  /// TAS-1076: the pending count of [collection] as a standalone [Badge]
+  /// at the end of a header menu row (never on the row's icon). Shows
+  /// nothing when the count is zero or Firebase isn't ready.
+  Widget _buildPendingCountBadge(
+    String collection,
+    Query<Map<String, dynamic>> Function() query,
+    ColorScheme colorScheme,
+  ) {
+    if (widget.delegate.companyUID.isEmpty) return const SizedBox.shrink();
+    return KeyedStreamBuilder<QuerySnapshot>(
+      streamKey: ('menu_$collection', widget.delegate.companyUID),
+      create: () => query().snapshots(),
+      builder: (context, snapshot) {
+        final count = snapshot.hasError ? 0 : snapshot.data?.docs.length ?? 0;
+        return Badge(
+          key: ValueKey('hr_menu_pending_badge_$collection'),
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          backgroundColor: colorScheme.error,
+          textColor: colorScheme.onError,
+        );
+      },
+    );
+  }
+
   /// شارة طلبات فك وربط الأجهزة المعلقة
   Widget _buildDeviceRequestsBadge(Widget icon, ColorScheme colorScheme) {
     if (widget.delegate.companyUID.isEmpty) return icon;
@@ -722,6 +747,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
       required Widget icon,
       required String title,
       Color? color,
+      Widget? trailing,
     }) {
       return PopupMenuItem<String>(
         value: value,
@@ -739,6 +765,9 @@ class _HRMainScreenState extends State<HRMainScreen> {
                 ),
               ),
             ),
+            // TAS-1076: the pending count sits at the end of the row; a
+            // Badge on the icon grew with the font and covered the label.
+            if (trailing != null) ...[const SizedBox(width: 8), trailing],
           ],
         ),
       );
@@ -775,11 +804,20 @@ class _HRMainScreenState extends State<HRMainScreen> {
       ),
       buildMenuItem(
         value: 'leaves_and_excuses',
-        icon: _buildLeaveRequestsBadge(
-          Icon(Icons.event_note_rounded, color: colorScheme.primary, size: 20),
-          colorScheme,
+        icon: Icon(
+          Icons.event_note_rounded,
+          color: colorScheme.primary,
+          size: 20,
         ),
         title: l10n.hrShellLeavesTitle,
+        trailing: _buildPendingCountBadge(
+          'leave_requests',
+          () => FirebaseFirestore.instance
+              .collection('leave_requests')
+              .where('companyUID', isEqualTo: widget.delegate.companyUID)
+              .where('status', isEqualTo: 'pending'),
+          colorScheme,
+        ),
       ),
       buildMenuItem(
         value: 'monthly_payroll',
@@ -792,15 +830,21 @@ class _HRMainScreenState extends State<HRMainScreen> {
       ),
       buildMenuItem(
         value: 'device_unbind_requests',
-        icon: _buildDeviceRequestsBadge(
-          Icon(
-            Icons.phonelink_lock_rounded,
-            color: colorScheme.primary,
-            size: 20,
+        icon: Icon(
+          Icons.phonelink_lock_rounded,
+          color: colorScheme.primary,
+          size: 20,
+        ),
+        title: l10n.hrShellDevicesTitle,
+        trailing: _buildPendingCountBadge(
+          deviceUnbindRequestsCollection,
+          () => companyPendingBadgeQuery(
+            FirebaseFirestore.instance,
+            deviceUnbindRequestsCollection,
+            widget.delegate.companyUID,
           ),
           colorScheme,
         ),
-        title: l10n.hrShellDevicesTitle,
       ),
       buildMenuItem(
         value: 'anti_fraud',
