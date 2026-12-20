@@ -107,6 +107,15 @@ cat > "$mg_dir/gh" <<'FAKE'
 #!/usr/bin/env bash
 case "$*" in
   "pr view"*) echo "abc123 dev OPEN false" ;;
+  *"/check-runs"*"details_url"*)
+    # TAS-1064: which run each check run came from.
+    for n in "Analyze" "Test" "iOS dev config (static)" "Android dev config (static)" \
+      "P0 scripts (emulators)" "Functions lint & test" \
+      "Firestore rules & delegate login e2e (emulators)" "Build web (release)"; do
+      run="${MG_RUN:-77}"; [[ "$n" == "Test" && -n "${MG_TEST_RUN:-}" ]] && run="$MG_TEST_RUN"
+      echo "$n|https://github.com/o/r/actions/runs/$run/job/1"
+    done ;;
+  *"/status"*"tested-base"*) printf '%b' "${MG_TB:-}" ;;
   *"/check-runs"*)
     echo "Changes|completed|success"
     for n in "Analyze" "Test" "iOS dev config (static)" "Android dev config (static)" \
@@ -116,15 +125,18 @@ case "$*" in
     done ;;
   *"/status"*) : ;;
   *"/pulls/"*"/files"*) printf '%b' "$MG_PR_FILES" ;;
-  *"/compare/"*) [[ -n "${MG_CMP_FAIL:-}" ]] && exit 1; printf '%b' "$MG_CMP" ;;
+  *"/compare/"*)
+    [[ -n "${MG_CMP_FAIL:-}" ]] && exit 1
+    echo "$*" >> "$MG_CMP_LOG"
+    printf '%b' "$MG_CMP" ;;
   "pr merge"*) echo "$*" >> "$MG_LOG" ;;
   *) echo "fake gh: unexpected $*" >&2; exit 2 ;;
 esac
 FAKE
 chmod +x "$mg_dir/gh"
 mg_run() { # <pr files> <compare answer> [fail]
-  : > "$mg_dir/log"
-  PATH="$mg_dir:$PATH" MG_LOG="$mg_dir/log" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
+  : > "$mg_dir/log"; : > "$mg_dir/cmp"
+  PATH="$mg_dir:$PATH" MG_LOG="$mg_dir/log" MG_CMP_LOG="$mg_dir/cmp" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
     bash scripts/ci/merge_guard.sh 42 --merge >/dev/null 2>&1
 }
 # (a) rules PR + base changed the rules -> refused, no merge call.
@@ -156,10 +168,48 @@ mg_run 'functions/src/a.ts\n' '1\nfunctions/src/b.ts\n' && fail "merge_guard mer
 mg_run 'lib/a.dart\n' '2\ndocs/x.md\nREADME.md\n' || fail "merge_guard refused a Dart PR behind docs-only changes"
 mg_run 'docs/x.md\n' '1\nlib/x.dart\n' || fail "merge_guard refused a docs-only PR"
 mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard refused a functions PR behind a Dart-only change"
-# (i) a workflow change needs every job, so any code change behind it refuses.
-mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a Dart PR behind a ci.yml change"
+# (i) a workflow change needs every job, so a functions PR behind it refuses;
+# a Dart PR does not (TAS-1064: Dart counts by area, and ci.yml is none).
+mg_run 'functions/src/a.ts\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a functions PR behind a ci.yml change"
+mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' || fail "merge_guard refused a Dart PR behind a ci.yml-only change"
+# TAS-1064: Dart by area. Two features apart -> merged; the same feature, or
+# shared code on either side -> refused; l10n only against l10n or shared.
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/features/wallet/b.dart\n' || fail "merge_guard refused a Dart PR behind another feature"
+mg_run 'lib/features/hr/a.dart\n' '1\ntest/features/hr/b_test.dart\n' && fail "merge_guard merged a Dart PR behind the same feature"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/core/x.dart\n' && fail "merge_guard merged a feature PR behind a lib/core change"
+mg_run 'lib/core/x.dart\n' '1\nlib/features/hr/a.dart\n' && fail "merge_guard merged a lib/core PR behind a feature change"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/web/hr_system/x.dart\n' || fail "merge_guard refused a feature PR behind a web-only change"
+mg_run 'lib/web/hr_system/x.dart\n' '1\ntest/web/x_test.dart\n' && fail "merge_guard merged a web PR behind web changes"
+mg_run 'lib/features/hr/a.dart\n' '1\ntest/design/menus_test.dart\n' && fail "merge_guard merged a feature PR behind a test/design change"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/l10n/app_ar.arb\n' || fail "merge_guard refused a feature PR behind an l10n-only change"
+mg_run 'lib/l10n/app_ar.arb\nlib/features/hr/a.dart\n' '1\nlib/l10n/app_en.arb\n' && fail "merge_guard merged an l10n PR behind l10n changes"
+mg_run 'lib/features/hr/a.dart\nfunctions/src/a.ts\n' '1\nlib/features/wallet/b.dart\nfunctions/src/b.ts\n' \
+  && fail "merge_guard merged a functions change behind functions changes in a mixed PR"
 # (j) a docs-only PR is not compared at all (a failing compare does not refuse it).
 mg_run 'docs/x.md\n' '' fail || fail "merge_guard compared a docs-only PR"
+# TAS-1064: compare from the base the PR's GitHub CI tested (status
+# "tested-base"), when every needed job is green from that run.
+TB="$(printf 'b%.0s' $(seq 40))"
+cmp_from() { sed -n 's#.*/compare/\([^.]*\)\.\.\..*#\1#p' "$mg_dir/cmp" | head -1; }
+# (k) status from the same run -> compared from the tested base; dev gained
+# nothing since then -> merged.
+MG_TB="$TB run 77\n" mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "merge_guard refused with a tested base and no newer changes"
+[[ "$(cmp_from)" == "$TB" ]] || fail "merge_guard did not compare from the tested base (got $(cmp_from))"
+# (l) dev gained Dart changes after the tested base -> refused.
+MG_TB="$TB run 77\n" mg_run 'lib/a.dart\n' '1\nlib/x.dart\n' && fail "merge_guard merged a Dart PR behind Dart changes newer than its tested base"
+# (m) no status, a malformed one, or one job from another run (re-run of a
+# new run after dev moved) -> compared from the head.
+mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' >/dev/null; [[ "$(cmp_from)" == "abc123" ]] || fail "no tested-base status: not compared from the head"
+MG_TB="nonsense\n" mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' >/dev/null; [[ "$(cmp_from)" == "abc123" ]] || fail "malformed tested-base: not compared from the head"
+MG_TB="$TB run 77\n" MG_TEST_RUN=78 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' >/dev/null
+[[ "$(cmp_from)" == "abc123" ]] || fail "jobs from two runs: not compared from the head"
+# (n) a needed job green only from local-ci -> compared from the head.
+mg_dir_gh="$mg_dir/gh"; cp "$mg_dir_gh" "$mg_dir/gh.orig"
+sed -i.bak 's/^    for n in "Analyze" "Test" "iOS/    for n in "Analyze" "iOS/' "$mg_dir_gh"
+sed -i.bak 's#^  \*"/status"\*) : ;;#  *"/status"*) echo "local-ci/test|success" ;;#' "$mg_dir_gh"
+MG_TB="$TB run 77\n" mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "merge_guard refused a PR whose Test passed in local-ci"
+[[ "$(cmp_from)" == "abc123" ]] || fail "a job green from local-ci only: not compared from the head"
+mv "$mg_dir/gh.orig" "$mg_dir_gh"
 rm -rf "$mg_dir"
 
 echo "OK test/scripts/ci_tooling_test.sh"
