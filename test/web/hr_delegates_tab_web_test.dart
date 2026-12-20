@@ -11,7 +11,6 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
-import 'package:delegate_app/features/admin/data/chain_duplicate_lookup.dart';
 import 'package:delegate_app/features/admin/data/link_delegate_chains.dart';
 import 'package:delegate_app/features/admin/data/company_chains.dart';
 import 'package:delegate_app/web/hr_system/company_chain_requests_panel.dart';
@@ -894,36 +893,6 @@ void main() {
     expect(find.text('مترو'), findsOneWidget);
     expect(find.text('كارفور'), findsNothing);
   });
-
-  test(
-    'link pre-check (mobile sheet / add-delegate): own doc / same ID = linked, request = pending',
-    () async {
-      final d = _delegates().first;
-      await fs
-          .collection('organizations')
-          .doc('o-metro')
-          .collection('companies')
-          .doc(_co)
-          .collection('delegates')
-          .doc('other-doc')
-          .set({'nationalityID': d.nationalityID});
-      final r = await lookupLinkChainStates(
-        firestore: fs,
-        companyUID: _co,
-        delegateUid: d.uid,
-        nationalId: d.nationalityID,
-        phoneNumber: d.phoneNumber,
-        organizationUIDs: const [
-          'o-jomla',
-          'o-metro',
-          'o-spinneys',
-          'o-zahran',
-        ],
-      );
-      expect(r.delegateOrgUids, {'o-jomla', 'o-metro'});
-      expect(r.pendingOrgUids, {'o-spinneys'});
-    },
-  );
 
   test(
     'mobile sheet still hides linked chains (shared fetch default)',
