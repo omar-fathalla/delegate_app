@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
-import {extractNationalId, extractPhone, phoneQueryVariants} from "./delegate_login_logic";
+import {extractNationalId, extractPhone, normalizePhone, phoneQueryVariants} from "./delegate_login_logic";
 import {callerDelegateId} from "./caller_delegate_id";
 import {
   Denial,
@@ -19,6 +19,8 @@ import {
   nextClaims,
   ownDocs,
   parseRequest,
+  profileChangedSince,
+  withinConfirmWindow,
   isProbeUid,
   lookupPhones,
   probeUidFor,
@@ -208,6 +210,8 @@ export const requestDelegatePhoneChange = functions
       expiresAt: admin.firestore.Timestamp.fromMillis(expiresAtMs),
       createdAt: admin.firestore.Timestamp.fromMillis(now),
       probeUid,
+      // TAS-967: a late confirm checks the profile still has this number.
+      oldPhone: normalizePhone(extractPhone(own[0].data() as Record<string, unknown>)),
     });
     return {ok: true, e164: toE164(parsed.newPhone), expiresInSeconds: PHONE_CHANGE_TTL_MS / 1000};
   });
@@ -227,6 +231,7 @@ export const confirmDelegatePhoneChange = functions
       expiresAtMs: p.expiresAt instanceof admin.firestore.Timestamp ? p.expiresAt.toMillis() : 0,
       createdAtMs: p.createdAt instanceof admin.firestore.Timestamp ? p.createdAt.toMillis() : 0,
       probeUid: typeof p.probeUid === "string" ? p.probeUid : "",
+      oldPhone: typeof p.oldPhone === "string" ? p.oldPhone : "",
     } : null;
 
     const before = ((await admin.auth().getUser(uid)).customClaims || {}) as Record<string, unknown>;
@@ -235,6 +240,16 @@ export const confirmDelegatePhoneChange = functions
     const taken = pending?.newPhone ?
       await phoneTaken(uid, ownPaths, pending.newPhone) :
       {otherDelegate: false, staff: false};
+
+    // TAS-967: before the number goes on Auth (probe path), so a refusal
+    // never leaves Auth and the profile on different numbers.
+    if (own.length === 0) {
+      fail({code: "failed-precondition", reason: "no_profile", message: "Your delegate profile was not found."});
+    }
+    if (profileChangedSince(pending, own.map((x) => extractPhone(x.data() as Record<string, unknown>)))) {
+      console.warn("confirmDelegatePhoneChange denied", {uid, reason: "profile_changed"});
+      fail({code: "failed-precondition", reason: "profile_changed", message: "Your number was changed by your company. Start again."});
+    }
 
     const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
     const probeIdToken = typeof d.probeIdToken === "string" ? d.probeIdToken : "";
@@ -256,41 +271,51 @@ export const confirmDelegatePhoneChange = functions
       }
       decision = old;
     }
-    if (own.length === 0) {
-      fail({code: "failed-precondition", reason: "no_profile", message: "Your delegate profile was not found."});
-    }
 
     const newPhone = decision.newPhone;
     const oldPhone = extractPhone(own[0].data() as Record<string, unknown>);
-    const batch = db.batch();
-    for (const d of own) {
-      batch.update(d.ref, {
-        ...delegatePatch(d.data() as Record<string, unknown>, newPhone),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        phoneChangedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-    }
-    const userRef = db.collection("users").doc(uid);
-    if ((await userRef.get()).exists) {
-      batch.set(userRef, {phoneNumber: newPhone, updatedAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
-    }
-    batch.set(ref, {status: "done", doneAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
-    batch.set(db.collection(AUDIT).doc(), {
-      type: "delegate_phone_change_otp",
-      // TAS-541: the delegate doc id, not the Auth uid (dlg_<hash> on new builds).
-      delegateUid: callerDelegateId(uid, token),
-      authUid: uid,
-      paths: own.map((d) => d.ref.path),
-      oldPhoneMasked: maskPhone(oldPhone),
-      newPhoneMasked: maskPhone(newPhone),
-      at: admin.firestore.FieldValue.serverTimestamp(),
-    });
-    await batch.commit();
-
+    // TAS-967 (Grok note 4): claims first. If they fail, the request is
+    // still open and a retry finishes it; after the copies are written the
+    // session keeps finding them by the new phones.
     // Claims do not change between the read above and here (only the
     // phone number on the Auth user does).
     const claims = nextClaims(before, newPhone);
     await admin.auth().setCustomUserClaims(uid, claims);
+
+    const userRef = db.collection("users").doc(uid);
+    // TAS-967: one writer. Two confirms at once (the sheet and the profile
+    // retry) write the copies and the audit once; the second one sees done.
+    const applied = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(ref);
+      const status = String(cur.get("status") || "");
+      if (status === "done" && String(cur.get("newPhone") || "") === newPhone) return false;
+      if (status !== "pending" && status !== "probe_verified") {
+        fail({code: "not-found", reason: "no_request", message: "Start the phone change again."});
+      }
+      const userExists = (await tx.get(userRef)).exists;
+      for (const d of own) {
+        tx.update(d.ref, {
+          ...delegatePatch(d.data() as Record<string, unknown>, newPhone),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          phoneChangedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      }
+      if (userExists) {
+        tx.set(userRef, {phoneNumber: newPhone, updatedAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
+      }
+      tx.set(ref, {status: "done", doneAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
+      tx.set(db.collection(AUDIT).doc(), {
+        type: "delegate_phone_change_otp",
+        // TAS-541: the delegate doc id, not the Auth uid (dlg_<hash> on new builds).
+        delegateUid: callerDelegateId(uid, token),
+        authUid: uid,
+        paths: own.map((x) => x.ref.path),
+        oldPhoneMasked: maskPhone(oldPhone),
+        newPhoneMasked: maskPhone(newPhone),
+        at: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
     const siblingFailures = await updateSiblingClaims(uid, [...siblingIds(token), ...own.map((x) => x.id)], newPhone);
     if (siblingFailures > 0) {
       // TAS-1030 (Grok): a trace to follow up; the change itself is done.
@@ -311,7 +336,7 @@ export const confirmDelegatePhoneChange = functions
       }
     }
     const renewed = sessionToken !== undefined;
-    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed});
+    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed, applied});
     return {ok: true, phoneNumber: newPhone, copies: own.length, ...(sessionToken ? {sessionToken} : {})};
   });
 
@@ -355,14 +380,16 @@ function siblingIds(token: Record<string, unknown>): string[] {
 async function confirmWithProbe(
   uid: string,
   ref: admin.firestore.DocumentReference,
-  pending: {newPhone: string; status: string; expiresAtMs: number; createdAtMs: number},
+  pending: {newPhone: string; status: string; expiresAtMs: number; createdAtMs: number; oldPhone: string},
   probeIdToken: string,
   taken: {otherDelegate: boolean; staff: boolean},
 ): Promise<{ok: true; newPhone: string}> {
   if (pending.status !== "pending" && pending.status !== "probe_verified") {
     fail({code: "not-found", reason: "no_request", message: "Start the phone change again."});
   }
-  if (Date.now() > pending.expiresAtMs) {
+  // TAS-967: probe_verified means the token was already checked, so a retry
+  // after a failed step may finish past the TTL.
+  if (!withinConfirmWindow(pending, Date.now(), pending.status === "probe_verified")) {
     fail({code: "failed-precondition", reason: "expired", message: "The request expired. Start again."});
   }
   if (taken.otherDelegate || taken.staff) {
