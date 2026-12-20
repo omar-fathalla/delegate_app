@@ -76,11 +76,12 @@ export type PersonInference = {
   confidence: Confidence;
 };
 
+// TAS-519: billing_cycle_reset is not evidence of a web person: the web reset
+// button wrote it on app delegates too before TAS-563 (Grok 17:42 point 1-a).
 const WEB_STATUS_REASONS = new Set([
   "create",
   "suspend",
   "activate",
-  "billing_cycle_reset",
 ]);
 
 function str(v: unknown): string {

@@ -153,10 +153,17 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   ),
                 ),
               ),
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 16,
+              // TAS-960: the create button is the last item, with no FAB or
+              // navigation bar under it; a snackbar that stays (TAS-593)
+              // would cover it without the clearance.
+              body: SnackBarClearance(
+                builder: (context, clearance) => SingleChildScrollView(
+                key: const Key('create_task_scroll'),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  24,
+                  16,
+                  24,
+                  16 + clearance,
                 ),
                 child: Form(
                   key: _formKey,
@@ -463,6 +470,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                       BlocBuilder<CreateTaskBloc, CreateTaskState>(
                         builder: (context, state) {
                           return FilledButton.icon(
+                            key: const Key('create_task_submit'),
                             onPressed:
                                 state is CreateTaskLoading || _imageUploading
                                 ? null
@@ -532,6 +540,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     ],
                   ),
                 ),
+              ),
               ),
             );
           },

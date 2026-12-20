@@ -12,6 +12,14 @@
   "@adminMenuSessionControl": {
     "description": "TAS-953 admin header menu item"
   },
+  "adminSessionControlTitle": "Sessions and forced logout",
+  "@adminSessionControlTitle": {
+    "description": "TAS-1011 app bar title of the super admin session control screen"
+  },
+  "adminSessionControlSubtitle": "Direct admin control to make delegates verify again",
+  "@adminSessionControlSubtitle": {
+    "description": "TAS-1011 app bar subtitle of the super admin session control screen"
+  },
   "adminMenuManageDelegates": "Delegates — edit and suspend",
   "@adminMenuManageDelegates": {
     "description": "TAS-953 admin header menu item"

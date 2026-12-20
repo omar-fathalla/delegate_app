@@ -1772,11 +1772,14 @@ service cloud.firestore {
           // broadcasts 'all' / 'supervisor_<co>' / 'phone_<n>'. Staff: the
           // auth uid (cheap compare before the users/{uid} get). Delegate:
           // one of its own ids, after the scope checks (same membership doc).
-          allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
-            ? (request.resource.data.get('requestedBy', '') == request.auth.uid
-              && staffTargetOk(orgId, compId, true))
-            : (delegateInOrg(orgId) && delegateInCompany(compId)
-              && ownsDelegateId(request.resource.data.get('requestedBy', ''))));
+          // TAS-972: the same requester check decides the owner's cancel.
+          function photoRequesterOk(rb) {
+            return staffToken()
+              ? (rb == request.auth.uid && staffTargetOk(orgId, compId, true))
+              : (delegateInOrg(orgId) && delegateInCompany(compId) && ownsDelegateId(rb));
+          }
+          allow create: if signedIn() && photoCreateDataOk(orgId, compId)
+            && photoRequesterOk(request.resource.data.get('requestedBy', ''));
           // Approving or toggling isSupervisorEnabled is super-admin,
           // technical support, or marketing-promotion (Mohamed 2026-11-10
           // 22:14), with marketing-promotion scoped to their org and to
@@ -1793,6 +1796,16 @@ service cloud.firestore {
             || isGlobalStaff()
           );
           allow delete: if isGlobalStaff() || photoPromotionDeleteOnNested(orgId, compId);
+          // TAS-972 (decision: yes): the requester cancels its own request
+          // while it is still pending (HR web/app «إلغاء الطلب» deletes the
+          // doc). Same principal as the create above: staff by the auth uid
+          // in requestedBy and staffTargetOk, a delegate token by one of its
+          // own ids. pending first: once marketing approved or rejected it,
+          // the delete is refused (no race with the review, no photos lost).
+          // A deleted request no longer blocks a new one: the callable's
+          // check reads the company's pending / approved docs (TAS-905).
+          allow delete: if signedIn() && resource.data.get('status', '') == 'pending'
+            && photoRequesterOk(resource.data.get('requestedBy', ''));
 
           match /captured_photos/{photoId} {
             // TAS-369: a delegate writes its own photos only, and a late
@@ -1815,6 +1828,13 @@ service cloud.firestore {
                 && ownsDelegateId(request.resource.data.get('delegateUID', ''))
                 && capturedPhotoTimeOk()));
             allow update: if false;
+            // TAS-972: path-scoped list for the company's staff (and global
+            // staff), so the cancel / delete flow can list a permission's
+            // photos before deleting it (deletePermission step 1). Company
+            // staff already read these docs through the collection-group
+            // rule (same company); an unfiltered nested list could not be
+            // proven there.
+            allow read: if signedIn() && staffToken() && staffTargetOk(orgId, compId, false);
             // TAS-402 (user decision 2026-11-27): branch marketing (`marketing`)
             // may not delete delegates' field photos, though it is org-scoped
             // staff. Promotion marketing and admins keep the delete.

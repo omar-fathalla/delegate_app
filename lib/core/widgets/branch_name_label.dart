@@ -9,6 +9,17 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 /// showing it (TAS-951).
 const String kUnspecifiedBranchPlaceholder = 'غير محدد';
 
+/// Plain-text branch name for composed strings, CSV and search: an empty
+/// name or the stored [kUnspecifiedBranchPlaceholder] becomes the localized
+/// `unspecifiedBranch`; any other name is returned as stored (TAS-955).
+String branchDisplayText(AppLocalizations l10n, String? raw) {
+  final name = raw?.trim() ?? '';
+  if (name.isEmpty || name == kUnspecifiedBranchPlaceholder) {
+    return l10n.unspecifiedBranch;
+  }
+  return raw!;
+}
+
 /// Shows a branch's Arabic display name (falls back to [branchName]) with
 /// the short address underneath in small grey text (hidden when empty).
 class BranchNameLabel extends StatelessWidget {

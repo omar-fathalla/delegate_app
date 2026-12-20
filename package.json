@@ -17,7 +17,7 @@
     "test:e2e:subscriptions": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tashil-subs \"node --test --test-concurrency=1 test/e2e/subscriptions.e2e.test.js\"",
     "test:e2e:supervisor-reupload": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only auth,firestore --project demo-supervisor-reupload \"node --test test/e2e/supervisor-doc-reupload.e2e.test.js\"",
     "test:e2e:doc-reupload-request": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-doc-reupload-request \"node --test --test-concurrency=1 test/e2e/doc-reupload-request.e2e.test.js test/e2e/direct-doc-write.e2e.test.js\"",
-    "test:e2e:billing-counter": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-billing-counter \"node --test --test-concurrency=1 test/e2e/billing-counter.e2e.test.js\"",
+    "test:e2e:billing-counter": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-billing-counter \"node --test --test-concurrency=1 test/e2e/billing-counter.e2e.test.js test/e2e/seed-billing-ledger.e2e.test.js\"",
     "test:e2e:privileged-reupload": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-privileged-reupload \"node --test test/e2e/privileged-doc-reupload.e2e.test.js\"",
     "test:e2e:paymob-webhook": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-paymob-webhook \"node --test --test-concurrency=1 test/e2e/paymob-webhook.e2e.test.js\"",
     "test:e2e:free-chain": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-free-chain \"node --test --test-concurrency=1 test/e2e/free-chain.e2e.test.js\"",
@@ -154,6 +154,7 @@
     "test:rules:tas901": "bash scripts/emulators_exec.sh --only firestore --project demo-tas901 \"node --test test/rules/tas901-bulk-logout-chains.test.js\"",
     "test:rules:tas909": "bash scripts/emulators_exec.sh --only firestore --project demo-tas909 \"node --test test/rules/tas909-photo-permission-create-pending.test.js\"",
     "test:rules:tas910": "bash scripts/emulators_exec.sh --only firestore --project demo-tas910 \"node --test test/rules/tas910-photo-permission-requested-by.test.js\"",
+    "test:rules:tas972-photo-permission-cancel": "bash scripts/emulators_exec.sh --only firestore --project demo-tas972 \"node --test test/rules/tas972-photo-permission-cancel.test.js\"",
     "test:rules:tas719": "bash scripts/emulators_exec.sh --only firestore --project demo-tas719 \"node --test test/rules/tas719-truncated-claims-helpers.test.js\""
   },
   "devDependencies": {
