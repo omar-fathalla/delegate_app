@@ -282,6 +282,10 @@ class HRAttendanceViewData {
   final List<HRAttendanceRecord> allRecords;
   final Map<String, Branch> branchesByName;
 
+  /// TAS-974: the day [allRecords] were loaded for. It lags [selectedDate]
+  /// while a new day loads; null before the first load.
+  final DateTime? recordsDay;
+
   /// Reloads delegates, branches and attendance and clears [errorMessage].
   final Future<void> Function()? onReload;
 
@@ -305,6 +309,7 @@ class HRAttendanceViewData {
     required this.onRefresh,
     this.allRecords = const [],
     this.branchesByName = const {},
+    this.recordsDay,
     this.onReload,
   });
 }
@@ -1126,6 +1131,7 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
     isLoading: _isLoading,
     errorMessage: _errorText,
     selectedDate: _selectedDate,
+    recordsDay: _recordsDay,
     isToday: _isSameDay(_selectedDate, DateTime.now()),
     statusFilter: _statusFilter,
     selectedChain: _selectedChain,
