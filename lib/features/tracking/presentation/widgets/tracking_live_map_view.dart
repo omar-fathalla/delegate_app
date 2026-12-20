@@ -1604,24 +1604,20 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
   }
 
   void _showMobileDelegatesSheet(BuildContext context) {
+    // TAS-961: colour, shape and drag handle from the sheet theme.
+    // `expand: false` keeps the sheet at the panel's height (it filled the
+    // screen behind the old transparent background).
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return DraggableScrollableSheet(
           initialChildSize: 0.65,
           minChildSize: 0.3,
           maxChildSize: 0.9,
-          builder: (_, scrollController) {
-            return Container(
-              decoration: BoxDecoration(
-                color: Theme.of(ctx).colorScheme.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: _buildDelegatesSidePanel(ctx, isSheet: true),
-            );
-          },
+          expand: false,
+          builder: (_, scrollController) =>
+              _buildDelegatesSidePanel(ctx, isSheet: true),
         );
       },
     );
