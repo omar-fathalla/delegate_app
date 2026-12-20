@@ -55,12 +55,6 @@ class HRDesktopSidebar extends StatelessWidget {
   final VoidCallback? onLogout;
   final VoidCallback onOpenProfile;
 
-  /// Tests only: the pending count of a badge collection, instead of the
-  /// Firestore query (TAS-1076).
-  @visibleForTesting
-  static Stream<int> Function(String collection, String companyUID)?
-  debugPendingCount;
-
   const HRDesktopSidebar({
     super.key,
     required this.delegate,
@@ -525,39 +519,20 @@ class HRDesktopSidebar extends StatelessWidget {
     Widget pendingCount(AsyncWidgetBuilder<int> builder) =>
         KeyedStreamBuilder<int>(
           streamKey: (badgeCollection, companyUID),
-          create: () =>
-              HRDesktopSidebar.debugPendingCount?.call(
-                badgeCollection!,
-                companyUID,
-              ) ??
-              companyPendingBadgeQuery(
-                FirebaseFirestore.instance,
-                badgeCollection!,
-                companyUID,
-              ).snapshots().map((s) => s.docs.length),
+          create: () => companyPendingBadgeQuery(
+            FirebaseFirestore.instance,
+            badgeCollection!,
+            companyUID,
+          ).snapshots().map((s) => s.docs.length),
           builder: builder,
         );
 
-    // Rows with a label show the count at the end of the row (M3
-    // navigation drawer badge): text on web, a toned Badge on mobile and
-    // tablet. Only the collapsed rail keeps a Badge on the icon. A Badge
-    // on the icon of a labelled row grew with the font size and covered
-    // the icon and the label's first letter (TAS-1076, 800dp at 200%).
-    final trailingBadge = showLabels;
+    // Web drawer rows show the count as trailing text beside the label
+    // (M3 navigation drawer badge). The collapsed rail and mobile keep a
+    // Badge on the icon, toned danger or warning from the theme.
+    final trailingBadge = web && showLabels;
     Widget? trailing;
-    if (badgeCollection != null && trailingBadge && !web) {
-      final status = HrStatusColors.of(context);
-      trailing = pendingCount((context, snapshot) {
-        final count = snapshot.data ?? 0;
-        return Badge(
-          key: ValueKey('hr_sidebar_trailing_badge_${item.index}'),
-          isLabelVisible: count > 0,
-          label: Text('$count'),
-          backgroundColor: item.badgeWarning ? status.warning : status.danger,
-          textColor: item.badgeWarning ? status.onWarning : status.onDanger,
-        );
-      });
-    } else if (badgeCollection != null && trailingBadge) {
+    if (badgeCollection != null && trailingBadge) {
       trailing = pendingCount((context, snapshot) {
         final count = snapshot.data ?? 0;
         if (count == 0) return const SizedBox.shrink();
@@ -647,7 +622,6 @@ class HRDesktopSidebar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (trailing != null) ...[const SizedBox(width: 8), trailing],
           ],
         ],
       ),

@@ -571,7 +571,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
     );
   }
 
-  /// TAS-1076: the pending count of [collection] as a standalone [Badge]
+  /// TAS-1087: the pending count of [collection] as a standalone [Badge]
   /// at the end of a header menu row (never on the row's icon). Shows
   /// nothing when the count is zero or Firebase isn't ready.
   Widget _buildPendingCountBadge(
@@ -765,7 +765,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
                 ),
               ),
             ),
-            // TAS-1076: the pending count sits at the end of the row; a
+            // TAS-1087: the pending count sits at the end of the row; a
             // Badge on the icon grew with the font and covered the label.
             if (trailing != null) ...[const SizedBox(width: 8), trailing],
           ],
