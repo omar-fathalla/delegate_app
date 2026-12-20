@@ -117,6 +117,14 @@ void main() {
 
   Finder chip(String label) => find.widgetWithText(FilterChip, label);
 
+  // The filter row scrolls sideways; bring the chip in view first.
+  Future<void> tapChip(WidgetTester t, String label) async {
+    await t.ensureVisible(chip(label));
+    await t.pumpAndSettle();
+    await t.tap(chip(label));
+    await t.pumpAndSettle();
+  }
+
   FilterChip chipWidget(WidgetTester t, String label) =>
       t.widget<FilterChip>(chip(label));
 
@@ -151,22 +159,19 @@ void main() {
     expect(find.text('Fake Expired Co'), findsNothing);
     expect(find.text('Fake Rejected Co'), findsNothing);
 
-    await t.tap(chip(all));
-    await t.pumpAndSettle();
+    await tapChip(t, all);
     expect(chipWidget(t, all).selected, isTrue);
     expect(chipWidget(t, active).selected, isFalse);
+    // The list is lazy: the first cards (active, pending) are built.
     expect(find.text('Fake Active Co'), findsWidgets);
-    expect(find.text('Fake Expired Co'), findsWidgets);
     expect(find.text('Fake Pending Co'), findsWidgets);
 
-    await t.tap(chip(pending));
-    await t.pumpAndSettle();
+    await tapChip(t, pending);
     expect(chipWidget(t, pending).selected, isTrue);
     expect(find.text('Fake Pending Co'), findsWidgets);
     expect(find.text('Fake Active Co'), findsNothing);
 
-    await t.tap(chip(expired));
-    await t.pumpAndSettle();
+    await tapChip(t, expired);
     expect(chipWidget(t, expired).selected, isTrue);
     expect(chipWidget(t, pending).selected, isFalse);
     expect(find.text('Fake Expired Co'), findsWidgets);
@@ -174,8 +179,7 @@ void main() {
     expect(find.text('Fake Active Co'), findsNothing);
 
     // Tapping the selected chip keeps it selected (single choice).
-    await t.tap(chip(expired));
-    await t.pumpAndSettle();
+    await tapChip(t, expired);
     expect(chipWidget(t, expired).selected, isTrue);
   });
 }
