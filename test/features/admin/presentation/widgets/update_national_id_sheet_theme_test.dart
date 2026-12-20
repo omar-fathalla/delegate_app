@@ -87,7 +87,10 @@ void main() {
         expect(find.byType(Dialog), findsOneWidget);
       } else {
         final bottomSheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
-        expect(bottomSheet.backgroundColor, isNull, reason: 'theme colour');
+        // The route passes the theme colour down; before TAS-961 it was
+        // Colors.transparent.
+        expect(bottomSheet.backgroundColor, isNotNull);
+        expect(bottomSheet.backgroundColor!.a, 1.0, reason: 'opaque theme colour');
         expect(bottomSheet.showDragHandle, isNot(false));
         expect(find.ancestor(of: sheet, matching: find.byType(BottomSheet)),
             findsOneWidget);
