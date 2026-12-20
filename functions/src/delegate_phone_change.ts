@@ -285,7 +285,7 @@ export const confirmDelegatePhoneChange = functions
     const userRef = db.collection("users").doc(uid);
     // TAS-967: one writer. Two confirms at once (the sheet and the profile
     // retry) write the copies and the audit once; the second one sees done.
-    const applied = await db.runTransaction(async (tx) => {
+    await db.runTransaction(async (tx) => {
       const cur = await tx.get(ref);
       const status = String(cur.get("status") || "");
       if (status === "done" && String(cur.get("newPhone") || "") === newPhone) return false;
@@ -336,7 +336,7 @@ export const confirmDelegatePhoneChange = functions
       }
     }
     const renewed = sessionToken !== undefined;
-    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed, applied});
+    console.log("confirmDelegatePhoneChange done", {uid, copies: own.length, renewed});
     return {ok: true, phoneNumber: newPhone, copies: own.length, ...(sessionToken ? {sessionToken} : {})};
   });
 
