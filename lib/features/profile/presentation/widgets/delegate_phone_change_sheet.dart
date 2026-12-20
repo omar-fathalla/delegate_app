@@ -12,6 +12,7 @@ import 'package:delegate_app/features/auth/domain/phone_country.dart';
 import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_otp_client.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_probe_auth.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_resume.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -235,7 +236,12 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
       // fixed. A sent code (or an instant verification, whose confirm can be
       // retried with «تأكيد») moves to the code step.
       if (mounted && result != PhoneChangeSendResult.failed) {
-        setState(() => _step = _Step.code);
+        setState(() {
+          _step = _Step.code;
+          // TAS-1025: a new SMS (a new number after `expired`, or a resend)
+          // never takes the code typed for the last one.
+          _code.clear();
+        });
       }
     } on PhoneChangeException catch (e) {
       if (mounted) setState(() => _error = _failureText(l10n, e.failure));
@@ -320,7 +326,9 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
 
   Future<void> _confirmWithoutUi() async {
     try {
-      final phone = await _confirmAndRenew();
+      // TAS-967: the number may already be on Auth; one retry on a network
+      // error. A later profile open retries again (resumePendingPhoneChange).
+      final phone = await retryPhoneChangeConfirm(_confirmAndRenew);
       // TAS-1024: the sheet already returned null, so the profile did not
       // apply the number; the session and saved copies take it here. The
       // AuthBloc follows on the next profile update or sign-in.

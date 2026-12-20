@@ -10978,6 +10978,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'الملف مش موجود في التخزين. ارفعه تاني وجرّب.';
 
   @override
+  String get docReplaceErrStorageCheckFailed =>
+      'ماقدرناش نتأكد من ملف المستند دلوقتي. جرّب تاني.';
+
+  @override
   String get docReplaceErrDelegateNotEditable =>
       'المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.';
 
@@ -11073,6 +11077,30 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adfAlreadyInCompany => 'المندوب ده متسجل بالفعل في الشركة.';
+
+  @override
+  String get adfBlockPendingRequest =>
+      'يوجد طلب سابق لهذا المندوب قيد المراجعة بالفعل، ولا يمكن إرسال طلب جديد قبل مراجعته.';
+
+  @override
+  String get adfBlockAlreadyInCompany =>
+      'المندوب مسجّل في الشركة بالفعل، ويُربط تلقائياً بكل سلاسل الشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
+
+  @override
+  String get adfLookupFailed =>
+      'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.';
+
+  @override
+  String get adfLookupMultipleIdentities =>
+      'تم العثور على أكثر من هوية لنفس المندوب في هذه الشركة. تواصل مع الدعم الفني.';
+
+  @override
+  String get adfLookupPhoneWithoutNationalId =>
+      'رقم الهاتف مسجّل لمندوب دون رقم قومي مؤكد. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.';
+
+  @override
+  String get adfLookupPhoneNationalIdMismatch =>
+      'رقم الهاتف مسجّل لمندوب برقم قومي مختلف. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.';
 
   @override
   String get adfUploadProfilePhoto => 'يرجى رفع الصورة الشخصية للمندوب.';

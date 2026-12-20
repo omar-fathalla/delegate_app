@@ -11047,6 +11047,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file isn\'t in storage. Upload it again, then try again.';
 
   @override
+  String get docReplaceErrStorageCheckFailed =>
+      'We couldn\'t check the document file right now. Try again.';
+
+  @override
   String get docReplaceErrDelegateNotEditable =>
       'This delegate was deleted or disabled, so their documents can\'t be changed.';
 
@@ -11150,6 +11154,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adfAlreadyInCompany =>
       'This delegate is already registered in the company.';
+
+  @override
+  String get adfBlockPendingRequest =>
+      'This delegate already has a request under review. A new request can\'t be sent until it is reviewed.';
+
+  @override
+  String get adfBlockAlreadyInCompany =>
+      'This delegate is already registered in the company and is linked automatically to every company chain. To add a new chain, use «Add chains to the company».';
+
+  @override
+  String get adfLookupFailed =>
+      'Couldn\'t check the registered delegates. Try again.';
+
+  @override
+  String get adfLookupMultipleIdentities =>
+      'More than one identity was found for the same delegate in this company. Contact technical support.';
+
+  @override
+  String get adfLookupPhoneWithoutNationalId =>
+      'This phone number belongs to a delegate without a confirmed national ID. This request can\'t be linked to that identity. Check the national ID and phone number.';
+
+  @override
+  String get adfLookupPhoneNationalIdMismatch =>
+      'This phone number belongs to a delegate with a different national ID. This request can\'t be linked to that identity. Check the national ID and phone number.';
 
   @override
   String get adfUploadProfilePhoto => 'Upload the delegate\'s personal photo.';

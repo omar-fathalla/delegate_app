@@ -774,24 +774,31 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
       if (limit != null && limit > 0) deletes = deletes.limit(limit);
       return Stream.fromFuture(_isBaseChainOrg(org)).asyncExpand(
-        (isBase) => isBase
+        (isBase) => isBase == true
             ? _requestsFromQuery(deletes, tenantCompany)
             : mergeRequestStreams(
                 _requestsFromQuery(query, tenantCompany),
                 _requestsFromQuery(deletes, tenantCompany),
+                // TAS-867: config/subscriptions could not be read, so this
+                // may be the base chain, whose chain query the rules deny.
+                // A denied chain query then counts as empty and the delete
+                // requests still show, instead of an error screen.
+                tolerateMainDenied: isBase == null,
               ),
       );
     }
     return _requestsFromQuery(query, tenantCompany);
   }
 
-  Future<bool> _isBaseChainOrg(String org) async {
+  /// TAS-867: null when config/subscriptions could not be read (unknown).
+  Future<bool?> _isBaseChainOrg(String org) async {
     try {
       final cfg = await _firestore.doc('config/subscriptions').get();
       final raw = cfg.data()?['freeChainOrgUids'];
       return raw is List && raw.map((e) => e.toString().trim()).contains(org);
-    } catch (_) {
-      return false;
+    } catch (e) {
+      debugPrint('TAS-867 config/subscriptions read failed: $e');
+      return null;
     }
   }
 
@@ -875,6 +882,15 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         reviewerName: reviewerName,
       );
     }
+    // TAS-1022 (Grok note 2): national-id updates and document re-uploads
+    // carry existingDelegateUid and are decided on their own paths; this
+    // activation path must never run for them, even if a page calls it.
+    if (request.isNationalIdUpdateRequest || request.requestType == kRequestTypeDocReupload) {
+      return const Left(SubscriptionDecisionFailure(
+        'نوع الطلب لا يُعتمد بهذه الطريقة.',
+        SubscriptionDecisionReason.serverMessage,
+      ));
+    }
     try {
       final now = DateTime.now();
 
@@ -930,10 +946,17 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
         'reviewedAt': now.toIso8601String(),
       };
 
-      final targetDelegateUid = (request.existingDelegateUid != null &&
-              request.existingDelegateUid!.trim().isNotEmpty)
-          ? request.existingDelegateUid!.trim()
-          : request.id;
+      // TAS-1022: the same delegate id the server binds the request to
+      // (boundDelegateId in approve_delegate_documents_logic.ts):
+      // existingDelegateUid for add_organization only, the request id for
+      // any other type, so the super-admin batch and the tech-support
+      // placeholders + callable all land on one doc.
+      final bound = boundDelegateIdOf(
+        requestId: request.id,
+        requestType: request.requestType,
+        existingDelegateUid: request.existingDelegateUid,
+      );
+      final targetDelegateUid = bound.isNotEmpty ? bound : request.id;
 
       // TAS-1007: a receipt code held by another request or delegate stops
       // the approval before anything is written, as the web functions do
@@ -2057,11 +2080,15 @@ String approveDocumentsCallableMessage(FirebaseFunctionsException e) {
 /// delete requests it reviews ([extra]), one entry per id, newest first.
 /// Emits once both have answered. An error on [extra] (rules not deployed
 /// yet) counts as an empty answer, so the main list still shows.
+/// TAS-867: with [tolerateMainDenied], a `permission-denied` on [main] counts
+/// as an empty main list too (the stream then lives as long as [extra]);
+/// any other error on [main] still reaches the screen.
 @visibleForTesting
 Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
   Stream<List<DelegateSubscriptionRequest>> main,
-  Stream<List<DelegateSubscriptionRequest>> extra,
-) {
+  Stream<List<DelegateSubscriptionRequest>> extra, {
+  bool tolerateMainDenied = false,
+}) {
   late StreamController<List<DelegateSubscriptionRequest>> controller;
   StreamSubscription<List<DelegateSubscriptionRequest>>? subMain;
   StreamSubscription<List<DelegateSubscriptionRequest>>? subExtra;
@@ -2069,6 +2096,7 @@ Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
   var latestExtra = const <DelegateSubscriptionRequest>[];
   var extraAnswered = false;
   var mainDone = false;
+  var mainDenied = false;
 
   void emit() {
     final m = latestMain;
@@ -2089,10 +2117,19 @@ Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
           latestMain = v;
           emit();
         },
-        onError: controller.addError,
+        onError: (Object e, StackTrace st) {
+          if (tolerateMainDenied && e is FirebaseException && e.code == 'permission-denied') {
+            debugPrint('TAS-867 chain requests denied, showing delete requests only');
+            mainDenied = true;
+            latestMain ??= const [];
+            emit();
+            return;
+          }
+          controller.addError(e, st);
+        },
         onDone: () {
           mainDone = true;
-          controller.close();
+          if (!mainDenied) controller.close();
         },
       );
       subExtra = extra.listen(
@@ -2106,6 +2143,9 @@ Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
           if (extraAnswered) return;
           extraAnswered = true;
           emit();
+        },
+        onDone: () {
+          if (mainDenied && !controller.isClosed) controller.close();
         },
       );
     },
@@ -2287,6 +2327,21 @@ String liveNationalIdFrom(List<Map<String, dynamic>> docs, {required String fall
   return fallback.trim();
 }
 
+/// TAS-1022: the delegate doc id a delegate_requests doc is bound to, as
+/// the server's boundDelegateId (approve_delegate_documents_logic.ts):
+/// [existingDelegateUid] (trimmed) for 'add_organization' only, [requestId]
+/// for any other type. [requestType] is read by requestTypeOf (no trim), so
+/// ' add_organization' is not add_organization, like the server and rules.
+/// May return '' for an add_organization request with no existingDelegateUid.
+String boundDelegateIdOf({
+  required String requestId,
+  required String requestType,
+  String? existingDelegateUid,
+}) {
+  if (requestType != 'add_organization') return requestId;
+  return (existingDelegateUid ?? '').trim();
+}
+
 /// TAS-446: the callable's cheap checks, run by the app before step 1 so a
 /// request it would refuse leaves no orphan 'pending' placeholders. Null =
 /// go on; otherwise the Arabic message (same text as the server's).
@@ -2307,9 +2362,11 @@ String? techApprovalPrecheck({
     return 'نوع الطلب لا يُعتمد بهذه الطريقة.';
   }
   final uid = reviewerUid.trim();
-  final bound = type == 'add_organization'
-      ? (request['existingDelegateUid'] ?? '').toString().trim()
-      : requestId;
+  final bound = boundDelegateIdOf(
+    requestId: requestId,
+    requestType: type,
+    existingDelegateUid: request['existingDelegateUid']?.toString(),
+  );
   if (uid.isNotEmpty &&
       ((request['supervisorUid'] ?? '').toString().trim() == uid ||
           (request['createdBy'] ?? '').toString().trim() == uid ||
