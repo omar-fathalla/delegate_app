@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'dart:math' as math;
 import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
 import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/l10n/locale_code.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -514,11 +515,11 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           if (state is PermissionActionSuccess) {
             showTashilSnackBar(
               context,
-              state.requested ? _l10n.photoReqSent : state.message,
+              photoPermissionActionText(_l10n, state.result),
             );
             _refreshData();
           } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
             _refreshData();
           } else if (state is PhotoPermissionError) {
             showTashilSnackBar(

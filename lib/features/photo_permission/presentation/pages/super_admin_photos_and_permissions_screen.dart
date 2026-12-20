@@ -22,6 +22,8 @@ import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_p
 import 'package:delegate_app/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 /// شاشة موحدة وشاملة للسوبر أدمن تدمج:
@@ -45,6 +47,8 @@ class SuperAdminPhotosAndPermissionsScreen extends StatefulWidget {
 
 class _SuperAdminPhotosAndPermissionsScreenState
     extends State<SuperAdminPhotosAndPermissionsScreen> {
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
+
   late int _selectedTab;
   late PhotoPermissionBloc _permissionsBloc;
   late PhotoPermissionBloc _photosBloc;
@@ -173,7 +177,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
   // ── جلب أكواد الشركات للتقرير المالي ──
   Future<void> _fetchCompanyCodes(List<PhotoPermission> permissions) async {
-    final firestore = FirebaseFirestore.instance;
+    final FirebaseFirestore firestore;
+    try {
+      firestore = FirebaseFirestore.instance;
+    } catch (_) {
+      return; // No Firebase (widget tests): the cards keep companyCode.
+    }
     bool updated = false;
     for (final p in permissions) {
       if (!_companyCodesCache.containsKey(p.companyUID)) {
@@ -204,11 +213,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
   // ── تصدير التقرير المالي إلى Excel / CSV ──
   Future<void> _exportToCSV(List<PhotoPermission> activePermissions) async {
     try {
-      final csvHeader = '\uFEFFاسم الشركة,كود الشركة,القسم,قيمة الاشتراك الشهري (ج.م),تاريخ البدء,تاريخ الانتهاء\n';
+      final csvHeader = '\uFEFF${_l10n.sapCsvHeader}\n';
       final csvRows = activePermissions.map((p) {
         final name = p.companyName.replaceAll(',', ' ');
         final code = _companyCodesCache[p.companyUID]?.toString() ?? p.companyCode?.toString() ?? '-';
-        final dept = (p.department ?? 'عام').replaceAll(',', ' ');
+        final dept = photoDepartmentLabel(_l10n, p.department ?? PhotoPermissionDepartment.general.storedValue).replaceAll(',', ' ');
         final start = DateFormat('yyyy-MM-dd').format(p.startDate);
         final end = DateFormat('yyyy-MM-dd').format(p.endDate);
         return '$name,$code,$dept,500,$start,$end';
@@ -223,7 +232,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         // ignore: deprecated_member_use
         await Share.shareXFiles(
           [XFile(file.path)],
-          text: 'تقرير فواتير واشتراكات أذونات التصوير للشركات',
+          text: _l10n.sapCsvShareText,
         );
       }
     } catch (e, st) {
@@ -238,8 +247,6 @@ class _SuperAdminPhotosAndPermissionsScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Directionality.of(context) == TextDirection.rtl;
-
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _permissionsBloc),
@@ -251,10 +258,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
             bloc: _permissionsBloc,
             listener: (context, state) {
               if (state is PermissionActionSuccess) {
-                showTashilSnackBar(context, state.message);
+                showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
                 _loadPermissionsData();
               } else if (state is PhotoPermissionActionSuccess) {
-                showTashilSnackBar(context, state.message);
+                showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
                 _loadPermissionsData();
               } else if (state is PhotoPermissionError) {
                 showTashilSnackBar(context, state.message);
@@ -265,7 +272,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             bloc: _photosBloc,
             listener: (context, state) {
               if (state is PhotoDeleteSuccess) {
-                showTashilSnackBar(context, 'تم حذف الصورة الميدانية بنجاح.');
+                showTashilSnackBar(context, _l10n.sapFieldPhotoDeleted);
                 _loadPhotosData();
               } else if (state is PhotoPermissionError) {
                 showTashilSnackBar(context, state.message);
@@ -306,7 +313,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      isArabic ? 'الصور وأذونات التصوير' : 'Photos & Permissions Hub',
+                      _l10n.sapHubTitle,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14.5,
@@ -324,7 +331,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
                       ),
                       child: Text(
-                        'سوبر أدمن',
+                        _l10n.roleSuperAdmin,
                         style: TextStyle(
                           color: colorScheme.primary,
                           fontSize: 10.5,
@@ -335,9 +342,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   ],
                 ),
                 Text(
-                  isArabic
-                      ? 'إدارة واعتماد الأذونات والزيارات الميدانية والفواتير'
-                      : 'Field Visits, Permissions Approvals & Billing',
+                  _l10n.sapHubSubtitle,
                   style: TextStyle(
                     fontSize: 11,
                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
@@ -350,7 +355,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             actions: [
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
-                tooltip: 'تحديث البيانات',
+                tooltip: _l10n.mppRefresh,
                 onPressed: _refreshAll,
               ),
               const SizedBox(width: 4),
@@ -405,20 +410,20 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 _selectedTab = val;
               });
             },
-            items: const [
+            items: [
               TashilConnectedButtonItem<int>(
                 value: 0,
-                label: 'أذونات التصوير',
+                label: _l10n.marketingPhotoPermissionsTab,
                 icon: Icons.verified_user_rounded,
               ),
               TashilConnectedButtonItem<int>(
                 value: 1,
-                label: 'الصور الميدانية',
+                label: _l10n.mppFieldPhotos,
                 icon: Icons.photo_library_rounded,
               ),
               TashilConnectedButtonItem<int>(
                 value: 2,
-                label: 'التقرير المالي',
+                label: _l10n.sapTabBilling,
                 icon: Icons.analytics_rounded,
               ),
             ],
@@ -475,7 +480,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 FilledButton.icon(
                   onPressed: _loadPermissionsData,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('إعادة المحاولة'),
+                  label: Text(_l10n.retry),
                 ),
               ],
             ),
@@ -573,7 +578,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           Icon(Icons.assignment_outlined, size: 56, color: colorScheme.outline),
                           const SizedBox(height: 12),
                           Text(
-                            'لا توجد أذونات تصوير مطابقة للفلاتر المحددة.',
+                            _l10n.sapNoMatchingPermissions,
                             style: TextStyle(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
@@ -607,7 +612,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             borderRadius: BorderRadius.circular(12),
             child: _buildMiniKPICard(
               colorScheme,
-              title: 'إجمالي الأذونات',
+              title: _l10n.sapKpiTotal,
               count: '$total',
               icon: Icons.assignment_rounded,
               color: colorScheme.primary,
@@ -626,7 +631,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             borderRadius: BorderRadius.circular(12),
             child: _buildMiniKPICard(
               colorScheme,
-              title: 'أذونات نشطة',
+              title: _l10n.sapKpiActive,
               count: '$active',
               icon: Icons.check_circle_rounded,
               color: colorScheme.primary,
@@ -645,7 +650,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             borderRadius: BorderRadius.circular(12),
             child: _buildMiniKPICard(
               colorScheme,
-              title: 'قيد الاعتماد',
+              title: _l10n.sapKpiPending,
               count: '$pending',
               icon: Icons.hourglass_top_rounded,
               color: colorScheme.tertiary,
@@ -727,7 +732,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 child: TextField(
                   controller: _permissionsSearchController,
                   decoration: InputDecoration(
-                    hintText: 'البحث باسم الشركة أو كودها...',
+                    hintText: _l10n.sapSearchHint,
                     hintStyle: TextStyle(
                       fontSize: 12,
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
@@ -791,7 +796,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             if (hasActiveFilters) ...[
               const SizedBox(width: 6),
               Tooltip(
-                message: 'إعادة ضبط كل الفلاتر',
+                message: _l10n.sapResetFilters,
                 child: InkWell(
                   onTap: () {
                     setState(() {
@@ -830,17 +835,17 @@ class _SuperAdminPhotosAndPermissionsScreenState
   // ── دروب داون فلتر الحالة (M3 PopupMenu) ──
   Widget _buildStatusFilterDropdown(ColorScheme colorScheme) {
     final statusLabels = {
-      'all': 'كل الحالات',
-      'pending': 'في انتظار الاعتماد',
-      'active': 'أذونات نشطة',
-      'disabled': 'معطلة مؤقتاً',
-      'expired': 'منتهية',
-      'rejected': 'مرفوضة',
+      'all': _l10n.supDelAllStatusesHint,
+      'pending': _l10n.mppStatusAwaitingApproval,
+      'active': _l10n.sapKpiActive,
+      'disabled': _l10n.sapStatusPaused,
+      'expired': _l10n.dsrPsExpired,
+      'rejected': _l10n.statusRejectedPl,
     };
 
     return PopupMenuButton<String>(
       initialValue: _selectedStatusFilter,
-      tooltip: 'تصفية حسب الحالة',
+      tooltip: _l10n.filterByStatus,
       color: colorScheme.surfaceContainerHigh,
       elevation: 3,
       shape: RoundedRectangleBorder(
@@ -876,7 +881,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                statusLabels[_selectedStatusFilter] ?? 'الحالة',
+                statusLabels[_selectedStatusFilter] ?? _l10n.hrAttColStatus,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
@@ -898,19 +903,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
   Widget _buildDepartmentFilterDropdown(ColorScheme colorScheme) {
     String label;
     if (_selectedDepartments.isEmpty) {
-      label = 'كل الأقسام';
+      label = _l10n.mppAllDepartments;
     } else if (_selectedDepartments.length == 1) {
-      label = _selectedDepartments.first;
+      label = photoDepartmentLabel(_l10n, _selectedDepartments.first);
     } else if (_selectedDepartments.length == 2) {
-      label = _selectedDepartments.join(' + ');
+      label = _selectedDepartments.map((d) => photoDepartmentLabel(_l10n, d)).join(' + ');
     } else {
-      label = '${_selectedDepartments.length} أقسام محددة';
+      label = _l10n.sapDepartmentsSelected(_selectedDepartments.length);
     }
 
     final isFiltered = _selectedDepartments.isNotEmpty;
 
     return PopupMenuButton<String>(
-      tooltip: 'تصفية حسب القسم',
+      tooltip: _l10n.sapFilterByDepartment,
       color: colorScheme.surfaceContainerHigh,
       elevation: 3,
       shape: RoundedRectangleBorder(
@@ -933,7 +938,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
       itemBuilder: (context) => [
         _buildPopupCheckItem(
           '__all__',
-          'كل الأقسام (عرض الكل)',
+          _l10n.sapAllDepartmentsShowAll,
           Icons.all_inclusive_rounded,
           colorScheme,
           isSelectedOverride: _selectedDepartments.isEmpty,
@@ -942,7 +947,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         ...kPhotoPermissionDepartments.map(
           (dept) => _buildPopupCheckItem(
             dept,
-            dept,
+            photoDepartmentLabel(_l10n, dept),
             Icons.category_rounded,
             colorScheme,
             isSelectedOverride: _selectedDepartments.contains(dept),
@@ -951,7 +956,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         const PopupMenuDivider(),
         _buildPopupCheckItem(
           '__multi__',
-          'تحديد أقسام متعددة...',
+          _l10n.sapPickSeveralDepartments,
           Icons.checklist_rounded,
           colorScheme,
           isSelectedOverride: _selectedDepartments.length > 1,
@@ -1014,9 +1019,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
             children: [
               Icon(Icons.category_rounded, color: colorScheme.primary, size: 22),
               const SizedBox(width: 8),
-              const Text(
-                'تصفية أذونات التصوير حسب القسم',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              Text(
+                _l10n.sapDepartmentSheetTitle,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -1024,7 +1029,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
           // زر "كل الأقسام"
           FilterChip(
             selected: isAll,
-            label: const Text('كل الأقسام (عرض الكل)'),
+            label: Text(_l10n.sapAllDepartmentsShowAll),
             avatar: Icon(
               isAll ? Icons.check_circle_rounded : Icons.all_inclusive_rounded,
               size: 16,
@@ -1052,7 +1057,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
               final isSelected = tempSelected.contains(dept);
               return FilterChip(
                 selected: isSelected,
-                label: Text(dept),
+                label: Text(photoDepartmentLabel(_l10n, dept)),
                 selectedColor: colorScheme.primaryContainer,
                 checkmarkColor: colorScheme.primary,
                 labelStyle: TextStyle(
@@ -1089,10 +1094,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       right: isRtl ? const Radius.circular(24) : Radius.zero,
                       left: isRtl ? Radius.zero : const Radius.circular(24),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Text(
-                        'إلغاء',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        _l10n.cancel,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -1127,7 +1132,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             Icon(Icons.check_rounded, size: 18, color: colorScheme.onPrimary),
                             const SizedBox(width: 6),
                             Text(
-                              'تطبيق الفلتر',
+                              _l10n.sapApplyFilter,
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.onPrimary,
@@ -1195,11 +1200,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
   // ── دروب داون فلتر الشركة ──
   Widget _buildCompanyFilterDropdown(ColorScheme colorScheme, Map<String, String> companiesMap) {
-    final selectedName = companiesMap[_selectedCompanyFilter] ?? 'كل الشركات';
+    final selectedName = companiesMap[_selectedCompanyFilter] ?? _l10n.sapAllCompanies;
 
     return PopupMenuButton<String>(
       initialValue: _selectedCompanyFilter,
-      tooltip: 'تصفية حسب الشركة',
+      tooltip: _l10n.sapFilterByCompany,
       color: colorScheme.surfaceContainerHigh,
       elevation: 3,
       shape: RoundedRectangleBorder(
@@ -1208,7 +1213,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
       ),
       onSelected: (val) => setState(() => _selectedCompanyFilter = val),
       itemBuilder: (context) => [
-        _buildPopupCheckItem('all', 'كل الشركات', Icons.domain_rounded, colorScheme),
+        _buildPopupCheckItem('all', _l10n.sapAllCompanies, Icons.domain_rounded, colorScheme),
         const PopupMenuDivider(),
         ...companiesMap.entries.map(
           (entry) => _buildPopupCheckItem(entry.key, entry.value, Icons.business_rounded, colorScheme),
@@ -1398,7 +1403,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                   Icon(Icons.category_rounded, size: 11, color: colorScheme.primary),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'القسم: ${permission.department}',
+                                    _l10n.departmentLabel(photoDepartmentLabel(_l10n, permission.department!)),
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
@@ -1473,7 +1478,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                'طلب إذن تصوير ينتظر قرار السوبر أدمن:',
+                                _l10n.sapPendingDecision,
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -1495,7 +1500,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         Icon(Icons.date_range_rounded, size: 13, color: colorScheme.onSurfaceVariant),
                         const SizedBox(width: 4),
                         Text(
-                          'الصلاحية: ${DateFormat('yyyy/MM/dd').format(permission.startDate)} - ${DateFormat('yyyy/MM/dd').format(permission.endDate)}',
+                          _l10n.sapValidity(
+                            DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(permission.startDate),
+                            DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(permission.endDate),
+                          ),
                           style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
                         ),
                         const Spacer(),
@@ -1511,7 +1519,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               Icon(Icons.storefront_rounded, size: 11, color: colorScheme.onSurfaceVariant),
                               const SizedBox(width: 3),
                               Text(
-                                '${permission.branchIds.length} فروع',
+                                _l10n.mppBranchesCount(permission.branchIds.length),
                                 style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: colorScheme.onSurfaceVariant),
                               ),
                             ],
@@ -1529,8 +1537,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Divider(height: 16),
-                                const Text(
-                                  'الفروع المشمولة بالإذن:',
+                                Text(
+                                  _l10n.sapCoveredBranches,
                                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                                 ),
                                 const SizedBox(height: 6),
@@ -1563,7 +1571,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                           ),
                                           icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
-                                          label: const Text('إعادة التفعيل والموافقة', style: TextStyle(fontSize: 11)),
+                                          label: Text(_l10n.sapReactivateApprove, style: const TextStyle(fontSize: 11)),
                                         )
                                       else
                                         OutlinedButton.icon(
@@ -1574,7 +1582,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                           ),
                                           icon: const Icon(Icons.cancel_outlined, size: 14),
-                                          label: const Text('إلغاء الاعتماد / رفض', style: TextStyle(fontSize: 11)),
+                                          label: Text(_l10n.sapRevokeReject, style: const TextStyle(fontSize: 11)),
                                         ),
                                       const SizedBox(width: 8),
                                     ],
@@ -1582,13 +1590,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                     TextButton.icon(
                                       onPressed: () => _showExtendDatesDialog(permission),
                                       icon: const Icon(Icons.update_rounded, size: 15),
-                                      label: const Text('تعديل الصلاحية', style: TextStyle(fontSize: 11)),
+                                      label: Text(_l10n.sapEditValidity, style: const TextStyle(fontSize: 11)),
                                     ),
                                     const SizedBox(width: 4),
                                     // زر الحذف
                                     IconButton(
                                       icon: Icon(Icons.delete_outline_rounded, size: 18, color: colorScheme.error),
-                                      tooltip: 'حذف الإذن نهائياً',
+                                      tooltip: _l10n.sppDeleteTooltip,
                                       onPressed: () => _confirmDeletePermission(permission),
                                     ),
                                   ],
@@ -1643,7 +1651,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     Icon(Icons.close_rounded, size: 14, color: colorScheme.error),
                     const SizedBox(width: 4),
                     Text(
-                      'رفض',
+                      _l10n.rejectAction,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
@@ -1676,7 +1684,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     Icon(Icons.check_rounded, size: 14, color: colorScheme.onPrimary),
                     const SizedBox(width: 4),
                     Text(
-                      'اعتماد',
+                      _l10n.approveAction,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
@@ -1713,7 +1721,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             Icon(Icons.hourglass_top_rounded, size: 11, color: colorScheme.onTertiaryContainer),
             const SizedBox(width: 4),
             Text(
-              'في انتظار الاعتماد',
+              _l10n.mppStatusAwaitingApproval,
               style: TextStyle(
                 color: colorScheme.onTertiaryContainer,
                 fontSize: 11,
@@ -1732,7 +1740,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
           border: Border.all(color: colorScheme.error.withValues(alpha: 0.3)),
         ),
         child: Text(
-          'مرفوض',
+          _l10n.sppStatusRejected,
           style: TextStyle(color: colorScheme.onErrorContainer, fontSize: 11, fontWeight: FontWeight.bold),
         ),
       );
@@ -1745,7 +1753,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
           border: Border.all(color: colorScheme.outlineVariant),
         ),
         child: Text(
-          'منتهي',
+          _l10n.mppStatusExpired,
           style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
         ),
       );
@@ -1758,7 +1766,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
           border: Border.all(color: colorScheme.secondary.withValues(alpha: 0.3)),
         ),
         child: Text(
-          'معطل مؤقتاً',
+          _l10n.mppStatusPaused,
           style: TextStyle(color: colorScheme.onSecondaryContainer, fontSize: 11, fontWeight: FontWeight.bold),
         ),
       );
@@ -1771,7 +1779,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
           border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
         ),
         child: Text(
-          'نشط',
+          _l10n.mppStatusActive,
           style: TextStyle(color: colorScheme.onPrimaryContainer, fontSize: 11, fontWeight: FontWeight.bold),
         ),
       );
@@ -1781,9 +1789,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
   // ── إجراءات الموافقة والرفض والتعديل والحذف ──
   Future<void> _confirmApprovePermission(PhotoPermission permission) async {
     final confirmed = await _showActionConfirmDialog(
-      title: 'اعتماد وموافقة إذن التصوير',
-      content: 'هل أنت متأكد من الموافقة على إذن التصوير لشركة "${permission.companyName}" وتفعيله فورياً عبر الفروع المحددة؟',
-      confirmLabel: 'تأكيد الموافقة',
+      title: _l10n.sapApproveTitle,
+      content: _l10n.sapApproveBody(permission.companyName),
+      confirmLabel: _l10n.sapApproveConfirm,
       confirmIcon: Icons.check_circle_rounded,
       confirmColor: Theme.of(context).colorScheme.primary,
     );
@@ -1805,9 +1813,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
   Future<void> _confirmRejectPermission(PhotoPermission permission) async {
     final confirmed = await _showActionConfirmDialog(
-      title: 'رفض طلب إذن التصوير',
-      content: 'هل أنت متأكد من رفض طلب إذن التصوير لشركة "${permission.companyName}"؟',
-      confirmLabel: 'تأكيد الرفض',
+      title: _l10n.sapRejectTitle,
+      content: _l10n.sapRejectBody(permission.companyName),
+      confirmLabel: _l10n.confirmRejection,
       confirmIcon: Icons.cancel_rounded,
       confirmColor: Theme.of(context).colorScheme.error,
     );
@@ -1829,9 +1837,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
   Future<void> _confirmDeletePermission(PhotoPermission permission) async {
     final confirmed = await _showActionConfirmDialog(
-      title: 'حذف إذن التصوير نهائياً',
-      content: 'سيؤدي هذا الإجراء إلى حذف هذا الإذن وسجلاته نهائياً من قاعدة البيانات.',
-      confirmLabel: 'حذف نهائي',
+      title: _l10n.sapDeleteTitle,
+      content: _l10n.sapDeleteBody,
+      confirmLabel: _l10n.sppDeleteForever,
       confirmIcon: Icons.delete_forever_rounded,
       confirmColor: Theme.of(context).colorScheme.error,
     );
@@ -1858,9 +1866,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
       initialDateRange: DateTimeRange(start: start, end: end),
       firstDate: DateTime(2023),
       lastDate: DateTime(2030),
-      helpText: 'اختر فترة الصلاحية الجديدة للإذن',
-      cancelText: 'إلغاء',
-      confirmText: 'تحديث',
+      helpText: _l10n.sapPickNewValidity,
+      cancelText: _l10n.cancel,
+      confirmText: _l10n.refreshAction,
     );
 
     if (pickedRange != null && mounted) {
@@ -1924,10 +1932,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           right: isRtl ? const Radius.circular(24) : Radius.zero,
                           left: isRtl ? Radius.zero : const Radius.circular(24),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
-                            'إلغاء',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                            _l10n.cancel,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -1993,7 +2001,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(_l10n.cancel),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: confirmColor),
@@ -2127,12 +2135,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'فروع الزيارات والتصوير الميداني',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    Text(
+                      _l10n.sapBranchesTitle,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                     Text(
-                      'اختر الفرع لعرض الشركات المعتمدة واستعراض الصور الملتقطة',
+                      _l10n.sapBranchesHint,
                       style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                     ),
                   ],
@@ -2146,7 +2154,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
           TextField(
             controller: _branchSearchController,
             decoration: InputDecoration(
-              hintText: 'البحث في الفروع (${allBranches.length} فرع)...',
+              hintText: _l10n.sapSearchBranchesHint(allBranches.length),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _branchSearchQuery.isNotEmpty
                   ? IconButton(
@@ -2183,7 +2191,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     Icon(Icons.storefront_outlined, size: 48, color: colorScheme.outline),
                     const SizedBox(height: 10),
                     Text(
-                      'لا توجد فروع مطابقة للبحث "$_branchSearchQuery"',
+                      _l10n.sapNoBranchesForQuery(_branchSearchQuery),
                       style: TextStyle(color: colorScheme.onSurfaceVariant),
                     ),
                   ],
@@ -2278,7 +2286,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       Icon(Icons.business_rounded, size: 12, color: colorScheme.onSurfaceVariant),
                       const SizedBox(width: 4),
                       Text(
-                        companiesCount > 0 ? '$companiesCount شركات مسجلة' : 'تصفح الصور',
+                        companiesCount > 0 ? _l10n.sapCompaniesRegistered(companiesCount) : _l10n.sapBrowsePhotos,
                         style: TextStyle(
                           fontSize: 12,
                           color: companiesCount > 0
@@ -2327,7 +2335,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
           colorScheme,
           items: [
             _BreadcrumbItem(
-              label: 'الفروع',
+              label: _l10n.branches,
               icon: Icons.storefront_rounded,
               onTap: () => setState(() {
                 _selectedBranchDrillDown = null;
@@ -2335,7 +2343,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
               }),
             ),
             _BreadcrumbItem(
-              label: 'فرع ${BranchDisplayCache.instance.displayName(branchName)}',
+              label: _l10n.sapBranchCrumb(BranchDisplayCache.instance.displayName(branchName)),
               icon: Icons.place_rounded,
               isActive: true,
             ),
@@ -2349,7 +2357,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             setState(() {
               _selectedCompanyDrillDown = {
                 'uid': '',
-                'name': 'جميع الشركات بالفرع',
+                'name': '',
                 'code': null,
               };
               _photosLimit = 20;
@@ -2390,13 +2398,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'عرض جميع صور هذا الفرع (لكل الشركات)',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                      Text(
+                        _l10n.sapShowAllBranchPhotos,
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'استعراض أحدث 20 صورة تم التقاطها في فرع "${BranchDisplayCache.instance.displayName(branchName)}"',
+                        _l10n.sapLatestBranchPhotos(BranchDisplayCache.instance.displayName(branchName)),
                         style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
                       ),
                     ],
@@ -2413,7 +2421,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         TextField(
           controller: _branchCompanySearchController,
           decoration: InputDecoration(
-            hintText: 'البحث عن شركة في فرع ${BranchDisplayCache.instance.displayName(branchName)}...',
+            hintText: _l10n.sapSearchCompanyInBranch(BranchDisplayCache.instance.displayName(branchName)),
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: _branchCompanySearchQuery.isNotEmpty
                 ? IconButton(
@@ -2446,7 +2454,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             Icon(Icons.business_rounded, size: 18, color: colorScheme.primary),
             const SizedBox(width: 8),
             Text(
-              'الشركات المسجلة بهذا الفرع (${filteredCompanies.length})',
+              _l10n.sapBranchCompanies(filteredCompanies.length),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
           ],
@@ -2463,8 +2471,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   const SizedBox(height: 8),
                   Text(
                     branchCompaniesMap.isEmpty
-                        ? 'لم يتم تسجيل أذونات تصوير مسبقة لشركات بهذا الفرع.'
-                        : 'لا توجد شركات مطابقة للبحث.',
+                        ? _l10n.sapNoBranchCompanies
+                        : _l10n.sapNoCompaniesForQuery,
                     style: TextStyle(color: colorScheme.onSurfaceVariant),
                   ),
                 ],
@@ -2475,7 +2483,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             const Divider(),
             const SizedBox(height: 8),
             Text(
-              'أو يمكنك اختيار أي شركة مسجلة بالنظام للاستعلام:',
+              _l10n.sapOrPickAnyCompany,
               style: TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.bold, color: colorScheme.primary),
             ),
@@ -2563,7 +2571,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             );
           },
           icon: const Icon(Icons.photo_library_outlined, size: 16),
-          label: const Text('عرض الصور', style: TextStyle(fontSize: 12)),
+          label: Text(_l10n.sppViewPhotos, style: const TextStyle(fontSize: 12)),
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -2587,8 +2595,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
   // ── المستوى 3: عرض صور الشركة بالفرع (بحد 20 صورة مبدئياً) ──
   Widget _buildLevel3PhotosView(ColorScheme colorScheme, ThemeData theme) {
     final branchName = _selectedBranchDrillDown!;
-    final companyName = _selectedCompanyDrillDown!['name'] as String? ?? 'الشركة';
     final companyUID = _selectedCompanyDrillDown!['uid'] as String? ?? '';
+    // TAS-981: «all companies in the branch» is shown in the app language.
+    final storedCompanyName = _selectedCompanyDrillDown!['name'] as String?;
+    final companyName = companyUID.isEmpty
+        ? _l10n.sapAllCompaniesInBranch
+        : (storedCompanyName ?? _l10n.companyLabel);
 
     return BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
       bloc: _photosBloc,
@@ -2646,7 +2658,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         colorScheme,
                         items: [
                           _BreadcrumbItem(
-                            label: 'الفروع',
+                            label: _l10n.branches,
                             icon: Icons.storefront_rounded,
                             onTap: () => setState(() {
                               _selectedBranchDrillDown = null;
@@ -2701,7 +2713,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               limit: _photosLimit,
                             ),
                             icon: const Icon(Icons.refresh_rounded),
-                            label: const Text('إعادة المحاولة'),
+                            label: Text(_l10n.retry),
                           ),
                         ],
                       ),
@@ -2720,8 +2732,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           const SizedBox(height: 12),
                           Text(
                             state.photos.isEmpty
-                                ? 'لا توجد صور ملتقطة لـ "$companyName" في فرع "${BranchDisplayCache.instance.displayName(branchName)}".'
-                                : 'لا توجد صور مطابقة لفلاتر البحث المحددة.',
+                                ? _l10n.sapNoCompanyPhotos(companyName, BranchDisplayCache.instance.displayName(branchName))
+                                : _l10n.sapNoPhotosForFilters,
                             style: TextStyle(color: colorScheme.onSurfaceVariant),
                           ),
                         ],
@@ -2796,7 +2808,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                     )
                                   : const Icon(Icons.add_photo_alternate_rounded, size: 18),
                               label: Text(
-                                  'تحميل المزيد من الصور (+20) • المعروض: ${state.photos.length}'),
+                                  _l10n.sapLoadMorePhotos(state.photos.length)),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 20, vertical: 12),
@@ -2807,7 +2819,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           )
                         : Center(
                             child: Text(
-                              'تم عرض جميع الصور المتاحة (${state.photos.length} صورة)',
+                              _l10n.sapAllPhotosShown(state.photos.length),
                               style: TextStyle(
                                   fontSize: 12, color: colorScheme.onSurfaceVariant),
                             ),
@@ -2828,7 +2840,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         TextField(
           controller: _photosSearchController,
           decoration: InputDecoration(
-            hintText: 'البحث باسم المندوب أو الملاحظة...',
+            hintText: _l10n.sapSearchPhotosHint,
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: _photosSearchQuery.isNotEmpty
                 ? IconButton(
@@ -2861,13 +2873,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
             IconButton.filledTonal(
               icon: Icon(_isPhotoGridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
                   size: 18),
-              tooltip: _isPhotoGridView ? 'عرض كقائمة' : 'عرض كشبكة صور',
+              tooltip: _isPhotoGridView ? _l10n.sapListView : _l10n.sapGridView,
               onPressed: () => setState(() => _isPhotoGridView = !_isPhotoGridView),
             ),
             const SizedBox(width: 8),
             IconButton.filledTonal(
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              tooltip: 'تحديث الصور',
+              tooltip: _l10n.refreshPhotos,
               onPressed: () => _loadPhotosData(),
             ),
           ],
@@ -2947,7 +2959,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         Expanded(
           child: _buildMiniKPICard(
             colorScheme,
-            title: 'إجمالي الصور',
+            title: _l10n.totalPhotos,
             count: '$totalPhotos',
             icon: Icons.photo_library_rounded,
             color: colorScheme.primary,
@@ -2957,7 +2969,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         Expanded(
           child: _buildMiniKPICard(
             colorScheme,
-            title: 'صور اليوم',
+            title: _l10n.sapTodayPhotos,
             count: '$todayPhotos',
             icon: Icons.today_rounded,
             color: colorScheme.secondary,
@@ -2967,7 +2979,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
         Expanded(
           child: _buildMiniKPICard(
             colorScheme,
-            title: 'الفروع المغطاة',
+            title: _l10n.sapCoveredBranchesKpi,
             count: '$branchesCount',
             icon: Icons.storefront_rounded,
             color: colorScheme.tertiary,
@@ -2979,18 +2991,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
   Widget _buildDateFilterDropdown(ColorScheme colorScheme) {
     final dateLabels = {
-      'all': 'كل التواريخ',
-      'today': 'اليوم',
-      'week': 'آخر 7 أيام',
-      'month': 'هذا الشهر',
+      'all': _l10n.sapDateAll,
+      'today': _l10n.today,
+      'week': _l10n.sapLast7Days,
+      'month': _l10n.sapThisMonth,
       'custom': _customPhotoDate != null
-          ? DateFormat('yyyy/MM/dd').format(_customPhotoDate!)
-          : 'تاريخ محدد...',
+          ? DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(_customPhotoDate!)
+          : _l10n.sapPickDate,
     };
 
     return PopupMenuButton<String>(
       initialValue: _selectedPhotoDateFilter,
-      tooltip: 'تصفية حسب التاريخ',
+      tooltip: _l10n.sapFilterByDate,
       color: colorScheme.surfaceContainerHigh,
       elevation: 3,
       shape: RoundedRectangleBorder(
@@ -3045,7 +3057,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             Icon(Icons.calendar_today_rounded, size: 15, color: colorScheme.primary),
             const SizedBox(width: 6),
             Text(
-              dateLabels[_selectedPhotoDateFilter] ?? 'التاريخ',
+              dateLabels[_selectedPhotoDateFilter] ?? _l10n.dateField,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -3284,7 +3296,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        photo.delegateName.isNotEmpty ? photo.delegateName : 'معاينة الصورة الميدانية',
+                        photo.delegateName.isNotEmpty ? photo.delegateName : _l10n.hrTabsFieldPhotoPreview,
                         style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                       IconButton(
@@ -3350,7 +3362,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         if (photo.comment.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(
-                            'ملاحظات: ${photo.comment}',
+                            _l10n.sapNotes(photo.comment),
                             style: const TextStyle(color: Colors.white, fontSize: 11.5),
                           ),
                         ],
@@ -3367,7 +3379,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                 const Icon(Icons.location_on_rounded, size: 13, color: Colors.greenAccent),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'الموقع الجغرافي: ${photo.latitude.toStringAsFixed(4)}, ${photo.longitude.toStringAsFixed(4)} (فتح الخريطة)',
+                                  _l10n.sapLocation(photo.latitude.toStringAsFixed(4), photo.longitude.toStringAsFixed(4)),
                                   style: const TextStyle(color: Colors.greenAccent, fontSize: 11, decoration: TextDecoration.underline),
                                 ),
                               ],
@@ -3389,7 +3401,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           _confirmDeletePhoto(photo);
                         },
                         icon: const Icon(Icons.delete_forever_rounded, size: 20),
-                        tooltip: 'حذف الصورة نهائياً',
+                        tooltip: _l10n.sapDeletePhotoTooltip,
                       ),
                       const SizedBox(width: 8),
 
@@ -3401,12 +3413,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                 await PhotoCacheManager.fileForStoredPhoto(photo.photoUrl);
                             if (file != null && await file.exists()) {
                               // ignore: deprecated_member_use
-                              await Share.shareXFiles([XFile(file.path)], text: 'صورة ميدانية - ${BranchDisplayCache.instance.displayName(photo.branchName)}');
+                              await Share.shareXFiles([XFile(file.path)], text: _l10n.sapShareText(BranchDisplayCache.instance.displayName(photo.branchName)));
                             }
                           } catch (_) {}
                         },
                         icon: const Icon(Icons.share_rounded, size: 20),
-                        tooltip: 'مشاركة الصورة',
+                        tooltip: _l10n.sapSharePhoto,
                       ),
                       const SizedBox(width: 8),
 
@@ -3430,8 +3442,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                         isSaving = false;
                                         saveSuccess = success;
                                         statusText = success
-                                            ? 'تم حفظ الصورة في الهاتف بنجاح'
-                                            : 'يرجى منح إذن الوصول للصور من الإعدادات.';
+                                            ? _l10n.hrTabsPhotoSavedToPhone
+                                            : _l10n.hrTabsGrantPhotosAccess;
                                       });
                                     }
                                   } catch (e, st) {
@@ -3457,10 +3469,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               : Icon(saveSuccess ? Icons.check_circle_rounded : Icons.download_rounded, size: 18),
                           label: Text(
                             isSaving
-                                ? 'جاري الحفظ...'
+                                ? _l10n.editDlgSaving
                                 : saveSuccess
-                                    ? 'تم الحفظ في الهاتف'
-                                    : 'حفظ الصورة',
+                                    ? _l10n.savedToPhone
+                                    : _l10n.savePhoto,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           style: FilledButton.styleFrom(
@@ -3499,9 +3511,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
   Future<void> _confirmDeletePhoto(CapturedPhoto photo) async {
     final confirmed = await _showActionConfirmDialog(
-      title: 'تأكيد حذف الصورة الميدانية',
-      content: 'هل أنت متأكد من حذف هذه الصورة الملتقطة بواسطة "${photo.delegateName}" بفرع "${BranchDisplayCache.instance.displayName(photo.branchName)}" نهائياً؟',
-      confirmLabel: 'حذف نهائي',
+      title: _l10n.sapDeletePhotoTitle,
+      content: _l10n.sapDeletePhotoBody(photo.delegateName, BranchDisplayCache.instance.displayName(photo.branchName)),
+      confirmLabel: _l10n.sppDeleteForever,
       confirmIcon: Icons.delete_forever_rounded,
       confirmColor: Colors.red.shade700,
     );
@@ -3544,7 +3556,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 FilledButton.icon(
                   onPressed: _loadPermissionsData,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('إعادة المحاولة'),
+                  label: Text(_l10n.retry),
                 ),
               ],
             ),
@@ -3589,7 +3601,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'الشركات المشتركة المفعّلة',
+                            _l10n.sapActiveSubscribedCompanies,
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
@@ -3607,7 +3619,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'اشتراك شهري سارٍ',
+                            _l10n.sapMonthlySubscriptionActive,
                             style: TextStyle(
                               fontSize: 11,
                               color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
@@ -3629,7 +3641,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'إجمالي الفواتير الشهرية',
+                            _l10n.sapTotalMonthlyBills,
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
@@ -3651,7 +3663,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                'ج.م',
+                                _l10n.hrPayCurrencySuffix,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -3662,7 +3674,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '500 ج.م / شركة شهرياً',
+                            _l10n.sapPricePerCompany,
                             style: TextStyle(
                               fontSize: 11,
                               color: colorScheme.onSecondaryContainer.withValues(alpha: 0.8),
@@ -3698,9 +3710,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             children: [
                               Icon(Icons.receipt_long_rounded, color: colorScheme.primary, size: 20),
                               const SizedBox(width: 8),
-                              const Text(
-                                'تفاصيل فواتير الشركات النشطة',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              Text(
+                                _l10n.sapBillingDetails,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ],
                           ),
@@ -3712,18 +3724,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
                             icon: const Icon(Icons.file_download_rounded, size: 16),
-                            label: const Text('تصدير Excel', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            label: Text(_l10n.mktExportButton, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                           ),
                         ],
                       ),
                     ),
                     if (activeCompaniesList.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 40),
                         child: Center(
                           child: Text(
-                            'لا توجد شركات لديها اشتراكات أذونات تصوير نشطة حالياً.',
-                            style: TextStyle(fontSize: 13),
+                            _l10n.sapNoActiveSubscriptions,
+                            style: const TextStyle(fontSize: 13),
                           ),
                         ),
                       )
@@ -3732,12 +3744,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
                           columnSpacing: 24,
-                          columns: const [
-                            DataColumn(label: Text('اسم الشركة', style: TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text('كود الشركة', style: TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text('القسم', style: TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text('قيمة الإذن شهرياً', style: TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text('تاريخ الانتهاء', style: TextStyle(fontWeight: FontWeight.bold))),
+                          columns: [
+                            DataColumn(label: Text(_l10n.afCsvCompany, style: const TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text(_l10n.sapCompanyCode, style: const TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text(_l10n.sapDepartmentColumn, style: const TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text(_l10n.sapMonthlyPrice, style: const TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text(_l10n.sapEndDate, style: const TextStyle(fontWeight: FontWeight.bold))),
                           ],
                           rows: activeCompaniesList.map((p) {
                             final code = _companyCodesCache[p.companyUID]?.toString() ?? p.companyCode?.toString() ?? '-';
@@ -3745,14 +3757,14 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               cells: [
                                 DataCell(Text(p.companyName, style: const TextStyle(fontWeight: FontWeight.w600))),
                                 DataCell(Text(code, style: const TextStyle(fontFamily: 'monospace'))),
-                                DataCell(Text(p.department ?? 'عام')),
+                                DataCell(Text(photoDepartmentLabel(_l10n, p.department ?? PhotoPermissionDepartment.general.storedValue))),
                                 DataCell(
                                   Text(
-                                    '500 ج.م',
+                                    _l10n.sapPriceCell,
                                     style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                DataCell(Text(DateFormat('yyyy/MM/dd').format(p.endDate))),
+                                DataCell(Text(DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(p.endDate))),
                               ],
                             );
                           }).toList(),
