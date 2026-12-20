@@ -97,6 +97,8 @@ void main() {
   const refusal = 'فيه طلب حذف مفتوح للمندوب ده.';
   late _MockRepo repo;
 
+  setUpAll(() => registerFallbackValue(_d('fallback', UserRole.delegate)));
+
   setUp(() {
     repo = _MockRepo();
     sl.allowReassignment = true;
