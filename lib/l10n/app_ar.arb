@@ -671,6 +671,72 @@
   "@searchCityOrRegion": {
     "description": "Search bar hint"
   },
+  "addBranchOrgsLoadFailed": "فشل في تحميل المنظمات. يرجى المحاولة مرة أخرى.",
+  "@addBranchOrgsLoadFailed": {
+    "description": "Add branch: banner when the organizations list fails to load"
+  },
+  "addBranchSelectOrgTitle": "اختر المنظمة التابع لها الفرع",
+  "@addBranchSelectOrgTitle": {
+    "description": "Add branch: organization picker title and field placeholder"
+  },
+  "addBranchSearchOrgHint": "ابحث عن منظمة...",
+  "@addBranchSearchOrgHint": {
+    "description": "Add branch: organization picker search hint"
+  },
+  "addBranchLoadingOrgs": "جاري تحميل المنظمات...",
+  "@addBranchLoadingOrgs": {
+    "description": "Add branch: organizations are loading"
+  },
+  "addBranchNoMatchingOrgs": "لا توجد منظمات مطابقة للبحث",
+  "@addBranchNoMatchingOrgs": {
+    "description": "Add branch: organization search has no results"
+  },
+  "addBranchSelectOrgFirst": "يرجى اختيار المنظمة أولاً",
+  "@addBranchSelectOrgFirst": {
+    "description": "Add branch: save pressed without an organization"
+  },
+  "addBranchSelectOrgRequired": "يرجى اختيار المنظمة",
+  "@addBranchSelectOrgRequired": {
+    "description": "Add branch: organization field validation"
+  },
+  "addBranchLocationNotFound": "تعذر العثور على موقع: {query}",
+  "@addBranchLocationNotFound": {
+    "description": "Add branch: map search found nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "addBranchGeofenceRadius": "نطاق السياج الجغرافي: {radius} متر",
+  "@addBranchGeofenceRadius": {
+    "description": "Add branch: geofence radius slider label",
+    "placeholders": {
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "addBranchSelectLocationOnMap": "اختر الموقع على الخريطة",
+  "@addBranchSelectLocationOnMap": {
+    "description": "Add branch: map section title"
+  },
+  "addBranchFullscreen": "شاشة كاملة",
+  "@addBranchFullscreen": {
+    "description": "Add branch: open the map full screen"
+  },
+  "addBranchZoomIn": "تكبير",
+  "@addBranchZoomIn": {
+    "description": "Add branch: map zoom in tooltip"
+  },
+  "addBranchZoomOut": "تصغير",
+  "@addBranchZoomOut": {
+    "description": "Add branch: map zoom out tooltip"
+  },
+  "addBranchCenterPin": "توسيط الدبوس",
+  "@addBranchCenterPin": {
+    "description": "Add branch: map center on pin tooltip"
+  },
   "branches": "الفروع",
   "roleBranchMarketing": "تسويق الفروع",
   "@roleBranchMarketing": {
