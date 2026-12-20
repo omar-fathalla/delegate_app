@@ -153,6 +153,8 @@ jobs:
         run: bash ../scripts/emulators_exec.sh --only auth,firestore --project demo-p0-scripts "node --test scripts/p0-scripts.emulator.test.js"
       - name: TAS-914 orphan requests script emulator test
         run: npm run build && bash ../scripts/emulators_exec.sh --only firestore,auth --project demo-tas914 "node --test --test-concurrency=1 scripts/tas914-close-orphan-requests.emulator.test.js"
+      - name: TAS-501 delegatePublicId backfill + trigger emulator test
+        run: bash ../scripts/emulators_exec.sh --only firestore --project demo-tas501 "node --test --test-concurrency=1 test/delegate_public_id_backfill.emulator.test.js test/delegate_public_id.emulator.test.js"
 
   build-web:
     name: Build web (release)
