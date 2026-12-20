@@ -1705,7 +1705,9 @@ class _HRDelegateAttendanceDetailScreenState
     final dateStr = DateFormat('yyyy/MM/dd', 'ar').format(session.checkInTime);
     batch.set(notifRef, {
       'delegateUid': widget.delegate.uid,
-      'phoneNumber': widget.delegate.phoneNumber,
+      // TAS-968: no phoneNumber when empty ('' matched other users' '').
+      if (widget.delegate.phoneNumber.trim().isNotEmpty)
+        'phoneNumber': widget.delegate.phoneNumber,
       'companyUID': companyUID,
       'organizationId': orgUID,
       'title': 'تعديل إداري في سجل الحضور والانصراف',
