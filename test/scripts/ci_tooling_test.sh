@@ -168,8 +168,23 @@ mg_run 'functions/src/a.ts\n' '1\nfunctions/src/b.ts\n' && fail "merge_guard mer
 mg_run 'lib/a.dart\n' '2\ndocs/x.md\nREADME.md\n' || fail "merge_guard refused a Dart PR behind docs-only changes"
 mg_run 'docs/x.md\n' '1\nlib/x.dart\n' || fail "merge_guard refused a docs-only PR"
 mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard refused a functions PR behind a Dart-only change"
-# (i) a workflow change needs every job, so any code change behind it refuses.
-mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a Dart PR behind a ci.yml change"
+# (i) a workflow change needs every job, so a functions PR behind it refuses;
+# a Dart PR does not (TAS-1064: Dart counts by area, and ci.yml is none).
+mg_run 'functions/src/a.ts\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a functions PR behind a ci.yml change"
+mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' || fail "merge_guard refused a Dart PR behind a ci.yml-only change"
+# TAS-1064: Dart by area. Two features apart -> merged; the same feature, or
+# shared code on either side -> refused; l10n only against l10n or shared.
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/features/wallet/b.dart\n' || fail "merge_guard refused a Dart PR behind another feature"
+mg_run 'lib/features/hr/a.dart\n' '1\ntest/features/hr/b_test.dart\n' && fail "merge_guard merged a Dart PR behind the same feature"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/core/x.dart\n' && fail "merge_guard merged a feature PR behind a lib/core change"
+mg_run 'lib/core/x.dart\n' '1\nlib/features/hr/a.dart\n' && fail "merge_guard merged a lib/core PR behind a feature change"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/web/hr_system/x.dart\n' || fail "merge_guard refused a feature PR behind a web-only change"
+mg_run 'lib/web/hr_system/x.dart\n' '1\ntest/web/x_test.dart\n' && fail "merge_guard merged a web PR behind web changes"
+mg_run 'lib/features/hr/a.dart\n' '1\ntest/design/menus_test.dart\n' && fail "merge_guard merged a feature PR behind a test/design change"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/l10n/app_ar.arb\n' || fail "merge_guard refused a feature PR behind an l10n-only change"
+mg_run 'lib/l10n/app_ar.arb\nlib/features/hr/a.dart\n' '1\nlib/l10n/app_en.arb\n' && fail "merge_guard merged an l10n PR behind l10n changes"
+mg_run 'lib/features/hr/a.dart\nfunctions/src/a.ts\n' '1\nlib/features/wallet/b.dart\nfunctions/src/b.ts\n' \
+  && fail "merge_guard merged a functions change behind functions changes in a mixed PR"
 # (j) a docs-only PR is not compared at all (a failing compare does not refuse it).
 mg_run 'docs/x.md\n' '' fail || fail "merge_guard compared a docs-only PR"
 # TAS-1064: compare from the base the PR's GitHub CI tested (status

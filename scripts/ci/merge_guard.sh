@@ -96,6 +96,38 @@ matched_jobs() { # <jobs a> <jobs b>: jobs in both, guards left out
   done
   echo "${out# }"
 }
+# TAS-1064: for the Dart jobs, sharing a job is not enough: with CI taking
+# over an hour and dev taking a Dart merge every 20 minutes, every Dart PR was
+# refused again and again. A Dart change only counts against the PR when it
+# can break it: the same feature (lib/features/<x>, test/features/<x>; the
+# web screens lib/web + test/web count as one), or
+# code every feature builds on ("shared": the rest of lib/ and test/,
+# pubspec, analysis_options, assets), which overlaps with any Dart change;
+# lib/l10n overlaps with l10n and shared. The TAS-964 break (#1002 + #1014)
+# was two PRs in one feature. Other jobs (functions, rules, ...) still count
+# when shared.
+DART_JOBS=" analyze test build-web "
+dart_areas() { # paths on stdin -> one area per line, unique
+  local p
+  while IFS= read -r p; do
+    case "$p" in
+      test/rules/* | test/e2e/* | test/scripts/*) ;;
+      lib/features/*/* | test/features/*/*) echo "feature:$(cut -d/ -f3 <<<"$p")" ;;
+      lib/web/* | test/web/*) echo web ;;      # HR / admin web screens
+      lib/l10n/* | l10n.yaml) echo l10n ;;
+      lib/* | test/* | pubspec.yaml | pubspec.lock | analysis_options.yaml | assets/*) echo shared ;;
+    esac
+  done | sort -u
+}
+areas_overlap() { # <areas a> <areas b> (newline lists)
+  [[ -n "$1" && -n "$2" ]] || return 1
+  grep -qx shared <<<"$1" && return 0
+  grep -qx shared <<<"$2" && return 0
+  [[ -n "$(comm -12 <(printf '%s\n' "$1") <(printf '%s\n' "$2"))" ]]
+}
+without_dart() { local j out=""; for j in $1; do case "$DART_JOBS" in *" $j "*) ;; *) out="$out $j" ;; esac; done; echo "${out# }"; }
+only_dart() { local j out=""; for j in $1; do case "$DART_JOBS" in *" $j "*) out="$out $j" ;; esac; done; echo "${out# }"; }
+
 if ! pr_files="$(gh api "repos/${GH_REPO}/pulls/${PR}/files?per_page=100" --paginate -q '.[].filename')"; then
   echo "merge_guard: NOT mergeable (could not list the files of PR #$PR)" >&2
   exit 1
@@ -146,7 +178,12 @@ if [[ -n "$need_jobs" ]]; then
     exit 1
   fi
   base_jobs="$(tail -n +2 <<<"$base_new" | ci_jobs_for_paths)"
-  stale="$(matched_jobs "$pr_jobs" "$base_jobs")"
+  stale="$(matched_jobs "$(without_dart "$pr_jobs")" "$base_jobs")"
+  dart_stale="$(matched_jobs "$(only_dart "$pr_jobs")" "$base_jobs")"
+  if [[ -n "$dart_stale" ]] && areas_overlap "$(printf '%s\n' "$pr_files" | dart_areas)" \
+      "$(tail -n +2 <<<"$base_new" | dart_areas)"; then
+    stale="${dart_stale}${stale:+ $stale}"
+  fi
   if [[ -n "$stale" ]]; then
     echo "merge_guard: NOT mergeable ($base changed files since $from_what of PR #$PR that need the same CI jobs: $stale). Merge $base into the branch, push, and wait for CI." >&2
     exit 1
