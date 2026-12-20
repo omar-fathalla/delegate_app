@@ -66,4 +66,59 @@ void main() {
     expect(sessions[0].isUnpaid(now), isTrue);
     expect(sessions[1].isUnpaid(now), isFalse);
   });
+
+  group('TAS-944: overnight check-out with no link', () {
+    test('8 PM + 1 AM next day, no ids: paired', () {
+      final sessions = pairAttendanceSessions([
+        _in('a', DateTime(2026, 12, 14, 20)),
+        _out('x', DateTime(2026, 12, 15, 1)),
+      ]);
+      expect(sessions.single.checkOut?[kAttendanceDocIdKey], 'x');
+      expect(sessions.single.checkOutTime, DateTime(2026, 12, 15, 1));
+    });
+
+    test('an unlinked 00:30 check-in the same day keeps the 1 AM check-out', () {
+      final sessions = pairAttendanceSessions([
+        _in('a', DateTime(2026, 12, 14, 20)),
+        _in('b', DateTime(2026, 12, 15, 0, 30)),
+        _out('x', DateTime(2026, 12, 15, 1)),
+      ]);
+      expect(sessions.map((s) => s.checkOut?[kAttendanceDocIdKey]), [null, 'x']);
+    });
+
+    test('a check-out past 11.5 h is not paired', () {
+      final sessions = pairAttendanceSessions([
+        _in('a', DateTime(2026, 12, 14, 20)),
+        _out('x', DateTime(2026, 12, 15, 8)),
+      ]);
+      expect(sessions.single.checkOut, isNull);
+    });
+
+    test('a check-in with a stamped checkOutTime does not steal it', () {
+      final sessions = pairAttendanceSessions([
+        _in('a', DateTime(2026, 12, 14, 20), {'checkOutTime': Timestamp.fromDate(DateTime(2026, 12, 14, 23))}),
+        _out('x', DateTime(2026, 12, 15, 1)),
+      ]);
+      expect(sessions.single.checkOut, isNull);
+      expect(sessions.single.checkOutTime, DateTime(2026, 12, 14, 23));
+    });
+
+    test('a check-out linked to another check-in is never taken', () {
+      final sessions = pairAttendanceSessions([
+        _in('a', DateTime(2026, 12, 14, 20)),
+        _out('x', DateTime(2026, 12, 15, 1), {'relatedCheckInId': 'other'}),
+      ]);
+      expect(sessions.single.checkOut, isNull);
+    });
+
+    test('a later check-in in between: the check-out is not the earlier one\'s', () {
+      final sessions = pairAttendanceSessions([
+        _in('a', DateTime(2026, 12, 14, 20)),
+        _in('b', DateTime(2026, 12, 14, 23), {'checkOutTime': Timestamp.fromDate(DateTime(2026, 12, 14, 23, 30))}),
+        _out('x', DateTime(2026, 12, 15, 1)),
+      ]);
+      expect(sessions[0].checkOut, isNull);
+    });
+  });
 }
+
