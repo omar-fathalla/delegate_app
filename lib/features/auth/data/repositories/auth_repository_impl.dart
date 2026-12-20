@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
@@ -215,6 +216,10 @@ class AuthRepositoryImpl implements AuthRepository {
         await cleanup(uid).timeout(const Duration(seconds: 15));
       } catch (_) {}
     }
+    // TAS-850: the next delegate on this phone never inherits the consent.
+    try {
+      await EmployeeConsentService.instance.clear();
+    } catch (_) {}
     try {
       await remoteDataSource.signOut().timeout(const Duration(seconds: 2));
     } catch (_) {

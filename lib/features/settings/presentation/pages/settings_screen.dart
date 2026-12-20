@@ -19,6 +19,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/hr/presentation/hr_account_pages.dart';
 import 'package:delegate_app/core/config/app_env.dart';
+import 'package:delegate_app/features/consent/employee_consent_screen.dart';
 import 'package:delegate_app/features/playground/playground_launcher.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -225,6 +226,16 @@ class SettingsScreen extends StatelessWidget {
                   title: l10n.privacyPolicy,
                   onTap: () => context.push('/privacy-policy'),
                 ),
+                // TAS-850: withdraw consent / request my data (delegates on
+                // the phone app, the only ones who are tracked).
+                if (consentAppliesTo(delegate))
+                  _buildSettingsTile(
+                    context: context,
+                    icon: Symbols.shield_person_rounded,
+                    title: l10n.employeeConsentSettingsTitle,
+                    onTap: () =>
+                        EmployeeConsentSettingsPage.open(context, delegate),
+                  ),
                 // TAS-383: the m3-kit component playground, dev builds only
                 // (never in a store build).
                 if (AppEnv.isDev)

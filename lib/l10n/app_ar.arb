@@ -799,6 +799,115 @@
   "@privacyPolicy": {
     "description": "Privacy policy setting label"
   },
+  "employeeConsentTitle": "خصوصيتك في العمل",
+  "@employeeConsentTitle": {
+    "description": "TAS-850 consent screen title (Document 03 part b)"
+  },
+  "employeeConsentBody": "يسجّل تطبيق تسهيل للموظفين موقعك (GPS) عند تسجيل الحضور أو الانصراف. وإذا فعّلته شركتك فإنه يُظهر موقعك لمشرفك فقط أثناء ورديتك، ويظهر إشعار أثناء عمله. كما نفحص الموقع المزيف ونربط حسابك بهاتفك. وتُحفظ الصور التي تلتقطها مع اسم الفرع والتاريخ والوقت. وتُخزَّن بياناتك على خوادم Google Cloud وقد يكون ذلك خارج بلدك. يمكنك قراءة سياسة الخصوصية كاملة، أو طلب الاطلاع على بياناتك أو حذفها، أو سحب الموافقة من الإعدادات.",
+  "@employeeConsentBody": {
+    "description": "TAS-850 consent text, verbatim from Document 03 part (b). Changing it needs kEmployeeConsentVersion raised."
+  },
+  "employeeConsentBox1": "قرأتُ سياسة الخصوصية وأفهم كيف يُستخدم موقعي وصوري.",
+  "@employeeConsentBox1": {
+    "description": "TAS-850 checkbox 1"
+  },
+  "employeeConsentBox2": "أوافق على استخدام الموقع أثناء جلسات عملي فقط.",
+  "@employeeConsentBox2": {
+    "description": "TAS-850 checkbox 2"
+  },
+  "employeeConsentBox3": "أوافق صراحةً على تخزين بياناتي ومعالجتها خارج بلد عملي.",
+  "@employeeConsentBox3": {
+    "description": "TAS-850 checkbox 3"
+  },
+  "employeeConsentRequired": "إلزامي",
+  "@employeeConsentRequired": {
+    "description": "TAS-850 note under checkbox 1"
+  },
+  "employeeConsentRequiredGps": "إلزامي لاستخدام الحضور بالـ GPS",
+  "@employeeConsentRequiredGps": {
+    "description": "TAS-850 note under checkbox 2"
+  },
+  "employeeConsentRequiredApp": "إلزامي لاستخدام التطبيق",
+  "@employeeConsentRequiredApp": {
+    "description": "TAS-850 note under checkbox 3"
+  },
+  "employeeConsentAccept": "موافقة ومتابعة",
+  "@employeeConsentAccept": {
+    "description": "TAS-850 accept button"
+  },
+  "employeeConsentNotNow": "ليس الآن",
+  "@employeeConsentNotNow": {
+    "description": "TAS-850 not now button"
+  },
+  "employeeConsentReadPolicy": "قراءة سياسة الخصوصية",
+  "@employeeConsentReadPolicy": {
+    "description": "TAS-850 read policy button"
+  },
+  "employeeConsentLimitedTitle": "لم تتم الموافقة بعد",
+  "@employeeConsentLimitedTitle": {
+    "description": "TAS-850 limited screen title"
+  },
+  "employeeConsentLimitedBody": "لا يمكن استخدام التطبيق قبل الموافقة على تخزين بياناتك ومعالجتها. يمكنك مراجعة الموافقة في أي وقت، أو قراءة سياسة الخصوصية، أو تسجيل الخروج.",
+  "@employeeConsentLimitedBody": {
+    "description": "TAS-850 limited screen text after Not now"
+  },
+  "employeeConsentReview": "مراجعة الموافقة",
+  "@employeeConsentReview": {
+    "description": "TAS-850 limited screen button"
+  },
+  "employeeConsentGpsPaused": "الحضور بالـ GPS متوقف لحين الموافقة على استخدام الموقع. يمكنك الموافقة من الإعدادات، أو طلب تسجيل حضورك يدويًا من الموارد البشرية.",
+  "@employeeConsentGpsPaused": {
+    "description": "TAS-850 card when box 2 is not given"
+  },
+  "employeeConsentSettingsTitle": "الخصوصية والموافقة",
+  "@employeeConsentSettingsTitle": {
+    "description": "TAS-850 settings tile and page title"
+  },
+  "employeeConsentStatusGiven": "وافقت على استخدام الموقع أثناء العمل (الإصدار {version}).",
+  "@employeeConsentStatusGiven": {
+    "description": "TAS-850 status line",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "employeeConsentStatusNoGps": "وافقت على استخدام التطبيق بدون استخدام الموقع.",
+  "@employeeConsentStatusNoGps": {
+    "description": "TAS-850 status line, box 2 not given"
+  },
+  "employeeConsentStatusNone": "لم توافق بعد.",
+  "@employeeConsentStatusNone": {
+    "description": "TAS-850 status line, no consent"
+  },
+  "employeeConsentWithdraw": "سحب الموافقة",
+  "@employeeConsentWithdraw": {
+    "description": "TAS-850 withdraw button"
+  },
+  "employeeConsentWithdrawConfirm": "سيتوقف التتبع فورًا، ولن تستطيع استخدام التطبيق حتى توافق مرة أخرى.",
+  "@employeeConsentWithdrawConfirm": {
+    "description": "TAS-850 withdraw dialog text"
+  },
+  "employeeConsentRequestData": "طلب بياناتي",
+  "@employeeConsentRequestData": {
+    "description": "TAS-850 request data button"
+  },
+  "employeeConsentRequestDataMessage": "أطلب الاطلاع على بياناتي الشخصية المحفوظة في تطبيق تسهيل للموظفين (أو حذفها).",
+  "@employeeConsentRequestDataMessage": {
+    "description": "TAS-850 prefilled feedback text"
+  },
+  "liveTrackingOnBanner": "التتبع المباشر يعمل. يُشارَك موقعك مع مشرفك خلال جلسة العمل هذه.",
+  "@liveTrackingOnBanner": {
+    "description": "TAS-850 tracking status banner, on"
+  },
+  "liveTrackingOffBanner": "التتبع المباشر متوقف.",
+  "@liveTrackingOffBanner": {
+    "description": "TAS-850 tracking status banner, off"
+  },
+  "liveTrackingSupervisorOn": "قام مشرفك بتشغيل التتبع المباشر. ويتوقف عند تسجيل انصرافك.",
+  "@liveTrackingSupervisorOn": {
+    "description": "TAS-850 snackbar when supervisor enables tracking"
+  },
   "helpCenter": "مركز المساعدة",
   "@helpCenter": {
     "description": "Help center setting label"

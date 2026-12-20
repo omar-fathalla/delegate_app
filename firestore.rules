@@ -4511,6 +4511,30 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // TAS-850: the delegate's GPS and monitoring consent (PDPL 151/2020).
+    // One document per decision, append-only: the signed-in delegate creates
+    // their own (uid = Auth uid), nobody edits or deletes. Read: the owner,
+    // super admin and technical support (claims only, no get(), TAS-542).
+    match /employee_consents/{consentId} {
+      allow read: if signedIn() && (
+        resource.data.uid == request.auth.uid
+        || rawClaim('role') in superAdminRoleList()
+        || rawClaim('role') in techRoleList());
+      allow create: if isDelegate()
+        && request.resource.data.keys().hasOnly(['uid', 'event',
+          'consentVersion', 'language', 'deviceId', 'box1', 'box2', 'box3',
+          'delegateId', 'companyId', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.event in ['accept', 'withdraw']
+        // A missing field fails these checks, so no hasAll() is needed.
+        && request.resource.data.consentVersion is string
+        && request.resource.data.box1 is bool
+        && request.resource.data.box2 is bool
+        && request.resource.data.box3 is bool
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     // TrustedTimeService writes a serverTimestamp probe, then reads it
     // back. Signed-in clients may only touch this one doc and the probe field.
     match /_system_metadata/{docId} {

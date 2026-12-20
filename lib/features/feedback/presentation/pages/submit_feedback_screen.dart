@@ -21,10 +21,15 @@ class SubmitFeedbackScreen extends StatefulWidget {
   /// the title and the back button (TAS-157).
   final bool showAppBar;
 
+  /// Text the field starts with (TAS-850: «طلب بياناتي» from the privacy
+  /// settings). Empty by default.
+  final String initialContent;
+
   const SubmitFeedbackScreen({
     super.key,
     required this.delegate,
     this.showAppBar = true,
+    this.initialContent = '',
   });
 
   @override
@@ -33,7 +38,9 @@ class SubmitFeedbackScreen extends StatefulWidget {
 
 class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _contentController = TextEditingController();
+  late final _contentController = TextEditingController(
+    text: widget.initialContent,
+  );
   FeedbackType _selectedType = FeedbackType.featureRequest;
   File? _selectedImage;
   final ImagePicker _picker = ImagePicker();

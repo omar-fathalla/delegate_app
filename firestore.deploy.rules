@@ -2830,6 +2830,24 @@ rawClaim('role') in superAdminRoleList()
 && rawClaim('companyId') == resource.data.companyUID));
 allow create, update, delete: if false;
 }
+match /employee_consents/{consentId} {
+allow read: if signedIn() && (
+resource.data.uid == request.auth.uid
+|| rawClaim('role') in superAdminRoleList()
+|| rawClaim('role') in techRoleList());
+allow create: if isDelegate()
+&& request.resource.data.keys().hasOnly(['uid', 'event',
+'consentVersion', 'language', 'deviceId', 'box1', 'box2', 'box3',
+'delegateId', 'companyId', 'createdAt'])
+&& request.resource.data.uid == request.auth.uid
+&& request.resource.data.event in ['accept', 'withdraw']
+&& request.resource.data.consentVersion is string
+&& request.resource.data.box1 is bool
+&& request.resource.data.box2 is bool
+&& request.resource.data.box3 is bool
+&& request.resource.data.createdAt == request.time;
+allow update, delete: if false;
+}
 match /_system_metadata/{docId} {
 allow get: if signedIn() && docId == 'time_probe';
 allow create, update: if signedIn()

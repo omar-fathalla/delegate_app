@@ -632,6 +632,97 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyPolicy => 'Privacy policy';
 
   @override
+  String get employeeConsentTitle => 'Your privacy at work';
+
+  @override
+  String get employeeConsentBody =>
+      'Tashil Employee records your GPS position when you check in or out. If your company turns it on, it also shows your location to your supervisor only while you are on shift, and a notice appears while it runs. We also check for fake GPS and bind your account to your phone. Photos you take are saved with the branch, date and time. Your data is stored on Google Cloud servers, possibly outside your country. You can read the full Privacy Policy, ask to see or delete your data, or withdraw consent in Settings.';
+
+  @override
+  String get employeeConsentBox1 =>
+      'I have read the Privacy Policy and understand how my location and photos are used.';
+
+  @override
+  String get employeeConsentBox2 =>
+      'I consent to location use during my work sessions only.';
+
+  @override
+  String get employeeConsentBox3 =>
+      'I explicitly consent to my data being stored and processed outside my country of work.';
+
+  @override
+  String get employeeConsentRequired => 'Required';
+
+  @override
+  String get employeeConsentRequiredGps => 'Required to use GPS attendance';
+
+  @override
+  String get employeeConsentRequiredApp => 'Required to use the app';
+
+  @override
+  String get employeeConsentAccept => 'Accept and continue';
+
+  @override
+  String get employeeConsentNotNow => 'Not now';
+
+  @override
+  String get employeeConsentReadPolicy => 'Read the Privacy Policy';
+
+  @override
+  String get employeeConsentLimitedTitle => 'Consent not given yet';
+
+  @override
+  String get employeeConsentLimitedBody =>
+      'You can\'t use the app before you consent to how your data is stored and processed. You can review the consent at any time, read the Privacy Policy, or log out.';
+
+  @override
+  String get employeeConsentReview => 'Review consent';
+
+  @override
+  String get employeeConsentGpsPaused =>
+      'GPS attendance is paused until you consent to location use. You can consent in Settings, or ask HR to record your attendance manually.';
+
+  @override
+  String get employeeConsentSettingsTitle => 'Privacy and consent';
+
+  @override
+  String employeeConsentStatusGiven(String version) {
+    return 'You consented to location use during work (version $version).';
+  }
+
+  @override
+  String get employeeConsentStatusNoGps =>
+      'You consented to use the app without location use.';
+
+  @override
+  String get employeeConsentStatusNone => 'You have not consented yet.';
+
+  @override
+  String get employeeConsentWithdraw => 'Withdraw consent';
+
+  @override
+  String get employeeConsentWithdrawConfirm =>
+      'Tracking stops at once, and you can\'t use the app until you consent again.';
+
+  @override
+  String get employeeConsentRequestData => 'Request my data';
+
+  @override
+  String get employeeConsentRequestDataMessage =>
+      'I request to see my personal data stored in Tashil Employee (or to delete it).';
+
+  @override
+  String get liveTrackingOnBanner =>
+      'Live tracking is ON. Your location is shared with your supervisor during this work session.';
+
+  @override
+  String get liveTrackingOffBanner => 'Live tracking is OFF.';
+
+  @override
+  String get liveTrackingSupervisorOn =>
+      'Your supervisor turned live tracking on. It stops when you check out.';
+
+  @override
   String get helpCenter => 'Help center';
 
   @override
