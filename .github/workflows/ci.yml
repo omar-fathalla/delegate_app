@@ -108,6 +108,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # TAS-1084: the format check diffs against the base branch.
+          fetch-depth: 0
       - name: Sanitize PATH for delegate-ci
         # Listener was started with fathalla's PATH, which includes
         # /Users/fathalla/Library/Android/sdk/platform-tools (EACCES for this user).
@@ -130,6 +133,13 @@ jobs:
       # Fails only on errors; warnings/infos are reported but don't fail the job.
       - name: Analyze
         run: flutter analyze --no-fatal-warnings --no-fatal-infos
+      # TAS-1084: changed Dart files must be dart-formatted (TAS-1056 formatted
+      # lib/ and test/). Only on PRs; scripts/ci/dart_format_changed.sh.
+      - name: dart format (changed files)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bash scripts/ci/dart_format_changed.sh "origin/$BASE_REF"
 
   test:
     name: Test
