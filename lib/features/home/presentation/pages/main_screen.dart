@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/consent/employee_consent_screen.dart';
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/services/analytics_events.dart';
 import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
@@ -145,6 +147,24 @@ class _MainScreenState extends State<MainScreen> {
     _watchPendingRequests();
     _keepShiftTracking();
     _sendOfflineQueue();
+    _supervisorTurnedOn =
+        DelegateTrackingEngine.uiState.value.supervisorTurnedOn;
+    DelegateTrackingEngine.uiState.addListener(_onTrackingUi);
+  }
+
+  /// TAS-850: «قام مشرفك بتشغيل التتبع المباشر…» only when the supervisor
+  /// switches tracking from off to on during the shift.
+  int _supervisorTurnedOn = 0;
+
+  void _onTrackingUi() {
+    final count = DelegateTrackingEngine.uiState.value.supervisorTurnedOn;
+    if (count == _supervisorTurnedOn) return;
+    _supervisorTurnedOn = count;
+    if (!mounted) return;
+    showTashilSnackBar(
+      context,
+      AppLocalizations.of(context)!.liveTrackingSupervisorOn,
+    );
   }
 
   /// TAS-708: tracking comes back for an open shift when the app opens on
@@ -155,6 +175,8 @@ class _MainScreenState extends State<MainScreen> {
     _keeper?.dispose();
     _keeper = null;
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
+    // TAS-850: no keeper (and no delegate_tracking repair) without consent.
+    if (!EmployeeConsentGate.allowsTracking()) return;
     if (!di.sl.isRegistered<GetHistoryPaginated>()) return;
     final d = widget.delegate;
     _keeper = ShiftTrackingKeeper(
@@ -243,6 +265,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    DelegateTrackingEngine.uiState.removeListener(_onTrackingUi);
     _keeper?.dispose();
     _queueSender?.dispose();
     _pendingSub?.cancel();
@@ -425,6 +448,10 @@ class _MainScreenState extends State<MainScreen> {
             child: Column(
               children: [
                 OfflineBanner(onRetry: () => setState(() {})),
+                // TAS-850: GPS paused without consent, and the live
+                // tracking status while a shift is tracked.
+                const GpsConsentPausedCard(),
+                const LiveTrackingStatusBanner(),
                 Expanded(child: _buildBody(delegate)),
               ],
             ),

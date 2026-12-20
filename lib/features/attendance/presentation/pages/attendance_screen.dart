@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
+import 'package:delegate_app/features/consent/employee_consent_screen.dart';
 import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
@@ -3107,6 +3109,17 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         AppSnackBar.showInfo(context, WebRuntimePolicy.checkInWebMessage);
       }
       return null;
+    }
+    // TAS-850: no GPS read before the delegate's GPS consent. Automatic
+    // (silent) reads stop here quietly (no screen, no permission prompt);
+    // a tap on check-in / check-out / QR opens the consent screen.
+    if (!EmployeeConsentGate.allowsTracking()) {
+      if (silent || !context.mounted) return null;
+      final granted = await EmployeeConsentFlow.requestGps(
+        context,
+        delegate: widget.delegate,
+      );
+      if (!granted || !context.mounted) return null;
     }
     bool serviceEnabled;
     LocationPermission permission;

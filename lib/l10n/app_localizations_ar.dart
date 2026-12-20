@@ -681,6 +681,97 @@ class AppLocalizationsAr extends AppLocalizations {
   String get privacyPolicy => 'سياسة الخصوصية';
 
   @override
+  String get employeeConsentTitle => 'خصوصيتك في العمل';
+
+  @override
+  String get employeeConsentBody =>
+      'يسجّل تطبيق تسهيل للموظفين موقعك (GPS) عند تسجيل الحضور أو الانصراف. وإذا فعّلته شركتك فإنه يُظهر موقعك لمشرفك فقط أثناء ورديتك، ويظهر إشعار أثناء عمله. كما نفحص الموقع المزيف ونربط حسابك بهاتفك. وتُحفظ الصور التي تلتقطها مع اسم الفرع والتاريخ والوقت. وتُخزَّن بياناتك على خوادم Google Cloud وقد يكون ذلك خارج بلدك. يمكنك قراءة سياسة الخصوصية كاملة، أو طلب الاطلاع على بياناتك أو حذفها، أو سحب الموافقة من الإعدادات.';
+
+  @override
+  String get employeeConsentBox1 =>
+      'قرأتُ سياسة الخصوصية وأفهم كيف يُستخدم موقعي وصوري.';
+
+  @override
+  String get employeeConsentBox2 =>
+      'أوافق على استخدام الموقع أثناء جلسات عملي فقط.';
+
+  @override
+  String get employeeConsentBox3 =>
+      'أوافق صراحةً على تخزين بياناتي ومعالجتها خارج بلد عملي.';
+
+  @override
+  String get employeeConsentRequired => 'إلزامي';
+
+  @override
+  String get employeeConsentRequiredGps => 'إلزامي لاستخدام الحضور بالـ GPS';
+
+  @override
+  String get employeeConsentRequiredApp => 'إلزامي لاستخدام التطبيق';
+
+  @override
+  String get employeeConsentAccept => 'موافقة ومتابعة';
+
+  @override
+  String get employeeConsentNotNow => 'ليس الآن';
+
+  @override
+  String get employeeConsentReadPolicy => 'قراءة سياسة الخصوصية';
+
+  @override
+  String get employeeConsentLimitedTitle => 'لم تتم الموافقة بعد';
+
+  @override
+  String get employeeConsentLimitedBody =>
+      'لا يمكن استخدام التطبيق قبل الموافقة على تخزين بياناتك ومعالجتها. يمكنك مراجعة الموافقة في أي وقت، أو قراءة سياسة الخصوصية، أو تسجيل الخروج.';
+
+  @override
+  String get employeeConsentReview => 'مراجعة الموافقة';
+
+  @override
+  String get employeeConsentGpsPaused =>
+      'الحضور بالـ GPS متوقف لحين الموافقة على استخدام الموقع. يمكنك الموافقة من الإعدادات، أو طلب تسجيل حضورك يدويًا من الموارد البشرية.';
+
+  @override
+  String get employeeConsentSettingsTitle => 'الخصوصية والموافقة';
+
+  @override
+  String employeeConsentStatusGiven(String version) {
+    return 'وافقت على استخدام الموقع أثناء العمل (الإصدار $version).';
+  }
+
+  @override
+  String get employeeConsentStatusNoGps =>
+      'وافقت على استخدام التطبيق بدون استخدام الموقع.';
+
+  @override
+  String get employeeConsentStatusNone => 'لم توافق بعد.';
+
+  @override
+  String get employeeConsentWithdraw => 'سحب الموافقة';
+
+  @override
+  String get employeeConsentWithdrawConfirm =>
+      'سيتوقف التتبع فورًا، ولن تستطيع استخدام التطبيق حتى توافق مرة أخرى.';
+
+  @override
+  String get employeeConsentRequestData => 'طلب بياناتي';
+
+  @override
+  String get employeeConsentRequestDataMessage =>
+      'أطلب الاطلاع على بياناتي الشخصية المحفوظة في تطبيق تسهيل للموظفين (أو حذفها).';
+
+  @override
+  String get liveTrackingOnBanner =>
+      'التتبع المباشر يعمل. يُشارَك موقعك مع مشرفك خلال جلسة العمل هذه.';
+
+  @override
+  String get liveTrackingOffBanner => 'التتبع المباشر متوقف.';
+
+  @override
+  String get liveTrackingSupervisorOn =>
+      'قام مشرفك بتشغيل التتبع المباشر. ويتوقف عند تسجيل انصرافك.';
+
+  @override
   String get helpCenter => 'مركز المساعدة';
 
   @override
