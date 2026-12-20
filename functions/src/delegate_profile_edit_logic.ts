@@ -1,4 +1,5 @@
 /** Supervisor profile edits and national-ID update requests. Pure helpers. */
+import {isSelfRegistrationRequest} from "./request_type";
 
 export const EDITOR_ROLES = new Set([
   "company-admin", "company_admin", "companyadmin", "admin",
@@ -582,15 +583,16 @@ export function classifyReviewTarget(opts: {
   const reqType = String(data.requestType || data.actionType || "");
   if (reqType === "update_national_id") return "skip";
   const st = String(data.status || "").toLowerCase();
-  const isSelfRegistration = reqType === "new" || reqType === "new_delegate"
-    || reqType === "newDelegate";
+  // TAS-1074: a missing requestType is a new-delegate request too.
+  const isSelfRegistration = isSelfRegistrationRequest(data as Record<string, unknown>);
   const isOpen = !st || st === "pending" || st === "open";
   const isApprovedRegistration = st === "approved" && isSelfRegistration;
   if (!isOpen && !isApprovedRegistration) return "skip";
   const wantUid = String(opts.requestDelegateUid || "").trim();
   const wantCo = String(opts.requestCompanyUID || "").trim();
   if (!wantUid || !wantCo) return "skip";
-  const liveUid = String(
+  // TAS-1074: a new-delegate request is about its own id only.
+  const liveUid = isSelfRegistration ? pathId : String(
     data.existingDelegateUid || data.delegateUid || data.uid || "",
   ).trim() || pathId;
   if (liveUid !== wantUid) return "skip";
