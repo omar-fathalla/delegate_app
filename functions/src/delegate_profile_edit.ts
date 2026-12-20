@@ -34,6 +34,7 @@ import {
   nationalIdFieldsForApprovedReview,
 } from "./delegate_profile_edit_logic";
 import {claimBackedCaller} from "./staff_claims";
+import {requestOwnerUid} from "./request_type";
 
 function asUpdate(patch: Record<string, unknown>): FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData> {
   return patch as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>;
@@ -116,7 +117,9 @@ async function collectTargets(
     add("request", req);
     const data = req.data() || {};
     if (!delegateUid) {
-      delegateUid = String(data.existingDelegateUid || data.delegateUid || data.uid || req.id).trim();
+      // TAS-1074: a new-delegate request is about its own id, not the
+      // existingDelegateUid / delegateUid it may carry.
+      delegateUid = requestOwnerUid(data, req.id);
     }
     companyName = String(data.companyName || "").trim();
     organizationUID = String(data.organizationUID || data.organizationId || "").trim();
@@ -126,12 +129,19 @@ async function collectTargets(
   if (delegateUid) {
     const byUid = await db.collectionGroup("delegates").where("uid", "==", delegateUid).get();
     for (const doc of byUid.docs) add("delegate", doc);
+    // TAS-1074: another person's new-delegate request may name this
+    // delegate in existingDelegateUid / delegateUid; it is not this person
+    // (its own registration is selfReq below).
+    const addOwnRequest = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+      if (requestOwnerUid(doc.data() || {}, doc.id) !== delegateUid) return;
+      add("request", doc);
+    };
     const reqs = await db.collection("delegate_requests")
       .where("existingDelegateUid", "==", delegateUid).get();
-    for (const doc of reqs.docs) add("request", doc);
+    for (const doc of reqs.docs) addOwnRequest(doc);
     const reqs2 = await db.collection("delegate_requests")
       .where("delegateUid", "==", delegateUid).get();
-    for (const doc of reqs2.docs) add("request", doc);
+    for (const doc of reqs2.docs) addOwnRequest(doc);
     const selfReq = await db.collection("delegate_requests").doc(delegateUid).get();
     if (selfReq.exists) add("request", selfReq);
   }
@@ -147,7 +157,9 @@ async function collectTargets(
     || String(live.data.organizationUID || live.data.organizationId || "").trim();
   displayName = displayName || String(live.data.fullName || "").trim();
   if (!delegateUid) {
-    delegateUid = String(live.data.uid || live.data.existingDelegateUid || live.ref.id).trim();
+    delegateUid = live.kind === "request"
+      ? requestOwnerUid(live.data, live.ref.id)
+      : String(live.data.uid || live.data.existingDelegateUid || live.ref.id).trim();
   }
   return {targets, delegateUid, companyName, organizationUID, displayName};
 }
