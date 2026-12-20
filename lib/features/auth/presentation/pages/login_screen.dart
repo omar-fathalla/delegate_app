@@ -945,7 +945,7 @@ class _LoginScreenState extends State<LoginScreen>
         color: colorScheme.onSurfaceVariant,
         isArabic: isArabic,
       ),
-      if (AppEnv.isDev)
+      if (AppEnv.showDevUi)
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(

@@ -363,7 +363,8 @@ class _MyAppState extends State<MyApp> {
                       child: child!,
                     )
                   : child!;
-              final shown = AppEnv.isDev
+              // TAS-1067: hidden in store-screenshot mode.
+              final shown = AppEnv.showDevUi
                   ? Banner(
                       message: 'DEV',
                       location: BannerLocation.topEnd,
