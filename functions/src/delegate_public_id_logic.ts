@@ -7,7 +7,10 @@
  * delegate is active, a new one is allocated from counters/delegates.
  */
 
+import {sameDelegateIdentity} from "./delegate_login_logic";
+
 export type Data = Record<string, unknown>;
+export type Copy = {path: string; data: Data};
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
@@ -92,3 +95,87 @@ export function userPublicIdCheckNeeded(before: Data | null, after: Data | null)
   if (!code) return false;
   return !before || str(before.delegatePublicId) !== code;
 }
+
+export type CollisionReason = "different" | "no_data";
+
+/**
+ * TAS-501: copies found by path (a nested doc with this id but no `uid`
+ * field) only join the plan when they are the same person as the
+ * references: the copies whose `uid` field is this uid, and users/{uid}.
+ * Copies with an explicit `uid` are taken as before (known limit: they are
+ * not compared with users/{uid}). A copy whose `uid` names someone else is a
+ * collision. With no reference at all, the loose copies must all match the
+ * first one. A collision never gets a code (fail closed).
+ */
+export function filterCopiesByIdentity(
+  uid: string,
+  copies: Copy[],
+  user: Copy | null,
+): {copies: Copy[]; collisions: Array<{path: string; reason: CollisionReason}>} {
+  const accepted = copies.filter((c) => str(c.data.uid) === uid);
+  const collisions: Array<{path: string; reason: CollisionReason}> = [];
+  const loose: Copy[] = [];
+  for (const c of copies) {
+    if (str(c.data.uid) === uid) continue;
+    // A device stub (no uid, no name) is no copy: planPublicId skips it too.
+    if (!isRealDelegateDoc(c.data)) continue;
+    if (str(c.data.uid)) collisions.push({path: c.path, reason: "different"});
+    else loose.push(c);
+  }
+  const refs = [...accepted.map((c) => c.data), ...(user ? [user.data] : [])];
+  if (refs.length > 0) {
+    for (const c of loose) {
+      const v = refs.map((r) => sameDelegateIdentity(r, c.data));
+      if (v.includes("different")) collisions.push({path: c.path, reason: "different"});
+      else if (v.includes("same")) accepted.push(c);
+      else collisions.push({path: c.path, reason: "no_data"});
+    }
+    return {copies: accepted, collisions};
+  }
+  if (loose.length === 0) return {copies: accepted, collisions};
+  const [first, ...rest] = loose;
+  const v = rest.map((c) => sameDelegateIdentity(first.data, c.data));
+  if (v.includes("different")) {
+    for (const c of loose) collisions.push({path: c.path, reason: "different"});
+    return {copies: accepted, collisions};
+  }
+  accepted.push(first);
+  rest.forEach((c, i) => {
+    if (v[i] === "same") accepted.push(c);
+    else collisions.push({path: c.path, reason: "no_data"});
+  });
+  return {copies: accepted, collisions};
+}
+
+export type BackfillKind = "collision" | "multi_code" | "missing" | "ok";
+
+/**
+ * TAS-501 backfill: (ت) collision first, then (ب) two or more different
+ * valid codes (users/{uid} included), then (أ) a copy missing the code.
+ */
+export function classifyBackfillGroup(
+  uid: string,
+  copies: Copy[],
+  user: Copy | null,
+): {kind: BackfillKind; plan: PublicIdPlan; codes: string[]; kept: Copy[];
+  collisions: Array<{path: string; reason: CollisionReason}>} {
+  const f = filterCopiesByIdentity(uid, copies, user);
+  const real = f.copies.filter((c) => isRealDelegateDoc(c.data));
+  const all = user ? [...real, user] : real;
+  const codes = Array.from(new Set(all.map((d) => str(d.data.delegatePublicId))
+    .filter((c) => publicIdNumber(c) !== null).map((c) => c.toUpperCase())));
+  const plan = planPublicId(f.copies, user);
+  let kind: BackfillKind = "ok";
+  if (f.collisions.length) kind = "collision";
+  else if (codes.length > 1) kind = "multi_code";
+  else if (plan.paths.length) kind = "missing";
+  return {kind, plan, codes, kept: f.copies, collisions: f.collisions};
+}
+
+/** An active copy (status trimmed, lower-cased). */
+export function isActiveCopy(d: Data): boolean {
+  return ACTIVE.has(str(d.status).toLowerCase());
+}
+
+/** organizations/{o}/companies/{c}/delegates/{id}, nothing else. */
+export const DELEGATE_COPY_PATH = /^organizations\/[^/]+\/companies\/[^/]+\/delegates\/[^/]+$/;

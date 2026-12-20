@@ -14,7 +14,7 @@ import 'package:timezone/timezone.dart' as tz;
 ///
 /// Like [CairoClock], never uses the device zone and never calls
 /// [tz.setLocalLocation]. Requires [CairoClock.ensureInitialized] (it loads
-/// the whole tz database, Asia/Dubai included).
+/// the zones of `tz_subset_data.g.dart`, Asia/Dubai included, TAS-1027).
 class CompanyClock {
   CompanyClock._();
 
