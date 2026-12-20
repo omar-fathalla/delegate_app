@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/menus.dart';
@@ -128,5 +129,48 @@ void main() {
     await t.pumpAndSettle();
     expect(cols, {'الكمية', 'الربح'});
     expect(find.byType(CheckboxMenuButton), findsNWidgets(2));
+  });
+
+  // TAS-644: on an Android emulator the items of an open MenuAnchor menu
+  // once looked missing from the accessibility tree (TalkBack / Maestro).
+  // Rechecked 20 Dec 2026 on an API 36 emulator and earlier on the M31: the
+  // items are there (content-desc, clickable). This keeps it that way: the
+  // open menu's items are in the semantics tree with a tap action, and gone
+  // once it closes (MenuAnchor wraps closed menus in ExcludeSemantics).
+  testWidgets('open menu items are in the semantics tree (TAS-644)', (t) async {
+    final handle = t.ensureSemantics();
+    var chosen = '';
+    await t.pumpWidget(
+      _app(
+        (c) => MenuButton(
+          icon: Icons.more_vert,
+          tooltip: 'خيارات',
+          menuChildren: [
+            MenuOption(label: 'تعديل البيانات', onPressed: () => chosen = 'edit'),
+            MenuOption(label: 'حذف', onPressed: () => chosen = 'delete'),
+          ],
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('تعديل البيانات'), findsNothing);
+
+    await t.tap(find.byTooltip('خيارات'));
+    await t.pumpAndSettle();
+    for (final label in ['تعديل البيانات', 'حذف']) {
+      final item = find.bySemanticsLabel(label);
+      expect(item, findsOneWidget, reason: '$label in the semantics tree');
+      expect(
+        t.getSemantics(item).getSemanticsData().hasAction(SemanticsAction.tap),
+        isTrue,
+        reason: '$label can be activated by TalkBack',
+      );
+    }
+
+    await t.tap(find.text('تعديل البيانات'));
+    await t.pumpAndSettle();
+    expect(chosen, 'edit');
+    expect(find.bySemanticsLabel('حذف'), findsNothing,
+        reason: 'closed menu leaves the semantics tree');
+    handle.dispose();
   });
 }
