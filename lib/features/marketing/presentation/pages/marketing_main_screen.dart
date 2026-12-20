@@ -280,7 +280,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           buildPopupItem(
             value: 'profile',
             icon: Icons.person_rounded,
-            title: 'الملف الشخصي',
+            title: l10n.profile,
           ),
           buildPopupItem(
             value: 'search',
@@ -291,7 +291,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             buildPopupItem(
               value: 'photo_report',
               icon: Icons.collections_rounded,
-              title: 'تقارير الصور الميدانية',
+              title: l10n.marketingMenuFieldPhotoReports,
             ),
           if (!isPromotionOnly)
             buildPopupItem(
@@ -304,7 +304,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             buildPopupItem(
               value: 'penalties',
               icon: Icons.gavel_rounded,
-              title: 'المخالفات والغرامات',
+              title: l10n.adminPenaltiesTitle,
               color: colorScheme.error,
             ),
           buildPopupItem(

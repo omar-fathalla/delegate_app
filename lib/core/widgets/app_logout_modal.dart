@@ -204,7 +204,7 @@ class _LogoutDialogState extends State<_LogoutDialog> {
           ),
           tashilMaestroDevSemantics(
             identifier: 'tashil_logout_confirm_button',
-            label: 'تأكيد تسجيل الخروج',
+            label: AppLocalizations.of(context)!.logoutConfirmSemantics,
             button: true,
             child: TextButton(
               style: TextButton.styleFrom(foregroundColor: cs.error),

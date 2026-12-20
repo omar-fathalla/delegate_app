@@ -822,6 +822,71 @@ void main() {
       },
     );
 
+    // TAS-1065: a failed cancel is a snackbar in the app language over the
+    // list, not an error view that replaces it; a done cancel says the
+    // request was cancelled.
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets(
+        'a failed cancel keeps the list, snackbar in ${locale.languageCode} '
+        '(TAS-1065)',
+        (tester) async {
+          await pumpPage(
+            tester,
+            initialView: HrPhotosView.permissions,
+            size: const Size(1440, 1600),
+            locale: locale,
+          );
+          states.add(
+            PhotoPermissionsLoaded(
+              permissions: [perm('p-pending', 'pending', 1)],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(HRPhotosTab)),
+          )!;
+          await tester.tap(find.text(l10n.hrTabsCancelRequest));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.hrTabsConfirmCancel));
+          await tester.pumpAndSettle();
+          verify(
+            () =>
+                photoBloc.add(any(that: isA<DeletePhotoPermissionRequested>())),
+          ).called(1);
+
+          states.add(
+            const PhotoPermissionActionFailure(
+              message: 'فشل في حذف إذن التصوير.',
+              action: PhotoPermissionActionResult.permissionDeleted,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(l10n.ppActionRequestCancelFailed), findsOneWidget);
+          expect(find.text('فشل في حذف إذن التصوير.'), findsNothing);
+          // The list is still there, no error view with «retry».
+          expect(find.text(l10n.hrTabsCancelRequest), findsOneWidget);
+          expect(find.text(l10n.retry), findsNothing);
+          if (locale.languageCode == 'en') {
+            final arabic = RegExp('[\u0600-\u06FF]');
+            expect(arabic.hasMatch(l10n.ppActionRequestCancelFailed), isFalse);
+          }
+
+          states.add(
+            const PhotoPermissionActionSuccess(
+              result: PhotoPermissionActionResult.permissionDeleted,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(l10n.ppActionRequestCanceled), findsOneWidget);
+          expect(find.text(l10n.ppActionPermissionDeleted), findsNothing);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     test('same column count as the old 550px grid', () {
       expect(permissionGridColumns(800), 2);
       expect(permissionGridColumns(1100), 2);
