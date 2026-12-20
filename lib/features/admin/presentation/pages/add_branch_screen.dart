@@ -13,6 +13,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/services/google_places_service.dart';
 import '../../data/models/branch_model.dart';
 import '../bloc/branch_bloc.dart';
+import '../widgets/add_branch_org_picker.dart';
 import '../widgets/fullscreen_map_picker_dialog.dart';
 import 'package:delegate_app/core/utils/google_maps_loader.dart';
 import 'branch_details_screen.dart';
@@ -73,7 +74,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
   String? _orgValidationError;
   List<Map<String, dynamic>> _organizations = [];
   bool _isLoadingOrgs = true;
-  String? _organizationsLoadError;
+  bool _organizationsLoadFailed = false;
 
   LatLng? _selectedActionPoint;
   bool _isLocating = false;
@@ -118,7 +119,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
   Future<void> _loadOrganizations() async {
     setState(() {
       _isLoadingOrgs = true;
-      _organizationsLoadError = null;
+      _organizationsLoadFailed = false;
     });
     try {
       final snapshot = await FirebaseFirestore.instance
@@ -142,7 +143,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       setState(() {
         _organizations = orgs;
         _isLoadingOrgs = false;
-        _organizationsLoadError = null;
+        _organizationsLoadFailed = false;
 
         if (_selectedOrgUID != null) {
           final found = _organizations.firstWhere(
@@ -159,8 +160,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       if (mounted) {
         setState(() {
           _isLoadingOrgs = false;
-          _organizationsLoadError =
-              'فشل في تحميل المنظمات. يرجى المحاولة مرة أخرى.';
+          _organizationsLoadFailed = true;
         });
       }
     }
@@ -231,8 +231,6 @@ class _AddBranchViewState extends State<_AddBranchView> {
 
   void _showOrganizationPicker() {
     FocusScope.of(context).unfocus();
-    String query = '';
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -242,130 +240,25 @@ class _AddBranchViewState extends State<_AddBranchView> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final colorScheme = Theme.of(context).colorScheme;
-            final filtered = query.trim().isEmpty
-                ? _organizations
-                : _organizations.where((org) {
-                    final name = (org['name'] as String? ?? '').toLowerCase();
-                    return name.contains(query.trim().toLowerCase());
-                  }).toList();
-
-            return DraggableScrollableSheet(
-              initialChildSize: 0.7,
-              minChildSize: 0.4,
-              maxChildSize: 0.9,
-              expand: false,
-              builder: (_, scrollController) {
-                return Column(
-                  children: [
-                    // Header
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                      child: Row(
-                        children: [
-                          Icon(Icons.corporate_fare_rounded, color: colorScheme.primary),
-                          const SizedBox(width: 10),
-                          Text(
-                            'اختر المنظمة التابع لها الفرع',
-                            style: GoogleFonts.cairo(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () => Navigator.pop(sheetContext),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Search Bar
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: 'ابحث عن منظمة...',
-                          hintStyle: GoogleFonts.cairo(fontSize: 14),
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          filled: true,
-                          fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        onChanged: (val) {
-                          setSheetState(() => query = val);
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // List of Organizations
-                    Expanded(
-                      child: filtered.isEmpty
-                          ? Center(
-                              child: Text(
-                                _isLoadingOrgs
-                                    ? 'جاري تحميل المنظمات...'
-                                    : 'لا توجد منظمات مطابقة للبحث',
-                                style: GoogleFonts.cairo(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            )
-                          : ListView.builder(
-                              controller: scrollController,
-                              itemCount: filtered.length,
-                              itemBuilder: (ctx, i) {
-                                final org = filtered[i];
-                                final uid = org['uid'] as String;
-                                final name = org['name'] as String;
-                                final isSelected = uid == _selectedOrgUID;
-
-                                return ListTile(
-                                  leading: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? colorScheme.primary.withValues(alpha: 0.15)
-                                          : colorScheme.surfaceContainerHighest,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.storefront_rounded,
-                                      color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
-                                      size: 22,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    name,
-                                    style: GoogleFonts.cairo(
-                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                      color: isSelected ? colorScheme.primary : colorScheme.onSurface,
-                                    ),
-                                  ),
-                                  trailing: isSelected
-                                      ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
-                                      : null,
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedOrgUID = uid;
-                                      _selectedOrgName = name;
-                                      _orgValidationError = null;
-                                    });
-                                    Navigator.pop(sheetContext);
-                                  },
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                );
+        return DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          expand: false,
+          builder: (_, scrollController) {
+            return AddBranchOrgPickerSheet(
+              organizations: _organizations,
+              isLoading: _isLoadingOrgs,
+              selectedUid: _selectedOrgUID,
+              scrollController: scrollController,
+              onClose: () => Navigator.pop(sheetContext),
+              onSelected: (uid, name) {
+                setState(() {
+                  _selectedOrgUID = uid;
+                  _selectedOrgName = name;
+                  _orgValidationError = null;
+                });
+                Navigator.pop(sheetContext);
               },
             );
           },
@@ -515,7 +408,10 @@ class _AddBranchViewState extends State<_AddBranchView> {
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'تعذر العثور على موقع: $clean');
+        showTashilSnackBar(
+          context,
+          AppLocalizations.of(context)!.addBranchLocationNotFound(clean),
+        );
       }
     } finally {
       if (mounted) {
@@ -604,9 +500,13 @@ class _AddBranchViewState extends State<_AddBranchView> {
   void _saveBranch() {
     if (_selectedOrgUID == null || _selectedOrgUID!.isEmpty) {
       setState(() {
-        _orgValidationError = 'يرجى اختيار المنظمة أولاً';
+        _orgValidationError =
+            AppLocalizations.of(context)!.addBranchSelectOrgFirst;
       });
-      showTashilSnackBar(context, 'يرجى اختيار المنظمة أولاً');
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.addBranchSelectOrgFirst,
+      );
       return;
     }
 
@@ -637,7 +537,6 @@ class _AddBranchViewState extends State<_AddBranchView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final radius = double.tryParse(_radiusController.text) ?? 100.0;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -708,7 +607,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_organizationsLoadError != null) ...[
+                    if (_organizationsLoadFailed) ...[
                       Material(
                         color: colorScheme.errorContainer,
                         borderRadius: BorderRadius.circular(12),
@@ -724,7 +623,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  _organizationsLoadError!,
+                                  l10n.addBranchOrgsLoadFailed,
                                   style: TextStyle(
                                     color: colorScheme.onErrorContainer,
                                   ),
@@ -732,7 +631,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                               ),
                               TextButton(
                                 onPressed: _loadOrganizations,
-                                child: const Text('إعادة المحاولة'),
+                                child: Text(l10n.retry),
                               ),
                             ],
                           ),
@@ -745,7 +644,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                       initialValue: _selectedOrgUID,
                       validator: (val) {
                         if (_selectedOrgUID == null || _selectedOrgUID!.isEmpty) {
-                          return 'يرجى اختيار المنظمة';
+                          return l10n.addBranchSelectOrgRequired;
                         }
                         return null;
                       },
@@ -761,7 +660,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                               borderRadius: BorderRadius.circular(12),
                               child: InputDecorator(
                                 decoration: InputDecoration(
-                                  labelText: 'المنظمة',
+                                  labelText: l10n.organizationLabel,
                                   labelStyle: TextStyle(
                                     color: hasError
                                         ? colorScheme.error
@@ -798,21 +697,24 @@ class _AddBranchViewState extends State<_AddBranchView> {
                                     borderSide: BorderSide(color: colorScheme.primary),
                                   ),
                                 ),
-                                child: Text(
-                                  _selectedOrgName ??
-                                      (_isLoadingOrgs
-                                          ? 'جاري تحميل المنظمات...'
-                                          : 'اختر المنظمة التابع لها الفرع'),
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: _selectedOrgName != null
-                                        ? colorScheme.onSurface
-                                        : colorScheme.onSurfaceVariant,
-                                    fontWeight: _selectedOrgName != null
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                  ),
-                                ),
+                                child: _selectedOrgName != null
+                                    ? AddBranchOrgName(
+                                        rawName: _selectedOrgName!,
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: colorScheme.onSurface,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      )
+                                    : Text(
+                                        _isLoadingOrgs
+                                            ? l10n.addBranchLoadingOrgs
+                                            : l10n.addBranchSelectOrgTitle,
+                                        style: TextStyle(
+                                          color: colorScheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.normal,
+                                        ),
+                                      ),
                               ),
                             ),
                             if (hasError && errorText != null)
@@ -890,7 +792,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                             Icons.search_rounded,
                             color: colorScheme.primary,
                           ),
-                          tooltip: 'بحث',
+                          tooltip: l10n.search,
                           onPressed: () => _searchLocation(_searchController.text),
                         ),
                         filled: true,
@@ -1065,9 +967,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
 
                     // Geofence Radius Slider
                     Text(
-                      isArabic
-                          ? 'نطاق السياج الجغرافي: ${radius.toInt()} متر'
-                          : 'Geofence Radius: ${radius.toInt()}m',
+                      l10n.addBranchGeofenceRadius(radius.toInt()),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -1134,9 +1034,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          isArabic
-                              ? 'اختر الموقع على الخريطة'
-                              : 'Select Location on Map',
+                          l10n.addBranchSelectLocationOnMap,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -1148,7 +1046,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                           onPressed: _openFullscreenPicker,
                           icon: const Icon(Icons.fullscreen_rounded, size: 20),
                           label: Text(
-                            isArabic ? 'شاشة كاملة' : 'Fullscreen',
+                            l10n.addBranchFullscreen,
                             style: GoogleFonts.cairo(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
@@ -1316,14 +1214,14 @@ class _AddBranchViewState extends State<_AddBranchView> {
               children: [
                 _buildMapMiniBtn(
                   icon: Icons.add_rounded,
-                  tooltip: 'تكبير',
+                  tooltip: AppLocalizations.of(context)!.addBranchZoomIn,
                   onTap: () => _mapController?.animateCamera(CameraUpdate.zoomIn()),
                   colorScheme: colorScheme,
                 ),
                 const SizedBox(height: 6),
                 _buildMapMiniBtn(
                   icon: Icons.remove_rounded,
-                  tooltip: 'تصغير',
+                  tooltip: AppLocalizations.of(context)!.addBranchZoomOut,
                   onTap: () => _mapController?.animateCamera(CameraUpdate.zoomOut()),
                   colorScheme: colorScheme,
                 ),
@@ -1337,7 +1235,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
             start: 10,
             child: _buildMapMiniBtn(
               icon: Icons.fullscreen_rounded,
-              tooltip: 'شاشة كاملة',
+              tooltip: AppLocalizations.of(context)!.addBranchFullscreen,
               onTap: _openFullscreenPicker,
               colorScheme: colorScheme,
             ),
@@ -1350,7 +1248,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
               end: 10,
               child: _buildMapMiniBtn(
                 icon: Icons.center_focus_strong_rounded,
-                tooltip: 'توسيط الدبوس',
+                tooltip: AppLocalizations.of(context)!.addBranchCenterPin,
                 onTap: () => _mapController?.animateCamera(
                   CameraUpdate.newLatLng(_selectedActionPoint!),
                 ),
