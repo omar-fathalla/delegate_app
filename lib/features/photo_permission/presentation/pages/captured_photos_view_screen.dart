@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -245,7 +246,7 @@ class _CapturedPhotosViewContentState
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
           if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
             _loadPhotos();
           } else if (state is PhotoPermissionError) {
             showTashilSnackBar(context, state.message);
