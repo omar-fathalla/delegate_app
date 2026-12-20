@@ -675,23 +675,33 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         );
                       }
 
+                      // TAS-970 / TAS-1013: phone or narrow tablet. The
+                      // group keeps its width (scrolls sideways if wider
+                      // than the header) and the dropdown fills the rest
+                      // of the line while that is at least 160dp; with
+                      // less room it takes a full line under the group.
+                      Widget narrowLine(Key key, Widget group, Widget dropdown) =>
+                          HrToolbarLine(
+                            key: key,
+                            spacing: TashilSpacing.sm,
+                            filtersFill: true,
+                            lead: scrollable(group),
+                            filters: dropdown,
+                            trailing: const SizedBox.shrink(),
+                          );
                       return Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              actionButtonsGroup,
-                              const SizedBox(width: 8),
-                              Expanded(child: branchDropdown),
-                            ],
+                          narrowLine(
+                            const ValueKey('hr_photos_app_branch_line'),
+                            actionButtonsGroup,
+                            branchDropdown,
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              buttonGroup,
-                              const SizedBox(width: 8),
-                              Expanded(child: delegateDropdown),
-                            ],
+                          const SizedBox(height: TashilSpacing.sm),
+                          narrowLine(
+                            const ValueKey('hr_photos_app_delegate_line'),
+                            buttonGroup,
+                            delegateDropdown,
                           ),
                         ],
                       );
