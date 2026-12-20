@@ -33,6 +33,8 @@ PhoneChangeFailure phoneChangeFailureFor(String? reason) {
       return PhoneChangeFailure.tooMany;
     case 'expired':
     case 'no_request':
+    // TAS-967: staff changed the number after the request; start again.
+    case 'profile_changed':
       return PhoneChangeFailure.expired;
     case 'phone_not_verified':
       return PhoneChangeFailure.notVerified;

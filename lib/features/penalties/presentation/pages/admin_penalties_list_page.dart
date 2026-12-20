@@ -20,6 +20,7 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_event.
 import 'package:delegate_app/features/penalties/presentation/bloc/penalty_state.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evidence_viewer.dart';
 import 'package:delegate_app/features/penalties/presentation/widgets/penalty_response_panel.dart';
+import 'package:delegate_app/features/penalties/presentation/widgets/penalty_stats_bar.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_creator_helper.dart';
 import 'package:delegate_app/features/penalties/presentation/utils/penalty_list_scope.dart';
@@ -107,7 +108,15 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     }
   }
 
-  Future<void> _loadBranchesAndPinned() async {
+  /// Refresh button (TAS-959): reload the list and the branches, keep the
+  /// branches the user picked if they still exist.
+  void _refresh() {
+    setState(() => _isLoadingBranches = true);
+    _loadData();
+    _loadBranchesAndPinned(keepSelection: true);
+  }
+
+  Future<void> _loadBranchesAndPinned({bool keepSelection = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final keyMulti = 'pinned_penalty_branch_ids_${widget.adminDelegate.uid}';
@@ -149,7 +158,14 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       setState(() {
         _availableBranches = list;
         _pinnedBranchIds = pinnedSet;
-        if (pinnedSet.isNotEmpty) {
+        final kept = keepSelection
+            ? _selectedBranchIds
+                .where((id) => list.any((b) => b['id'] == id))
+                .toSet()
+            : <String>{};
+        if (kept.isNotEmpty) {
+          _selectedBranchIds = kept;
+        } else if (pinnedSet.isNotEmpty) {
           _selectedBranchIds = Set.from(pinnedSet);
         } else {
           _selectedBranchIds = {}; // empty represents all branches
@@ -1290,11 +1306,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                   Icons.refresh_rounded,
                   size: 20,
                 ),
-                onPressed: () {
-                  _loadData();
-                  _loadBranchesAndPinned();
-                  showTashilSnackBar(context, AppLocalizations.of(context)!.penPenaltiesRefreshed);
-                },
+                // TAS-959: no "refreshed" snackbar: it showed before the load
+                // finished. The spinner and the error view show the result.
+                onPressed: _refresh,
               ),
             ],
           ),
@@ -1613,69 +1627,33 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     String totalFines,
     int pendingCount,
   ) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+    final l10n = AppLocalizations.of(context)!;
+    return PenaltyStatsBar(
+      stats: [
+        PenaltyStat(
+          label: l10n.penCount,
+          value: '$totalCount',
+          icon: Icons.receipt_long_rounded,
+          color: colorScheme.primary,
+          flex: 2,
         ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildStatItem(AppLocalizations.of(context)!.penCount, '$totalCount', Icons.receipt_long_rounded, colorScheme.primary),
-          Container(
-            height: 24,
-            width: 1,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-          _buildStatItem(
-            AppLocalizations.of(context)!.total,
-            // TAS-605 (Grok note 1): the total sums every filtered penalty,
-            // rejected and cancelled too, so it is a plain sum with no sign.
-            totalFines,
-            Icons.monetization_on_rounded,
-            colorScheme.onSurface,
-          ),
-          Container(
-            height: 24,
-            width: 1,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-          _buildStatItem(
-            AppLocalizations.of(context)!.penAwaitingAction,
-            '$pendingCount',
-            Icons.hourglass_top_rounded,
-            pendingCount > 0 ? colorScheme.secondary : colorScheme.onSurfaceVariant,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, String value, IconData icon, Color valueColor) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: valueColor),
-        const SizedBox(width: 5),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500),
-            ),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold, color: valueColor),
-            ),
-          ],
+        PenaltyStat(
+          label: l10n.total,
+          // TAS-605 (Grok note 1): the total sums every filtered penalty,
+          // rejected and cancelled too, so it is a plain sum with no sign.
+          value: totalFines,
+          icon: Icons.monetization_on_rounded,
+          color: colorScheme.onSurface,
+          flex: 4,
+        ),
+        PenaltyStat(
+          label: l10n.penAwaitingAction,
+          value: '$pendingCount',
+          icon: Icons.hourglass_top_rounded,
+          color: pendingCount > 0
+              ? colorScheme.secondary
+              : colorScheme.onSurfaceVariant,
+          flex: 3,
         ),
       ],
     );

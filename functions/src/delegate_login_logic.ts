@@ -551,6 +551,17 @@ export function evaluateCandidates(candidates: DelegateCandidate[]): CandidateDe
   return { outcome: "ok", primary, ids };
 }
 
+/**
+ * TAS-833: a refusal that tells the state of a national ID (profile_missing,
+ * deleted, inactive) while the typed phone is on no profile with that
+ * national ID. Someone holding only the national ID could learn its state by
+ * changing the phone each time, so these count on the national ID lock too.
+ * When a profile has both, it is the owner: the lock never touches it.
+ */
+export function isNationalIdOnlyAttempt(candidates: DelegateCandidate[]): boolean {
+  return !candidates.some((candidate) => candidate.nationalIdMatches && candidate.phoneMatchesLogin !== false);
+}
+
 export function buildCustomClaims(
   primary: DelegateCandidate,
   ids: string[],

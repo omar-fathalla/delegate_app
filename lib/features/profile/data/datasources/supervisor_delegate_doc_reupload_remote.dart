@@ -168,6 +168,8 @@ const kPrivilegedDocCallableReasons = {
   'already_approved',
   'not_pending',
   'object_not_found',
+  // TAS-913: Storage could not be checked (temporary), "try again".
+  'storage_check_failed',
   'missing_url',
   'invalid_image_url',
   'invalid_storage_url',

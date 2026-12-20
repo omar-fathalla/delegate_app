@@ -31,11 +31,16 @@ function patchStorageExists() {
       const file = origFile(path);
       // TAS-902: a "missing_" file name stands for an object never uploaded.
       const missing = String(path).includes("missing_");
+      // TAS-913: an "outage_" file name stands for Storage failing both checks.
+      const outage = String(path).includes("outage_");
       file.getMetadata = async () => {
-        if (missing) throw new Error("No such object");
+        if (missing || outage) throw new Error("No such object");
         return [{name: path}];
       };
-      file.exists = async () => [!missing];
+      file.exists = async () => {
+        if (outage) throw new Error("Storage unavailable");
+        return [!missing];
+      };
       return file;
     };
     return bucket;
@@ -481,6 +486,11 @@ test.describe("TAS-902: refusals carry details.reason", () => {
   test("file never uploaded -> object_not_found (not 'already reviewed')", async () => {
     expectRefusal(await run({...base, newPath: "delegate_documents/d1/missing_photo.jpg"}),
       "failed-precondition", "الملف غير موجود في التخزين. أعد الرفع ثم حاول مرة أخرى.", "object_not_found");
+  });
+
+  test("TAS-913: Storage fails both checks -> unavailable storage_check_failed", async () => {
+    expectRefusal(await run({...base, newPath: "delegate_documents/d1/outage_photo.jpg"}),
+      "unavailable", "تعذر التحقق من ملف المستند. حاول مرة أخرى.", "storage_check_failed");
   });
 
   const LINK = "رابط المستند غير صالح أو غير مسموح.";

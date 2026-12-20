@@ -361,7 +361,8 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
 
         await _firestore.collection('notifications').add({
           'delegateUid': userId, // Target ONLY this specific user
-          'phoneNumber': userPhone,
+          // TAS-968: no phoneNumber when empty ('' matched other users' '').
+          if (userPhone.trim().isNotEmpty) 'phoneNumber': userPhone,
           'organizationId': companyUID,
           'companyId': companyUID,
           'companyName': companyName,
