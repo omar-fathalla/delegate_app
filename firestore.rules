@@ -1752,34 +1752,20 @@ service cloud.firestore {
           // is authorized without a companyUID query constraint. The
           // collection-group rule below covers cross-chain / org / global reads.
           allow read: if signedIn() && callerCompany() != '' && callerCompany() == compId;
-          // TAS-56: token split so a delegate's deny is a rule, not the budget.
-          // TAS-909: a new request is always pending and unreviewed, and names
-          // the company and chain of its path. Without this anyone allowed to
-          // create could write it already approved and skip the review (and
-          // onPhotoPermissionCreated notifies reviewers only for pending).
-          // Cheap data checks first, before staffTargetOk's users/{uid} get().
-          function photoCreateDataOk(orgId, compId) {
-            let d = request.resource.data;
-            return d.get('status', '') == 'pending'
-              && d.get('approvedBy', null) == null
-              && !d.keys().hasAny(['approvedAt', 'approvedByName', 'rejectedBy',
-                'rejectedAt', 'reviewedBy', 'reviewedAt', 'rejectionReason'])
-              && d.get('companyUID', '') == compId
-              && d.get('organizationUID', '') == orgId;
-          }
-          // TAS-910: requestedBy is the creator itself. It becomes the
-          // notification's delegateUid on review, and onNotificationCreated
-          // broadcasts 'all' / 'supervisor_<co>' / 'phone_<n>'. Staff: the
-          // auth uid (cheap compare before the users/{uid} get). Delegate:
-          // one of its own ids, after the scope checks (same membership doc).
-          // TAS-972: the same requester check decides the owner's cancel.
+          // TAS-918: no direct create. A request comes from the
+          // requestPhotoPermission callable only (TAS-905: one open request
+          // per company, checked and written in one transaction with the
+          // Admin SDK). Store versions with the callable are required by
+          // min_app_version before this ships. TAS-909 / TAS-910 shape checks
+          // live in the callable now.
+          allow create: if false;
+          // TAS-972: the requester check that decides the owner's cancel.
           function photoRequesterOk(rb) {
             return staffToken()
               ? (rb == request.auth.uid && staffTargetOk(orgId, compId, true))
               : (delegateInOrg(orgId) && delegateInCompany(compId) && ownsDelegateId(rb));
           }
-          allow create: if signedIn() && photoCreateDataOk(orgId, compId)
-            && photoRequesterOk(request.resource.data.get('requestedBy', ''));
+
           // Approving or toggling isSupervisorEnabled is super-admin,
           // technical support, or marketing-promotion (Mohamed 2026-11-10
           // 22:14), with marketing-promotion scoped to their org and to

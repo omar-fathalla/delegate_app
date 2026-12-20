@@ -86,9 +86,10 @@ const creators = [
 describe("TAS-909 photo permission create is pending only", () => {
   for (const [name, db, rb] of creators) {
     const shape = (extra = {}) => appShape({requestedBy: rb, ...extra});
-    test(`${name}: the app shape (pending, approvedBy null) still works`, async () => {
-      await assertSucceeds(setDoc(permRef(db()), shape()));
-      await assertSucceeds(setDoc(permRef(db()), shape({department: "Fake Dept"})));
+    // TAS-918: no direct create at all; requests come from the callable.
+    test(`${name}: even the app shape (pending, approvedBy null) is refused (TAS-918)`, async () => {
+      await assertDeniedByRule(setDoc(permRef(db()), shape()));
+      await assertDeniedByRule(setDoc(permRef(db()), shape({department: "Fake Dept"})));
     });
 
     test(`${name}: created approved or rejected is refused`, async () => {
