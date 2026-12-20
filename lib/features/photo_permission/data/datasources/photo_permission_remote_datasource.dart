@@ -199,10 +199,13 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         throw const PhotoPermissionExistsFailure();
       }
       final serverText = details is Map ? details['message'] : null;
-      if (e.code == 'invalid-argument' &&
+      final busy = e.code == 'aborted' && reason == 'busy_retry';
+      if ((e.code == 'invalid-argument' || busy) &&
           serverText is String &&
           serverText.isNotEmpty) {
-        // The server says what is wrong (a branch of another chain, dates).
+        // The server says what is wrong (a branch of another chain, dates),
+        // or (TAS-971) that another request for the company kept winning the
+        // race and this one should simply be sent again.
         throw CodedServerFailure(serverText, e.code);
       }
       // Network, deadline and lost-session messages as before.
