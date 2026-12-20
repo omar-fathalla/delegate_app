@@ -703,21 +703,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('اخرج وادخل تاني بالرقم الجديد'), findsOneWidget);
   });
-}
-
-/// Keeps onAutoVerified so a test can fire it after the sheet closed.
-class _LateOtp extends _FakeOtp {
-  void Function()? autoVerified;
-  @override
-  Future<PhoneChangeSendResult> sendCode({
-    required String e164Phone,
-    bool resend = false,
-    required void Function() onAutoVerified,
-    required void Function(String code) onFailed,
-  }) async {
-    autoVerified = onAutoVerified;
-    return PhoneChangeSendResult.sent;
-  }
 
   // TAS-1025: after `expired` the sheet goes back to the form; the code step
   // for the next number starts with an empty code field.
@@ -776,4 +761,19 @@ class _LateOtp extends _FakeOtp {
     expect(otp.sends, [false, true]);
     expect(_codeText(tester), isEmpty);
   });
+}
+
+/// Keeps onAutoVerified so a test can fire it after the sheet closed.
+class _LateOtp extends _FakeOtp {
+  void Function()? autoVerified;
+  @override
+  Future<PhoneChangeSendResult> sendCode({
+    required String e164Phone,
+    bool resend = false,
+    required void Function() onAutoVerified,
+    required void Function(String code) onFailed,
+  }) async {
+    autoVerified = onAutoVerified;
+    return PhoneChangeSendResult.sent;
+  }
 }
