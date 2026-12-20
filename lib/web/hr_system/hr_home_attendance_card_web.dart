@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/widgets/m3/m3_expressive.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
 import 'package:delegate_app/web/hr_system/hr_home_side_cards_web.dart';
@@ -36,6 +38,17 @@ String hrFormatTime(DateTime t, [AppLocalizations? l10n]) {
   final am = l10n?.hrShellTimeAm ?? 'ص';
   final pm = l10n?.hrShellTimePm ?? 'م';
   return '$h:$m ${t.hour < 12 ? am : pm}';
+}
+
+/// TAS-974: check-in time in the «حضور اليوم» table and list. A check-in
+/// from another day than [day] (a session carried over from yesterday) says
+/// «من الأمس», like the attendance tab; there only the time is kept LTR. The
+/// same-day text stays exactly as before.
+String hrCheckInLabel(DateTime checkIn, DateTime day, [AppLocalizations? l10n]) {
+  final t = hrFormatTime(checkIn, l10n);
+  if (sameDay(checkIn, day)) return t;
+  final ltr = Bidi.ltr(t);
+  return l10n?.hrAttFromYesterday(ltr) ?? 'من الأمس $ltr';
 }
 
 String hrFormatDuration(Duration d) {
@@ -146,6 +159,9 @@ class HrHomeAttendanceCard extends StatelessWidget {
   final bool showTable;
   final String? errorMessage;
   final DateTime now;
+
+  /// TAS-974: the day the records belong to.
+  final DateTime recordsDay;
   final Map<String, Branch> branches;
   final List<String> chains;
 
@@ -174,6 +190,7 @@ class HrHomeAttendanceCard extends StatelessWidget {
     required this.showTable,
     required this.errorMessage,
     required this.now,
+    required this.recordsDay,
     required this.branches,
     required this.chains,
     required this.presence,
@@ -292,6 +309,7 @@ class HrHomeAttendanceCard extends StatelessWidget {
                 rows: summary.rows,
                 page: page,
                 now: now,
+                recordsDay: recordsDay,
                 branches: branches,
                 onPageChanged: onPageChanged,
                 onOpenRecord: onOpenRecord,
@@ -300,6 +318,7 @@ class HrHomeAttendanceCard extends StatelessWidget {
                 rows: summary.rows,
                 showAll: showAllRows,
                 now: now,
+                recordsDay: recordsDay,
                 branches: branches,
                 onToggleShowAll: onToggleShowAll,
                 onOpenRecord: onOpenRecord,
@@ -974,6 +993,7 @@ class _AttendanceTable extends StatelessWidget {
   final List<HRAttendanceRecord> rows;
   final int page;
   final DateTime now;
+  final DateTime recordsDay;
   final Map<String, Branch> branches;
   final ValueChanged<int> onPageChanged;
   final ValueChanged<HRAttendanceRecord> onOpenRecord;
@@ -982,6 +1002,7 @@ class _AttendanceTable extends StatelessWidget {
     required this.rows,
     required this.page,
     required this.now,
+    required this.recordsDay,
     required this.branches,
     required this.onPageChanged,
     required this.onOpenRecord,
@@ -1053,7 +1074,7 @@ class _AttendanceTable extends StatelessWidget {
                     chain: hrRecordChain(rows[i], branches),
                     branch: hrBranchLabel(rows[i].branchName),
                   ),
-                  _TimeText(hrFormatTime(rows[i].checkInTime!, l10n)),
+                  _TimeText(hrCheckInLabel(rows[i].checkInTime!, recordsDay, l10n)),
                   rows[i].isPresent
                       ? const Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -1160,6 +1181,7 @@ class _AttendanceList extends StatelessWidget {
   final List<HRAttendanceRecord> rows;
   final bool showAll;
   final DateTime now;
+  final DateTime recordsDay;
   final Map<String, Branch> branches;
   final VoidCallback onToggleShowAll;
   final ValueChanged<HRAttendanceRecord> onOpenRecord;
@@ -1168,6 +1190,7 @@ class _AttendanceList extends StatelessWidget {
     required this.rows,
     required this.showAll,
     required this.now,
+    required this.recordsDay,
     required this.branches,
     required this.onToggleShowAll,
     required this.onOpenRecord,
@@ -1200,6 +1223,7 @@ class _AttendanceList extends StatelessWidget {
                 _ListRow(
                   record: visible[i],
                   now: now,
+                  recordsDay: recordsDay,
                   chain: hrRecordChain(visible[i], branches),
                   onTap: () => onOpenRecord(visible[i]),
                 ),
@@ -1238,12 +1262,14 @@ class _AttendanceList extends StatelessWidget {
 class _ListRow extends StatelessWidget {
   final HRAttendanceRecord record;
   final DateTime now;
+  final DateTime recordsDay;
   final String chain;
   final VoidCallback onTap;
 
   const _ListRow({
     required this.record,
     required this.now,
+    required this.recordsDay,
     required this.chain,
     required this.onTap,
   });
@@ -1273,8 +1299,8 @@ class _ListRow extends StatelessWidget {
               children: [
                 _TimeText(
                   record.isPresent || record.checkOutTime == null
-                      ? hrFormatTime(record.checkInTime!, l10n)
-                      : '${hrFormatTime(record.checkInTime!, l10n)} – '
+                      ? hrCheckInLabel(record.checkInTime!, recordsDay, l10n)
+                      : '${hrCheckInLabel(record.checkInTime!, recordsDay, l10n)} – '
                             '${hrFormatTime(record.checkOutTime!, l10n)}',
                 ),
                 const SizedBox(height: 2),
