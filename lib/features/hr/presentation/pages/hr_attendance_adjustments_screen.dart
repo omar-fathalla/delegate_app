@@ -8,6 +8,7 @@ import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/utils/file_download_helper.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
+import 'package:delegate_app/core/widgets/branch_name_label.dart';
 import 'package:delegate_app/core/widgets/tashil_button_group.dart';
 import 'package:delegate_app/core/widgets/tashil_icon_button.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
@@ -90,11 +91,11 @@ class AttendanceAdjustmentRecord {
       companyUID: data['companyUID']?.toString() ?? '',
       organizationUID: data['organizationUID']?.toString() ?? '',
       delegateUID: data['delegateUID']?.toString() ?? '',
-      delegateName: data['delegateName']?.toString() ?? 'غير معروف',
+      delegateName: data['delegateName']?.toString() ?? '',
       delegatePhotoUrl: data['delegatePhotoUrl']?.toString(),
       delegatePhone: data['delegatePhone']?.toString() ?? '',
       delegateRole: data['delegateRole']?.toString() ?? '',
-      branchName: data['branchName']?.toString() ?? 'غير محدد',
+      branchName: data['branchName']?.toString() ?? '',
       attendanceSessionId: data['attendanceSessionId']?.toString() ?? '',
       sessionDate: toDate(data['sessionDate']),
       originalCheckInTime: toDate(data['originalCheckInTime']),
@@ -107,12 +108,36 @@ class AttendanceAdjustmentRecord {
       originalDurationMinutes: (data['originalDurationMinutes'] as num?)?.toInt(),
       newDurationMinutes: (data['newDurationMinutes'] as num?)?.toInt(),
       adjustedByUID: data['adjustedByUID']?.toString() ?? '',
-      adjustedByName: data['adjustedByName']?.toString() ?? 'مسؤول الموارد البشرية',
+      adjustedByName: data['adjustedByName']?.toString() ?? '',
       adjustedByRole: data['adjustedByRole']?.toString() ?? 'HR',
       reason: data['reason']?.toString() ?? 'تصحيح إداري',
       notes: data['notes']?.toString(),
       adjustedAt: toDate(data['adjustedAt']),
     );
+  }
+
+  /// Display texts (TAS-955): the model keeps the stored values; a missing
+  /// one is shown in the app language, never as a hard-coded Arabic default.
+  String branchText(AppLocalizations l10n) => branchDisplayText(l10n, branchName);
+
+  String delegateNameText(AppLocalizations l10n) =>
+      delegateName.trim().isEmpty ? l10n.hrAttUnknown : delegateName;
+
+  String adjustedByNameText(AppLocalizations l10n) =>
+      adjustedByName.trim().isEmpty ? l10n.hrShellHrOfficer : adjustedByName;
+
+  /// Search on name, phone, branch and admin. Matches the stored values and
+  /// the shown texts, so «Unspecified» finds records without a branch.
+  bool matchesSearch(String query, AppLocalizations l10n) {
+    final q = query.toLowerCase();
+    bool has(String v) => v.toLowerCase().contains(q);
+    return has(delegateName) ||
+        has(delegateNameText(l10n)) ||
+        delegatePhone.contains(q) ||
+        has(branchName) ||
+        has(branchText(l10n)) ||
+        has(adjustedByName) ||
+        has(adjustedByNameText(l10n));
   }
 
   /// فارق مدة العمل بالدقائق (+ أو -)
@@ -164,6 +189,52 @@ String hrAdjustmentsLoadErrorMessage(AppLocalizations l10n, Object error) {
     }
   }
   return l10n.hrLeaveAdjErrGeneric;
+}
+
+/// CSV of the adjustments log in the app language (TAS-955): headers, empty
+/// branch / delegate / admin texts and dates follow [languageCode].
+String buildAttendanceAdjustmentsCsv({
+  required List<AttendanceAdjustmentRecord> records,
+  required AppLocalizations l10n,
+  required String languageCode,
+  required String companyName,
+  required DateTime now,
+}) {
+  DateFormat df(String pattern) => DateFormat(
+    languageCode == 'ar' ? pattern : pattern.replaceAll('،', ','),
+    languageCode,
+  );
+
+  final buffer = StringBuffer();
+  // UTF-8 BOM for Arabic support in Excel
+  buffer.write('\uFEFF');
+
+  buffer.writeln(l10n.hrLeaveAdjCsvTitle);
+  buffer.writeln('${l10n.hrLeaveAdjCsvCompany},"$companyName"');
+  buffer.writeln('${l10n.hrLeaveAdjCsvExportDate},"${df('yyyy/MM/dd hh:mm a').format(now)}"');
+  buffer.writeln('${l10n.hrLeaveAdjCsvTotal},"${records.length}"');
+  buffer.writeln('');
+
+  buffer.writeln(l10n.hrLeaveAdjCsvHeader);
+
+  for (final r in records) {
+    final sessionDate = DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate);
+    final inOrig = df('hh:mm a').format(r.originalCheckInTime);
+    final inNew = df('hh:mm a').format(r.newCheckInTime);
+    final outOrig = r.originalCheckOutTime != null
+        ? df('hh:mm a').format(r.originalCheckOutTime!)
+        : l10n.hrLeaveAdjNotRecorded;
+    final outNew = r.newCheckOutTime != null
+        ? df('hh:mm a').format(r.newCheckOutTime!)
+        : l10n.hrLeaveAdjNotRecorded;
+    final diffStr = r.formattedDurationDiff(l10n);
+    final adjTime = df('yyyy/MM/dd hh:mm a').format(r.adjustedAt);
+
+    buffer.writeln(
+      '"$sessionDate","${r.delegateNameText(l10n)}","${r.delegatePhone}","${r.branchText(l10n)}","$inOrig","$inNew","$outOrig","$outNew","$diffStr","${r.reason}","${r.notes ?? ''}","${r.adjustedByNameText(l10n)}","$adjTime"',
+    );
+  }
+  return buffer.toString();
 }
 
 class HRAttendanceAdjustmentsScreen extends StatefulWidget {
@@ -294,12 +365,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
 
       // 3. Search query (name or phone)
       if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final nameMatch = r.delegateName.toLowerCase().contains(q);
-        final phoneMatch = r.delegatePhone.contains(q);
-        final branchMatch = r.branchName.toLowerCase().contains(q);
-        final adminMatch = r.adjustedByName.toLowerCase().contains(q);
-        if (!nameMatch && !phoneMatch && !branchMatch && !adminMatch) return false;
+        if (!r.matchesSearch(_searchQuery, _l10n)) return false;
       }
 
       // 4. Reason filter
@@ -325,38 +391,16 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
     final dateStr = DateFormat('yyyy_MM_dd', 'en').format(DateTime.now());
     final fileName = _l10n.hrLeaveAdjCsvFileName(dateStr);
 
-    final buffer = StringBuffer();
-    // UTF-8 BOM for Arabic support in Excel
-    buffer.write('\uFEFF');
-
-    buffer.writeln(_l10n.hrLeaveAdjCsvTitle);
-    buffer.writeln('${_l10n.hrLeaveAdjCsvCompany},"${widget.hrDelegate.companyName}"');
-    buffer.writeln('${_l10n.hrLeaveAdjCsvExportDate},"${_df('yyyy/MM/dd hh:mm a').format(DateTime.now())}"');
-    buffer.writeln('${_l10n.hrLeaveAdjCsvTotal},"${records.length}"');
-    buffer.writeln('');
-
-    buffer.writeln(_l10n.hrLeaveAdjCsvHeader);
-
-    for (final r in records) {
-      final sessionDate = DateFormat('yyyy/MM/dd', 'en').format(r.sessionDate);
-      final inOrig = _df('hh:mm a').format(r.originalCheckInTime);
-      final inNew = _df('hh:mm a').format(r.newCheckInTime);
-      final outOrig = r.originalCheckOutTime != null
-          ? _df('hh:mm a').format(r.originalCheckOutTime!)
-          : _l10n.hrLeaveAdjNotRecorded;
-      final outNew = r.newCheckOutTime != null
-          ? _df('hh:mm a').format(r.newCheckOutTime!)
-          : _l10n.hrLeaveAdjNotRecorded;
-      final diffStr = r.formattedDurationDiff(_l10n);
-      final adjTime = _df('yyyy/MM/dd hh:mm a').format(r.adjustedAt);
-
-      buffer.writeln(
-        '"$sessionDate","${r.delegateName}","${r.delegatePhone}","${r.branchName}","$inOrig","$inNew","$outOrig","$outNew","$diffStr","${r.reason}","${r.notes ?? ''}","${r.adjustedByName}","$adjTime"',
-      );
-    }
+    final content = buildAttendanceAdjustmentsCsv(
+      records: records,
+      l10n: _l10n,
+      languageCode: Localizations.localeOf(context).languageCode,
+      companyName: widget.hrDelegate.companyName,
+      now: DateTime.now(),
+    );
 
     await FileDownloadHelper.downloadString(
-      content: buffer.toString(),
+      content: content,
       fileName: fileName,
       mimeType: 'text/csv;charset=utf-8',
     );
@@ -1103,7 +1147,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                   children: [
                                     AppAvatar(
                                       imageUrl: photoUrl,
-                                      fallbackText: r.delegateName,
+                                      fallbackText: r.delegateNameText(_l10n),
                                       radius: 19,
                                     ),
                                     const SizedBox(width: 10),
@@ -1114,7 +1158,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            r.delegateName,
+                                            r.delegateNameText(_l10n),
                                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -1131,7 +1175,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                               const SizedBox(width: 4),
                                               Expanded(
                                                 child: Text(
-                                                  r.branchName,
+                                                  r.branchText(_l10n),
                                                   style: HrFont.labelSmallOf(context)?.copyWith(
                                                     color: colorScheme.onSurfaceVariant,
                                                   ),
@@ -1350,7 +1394,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Text(
-                                            r.adjustedByName,
+                                            r.adjustedByNameText(_l10n),
                                             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -1552,7 +1596,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                     children: [
                       AppAvatar(
                         imageUrl: photoUrl,
-                        fallbackText: r.delegateName,
+                        fallbackText: r.delegateNameText(_l10n),
                         radius: 18,
                       ),
                       const SizedBox(width: 10),
@@ -1560,8 +1604,8 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(r.delegateName, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
-                            Text('${r.branchName} • $sessionDateStr', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
+                            Text(r.delegateNameText(_l10n), style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold,)),
+                            Text('${r.branchText(_l10n)} • $sessionDateStr', style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant)),
                           ],
                         ),
                       ),
@@ -1668,7 +1712,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                           Icon(Icons.admin_panel_settings_outlined, size: 13, color: colorScheme.onSurfaceVariant),
                           const SizedBox(width: 3),
                           Text(
-                            r.adjustedByName,
+                            r.adjustedByNameText(_l10n),
                             style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
                           ),
                         ],
@@ -1727,7 +1771,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
           children: [
             AppAvatar(
               imageUrl: r.delegatePhotoUrl ?? _delegatesByUid[r.delegateUID]?.personalPhotoUrl,
-              fallbackText: r.delegateName,
+              fallbackText: r.delegateNameText(_l10n),
               radius: 22,
             ),
             const SizedBox(width: 12),
@@ -1739,7 +1783,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                   Text(_l10n.hrLeaveAdjDetailsTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
                   const SizedBox(height: 2),
                   Text(
-                    '${r.delegateName} • ${r.branchName}',
+                    '${r.delegateNameText(_l10n)} • ${r.branchText(_l10n)}',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith( color: colorScheme.onSurfaceVariant),
                   ),
                 ],
@@ -1793,7 +1837,7 @@ class _HRAttendanceAdjustmentsScreenState extends State<HRAttendanceAdjustmentsS
                   _buildModalRow(Icons.notes_rounded, _l10n.hrLeaveAdjNotes, r.notes!),
                 ],
                 const Divider(height: 16),
-                _buildModalRow(Icons.person_pin_rounded, _l10n.hrLeaveAdjPerformedBy, '${r.adjustedByName} (${r.adjustedByRole})'),
+                _buildModalRow(Icons.person_pin_rounded, _l10n.hrLeaveAdjPerformedBy, '${r.adjustedByNameText(_l10n)} (${r.adjustedByRole})'),
                 const SizedBox(height: 6),
                 _buildModalRow(Icons.schedule_rounded, _l10n.hrLeaveAdjRecordedAt, _df('yyyy/MM/dd hh:mm:ss a').format(r.adjustedAt)),
               ],
