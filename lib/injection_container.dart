@@ -193,6 +193,9 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       // TAS-1040: the live chain copy the session moved to is remembered
       // only when «تذكرني» saved one.
       refreshCachedDelegate: (d) => sl<RefreshCachedDelegate>()(d),
+      // TAS-946: the chain list stays on the device only for «تذكرني».
+      forgetUnsavedAllDelegates: () =>
+          sl<AuthLocalDataSource>().forgetUnsavedAllDelegates(),
       anonymousSessionRestored: sl<FirebaseAuth>().authStateChanges().map(
         (user) => user?.isAnonymous == true,
       ),
