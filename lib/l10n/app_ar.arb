@@ -3,6 +3,8 @@
   "adminMenuHrSystem": "نظام HR (HR System)",
   "adminMenuPhotosAndPermissions": "الصور وأذونات التصوير",
   "adminMenuSessionControl": "إدارة جلسات المناديب والخروج الإجباري",
+  "adminSessionControlTitle": "إدارة الجلسات والخروج الإجباري",
+  "adminSessionControlSubtitle": "تحكم إداري مباشر لإجبار المناديب على إعادة التحقق",
   "adminMenuManageDelegates": "المناديب — تعديل وإيقاف",
   "adminMenuFeedbacks": "إدارة المقترحات",
   "adminMenuSendNotification": "إرسال إشعار جديد",

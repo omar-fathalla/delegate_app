@@ -16,6 +16,7 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_selected_card_c
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 /// شاشة إدارة واعتماد طلبات فك وربط أجهزة المناديب لمسؤولي الموارد البشرية (HR)
 class HRDeviceUnbindRequestsScreen extends StatefulWidget {
   final Delegate hrDelegate;
@@ -73,7 +74,7 @@ class _HRDeviceUnbindRequestsScreenState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'طلبات فك وربط الأجهزة',
+                    AppLocalizations.of(context)!.hrShellDevicesTitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
