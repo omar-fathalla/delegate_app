@@ -881,6 +881,33 @@ void main() {
       expect(find.textContaining('مجاني حتى 31/12/2026'), findsOneWidget);
     });
 
+    // TAS-939: the free-period text follows config/subscriptions.
+    testWidgets('free promotion text shows the configured last day', (
+      tester,
+    ) async {
+      SubscriptionCycleHelper.applyConfig(freePromotionLastDay: '2027-03-31');
+      final repo = SubscriptionRenewalRepository(
+        firestore: await seed(),
+        clock: () => nov2026,
+        advanceRenewalEnabled: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SubscriptionRenewalScreen(
+            supervisor: supervisor(),
+            repository: repo,
+            paymentGateway: FakeGateway(),
+            clock: () => nov2026,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(rowKey('a', '2026_H2')));
+      await tester.pump();
+      expect(find.textContaining('مجاني حتى 31/03/2027'), findsOneWidget);
+      expect(find.textContaining('31/12'), findsNothing);
+    });
+
     testWidgets(
       'advance window enables pay during the free promotion at the next-period fee',
       (tester) async {
