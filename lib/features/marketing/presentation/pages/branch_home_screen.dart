@@ -2,6 +2,8 @@ import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/l10n/short_time.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
+import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'dart:async';
@@ -315,11 +317,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       builder: (bCtx) {
         final theme = Theme.of(bCtx);
         final cs = theme.colorScheme;
+        final semantic = TashilSemanticColors.of(bCtx);
 
         return SafeArea(
           child: Padding(
             // TAS-623: one drag handle, from the theme (showDragHandle).
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -327,8 +330,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                 Text(
                   _l10n.mktFloorStatusTitle,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.cairo(
-                    fontSize: 16,
+                  style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: cs.onSurface,
                   ),
@@ -349,24 +351,26 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     borderRadius: BorderRadius.circular(TashilRadius.medium),
                     side: BorderSide(
                       color: currentItem?.isVerified == true
-                          ? const Color(0xFF2E7D32)
+                          ? semantic.success
                           : cs.outlineVariant,
                       width: currentItem?.isVerified == true ? 1.5 : 1,
                     ),
                   ),
                   tileColor: currentItem?.isVerified == true
-                      ? const Color(0xFFE8F5E9)
+                      ? semantic.successContainer
                       : cs.surfaceContainerLow,
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.check_circle_rounded,
-                    color: Color(0xFF2E7D32),
+                    color: semantic.success,
                     size: 26,
                   ),
                   title: Text(
                     _l10n.mktFloorPresentVerified,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF1B5E20),
+                      color: currentItem?.isVerified == true
+                          ? semantic.onSuccessContainer
+                          : cs.onSurface,
                     ),
                   ),
                   subtitle: Text(
@@ -374,7 +378,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   trailing: currentItem?.isVerified == true
-                      ? const Icon(Icons.done_rounded, color: Color(0xFF2E7D32))
+                      ? Icon(Icons.done_rounded, color: semantic.success)
                       : null,
                   onTap: () {
                     Navigator.pop(bCtx);
@@ -404,24 +408,26 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     borderRadius: BorderRadius.circular(TashilRadius.medium),
                     side: BorderSide(
                       color: currentItem?.isMissing == true
-                          ? const Color(0xFFC62828)
+                          ? cs.error
                           : cs.outlineVariant,
                       width: currentItem?.isMissing == true ? 1.5 : 1,
                     ),
                   ),
                   tileColor: currentItem?.isMissing == true
-                      ? const Color(0xFFFFEBEE)
+                      ? cs.errorContainer
                       : cs.surfaceContainerLow,
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.cancel_rounded,
-                    color: Color(0xFFC62828),
+                    color: cs.error,
                     size: 26,
                   ),
                   title: Text(
                     _l10n.mktFloorMissing,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFFB71C1C),
+                      color: currentItem?.isMissing == true
+                          ? cs.onErrorContainer
+                          : cs.onSurface,
                     ),
                   ),
                   subtitle: Text(
@@ -429,7 +435,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   trailing: currentItem?.isMissing == true
-                      ? const Icon(Icons.done_rounded, color: Color(0xFFC62828))
+                      ? Icon(Icons.done_rounded, color: cs.error)
                       : null,
                   onTap: () {
                     Navigator.pop(bCtx);
@@ -612,7 +618,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           curr is AllBranchesAttendanceError,
       builder: (context, state) {
         if (!_prefsLoaded) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: LoadingIndicator());
         }
 
         Widget body;
@@ -658,7 +664,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
             : Stack(
                 children: [
                   body,
-                  Positioned(bottom: 16, left: 16, child: fab),
+                  PositionedDirectional(bottom: 16, end: 16, child: fab),
                 ],
               );
 
@@ -787,7 +793,9 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           const SizedBox(height: 8),
           Text(
             _l10n.mktAddBranchesHint,
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
@@ -827,7 +835,9 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           Text(
             message,
             textAlign: TextAlign.center,
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           FilledButton.tonal(
@@ -855,7 +865,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           if (state.isEnriching)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
                 child: Row(
                   children: [
                     SizedBox(
@@ -984,7 +994,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           if (state.favoriteBranches.length > 1)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 2, 16, 6),
                 child: Row(
                   children: [
                     Icon(
@@ -1218,12 +1228,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
                           Icons.delete_outline_rounded,
                           color: colorScheme.error,
                         ),
+                        style: MenuItemButton.styleFrom(
+                          foregroundColor: colorScheme.error,
+                        ),
                         onPressed: () =>
                             _confirmRemoveBranch(context, branchName),
-                        child: Text(
-                          _l10n.mktRemoveBranchFromList,
-                          style: TextStyle(color: colorScheme.error),
-                        ),
+                        child: Text(_l10n.mktRemoveBranchFromList),
                       ),
                     ],
                     builder: (context, controller, _) => IconButton(
@@ -1299,7 +1309,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
       slivers.add(
         SliverToBoxAdapter(
           child: Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            margin: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
             decoration: BoxDecoration(
               color: colorScheme.surfaceContainerLow,
               border: Border(
@@ -1336,7 +1346,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
             return KeyedSubtree(
               key: ValueKey('delegate_${branchName}_$delegateId'),
               child: Container(
-                margin: EdgeInsets.fromLTRB(16, 0, 16, isLast ? 8 : 0),
+                margin: EdgeInsetsDirectional.fromSTEB(16, 0, 16, isLast ? 8 : 0),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerLow,
                   border: Border(
@@ -1377,7 +1387,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
   Widget _buildBranchLoadingCard(ColorScheme colorScheme) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      margin: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
       padding: const EdgeInsets.symmetric(vertical: 24),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
@@ -1414,7 +1424,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
 
   Widget _buildEmptyBranchPlaceholder(String query, ColorScheme colorScheme) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      margin: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
       padding: const EdgeInsets.symmetric(vertical: 20),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
@@ -1465,7 +1475,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     final verifiedPercent = totalCount > 0 ? (verifiedCount / totalCount) : 0.0;
 
     return Container(
-      margin: EdgeInsets.fromLTRB(16, 0, 16, chromeOnly ? 0 : 8),
+      margin: EdgeInsetsDirectional.fromSTEB(16, 0, 16, chromeOnly ? 0 : 8),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         border: Border.all(color: colorScheme.outlineVariant),
@@ -1641,20 +1651,21 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     ColorScheme colorScheme,
   ) {
     if (filter == 'remaining' && totalCount > 0) {
+      final semantic = TashilSemanticColors.of(context);
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
         child: Column(
           children: [
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: const BoxDecoration(
-                color: Color(0xFFE8F5E9),
+              decoration: BoxDecoration(
+                color: semantic.successContainer,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.task_alt_rounded,
                 size: 38,
-                color: Color(0xFF2E7D32),
+                color: semantic.onSuccessContainer,
               ),
             ),
             const SizedBox(height: 12),
@@ -1662,7 +1673,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
               _l10n.mktAllChecked,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1B5E20),
+                color: semantic.success,
               ),
             ),
             const SizedBox(height: 4),
@@ -1994,124 +2005,19 @@ class _BranchHomeViewState extends State<_BranchHomeView>
     String name,
     String company,
   ) {
+    // TAS-958: a photo viewer is dark in both themes, like TAS-810's
+    // CapturedPhotoFullScreenViewer: the dark theme's roles over the photo,
+    // not black / white constants.
     showDialog(
       context: context,
-      barrierColor: Colors.black87,
-      builder: (ctx) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Header with name & close button
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.75),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          if (company.isNotEmpty)
-                            Text(
-                              company,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.7),
-                                  ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white,
-                      ),
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).closeButtonTooltip,
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-              ),
-              // Image Container with InteractiveViewer (pinch & zoom)
-              Flexible(
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(16),
-                  ),
-                  child: Container(
-                    color: Colors.black,
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.65,
-                      maxWidth: double.infinity,
-                    ),
-                    child: InteractiveViewer(
-                      minScale: 0.8,
-                      maxScale: 4.0,
-                      child: CachedNetworkImage(
-                        imageUrl: imageUrl,
-                        fit: BoxFit.contain,
-                        placeholder: (context, url) => const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(40),
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        errorWidget: (context, url, error) => Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.broken_image_rounded,
-                                  color: Colors.white54,
-                                  size: 48,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _l10n.mktCannotShowImage,
-                                  style: const TextStyle(color: Colors.white70),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      barrierColor: BranchPhotoPreviewDialog.darkThemeFor(
+        Theme.of(context),
+      ).colorScheme.scrim.withValues(alpha: 0.87),
+      builder: (ctx) => BranchPhotoPreviewDialog(
+        name: name,
+        company: company,
+        imageUrl: imageUrl,
+      ),
     );
   }
 
@@ -2287,7 +2193,7 @@ class _BranchSectionSkeleton extends StatelessWidget {
       children: [
         // Header skeleton
         Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          margin: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: colorScheme.primaryContainer,
@@ -2308,7 +2214,7 @@ class _BranchSectionSkeleton extends StatelessWidget {
                   branchName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: colorScheme.onPrimaryContainer,
                   ),
@@ -2328,7 +2234,7 @@ class _BranchSectionSkeleton extends StatelessWidget {
         ),
         // Body skeleton
         Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          margin: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
           height: 80,
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerLow,
@@ -2847,6 +2753,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded),
+                        tooltip: _l10n.mktClearSearch,
                         onPressed: () {
                           _searchController.clear();
                           _onSearch('');
@@ -2866,7 +2773,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
           const Divider(height: 1),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: LoadingIndicator())
                 : _clientDead || _loadFailed
                 ? Center(
                     child: Column(
@@ -2956,7 +2863,8 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                         ),
                         title: Text(
                           shownName,
-                          style: TextStyle(
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
                             fontWeight: isAlreadyAdded
                                 ? FontWeight.bold
                                 : FontWeight.normal,
@@ -3207,11 +3115,14 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
     final colorScheme = theme.colorScheme;
     final presentCount = _getPresentCount();
     final totalCount = _getTotalCount();
+    // TAS-958: Excel / full sheet = success, «not checked out» = warning,
+    // from TashilSemanticColors (no hex).
+    final semantic = TashilSemanticColors.of(context);
 
     // TAS-625: on the mobile sheet the colour, shape and drag handle come
     // from the sheet theme.
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         20,
         widget.isDesktop ? 20 : 0,
         20,
@@ -3227,15 +3138,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2E7D32).withValues(alpha: 0.12),
+                  color: semantic.successContainer,
                   borderRadius: BorderRadius.circular(TashilRadius.medium),
-                  border: Border.all(
-                    color: const Color(0xFF2E7D32).withValues(alpha: 0.25),
-                  ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.table_chart_rounded,
-                  color: Color(0xFF2E7D32),
+                  color: semantic.onSuccessContainer,
                   size: 24,
                 ),
               ),
@@ -3335,12 +3243,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: _onlyNotCheckedOut
-                    ? const Color(0xFFE65100).withValues(alpha: 0.08)
+                    ? colorScheme.surfaceContainerHigh
                     : colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(TashilRadius.large),
                 border: Border.all(
                   color: _onlyNotCheckedOut
-                      ? const Color(0xFFE65100)
+                      ? semantic.warning
                       : colorScheme.outlineVariant,
                   width: _onlyNotCheckedOut ? 1.5 : 1,
                 ),
@@ -3350,12 +3258,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE65100).withValues(alpha: 0.12),
+                      color: semantic.warningContainer,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.pending_actions_rounded,
-                      color: Color(0xFFE65100),
+                      color: semantic.onWarningContainer,
                       size: 20,
                     ),
                   ),
@@ -3395,9 +3303,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFFE65100,
-                                  ).withValues(alpha: 0.15),
+                                  color: semantic.warningContainer,
                                   borderRadius: BorderRadius.circular(
                                     TashilRadius.medium,
                                   ),
@@ -3407,7 +3313,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
-                                        color: Color(0xFFE65100),
+                                        color: semantic.onWarningContainer,
                                         fontWeight: FontWeight.bold,
                                       ),
                                 ),
@@ -3432,7 +3338,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_unchecked_rounded,
                     color: _onlyNotCheckedOut
-                        ? const Color(0xFFE65100)
+                        ? semantic.warning
                         : colorScheme.outlineVariant,
                     size: 22,
                   ),
@@ -3455,12 +3361,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: !_onlyNotCheckedOut
-                    ? const Color(0xFF2E7D32).withValues(alpha: 0.08)
+                    ? colorScheme.surfaceContainerHigh
                     : colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(TashilRadius.large),
                 border: Border.all(
                   color: !_onlyNotCheckedOut
-                      ? const Color(0xFF2E7D32)
+                      ? semantic.success
                       : colorScheme.outlineVariant,
                   width: !_onlyNotCheckedOut ? 1.5 : 1,
                 ),
@@ -3470,12 +3376,12 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2E7D32).withValues(alpha: 0.12),
+                      color: semantic.successContainer,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.groups_rounded,
-                      color: Color(0xFF2E7D32),
+                      color: semantic.onSuccessContainer,
                       size: 20,
                     ),
                   ),
@@ -3515,9 +3421,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(
-                                    0xFF2E7D32,
-                                  ).withValues(alpha: 0.15),
+                                  color: semantic.successContainer,
                                   borderRadius: BorderRadius.circular(
                                     TashilRadius.medium,
                                   ),
@@ -3527,7 +3431,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.labelMedium
                                       ?.copyWith(
-                                        color: Color(0xFF2E7D32),
+                                        color: semantic.onSuccessContainer,
                                         fontWeight: FontWeight.bold,
                                       ),
                                 ),
@@ -3552,7 +3456,7 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_unchecked_rounded,
                     color: !_onlyNotCheckedOut
-                        ? const Color(0xFF2E7D32)
+                        ? semantic.success
                         : colorScheme.outlineVariant,
                     size: 22,
                   ),
@@ -3582,9 +3486,9 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                     onTap: _isExporting ? null : _handleExport,
                     child: Center(
                       child: _isExporting
-                          ? const AppLoadingIndicator(
+                          ? AppLoadingIndicator(
                               size: 20,
-                              color: Color(0xFF2E7D32),
+                              color: semantic.success,
                             )
                           // TAS-912: shrinks to fit instead of overflowing
                           // with a large font («Export Excel» at x2.0).
@@ -3597,15 +3501,15 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                                 Icon(
                                   Icons.file_download_rounded,
                                   size: 18,
-                                  color: Color(0xFF2E7D32),
+                                  color: semantic.success,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: TashilSpacing.sm),
                                 Text(
                                   _l10n.mktExportButton,
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFF2E7D32),
+                                        color: semantic.success,
                                       ),
                                 ),
                               ],
@@ -3684,3 +3588,169 @@ Widget branchSectionSkeletonForTest({
   required String branchName,
   required ColorScheme colorScheme,
 }) => _BranchSectionSkeleton(branchName: branchName, colorScheme: colorScheme);
+
+/// TAS-958: the enlarged staff photo on the branch home. Dark in both themes,
+/// the same pattern as TAS-810's `CapturedPhotoFullScreenViewer`: it wraps
+/// itself in the app's dark theme and uses `scrim` / `onSurface` roles over
+/// the photo instead of black / white constants.
+class BranchPhotoPreviewDialog extends StatelessWidget {
+  const BranchPhotoPreviewDialog({
+    super.key,
+    required this.name,
+    required this.company,
+    required this.imageUrl,
+    this.image,
+  });
+
+  final String name;
+  final String company;
+  final String imageUrl;
+
+  /// Replaces the network image (tests and previews).
+  final Widget? image;
+
+  static final ThemeData _darkTheme = AppTheme.darkTheme();
+
+  /// The theme the viewer paints with: the current one when it is already
+  /// dark, otherwise the app's dark theme.
+  static ThemeData darkThemeFor(ThemeData base) =>
+      base.brightness == Brightness.dark ? base : _darkTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: darkThemeFor(Theme.of(context)),
+      child: Builder(builder: _buildDialog),
+    );
+  }
+
+  Widget _buildDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: TashilSpacing.lg,
+        vertical: TashilSpacing.xl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header with name & close button
+          Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              TashilSpacing.lg,
+              TashilSpacing.sm,
+              TashilSpacing.sm,
+              TashilSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(TashilRadius.large),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (company.isNotEmpty)
+                        Text(
+                          company,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('branch_photo_preview_close'),
+                  icon: const Icon(Icons.close_rounded),
+                  color: scheme.onSurface,
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
+          // Image Container with InteractiveViewer (pinch & zoom)
+          Flexible(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(TashilRadius.large),
+              ),
+              child: Container(
+                color: scheme.scrim,
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.65,
+                  maxWidth: double.infinity,
+                ),
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child:
+                      image ??
+                      CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        fit: BoxFit.contain,
+                        placeholder: (context, url) => loadingPlaceholder(),
+                        errorWidget: (context, url, error) =>
+                            errorPlaceholder(context, l10n.mktCannotShowImage),
+                      ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Shown while the photo loads (contained: it sits on the photo area).
+  static Widget loadingPlaceholder() => const Center(
+    child: Padding(
+      padding: EdgeInsets.all(TashilSpacing.xxl),
+      child: LoadingIndicator(contained: true),
+    ),
+  );
+
+  /// Shown when the photo cannot load.
+  static Widget errorPlaceholder(BuildContext context, String message) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(TashilSpacing.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: TashilSpacing.sm,
+          children: [
+            Icon(
+              Icons.broken_image_rounded,
+              color: scheme.onSurfaceVariant,
+              size: 48,
+            ),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

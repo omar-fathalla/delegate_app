@@ -223,3 +223,119 @@ test("a failing web create query is no evidence: not_web, no exception (Grok 15:
     after: web("u-r5x", {chainOrigin: "unknown"}), eventId: "r5x-1", now: NOW});
   assert.equal(r.outcome, "not_web");
 });
+
+// ---- TAS-519: the activation fee, charged with the count on the delegate's own company ----
+const deferred = async (org, co) => (await db.doc(`organizations/${org}/companies/${co}`).get()).get("deferredPayment") || 0;
+const setCo = (org, co, extra = {}) => db.doc(`organizations/${org}/companies/${co}`)
+  .set({name: co, totalApprovedDelegates: 0, deferredPayment: 0, ...extra});
+const fee519 = (path, before, after, id, extra = {}) =>
+  C.countBilledActivation(db, {path, before, after, eventId: id, now: NOW, ...extra});
+
+test("TAS-519 (ب): back from a reset on a web approval (version raised), not deducted: +1 and the 500 renewal fee", async () => {
+  await db.doc("config/billing").set({serverCountsDelegates: true});
+  await setCo("x", "c40", {type: "Product"});
+  const r = await fee519(delPath("x", "c40", "u-b"), {status: "suspended", statusReason: "billing_cycle_reset", version: 1},
+    web("u-b", {version: 2}), "t519-b");
+  assert.equal(r.outcome, "counted");
+  assert.equal(r.fee, 500);
+  assert.equal(await company("x", "c40"), 1);
+  assert.equal(await deferred("x", "c40"), 500);
+  const l = (await db.doc("billing_ledger/c40_u-b").get()).data();
+  assert.equal(l.fee, 500);
+  assert.equal(l.feeTargetPath, "organizations/x/companies/c40");
+  assert.equal((await db.doc("organizations/x/companies/c40").get()).get("hasDeferredPayment"), true);
+});
+
+test("TAS-519 (أ): suspended by hand and back in the same period: +0 and +0", async () => {
+  // A chain with no reset in this file (x has later resets from the tests above).
+  await db.doc("organizations/q1").set({name: "q1"});
+  await setCo("q1", "c40", {type: "Product"});
+  const p = delPath("q1", "c40", "u-a");
+  assert.equal((await fee519(p, {status: "pending", version: 0}, web("u-a", {version: 1, isDeductedFromCompany: true}),
+    "t519-a1")).fee, 500);
+  const r = await fee519(p, {status: "suspended", statusReason: "suspend", version: 1},
+    web("u-a", {version: 2, isDeductedFromCompany: true}), "t519-a2");
+  assert.equal(r.outcome, "already_counted");
+  assert.equal(r.fee, 0);
+  assert.equal(await deferred("q1", "c40"), 500, "the first count's fee only");
+});
+
+test("TAS-519 (هـ)/(ص): Fathalla copy gets the count, the delegate's own company the fee, priced by its own type", async () => {
+  await setCo("fat", "c50", {type: "Product"});
+  await setCo("x", "c50", {type: "Advertising"});
+  const r = await fee519(delPath("x", "c50", "u-e"), {status: "pending", version: 0},
+    web("u-e", {version: 1, isDeductedFromCompany: true}), "t519-e");
+  assert.equal(r.outcome, "counted");
+  assert.equal(r.targetPath, "organizations/fat/companies/c50");
+  assert.equal(r.fee, 100);
+  assert.equal(await company("fat", "c50"), 1);
+  assert.equal(await company("x", "c50"), 0);
+  assert.equal(await deferred("x", "c50"), 100);
+  assert.equal(await deferred("fat", "c50"), 0);
+});
+
+test("TAS-519 (س)/(ع): an activation with no version written (setDelegateAccountStatus, idReviewRestoresActive): +1, no fee", async () => {
+  await setCo("x", "c41", {type: "Product"});
+  const r = await fee519(delPath("x", "c41", "u-s"), {status: "suspended", statusReason: "billing_cycle_reset", version: 3},
+    web("u-s", {version: 3, isDeductedFromCompany: true, statusReason: "activate"}), "t519-s");
+  assert.equal(r.outcome, "counted");
+  assert.equal(r.fee, 0);
+  assert.equal(await deferred("x", "c41"), 0);
+});
+
+test("TAS-519 (ف): the request's isDeductedFromCompany false (on after) wins: +1, no fee", async () => {
+  const r = await fee519(delPath("x", "c41", "u-f2"), {status: "pending", version: 0, isDeductedFromCompany: true},
+    web("u-f2", {version: 1, isDeductedFromCompany: false}), "t519-f");
+  assert.equal(r.outcome, "counted");
+  assert.equal(r.fee, 0);
+  assert.equal(await deferred("x", "c41"), 0);
+});
+
+test("TAS-519 (هـ): the delegate's own company missing: counted on the Fathalla copy, no fee", async () => {
+  await setCo("fat", "c60", {type: "Product"});
+  const r = await fee519(delPath("x", "c60", "u-m"), {status: "pending", version: 0},
+    web("u-m", {version: 1, isDeductedFromCompany: true}), "t519-m");
+  assert.equal(r.outcome, "counted");
+  assert.equal(r.fee, 0);
+  assert.equal(await company("fat", "c60"), 1);
+  assert.equal((await db.doc("organizations/x/companies/c60").get()).exists, false);
+});
+
+test("TAS-519 (ز): two approvals at once on two copies: one count and one fee", async () => {
+  for (const org of ["v1", "v2"]) {
+    await db.doc(`organizations/${org}`).set({name: org});
+    await setCo(org, "c61", {type: "Product"});
+  }
+  const rs = await Promise.all(["v1", "v2"].map((org, i) => fee519(delPath(org, "c61", "u-z"),
+    {status: "pending", version: 0}, web("u-z", {version: 1, isDeductedFromCompany: true}), `t519-z-${i}`)));
+  assert.equal(rs.filter((r) => r.outcome === "counted").length, 1);
+  assert.equal(await deferred("v1", "c61") + await deferred("v2", "c61"), 500);
+});
+
+test("TAS-519 (ي): an event older than an hour writes nothing (logged with the fee); a fresh retry of it counts once", async () => {
+  await setCo("x", "c62", {type: "Product"});
+  const p = delPath("x", "c62", "u-old");
+  const before = {status: "pending", version: 0};
+  const after = web("u-old", {version: 1, isDeductedFromCompany: true});
+  const old = new Date(NOW.getTime() - 2 * 3600 * 1000).toISOString();
+  const r = await fee519(p, before, after, "t519-old", {eventTime: old});
+  assert.equal(r.outcome, "stale");
+  assert.equal(r.fee, 500);
+  assert.equal(await company("x", "c62"), 0);
+  assert.equal((await db.doc("billing_ledger/c62_u-old").get()).exists, false);
+  const fresh = new Date(NOW.getTime() - 60 * 1000).toISOString();
+  assert.equal((await fee519(p, before, after, "t519-new", {eventTime: fresh})).outcome, "counted");
+  assert.equal((await fee519(p, before, after, "t519-new", {eventTime: fresh})).outcome, "same_event");
+  assert.equal(await deferred("x", "c62"), 500);
+});
+
+test("TAS-519 (ح): off: no write, the would-be fee is returned (and logged)", async () => {
+  await db.doc("config/billing").set({serverCountsDelegates: false});
+  await setCo("x", "c63", {type: "Product"});
+  const r = await fee519(delPath("x", "c63", "u-offfee"), {status: "pending", version: 0},
+    web("u-offfee", {version: 1, isDeductedFromCompany: true}), "t519-off");
+  assert.equal(r.outcome, "off");
+  assert.equal(r.fee, 500);
+  assert.equal(await deferred("x", "c63"), 0);
+  await db.doc("config/billing").set({serverCountsDelegates: true});
+});
