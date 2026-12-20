@@ -84,11 +84,16 @@ class TrustedTimeService {
   /// True if network/server time has been successfully calibrated.
   bool get isSynced => _isSynced;
 
-  /// Returns the current trusted, tamper-proof [DateTime].
+  /// Returns the current trusted, tamper-proof [DateTime] (local time).
   /// Accounts for server time offset and monotonic time elapsed since calibration.
+  ///
+  /// TAS-1042: once synced, the time since the sync comes from the boot
+  /// clock, which keeps counting while the phone sleeps (the Stopwatch
+  /// stops, so the live clocks fell behind by the sleep). The Stopwatch is
+  /// the fallback where there is no boot clock or the phone rebooted.
   DateTime get now {
     if (_isSynced) {
-      return _baseServerTime.add(_monotonicStopwatch.elapsed);
+      return nowWithTrust().at.toLocal();
     }
     // Not synced in this run (offline since launch): the saved anchor still
     // gives the server time if the phone has not rebooted (TAS-363).
@@ -100,9 +105,9 @@ class TrustedTimeService {
   }
 
   /// TAS-556: the time a permission photo is taken and whether it is
-  /// trusted, from one reading ([decideTrustedNow]). [now] is not changed:
-  /// attendance, the subscription cycle and the live clocks keep using it.
-  /// The saved anchor is read only when not synced in this run.
+  /// trusted, from one reading ([decideTrustedNow]). Since TAS-1042 [now]
+  /// uses the same reading once synced. The saved anchor is read only when
+  /// not synced in this run.
   TrustedNow nowWithTrust() {
     final store = _anchorStore;
     return decideTrustedNow(
