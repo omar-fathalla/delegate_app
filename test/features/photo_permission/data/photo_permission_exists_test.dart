@@ -120,6 +120,52 @@ void main() {
     );
   });
 
+  test(
+    'aborted busy_retry shows the server «try again» text (TAS-971)',
+    () async {
+      answer = (_) async => throw FirebaseFunctionsException(
+        code: 'aborted',
+        message: 'فيه طلب تاني للشركة دي بيتسجل دلوقتي. جرّب تاني بعد شوية.',
+        details: const {
+          'reason': 'busy_retry',
+          'message':
+              'فيه طلب تاني للشركة دي بيتسجل دلوقتي. جرّب تاني بعد شوية.',
+        },
+      );
+      await expectLater(
+        request(remote()),
+        throwsA(
+          allOf(
+            isNot(isA<PhotoPermissionExistsFailure>()),
+            isA<ServerFailure>().having(
+              (f) => f.message,
+              'message',
+              'فيه طلب تاني للشركة دي بيتسجل دلوقتي. جرّب تاني بعد شوية.',
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  test('aborted without busy_retry keeps the general message', () async {
+    answer = (_) async => throw FirebaseFunctionsException(
+      code: 'aborted',
+      message: 'x',
+      details: const {'reason': 'other', 'message': 'server text'},
+    );
+    await expectLater(
+      request(remote()),
+      throwsA(
+        isA<ServerFailure>().having(
+          (f) => f.message,
+          'message',
+          isNot('server text'),
+        ),
+      ),
+    );
+  });
+
   test('no network keeps the network message', () async {
     answer = (_) async =>
         throw FirebaseFunctionsException(code: 'unavailable', message: 'x');
