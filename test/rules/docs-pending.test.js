@@ -953,10 +953,8 @@ describe("docs-pending round 2", () => {
       await seed("delegate_requests/x1", {...REQ, requestType: "delete_delegate", existingDelegateUid: "d1"});
       await ok(updateDoc(doc(as("ts"), "delegate_requests/x1"), {status: "approved", reviewedBy: "ts"}));
     });
-    for (const w of ["sa", "oa"]) {
-      test(`ALLOW ${w} deletes a request doc`, () => ok(deleteDoc(doc(as(w), "delegate_requests/d1"))));
-    }
-    for (const w of ["ts", "ca", "sup", "d1"]) {
+    // TAS-915: nobody deletes a request from the client any more.
+    for (const w of ["sa", "oa", "ts", "ca", "sup", "d1"]) {
       test(`DENY ${w} deletes a request doc`, () => no(deleteDoc(doc(as(w), "delegate_requests/d1"))));
     }
   });

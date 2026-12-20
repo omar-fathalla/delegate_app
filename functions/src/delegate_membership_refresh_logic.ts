@@ -107,3 +107,19 @@ export function pickNewestMembership<T extends {updatedAtMs: number}>(docs: T[])
 /** Text a person can read for the forced sign-in (forceLogoutReason). */
 export const MEMBERSHIP_CHANGED_REASON = "تم تحديث السلاسل المرتبطة بحسابك. سجّل الدخول مرة أخرى.";
 export const MEMBERSHIP_CHANGED_CODE = "membership_changed";
+
+/**
+ * TAS-938 (Grok 20 Dec note 1): every live link of the rebuilt membership's
+ * ids is asked to sign in again, not only the primary's own id: the app
+ * checks requireReLogin on the copy of the chain it is open on, which can be
+ * another id.
+ */
+export function reloginPaths(next: MembershipLists, docs: LinkDocView[], deletedPath: string): string[] {
+  const ids = new Set(next.delegateIds);
+  return Array.from(new Set(docs.filter((d) => isLiveLink(d, ids, deletedPath)).map((d) => d.path))).sort();
+}
+
+/** How many chain x company x id paths a membership spans (before the cap). */
+export function membershipCandidateCount(m: MembershipLists): number {
+  return m.orgIds.length * m.companyIds.length * m.delegateIds.length;
+}
