@@ -1,12 +1,12 @@
 import 'package:delegate_app/features/hr/data/hr_leave_settings_writer.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/services/sensitive_clipboard.dart';
 
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -130,15 +130,19 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     }
   }
 
-  void _copyNationalId(String nationalId) {
+  // TAS-943: national ID and phone are personal data, so they are copied as
+  // sensitive (Android 13+ hides them in the clipboard preview).
+  Future<void> _copyNationalId(String nationalId) async {
     if (nationalId.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: nationalId));
+    await SensitiveClipboard.copy(nationalId);
+    if (!mounted) return;
     AppSnackBar.showSuccess(context, _l10n.hrTabsNationalIdCopied);
   }
 
-  void _copyPhoneNumber(String phone) {
+  Future<void> _copyPhoneNumber(String phone) async {
     if (phone.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: phone));
+    await SensitiveClipboard.copy(phone);
+    if (!mounted) return;
     AppSnackBar.showSuccess(context, _l10n.hrTabsPhoneCopied);
   }
 
@@ -1638,7 +1642,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(
-                                            child: SelectableText(
+                                            // TAS-943: plain Text, so a long-press
+                                            // copy cannot skip the sensitive copy.
+                                            child: Text(
                                               delegate.nationalityID.isNotEmpty
                                                   ? delegate.nationalityID
                                                   : '—',
@@ -1687,7 +1693,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(
-                                            child: SelectableText(
+                                            // TAS-943: plain Text, so a long-press
+                                            // copy cannot skip the sensitive copy.
+                                            child: Text(
                                               delegate.phoneNumber.isNotEmpty
                                                   ? delegate.phoneNumber
                                                   : '—',
