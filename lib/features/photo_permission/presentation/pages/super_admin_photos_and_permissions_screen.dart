@@ -26,6 +26,8 @@ import 'package:delegate_app/features/photo_permission/presentation/utils/photo_
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
+    show photoListOrgScope;
 
 /// شاشة موحدة وشاملة للسوبر أدمن تدمج:
 /// 1. أذونات التصوير والاعتمادات المباشرة (الموافقة والرفض)
@@ -174,6 +176,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
     _photosBloc.add(
       LoadCompanyCapturedPhotosRequested(
         companyUID: compUID,
+        // TAS-1062: no-op for super admin / technical support; any other
+        // role that reaches this screen stays inside its own chain.
+        organizationUID: photoListOrgScope(
+          widget.delegate.role,
+          widget.delegate.organizationUID,
+        ),
         branchName: brName,
         limit: lim,
       ),

@@ -32,6 +32,8 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart
 import 'package:delegate_app/features/hr/presentation/widgets/hr_toolbar_line.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
+    show photoListOrgScope;
 
 /// The two views of the «الصور» page.
 enum HrPhotosView { photos, permissions }
@@ -147,8 +149,17 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   void _refreshData() {
     if (_selectedView == 0) {
       _photoBloc.add(
+        // TAS-1062: a chain admin has no companyUID; without its
+        // organizationUID the query had no tenant filter and the rules
+        // refused the list (permission-denied). Same scope as the monthly
+        // report: global staff list across chains, latest 200.
         LoadCompanyCapturedPhotosRequested(
           companyUID: widget.hrDelegate.companyUID,
+          organizationUID: photoListOrgScope(
+            widget.hrDelegate.role,
+            widget.hrDelegate.organizationUID,
+          ),
+          limit: widget.hrDelegate.companyUID.isEmpty ? 200 : null,
         ),
       );
     } else {
