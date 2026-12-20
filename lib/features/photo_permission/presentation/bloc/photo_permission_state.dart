@@ -29,22 +29,38 @@ class OngoingPermissionsLoaded extends PhotoPermissionState {
   List<Object?> get props => [permissions];
 }
 
+/// TAS-990: what a photo permission action did. The bloc emits only the
+/// kind; every screen shows it in the app language through
+/// `photoPermissionActionText` (the Arabic text is the text the bloc used
+/// to send, so Maestro flows still match).
+enum PhotoPermissionActionResult {
+  /// A new request was sent (TAS-758).
+  requested,
+  approvedActive,
+  approvedWaitingSupervisor,
+  rejected,
+  enabled,
+  paused,
+  photoDeleted,
+  permissionDeleted,
+  branchesUpdated,
+  datesUpdated,
+}
+
 class PermissionActionSuccess extends PhotoPermissionState {
   final PhotoPermission permission;
-  final String message;
-
-  /// TAS-758: a new request was sent; screens show their own translated
-  /// text instead of [message].
-  final bool requested;
+  final PhotoPermissionActionResult result;
 
   const PermissionActionSuccess({
     required this.permission,
-    required this.message,
-    this.requested = false,
+    required this.result,
   });
 
+  /// TAS-758: a new request was sent.
+  bool get requested => result == PhotoPermissionActionResult.requested;
+
   @override
-  List<Object?> get props => [permission, message, requested];
+  List<Object?> get props => [permission, result];
 }
 
 class CapturedPhotosLoaded extends PhotoPermissionState {
@@ -69,12 +85,13 @@ class PhotoUploadSuccess extends PhotoPermissionState {
 }
 
 class PhotoPermissionActionSuccess extends PhotoPermissionState {
-  final String message;
-  
-  const PhotoPermissionActionSuccess({required this.message});
+  /// TAS-990: the kind only; screens translate it.
+  final PhotoPermissionActionResult result;
+
+  const PhotoPermissionActionSuccess({required this.result});
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [result];
 }
 
 class PhotoPermissionError extends PhotoPermissionState {
