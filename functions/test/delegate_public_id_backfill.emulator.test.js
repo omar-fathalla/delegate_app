@@ -58,6 +58,8 @@ test("backfill script and trigger on the emulator", {skip: !live}, async () => {
   await set(P("A", "CO", "s2"), act(10, {uid: "s2", delegatePublicId: "DEL-0500"}));
   await set(P("B", "CO", "s2"), {companyUID: "CO", fullName: "x", status: "active"}); // (س) nothing to compare
   await set(P("A", "CO", "f1"), {companyUID: "CO", firstName: "x", status: "active"}); // (ع)
+  // a copy whose uid differs from its doc id belongs to its uid's group only
+  await set(P("C", "CO", "q1"), act(11, {uid: "e1", delegatePublicId: "DEL-0100"}));
 
   // (أ) dry run: no write, counter unchanged
   const dry = await dryRun(db, logic, identity);

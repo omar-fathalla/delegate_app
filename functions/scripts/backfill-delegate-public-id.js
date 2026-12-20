@@ -82,8 +82,9 @@ async function scanGroups(db, logic, identity, opts = {}) {
         continue;
       }
       if (!str(data.uid)) stats.realNoUid++;
+      // One group per copy: its uid, or its doc id when it has no uid (a copy
+      // whose uid names someone else is not that doc id's copy).
       add(str(data.uid) || d.id, d.ref.path, data);
-      if (str(data.uid) && str(data.uid) !== d.id) add(d.id, d.ref.path, data);
     }
     if (snap.size < pageSize) break;
     last = snap.docs[snap.docs.length - 1];
