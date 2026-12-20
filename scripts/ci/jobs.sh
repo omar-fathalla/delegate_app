@@ -100,6 +100,9 @@ job_p0-scripts() {
     npm run build
     bash ../scripts/emulators_exec.sh --only firestore,auth --project demo-tas914 \
       "node --test --test-concurrency=1 scripts/tas914-close-orphan-requests.emulator.test.js"
+    # TAS-501: delegatePublicId backfill script + trigger (functions/lib built above).
+    bash ../scripts/emulators_exec.sh --only firestore --project demo-tas501 \
+      "node --test --test-concurrency=1 test/delegate_public_id_backfill.emulator.test.js test/delegate_public_id.emulator.test.js"
   )
 }
 
