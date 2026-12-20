@@ -11,16 +11,21 @@ import 'user_wallet_screen.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 class SuperAdminWalletsScreen extends StatefulWidget {
   final Delegate adminDelegate;
   final double? initialRemainingBalance;
   final String? initialPeriodKey;
+
+  /// Tests pass a data source on a fake Firestore (TAS-1011).
+  final WalletRemoteDataSource? dataSource;
 
   const SuperAdminWalletsScreen({
     super.key,
     required this.adminDelegate,
     this.initialRemainingBalance,
     this.initialPeriodKey,
+    this.dataSource,
   });
 
   @override
@@ -28,7 +33,8 @@ class SuperAdminWalletsScreen extends StatefulWidget {
 }
 
 class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
-  final WalletRemoteDataSource _dataSource = WalletRemoteDataSourceImpl();
+  late final WalletRemoteDataSource _dataSource =
+      widget.dataSource ?? WalletRemoteDataSourceImpl();
   final TextEditingController _searchController = TextEditingController();
 
   String _searchQuery = '';
@@ -72,9 +78,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: 0,
-          title: const Text(
-            'إدارة المحافظ والمستحقات',
-            style: TextStyle(
+          title: Text(
+            AppLocalizations.of(context)!.adminMenuWallets,
+            style: const TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 14.5,
               letterSpacing: -0.2,
