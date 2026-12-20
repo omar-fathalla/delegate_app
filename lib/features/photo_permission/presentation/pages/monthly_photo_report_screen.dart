@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
 import 'dart:async';
 
 import 'package:animations/animations.dart';
@@ -279,7 +280,7 @@ class _MonthlyPhotoReportContentState
             } else if (state is PhotoBatchUploadSuccess) {
               _loadPhotos();
             } else if (state is PhotoPermissionActionSuccess) {
-              showTashilSnackBar(context, state.message);
+              showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
               _loadPhotos();
             } else if (state is PhotoPermissionError) {
               if (_hasLoadedPhotos) showTashilSnackBar(context, state.message);
