@@ -18,6 +18,7 @@ import {
   parseOtpEnforcementEnabled,
   phoneToE164,
   rateLimitDocId,
+  isNationalIdOnlyAttempt,
   nationalIdRateLimitDocId,
   badCredentialsDetails,
   readString,
@@ -183,8 +184,22 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
       badCredentialsDetails(decision.outcome),
     );
   }
+  // TAS-833: the status refusals below count on the national ID lock too
+  // when the typed phone is on no profile with that national ID.
+  const countOnNationalId = async (): Promise<void> => {
+    if (!isNationalIdOnlyAttempt(candidates)) return;
+    await writeFailure(nidKey);
+    if (nidLock.locked) {
+      throw new functions.https.HttpsError(
+        "resource-exhausted",
+        "Too many attempts. Try again later.",
+        { reason: "rate_limited", retryAfterSeconds: nidLock.retryAfterSeconds },
+      );
+    }
+  };
   if (decision.outcome === "profile_missing") {
     await writeFailure(phoneKey);
+    await countOnNationalId();
     throw new functions.https.HttpsError(
       "not-found",
       "This delegate profile no longer exists.",
@@ -193,6 +208,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   }
   if (decision.outcome === "deleted") {
     await writeFailure(phoneKey);
+    await countOnNationalId();
     throw new functions.https.HttpsError(
       "permission-denied",
       "This delegate account was deleted.",
@@ -201,6 +217,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   }
   if (decision.outcome === "inactive") {
     await writeFailure(phoneKey);
+    await countOnNationalId();
     throw new functions.https.HttpsError(
       "permission-denied",
       "This delegate account cannot sign in.",

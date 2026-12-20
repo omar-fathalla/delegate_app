@@ -81,7 +81,15 @@ class _CompanyPenaltiesSettingsPageState
     super.dispose();
   }
 
-  Future<void> _loadBranchesAndPinned() async {
+  /// Refresh button (TAS-959): reload the list and the branches, keep the
+  /// branches the user picked if they still exist.
+  void _refresh() {
+    setState(() => _isLoadingBranches = true);
+    _loadData();
+    _loadBranchesAndPinned(keepSelection: true);
+  }
+
+  Future<void> _loadBranchesAndPinned({bool keepSelection = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final keyMulti = 'pinned_penalty_branch_ids_${widget.delegate.uid}';
@@ -123,7 +131,14 @@ class _CompanyPenaltiesSettingsPageState
       setState(() {
         _availableBranches = list;
         _pinnedBranchIds = pinnedSet;
-        if (pinnedSet.isNotEmpty) {
+        final kept = keepSelection
+            ? _selectedBranchIds
+                .where((id) => list.any((b) => b['id'] == id))
+                .toSet()
+            : <String>{};
+        if (kept.isNotEmpty) {
+          _selectedBranchIds = kept;
+        } else if (pinnedSet.isNotEmpty) {
           _selectedBranchIds = Set.from(pinnedSet);
         } else {
           _selectedBranchIds = {};
@@ -1006,16 +1021,9 @@ class _CompanyPenaltiesSettingsPageState
                                       context,
                                     )!.refreshFinesData,
                                     icon: const Icon(Icons.refresh_rounded),
-                                    onPressed: () {
-                                      _loadData();
-                                      _loadBranchesAndPinned();
-                                      showTashilSnackBar(
-                                        context,
-                                        AppLocalizations.of(
-                                          context,
-                                        )!.finesDataRefreshed,
-                                      );
-                                    },
+                                    // TAS-959: no "refreshed" snackbar: it showed before the load
+                                    // finished. The spinner and the error view show the result.
+                                    onPressed: _refresh,
                                   ),
                                 ],
                               ),
