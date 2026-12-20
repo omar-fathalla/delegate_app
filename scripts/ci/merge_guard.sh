@@ -13,7 +13,9 @@
 # Any other state blocks.
 # A PR is also refused while its base gained, since the PR head, changes that
 # need one of the same CI jobs (TAS-965, was rules files only in TAS-988):
-# merge the base into the branch and wait for CI.
+# merge the base into the branch and wait for CI. Counted from the base the
+# PR's GitHub CI tested when every needed job is green from that run
+# (TAS-1064), else from the PR head.
 set -euo pipefail
 GH_REPO="omar-fathalla/delegate_app"
 PR="${1:?usage: merge_guard.sh <pr> [--merge]}"
@@ -45,11 +47,13 @@ changes_ok=0
 grep -qF "Changes|completed|success" <<<"$checks" && changes_ok=1
 
 blocked=0
+gh_pass=" "   # jobs green from a GitHub check run (TAS-1064)
 while IFS='|' read -r job name; do
   [[ -n "$job" ]] || continue
   gh_line="$(grep -F "${name}|" <<<"$checks" | head -1 || true)"
   local_line="$(grep -F "local-ci/${job}|" <<<"$statuses" | head -1 || true)"
   if [[ "$gh_line" == *"|completed|success" ]]; then
+    gh_pass="$gh_pass$job "
     printf '  %-16s PASS (GitHub)\n' "$job"
   elif [[ "$local_line" == *"|success" ]]; then
     printf '  %-16s PASS (local-ci)\n' "$job"
@@ -97,8 +101,41 @@ if ! pr_files="$(gh api "repos/${GH_REPO}/pulls/${PR}/files?per_page=100" --pagi
   exit 1
 fi
 pr_jobs="$(printf '%s\n' "$pr_files" | ci_jobs_for_paths)"
-if [[ -n "$(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")" ]]; then
-  if ! base_new="$(gh api "repos/${GH_REPO}/compare/${sha}...${base}" \
+need_jobs="$(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")"
+
+# TAS-1064: where to compare from. GitHub's pull_request CI checks out the
+# merge commit (github.sha), so it tested the head together with the base as
+# it was when the run started; the ci.yml job "tested-base" writes that base
+# (parents[0] of github.sha) and the run id into a commit status on the head.
+# Compare from it only when every required job this PR needs is green from a
+# GitHub check run of that same run (a re-run keeps the run id and the merge
+# commit). Otherwise compare from the head as before: a local-ci/<job>
+# status tested the head alone, and a missing, malformed or older status
+# proves nothing.
+from_sha="$sha"; from_what="its head"
+tested_base_from() {
+  local tb tb_sha tb_run urls j name url
+  tb="$(gh api "repos/${GH_REPO}/commits/${sha}/status" \
+    -q '.statuses[] | select(.context == "tested-base") | .description' 2>/dev/null | head -1)" || return 1
+  [[ "$tb" =~ ^([0-9a-f]{40})\ run\ ([0-9]+)$ ]] || return 1
+  tb_sha="${BASH_REMATCH[1]}"; tb_run="${BASH_REMATCH[2]}"
+  urls="$(gh api "repos/${GH_REPO}/commits/${sha}/check-runs?per_page=100" \
+    -q '.check_runs[] | "\(.name)|\(.details_url)"' 2>/dev/null)" || return 1
+  for j in $need_jobs; do
+    name="$(grep "^${j}|" <<<"$REQUIRED" | head -1 | cut -d'|' -f2-)"
+    [[ -n "$name" ]] || continue            # not a required job: not gated
+    case "$gh_pass" in *" $j "*) ;; *) return 1 ;; esac
+    url="$(grep -F "${name}|" <<<"$urls" | head -1 | cut -d'|' -f2-)"
+    [[ "$url" == *"/actions/runs/${tb_run}/"* ]] || return 1
+  done
+  echo "$tb_sha"
+}
+if [[ -n "$need_jobs" ]] && tb_sha="$(tested_base_from)"; then
+  from_sha="$tb_sha"; from_what="the base its CI tested (${tb_sha:0:8})"
+fi
+
+if [[ -n "$need_jobs" ]]; then
+  if ! base_new="$(gh api "repos/${GH_REPO}/compare/${from_sha}...${base}" \
       -q '"\(.files | length)", (.files[].filename)')"; then
     echo "merge_guard: NOT mergeable (could not compare PR #$PR with $base)" >&2
     exit 1
@@ -111,10 +148,10 @@ if [[ -n "$(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")" ]]; then
   base_jobs="$(tail -n +2 <<<"$base_new" | ci_jobs_for_paths)"
   stale="$(matched_jobs "$pr_jobs" "$base_jobs")"
   if [[ -n "$stale" ]]; then
-    echo "merge_guard: NOT mergeable ($base changed files since the head of PR #$PR that need the same CI jobs: $stale). Merge $base into the branch, push, and wait for CI." >&2
+    echo "merge_guard: NOT mergeable ($base changed files since $from_what of PR #$PR that need the same CI jobs: $stale). Merge $base into the branch, push, and wait for CI." >&2
     exit 1
   fi
-  echo "  up to date       $base has no newer changes for: $(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")"
+  echo "  up to date       $base has no changes since $from_what for: $need_jobs"
 fi
 
 if (( MERGE )); then
