@@ -1027,17 +1027,21 @@ return d.get('status', '') == 'pending'
 && d.get('companyUID', '') == compId
 && d.get('organizationUID', '') == orgId;
 }
-allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
-? (request.resource.data.get('requestedBy', '') == request.auth.uid
-&& staffTargetOk(orgId, compId, true))
-: (delegateInOrg(orgId) && delegateInCompany(compId)
-&& ownsDelegateId(request.resource.data.get('requestedBy', ''))));
+function photoRequesterOk(rb) {
+return staffToken()
+? (rb == request.auth.uid && staffTargetOk(orgId, compId, true))
+: (delegateInOrg(orgId) && delegateInCompany(compId) && ownsDelegateId(rb));
+}
+allow create: if signedIn() && photoCreateDataOk(orgId, compId)
+&& photoRequesterOk(request.resource.data.get('requestedBy', ''));
 allow update: if signedIn() && (
 photoScheduleEditOnNested(orgId, compId)
 || photoPromotionReviewOnNested(orgId, compId)
 || isGlobalStaff()
 );
 allow delete: if isGlobalStaff() || photoPromotionDeleteOnNested(orgId, compId);
+allow delete: if signedIn() && resource.data.get('status', '') == 'pending'
+&& photoRequesterOk(resource.data.get('requestedBy', ''));
 match /captured_photos/{photoId} {
 function capturedPhotoTimeOk() {
 let end = get(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/photo_permissions/$(permissionId)).data.get('endDate', null);
@@ -1053,6 +1057,7 @@ allow create: if signedIn() && (staffToken()
 && ownsDelegateId(request.resource.data.get('delegateUID', ''))
 && capturedPhotoTimeOk()));
 allow update: if false;
+allow read: if signedIn() && staffToken() && staffTargetOk(orgId, compId, false);
 allow delete: if canManageNestedDelegate(orgId, compId)
 && !roleIs(['marketing']);
 }

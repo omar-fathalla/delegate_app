@@ -1929,7 +1929,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
               spacing: TashilSpacing.sm,
               runSpacing: TashilSpacing.xs,
               children: [
-                if (isPending)
+                // TAS-972: only the requester may cancel (the rules allow
+                // its own pending request only); older requests whose
+                // requestedBy is not this user show no button that would fail.
+                if (isPending && perm.requestedBy == widget.hrDelegate.uid)
                   TextButton.icon(
                     onPressed: () => _confirmCancelPermission(perm),
                     icon: Icon(Icons.cancel_outlined, size: 16, color: colorScheme.error),
