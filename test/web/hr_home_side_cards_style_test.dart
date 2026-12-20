@@ -167,7 +167,7 @@ void main() {
   testWidgets('no text below 12 in the side cards (web)', (t) async {
     WebRuntimePolicy.debugIsWebOverride = true;
     await _pumpSideColumn(t);
-    await t.tap(find.byKey(const ValueKey('hr_home_duty_0')));
+    await t.tap(find.byKey(const ValueKey('hr_home_duty_admin_0')));
     await t.pumpAndSettle();
     for (final key in _cardKeys) {
       final paragraphs = find
