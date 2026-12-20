@@ -11583,7 +11583,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String mppPauseBody(String company) {
-    return 'مناديب شركة \"$company\" مش هيقدروا يصوّروا لحد ما الإذن يتفعّل تاني.';
+    return 'لن يتمكن مناديب شركة \"$company\" من التصوير حتى يتم تفعيل الإذن مرة أخرى.';
   }
 
   @override
@@ -11595,6 +11595,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get sapHubSubtitle =>
       'إدارة واعتماد الأذونات والزيارات الميدانية والفواتير';
+
+  @override
+  String get sapTabPermissions => 'أذونات التصوير';
 
   @override
   String get sapTabBilling => 'التقرير المالي';

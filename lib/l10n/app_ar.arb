@@ -5709,6 +5709,7 @@
   "mppPauseConfirm": "إيقاف",
   "sapHubTitle": "الصور وأذونات التصوير",
   "sapHubSubtitle": "إدارة واعتماد الأذونات والزيارات الميدانية والفواتير",
+  "sapTabPermissions": "أذونات التصوير",
   "sapTabBilling": "التقرير المالي",
   "sapFieldPhotoDeleted": "تم حذف الصورة الميدانية بنجاح.",
   "sapNoMatchingPermissions": "لا توجد أذونات تصوير مطابقة للفلاتر المحددة.",

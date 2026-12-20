@@ -130,8 +130,9 @@ void main() {
     }
   });
 
-  Future<void> pump(WidgetTester t, Locale locale) async {
-    t.view.physicalSize = const Size(1080, 2400);
+  Future<void> pump(WidgetTester t, Locale locale, {bool tall = false}) async {
+    // 360dp wide (the smallest phones), tall enough to build every card.
+    t.view.physicalSize = Size(1080, tall ? 9000 : 2400);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(
@@ -170,7 +171,10 @@ void main() {
   }
 
   Future<void> expandAllCards(WidgetTester t) async {
-    final toggles = find.byIcon(Icons.expand_more_rounded);
+    final toggles = find.ancestor(
+      of: find.byType(AnimatedRotation),
+      matching: find.byType(IconButton),
+    );
     final count = toggles.evaluate().length;
     for (var i = 0; i < count; i++) {
       await t.ensureVisible(toggles.at(i));
@@ -180,13 +184,14 @@ void main() {
   }
 
   testWidgets('English: no Arabic on any tab (TAS-981)', (t) async {
-    await pump(t, const Locale('en'));
+    await pump(t, const Locale('en'), tall: true);
     expect(arabicTexts(t), isEmpty, reason: 'pending view');
 
     // Every permission, expanded.
     await t.tap(find.text('Total permissions'));
     await t.pumpAndSettle();
     await expandAllCards(t);
+    expect(find.text('Edit validity'), findsNWidgets(_perms.length));
     expect(arabicTexts(t), isEmpty, reason: 'all permissions, expanded');
 
     // Field photos: branches, then one branch.
@@ -198,7 +203,7 @@ void main() {
     expect(arabicTexts(t), isEmpty, reason: 'one branch');
 
     // Financial report.
-    await t.tap(find.text('Financial report'));
+    await t.tap(find.text('Billing'));
     await t.pumpAndSettle();
     expect(arabicTexts(t), isEmpty, reason: 'billing');
   });
@@ -210,7 +215,8 @@ void main() {
     expect(find.text('Photos & Permissions Hub'), findsOneWidget);
     expect(find.text('Super admin'), findsOneWidget);
     expect(find.byTooltip('Refresh data'), findsOneWidget);
-    expect(find.text('Photo permissions'), findsOneWidget);
+    expect(find.text('Permissions'), findsOneWidget);
+    expect(find.text('Billing'), findsOneWidget);
     expect(find.text('Pending approval'), findsOneWidget);
     expect(find.text('All companies'), findsOneWidget);
     expect(find.text('All departments'), findsOneWidget);
@@ -261,4 +267,14 @@ void main() {
       expect(find.text(text), findsOneWidget);
     });
   }
+
+
+  testWidgets('Arabic: every card expanded fits at 360dp', (t) async {
+    await pump(t, const Locale('ar'), tall: true);
+    await t.tap(find.text('إجمالي الأذونات'));
+    await t.pumpAndSettle();
+    await expandAllCards(t);
+    expect(find.text('الفروع المشمولة بالإذن:'), findsNWidgets(_perms.length));
+    expect(find.text('تعديل الصلاحية'), findsNWidgets(_perms.length));
+  });
 }

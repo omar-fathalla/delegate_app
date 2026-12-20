@@ -19529,10 +19529,16 @@ abstract class AppLocalizations {
   /// **'Field Visits, Permissions Approvals & Billing'**
   String get sapHubSubtitle;
 
+  /// TAS-981 super admin photos and permissions screen (short tab label)
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get sapTabPermissions;
+
   /// TAS-981 super admin photos and permissions screen
   ///
   /// In en, this message translates to:
-  /// **'Financial report'**
+  /// **'Billing'**
   String get sapTabBilling;
 
   /// TAS-981 super admin photos and permissions screen

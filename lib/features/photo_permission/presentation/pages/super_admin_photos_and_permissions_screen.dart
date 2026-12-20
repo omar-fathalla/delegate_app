@@ -413,7 +413,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             items: [
               TashilConnectedButtonItem<int>(
                 value: 0,
-                label: _l10n.marketingPhotoPermissionsTab,
+                label: _l10n.sapTabPermissions,
                 icon: Icons.verified_user_rounded,
               ),
               TashilConnectedButtonItem<int>(
@@ -1501,8 +1501,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         const SizedBox(width: 4),
                         Text(
                           _l10n.sapValidity(
-                            DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(permission.startDate),
-                            DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(permission.endDate),
+                            DateFormat('yyyy/MM/dd').format(permission.startDate),
+                            DateFormat('yyyy/MM/dd').format(permission.endDate),
                           ),
                           style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
                         ),
@@ -1558,8 +1558,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                 ),
                                 const SizedBox(height: 12),
                                 // صف إجراءات المشرف الموسع
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
+                                // TAS-981: wraps on narrow phones (the English
+                                // labels are longer) instead of overflowing.
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     if (!isPending) ...[
                                       if (status != 'approved')
@@ -2323,8 +2326,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
       final query = _branchCompanySearchQuery.toLowerCase();
       final name = (c['name'] as String).toLowerCase();
       final code = (c['code']?.toString() ?? '').toLowerCase();
-      final dept = (c['department'] as String? ?? '').toLowerCase();
-      return name.contains(query) || code.contains(query) || dept.contains(query);
+      final storedDept = c['department'] as String? ?? '';
+      // TAS-981: the stored (Arabic) value and the shown label both match.
+      final dept = storedDept.toLowerCase();
+      final deptLabel = storedDept.isEmpty ? '' : photoDepartmentLabel(_l10n, storedDept).toLowerCase();
+      return name.contains(query) || code.contains(query) || dept.contains(query) || deptLabel.contains(query);
     }).toList();
 
     return ListView(
@@ -2520,7 +2526,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
           ),
         ],
       ),
-      child: ListTile(
+      // The card has a fill colour: ListTile needs its own Material for
+      // its ink (Flutter asserts otherwise).
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: Container(
           width: 40,
@@ -2550,7 +2560,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        department,
+                        photoDepartmentLabel(_l10n, department),
                         style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
                       ),
                     ),
@@ -2588,6 +2598,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             limit: 20,
           );
         },
+        ),
       ),
     );
   }
@@ -2996,7 +3007,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
       'week': _l10n.sapLast7Days,
       'month': _l10n.sapThisMonth,
       'custom': _customPhotoDate != null
-          ? DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(_customPhotoDate!)
+          ? DateFormat('yyyy/MM/dd').format(_customPhotoDate!)
           : _l10n.sapPickDate,
     };
 
@@ -3706,16 +3717,22 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Icon(Icons.receipt_long_rounded, color: colorScheme.primary, size: 20),
-                              const SizedBox(width: 8),
-                              Text(
-                                _l10n.sapBillingDetails,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                              ),
-                            ],
+                          // TAS-981: the title wraps when the language makes it long.
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Icon(Icons.receipt_long_rounded, color: colorScheme.primary, size: 20),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    _l10n.sapBillingDetails,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           FilledButton.icon(
                             onPressed: activeCompaniesList.isEmpty ? null : () => _exportToCSV(activeCompaniesList),
                             style: FilledButton.styleFrom(
@@ -3764,7 +3781,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                     style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                DataCell(Text(DateFormat('yyyy/MM/dd', localeCodeOf(context)).format(p.endDate))),
+                                DataCell(Text(DateFormat('yyyy/MM/dd').format(p.endDate))),
                               ],
                             );
                           }).toList(),

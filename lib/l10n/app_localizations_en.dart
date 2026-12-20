@@ -11678,7 +11678,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sapHubSubtitle => 'Field Visits, Permissions Approvals & Billing';
 
   @override
-  String get sapTabBilling => 'Financial report';
+  String get sapTabPermissions => 'Permissions';
+
+  @override
+  String get sapTabBilling => 'Billing';
 
   @override
   String get sapFieldPhotoDeleted => 'Field photo deleted.';

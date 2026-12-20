@@ -117,6 +117,13 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    // The supervisor switch and the options menu are on the current tab.
+    await t.tap(
+      find.text(
+        locale.languageCode == 'ar' ? 'الأذونات الجارية' : 'Current permissions',
+      ),
+    );
+    await t.pumpAndSettle();
     return bloc;
   }
 
@@ -198,6 +205,9 @@ void main() {
       locale: const Locale('en'),
       supervisorEnabled: false,
     );
+    // A paused permission is not in the «active» list: show all.
+    await t.tap(find.text('All (1)'));
+    await t.pumpAndSettle();
     await t.tap(find.byType(Switch));
     await t.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
