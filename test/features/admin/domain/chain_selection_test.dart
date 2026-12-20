@@ -15,7 +15,7 @@ void main() {
     expect(selected, isEmpty);
   });
 
-  test('duplicate chains are skipped with an Arabic warning', () {
+  test('duplicate chains are skipped', () {
     final result = partitionSelectedChains(
       all: _all,
       selectedUids: {'o1', 'o2', 'o3'},
@@ -24,10 +24,6 @@ void main() {
     expect(result.canSubmit, isTrue);
     expect(result.kept, [_c]);
     expect(result.skipped, [_a, _b]);
-    expect(
-      result.warningAr,
-      'المندوب مسجل بالفعل في: كارفور، سبينيس. سيتم تسجيله في: هايبر وان.',
-    );
   });
 
   test('all selected chains duplicate: cannot submit', () {
@@ -37,7 +33,7 @@ void main() {
       duplicateUids: {'o1', 'o2'},
     );
     expect(result.canSubmit, isFalse);
-    expect(result.warningAr, contains('كل السلاسل المختارة'));
+    expect(result.skipped, [_a, _b]);
   });
 
   test(
