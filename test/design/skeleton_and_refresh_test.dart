@@ -67,7 +67,9 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.byType(TashilLoadingIndicator), findsOneWidget);
     expect(
-      t.widget<TashilLoadingIndicator>(find.byType(TashilLoadingIndicator)).contained,
+      t
+          .widget<TashilLoadingIndicator>(find.byType(TashilLoadingIndicator))
+          .contained,
       isTrue,
     );
     await t.pumpAndSettle();

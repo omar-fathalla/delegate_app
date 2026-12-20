@@ -43,7 +43,9 @@ void main() {
   });
 
   testWidgets('reduced motion: no morphing', (t) async {
-    await t.pumpWidget(_app(const TashilLoadingIndicator(), reduceMotion: true));
+    await t.pumpWidget(
+      _app(const TashilLoadingIndicator(), reduceMotion: true),
+    );
     await t.pump(const Duration(milliseconds: 100));
     final a = _shape(t);
     await t.pump(const Duration(milliseconds: 1400));

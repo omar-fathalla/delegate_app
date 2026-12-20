@@ -970,7 +970,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     const SizedBox.square(
                       dimension: avatar,
                       child: Center(
-                        child: TashilLoadingIndicator(size: 40, contained: true),
+                        child: TashilLoadingIndicator(
+                          size: 40,
+                          contained: true,
+                        ),
                       ),
                     ),
                   PositionedDirectional(
