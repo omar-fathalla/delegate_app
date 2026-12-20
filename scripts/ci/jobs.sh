@@ -309,7 +309,10 @@ ci_jobs_for_paths() {
       # Node-only tests under test/: no Flutter jobs for them.
       test/rules/* | test/e2e/*) add rules ;;
       test/scripts/*) add emulator-ports ;;
-      .github/* | scripts/ci/* | scripts/local_ci.sh | package.json | package-lock.json)
+      # TAS-1072: only ci.yml changes what CI runs. Other workflows
+      # (deploy-ios.yml, android-release.yml, ...) and the rest of .github/
+      # run outside ci.yml: guards only, like docs.
+      .github/workflows/ci.yml | scripts/ci/* | scripts/local_ci.sh | package.json | package-lock.json)
         add $CI_JOBS_GITHUB ;;
       lib/* | test/* | pubspec.yaml | pubspec.lock | l10n.yaml | analysis_options.yaml | assets/*)
         add analyze test build-web ;;
