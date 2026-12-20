@@ -18545,6 +18545,12 @@ abstract class AppLocalizations {
   /// **'The file isn\'t in storage. Upload it again, then try again.'**
   String get docReplaceErrFileMissing;
 
+  /// TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check the document file right now. Try again.'**
+  String get docReplaceErrStorageCheckFailed;
+
   /// TAS-902 document replace/review refusal (details.reason)
   ///
   /// In en, this message translates to:
@@ -18676,6 +18682,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This delegate is already registered in the company.'**
   String get adfAlreadyInCompany;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate already has a request under review. A new request can\'t be sent until it is reviewed.'**
+  String get adfBlockPendingRequest;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is already registered in the company and is linked automatically to every company chain. To add a new chain, use «Add chains to the company».'**
+  String get adfBlockAlreadyInCompany;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the registered delegates. Try again.'**
+  String get adfLookupFailed;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'More than one identity was found for the same delegate in this company. Contact technical support.'**
+  String get adfLookupMultipleIdentities;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This phone number belongs to a delegate without a confirmed national ID. This request can\'t be linked to that identity. Check the national ID and phone number.'**
+  String get adfLookupPhoneWithoutNationalId;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This phone number belongs to a delegate with a different national ID. This request can\'t be linked to that identity. Check the national ID and phone number.'**
+  String get adfLookupPhoneNationalIdMismatch;
 
   /// TAS-925 add delegate form
   ///

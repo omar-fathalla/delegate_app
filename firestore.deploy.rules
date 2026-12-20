@@ -584,8 +584,10 @@ return r in superAdminRoleList()
 || (co != '' && (d.get('companyUID', '') == co || d.get('companyId', '') == co)
 && r in staffRoleListCompany())
 || (!(r in ['', 'delegate'])
-&& ((u.get('phoneNumber', '') != '' && d.get('phoneNumber', '') == u.get('phoneNumber', ''))
-|| (u.get('email', '') != '' && d.get('email', '') == u.get('email', ''))));
+&& ((u.get('phoneNumber', '') is string && u.get('phoneNumber', '') != ''
+&& d.get('phoneNumber', '') == u.get('phoneNumber', ''))
+|| (u.get('email', '') is string && u.get('email', '') != ''
+&& d.get('email', '') == u.get('email', ''))));
 }
 function companyStaffWriterRoleList() {
 return companyAdminHrRoles();
@@ -696,18 +698,18 @@ isGlobalStaff() ||
 (isOrgScopedStaff() && orgScoped()) ||
 (isCompanyScopedStaff() && companyScoped())
 );
+function ownUserByField(key) {
+let v = userDoc().get(key, '');
+return v is string && v != '' && resource.data.get(key, '') == v;
+}
 allow list: if signedIn() && (staffToken()
 ? staffUsersListOk()
 : (
 isGlobalStaff() ||
 (isOrgScopedStaff() && orgScoped()) ||
 (isCompanyScopedStaff() && companyScoped()) ||
-(userExists()
-&& userDoc().keys().hasAll(['phoneNumber'])
-&& resource.data.phoneNumber == userDoc().phoneNumber) ||
-(userExists()
-&& userDoc().keys().hasAll(['email'])
-&& resource.data.email == userDoc().email)
+(userExists() && ownUserByField('phoneNumber')) ||
+(userExists() && ownUserByField('email'))
 ));
 allow create: if signedIn() && noSecretsCreate()
 && usersCreateOk(userRole(), callerOrg(), callerCompany(), request.resource.data);
@@ -1885,15 +1887,30 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
 : resource.data.get('delegateUid', '') in roleBroadcastTargets()
 ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-: staffToken() && isOrgScopedStaff() && !orgScoped()
-? canReadNotificationOtherChain()
+: staffToken()
+? canReadNotificationStaff(userRole())
 : canReadNotificationGeneral());
 }
-function canReadNotificationOtherChain() {
+function canReadNotificationStaff(r) {
+return r in staffRoleListGlobal()
+|| (r in orgAdminRoleList().concat(marketingRoles())
+? canReadNotificationOrgStaff()
+: (r in staffRoleListCompany() && !companyScoped())
+? canReadNotificationOtherCompany()
+: canReadNotificationGeneral());
+}
+function canReadNotificationOrgStaff() {
+return !isPrivilegedStaffAlert() && userExists() && notifSentToCallerPhone();
+}
+function canReadNotificationOtherCompany() {
+let co = callerCompany();
+return !isPrivilegedStaffAlert() && (
+(co != '' && resource.data.get('delegateUid', '') in ['company_' + co, 'supervisor_' + co])
+|| (userExists() && notifSentToCallerPhone()));
+}
+function notifSentToCallerPhone() {
 let p = userDoc().get('phoneNumber', '');
-return !isPrivilegedStaffAlert() && userExists()
-&& p is string && p != ''
-&& resource.data.get('phoneNumber', '') == p;
+return p is string && p != '' && resource.data.get('phoneNumber', '') == p;
 }
 function canReadNotificationGeneral() {
 let co = callerCompany();
@@ -1913,8 +1930,7 @@ resource.data.get('delegateUid', '') == 'all'
 || (cs && resource.data.delegateUid == 'supervisor_' + co)
 || (cs && resource.data.delegateUid == 'all_company_supervisors' && csc)
 || (cs && csc)
-|| (isOrgScopedStaff() && orgScoped())
-|| (userExists() && userDoc().keys().hasAll(['phoneNumber']) && resource.data.phoneNumber == userDoc().phoneNumber)
+|| (userExists() && notifSentToCallerPhone())
 || (r in superAdminRoleList() && resource.data.delegateUid in ['super-admin', 'super_admin', 'superAdmin', 'role_super_admin'])
 || (r in techRoleList() && resource.data.delegateUid in ['technicalSupport', 'technical-support', 'technical_support', 'role_technical_support'])
 || (r in orgAdminRoleList() && resource.data.delegateUid in ['organizationAdmin', 'organization-admin', 'organization_admin'])
