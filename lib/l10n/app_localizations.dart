@@ -17885,6 +17885,36 @@ abstract class AppLocalizations {
   /// **'Couldn\'t verify the code right now. Check your internet connection and try again.'**
   String get totpGenericError;
 
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your account\'s email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I\'ve verified it”.'**
+  String get totpEmailUnverified;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Send verification link'**
+  String get totpSendVerificationEmail;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a verification link to your email. Open it, then tap “I\'ve verified it”.'**
+  String get totpVerificationEmailSent;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ve verified it'**
+  String get totpEmailVerifiedRetry;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the verification link. Try again in a little while.'**
+  String get totpVerificationEmailFailed;
+
   /// TAS-746 OTP / two-step verification screens
   ///
   /// In en, this message translates to:

@@ -10643,6 +10643,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t verify the code right now. Check your internet connection and try again.';
 
   @override
+  String get totpEmailUnverified =>
+      'Verify your account\'s email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I\'ve verified it”.';
+
+  @override
+  String get totpSendVerificationEmail => 'Send verification link';
+
+  @override
+  String get totpVerificationEmailSent =>
+      'We sent a verification link to your email. Open it, then tap “I\'ve verified it”.';
+
+  @override
+  String get totpEmailVerifiedRetry => 'I\'ve verified it';
+
+  @override
+  String get totpVerificationEmailFailed =>
+      'Couldn\'t send the verification link. Try again in a little while.';
+
+  @override
   String get mfaUnsupported =>
       'This account uses a two-step verification method the app doesn\'t support. Please contact technical support.';
 

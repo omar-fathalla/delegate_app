@@ -10121,6 +10121,26 @@
   "@totpGenericError": {
     "description": "TAS-746 OTP / two-step verification screens"
   },
+  "totpEmailUnverified": "Verify your account's email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I've verified it”.",
+  "@totpEmailUnverified": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpSendVerificationEmail": "Send verification link",
+  "@totpSendVerificationEmail": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpVerificationEmailSent": "We sent a verification link to your email. Open it, then tap “I've verified it”.",
+  "@totpVerificationEmailSent": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpEmailVerifiedRetry": "I've verified it",
+  "@totpEmailVerifiedRetry": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
+  "totpVerificationEmailFailed": "Couldn't send the verification link. Try again in a little while.",
+  "@totpVerificationEmailFailed": {
+    "description": "TAS-1054 two-step verification: account email not verified"
+  },
   "mfaUnsupported": "This account uses a two-step verification method the app doesn't support. Please contact technical support.",
   "@mfaUnsupported": {
     "description": "TAS-746 OTP / two-step verification screens"
