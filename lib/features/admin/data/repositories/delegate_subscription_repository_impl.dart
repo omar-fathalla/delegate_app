@@ -774,24 +774,31 @@ class DelegateSubscriptionRepositoryImpl implements DelegateSubscriptionReposito
       }
       if (limit != null && limit > 0) deletes = deletes.limit(limit);
       return Stream.fromFuture(_isBaseChainOrg(org)).asyncExpand(
-        (isBase) => isBase
+        (isBase) => isBase == true
             ? _requestsFromQuery(deletes, tenantCompany)
             : mergeRequestStreams(
                 _requestsFromQuery(query, tenantCompany),
                 _requestsFromQuery(deletes, tenantCompany),
+                // TAS-867: config/subscriptions could not be read, so this
+                // may be the base chain, whose chain query the rules deny.
+                // A denied chain query then counts as empty and the delete
+                // requests still show, instead of an error screen.
+                tolerateMainDenied: isBase == null,
               ),
       );
     }
     return _requestsFromQuery(query, tenantCompany);
   }
 
-  Future<bool> _isBaseChainOrg(String org) async {
+  /// TAS-867: null when config/subscriptions could not be read (unknown).
+  Future<bool?> _isBaseChainOrg(String org) async {
     try {
       final cfg = await _firestore.doc('config/subscriptions').get();
       final raw = cfg.data()?['freeChainOrgUids'];
       return raw is List && raw.map((e) => e.toString().trim()).contains(org);
-    } catch (_) {
-      return false;
+    } catch (e) {
+      debugPrint('TAS-867 config/subscriptions read failed: $e');
+      return null;
     }
   }
 
@@ -2057,11 +2064,15 @@ String approveDocumentsCallableMessage(FirebaseFunctionsException e) {
 /// delete requests it reviews ([extra]), one entry per id, newest first.
 /// Emits once both have answered. An error on [extra] (rules not deployed
 /// yet) counts as an empty answer, so the main list still shows.
+/// TAS-867: with [tolerateMainDenied], a `permission-denied` on [main] counts
+/// as an empty main list too (the stream then lives as long as [extra]);
+/// any other error on [main] still reaches the screen.
 @visibleForTesting
 Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
   Stream<List<DelegateSubscriptionRequest>> main,
-  Stream<List<DelegateSubscriptionRequest>> extra,
-) {
+  Stream<List<DelegateSubscriptionRequest>> extra, {
+  bool tolerateMainDenied = false,
+}) {
   late StreamController<List<DelegateSubscriptionRequest>> controller;
   StreamSubscription<List<DelegateSubscriptionRequest>>? subMain;
   StreamSubscription<List<DelegateSubscriptionRequest>>? subExtra;
@@ -2069,6 +2080,7 @@ Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
   var latestExtra = const <DelegateSubscriptionRequest>[];
   var extraAnswered = false;
   var mainDone = false;
+  var mainDenied = false;
 
   void emit() {
     final m = latestMain;
@@ -2089,10 +2101,19 @@ Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
           latestMain = v;
           emit();
         },
-        onError: controller.addError,
+        onError: (Object e, StackTrace st) {
+          if (tolerateMainDenied && e is FirebaseException && e.code == 'permission-denied') {
+            debugPrint('TAS-867 chain requests denied, showing delete requests only');
+            mainDenied = true;
+            latestMain ??= const [];
+            emit();
+            return;
+          }
+          controller.addError(e, st);
+        },
         onDone: () {
           mainDone = true;
-          controller.close();
+          if (!mainDenied) controller.close();
         },
       );
       subExtra = extra.listen(
@@ -2106,6 +2127,9 @@ Stream<List<DelegateSubscriptionRequest>> mergeRequestStreams(
           if (extraAnswered) return;
           extraAnswered = true;
           emit();
+        },
+        onDone: () {
+          if (mainDenied && !controller.isClosed) controller.close();
         },
       );
     },
