@@ -2672,6 +2672,7 @@ class _AttendanceDetailsBottomSheetState
                                           crossAxisAlignment: WrapCrossAlignment.center,
                                           children: [
                                             Row(
+                                              key: const ValueKey('admin_att_sheet_in_row'),
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
@@ -2693,6 +2694,7 @@ class _AttendanceDetailsBottomSheetState
                                               ],
                                             ),
                                             Row(
+                                              key: const ValueKey('admin_att_sheet_out_row'),
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Icon(
