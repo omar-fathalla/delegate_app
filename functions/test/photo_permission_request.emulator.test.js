@@ -1,7 +1,7 @@
 /**
  * Emulator test (TAS-905): requestPhotoPermission against a real Firestore:
  * two requests at the same moment for one company (same chain and two chains)
- * give one permission and one `already-exists`; a request after a rejection
+ * give one permission and one `already-exists` (or `aborted` busy_retry, TAS-971); a request after a rejection
  * or an ended approval passes; out of scope is refused; a supervisor whose
  * chain is only in delegate_memberships passes; the payload cannot write an
  * approved permission.
@@ -43,8 +43,22 @@ test("requestPhotoPermission: one open permission per company, server-built doc"
       await p;
       return "ok";
     } catch (e) {
-      return `${e.code}:${e.details && e.details.reason}`;
+      const out = `${e.code}:${e.details && e.details.reason}`;
+      // TAS-971: a bare Firestore error (no HttpsError reason) shows its
+      // message, so a CI failure says what the emulator answered.
+      if (!(e.details && e.details.reason)) console.error(`requestPhotoPermission: ${out} ${e.message}`);
+      return out;
     }
+  };
+  // TAS-971: the two requests are sent at the same moment. The loser runs
+  // its transaction again (TAS-1021) and then sees the winner's permission
+  // (`already-exists`), or, if it kept losing the race, gets `aborted`
+  // busy_retry ("try again"). Both are right; what matters is one winner and
+  // exactly one permission. A bare error (`3:undefined`) still fails.
+  const RACE_LOSER = ["already-exists:photo_permission_exists", "aborted:busy_retry"];
+  const assertOneWinner = (outcomes) => {
+    assert.equal(outcomes.filter((o) => o === "ok").length, 1, `one ok: ${outcomes}`);
+    assert.ok(RACE_LOSER.includes(outcomes.find((o) => o !== "ok")), `loser: ${outcomes}`);
   };
   const permsOf = async (co) => (await db.collectionGroup("photo_permissions").where("companyUID", "==", co).get())
     .docs;
@@ -57,7 +71,7 @@ test("requestPhotoPermission: one open permission per company, server-built doc"
     outcome(requestPhotoPermission.run(req(co1), sup(co1))),
     outcome(requestPhotoPermission.run(req(co1), hrStaff(co1))),
   ]);
-  assert.deepEqual(both.sort(), ["already-exists:photo_permission_exists", "ok"]);
+  assertOneWinner(both);
   const p1 = await permsOf(co1);
   assert.equal(p1.length, 1);
   assert.equal((await db.doc(`photo_permission_locks/${co1}`).get()).data().lastPermissionId, p1[0].id);
@@ -69,7 +83,7 @@ test("requestPhotoPermission: one open permission per company, server-built doc"
     outcome(requestPhotoPermission.run(req(co2), sup(co2))),
     outcome(requestPhotoPermission.run(req(co2, ORG_B, `${co2}-b2`), supB(co2))),
   ]);
-  assert.deepEqual(two.sort(), ["already-exists:photo_permission_exists", "ok"]);
+  assertOneWinner(two);
   assert.equal((await permsOf(co2)).length, 1);
 
   // 3. The payload cannot approve; the server builds the doc.
