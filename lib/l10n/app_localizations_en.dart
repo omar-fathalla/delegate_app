@@ -3195,9 +3195,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refreshFinesData => 'Refresh fines data';
 
   @override
-  String get finesDataRefreshed => 'Fines data refreshed';
-
-  @override
   String get pinnedDefaultGroup => 'Pinned default group';
 
   @override
@@ -7646,9 +7643,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get penRefreshPenalties => 'Refresh penalties';
 
   @override
-  String get penPenaltiesRefreshed => 'Penalties refreshed';
-
-  @override
   String get penTypeAllItems => 'Penalty type: all items';
 
   @override
@@ -8481,9 +8475,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ltCloseRoute => 'Close route';
-
-  @override
-  String get ltLiveDataRefreshed => 'Live tracking data refreshed';
 
   @override
   String ltDelegatesCount(int count) {
@@ -10641,6 +10632,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get totpGenericError =>
       'Couldn\'t verify the code right now. Check your internet connection and try again.';
+
+  @override
+  String get totpEmailUnverified =>
+      'Verify your account\'s email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I\'ve verified it”.';
+
+  @override
+  String get totpSendVerificationEmail => 'Send verification link';
+
+  @override
+  String get totpVerificationEmailSent =>
+      'We sent a verification link to your email. Open it, then tap “I\'ve verified it”.';
+
+  @override
+  String get totpEmailVerifiedRetry => 'I\'ve verified it';
+
+  @override
+  String get totpVerificationEmailFailed =>
+      'Couldn\'t send the verification link. Try again in a little while.';
 
   @override
   String get mfaUnsupported =>
