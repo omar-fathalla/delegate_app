@@ -19,6 +19,7 @@ import {
   unbindScopeKeys,
 } from "./device_unbind_notify_logic";
 import {DELEGATE_MEMBERSHIPS_COLLECTION} from "./delegate_login_logic";
+import {pickNewestMembership} from "./delegate_membership_refresh_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -33,12 +34,22 @@ async function resolveScopeKeys(data: Record<string, unknown>): Promise<string[]
   const delegateUid = str(data.delegateUid);
   if (delegateUid) {
     try {
-      const snap = await admin.firestore()
-        .collection(DELEGATE_MEMBERSHIPS_COLLECTION)
-        .where("delegateIds", "array-contains", delegateUid)
-        .limit(1)
-        .get();
-      const m = snap.empty ? {} : snap.docs[0].data();
+      // TAS-938 (Grok note 4): the doc of this id first (delegateLoginV2
+      // writes the primary's id); with none, the newest doc that lists the
+      // id, so an old primary's stale doc never wins.
+      const col = admin.firestore().collection(DELEGATE_MEMBERSHIPS_COLLECTION);
+      const own = await col.doc(delegateUid).get();
+      let m: Record<string, unknown> = {};
+      if (own.exists) {
+        m = own.data() || {};
+      } else {
+        const snap = await col.where("delegateIds", "array-contains", delegateUid).limit(20).get();
+        const newest = pickNewestMembership(snap.docs.map((d) => {
+          const t = d.get("updatedAt") as {toMillis?: () => number} | undefined;
+          return {data: d.data(), updatedAtMs: t && typeof t.toMillis === "function" ? t.toMillis() : 0};
+        }));
+        m = newest ? newest.data : {};
+      }
       if (Array.isArray(m.orgIds)) orgIds.push(...m.orgIds);
       if (Array.isArray(m.companyIds)) companyIds.push(...m.companyIds);
     } catch (e) {

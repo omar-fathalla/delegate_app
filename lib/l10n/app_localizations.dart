@@ -5719,12 +5719,6 @@ abstract class AppLocalizations {
   /// **'Refresh fines data'**
   String get refreshFinesData;
 
-  /// No description provided for @finesDataRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Fines data refreshed'**
-  String get finesDataRefreshed;
-
   /// No description provided for @pinnedDefaultGroup.
   ///
   /// In en, this message translates to:
@@ -13128,12 +13122,6 @@ abstract class AppLocalizations {
   /// **'Refresh penalties'**
   String get penRefreshPenalties;
 
-  /// No description provided for @penPenaltiesRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Penalties refreshed'**
-  String get penPenaltiesRefreshed;
-
   /// No description provided for @penTypeAllItems.
   ///
   /// In en, this message translates to:
@@ -14519,12 +14507,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close route'**
   String get ltCloseRoute;
-
-  /// TAS-730 live tracking / photo permissions
-  ///
-  /// In en, this message translates to:
-  /// **'Live tracking data refreshed'**
-  String get ltLiveDataRefreshed;
 
   /// TAS-730 live tracking / photo permissions
   ///
@@ -17969,6 +17951,36 @@ abstract class AppLocalizations {
   /// **'Couldn\'t verify the code right now. Check your internet connection and try again.'**
   String get totpGenericError;
 
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your account\'s email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I\'ve verified it”.'**
+  String get totpEmailUnverified;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Send verification link'**
+  String get totpSendVerificationEmail;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a verification link to your email. Open it, then tap “I\'ve verified it”.'**
+  String get totpVerificationEmailSent;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ve verified it'**
+  String get totpEmailVerifiedRetry;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the verification link. Try again in a little while.'**
+  String get totpVerificationEmailFailed;
+
   /// TAS-746 OTP / two-step verification screens
   ///
   /// In en, this message translates to:
@@ -18616,6 +18628,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The file isn\'t in storage. Upload it again, then try again.'**
   String get docReplaceErrFileMissing;
+
+  /// TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check the document file right now. Try again.'**
+  String get docReplaceErrStorageCheckFailed;
 
   /// TAS-902 document replace/review refusal (details.reason)
   ///

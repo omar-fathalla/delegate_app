@@ -3252,9 +3252,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get refreshFinesData => 'تحديث بيانات الغرامات';
 
   @override
-  String get finesDataRefreshed => 'تم تحديث بيانات الغرامات';
-
-  @override
   String get pinnedDefaultGroup => 'القطاع الافتراضي المثبت';
 
   @override
@@ -7667,10 +7664,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get penRefreshPenalties => 'تحديث بيانات وسجلات الغرامات';
 
   @override
-  String get penPenaltiesRefreshed =>
-      'تم تحديث بيانات وسجلات الغرامات بنجاح 🔄';
-
-  @override
   String get penTypeAllItems => 'نوع الغرامة: جميع البنود (الكل)';
 
   @override
@@ -8495,9 +8488,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ltCloseRoute => 'إغلاق المسار';
-
-  @override
-  String get ltLiveDataRefreshed => 'تم تحديث بيانات التتبع الحية';
 
   @override
   String ltDelegatesCount(int count) {
@@ -10636,6 +10626,24 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر التحقق من الرمز حالياً. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
 
   @override
+  String get totpEmailUnverified =>
+      'لازم تأكّد إيميل حسابك الأول قبل تفعيل التحقق بخطوتين. ابعت رابط التأكيد وافتحه من إيميلك، وبعدين دوس «أكّدت الإيميل».';
+
+  @override
+  String get totpSendVerificationEmail => 'ابعت رابط التأكيد';
+
+  @override
+  String get totpVerificationEmailSent =>
+      'بعتنا رابط التأكيد على إيميلك. افتحه، وبعدين دوس «أكّدت الإيميل».';
+
+  @override
+  String get totpEmailVerifiedRetry => 'أكّدت الإيميل';
+
+  @override
+  String get totpVerificationEmailFailed =>
+      'تعذر إرسال رابط التأكيد. حاول مرة أخرى بعد شوية.';
+
+  @override
   String get mfaUnsupported =>
       'هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.';
 
@@ -11015,6 +11023,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get docReplaceErrFileMissing =>
       'الملف مش موجود في التخزين. ارفعه تاني وجرّب.';
+
+  @override
+  String get docReplaceErrStorageCheckFailed =>
+      'ماقدرناش نتأكد من ملف المستند دلوقتي. جرّب تاني.';
 
   @override
   String get docReplaceErrDelegateNotEditable =>

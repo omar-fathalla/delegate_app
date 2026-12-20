@@ -1,4 +1,3 @@
-import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_profile_edit_repository.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,6 +74,10 @@ class _UpdateNationalIdRequestSheetState
   final _formKey = GlobalKey<FormState>();
   bool _submitting = false;
 
+  /// A refusal shown inside the sheet, above the buttons (TAS-1053). A
+  /// SnackBar would land on the page Scaffold behind the modal barrier.
+  String? _error;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -83,7 +86,10 @@ class _UpdateNationalIdRequestSheetState
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     try {
       await DelegateProfileEditRepository().submitNationalIdUpdate(
         companyUID: widget.companyUID,
@@ -95,10 +101,10 @@ class _UpdateNationalIdRequestSheetState
       Navigator.of(context).pop(true);
     } on DelegateProfileEditException catch (e) {
       if (!mounted) return;
-      AppSnackBar.showError(context, e.message);
+      setState(() => _error = e.message);
     } catch (_) {
       if (!mounted) return;
-      AppSnackBar.showError(context, 'تعذر إرسال الطلب. حاول مرة أخرى.');
+      setState(() => _error = 'تعذر إرسال الطلب. حاول مرة أخرى.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -156,6 +162,16 @@ class _UpdateNationalIdRequestSheetState
                   return null;
                 },
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  key: const Key('national_id_request_error'),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.error,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Row(
                 children: [
