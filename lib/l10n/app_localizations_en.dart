@@ -6951,15 +6951,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrShellExclusiveBadge => 'Exclusive for companies';
 
   @override
-  String get hrShellExclusiveFreeUntil => 'Free until 31/12';
+  String hrShellExclusiveFreeUntil(String date) {
+    return 'Free until $date';
+  }
 
   @override
   String get hrShellExclusiveTitle =>
       'Track your delegates across all chains from one place';
 
   @override
-  String get hrShellExclusiveBodyFree =>
-      'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.';
+  String hrShellExclusiveBodyFree(String date) {
+    return 'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until $date, with no subscription fees.';
+  }
 
   @override
   String get hrShellExclusiveBody =>
@@ -11208,8 +11211,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adfDocumentsSection => 'Attached documents and photos';
 
   @override
-  String get adfPromoSectionTitle =>
-      'Subscription and linking (free until 31/12)';
+  String adfPromoSectionTitle(String date) {
+    return 'Subscription and linking (free until $date)';
+  }
 
   @override
   String get adfFreeChainSectionTitle => 'Subscription (free: base chain)';
@@ -11740,6 +11744,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adfBannerFreeTitle =>
       'Free promotional offer until the end of the year';
+
+  @override
+  String adfBannerFreeTitleUntil(String date) {
+    return 'Free promotional offer extended until $date';
+  }
 
   @override
   String get adfBannerPaidTitle => 'Current half-year subscription period';

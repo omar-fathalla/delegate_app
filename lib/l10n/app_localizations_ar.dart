@@ -6925,15 +6925,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hrShellExclusiveBadge => 'ميزة حصرية للشركات';
 
   @override
-  String get hrShellExclusiveFreeUntil => 'مجاناً حتى 31/12';
+  String hrShellExclusiveFreeUntil(String date) {
+    return 'مجاناً حتى $date';
+  }
 
   @override
   String get hrShellExclusiveTitle =>
       'متابعة مناديبك في كافة السلاسل من مكان واحد';
 
   @override
-  String get hrShellExclusiveBodyFree =>
-      'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.';
+  String hrShellExclusiveBodyFree(String date) {
+    return 'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى $date بدون أي رسوم اشتراك.';
+  }
 
   @override
   String get hrShellExclusiveBody =>
@@ -11132,7 +11135,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adfDocumentsSection => 'المستندات والصور المرفقة';
 
   @override
-  String get adfPromoSectionTitle => 'الاشتراك والربط (مجاناً حتى 31/12)';
+  String adfPromoSectionTitle(String date) {
+    return 'الاشتراك والربط (مجاناً حتى $date)';
+  }
 
   @override
   String get adfFreeChainSectionTitle => 'الاشتراك (مجاني: السلسلة الأساسية)';
@@ -11644,6 +11649,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adfBannerFreeTitle => 'عرض ترويجي مجاني ممتد لنهاية العام';
+
+  @override
+  String adfBannerFreeTitleUntil(String date) {
+    return 'عرض ترويجي مجاني ممتد حتى $date';
+  }
 
   @override
   String get adfBannerPaidTitle => 'دورة الاشتراك النصف سنوية المطبقة';

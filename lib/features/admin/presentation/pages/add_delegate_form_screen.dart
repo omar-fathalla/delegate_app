@@ -652,7 +652,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                       // 5. Payment Method & Subscription
                       _buildSectionHeader(
                         _isFreePromotion
-                            ? AppLocalizations.of(context)!.adfPromoSectionTitle
+                            ? AppLocalizations.of(context)!.adfPromoSectionTitle(
+                                SubscriptionCycleHelper.freePromotionLastDayShort(),
+                              )
                             : _isFreeChain
                             ? AppLocalizations.of(context)!.adfFreeChainSectionTitle
                             : _paidSectionTitle,
