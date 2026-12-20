@@ -2696,7 +2696,6 @@
   "unpinDefaultGroup": "Unpin default group",
   "pinSelectedAsDefault": "Pin selected branches as default",
   "refreshFinesData": "Refresh fines data",
-  "finesDataRefreshed": "Fines data refreshed",
   "pinnedDefaultGroup": "Pinned default group",
   "showAll": "Show all",
   "mySummary": "Summary",
@@ -6094,7 +6093,6 @@
   "penPinnedDefaultBranches": "Pinned default branches",
   "penPinBranchesTooltip": "Pin the selected branches as the default on open",
   "penRefreshPenalties": "Refresh penalties",
-  "penPenaltiesRefreshed": "Penalties refreshed",
   "penTypeAllItems": "Penalty type: all items",
   "penItemLabel": "Item: {title}",
   "@penItemLabel": {
@@ -7034,10 +7032,6 @@
   },
   "ltCloseRoute": "Close route",
   "@ltCloseRoute": {
-    "description": "TAS-730 live tracking / photo permissions"
-  },
-  "ltLiveDataRefreshed": "Live tracking data refreshed",
-  "@ltLiveDataRefreshed": {
     "description": "TAS-730 live tracking / photo permissions"
   },
   "ltDelegatesCount": "Delegates ({count})",
@@ -10573,6 +10567,8 @@
   "@docReplaceErrOtherBucket": {"description": "TAS-902 document replace/review refusal (details.reason)"},
   "docReplaceErrFileMissing": "The file isn't in storage. Upload it again, then try again.",
   "@docReplaceErrFileMissing": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrStorageCheckFailed": "We couldn't check the document file right now. Try again.",
+  "@docReplaceErrStorageCheckFailed": {"description": "TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed"},
   "docReplaceErrDelegateNotEditable": "This delegate was deleted or disabled, so their documents can't be changed.",
   "@docReplaceErrDelegateNotEditable": {"description": "TAS-902 document replace/review refusal (details.reason)"},
   "docReplaceErrRejectionReasonRequired": "Write the reason for the rejection.",

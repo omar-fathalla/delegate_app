@@ -5635,12 +5635,6 @@ abstract class AppLocalizations {
   /// **'Refresh fines data'**
   String get refreshFinesData;
 
-  /// No description provided for @finesDataRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Fines data refreshed'**
-  String get finesDataRefreshed;
-
   /// No description provided for @pinnedDefaultGroup.
   ///
   /// In en, this message translates to:
@@ -13044,12 +13038,6 @@ abstract class AppLocalizations {
   /// **'Refresh penalties'**
   String get penRefreshPenalties;
 
-  /// No description provided for @penPenaltiesRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Penalties refreshed'**
-  String get penPenaltiesRefreshed;
-
   /// No description provided for @penTypeAllItems.
   ///
   /// In en, this message translates to:
@@ -14435,12 +14423,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close route'**
   String get ltCloseRoute;
-
-  /// TAS-730 live tracking / photo permissions
-  ///
-  /// In en, this message translates to:
-  /// **'Live tracking data refreshed'**
-  String get ltLiveDataRefreshed;
 
   /// TAS-730 live tracking / photo permissions
   ///
@@ -18562,6 +18544,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The file isn\'t in storage. Upload it again, then try again.'**
   String get docReplaceErrFileMissing;
+
+  /// TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check the document file right now. Try again.'**
+  String get docReplaceErrStorageCheckFailed;
 
   /// TAS-902 document replace/review refusal (details.reason)
   ///
