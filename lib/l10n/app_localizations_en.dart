@@ -510,6 +510,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchCityOrRegion => 'Search city or region...';
 
   @override
+  String get addBranchOrgsLoadFailed =>
+      'Failed to load organizations. Please try again.';
+
+  @override
+  String get addBranchSelectOrgTitle => 'Choose the branch\'s organization';
+
+  @override
+  String get addBranchSearchOrgHint => 'Search organizations...';
+
+  @override
+  String get addBranchLoadingOrgs => 'Loading organizations...';
+
+  @override
+  String get addBranchNoMatchingOrgs => 'No organizations match your search';
+
+  @override
+  String get addBranchSelectOrgFirst => 'Please select an organization first';
+
+  @override
+  String get addBranchSelectOrgRequired => 'Please select an organization';
+
+  @override
+  String addBranchLocationNotFound(String query) {
+    return 'Couldn\'t find location: $query';
+  }
+
+  @override
+  String addBranchGeofenceRadius(int radius) {
+    return 'Geofence Radius: ${radius}m';
+  }
+
+  @override
+  String get addBranchSelectLocationOnMap => 'Select Location on Map';
+
+  @override
+  String get addBranchFullscreen => 'Fullscreen';
+
+  @override
+  String get addBranchZoomIn => 'Zoom in';
+
+  @override
+  String get addBranchZoomOut => 'Zoom out';
+
+  @override
+  String get addBranchCenterPin => 'Center on pin';
+
+  @override
   String get branches => 'Branches';
 
   @override
@@ -6948,15 +6995,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrShellExclusiveBadge => 'Exclusive for companies';
 
   @override
-  String get hrShellExclusiveFreeUntil => 'Free until 31/12';
+  String hrShellExclusiveFreeUntil(String date) {
+    return 'Free until $date';
+  }
 
   @override
   String get hrShellExclusiveTitle =>
       'Track your delegates across all chains from one place';
 
   @override
-  String get hrShellExclusiveBodyFree =>
-      'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.';
+  String hrShellExclusiveBodyFree(String date) {
+    return 'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until $date, with no subscription fees.';
+  }
 
   @override
   String get hrShellExclusiveBody =>
@@ -11245,8 +11295,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adfDocumentsSection => 'Attached documents and photos';
 
   @override
-  String get adfPromoSectionTitle =>
-      'Subscription and linking (free until 31/12)';
+  String adfPromoSectionTitle(String date) {
+    return 'Subscription and linking (free until $date)';
+  }
 
   @override
   String get adfFreeChainSectionTitle => 'Subscription (free: base chain)';
@@ -11669,6 +11720,347 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get ppActionApprovedActive =>
+      'Photo permission approved and turned on.';
+
+  @override
+  String get ppActionApprovedWaiting =>
+      'Photo permission approved; waiting for the supervisor to turn it on.';
+
+  @override
+  String get ppActionRejected => 'Photo permission request rejected.';
+
+  @override
+  String get ppActionEnabled => 'Photo permission turned on for delegates.';
+
+  @override
+  String get ppActionPaused => 'Photo permission paused.';
+
+  @override
+  String get ppActionPhotoDeleted => 'Photo deleted.';
+
+  @override
+  String get ppActionPermissionDeleted => 'Photo permission deleted.';
+
+  @override
+  String get ppActionBranchesUpdated => 'Branches updated.';
+
+  @override
+  String get ppActionDatesUpdated => 'Photo permission dates updated.';
+
+  @override
+  String get mppPauseTitle => 'Pause photo permission?';
+
+  @override
+  String mppPauseBody(String company) {
+    return 'Delegates of \"$company\" can\'t take photos until the permission is turned on again.';
+  }
+
+  @override
+  String get mppPauseConfirm => 'Pause';
+
+  @override
+  String get sapHubTitle => 'Photos & Permissions Hub';
+
+  @override
+  String get sapHubSubtitle => 'Field Visits, Permissions Approvals & Billing';
+
+  @override
+  String get sapTabPermissions => 'Permissions';
+
+  @override
+  String get sapTabBilling => 'Billing';
+
+  @override
+  String get sapFieldPhotoDeleted => 'Field photo deleted.';
+
+  @override
+  String get sapNoMatchingPermissions =>
+      'No photo permissions match the selected filters.';
+
+  @override
+  String get sapKpiTotal => 'Total permissions';
+
+  @override
+  String get sapKpiActive => 'Active permissions';
+
+  @override
+  String get sapKpiPending => 'Pending approval';
+
+  @override
+  String get sapSearchHint => 'Search by company name or code...';
+
+  @override
+  String get sapResetFilters => 'Reset all filters';
+
+  @override
+  String get sapStatusPaused => 'Paused';
+
+  @override
+  String sapDepartmentsSelected(int count) {
+    return '$count departments selected';
+  }
+
+  @override
+  String get sapFilterByDepartment => 'Filter by department';
+
+  @override
+  String get sapAllDepartmentsShowAll => 'All departments (show all)';
+
+  @override
+  String get sapPickSeveralDepartments => 'Select several departments...';
+
+  @override
+  String get sapDepartmentSheetTitle =>
+      'Filter photo permissions by department';
+
+  @override
+  String get sapApplyFilter => 'Apply filter';
+
+  @override
+  String get sapAllCompanies => 'All companies';
+
+  @override
+  String get sapFilterByCompany => 'Filter by company';
+
+  @override
+  String get sapPendingDecision =>
+      'Photo permission request awaiting the super admin\'s decision:';
+
+  @override
+  String sapValidity(String start, String end) {
+    return 'Valid: $start - $end';
+  }
+
+  @override
+  String get sapCoveredBranches => 'Branches covered by the permission:';
+
+  @override
+  String get sapReactivateApprove => 'Turn on again and approve';
+
+  @override
+  String get sapRevokeReject => 'Revoke approval / reject';
+
+  @override
+  String get sapEditValidity => 'Edit validity';
+
+  @override
+  String get sapApproveTitle => 'Approve photo permission';
+
+  @override
+  String sapApproveBody(String company) {
+    return 'Approve the photo permission for \"$company\" and turn it on now in the selected branches?';
+  }
+
+  @override
+  String get sapApproveConfirm => 'Confirm approval';
+
+  @override
+  String get sapRejectTitle => 'Reject photo permission request';
+
+  @override
+  String sapRejectBody(String company) {
+    return 'Reject the photo permission request for \"$company\"?';
+  }
+
+  @override
+  String get sapDeleteTitle => 'Delete photo permission permanently';
+
+  @override
+  String get sapDeleteBody =>
+      'This deletes the permission and its records from the database permanently.';
+
+  @override
+  String get sapPickNewValidity => 'Pick the new validity period';
+
+  @override
+  String get sapBranchesTitle => 'Field visit and photo branches';
+
+  @override
+  String get sapBranchesHint =>
+      'Pick a branch to see its approved companies and their photos';
+
+  @override
+  String sapSearchBranchesHint(int count) {
+    return 'Search branches ($count)...';
+  }
+
+  @override
+  String sapNoBranchesForQuery(String query) {
+    return 'No branches match \"$query\"';
+  }
+
+  @override
+  String sapCompaniesRegistered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count companies registered',
+      one: '1 company registered',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sapBrowsePhotos => 'Browse photos';
+
+  @override
+  String sapBranchCrumb(String branch) {
+    return 'Branch $branch';
+  }
+
+  @override
+  String get sapAllCompaniesInBranch => 'All companies in the branch';
+
+  @override
+  String get sapShowAllBranchPhotos =>
+      'Show all photos of this branch (all companies)';
+
+  @override
+  String sapLatestBranchPhotos(String branch) {
+    return 'Browse the latest 20 photos taken in \"$branch\"';
+  }
+
+  @override
+  String sapSearchCompanyInBranch(String branch) {
+    return 'Search for a company in $branch...';
+  }
+
+  @override
+  String sapBranchCompanies(int count) {
+    return 'Companies registered in this branch ($count)';
+  }
+
+  @override
+  String get sapNoBranchCompanies =>
+      'No company has had a photo permission in this branch yet.';
+
+  @override
+  String get sapNoCompaniesForQuery => 'No companies match the search.';
+
+  @override
+  String get sapOrPickAnyCompany => 'Or pick any company in the system:';
+
+  @override
+  String sapNoCompanyPhotos(String company, String branch) {
+    return 'No photos taken for \"$company\" in \"$branch\".';
+  }
+
+  @override
+  String get sapNoPhotosForFilters => 'No photos match the selected filters.';
+
+  @override
+  String sapLoadMorePhotos(int count) {
+    return 'Load more photos (+20) • Showing: $count';
+  }
+
+  @override
+  String sapAllPhotosShown(int count) {
+    return 'All available photos shown ($count)';
+  }
+
+  @override
+  String get sapSearchPhotosHint => 'Search by delegate name or note...';
+
+  @override
+  String get sapListView => 'List view';
+
+  @override
+  String get sapGridView => 'Grid view';
+
+  @override
+  String get sapTodayPhotos => 'Today\'s photos';
+
+  @override
+  String get sapCoveredBranchesKpi => 'Branches covered';
+
+  @override
+  String get sapDateAll => 'All dates';
+
+  @override
+  String get sapLast7Days => 'Last 7 days';
+
+  @override
+  String get sapThisMonth => 'This month';
+
+  @override
+  String get sapPickDate => 'Specific date...';
+
+  @override
+  String get sapFilterByDate => 'Filter by date';
+
+  @override
+  String sapNotes(String comment) {
+    return 'Notes: $comment';
+  }
+
+  @override
+  String sapLocation(String lat, String lng) {
+    return 'Location: $lat, $lng (open map)';
+  }
+
+  @override
+  String get sapDeletePhotoTooltip => 'Delete photo permanently';
+
+  @override
+  String sapShareText(String branch) {
+    return 'Field photo - $branch';
+  }
+
+  @override
+  String get sapSharePhoto => 'Share photo';
+
+  @override
+  String get sapDeletePhotoTitle => 'Delete field photo';
+
+  @override
+  String sapDeletePhotoBody(String delegate, String branch) {
+    return 'Delete this photo taken by \"$delegate\" in \"$branch\" permanently?';
+  }
+
+  @override
+  String get sapActiveSubscribedCompanies => 'Active subscribed companies';
+
+  @override
+  String get sapMonthlySubscriptionActive => 'Active monthly subscription';
+
+  @override
+  String get sapTotalMonthlyBills => 'Total monthly bills';
+
+  @override
+  String get sapPricePerCompany => 'EGP 500 / company per month';
+
+  @override
+  String get sapBillingDetails => 'Active companies billing details';
+
+  @override
+  String get sapNoActiveSubscriptions =>
+      'No company has an active photo permission subscription now.';
+
+  @override
+  String get sapCompanyCode => 'Company code';
+
+  @override
+  String get sapDepartmentColumn => 'Department';
+
+  @override
+  String get sapMonthlyPrice => 'Monthly permission price';
+
+  @override
+  String get sapEndDate => 'End date';
+
+  @override
+  String get sapPriceCell => 'EGP 500';
+
+  @override
+  String get sapCsvHeader =>
+      'Company name,Company code,Department,Monthly subscription (EGP),Start date,End date';
+
+  @override
+  String get sapCsvShareText =>
+      'Company photo permission billing and subscriptions report';
+
+  @override
   String get firestoreReloadMessage => 'Connection error – reload the page';
 
   @override
@@ -11777,6 +12169,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adfBannerFreeTitle =>
       'Free promotional offer until the end of the year';
+
+  @override
+  String adfBannerFreeTitleUntil(String date) {
+    return 'Free promotional offer extended until $date';
+  }
 
   @override
   String get adfBannerPaidTitle => 'Current half-year subscription period';

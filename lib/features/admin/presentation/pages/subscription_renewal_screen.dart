@@ -939,7 +939,7 @@ class _PeriodBanner extends StatelessWidget {
       // The selected-period isFree flag is false during the advance window,
       // so use the live promo clock. Drop the 2026 sentence after expiry.
       final promoNote = SubscriptionCycleHelper.isFreePromotionActive(now)
-          ? ' ولا تُطبَّق مجانية 2026 على تلك الدورة.'
+          ? ' ولا تُطبَّق مجانية ${SubscriptionCycleHelper.freePromotionLastDay.year} على تلك الدورة.'
           : '';
       final openFor = short.startsWith('ال')
           ? 'ل${short.substring(1)}'
@@ -948,7 +948,8 @@ class _PeriodBanner extends StatelessWidget {
           'التجديد المقدَّم مفتوح $openFor. الرسوم 500 ج.م للمندوب عن الدورة الكاملة.$promoNote '
           'الحد الأقصى ${SubscriptionCycleHelper.maxDelegatesPerRenewal} مندوبًا في طلب واحد.';
     } else if (isFree) {
-      text = 'الاشتراك مجاني حتى 31/12/2026، لا حاجة للتجديد الآن.';
+      text =
+          'الاشتراك مجاني حتى ${SubscriptionCycleHelper.freePromotionLastDayFull}، لا حاجة للتجديد الآن.';
     } else {
       text =
           '$short • متبقٍ $months ${months == 1 ? 'شهر' : 'أشهر'}. '

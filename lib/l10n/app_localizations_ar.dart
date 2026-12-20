@@ -509,6 +509,53 @@ class AppLocalizationsAr extends AppLocalizations {
   String get searchCityOrRegion => 'ابحث عن مدينة أو منطقة...';
 
   @override
+  String get addBranchOrgsLoadFailed =>
+      'فشل في تحميل المنظمات. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get addBranchSelectOrgTitle => 'اختر المنظمة التابع لها الفرع';
+
+  @override
+  String get addBranchSearchOrgHint => 'ابحث عن منظمة...';
+
+  @override
+  String get addBranchLoadingOrgs => 'جاري تحميل المنظمات...';
+
+  @override
+  String get addBranchNoMatchingOrgs => 'لا توجد منظمات مطابقة للبحث';
+
+  @override
+  String get addBranchSelectOrgFirst => 'يرجى اختيار المنظمة أولاً';
+
+  @override
+  String get addBranchSelectOrgRequired => 'يرجى اختيار المنظمة';
+
+  @override
+  String addBranchLocationNotFound(String query) {
+    return 'تعذر العثور على موقع: $query';
+  }
+
+  @override
+  String addBranchGeofenceRadius(int radius) {
+    return 'نطاق السياج الجغرافي: $radius متر';
+  }
+
+  @override
+  String get addBranchSelectLocationOnMap => 'اختر الموقع على الخريطة';
+
+  @override
+  String get addBranchFullscreen => 'شاشة كاملة';
+
+  @override
+  String get addBranchZoomIn => 'تكبير';
+
+  @override
+  String get addBranchZoomOut => 'تصغير';
+
+  @override
+  String get addBranchCenterPin => 'توسيط الدبوس';
+
+  @override
   String get branches => 'الفروع';
 
   @override
@@ -6922,15 +6969,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hrShellExclusiveBadge => 'ميزة حصرية للشركات';
 
   @override
-  String get hrShellExclusiveFreeUntil => 'مجاناً حتى 31/12';
+  String hrShellExclusiveFreeUntil(String date) {
+    return 'مجاناً حتى $date';
+  }
 
   @override
   String get hrShellExclusiveTitle =>
       'متابعة مناديبك في كافة السلاسل من مكان واحد';
 
   @override
-  String get hrShellExclusiveBodyFree =>
-      'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.';
+  String hrShellExclusiveBodyFree(String date) {
+    return 'يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى $date بدون أي رسوم اشتراك.';
+  }
 
   @override
   String get hrShellExclusiveBody =>
@@ -11168,7 +11218,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adfDocumentsSection => 'المستندات والصور المرفقة';
 
   @override
-  String get adfPromoSectionTitle => 'الاشتراك والربط (مجاناً حتى 31/12)';
+  String adfPromoSectionTitle(String date) {
+    return 'الاشتراك والربط (مجاناً حتى $date)';
+  }
 
   @override
   String get adfFreeChainSectionTitle => 'الاشتراك (مجاني: السلسلة الأساسية)';
@@ -11586,6 +11638,345 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get ppActionApprovedActive =>
+      'تمت الموافقة على إذن التصوير وتفعيله بنجاح.';
+
+  @override
+  String get ppActionApprovedWaiting =>
+      'تمت الموافقة على إذن التصوير، وفي انتظار تفعيله من المشرف.';
+
+  @override
+  String get ppActionRejected => 'تم رفض طلب إذن التصوير.';
+
+  @override
+  String get ppActionEnabled => 'تم تفعيل إذن التصوير بنجاح للمناديب.';
+
+  @override
+  String get ppActionPaused => 'تم إيقاف/تجميد إذن التصوير مؤقتاً.';
+
+  @override
+  String get ppActionPhotoDeleted => 'تم حذف الصورة بنجاح';
+
+  @override
+  String get ppActionPermissionDeleted => 'تم حذف إذن التصوير بنجاح.';
+
+  @override
+  String get ppActionBranchesUpdated => 'تم تعديل الفروع بنجاح';
+
+  @override
+  String get ppActionDatesUpdated => 'تم تعديل تاريخ صلاحية إذن التصوير بنجاح';
+
+  @override
+  String get mppPauseTitle => 'إيقاف إذن التصوير؟';
+
+  @override
+  String mppPauseBody(String company) {
+    return 'لن يتمكن مناديب شركة \"$company\" من التصوير حتى يتم تفعيل الإذن مرة أخرى.';
+  }
+
+  @override
+  String get mppPauseConfirm => 'إيقاف';
+
+  @override
+  String get sapHubTitle => 'الصور وأذونات التصوير';
+
+  @override
+  String get sapHubSubtitle =>
+      'إدارة واعتماد الأذونات والزيارات الميدانية والفواتير';
+
+  @override
+  String get sapTabPermissions => 'أذونات التصوير';
+
+  @override
+  String get sapTabBilling => 'التقرير المالي';
+
+  @override
+  String get sapFieldPhotoDeleted => 'تم حذف الصورة الميدانية بنجاح.';
+
+  @override
+  String get sapNoMatchingPermissions =>
+      'لا توجد أذونات تصوير مطابقة للفلاتر المحددة.';
+
+  @override
+  String get sapKpiTotal => 'إجمالي الأذونات';
+
+  @override
+  String get sapKpiActive => 'أذونات نشطة';
+
+  @override
+  String get sapKpiPending => 'قيد الاعتماد';
+
+  @override
+  String get sapSearchHint => 'البحث باسم الشركة أو كودها...';
+
+  @override
+  String get sapResetFilters => 'إعادة ضبط كل الفلاتر';
+
+  @override
+  String get sapStatusPaused => 'معطلة مؤقتاً';
+
+  @override
+  String sapDepartmentsSelected(int count) {
+    return '$count أقسام محددة';
+  }
+
+  @override
+  String get sapFilterByDepartment => 'تصفية حسب القسم';
+
+  @override
+  String get sapAllDepartmentsShowAll => 'كل الأقسام (عرض الكل)';
+
+  @override
+  String get sapPickSeveralDepartments => 'تحديد أقسام متعددة...';
+
+  @override
+  String get sapDepartmentSheetTitle => 'تصفية أذونات التصوير حسب القسم';
+
+  @override
+  String get sapApplyFilter => 'تطبيق الفلتر';
+
+  @override
+  String get sapAllCompanies => 'كل الشركات';
+
+  @override
+  String get sapFilterByCompany => 'تصفية حسب الشركة';
+
+  @override
+  String get sapPendingDecision => 'طلب إذن تصوير ينتظر قرار السوبر أدمن:';
+
+  @override
+  String sapValidity(String start, String end) {
+    return 'الصلاحية: $start - $end';
+  }
+
+  @override
+  String get sapCoveredBranches => 'الفروع المشمولة بالإذن:';
+
+  @override
+  String get sapReactivateApprove => 'إعادة التفعيل والموافقة';
+
+  @override
+  String get sapRevokeReject => 'إلغاء الاعتماد / رفض';
+
+  @override
+  String get sapEditValidity => 'تعديل الصلاحية';
+
+  @override
+  String get sapApproveTitle => 'اعتماد وموافقة إذن التصوير';
+
+  @override
+  String sapApproveBody(String company) {
+    return 'هل أنت متأكد من الموافقة على إذن التصوير لشركة \"$company\" وتفعيله فورياً عبر الفروع المحددة؟';
+  }
+
+  @override
+  String get sapApproveConfirm => 'تأكيد الموافقة';
+
+  @override
+  String get sapRejectTitle => 'رفض طلب إذن التصوير';
+
+  @override
+  String sapRejectBody(String company) {
+    return 'هل أنت متأكد من رفض طلب إذن التصوير لشركة \"$company\"؟';
+  }
+
+  @override
+  String get sapDeleteTitle => 'حذف إذن التصوير نهائياً';
+
+  @override
+  String get sapDeleteBody =>
+      'سيؤدي هذا الإجراء إلى حذف هذا الإذن وسجلاته نهائياً من قاعدة البيانات.';
+
+  @override
+  String get sapPickNewValidity => 'اختر فترة الصلاحية الجديدة للإذن';
+
+  @override
+  String get sapBranchesTitle => 'فروع الزيارات والتصوير الميداني';
+
+  @override
+  String get sapBranchesHint =>
+      'اختر الفرع لعرض الشركات المعتمدة واستعراض الصور الملتقطة';
+
+  @override
+  String sapSearchBranchesHint(int count) {
+    return 'البحث في الفروع ($count فرع)...';
+  }
+
+  @override
+  String sapNoBranchesForQuery(String query) {
+    return 'لا توجد فروع مطابقة للبحث \"$query\"';
+  }
+
+  @override
+  String sapCompaniesRegistered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شركات مسجلة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sapBrowsePhotos => 'تصفح الصور';
+
+  @override
+  String sapBranchCrumb(String branch) {
+    return 'فرع $branch';
+  }
+
+  @override
+  String get sapAllCompaniesInBranch => 'جميع الشركات بالفرع';
+
+  @override
+  String get sapShowAllBranchPhotos => 'عرض جميع صور هذا الفرع (لكل الشركات)';
+
+  @override
+  String sapLatestBranchPhotos(String branch) {
+    return 'استعراض أحدث 20 صورة تم التقاطها في فرع \"$branch\"';
+  }
+
+  @override
+  String sapSearchCompanyInBranch(String branch) {
+    return 'البحث عن شركة في فرع $branch...';
+  }
+
+  @override
+  String sapBranchCompanies(int count) {
+    return 'الشركات المسجلة بهذا الفرع ($count)';
+  }
+
+  @override
+  String get sapNoBranchCompanies =>
+      'لم يتم تسجيل أذونات تصوير مسبقة لشركات بهذا الفرع.';
+
+  @override
+  String get sapNoCompaniesForQuery => 'لا توجد شركات مطابقة للبحث.';
+
+  @override
+  String get sapOrPickAnyCompany =>
+      'أو يمكنك اختيار أي شركة مسجلة بالنظام للاستعلام:';
+
+  @override
+  String sapNoCompanyPhotos(String company, String branch) {
+    return 'لا توجد صور ملتقطة لـ \"$company\" في فرع \"$branch\".';
+  }
+
+  @override
+  String get sapNoPhotosForFilters =>
+      'لا توجد صور مطابقة لفلاتر البحث المحددة.';
+
+  @override
+  String sapLoadMorePhotos(int count) {
+    return 'تحميل المزيد من الصور (+20) • المعروض: $count';
+  }
+
+  @override
+  String sapAllPhotosShown(int count) {
+    return 'تم عرض جميع الصور المتاحة ($count صورة)';
+  }
+
+  @override
+  String get sapSearchPhotosHint => 'البحث باسم المندوب أو الملاحظة...';
+
+  @override
+  String get sapListView => 'عرض كقائمة';
+
+  @override
+  String get sapGridView => 'عرض كشبكة صور';
+
+  @override
+  String get sapTodayPhotos => 'صور اليوم';
+
+  @override
+  String get sapCoveredBranchesKpi => 'الفروع المغطاة';
+
+  @override
+  String get sapDateAll => 'كل التواريخ';
+
+  @override
+  String get sapLast7Days => 'آخر 7 أيام';
+
+  @override
+  String get sapThisMonth => 'هذا الشهر';
+
+  @override
+  String get sapPickDate => 'تاريخ محدد...';
+
+  @override
+  String get sapFilterByDate => 'تصفية حسب التاريخ';
+
+  @override
+  String sapNotes(String comment) {
+    return 'ملاحظات: $comment';
+  }
+
+  @override
+  String sapLocation(String lat, String lng) {
+    return 'الموقع الجغرافي: $lat, $lng (فتح الخريطة)';
+  }
+
+  @override
+  String get sapDeletePhotoTooltip => 'حذف الصورة نهائياً';
+
+  @override
+  String sapShareText(String branch) {
+    return 'صورة ميدانية - $branch';
+  }
+
+  @override
+  String get sapSharePhoto => 'مشاركة الصورة';
+
+  @override
+  String get sapDeletePhotoTitle => 'تأكيد حذف الصورة الميدانية';
+
+  @override
+  String sapDeletePhotoBody(String delegate, String branch) {
+    return 'هل أنت متأكد من حذف هذه الصورة الملتقطة بواسطة \"$delegate\" بفرع \"$branch\" نهائياً؟';
+  }
+
+  @override
+  String get sapActiveSubscribedCompanies => 'الشركات المشتركة المفعّلة';
+
+  @override
+  String get sapMonthlySubscriptionActive => 'اشتراك شهري سارٍ';
+
+  @override
+  String get sapTotalMonthlyBills => 'إجمالي الفواتير الشهرية';
+
+  @override
+  String get sapPricePerCompany => '500 ج.م / شركة شهرياً';
+
+  @override
+  String get sapBillingDetails => 'تفاصيل فواتير الشركات النشطة';
+
+  @override
+  String get sapNoActiveSubscriptions =>
+      'لا توجد شركات لديها اشتراكات أذونات تصوير نشطة حالياً.';
+
+  @override
+  String get sapCompanyCode => 'كود الشركة';
+
+  @override
+  String get sapDepartmentColumn => 'القسم';
+
+  @override
+  String get sapMonthlyPrice => 'قيمة الإذن شهرياً';
+
+  @override
+  String get sapEndDate => 'تاريخ الانتهاء';
+
+  @override
+  String get sapPriceCell => '500 ج.م';
+
+  @override
+  String get sapCsvHeader =>
+      'اسم الشركة,كود الشركة,القسم,قيمة الاشتراك الشهري (ج.م),تاريخ البدء,تاريخ الانتهاء';
+
+  @override
+  String get sapCsvShareText => 'تقرير فواتير واشتراكات أذونات التصوير للشركات';
+
+  @override
   String get firestoreReloadMessage => 'حدث خطأ في الاتصال – أعد تحميل الصفحة';
 
   @override
@@ -11680,6 +12071,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adfBannerFreeTitle => 'عرض ترويجي مجاني ممتد لنهاية العام';
+
+  @override
+  String adfBannerFreeTitleUntil(String date) {
+    return 'عرض ترويجي مجاني ممتد حتى $date';
+  }
 
   @override
   String get adfBannerPaidTitle => 'دورة الاشتراك النصف سنوية المطبقة';
