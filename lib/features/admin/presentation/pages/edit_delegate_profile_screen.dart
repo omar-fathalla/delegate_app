@@ -6,6 +6,7 @@ import 'package:delegate_app/features/admin/data/repositories/delegate_profile_e
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/update_national_id_request_sheet.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -252,8 +253,13 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          // TAS-960: the save button ends the page, with no FAB or
+          // navigation bar under it; a snackbar that stays (TAS-593) would
+          // cover it without the clearance.
+          child: SnackBarClearance(
+            builder: (context, clearance) => ListView(
+            key: const Key('edit_delegate_list'),
+            padding: EdgeInsetsDirectional.fromSTEB(16, 16, 16, 32 + clearance),
             children: [
               Text(
                 _fullName.isNotEmpty ? _fullName : l10n.editDlgFallbackName,
@@ -417,6 +423,7 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

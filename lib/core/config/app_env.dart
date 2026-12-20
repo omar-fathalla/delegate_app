@@ -29,6 +29,23 @@ class AppEnv {
 
   static const bool isDev = name == 'dev';
 
+  /// TAS-1067: `--dart-define=STORE_SCREENSHOTS=true` on a dev build hides the
+  /// developer-only UI (the «DEV» ribbon, `GIT_SHA` on the login screen) so
+  /// App Store / Google Play screenshots can be taken from a dev build with
+  /// fake accounts. Nothing else changes (still tashil-dev).
+  static const bool storeScreenshots = bool.fromEnvironment(
+    'STORE_SCREENSHOTS',
+  );
+
+  /// Developer-only UI is shown: dev builds outside store-screenshot mode.
+  static const bool showDevUi = isDev && !storeScreenshots;
+
+  @visibleForTesting
+  static bool showDevUiFor({
+    required bool isDev,
+    required bool storeScreenshots,
+  }) => isDev && !storeScreenshots;
+
   /// Compile-time git SHA from `--dart-define=GIT_SHA=<full sha>`.
   /// Empty when the define was not passed. Dev builds show this on the
   /// login screen and log `GIT_SHA=<sha>` at startup so User Test can
