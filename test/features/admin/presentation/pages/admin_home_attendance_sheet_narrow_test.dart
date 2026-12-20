@@ -85,7 +85,7 @@ Future<void> _pump(WidgetTester t, Locale locale, double textScale) async {
             ),
           ],
           chains: const {'org-carrefour': 'Carrefour'},
-          initialFilter: 'present',
+          initialFilter: 'checked_in',
         ),
       ),
     ),
