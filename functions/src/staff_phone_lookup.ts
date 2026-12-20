@@ -1,5 +1,5 @@
 import * as admin from "firebase-admin";
-import {logAppCheck} from "./app_check_log";
+import {appCheckEnforced, logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {
   clearedRateLimit,
@@ -46,7 +46,7 @@ const IP_LIMIT_COLLECTION = "staff_lookup_ip_limits";
  */
 export const staffPhoneLookup = functions
   .region("us-central1")
-  .runWith({ timeoutSeconds: 30, memory: "256MB" })
+  .runWith({timeoutSeconds: 30, memory: "256MB", enforceAppCheck: appCheckEnforced("staffPhoneLookup")})
   .https.onCall(async (data: unknown, context) => {
     logAppCheck("staffPhoneLookup", context);
     try {

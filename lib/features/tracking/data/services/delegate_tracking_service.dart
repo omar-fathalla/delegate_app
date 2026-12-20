@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/time/cairo_clock.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_auto_close.dart';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
 import 'dart:async';
@@ -22,6 +23,23 @@ List<TrackingBreadcrumb> latestBreadcrumbsInOrder(
   List<TrackingBreadcrumb> newestFirst,
 ) =>
     newestFirst.reversed.toList(growable: false);
+
+/// TAS-752: one Live Tracking snapshot and whether it is a cache-only read
+/// (no server answer yet).
+@immutable
+class TrackingSessionsSnapshot {
+  final List<DelegateTrackingSession> sessions;
+  final bool isFromCache;
+
+  const TrackingSessionsSnapshot({
+    required this.sessions,
+    required this.isFromCache,
+  });
+
+  /// An empty cache read before the server answered says nothing about who
+  /// is present: keep loading instead of drawing an empty map.
+  bool get isUnconfirmedEmpty => isFromCache && sessions.isEmpty;
+}
 
 /// TAS-529: what the staff screen does with a delegate's tracking doc when
 /// it fills sessions for today's check-ins.
@@ -149,60 +167,96 @@ class DelegateTrackingService {
     String? companyId,
     String? organizationId,
   }) {
-    Query<Map<String, dynamic>> query = _trackingCollection;
+    return _scopedTrackingQuery(companyId, organizationId)
+        .snapshots()
+        .map((snapshot) =>
+            _scopedSessions(snapshot, companyId, organizationId));
+  }
 
+  /// TAS-752: same sessions as [streamTrackingSessions], plus whether the
+  /// snapshot came from the local cache only. On a slow network the first
+  /// snapshot can be an empty cache read; the screen must not take it for
+  /// «nobody is present».
+  Stream<TrackingSessionsSnapshot> streamTrackingSessionsWithMetadata({
+    String? companyId,
+    String? organizationId,
+  }) {
+    return _scopedTrackingQuery(companyId, organizationId)
+        .snapshots(includeMetadataChanges: true)
+        .map((snapshot) => TrackingSessionsSnapshot(
+              sessions: _scopedSessions(snapshot, companyId, organizationId),
+              isFromCache: snapshot.metadata.isFromCache,
+            ));
+  }
+
+  Query<Map<String, dynamic>> _scopedTrackingQuery(
+    String? companyId,
+    String? organizationId,
+  ) {
+    Query<Map<String, dynamic>> query = _trackingCollection;
     if (companyId != null && companyId.isNotEmpty) {
       query = query.where('companyUID', isEqualTo: companyId);
     } else if (organizationId != null && organizationId.isNotEmpty) {
       query = query.where('organizationId', isEqualTo: organizationId);
     }
+    return query;
+  }
 
-    return query.snapshots().map((snapshot) {
-      // TAS-48: staff screens show the server verdict when it exists.
-      final sessions = snapshot.docs
-          .map((doc) =>
-              DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
-          .toList();
-      // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
-      if (companyId != null && companyId.isNotEmpty) {
-        return sessions
-            .where((s) => s.companyId == companyId)
-            .toList(growable: false);
-      }
-      if (organizationId != null && organizationId.isNotEmpty) {
-        return sessions
-            .where((s) => s.organizationId == organizationId)
-            .toList(growable: false);
-      }
-      return sessions;
-    });
+  List<DelegateTrackingSession> _scopedSessions(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+    String? companyId,
+    String? organizationId,
+  ) {
+    // TAS-48: staff screens show the server verdict when it exists.
+    final sessions = snapshot.docs
+        .map((doc) =>
+            DelegateTrackingSessionModel.fromFirestore(doc).preferServerVerdict())
+        .toList();
+    // Dual-layer company isolation (AGENTS.md): query + in-memory guard.
+    if (companyId != null && companyId.isNotEmpty) {
+      return sessions
+          .where((s) => s.companyId == companyId)
+          .toList(growable: false);
+    }
+    if (organizationId != null && organizationId.isNotEmpty) {
+      return sessions
+          .where((s) => s.organizationId == organizationId)
+          .toList(growable: false);
+    }
+    return sessions;
   }
 
   /// 2. تفعيل / إلغاء تتبع المندوب بواسطة المشرف
+  ///
+  /// TAS-732: [scopeCompanyUID] / [scopeOrganizationUID] are the caller's own
+  /// scope (HR / company admin: company; organization admin: organization),
+  /// written on the audit log so the rules let company and chain staff log.
   Future<void> toggleTracking({
     required String delegateId,
     required bool enabled,
     required String supervisorId,
     required String supervisorName,
+    String scopeCompanyUID = '',
+    String scopeOrganizationUID = '',
   }) async {
     try {
       await _trackingCollection.doc(delegateId).set({
         'isTrackingEnabled': enabled,
-        'trackingUpdatedBy': supervisorId,
+        'trackingUpdatedBy': _signedInUid() ?? supervisorId,
         'trackingUpdatedByName': supervisorName,
         'trackingUpdatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
       // توثيق العملية في سجل الأمان
-      await _auditLogsCollection.add({
+      await _logTrackingToggle({
         'action': enabled ? 'enable_delegate_tracking' : 'disable_delegate_tracking',
         'type': 'geofence_tracking_toggle',
         'delegateId': delegateId,
-        'supervisorId': supervisorId,
+        // TAS-732: the rules require the signed-in user here.
+        'supervisorId': _signedInUid() ?? supervisorId,
         'supervisorName': supervisorName,
         'enabled': enabled,
-        'timestamp': FieldValue.serverTimestamp(),
-        'createdAt': DateTime.now().toIso8601String(),
+        ...trackingAuditScope(scopeCompanyUID, scopeOrganizationUID),
       });
     } catch (e) {
       debugPrint('Error toggling tracking: $e');
@@ -272,6 +326,8 @@ class DelegateTrackingService {
     required bool enabled,
     required String supervisorId,
     required String supervisorName,
+    String scopeCompanyUID = '',
+    String scopeOrganizationUID = '',
   }) async {
     if (delegateIds.isEmpty) return;
     try {
@@ -280,26 +336,42 @@ class DelegateTrackingService {
         final docRef = _trackingCollection.doc(id);
         batch.set(docRef, {
           'isTrackingEnabled': enabled,
-          'trackingUpdatedBy': supervisorId,
+          'trackingUpdatedBy': _signedInUid() ?? supervisorId,
           'trackingUpdatedByName': supervisorName,
           'trackingUpdatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
       await batch.commit();
 
-      await _auditLogsCollection.add({
+      await _logTrackingToggle({
         'action': enabled ? 'bulk_enable_delegate_tracking' : 'bulk_disable_delegate_tracking',
         'type': 'geofence_tracking_bulk_toggle',
         'delegateCount': delegateIds.length,
-        'supervisorId': supervisorId,
+        // TAS-732: the rules require the signed-in user here.
+        'supervisorId': _signedInUid() ?? supervisorId,
         'supervisorName': supervisorName,
         'enabled': enabled,
-        'timestamp': FieldValue.serverTimestamp(),
-        'createdAt': DateTime.now().toIso8601String(),
+        ...trackingAuditScope(scopeCompanyUID, scopeOrganizationUID),
       });
     } catch (e) {
       debugPrint('Error in bulkToggleTracking: $e');
       rethrow;
+    }
+  }
+
+  /// TAS-732: the toggle is done once the tracking write succeeded. The
+  /// audit log follows; if the rules refuse it (an older scope, a role the
+  /// log rule does not know) it is logged here, never reported as a failed
+  /// toggle.
+  Future<void> _logTrackingToggle(Map<String, dynamic> entry) async {
+    try {
+      await _auditLogsCollection.add({
+        ...entry,
+        'timestamp': FieldValue.serverTimestamp(),
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('tracking toggle audit log failed: $e');
     }
   }
 
@@ -310,6 +382,8 @@ class DelegateTrackingService {
     required String delegateId,
     required String supervisorId,
     required String supervisorName,
+    String scopeCompanyUID = '',
+    String scopeOrganizationUID = '',
   }) async {
     try {
       // update(), never a merge-set: a deleted doc is not made again with
@@ -320,19 +394,30 @@ class DelegateTrackingService {
         'mockClearedByName': supervisorName,
         'mockClearedAt': FieldValue.serverTimestamp(),
       });
+    } catch (e) {
+      debugPrint('Error clearing mock location flag: $e');
+      rethrow;
+    }
 
+    // TAS-753: the flag is cleared at this point. The audit entry carries
+    // the caller's scope (the rules let company staff create one only with
+    // their own companyUID), and a refused entry is not shown as a failure.
+    final companyUID = scopeCompanyUID.trim();
+    final organizationUID = scopeOrganizationUID.trim();
+    try {
       await _auditLogsCollection.add({
         'action': 'clear_mock_location_flag',
         'type': 'mock_location_review',
         'delegateId': delegateId,
         'supervisorId': supervisorId,
         'supervisorName': supervisorName,
+        if (companyUID.isNotEmpty) 'companyUID': companyUID,
+        if (organizationUID.isNotEmpty) 'organizationUID': organizationUID,
         'timestamp': FieldValue.serverTimestamp(),
         'createdAt': DateTime.now().toIso8601String(),
       });
     } catch (e) {
-      debugPrint('Error clearing mock location flag: $e');
-      rethrow;
+      debugPrint('Clear mock flag audit log not written: $e');
     }
   }
 
@@ -480,16 +565,21 @@ class DelegateTrackingService {
     bool? isMoving,
     bool isMocked = false,
     DateTime? shiftCheckInTime,
+    bool docHeld = false,
   }) async {
     final ref = _trackingCollection.doc(delegateId);
 
     // First read: from the cache when offline. Gives the distance for the
     // breadcrumb, which is saved whatever happens to the status write.
     final DelegateTrackingSessionModel cached;
+    final bool cachedOtherShift;
     try {
       final doc = await ref.get();
       if (!doc.exists) return;
       cached = DelegateTrackingSessionModel.fromFirestore(doc);
+      // TAS-783: [docHeld] the engine knows the doc is not this shift's.
+      cachedOtherShift =
+          docHeld || docOnOtherShift(doc.data() ?? const {}, shiftCheckInTime);
     } catch (e) {
       debugPrint('Error updating location and checking geofence: $e');
       return;
@@ -515,12 +605,29 @@ class DelegateTrackingService {
         final data = fresh.data();
         if (!fresh.exists || data == null) return null;
         final session = DelegateTrackingSessionModel.fromFirestore(fresh);
+        // TAS-783: the engine holds this doc as another shift's (its sync
+        // could not read the server's check-in time): like TAS-773 below.
+        if (docHeld) {
+          return _PointStatusWrite.shiftClosed(
+            trackingEnabled: session.isTrackingEnabled,
+            otherShift: true,
+          );
+        }
         // TAS-714: this shift is already checked out on the server, so the
         // point was taken before the check-out and arrived after it. It is
         // still kept as a breadcrumb unless tracking is turned off.
         if (shiftClosedOnServer(data, shiftCheckInTime)) {
           return _PointStatusWrite.shiftClosed(
             trackingEnabled: session.isTrackingEnabled,
+          );
+        }
+        // TAS-773: the doc still holds another shift (an offline check-in
+        // not sent yet), so its branch is not this shift's: no status and no
+        // alert. The point is kept as a breadcrumb.
+        if (docOnOtherShift(data, shiftCheckInTime)) {
+          return _PointStatusWrite.shiftClosed(
+            trackingEnabled: session.isTrackingEnabled,
+            otherShift: true,
           );
         }
         final write = _statusWriteFor(
@@ -549,6 +656,10 @@ class DelegateTrackingService {
     final trackingEnabled = written?.trackingEnabled ?? cached.isTrackingEnabled;
     if (!trackingEnabled) return;
 
+    // TAS-773: on another shift's doc the distance would be to the wrong
+    // branch, so the breadcrumb has the position only.
+    final otherShift = written?.otherShift ?? cachedOtherShift;
+
     // تسجيل نقطة مسار في سجل التحركات (Breadcrumb trail)
     // TAS-714: its own try, and `add` is kept offline and sent later.
     try {
@@ -558,9 +669,10 @@ class DelegateTrackingService {
         'timestamp': FieldValue.serverTimestamp(),
         'speed': speed ?? 0.0,
         'batteryLevel': ?batteryLevel,
-        'distanceMeters': written?.distance ?? cachedDistance,
-        'isInside': written?.isInside ??
-            cachedDistance <= cached.geofenceRadius + 50.0,
+        if (!otherShift) 'distanceMeters': written?.distance ?? cachedDistance,
+        if (!otherShift)
+          'isInside': written?.isInside ??
+              cachedDistance <= cached.geofenceRadius + 50.0,
         // TAS-364: the phone's own flag on every point (real detection: TAS-372).
         if (isMocked) 'isMocked': true,
       });
@@ -603,7 +715,6 @@ class DelegateTrackingService {
       return _PointStatusWrite(
         session: session,
         trackingEnabled: false,
-        mockAlert: mockAlert,
         fields: {
           ...mockFields,
           'lastLatitude': currentLat,
@@ -647,7 +758,6 @@ class DelegateTrackingService {
 
       return _PointStatusWrite(
         session: session,
-        mockAlert: mockAlert,
         distance: distance,
         isInside: false,
         breach: shouldNotifyBreach,
@@ -675,7 +785,6 @@ class DelegateTrackingService {
       final bool hadConfirmedBreach = session.lastBreachAt != null && wasOutside;
       return _PointStatusWrite(
         session: session,
-        mockAlert: mockAlert,
         distance: distance,
         isInside: true,
         returned: hadConfirmedBreach,
@@ -698,7 +807,6 @@ class DelegateTrackingService {
     // سيناريو 3: التحديث العادي وهو داخل النطاق
     return _PointStatusWrite(
       session: session,
-      mockAlert: mockAlert,
       distance: distance,
       isInside: true,
       fields: {
@@ -722,28 +830,10 @@ class DelegateTrackingService {
     double currentLng,
   ) async {
     final session = w.session!;
-    if (w.mockAlert) {
-      await _sendGeofenceNotification(
-        title: '🚨 تحذير أمني: رصد موقع وهمي (Mock Location)',
-        body:
-            'تم رصد استخدام برنامج تزييف موقع (Fake GPS) بواسطة المندوب ${session.delegateName} في فرع (${BranchDisplayCache.instance.displayName(session.branchName)}).',
-        type: 'mock_location_alert',
-        session: session,
-        breachDistance: 0,
-      );
-
-      await _addAuditLog(session, {
-        'action': 'mock_location_detected_during_tracking',
-        'type': 'security_violation',
-        'delegateName': session.delegateName,
-        'delegatePhone': session.delegatePhone,
-        'branchName': session.branchName,
-        'latitude': currentLat,
-        'longitude': currentLng,
-        'timestamp': FieldValue.serverTimestamp(),
-        'createdAt': DateTime.now().toIso8601String(),
-      });
-    }
+    // TAS-713: the fake-GPS alert and its audit log are sent by the server
+    // (onDelegateTrackingWritten) when the flag write lands, so the flag,
+    // the alert and the audit always go together. The phone only raises
+    // the flag.
 
     // إرسال الإشعار فقط إذا استمر الخروج وتجاوز فترة السماح (3 دقائق)
     if (w.breach) {
@@ -1005,7 +1095,6 @@ class DelegateTrackingService {
     required int breachDistance,
   }) async {
     try {
-      final now = DateTime.now();
       // TAS-71: a delegate cannot list `users` under the rules, so the
       // per-supervisor fan-out is gone. One `supervisor_<companyUID>`
       // broadcast is what the supervisor inbox reads; the create rule needs
@@ -1040,10 +1129,53 @@ class DelegateTrackingService {
     }
   }
 
+  /// TAS-740: the company of an attendance record (`companyId`, then
+  /// `companyUID`, then [fallback]); empty when none.
+  static String attendanceCompanyId(
+    Map<String, dynamic> data, {
+    String? fallback,
+  }) {
+    for (final key in const ['companyId', 'companyUID']) {
+      final v = (data[key] ?? '').toString().trim();
+      if (v.isNotEmpty) return v;
+    }
+    return (fallback ?? '').trim();
+  }
+
+  /// TAS-740: company id → IANA zone for [records]. Every company is
+  /// Africa/Cairo when [zoneOf] is null, or for one whose read fails.
+  @visibleForTesting
+  static Future<Map<String, String>> attendanceCompanyZones(
+    Iterable<Map<String, dynamic>> records, {
+    String? fallbackCompanyId,
+    Future<String> Function(String companyId)? zoneOf,
+  }) async {
+    final ids = {
+      for (final r in records)
+        attendanceCompanyId(r, fallback: fallbackCompanyId),
+    }..remove('');
+    final zones = <String, String>{};
+    for (final id in ids) {
+      var zone = CompanyClock.cairoZone;
+      if (zoneOf != null) {
+        try {
+          zone = await zoneOf(id);
+        } catch (_) {}
+      }
+      zones[id] = zone;
+    }
+    return zones;
+  }
+
   /// 9. مزامنة الحاضرين اليوم تلقائياً إلى جلسات التتبع
+  ///
+  /// TAS-740: «today» is the calendar day of each record's company
+  /// ([zoneOf], e.g. `CompanyTimeZoneCache.resolve`); Africa/Cairo when
+  /// [zoneOf] is not given or fails.
   Future<void> populateTodayAttendanceToTracking({
     required String? companyId,
     required String? organizationId,
+    Future<String> Function(String companyId)? zoneOf,
   }) async {
     try {
       CairoClock.ensureInitialized();
@@ -1093,6 +1225,13 @@ class DelegateTrackingService {
         attendanceDocs = snap.docs;
       }
 
+      // TAS-740: the zone of every company in these records, read once.
+      final zones = await attendanceCompanyZones(
+        attendanceDocs.map((d) => d.data()),
+        fallbackCompanyId: companyId,
+        zoneOf: zoneOf,
+      );
+
       // تجميع أحدث تسجيل حضور اليوم لكل مندوب مع تتبع الانصرافات
       final Map<String, Map<String, dynamic>> latestCheckIns = {};
       final Map<String, DateTime> latestCheckOuts = {};
@@ -1114,7 +1253,12 @@ class DelegateTrackingService {
         }
 
         if (logTime != null &&
-            !CairoClock.isSameCairoCalendarDay(logTime, nowUtc)) {
+            !CompanyClock.isSameCalendarDay(
+              logTime,
+              nowUtc,
+              zones[attendanceCompanyId(data, fallback: companyId)] ??
+                  CompanyClock.cairoZone,
+            )) {
           continue;
         }
 
@@ -1354,7 +1498,6 @@ class _PointStatusWrite {
     required DelegateTrackingSessionModel this.session,
     required this.fields,
     this.trackingEnabled = true,
-    this.mockAlert = false,
     this.distance,
     this.isInside,
     this.breach = false,
@@ -1362,12 +1505,16 @@ class _PointStatusWrite {
     this.elapsedSeconds = 0,
     this.returned = false,
     this.timeStr = '',
-  }) : shiftClosed = false;
+  })  : shiftClosed = false,
+        otherShift = false;
 
-  _PointStatusWrite.shiftClosed({required this.trackingEnabled})
-      : session = null,
+  /// Nothing written: the shift is closed on the server (TAS-714), or the
+  /// doc holds another shift ([otherShift], TAS-773).
+  _PointStatusWrite.shiftClosed({
+    required this.trackingEnabled,
+    this.otherShift = false,
+  })  : session = null,
         fields = const {},
-        mockAlert = false,
         distance = null,
         isInside = null,
         breach = false,
@@ -1380,8 +1527,8 @@ class _PointStatusWrite {
   final DelegateTrackingSessionModel? session;
   final Map<String, dynamic> fields;
   final bool shiftClosed;
+  final bool otherShift;
   final bool trackingEnabled;
-  final bool mockAlert;
   final double? distance;
   final bool? isInside;
   final bool breach;
@@ -1425,4 +1572,36 @@ PingRequestResult pingRequestResultForError(Object error) {
     };
   }
   return PingRequestResult.failed;
+}
+
+/// TAS-732: the caller's scope on a tracking-toggle audit log: the company
+/// for company staff, the organization for everyone scoped to one. Empty
+/// values are left out (a super admin logs without a scope).
+Map<String, String> trackingAuditScope(String companyUID, String organizationUID) => {
+      if (companyUID.trim().isNotEmpty) 'companyUID': companyUID.trim(),
+      if (organizationUID.trim().isNotEmpty) 'organizationUID': organizationUID.trim(),
+    };
+
+/// TAS-732: true when the rules refused the write (shown as «not allowed»
+/// instead of the generic retry message).
+bool isTrackingPermissionDenied(Object error) =>
+    error is FirebaseException && error.code == 'permission-denied';
+
+/// TAS-753: the scope written on the «clear fake-GPS flag» audit entry: the
+/// delegate's own company and organization (from its tracking session), so
+/// the company's HR sees it whoever cleared it; the caller's scope fills a
+/// value the session lacks. A company supervisor only sees its own
+/// delegates, so for it both are the same and the rules accept the entry.
+({String companyUID, String organizationUID}) clearMockAuditScope({
+  required String sessionCompanyId,
+  required String sessionOrganizationId,
+  required String callerCompanyUID,
+  required String callerOrganizationUID,
+}) {
+  String pick(String own, String caller) =>
+      own.trim().isNotEmpty ? own.trim() : caller.trim();
+  return (
+    companyUID: pick(sessionCompanyId, callerCompanyUID),
+    organizationUID: pick(sessionOrganizationId, callerOrganizationUID),
+  );
 }

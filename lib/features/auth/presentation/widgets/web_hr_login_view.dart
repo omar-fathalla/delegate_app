@@ -1,6 +1,8 @@
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/config/app_env.dart';
+import 'package:delegate_app/core/widgets/phone_country_picker.dart';
 import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart';
+import 'package:delegate_app/features/auth/domain/phone_country.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/tashil_m3.dart';
 import 'package:delegate_app/features/auth/presentation/widgets/web_hr_login_map.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -22,6 +24,8 @@ class WebHrLoginView extends StatelessWidget {
     required this.formKey,
     required this.shakeKey,
     required this.phoneController,
+    required this.phoneCountry,
+    required this.onPhoneCountryChanged,
     required this.passwordController,
     required this.obscurePassword,
     required this.rememberMe,
@@ -47,6 +51,11 @@ class WebHrLoginView extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final GlobalKey<ShakeState> shakeKey;
   final TextEditingController phoneController;
+
+  /// TAS-759: the picked country (Egypt by default), shared with the login
+  /// submit and «forgot password», which both call [composePhone] with it.
+  final PhoneCountry phoneCountry;
+  final ValueChanged<PhoneCountry> onPhoneCountryChanged;
   final TextEditingController passwordController;
   final bool obscurePassword;
   final bool rememberMe;
@@ -449,6 +458,25 @@ class _FormBodyState extends State<_FormBody> {
     return false;
   }
 
+  /// TAS-759: a full international number (autofill or paste of +971… /
+  /// +20… / 00…) picks its country and leaves only the local digits, so
+  /// the field matches the picker and [composePhone] sends the right number.
+  void _normaliseInternational(String value) {
+    final compact = value.trim().replaceAll(RegExp(r'[\s-]'), '');
+    if (!compact.startsWith('+') && !compact.startsWith('00')) return;
+    final phone = composePhone(widget.view.phoneCountry, compact);
+    if (!isDelegateMobile(phone)) return;
+    final country = PhoneCountry.of(phone);
+    if (country != widget.view.phoneCountry) {
+      widget.view.onPhoneCountryChanged(country);
+    }
+    final local = localPart(phone);
+    widget.view.phoneController.value = TextEditingValue(
+      text: local,
+      selection: TextSelection.collapsed(offset: local.length),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = widget.view;
@@ -505,9 +533,12 @@ class _FormBodyState extends State<_FormBody> {
                 key: const ValueKey('login_phone'),
                 controller: view.phoneController,
                 keyboardType: TextInputType.phone,
+                // TAS-759: `+` and a longer value so a browser autofill of
+                // +971… / +20… / 00… is not cut; [_normaliseInternational]
+                // then turns it into the picker country and the local digits.
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
-                  LengthLimitingTextInputFormatter(11),
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+٠-٩۰-۹]')),
+                  LengthLimitingTextInputFormatter(16),
                 ],
                 textInputAction: TextInputAction.done,
                 autocorrect: false,
@@ -515,22 +546,30 @@ class _FormBodyState extends State<_FormBody> {
                 // Web maps telephoneNumber to autocomplete="tel".
                 autofillHints: const [AutofillHints.telephoneNumber],
                 textDirection: TextDirection.ltr,
-                // LTR digits next to the fixed +20 code.
+                // TAS-742/759: digits start right after the country code, on
+                // the left in Arabic and English.
                 textAlign: TextAlign.left,
+                onChanged: _normaliseInternational,
                 onFieldSubmitted: (_) => view.onSubmit(),
                 style: TextStyle(fontSize: 16, color: cs.onSurface),
                 decoration: _fieldDecoration(
                   context,
                   label: l10n.mobileNumber,
-                  helper: ar
-                      ? 'رقم الجوال المسجل في الشركة، من غير الصفر الأول'
-                      : 'Your company-registered mobile, without the leading 0',
+                  helper: l10n.phoneHelper,
                   credentialError: view.credentialError,
-                  suffixIcon: const _CountryCode(),
+                  // TAS-759: the country is picked (Egypt by default), on
+                  // the left in both directions (TAS-742), and locked while
+                  // the sign-in is running.
+                  leftIcon: PhoneCountryPicker(
+                    value: view.phoneCountry,
+                    enabled: !view.loading,
+                    onLeft: true,
+                    onChanged: view.onPhoneCountryChanged,
+                  ),
                 ),
-                // 1012345678 and 01012345678 are both accepted.
+                // TAS-759: validate what will be sent, not the raw text.
                 validator: (value) => validateLoginPhone(
-                  value,
+                  composePhone(view.phoneCountry, value ?? ''),
                   emptyMessage: l10n.enterMobileNumber,
                   invalidMessage: l10n.invalidMobileNumber,
                 ),
@@ -702,32 +741,6 @@ class _FormBodyState extends State<_FormBody> {
   }
 }
 
-/// Fixed Egyptian country code at the end of the phone field.
-class _CountryCode extends StatelessWidget {
-  const _CountryCode();
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      key: const ValueKey('login_phone_country_code'),
-      padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 1, height: 24, color: cs.outlineVariant),
-          const SizedBox(width: 12),
-          Text(
-            '+20',
-            textDirection: TextDirection.ltr,
-            style: TextStyle(fontSize: 16, color: cs.onSurface),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _FormErrorBanner extends StatelessWidget {
   const _FormErrorBanner({
     super.key,
@@ -804,8 +817,12 @@ InputDecoration _fieldDecoration(
   String? helper,
   required bool credentialError,
   Widget? suffixIcon,
+  Widget? leftIcon,
 }) {
   final cs = Theme.of(context).colorScheme;
+  // [leftIcon] is drawn on the physical left in both directions (TAS-742):
+  // the prefix in LTR, the suffix in RTL.
+  final rtl = Directionality.of(context) == TextDirection.rtl;
   final idle = credentialError ? cs.error : cs.outline;
   final focus = credentialError ? cs.error : cs.primary;
   return InputDecoration(
@@ -814,7 +831,8 @@ InputDecoration _fieldDecoration(
     helperMaxLines: 2,
     helperStyle: TextStyle(color: cs.onSurfaceVariant),
     filled: false,
-    suffixIcon: suffixIcon,
+    prefixIcon: rtl ? null : leftIcon,
+    suffixIcon: rtl && leftIcon != null ? leftIcon : suffixIcon,
     border: const OutlineInputBorder(),
     enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: idle)),
     focusedBorder: OutlineInputBorder(

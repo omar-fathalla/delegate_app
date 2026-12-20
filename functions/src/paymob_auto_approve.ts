@@ -41,7 +41,9 @@ import {
   pendingPlaceholderData,
   requestOrgUids,
   waitingForOrgCheck,
+  canMarkReceiptApproved,
 } from "./paymob_auto_approve_logic";
+import {requestTypeOf} from "./request_type";
 
 type Db = admin.firestore.Firestore;
 
@@ -242,7 +244,7 @@ export async function runAutoApproveFollowUps(db: Db, requestId: string, now = n
   if (req.status !== "approved") return;
   if (kind !== PAYMENT_METHOD_PAYMOB && kind !== PAYMENT_METHOD_COMPANY_DEDUCTION) return;
   if (str(req.paymentMethod) !== kind || str(req.paymentStatus) !== "paid") return;
-  if ((str(req.requestType) || "new_delegate") !== "new_delegate") return;
+  if (requestTypeOf(req) !== "new_delegate") return;
   if (kind === PAYMENT_METHOD_PAYMOB && str(req.reviewedBy) !== PAYMOB_REVIEWER) return;
   if (str(req.autoApproveFollowUps) === "done") return;
   const reviewer = str(req.reviewedBy) || PAYMOB_REVIEWER;
@@ -273,9 +275,21 @@ export async function runAutoApproveFollowUps(db: Db, requestId: string, now = n
   }
   const receipt = str(req.receiptCode);
   if (receipt && !receipt.includes("/")) {
-    await db.collection("used_receipt_codes").doc(receipt).set({
-      status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: reviewer,
-    }, {merge: true});
+    // TAS-921: only this request's reservation (or a code no one holds yet)
+    // turns approved; a code another request holds is left untouched.
+    const codeRef = db.collection("used_receipt_codes").doc(receipt);
+    const marked = await db.runTransaction(async (tx) => {
+      const cur = await tx.get(codeRef);
+      if (!canMarkReceiptApproved(cur.exists, cur.exists ? cur.get("requestId") : "", requestId)) return false;
+      tx.set(codeRef, {
+        receiptCode: receipt, requestId, delegateUID: requestId,
+        status: "approved", approvedAt: FieldValue.serverTimestamp(), approvedBy: reviewer,
+      }, {merge: true});
+      return true;
+    });
+    if (!marked) {
+      console.warn(JSON.stringify({event: "paymob_receipt_code_held_elsewhere", requestId, receipt}));
+    }
   }
   await enforceSinglePublicId(db, requestId);
   // Notifications once: the flag below flips in the same batch.

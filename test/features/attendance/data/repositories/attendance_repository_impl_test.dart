@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/features/attendance/domain/entities/attendance_sync_outcome.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
@@ -9,6 +12,7 @@ import 'package:delegate_app/features/attendance/data/models/attendance_model.da
 import 'package:delegate_app/core/models/pagination_response.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_resolve.dart';
+import 'package:delegate_app/features/attendance/data/offline_rejections.dart';
 import 'package:delegate_app/features/attendance/data/repositories/attendance_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,6 +53,7 @@ class MockAttendanceRemoteDataSource implements AttendanceRemoteDataSource {
   getHistoryPaginatedStub;
   Future<AttendanceModel?> Function(String, String)? findActiveAttendanceStub;
   Future<void> Function(OfflineAttendanceAction)? sendOfflineActionStub;
+  final List<bool> adoptTimes = [];
   final List<OfflineAttendanceAction> sentOffline = [];
   Future<Map<String, dynamic>?> Function(String)? getBranchByNameStub;
   Future<ResolvedBranchDocument?> Function({
@@ -181,7 +186,17 @@ class MockAttendanceRemoteDataSource implements AttendanceRemoteDataSource {
   }
 
   @override
-  Future<void> sendOfflineAction(OfflineAttendanceAction action) async {
+  Future<DateTime?> repairTrackingForOpenShift({
+    required String delegateId,
+    required String attendanceId,
+  }) async => null;
+
+  @override
+  Future<void> sendOfflineAction(
+    OfflineAttendanceAction action, {
+    bool adoptTime = true,
+  }) async {
+    adoptTimes.add(adoptTime);
     syncCallCount++;
     if (sendOfflineActionStub != null) await sendOfflineActionStub!(action);
     sentOffline.add(action);
@@ -345,13 +360,13 @@ void main() {
     test('nothing queued: nothing sent', () async {
       final result = await repository.syncPendingAttendance(userId: 'u1');
 
-      expect(result, equals(const Right(null)));
+      expect(result, equals(const Right(AttendanceSyncOutcome.nothing)));
       expect(mockRemote.syncCallCount, 0);
     });
 
     test('no user: nothing sent', () async {
       final result = await repository.syncPendingAttendance();
-      expect(result, equals(const Right(null)));
+      expect(result, equals(const Right(AttendanceSyncOutcome.nothing)));
       expect(mockRemote.syncCallCount, 0);
     });
   });
@@ -786,6 +801,41 @@ void main() {
         expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
       });
 
+      test(
+        'branch read did not reach the server (weak network) -> saved on the phone',
+        () async {
+          online = true;
+          mockRemote.resolveBranchStub =
+              ({
+                String? branchId,
+                String? organizationUID,
+                String? branchName,
+              }) async => throw const BranchUnreachableFailure(
+                'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+              );
+          final result = await checkIn();
+          expect(result.isRight(), isTrue, reason: '$result');
+          final a = result.getOrElse(() => throw 'left');
+          expect(a.isSynced, isFalse);
+          expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
+        },
+      );
+
+      test('any other branch read failure still refuses, not queued', () async {
+        online = true;
+        mockRemote.resolveBranchStub =
+            ({
+              String? branchId,
+              String? organizationUID,
+              String? branchName,
+            }) async => throw const ServerFailure(
+              'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+            );
+        final result = await checkIn();
+        expect(result.isLeft(), isTrue);
+        expect(mockQueue.pendingCount('u1'), 0);
+      });
+
       test('the same text as a plain ServerFailure is NOT queued', () async {
         online = true;
         mockRemote.checkInStub = (
@@ -858,6 +908,17 @@ void main() {
       });
     });
 
+    // TAS-779: an offline check-in alone is an open shift in the history,
+    // so the attendance screen keeps tracking (shouldStopTracking).
+    test('offline check-in alone shows as an open unsynced shift', () async {
+      (await checkIn()).getOrElse(() => throw 'left');
+      final page = await offlineRepo.getHistoryPaginated('u1', '');
+      final item = page.getOrElse(() => throw 'left').items.single;
+      expect(item.id, 'key-1-0000');
+      expect(item.checkOutTime, isNull);
+      expect(item.isSynced, isFalse);
+    });
+
     test(
       'offline check-out links to the offline check-in and shows in history',
       () async {
@@ -897,6 +958,25 @@ void main() {
       },
     );
 
+    test('TAS-783: queue inA, outA, inB: only the last check-in hands the '
+        'engine its time', () async {
+      await checkIn();
+      await offlineRepo.checkOut(
+        'key-1-0000',
+        30.0444,
+        31.2357,
+        userId: 'u1',
+        organizationId: 'org1',
+      );
+      await checkIn();
+      expect(mockQueue.pending('u1').length, 3);
+      online = true;
+      mockRemote.adoptTimes.clear();
+      final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+      expect(result, const Right(AttendanceSyncOutcome(sent: 3)));
+      expect(mockRemote.adoptTimes, [false, false, true]);
+    });
+
     test(
       'sync sends in order and removes each item after its success only',
       () async {
@@ -915,12 +995,15 @@ void main() {
           if (calls == 2) throw const AttendanceServerUncertain();
         };
         final first = await offlineRepo.syncPendingAttendance(userId: 'u1');
-        expect(first, const Left(NetworkFailure(kOfflineSyncRetryMessage)));
+        // TAS-843: still a failure (the check-out waits), with what reached
+        // the server before the stop.
+        expect(first, const Left(OfflineSyncStopped(sent: 1)));
+        expect(offlineSyncSentBefore(first.fold((f) => f, (_) => throw 0)), 1);
         expect(mockQueue.pending('u1').map((a) => a.id), ['key-1-0000_out']);
 
         mockRemote.sendOfflineActionStub = null;
         final second = await offlineRepo.syncPendingAttendance(userId: 'u1');
-        expect(second, const Right(null));
+        expect(second, const Right(AttendanceSyncOutcome(sent: 1)));
         expect(mockQueue.pendingCount('u1'), 0);
         expect(mockRemote.sentOffline.map((a) => a.id), [
           'key-1-0000',
@@ -928,6 +1011,213 @@ void main() {
         ]);
       },
     );
+
+    test(
+      'TAS-843: one pass sends 2 of 3 and stops on the network: failure '
+      'with sent == 2, one item still queued',
+      () async {
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        await checkIn();
+        expect(mockQueue.pendingCount('u1'), 3);
+        online = true;
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          if (calls == 3) throw const ServerFailure('unavailable');
+        };
+        final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(result, const Left(OfflineSyncStopped(sent: 2)));
+        expect(result.fold((f) => f is NetworkFailure, (_) => false), isTrue);
+        expect(mockQueue.pendingCount('u1'), 1);
+      },
+    );
+
+    test(
+      'TAS-843: a first pass sends everything, the extra pass finds no '
+      'network: failure with the first pass\'s count',
+      () async {
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        online = true;
+        var calls = 0;
+        Future<Object?>? joined;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          if (calls == 1) {
+            // A record queued while the run sends, and a second sync that
+            // joins the run (it asks for one more pass).
+            online = false;
+            await checkIn();
+            online = true;
+            joined = offlineRepo.syncPendingAttendance(userId: 'u1');
+          }
+          if (calls == 2) online = false; // the network drops after it
+        };
+        final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(result, const Left(OfflineSyncStopped(sent: 2)));
+        expect(await joined, result);
+        expect(mockQueue.pendingCount('u1'), 1);
+      },
+    );
+
+    test('TAS-787: two syncs at once send each item once', () async {
+      await checkIn();
+      await offlineRepo.checkOut(
+        'key-1-0000',
+        30.0444,
+        31.2357,
+        userId: 'u1',
+        organizationId: 'org1',
+      );
+      online = true;
+      final gate = Completer<void>();
+      mockRemote.sendOfflineActionStub = (a) => gate.future;
+      final a = offlineRepo.syncPendingAttendance(userId: 'u1');
+      final b = offlineRepo.syncPendingAttendance(userId: 'u1');
+      gate.complete();
+      expect(await a, const Right(AttendanceSyncOutcome(sent: 2)));
+      expect(await b, const Right(AttendanceSyncOutcome(sent: 2)));
+      expect(mockRemote.sentOffline.map((x) => x.id), [
+        'key-1-0000',
+        'key-1-0000_out',
+      ]);
+      expect(mockQueue.pendingCount('u1'), 0);
+    });
+
+    group('TAS-683: offlineSyncRunObserver (offline_sync_done)', () {
+      late List<Either<Failure, AttendanceSyncOutcome>> runs;
+      setUp(() {
+        runs = [];
+        offlineSyncRunObserver = runs.add;
+      });
+      tearDown(() => offlineSyncRunObserver = null);
+
+      test(
+        'one run with records waiting: told once, even with a join',
+        () async {
+          await checkIn();
+          online = true;
+          final gate = Completer<void>();
+          mockRemote.sendOfflineActionStub = (a) => gate.future;
+          final shell = offlineRepo.syncPendingAttendance(userId: 'u1');
+          final tab = offlineRepo.syncPendingAttendance(userId: 'u1');
+          gate.complete();
+          await shell;
+          await tab;
+          expect(runs, [const Right(AttendanceSyncOutcome(sent: 1))]);
+        },
+      );
+
+      test(
+        'empty queue (tab opened, refresh) and no user: not told',
+        () async {
+          online = true;
+          await offlineRepo.syncPendingAttendance(userId: 'u1');
+          await offlineRepo.syncPendingAttendance(userId: '');
+          expect(runs, isEmpty);
+        },
+      );
+
+      test(
+        'a failed run with records waiting is told with its failure',
+        () async {
+          await checkIn();
+          online = true;
+          mockRemote.sendOfflineActionStub = (a) async =>
+              throw const AttendanceServerUncertain();
+          final r = await offlineRepo.syncPendingAttendance(userId: 'u1');
+          expect(runs, [r]);
+          expect(r.isLeft(), isTrue);
+        },
+      );
+
+      test('an observer that throws does not change the sync', () async {
+        offlineSyncRunObserver = (_) => throw StateError('x');
+        await checkIn();
+        online = true;
+        final r = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(r, const Right(AttendanceSyncOutcome(sent: 1)));
+      });
+    });
+
+    test(
+      'TAS-787: a sync asked during a run sends what was queued meanwhile',
+      () async {
+        await checkIn();
+        online = true;
+        final gate = Completer<void>();
+        mockRemote.sendOfflineActionStub = (a) => gate.future;
+        final first = offlineRepo.syncPendingAttendance(userId: 'u1');
+        await Future<void>.delayed(Duration.zero);
+        online = false;
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        online = true;
+        final joined = offlineRepo.syncPendingAttendance(userId: 'u1');
+        gate.complete();
+        expect(await first, const Right(AttendanceSyncOutcome(sent: 2)));
+        expect(await joined, const Right(AttendanceSyncOutcome(sent: 2)));
+        expect(mockRemote.sentOffline.map((x) => x.id), [
+          'key-1-0000',
+          'key-1-0000_out',
+        ]);
+        expect(mockQueue.pendingCount('u1'), 0);
+      },
+    );
+
+    test('TAS-787: a refusal is reported once, whoever started the run',
+        () async {
+      OfflineRejections.latest.value = null;
+      await checkIn();
+      online = true;
+      final gate = Completer<void>();
+      mockRemote.sendOfflineActionStub = (a) async {
+        await gate.future;
+        throw const AttendanceServerRefused(
+          'إنت برّه نطاق الفرع.',
+          reason: 'outside_branch',
+        );
+      };
+      final reports = <OfflineRejectionNotice?>[];
+      void listen() => reports.add(OfflineRejections.latest.value);
+      OfflineRejections.latest.addListener(listen);
+      addTearDown(() => OfflineRejections.latest.removeListener(listen));
+      final a = offlineRepo.syncPendingAttendance(userId: 'u1');
+      final b = offlineRepo.syncPendingAttendance(userId: 'u1');
+      gate.complete();
+      final expected = Left<Failure, void>(
+        OfflineAttendanceRejected(
+          offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+        ),
+      );
+      expect(await a, expected);
+      expect(await b, expected);
+      expect(mockRemote.syncCallCount, 1);
+      expect(reports.length, 1);
+      expect(
+        OfflineRejections.take('u1'),
+        offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+      );
+      expect(OfflineRejections.take('u1'), isNull);
+    });
 
     test(
       'a refused check-in is dropped with its check-out, and the delegate told why',
@@ -988,6 +1278,105 @@ void main() {
       },
     );
 
+    test(
+      'TAS-790: a refusal then a network stop in the same pass: the refusal '
+      'is kept and the rest is still queued',
+      () async {
+        OfflineRejections.latest.value = null;
+        // Visit A (refused), then visit B (its send hits the network).
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        await checkIn();
+        online = true;
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          if (calls == 1) {
+            throw const AttendanceServerRefused(
+              'إنت برّه نطاق الفرع.',
+              reason: 'outside_branch',
+            );
+          }
+          throw const ServerFailure('unavailable');
+        };
+        final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(
+          result,
+          Left(
+            OfflineAttendanceRejected(
+              offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+              stillQueued: true,
+            ),
+          ),
+        );
+        // A's check-out went with A; B's check-in waits.
+        expect(mockQueue.pendingCount('u1'), 1);
+        expect(mockQueue.pending('u1').single.isCheckIn, isTrue);
+        expect(
+          OfflineRejections.take('u1'),
+          offlineRecordRejectedMessage('إنت برّه نطاق الفرع.'),
+        );
+      },
+    );
+
+    test(
+      'TAS-790: a refused check-in takes its check-out off the queue at once, '
+      'so a later pass never sends it',
+      () async {
+        // A queued check-out of another visit sits before A's check-out, and
+        // the network stops the pass on it.
+        await checkIn();
+        await offlineRepo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        final items = mockQueue.pending('u1');
+        final inA = items.firstWhere((a) => a.isCheckIn);
+        final outA = items.firstWhere((a) => !a.isCheckIn);
+        // Put an unrelated item between A's check-in and its check-out.
+        await mockQueue.remove('u1', outA.id);
+        await checkIn();
+        await mockQueue.add(outA);
+        online = true;
+        final sent = <String>[];
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          calls++;
+          sent.add(a.id);
+          if (a.id == inA.id) {
+            throw const AttendanceServerRefused(
+              'إنت برّه نطاق الفرع.',
+              reason: 'outside_branch',
+            );
+          }
+          if (calls == 2) throw const ServerFailure('unavailable');
+        };
+        await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(
+          mockQueue.pending('u1').where((a) => a.id == outA.id),
+          isEmpty,
+        );
+        OfflineRejections.latest.value = null;
+        // Next pass: only the other visit goes, no second refusal.
+        final second = await offlineRepo.syncPendingAttendance(userId: 'u1');
+        expect(second, const Right<Failure, AttendanceSyncOutcome>(
+          AttendanceSyncOutcome.nothing,
+        ));
+        expect(sent, isNot(contains(outA.id)));
+        expect(OfflineRejections.latest.value, isNull);
+        expect(mockQueue.pendingCount('u1'), 0);
+      },
+    );
+
     test('signed out / other failures keep the queue', () async {
       await checkIn();
       online = true;
@@ -995,6 +1384,19 @@ void main() {
           throw const ServerFailure('سجّل دخول الأول.');
       await offlineRepo.syncPendingAttendance(userId: 'u1');
       expect(mockQueue.pendingCount('u1'), 1);
+    });
+
+    test('TAS-841: nothing queued and no network: success, nothing sent, '
+        'marked offline', () async {
+      final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+      expect(result, const Right(AttendanceSyncOutcome(offline: true)));
+      expect(mockRemote.syncCallCount, 0);
+    });
+
+    test('TAS-841: nothing queued and online: success, not offline', () async {
+      online = true;
+      final result = await offlineRepo.syncPendingAttendance(userId: 'u1');
+      expect(result, const Right(AttendanceSyncOutcome.nothing));
     });
 
     test('no network: sync does not try', () async {

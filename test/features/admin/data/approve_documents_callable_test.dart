@@ -6,6 +6,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:delegate_app/core/constants/cloud_functions.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
@@ -437,6 +438,33 @@ void main() {
             reviewerUid: 'ts'),
         contains('قمت بإنشائه'));
     expect(techApprovalPrecheck(request: ok, requestId: 'r1', existing: [null], reviewerUid: 'other'), isNull);
+    // TAS-722: not_required never settles a new_delegate (server's mark on other types only).
+    for (final m in ['paymob', 'company_deduction']) {
+      expect(
+          techApprovalPrecheck(
+              request: {...ok, 'paymentMethod': m, 'paymentStatus': 'not_required'}, requestId: 'r1', existing: [null]),
+          contains('Paymob'));
+      expect(
+          techApprovalPrecheck(
+              request: {...ok, 'paymentMethod': m, 'paymentStatus': 'waived'}, requestId: 'r1', existing: [null]),
+          isNull);
+    }
+    // Same condition as checkRequestState: only a new_delegate is payment-checked here,
+    // and (TAS-780) a type the callable does not approve is refused first, like the server.
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'requestType': 'update_national_id', 'paymentMethod': 'not_required',
+              'paymentStatus': 'not_required'},
+            requestId: 'r1',
+            existing: [null]),
+        contains('نوع الطلب'));
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'requestType': 'add_organization', 'existingDelegateUid': 'd9',
+              'paymentMethod': 'free_promotion', 'paymentStatus': 'not_required'},
+            requestId: 'r1',
+            existing: [null]),
+        isNull);
     // Live national ID: active first, then any, then the fallback (= server).
     expect(
         liveNationalIdFrom([
@@ -466,5 +494,38 @@ void main() {
       approveDocumentsCallableMessage(FirebaseFunctionsException(code: 'internal', message: 'INTERNAL')),
       contains('حاول مرة أخرى'),
     );
+  });
+
+  // TAS-780 (Grok point 3): the type is read like the rules and the server's requestTypeOf,
+  // so the precheck takes the callable's decision (checkRequestState) for legacy values.
+  test('TAS-780: requestTypeOf and the precheck match the server for odd types', () {
+    expect(requestTypeOf(const {}), 'new_delegate');
+    expect(requestTypeOf(const {'requestType': 'new_delegate'}), 'new_delegate');
+    expect(requestTypeOf(const {'requestType': ' new_delegate'}), ' new_delegate');
+    expect(requestTypeOf(const {'requestType': ''}), '');
+    expect(requestTypeOf(const {'requestType': null}), '');
+    expect(requestTypeOf(const {'requestType': 1}), '');
+
+    const ok = {'status': 'pending', 'orgCompanyCheck': 'ok'};
+    String? check(Map<String, dynamic> r) =>
+        techApprovalPrecheck(request: r, requestId: 'r1', existing: const [null]);
+    // missing = new_delegate: goes on (server: ok).
+    expect(check(ok), isNull);
+    expect(check({...ok, 'requestType': 'new_delegate'}), isNull);
+    expect(check({...ok, 'requestType': 'add_organization', 'existingDelegateUid': 'd9'}), isNull);
+    // null / spaces / other case / not a string: unsupported_request_type on the server.
+    for (final t in <Object?>[null, '', ' new_delegate', 'New_Delegate', ' add_organization', 1, 'renewal']) {
+      expect(check({...ok, 'requestType': t, 'existingDelegateUid': 'd9'}), contains('نوع الطلب'), reason: '$t');
+    }
+    // actionType update_national_id is refused too (server trims it).
+    expect(check({...ok, 'actionType': ' update_national_id'}), contains('نوع الطلب'));
+    // Before the other checks, like the server (own request is checked after the type).
+    expect(
+        techApprovalPrecheck(
+            request: {...ok, 'requestType': ' new_delegate', 'supervisorUid': 'ts'},
+            requestId: 'r1',
+            existing: const [null],
+            reviewerUid: 'ts'),
+        contains('نوع الطلب'));
   });
 }

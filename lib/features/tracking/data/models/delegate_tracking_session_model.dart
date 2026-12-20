@@ -131,7 +131,8 @@ class DelegateTrackingSessionModel extends DelegateTrackingSession {
       branchLat: (json['branchLat'] as num?)?.toDouble() ?? 0.0,
       branchLng: (json['branchLng'] as num?)?.toDouble() ?? 0.0,
       geofenceRadius: (json['geofenceRadius'] as num?)?.toDouble() ?? 100.0,
-      isTrackingEnabled: json['isTrackingEnabled'] == true,
+      // TAS-732: a missing value means on, as the delegate's engine reads it.
+      isTrackingEnabled: json['isTrackingEnabled'] != false,
       currentStatus: status,
       currentDistanceMeters:
           (json['currentDistanceMeters'] as num?)?.toDouble() ?? 0.0,

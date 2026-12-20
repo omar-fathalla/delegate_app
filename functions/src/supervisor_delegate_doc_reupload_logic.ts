@@ -185,6 +185,20 @@ export function reuploadSetsDelegatePending(docType: string): boolean {
   return docType === "nationalIdFront" || docType === "nationalIdBack";
 }
 
+// TAS-875: the sign-out code and text are in force_logout_logic.ts
+// (ID_CARD_CHANGED_LOGOUT_CODE / ID_CARD_CHANGED_LOGOUT_MESSAGE).
+
+/**
+ * TAS-857 (Grok note 2): the upload really moves the delegate from `active`
+ * to `pending` (the ID card changed on an active copy). A second side of the
+ * card on a copy that is already `pending` does not sign the person out
+ * again (each write wakes the delegate triggers on every copy).
+ */
+export function reuploadClosesSessions(currentStatus: unknown, docType: string): boolean {
+  const status = typeof currentStatus === "string" ? currentStatus.trim().toLowerCase() : "";
+  return status === "active" && reuploadSetsDelegatePending(docType);
+}
+
 /**
  * After a privileged review of a document: the delegate goes back to
  * `active` when it is `pending` only because a supervisor replaced the ID

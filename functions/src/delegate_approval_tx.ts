@@ -41,6 +41,7 @@ import {
   supervisorAdminRecord,
   supervisorAdminSkip,
 } from "./approve_delegate_documents_logic";
+import {requestTypeOf} from "./request_type";
 
 type Db = admin.firestore.Firestore;
 
@@ -107,7 +108,7 @@ export async function approveRequestTx(
     .collection("companies").doc(companyUID)
     .collection("delegates").doc(delegateId));
   const supUid = typeof req.supervisorUid === "string" ? req.supervisorUid.trim() : "";
-  const isAddOrg = (typeof req.requestType === "string" ? req.requestType.trim() : "") === "add_organization";
+  const isAddOrg = requestTypeOf(req) === "add_organization";
   // TAS-492: every read happens here, before alreadyApplied and before any write.
   const chains = requestChains(req);
   const companyRef = (org: string) => db

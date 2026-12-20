@@ -17,11 +17,12 @@ import {
   type HoldOp,
   type HoldChangePlan,
 } from "./holds";
+import {delegateAuthUids} from "./delegate_login_logic";
 
 type Db = FirebaseFirestore.Firestore;
 
 export class HoldApplyError extends Error {
-  constructor(public reason: string, public httpCode: "not-found" | "failed-precondition" | "invalid-argument" = "failed-precondition") {
+  constructor(public reason: string, public httpCode: "not-found" | "failed-precondition" | "invalid-argument" | "permission-denied" = "failed-precondition") {
     super(reason);
   }
 }
@@ -40,6 +41,8 @@ export interface ApplyHoldArgs {
   cycleId?: string;
   at?: string;
   mode?: string;
+  /** TAS-721: chain admin caller; see HoldChangeInput. */
+  restrictSeededAdminSuspendRemove?: boolean;
   revokeRefreshTokens?: (uid: string) => Promise<void>;
 }
 
@@ -84,8 +87,14 @@ export async function applyHoldChange(db: Db, args: ApplyHoldArgs): Promise<Hold
       source: args.source,
       periodCode: args.periodCode,
       cycleId: args.cycleId,
+      restrictSeededAdminSuspendRemove: args.restrictSeededAdminSuspendRemove,
     });
-    if (!plan.ok) throw new HoldApplyError(plan.reason || "failed_precondition");
+    if (!plan.ok) {
+      throw new HoldApplyError(
+        plan.reason || "failed_precondition",
+        plan.reason === "seeded_hold_not_allowed" ? "permission-denied" : "failed-precondition",
+      );
+    }
     if (plan.unchanged) return plan;
 
     const update: Record<string, unknown> = {
@@ -108,12 +117,17 @@ export async function applyHoldChange(db: Db, args: ApplyHoldArgs): Promise<Hold
     return plan;
   }).then(async (plan) => {
     if (shouldRevokeRefreshTokens(plan)) {
-      try {
-        const revoke = args.revokeRefreshTokens ??
-          ((uid: string) => getAuth().revokeRefreshTokens(uid));
-        await revoke(args.uid);
-      } catch (e) {
-        logger.warn("revokeRefreshTokens failed after hold", {message: String(e)});
+      // TAS-541: the delegate may be signed in on the legacy uid (doc id) or
+      // on dlg_<hash>; close both. One failing (e.g. user-not-found for the
+      // account that was never created) must not skip the other.
+      const revoke = args.revokeRefreshTokens ??
+        ((uid: string) => getAuth().revokeRefreshTokens(uid));
+      for (const authUid of delegateAuthUids(args.uid)) {
+        try {
+          await revoke(authUid);
+        } catch (e) {
+          logger.warn("revokeRefreshTokens failed after hold", {message: String(e)});
+        }
       }
     }
     return plan;

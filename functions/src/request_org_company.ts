@@ -6,6 +6,8 @@
  * already in it. Used because the rules budget cannot exists() every
  * secondary chain.
  */
+import {requestTypeValue} from "./request_type";
+
 export function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
@@ -87,7 +89,7 @@ export function chainAvailableForRequest(opts: {
 
 /** new_delegate and add_organization must be stamped ok before approval. */
 export function requestApprovalRequiresOrgCheck(requestType: unknown): boolean {
-  const type = str(requestType) || "new_delegate";
+  const type = requestTypeValue(requestType);
   return type === "new_delegate" || type === "add_organization";
 }
 

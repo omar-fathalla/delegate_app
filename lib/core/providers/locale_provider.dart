@@ -12,10 +12,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// overridden.
 class LocaleProvider extends ChangeNotifier {
   static const _kLocaleKey = 'app_locale';
+
   /// Legacy flag from when English was forced as the first-run default.
   static const _kDefaultEnAppliedKey = 'app_locale_default_en_v1';
+
   /// One-time migration to Arabic as the product default.
   static const _kDefaultArAppliedKey = 'app_locale_default_ar_v2';
+
   /// Set when the user picks a language via [toggleLocale] / [setLocale].
   static const _kLocaleExplicitKey = 'app_locale_explicit';
 
@@ -75,6 +78,12 @@ class LocaleProvider extends ChangeNotifier {
   // Exposed for tests / diagnostics.
   @visibleForTesting
   static String get localeKey => _kLocaleKey;
+
+  /// TAS-1049: the saved language code, for code that runs without a
+  /// [BuildContext] (the tracking engine's notification). Null when nothing
+  /// is saved yet.
+  static String? savedLanguageCode(SharedPreferences prefs) =>
+      prefs.getString(_kLocaleKey);
 
   @visibleForTesting
   static String get defaultEnAppliedKey => _kDefaultEnAppliedKey;

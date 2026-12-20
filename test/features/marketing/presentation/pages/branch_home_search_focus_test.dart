@@ -71,7 +71,7 @@ DelegateModel _createDelegate({
   );
 }
 
-Widget _buildTestApp(Widget child) {
+Widget _buildTestApp(Widget child, {Locale locale = const Locale('ar')}) {
   return MaterialApp(
     theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
@@ -81,7 +81,7 @@ Widget _buildTestApp(Widget child) {
       GlobalCupertinoLocalizations.delegate,
     ],
     supportedLocales: const [Locale('ar'), Locale('en')],
-    locale: const Locale('ar'),
+    locale: locale,
     home: Scaffold(body: child),
   );
 }
@@ -98,6 +98,7 @@ void main() {
 
   setUpAll(() async {
     await initializeDateFormatting('ar');
+    await initializeDateFormatting('en');
   });
 
   setUp(() async {
@@ -162,7 +163,10 @@ void main() {
     await di.sl.reset();
   });
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    Locale locale = const Locale('ar'),
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
     addTearDown(tester.view.reset);
@@ -176,7 +180,10 @@ void main() {
     addTearDown(() => FlutterError.onError = originalOnError);
     final user = _createDelegate(role: UserRole.marketing);
     await tester.pumpWidget(
-      _buildTestApp(BranchHomeScreen(marketingUser: user, isActive: true)),
+      _buildTestApp(
+        BranchHomeScreen(marketingUser: user, isActive: true),
+        locale: locale,
+      ),
     );
     await tester.pump();
   }
@@ -238,6 +245,51 @@ void main() {
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(fabScale(tester), 1);
+    await changes.close();
+  });
+
+  // TAS-854: in English the branch tab shows no fixed Arabic UI text.
+  testWidgets('English UI: search, filters, summary and FAB are English', (
+    tester,
+  ) async {
+    await pumpScreen(tester, locale: const Locale('en'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Add branch'), findsOneWidget);
+    final hint = tester
+        .widget<TextField>(
+          find.descendant(
+            of: find.byKey(const Key('branch_home_search')),
+            matching: find.byType(TextField),
+          ),
+        )
+        .decoration
+        ?.hintText;
+    expect(hint, 'Search by delegate or company name');
+    expect(find.text('Floor check'), findsOneWidget);
+    expect(find.textContaining('All'), findsWidgets);
+    expect(find.textContaining('Left to check'), findsWidgets);
+    expect(find.text('Check'), findsOneWidget);
+    expect(find.text('Present'), findsOneWidget);
+    expect(
+      find.textContaining('1 present • 0 checked out • 0 of 1 checked'),
+      findsOneWidget,
+    );
+
+    // Only data (branch / delegate names and the avatar initial) may stay
+    // Arabic.
+    final arabic = RegExp(r'[؀-ۿ]');
+    const data = {branch, 'مندوب تجريبي', 'م'};
+    final leaks = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+        .where(
+          (s) =>
+              arabic.hasMatch(s) &&
+              !data.any((d) => s == d || (d.length > 1 && s.contains(d))),
+        )
+        .toList();
+    expect(leaks, isEmpty, reason: 'fixed Arabic text in English UI');
     await changes.close();
   });
 }

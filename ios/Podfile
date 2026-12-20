@@ -7,6 +7,9 @@ ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 # Native Firebase iOS SDK version for FlutterFire CocoaPods resolution (firebase_core 4.15.2 → 12.19.3).
 $FirebaseSDKVersion = '12.19.3'
 
+# TAS-683: Firebase Analytics without the IDFA / AdSupport variant (no advertising id).
+$FirebaseAnalyticsWithoutAdIdSupport = true
+
 project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,
@@ -77,7 +80,15 @@ target 'Runner' do
   target 'RunnerUITests' do
     # UI test bundles must not inherit Runner CocoaPods search paths (Firebase → FBLPromises
     # is linked but not embedded → dlopen @rpath failure). Patrol pod only.
-    pod 'patrol', :path => '.symlinks/plugins/patrol/darwin'
+    # TAS-751: store builds remove patrol first (scripts/ci/strip_dev_plugins_for_store.sh),
+    # so there is no plugin symlink then; dev / Patrol builds always have it.
+    patrol_plugin = File.join(File.dirname(File.realpath(__FILE__)), '.symlinks', 'plugins', 'patrol')
+    if File.directory?(patrol_plugin)
+      pod 'patrol', :path => '.symlinks/plugins/patrol/darwin'
+    else
+      Pod::UI.warn '[Tashil] patrol plugin not found (.symlinks/plugins/patrol): RunnerUITests ' \
+                   'will not build. Fine for a store build; for Patrol run `flutter pub get` first.'
+    end
   end
   target 'RunnerTests' do
     inherit! :search_paths

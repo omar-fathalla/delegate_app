@@ -1,10 +1,11 @@
 /**
- * Emulator test (TAS-743, TAS-749, TAS-750): when a delegate's last copy is deleted,
+ * Emulator test (TAS-743, TAS-749, TAS-750, TAS-860): when a delegate's last copy is deleted,
  * onDelegateLinkDeleted closes its requests, and checkDelegateDuplicate stops
  * reporting the national ID as taken. A copy left in another chain keeps it.
  *
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore,auth \
  *     --project demo-tas743 "node --test functions/test/deleted_delegate_requests.emulator.test.js"
+ *   (or: npm run test:e2e:tas860-deleted-requests)
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -123,4 +124,117 @@ test("deleting the last copy frees the national ID; paid and approved requests k
     const stillOpen = await get("d750");
     assert.equal(stillOpen.status, "pending", "a copy found by national ID keeps the request open");
     assert.equal(stillOpen.delegateDeletedAt, undefined);
+  });
+
+// TAS-860: the app no longer deletes delegate_requests (profile screen step 3).
+// The trigger now also finds requests by the deleted copy's national ID /
+// phone, with the same queries as checkDelegateDuplicate, and only closes
+// the ones about this delegate or about nobody, made before the delete.
+test("TAS-860: requests found by national ID / phone are closed, never deleted; other people's are left alone",
+  {skip: !live}, async () => {
+    const admin = require("firebase-admin");
+    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas743"});
+    const {checkDelegateDuplicate} = require("../lib/check_delegate_duplicate");
+    const {onDelegateLinkDeleted} = require("../lib/delegate_link_deleted");
+    const db = admin.firestore();
+    const {Timestamp} = admin.firestore;
+
+    const CO860 = "seed-fake-tas860-co";
+    const CO_OTHER = "seed-fake-tas860-co-other";
+    await db.doc("users/hr860").set({role: "hr", organizationUID: ORG, companyUID: CO860});
+    const call = (nationalId) => checkDelegateDuplicate.run({nationalId, companyUID: CO860}, {
+      auth: {uid: "hr860", token: {role: "hr", orgId: ORG, organizationId: ORG, companyId: CO860}},
+    });
+    const delRef = (id, co = CO860) => db.doc(`organizations/${ORG}/companies/${co}/delegates/${id}`);
+    const reqRef = (id) => db.doc(`delegate_requests/${id}`);
+    const get = async (id) => (await reqRef(id).get()).data();
+    const DELETED_AT = "2026-12-13T12:00:00.000Z";
+    const before = Timestamp.fromDate(new Date("2026-12-13T11:00:00.000Z"));
+    const deleteAndFire = async (id) => {
+      const snap = await delRef(id).get();
+      await delRef(id).delete();
+      await onDelegateLinkDeleted.run(snap, {
+        params: {orgId: ORG, companyId: CO860, delegateId: id}, timestamp: DELETED_AT,
+      });
+    };
+
+    // --- A: requests about nobody, found by identity only, are closed.
+    // (د) the deleted copy stores its national ID as a number.
+    const NIDA = "29001010108601";
+    await delRef("d860a").set({uid: "d860a", organizationUID: ORG, companyUID: CO860, status: "active",
+      nationalityID: Number(NIDA), fullName: "مندوب وهمي", phoneNumber: "01500086001"});
+    const base = {companyUID: CO860, organizationUID: ORG, requestType: "update_national_id"};
+    await reqRef("r860-nid").set({...base, status: "pending", nationalId: NIDA, paymentStatus: "not_required"});
+    await reqRef("r860-nationality").set({...base, status: "pending", nationalityID: NIDA,
+      paymentStatus: "paid", createdAt: before});
+    await reqRef("r860-companyid").set({companyId: CO860, organizationUID: ORG, requestType: "update_national_id",
+      status: "approved", nationalId: NIDA, paymentStatus: "paid", createdAt: "2026-12-13T11:00:00.000Z"});
+    await reqRef("r860-phone").set({...base, requestType: "update_phone", status: "pending",
+      phoneNumber: "+201500086001", paymentStatus: "not_required"});
+    assert.equal((await call(NIDA)).duplicate, true, "taken while the delegate exists");
+
+    await deleteAndFire("d860a");
+    for (const id of ["r860-nid", "r860-nationality", "r860-companyid", "r860-phone"]) {
+      assert.ok((await reqRef(id).get()).exists, `${id} is never deleted`);
+    }
+    const nid = await get("r860-nid");
+    assert.equal(nid.status, "cancelled", "(ج) no createdAt counts as before the delete");
+    assert.ok(nid.delegateDeletedAt);
+    const nat = await get("r860-nationality");
+    assert.equal(nat.status, "pending", "a paid request keeps its status for the refund");
+    assert.equal(nat.needsReview, true);
+    assert.ok(nat.delegateDeletedAt);
+    const coId = await get("r860-companyid");
+    assert.equal(coId.status, "approved");
+    assert.ok(coId.delegateDeletedAt, "found on the legacy companyId field");
+    const ph = await get("r860-phone");
+    assert.equal(ph.status, "cancelled", "found by the +20 phone variant");
+    assert.deepEqual(await call(NIDA), {duplicate: false}, "the national ID is free again");
+
+    // --- B: other people's requests, and later ones, are not touched.
+    const NIDB = "29001010108602";
+    await delRef("d860b").set({uid: "d860b", organizationUID: ORG, companyUID: CO860, status: "inactive",
+      nationalityID: NIDB, fullName: "مندوب وهمي", phoneNumber: "01500086002"});
+    // (أ) Y re-added with a new uid: one with a copy, one with no copy at all.
+    await delRef("d860y1").set({uid: "d860y1", organizationUID: ORG, companyUID: CO860, status: "pending",
+      nationalityID: NIDB, fullName: "مندوب وهمي", phoneNumber: "01500086002"});
+    await reqRef("d860y1").set({...base, requestType: "new_delegate", status: "pending", nationalId: NIDB,
+      paymentStatus: "not_required", createdAt: before});
+    await reqRef("d860y2").set({...base, requestType: "new_delegate", status: "pending", nationalId: NIDB,
+      paymentStatus: "paid", autoApproveQueue: "pending", createdAt: before});
+    // (ب) made after the delete: Timestamp and ISO string.
+    await reqRef("r860-after-ts").set({...base, status: "pending", nationalId: NIDB, paymentStatus: "not_required",
+      createdAt: Timestamp.fromDate(new Date("2026-12-13T12:00:05.000Z"))});
+    await reqRef("r860-after-iso").set({...base, status: "pending", nationalId: NIDB, paymentStatus: "not_required",
+      createdAt: "2026-12-13T12:00:05.000Z"});
+    // Same national ID, another company; same phone, another person.
+    await reqRef("r860-other-co").set({...base, companyUID: CO_OTHER, status: "pending", nationalId: NIDB,
+      paymentStatus: "not_required"});
+    await reqRef("r860-family-phone").set({...base, requestType: "update_phone", status: "pending",
+      phoneNumber: "01500086002", nationalId: "29001010108699", paymentStatus: "not_required"});
+
+    await deleteAndFire("d860b");
+    const untouched = ["d860y1", "d860y2", "r860-after-ts", "r860-after-iso", "r860-other-co", "r860-family-phone"];
+    for (const id of untouched) {
+      const d = await get(id);
+      assert.equal(d.status, "pending", `${id} keeps its status`);
+      assert.equal(d.delegateDeletedAt, undefined, `${id} is not marked`);
+      assert.equal(d.needsReview, undefined, `${id} stays out of review`);
+    }
+    assert.equal((await get("d860y2")).autoApproveQueue, "pending", "Y's paid request stays queued");
+
+    // --- C: a copy whose national ID is separators only never queries "":
+    // open renewal requests (nationalId '' and phoneNumber '') stay as they are.
+    await delRef("d860c").set({uid: "d860c", organizationUID: ORG, companyUID: CO860, status: "active",
+      nationalityID: "-", nationalId: "\u200B", fullName: "مندوب وهمي", phoneNumber: "-"});
+    await reqRef("r860-renew-unpaid").set({...base, requestType: "renewal", status: "pending",
+      nationalId: "", phoneNumber: "", paymentStatus: "pending"});
+    await reqRef("r860-renew-paid").set({...base, requestType: "renewal", status: "pending",
+      nationalId: "", phoneNumber: "", paymentStatus: "paid"});
+    await deleteAndFire("d860c");
+    for (const id of ["r860-renew-unpaid", "r860-renew-paid"]) {
+      const d = await get(id);
+      assert.equal(d.status, "pending");
+      assert.equal(d.delegateDeletedAt, undefined, `${id} is not marked`);
+    }
   });

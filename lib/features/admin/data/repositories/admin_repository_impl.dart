@@ -8,6 +8,7 @@ import 'package:delegate_app/features/admin/data/models/branch_model.dart';
 import 'package:delegate_app/features/admin/domain/entities/admin_user.dart';
 import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/admin/domain/entities/dashboard_summary.dart';
+import 'package:delegate_app/features/admin/domain/on_leave_today.dart';
 import 'package:delegate_app/features/admin/domain/repositories/admin_repository.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
@@ -245,25 +246,36 @@ class AdminRepositoryImpl implements AdminRepository {
     try {
       final results = await Future.wait([
         remoteDataSource.getCompanyDelegates(organizationUID, companyUID),
-        remoteDataSource.getTodayCheckedInCount(organizationUID, companyUID),
+        remoteDataSource.getTodayCheckedInDelegateIds(
+          organizationUID,
+          companyUID,
+        ),
         remoteDataSource.getTotalCompaniesCount(organizationUID),
+        remoteDataSource.getTodayOnLeaveDelegateIds(
+          organizationUID,
+          companyUID,
+        ),
       ]);
 
       final delegates = (results[0] as List).cast<Delegate>();
-      final checkedInCount = results[1] as int;
+      final checkedInIds = results[1] as Set<String>;
       final totalCompanies = results[2] as int;
+      final onLeaveIds = results[3] as Set<String>;
 
-      final totalDelegates = delegates.length;
-      final absentToday = (totalDelegates - checkedInCount).clamp(
-        0,
-        totalDelegates,
+      // TAS-739: an approved full-day leave today is not an absence.
+      final counts = absentExcludingLeave(
+        totalDelegates: delegates.length,
+        delegateUids: delegates.map((d) => d.uid),
+        checkedInIds: checkedInIds,
+        onLeaveIds: onLeaveIds,
       );
 
       return Right(
         DashboardSummary(
-          totalDelegates: totalDelegates,
-          checkedInToday: checkedInCount,
-          absentToday: absentToday,
+          totalDelegates: delegates.length,
+          checkedInToday: checkedInIds.length,
+          absentToday: counts.absent,
+          onLeaveToday: counts.onLeave,
           totalCompanies: totalCompanies,
         ),
       );

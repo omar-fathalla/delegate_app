@@ -146,9 +146,9 @@ jobs:
           distribution: temurin
           java-version: "21"
       - run: npm ci
-      - name: Emulator port slots + override bind (TA-39, TAS-107)
+      - name: Emulator port slots + lease + override bind (TA-39, TAS-107, TAS-617)
         working-directory: .
-        run: npm install --no-audit --no-fund && npm run test:scripts:emulator-slots && npm run test:scripts:emulator-ports && npm run test:scripts:emulator-cache
+        run: npm install --no-audit --no-fund && npm run test:scripts:emulator-slots && npm run test:scripts:emulator-lease && npm run test:scripts:emulator-ports && npm run test:scripts:emulator-cache
       - name: P0 scripts emulator test
         run: bash ../scripts/emulators_exec.sh --only auth,firestore --project demo-p0-scripts "node --test scripts/p0-scripts.emulator.test.js"
 
@@ -229,7 +229,7 @@ jobs:
           echo "LANG=en_US.UTF-8" >> "$GITHUB_ENV"
           echo "LC_ALL=en_US.UTF-8" >> "$GITHUB_ENV"
       - name: Static checks (dev flavor, google-services, docs)
-        run: bash scripts/android_dev_config_check.sh && npm run test:scripts:android-dev-distribute-guard
+        run: bash scripts/android_dev_config_check.sh && npm run test:scripts:android-dev-distribute-guard && npm run test:scripts:app-check-debug-define
 
   functions:
     name: Functions lint & test
@@ -269,20 +269,26 @@ jobs:
         working-directory: .
         run: npm install --no-audit --no-fund && npm run test:e2e:staff
 
-  rules:
-    name: Firestore rules & delegate login e2e (emulators)
+  rules-shard:
+    name: Rules & e2e shard ${{ matrix.shard }}
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
-    # TAS-107: 17+ suites; 20 min ran out on a busy Mac (#384, 20 Nov 2026).
-    # TAS-182: measured 21 Nov 2026. ubuntu-latest: whole job ~6 min (Rules
-    # tests ~5 min, ~12-15 s per suite). Self-hosted Mac under load (#406):
-    # Rules tests 30m22s (~1.5-4 min per suite, every phase 5-8x slower:
-    # CLI boot, rules load, test bodies; no download or install step stood
-    # out), then both e2e suites ~2 min each, so 35 min cut off the last
-    # one. Mac: 50 min (~36 min measured + headroom); hosted: 20 min.
-    # TAS-255: every test:rules* suite now runs (8 more), so Mac 90 / hosted 30.
-    # TAS-538: every test:e2e:* suite (7 more, ~30-60 s each hosted): hosted 40.
-    timeout-minutes: ${{ github.event.repository.private && 90 || 40 }}
+    # TAS-1044: the repo is public, so this runs on GitHub-hosted runners with
+    # a 40 min cap. 139 suites one after another (each boots the emulators,
+    # ~12 s) took 36-41 min and the job was cut off as "cancelled" (8 of the
+    # last 40 runs). The suites are now split round robin into RULES_SHARDS
+    # shards that run side by side (scripts/ci/jobs.sh ci_rules_shard_scripts),
+    # ~10 min each. On the Mac (private repo) the shards share one machine and
+    # the emulator ports, so they run one at a time there.
+    # History: TAS-107/TAS-182/TAS-255/TAS-538 timeouts (Mac 90, hosted 40).
+    timeout-minutes: ${{ github.event.repository.private && 90 || 25 }}
+    env:
+      RULES_SHARDS: 4
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ github.event.repository.private && 1 || 4 }}
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - name: Sanitize PATH for delegate-ci
@@ -305,27 +311,27 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Install functions deps
         run: npm --prefix functions ci
-      - name: Rules tests
-        # TAS-255: every test:rules* script in package.json, the same list
-        # scripts/ci/jobs.sh (ci_rules_scripts) runs locally. A hand-written
-        # list here had drifted: 8 suites ran locally only.
-        run: |
-          set -e
-          for s in $(node -e 'const s=require("./package.json").scripts||{};console.log(Object.keys(s).filter(k=>/^test:rules(:|$)/.test(k)).join("\n"))'); do
-            echo "::group::npm run $s"
-            npm run "$s"
-            echo "::endgroup::"
-          done
-      - name: Functions e2e (every test:e2e:* but staff)
-        # TAS-538: the same list scripts/ci/jobs.sh (ci_rules_e2e_scripts)
-        # runs locally, read from package.json. The hand-written list here
-        # (subscriptions, delegate, ghost) had drifted: approve-docs broke
-        # 14/19 after TAS-492 and no PR check saw it.
+      - name: Rules tests + functions e2e (this shard)
+        # TAS-255 / TAS-538: every test:rules* and every test:e2e:* but staff,
+        # read from package.json by scripts/ci/jobs.sh (same list as local CI).
         run: |
           set -e
           source scripts/ci/jobs.sh
-          for s in $(ci_rules_e2e_scripts); do
-            echo "::group::npm run $s"
-            npm run "$s"
-            echo "::endgroup::"
-          done
+          suites="$(ci_rules_shard_scripts ${{ matrix.shard }} "$RULES_SHARDS")"
+          echo "Shard ${{ matrix.shard }}/$RULES_SHARDS: $(echo "$suites" | grep -c .) suites"
+          ci_run_rules_suites $suites
+
+  rules:
+    # TAS-1044: the check-run name merge_guard.sh and branch rules look for.
+    # Green only when every shard passed; skipped when the shards were skipped
+    # (draft PR).
+    name: Firestore rules & delegate login e2e (emulators)
+    needs: rules-shard
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: All rules shards passed
+        run: |
+          echo "rules-shard result: ${{ needs.rules-shard.result }}"
+          test "${{ needs.rules-shard.result }}" = "success"

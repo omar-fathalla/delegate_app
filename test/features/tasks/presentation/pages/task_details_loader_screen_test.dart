@@ -2,6 +2,8 @@
 // rule reads `resource.data`), so «missing» must come from that error, but
 // only with a Firebase user. A push-opened page (no back stack) offers «back
 // to home» and sends system back to `/`.
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
@@ -140,6 +142,49 @@ void main() {
     });
   });
 
+  // TAS-1028: network errors are read again by themselves, answers are not.
+  test('taskLoadErrorIsTransient: network yes, refusals and others no', () {
+    FirebaseException fe(String c) =>
+        FirebaseException(plugin: 'cloud_firestore', code: c);
+    for (final c in [
+      'unavailable',
+      'deadline-exceeded',
+      'unauthenticated',
+      'aborted',
+    ]) {
+      expect(taskLoadErrorIsTransient(fe(c)), isTrue, reason: c);
+    }
+    expect(taskLoadErrorIsTransient(TimeoutException('t')), isTrue);
+    for (final c in ['permission-denied', 'not-found', 'invalid-argument']) {
+      expect(taskLoadErrorIsTransient(fe(c)), isFalse, reason: c);
+    }
+    expect(taskLoadErrorIsTransient(StateError('x')), isFalse);
+  });
+
+  testWidgets('permission-denied is read once, not retried', (tester) async {
+    firestoreHasAuthUser = () => true;
+    var calls = 0;
+    await tester.pumpWidget(
+      _arApp(
+        home: TaskDetailsLoaderScreen(
+          taskId: 't1',
+          delegate: _delegate(),
+          firestore: FakeFirebaseFirestore(),
+          fetchTask: (_) async {
+            calls++;
+            throw FirebaseException(
+              plugin: 'cloud_firestore',
+              code: 'permission-denied',
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.byKey(const Key('task_loader_missing')), findsOneWidget);
+  });
+
   testWidgets('permission-denied + Firebase user: «missing», no retry', (
     tester,
   ) async {
@@ -148,7 +193,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('task_loader_missing')), findsOneWidget);
-    expect(find.text('المهمة دي مش موجودة أو اتمسحت.'), findsOneWidget);
+    expect(
+      find.text('المهمة دي مش موجودة أو مابقتش متاحة ليك.'),
+      findsOneWidget,
+    );
     expect(find.byType(FilledButton), findsNothing);
   });
 
@@ -260,22 +308,40 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
   });
 
-  testWidgets('appRouter: the update redirect wins over the error page', (
-    tester,
-  ) async {
-    final saved = AppVersionGate.decision.value;
-    addTearDown(() => AppVersionGate.decision.value = saved);
-    AppVersionGate.decision.value = const AppVersionGateDecision(
-      updateRequired: true,
-      currentVersion: '1.0.0',
-      minVersion: '9.0.0',
-      storeUrl: 'https://example.com',
-    );
-    await tester.pumpWidget(_arApp(router: appRouter));
-    appRouter.go('/no/such/page');
-    await tester.pumpAndSettle();
+  // TAS-359 + TAS-527: the real `appRouter`. While the forced-update gate
+  // blocks, an unknown location lands on the update page (the redirect runs
+  // before the errorBuilder). Once the gate is open, the same location shows
+  // the Arabic RouteNotFoundScreen from `errorBuilder`, not GoRouter's
+  // English default.
+  // Keep this the LAST test in the file: `appRouter` is a global and stays on
+  // the unknown location afterwards (each test file runs in its own isolate).
+  testWidgets(
+    'appRouter: the update redirect wins; with the gate open the Arabic errorBuilder page shows',
+    (tester) async {
+      final saved = AppVersionGate.decision.value;
+      addTearDown(() => AppVersionGate.decision.value = saved);
+      AppVersionGate.decision.value = const AppVersionGateDecision(
+        updateRequired: true,
+        currentVersion: '1.0.0',
+        minVersion: '9.0.0',
+        storeUrl: 'https://example.com',
+      );
+      await tester.pumpWidget(_arApp(router: appRouter));
+      appRouter.go('/no/such/page');
+      await tester.pumpAndSettle();
 
-    expect(find.byType(UpdateRequiredScreen), findsOneWidget);
-    expect(find.byType(RouteNotFoundScreen), findsNothing);
-  });
+      expect(find.byType(UpdateRequiredScreen), findsOneWidget);
+      expect(find.byType(RouteNotFoundScreen), findsNothing);
+
+      AppVersionGate.decision.value = AppVersionGateDecision.allowed;
+      appRouter.go('/no/such/page');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RouteNotFoundScreen), findsOneWidget);
+      expect(find.byType(UpdateRequiredScreen), findsNothing);
+      expect(find.text('الصفحة مش موجودة'), findsOneWidget);
+      expect(find.byKey(const Key('route_not_found_home')), findsOneWidget);
+      expect(find.textContaining('Page Not Found'), findsNothing);
+    },
+  );
 }

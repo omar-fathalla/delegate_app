@@ -10,28 +10,15 @@ import 'package:delegate_app/features/admin/domain/entities/branch.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
 import 'package:delegate_app/features/branch_reports/domain/branch_location_report.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
-/// Texts of the «الفرع مكانه غلط؟» flow (TAS-397). The button label is the
-/// agreed one in USER-SCENARIOS/01-delegate-messages.md (3.1).
-abstract final class BranchReportTexts {
-  static const String action = 'الفرع مكانه غلط؟';
-  static const String sheetTitle = 'الفرع مكانه غلط؟';
-  static const String sheetIntro =
-      'اختار الفرع اللي إنت واقف فيه دلوقتي. المشرف هيراجع البلاغ، '
-      'ومكان الفرع مش هيتغير غير بعد ما يتراجع.';
-  static const String nearest = 'الأقرب ليك';
-  static const String noteLabel = 'ملاحظة (اختياري)';
-  static const String noteHint = 'مثلاً: أنا واقف قدام باب الفرع';
-  static const String send = 'ابعت البلاغ';
-  static const String chooseBranch = 'اختار الفرع الأول';
-  static const String sent = 'البلاغ اتبعت للمشرف';
-  static const String mockedWarning =
-      'موقعك جاي من برنامج تغيير مكان، والمشرف هيشوف ده.';
-}
+/// What the sheet shows under the note when it cannot send.
+enum _SheetError { chooseBranch, alreadyOpen, failed }
 
 /// The «outside the branch» refusal: with [onReport] the snackbar carries
-/// «الفرع مكانه غلط؟» (it then stays until used or closed, M3); without it,
-/// the plain message as before. Both refusal paths of the attendance screen
+/// «الفرع مكانه غلط؟» in the app language (`branchReportAction`, TAS-769);
+/// it then stays until used or closed (M3). Without it, the plain message
+/// as before. Both refusal paths of the attendance screen
 /// (its own check and the repository / server) go through here.
 void showGeofenceRefusalSnackBar(
   BuildContext context,
@@ -45,7 +32,7 @@ void showGeofenceRefusalSnackBar(
   showTashilSnackBar(
     context,
     message,
-    actionLabel: BranchReportTexts.action,
+    actionLabel: AppLocalizations.of(context)!.branchReportAction,
     onAction: onReport,
   );
 }
@@ -142,6 +129,7 @@ Future<bool> showReportBranchLocationSheet({
   String? suggestedBranchId,
   BranchLocationReportRepository? repository,
 }) async {
+  final sentText = AppLocalizations.of(context)!.branchReportSent;
   final sent = await showModalBottomSheet<bool>(
     context: context,
     showDragHandle: true,
@@ -164,7 +152,7 @@ Future<bool> showReportBranchLocationSheet({
     ),
   );
   if (sent == true && context.mounted) {
-    showTashilSnackBar(context, BranchReportTexts.sent);
+    showTashilSnackBar(context, sentText);
   }
   return sent == true;
 }
@@ -205,7 +193,7 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
   final _note = TextEditingController();
   String? _chosen;
   bool _sending = false;
-  String? _error;
+  _SheetError? _error;
 
   @override
   void dispose() {
@@ -216,7 +204,7 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
   Future<void> _send() async {
     final id = _chosen;
     if (id == null) {
-      setState(() => _error = BranchReportTexts.chooseBranch);
+      setState(() => _error = _SheetError.chooseBranch);
       return;
     }
     final branch = _ordered.firstWhere((b) => b.id == id);
@@ -238,13 +226,22 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
       if (mounted) {
         setState(() {
           _sending = false;
-          _error = e.message;
+          _error = switch (e.error) {
+            BranchReportError.alreadyOpen => _SheetError.alreadyOpen,
+            BranchReportError.failed => _SheetError.failed,
+          };
         });
       }
     }
   }
 
-  String _distanceLabel(Branch b) {
+  String _errorText(AppLocalizations l, _SheetError e) => switch (e) {
+    _SheetError.chooseBranch => l.branchReportChooseBranch,
+    _SheetError.alreadyOpen => l.branchReportAlreadyOpen,
+    _SheetError.failed => l.branchReportFailed,
+  };
+
+  String _distanceLabel(AppLocalizations l, Branch b) {
     if (b.latitude == 0 && b.longitude == 0) return '';
     final m = Geolocator.distanceBetween(
       widget.at.lat,
@@ -253,9 +250,9 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
       b.longitude,
     );
     final text = m >= 1000
-        ? '${(m / 1000).toStringAsFixed(1)} كم'
-        : '${m.round()} متر';
-    return 'على بُعد ${Bidi.ltr(text)} حسب السيستم';
+        ? l.branchReportKm((m / 1000).toStringAsFixed(1))
+        : l.branchReportMeters(m.round());
+    return l.branchReportDistance(Bidi.ltr(text));
   }
 
   @override
@@ -263,6 +260,7 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
+    final l = AppLocalizations.of(context)!;
     return ListView(
       controller: widget.scrollController,
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -272,16 +270,16 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
         TashilSpacing.xl,
       ),
       children: [
-        Text(BranchReportTexts.sheetTitle, style: text.titleLarge),
+        Text(l.branchReportSheetTitle, style: text.titleLarge),
         const SizedBox(height: TashilSpacing.sm),
         Text(
-          BranchReportTexts.sheetIntro,
+          l.branchReportSheetIntro,
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         if (widget.at.isMocked) ...[
           const SizedBox(height: TashilSpacing.sm),
           Text(
-            BranchReportTexts.mockedWarning,
+            l.branchReportMockedWarning,
             style: text.bodyMedium?.copyWith(color: scheme.error),
           ),
         ],
@@ -305,8 +303,8 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
                   subtitle: Text(
                     [
                       if (b.id == widget.suggestedBranchId)
-                        BranchReportTexts.nearest,
-                      _distanceLabel(b),
+                        l.branchReportNearest,
+                      _distanceLabel(l, b),
                     ].where((s) => s.isNotEmpty).join(' · '),
                   ),
                 ),
@@ -319,15 +317,15 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
           maxLength: 500,
           minLines: 1,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: BranchReportTexts.noteLabel,
-            hintText: BranchReportTexts.noteHint,
+          decoration: InputDecoration(
+            labelText: l.branchReportNoteLabel,
+            hintText: l.branchReportNoteHint,
           ),
         ),
         if (_error != null) ...[
           const SizedBox(height: TashilSpacing.sm),
           Text(
-            _error!,
+            _errorText(l, _error!),
             key: const ValueKey('branch_report_error'),
             style: text.bodyMedium?.copyWith(color: scheme.error),
           ),
@@ -343,7 +341,7 @@ class _ReportBranchLocationSheetState extends State<ReportBranchLocationSheet> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text(BranchReportTexts.send),
+                : Text(l.branchReportSend),
           ),
         ),
       ],

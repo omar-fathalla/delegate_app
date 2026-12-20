@@ -56,6 +56,7 @@ import {
   ReminderKind,
   type SubscriptionInvoiceUserCandidate,
 } from "./subscription_reminder_logic";
+import {requestTypeOf, requestTypeValue} from "./request_type";
 
 type Db = admin.firestore.Firestore;
 type Data = Record<string, unknown>;
@@ -458,7 +459,7 @@ export async function computeQuote(
   // failed / expired / refunded / voided: coverage was released; the same
   // (still pending) request may be paid again.
   if (!["pending", "failed", "expired", "refunded", "voided"].includes(status)) throw new QuoteError("not_payable");
-  const type = str(data.requestType || REQUEST_TYPE_NEW);
+  const type = requestTypeOf(data);
   if (type !== REQUEST_TYPE_NEW && type !== REQUEST_TYPE_RENEWAL) throw new QuoteError("not_payable");
   // TAS-727: a free_chain request is never priced (waived by verifyFreeChainRequest).
   if (isFreeChainMethod(data)) throw new QuoteError("not_payable");
@@ -974,7 +975,7 @@ export async function finalizeTerminalRenewal(db: Db, requestId: string, reason:
     const snap = await tx.get(db.collection(REQUESTS).doc(requestId));
     if (!snap.exists) return;
     const data = snap.data() as Data;
-    if (str(data.requestType) !== REQUEST_TYPE_RENEWAL) return;
+    if (requestTypeOf(data) !== REQUEST_TYPE_RENEWAL) return;
     if (str(data.paymentStatus) === "paid") return;
     const periodCode = str(data.periodCode);
     const uids = coveredUids(requestId, data);
@@ -995,7 +996,7 @@ export async function finalizeRenewalOnStatusChange(
   before: Data,
   after: Data,
 ): Promise<void> {
-  if (str(after.requestType || after.request_type) !== REQUEST_TYPE_RENEWAL) return;
+  if (requestTypeOf(after) !== REQUEST_TYPE_RENEWAL) return;
   const status = str(after.status);
   if (status !== "rejected" && status !== "cancelled") return;
   const payment = str(after.paymentStatus);
@@ -1569,7 +1570,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       return "rejected";
     }
     const hadReversal = wasReversed || reversalMark !== null;
-    const isRenewal = str(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
+    const isRenewal = requestTypeValue(req.get("requestType")) === REQUEST_TYPE_RENEWAL;
     const stealsCoverage = periodCode && uids.length && covs.some((s) => !canClaimCoverage(s, p.requestId));
     history(true);
     tx.update(reqRef, {
@@ -1602,7 +1603,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       // TAS-586: only a clean payment made after this code is live joins the
       // auto-approval queue (a request paid before stays a manual approval).
       ...(!isRenewal && !stealsCoverage &&
-        str(req.get("requestType") || "new_delegate") === "new_delegate" &&
+        requestTypeValue(req.get("requestType")) === REQUEST_TYPE_NEW &&
         str(req.get("paymentMethod")) === "paymob" ? {autoApproveQueue: "pending"} : {}),
       updatedAt: ts,
     });
@@ -1775,7 +1776,7 @@ export async function applyPaidRequest(db: Db, requestId: string, asOf?: Date): 
   const period = parsePeriodCode(data.periodCode);
   if (!period) return 0;
   const now = resolveApplyAsOf(asOf, data);
-  const isRenewal = str(data.requestType) === REQUEST_TYPE_RENEWAL;
+  const isRenewal = requestTypeOf(data) === REQUEST_TYPE_RENEWAL;
   const byCompany = isCompanyDeduction(data);
   // Only drop the expiry hold when the payment is for the current period.
   // An advance payment for the next period must not reactivate early.

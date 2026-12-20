@@ -24,12 +24,24 @@ appId: com.tashil.delegate.dev
 - tapOn: "الكل.*"
 
 # Search by delegate name, then clear.
+# TAS-872: this marketing account is bound to company alpha, and since TAS-570
+# the branch attendance is filtered to its company. beta 1 checks in on the
+# same branch for company beta (seed-marketing-journey-data.js), so it must
+# NOT show here: company isolation.
+- tapOn: "ابحث باسم المندوب أو الشركة"
+- inputText: "alpha 2"
+- extendedWaitUntil:
+    visible: ".*Fake Delegate alpha 2.*"
+    timeout: 15000
+- tapOn: "مسح البحث"
+# «مسح البحث» drops the focus: tap the field again before typing.
 - tapOn: "ابحث باسم المندوب أو الشركة"
 - inputText: "beta 1"
+# Wait for the search to finish before checking beta 1 is absent.
 - extendedWaitUntil:
-    visible: ".*Fake Delegate beta 1.*"
+    visible: "لا توجد عناصر مطابقة.*"
     timeout: 15000
-- assertNotVisible: ".*Fake Delegate alpha 1.*"
+- assertNotVisible: ".*Fake Delegate beta 1.*"
 - tapOn: "مسح البحث"
 # TAS-403: «مسح البحث» drops the focus, so the keyboard is already closed and
 # no dialog below may bring it back. No hideKeyboard: on Android it presses
@@ -58,13 +70,13 @@ appId: com.tashil.delegate.dev
 
 # Delegate row opens the read-only attendance history. TAS-410: a seeded
 # delegate (seed-marketing-journey-data.js checks in alpha-1, alpha-2 and
-# beta-1 every run); beta 2 has no seeded check-in and was only there by
-# chance.
+# beta-1 every run). TAS-872: alpha 1, since beta 1 (company beta) is hidden
+# from this company-alpha account.
 - scrollUntilVisible:
-    element: ".*Fake Delegate beta 1.*"
+    element: ".*Fake Delegate alpha 1.*"
     direction: DOWN
     timeout: 15000
-- tapOn: ".*Fake Delegate beta 1.*"
+- tapOn: ".*Fake Delegate alpha 1.*"
 - extendedWaitUntil:
     visible: ".*الحضور.*"
     timeout: 30000
@@ -100,10 +112,11 @@ appId: com.tashil.delegate.dev
 # Remove the branch, then add it back.
 - tapOn: "خيارات الفرع"
 - tapOn: "إزالة الفرع من القائمة"
+# TAS-1038 made this an AlertDialog: title «إزالة الفرع من القائمة», confirm «إزالة» (TAS-1050).
 - extendedWaitUntil:
-    visible: "حذف الفرع"
+    visible: "إزالة"
     timeout: 15000
-- tapOn: "حذف"
+- tapOn: "إزالة"
 - extendedWaitUntil:
     visible: "لم تضف أي فرع بعد|ابحث عن فرع.*"
     timeout: 30000

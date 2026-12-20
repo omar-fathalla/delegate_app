@@ -136,30 +136,55 @@ class _HrWebHeaderBellState extends State<HrWebHeaderBell> {
     final cs = Theme.of(context).colorScheme;
     final iconColor = cs.onSurfaceVariant;
     final unread = widget.unread;
-    return Badge(
-      key: const ValueKey('hr_web_header_notifications_badge'),
-      isLabelVisible: unread > 0 && !hideCount,
-      label: Text('$unread'),
-      child: IconButton(
-        key: const ValueKey('hr_web_header_notifications'),
-        focusNode: _focus,
-        tooltip: AppLocalizations.of(context)?.notifications ?? 'الإشعارات',
-        onPressed: widget.onPressed,
-        icon: Icon(
-          Symbols.notifications_rounded,
-          size: widget.toolbar ? 20 : 24,
-          color: iconColor,
-        ),
-        style: widget.toolbar
-            ? IconButton.styleFrom(
-                foregroundColor: iconColor,
-                backgroundColor: cs.surfaceContainerHigh.withValues(alpha: 0.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(HrRadius.chip),
-                ),
-              )
-            : IconButton.styleFrom(foregroundColor: iconColor),
+    final button = IconButton(
+      key: const ValueKey('hr_web_header_notifications'),
+      focusNode: _focus,
+      tooltip: AppLocalizations.of(context)?.notifications ?? 'الإشعارات',
+      onPressed: widget.onPressed,
+      icon: Icon(
+        Symbols.notifications_rounded,
+        size: widget.toolbar ? 20 : 24,
+        color: iconColor,
       ),
+      style: widget.toolbar
+          ? IconButton.styleFrom(
+              foregroundColor: iconColor,
+              backgroundColor: cs.surfaceContainerHigh.withValues(alpha: 0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(HrRadius.chip),
+              ),
+            )
+          : IconButton.styleFrom(foregroundColor: iconColor),
+    );
+    // TAS-989: the count sits inside the button's own box at every font
+    // size. A plain `Badge` hangs its label past the button's end edge, and
+    // at a 200% font the label grew over the user name next to the bell. The
+    // count is a tiny label, not body text, so its font stops at 150%, and
+    // `FittedBox` shrinks it further if it would still not fit.
+    return Stack(
+      children: [
+        button,
+        if (unread > 0 && !hideCount)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.topEnd,
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.5,
+                    child: Badge.count(
+                      key: const ValueKey('hr_web_header_notifications_badge'),
+                      count: unread,
+                      maxCount: 99,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

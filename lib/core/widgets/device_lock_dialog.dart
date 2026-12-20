@@ -33,6 +33,12 @@ class DeviceLockDialog extends StatefulWidget {
   /// again from the server's answer. Null hides the button.
   final VoidCallback? onRetry;
 
+  /// TAS-736 review: opened while signed out (the saved session was cleared
+  /// on the splash). The client cannot file or read a request then, so the
+  /// dialog only sends the delegate to the login form, whose server login
+  /// files the request.
+  final bool signedOut;
+
   const DeviceLockDialog({
     super.key,
     this.boundDeviceModel,
@@ -44,6 +50,7 @@ class DeviceLockDialog extends StatefulWidget {
     this.launch,
     this.now,
     this.onRetry,
+    this.signedOut = false,
   });
 
   static Future<void> show(
@@ -55,6 +62,7 @@ class DeviceLockDialog extends StatefulWidget {
     bool requestAlreadyFiled = false,
     DeviceMismatchFailure? mismatch,
     VoidCallback? onRetry,
+    bool signedOut = false,
   }) {
     // TAS-349 (C-27): kit dialog transition.
     return showTashilDialog<void>(
@@ -68,6 +76,7 @@ class DeviceLockDialog extends StatefulWidget {
         requestAlreadyFiled: requestAlreadyFiled,
         mismatch: mismatch,
         onRetry: onRetry,
+        signedOut: signedOut,
       ),
     );
   }
@@ -88,6 +97,10 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
   }
 
   Future<void> _checkExistingRequest() async {
+    if (widget.signedOut) {
+      if (mounted) setState(() => _isChecking = false);
+      return;
+    }
     if (widget.requestAlreadyFiled) {
       if (mounted) {
         setState(() {
@@ -154,12 +167,23 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
 
     setState(() => _isSubmitting = true);
     try {
-      await DeviceBindingService.submitUnbindRequest(
+      final created = await DeviceBindingService.submitUnbindRequest(
         delegate: widget.delegate!,
         currentDeviceModel: widget.currentDeviceModel,
       );
+      // TAS-736 review: false is also «the lookup failed», so «sent» is
+      // said only for a new request or one that is really pending.
+      final sent = created ||
+          await DeviceBindingService.hasPendingUnbindRequest(
+            widget.delegate!.uid,
+          );
       if (!mounted) return;
-      _closeWithSubmittedMessage();
+      if (sent) {
+        _closeWithSubmittedMessage();
+      } else {
+        setState(() => _isSubmitting = false);
+        showTashilSnackBar(context, _l10n.deviceLockNotSent);
+      }
     } catch (e, st) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
@@ -387,7 +411,24 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                 block,
               ],
               const SizedBox(height: TashilSpacing.lg),
-              if (widget.onRetry != null) ...[
+              if (widget.signedOut) ...[
+                Text(
+                  _l10n.deviceLockSignInHint,
+                  key: const Key('device_lock_sign_in_hint'),
+                  textAlign: TextAlign.center,
+                  style: tt.bodyMedium?.copyWith(color: colorScheme.onSurface),
+                ),
+                const SizedBox(height: TashilSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('device_lock_go_to_login'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.login_rounded),
+                    label: Text(_l10n.deviceLockGoToLoginButton),
+                  ),
+                ),
+              ] else if (widget.onRetry != null) ...[
                 Text(
                   _l10n.deviceLockRetryHint,
                   key: const Key('device_lock_retry_hint'),
@@ -400,15 +441,21 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     key: const Key('device_lock_retry'),
-                    onPressed: _isSubmitting ? null : _retryLogin,
+                    // TAS-736 review 3: off until the pending check ends.
+                    onPressed: (_isSubmitting || _isChecking)
+                        ? null
+                        : _retryLogin,
                     icon: const Icon(Icons.refresh_rounded),
                     label: Text(_l10n.deviceLockRetryButton),
                   ),
                 ),
                 const SizedBox(height: TashilSpacing.sm),
               ],
-              // Mandatory unbind-request button (not dismissible).
-              if (_isChecking)
+              // Mandatory unbind-request button (not dismissible). Signed
+              // out, the login form files the request instead.
+              if (widget.signedOut)
+                const SizedBox.shrink()
+              else if (_isChecking)
                 const SizedBox(
                   height: 48,
                   child: Center(child: LoadingIndicator(size: 32)),

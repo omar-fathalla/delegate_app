@@ -91,3 +91,41 @@ class ApprovalFollowUpFailure extends Failure {
   const ApprovalFollowUpFailure(super.message, {required this.retry});
   final Future<Either<Failure, void>> Function() retry;
 }
+
+/// TAS-838: why approving or rejecting a subscription request failed, so the
+/// screen shows it in the app language (`subscriptionDecisionFailureText`).
+/// [message] keeps the Arabic text, without the raw exception (that goes to
+/// the log only).
+abstract final class SubscriptionDecisionReason {
+  static const renewalAutoApproved = 'renewal_auto_approved';
+  static const paymentNotSettled = 'payment_not_settled';
+  static const chainUnavailable = 'chain_unavailable';
+  static const addOrgNeedsSubscription = 'add_org_needs_subscription';
+  static const registerCompanyDenied = 'register_company_denied';
+  static const approvalDenied = 'approval_denied';
+  static const addOrgStaleId = 'add_org_stale_id';
+  static const followUpRetryFailed = 'follow_up_retry_failed';
+  static const approveFailed = 'approve_failed';
+  static const rejectFailed = 'reject_failed';
+  static const companyDeductionFailed = 'company_deduction_failed';
+  static const deleteFailed = 'delete_failed';
+  static const deleteRejectFailed = 'delete_reject_failed';
+
+  /// TAS-1007: the request's receipt code is held by another request or
+  /// delegate (the web refuses the same approval), or could not be checked.
+  static const receiptCodeTaken = 'receipt_code_taken';
+  static const receiptCheckFailed = 'receipt_check_failed';
+
+  /// [SubscriptionDecisionFailure.message] is the server's own text (Arabic).
+  static const serverMessage = 'server_message';
+}
+
+class SubscriptionDecisionFailure extends ServerFailure {
+  const SubscriptionDecisionFailure(super.message, this.reason);
+
+  /// One of [SubscriptionDecisionReason].
+  final String reason;
+
+  @override
+  List<Object> get props => [message, reason];
+}

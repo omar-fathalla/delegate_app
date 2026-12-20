@@ -286,6 +286,8 @@ class _LoginScreenState extends State<LoginScreen>
               formKey: _formKey,
               shakeKey: _shakeKey,
               phoneController: _phoneController,
+              phoneCountry: _phoneCountry,
+              onPhoneCountryChanged: (c) => setState(() => _phoneCountry = c),
               passwordController: _passwordController,
               obscurePassword: _obscurePassword,
               rememberMe: _rememberMe,
@@ -1146,9 +1148,13 @@ class _LoginScreenState extends State<LoginScreen>
       final outcome = await StaffPasswordResetApi().request(phone);
       if (!context.mounted) return;
       if (outcome != StaffResetOutcome.invalidPhone) {
-        showTashilSnackBarOn(messenger, outcome == StaffResetOutcome.failed
-                ? l10n.resetLinkFailed
-                : l10n.resetLinkSentIfRegistered);
+        showTashilSnackBarOn(messenger, switch (outcome) {
+          StaffResetOutcome.failed => l10n.resetLinkFailed,
+          // TAS-1035: App Check rejected the request.
+          StaffResetOutcome.appCheck => l10n.appCheckRejected,
+          StaffResetOutcome.sent ||
+          StaffResetOutcome.invalidPhone => l10n.resetLinkSentIfRegistered,
+        });
         return;
       }
     }

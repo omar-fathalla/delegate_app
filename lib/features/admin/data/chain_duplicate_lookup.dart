@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Per-chain duplicate check under one company (national ID or phone).
@@ -214,8 +215,8 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
     final holding = snap.docs.where((doc) {
       final data = doc.data();
       if (data['delegateDeletedAt'] != null) return false;
-      final type = (data['requestType'] ?? '').toString().trim().toLowerCase();
-      return type != 'delete_delegate';
+      // TAS-780: read like the rules and requestHoldsIdentity on the server.
+      return requestTypeOf(data) != 'delete_delegate';
     }).toList();
     if (holding.isNotEmpty) pendingInCompany = true;
     for (final doc in holding) {

@@ -127,7 +127,11 @@ class DelegateTrackingSession extends Equatable {
   static const Duration staleAfter = Duration(minutes: 15);
 
   /// True when the delegate is still checked in but the phone stopped sending.
+  ///
+  /// TAS-707: a delegate the supervisor paused sends nothing on purpose, so
+  /// the card says «متوقف» only, never «التتبع واقف».
   bool isTrackingStaleAt(DateTime now) =>
+      isTrackingEnabled &&
       (currentStatus == TrackingStatus.insideZone ||
           currentStatus == TrackingStatus.outsideZone ||
           currentStatus == TrackingStatus.forgotSignature) &&

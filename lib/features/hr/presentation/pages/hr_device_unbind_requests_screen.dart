@@ -311,6 +311,7 @@ class _HRDeviceUnbindRequestsScreenState
                       ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
+                            tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
                               icon: const Icon(Icons.clear_rounded, size: 16),
                               onPressed: () {
                                 _searchController.clear();
@@ -439,6 +440,12 @@ class _HRDeviceUnbindRequestsScreenState
       statusColor = colorScheme.primary;
       statusLabel = 'تم الربط';
       statusIcon = Icons.phonelink_lock_rounded;
+    } else if (status == 'cancelled') {
+      // TAS-545: closed by the server after a bind (or a deleted delegate):
+      // a neutral label, not «قيد المراجعة».
+      statusColor = colorScheme.onSurfaceVariant;
+      statusLabel = DeviceUnbindLabels.of(context).statusCancelled;
+      statusIcon = Icons.do_not_disturb_on_outlined;
     } else {
       statusColor = HrStatusColors.of(context).warning;
       statusLabel = 'قيد المراجعة';
@@ -675,9 +682,9 @@ class _HRDeviceUnbindRequestsScreenState
                       ),
                       onPressed: () => _rejectRequest(req),
                       icon: const Icon(Icons.close_rounded, size: 18),
-                      label: const Text(
-                        DeviceUnbindLabels.reject,
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      label: Text(
+                        DeviceUnbindLabels.of(context).reject,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -693,9 +700,9 @@ class _HRDeviceUnbindRequestsScreenState
                       ),
                       onPressed: () => _approveRequest(req),
                       icon: const Icon(Icons.check_circle_rounded, size: 18),
-                      label: const Text(
-                        DeviceUnbindLabels.approve,
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                      label: Text(
+                        DeviceUnbindLabels.of(context).approve,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -726,7 +733,7 @@ class _HRDeviceUnbindRequestsScreenState
             context: context,
             builder: (ctx) => AlertDialog(
               icon: const Icon(Icons.phonelink_erase_rounded),
-              title: const Text(DeviceUnbindLabels.approveTitle),
+              title: Text(DeviceUnbindLabels.of(context).approveTitle),
               content: Text(
                 'هل تريد الموافقة على طلب فك ارتباط جهاز "$delegateName"؟\n\n'
                 'سيتم إلغاء قفل الجهاز القديم فوراً، وإشعار المندوب ليتمكن من الدخول من جهازه الجديد واعتماده تلقائياً.',
@@ -734,12 +741,12 @@ class _HRDeviceUnbindRequestsScreenState
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text(DeviceUnbindLabels.cancel),
+                  child: Text(DeviceUnbindLabels.of(context).cancel),
                 ),
                 TextButton(
                   key: const ValueKey('device_unbind_confirm_approve'),
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text(DeviceUnbindLabels.approve),
+                  child: Text(DeviceUnbindLabels.of(context).approve),
                 ),
               ],
             ),
@@ -757,10 +764,15 @@ class _HRDeviceUnbindRequestsScreenState
         adminName: widget.hrDelegate.fullName.isNotEmpty
             ? widget.hrDelegate.fullName
             : widget.hrDelegate.firstName,
+        firestore: widget.firestore,
       );
 
       if (mounted) {
         showTashilSnackBar(context, 'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح');
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {
@@ -782,7 +794,7 @@ class _HRDeviceUnbindRequestsScreenState
             context: context,
             builder: (ctx) => AlertDialog(
               icon: const Icon(Icons.block_rounded),
-              title: const Text(DeviceUnbindLabels.rejectTitle),
+              title: Text(DeviceUnbindLabels.of(context).rejectTitle),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -801,12 +813,12 @@ class _HRDeviceUnbindRequestsScreenState
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text(DeviceUnbindLabels.cancel),
+                  child: Text(DeviceUnbindLabels.of(context).cancel),
                 ),
                 TextButton(
                   key: const ValueKey('device_unbind_confirm_reject'),
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text(DeviceUnbindLabels.confirmReject),
+                  child: Text(DeviceUnbindLabels.of(context).confirmReject),
                 ),
               ],
             ),
@@ -823,10 +835,15 @@ class _HRDeviceUnbindRequestsScreenState
             ? widget.hrDelegate.fullName
             : widget.hrDelegate.firstName,
         reason: reasonController.text.trim(),
+        firestore: widget.firestore,
       );
 
       if (mounted) {
         showTashilSnackBar(context, 'تم رفض طلب فك ارتباط جهاز "$delegateName"');
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {
@@ -852,13 +869,13 @@ class _HRDeviceUnbindRequestsScreenState
             key: const ValueKey('device_unbind_reject'),
             onPressed: () => _rejectRequest(req),
             icon: const Icon(Icons.close_rounded, size: 18),
-            label: const Text(DeviceUnbindLabels.reject),
+            label: Text(DeviceUnbindLabels.of(context).reject),
           ),
           FilledButton.icon(
             key: const ValueKey('device_unbind_approve'),
             onPressed: () => _approveRequest(req),
             icon: const Icon(Icons.check_rounded, size: 18),
-            label: const Text(DeviceUnbindLabels.approve),
+            label: Text(DeviceUnbindLabels.of(context).approve),
           ),
         ],
       ),
@@ -870,7 +887,7 @@ class _HRDeviceUnbindRequestsScreenState
   Future<bool?> _confirmApproveWeb(String delegateName) {
     return showHrAdaptiveSheet<bool>(
       context: context,
-      title: DeviceUnbindLabels.approveTitle,
+      title: DeviceUnbindLabels.of(context).approveTitle,
       builder: (ctx) => Text(
         'هل تريد الموافقة على طلب فك ارتباط جهاز "$delegateName"؟\n\n'
         'سيتم إلغاء قفل الجهاز القديم، وإشعار المندوب ليتمكن من الدخول من جهازه الجديد.',
@@ -882,12 +899,12 @@ class _HRDeviceUnbindRequestsScreenState
       actions: (ctx) => [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text(DeviceUnbindLabels.cancel),
+          child: Text(DeviceUnbindLabels.of(context).cancel),
         ),
         FilledButton(
           key: const ValueKey('device_unbind_confirm_approve'),
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text(DeviceUnbindLabels.approve),
+          child: Text(DeviceUnbindLabels.of(context).approve),
         ),
       ],
     );
@@ -901,7 +918,7 @@ class _HRDeviceUnbindRequestsScreenState
   ) {
     return showHrAdaptiveSheet<bool>(
       context: context,
-      title: DeviceUnbindLabels.rejectTitle,
+      title: DeviceUnbindLabels.of(context).rejectTitle,
       builder: (ctx) {
         final theme = Theme.of(ctx);
         return Column(
@@ -933,7 +950,7 @@ class _HRDeviceUnbindRequestsScreenState
         return [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(DeviceUnbindLabels.cancel),
+            child: Text(DeviceUnbindLabels.of(context).cancel),
           ),
           FilledButton(
             key: const ValueKey('device_unbind_confirm_reject'),
@@ -942,7 +959,7 @@ class _HRDeviceUnbindRequestsScreenState
               foregroundColor: colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(DeviceUnbindLabels.confirmReject),
+            child: Text(DeviceUnbindLabels.of(context).confirmReject),
           ),
         ];
       },

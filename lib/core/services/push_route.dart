@@ -44,6 +44,24 @@ String? pushValue(Map<String, dynamic> data, String key) {
   return value;
 }
 
+/// TAS-532: the chain a task link names (`?org=`), or null when it is
+/// missing, empty, the text "null", or not a single path segment.
+String? taskOrgParam(String? raw) {
+  final value = raw?.trim() ?? '';
+  if (value.isEmpty || value == 'null' || value.contains('/')) return null;
+  return value;
+}
+
+/// TAS-532: `/tasks/<id>`, with `?org=<chain>` when [org] is a usable chain
+/// id ([taskOrgParam]), so the loader reads the task from its own chain.
+String taskLocation(String taskId, {String? org}) {
+  final chain = taskOrgParam(org);
+  return Uri(
+    path: '/tasks/$taskId',
+    queryParameters: chain == null ? null : {'org': chain},
+  ).toString();
+}
+
 /// Roles that receive a new-request alert and review requests on the
 /// marketing permissions screen (same screen each role opens today:
 /// admin_main_screen.dart).
@@ -85,7 +103,8 @@ bool isPermissionRunningToday(PhotoPermission p, DateTime now) {
 
 /// The screen a tapped push opens, or null to stay where the app is.
 ///
-/// * `taskId` → `/tasks/<id>` (unchanged).
+/// * `taskId` → `/tasks/<id>?org=<organizationId>` ([taskLocation]; no
+///   `org` when the push has none, TAS-532).
 /// * `photo_permission` with a `permissionId`, by the signed-in [viewer]'s
 ///   role: company admin → supervisor list; chain admin, marketing roles and
 ///   technical support → marketing list; a delegate → the capture screen on
@@ -99,7 +118,11 @@ PushTarget? pushTargetFor(
   DateTime? now,
 }) {
   final taskId = pushValue(data, 'taskId');
-  if (taskId != null) return PushTarget('/tasks/$taskId');
+  if (taskId != null) {
+    return PushTarget(
+      taskLocation(taskId, org: pushValue(data, 'organizationId')),
+    );
+  }
 
   if (pushValue(data, 'type') != 'photo_permission') return null;
   final permissionId = pushValue(data, 'permissionId');

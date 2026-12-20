@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:animations/animations.dart';
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
@@ -670,7 +671,7 @@ class _MonthlyPhotoReportContentState
             child: _sectionHeader(
               icon: icon,
               title: _currentGroupMode == GroupMode.byDate
-                  ? DateFormat('EEEE، d MMMM', locale).format(DateTime.parse(k))
+                  ? fullDayDate(DateTime.parse(k), locale, withYear: false)
                   : k,
               count: grouped[k]!.length,
             ),

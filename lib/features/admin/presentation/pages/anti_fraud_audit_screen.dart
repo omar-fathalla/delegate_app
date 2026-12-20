@@ -21,6 +21,21 @@ import 'package:delegate_app/features/penalties/presentation/bloc/penalty_bloc.d
 import 'package:delegate_app/features/penalties/presentation/pages/admin_create_penalty_page.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+/// TAS-732: types written to `security_audit_logs` by a supervisor's own
+/// action (pausing / resuming tracking, clearing the fake-GPS flag). They
+/// are a trail of staff actions, not fraud attempts.
+const staffActionAuditTypes = {
+  'geofence_tracking_toggle',
+  'geofence_tracking_bulk_toggle',
+  'mock_location_review',
+};
+
+/// TAS-732: true for an audit entry that records a staff action, which the
+/// fraud log neither lists nor counts.
+bool isStaffActionAuditLog(Map<String, dynamic> log) =>
+    staffActionAuditTypes.contains((log['type'] ?? '').toString());
+
 class _CompanyContact {
   final String name;
   final String phone;
@@ -47,7 +62,8 @@ class AntiFraudAuditScreen extends StatefulWidget {
   /// Admin roles and mobile keep the default layout.
   final bool hrWebLayout;
 
-  /// Firestore for the audit log stream. Null uses the default instance;
+  /// Firestore for the audit log and unbind request streams. Null uses the
+  /// default instance;
   /// tests pass a fake one.
   final FirebaseFirestore? firestore;
 
@@ -65,6 +81,16 @@ class AntiFraudAuditScreen extends StatefulWidget {
 }
 
 class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
+  /// TAS-775: every label on this screen follows the app language.
+  AppLocalizations get _t => AppLocalizations.of(context)!;
+
+  /// Display label of a resolved branch ([kUnknownAuditBranch] stays the
+  /// internal value; only the label is translated).
+  String _branchLabel(String branch) => auditBranchLabel(branch, _t);
+
+  /// Display label of a stored `actionType`.
+  String _actionLabel(String action) => auditActionLabel(action, _t);
+
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _deviceSearchController = TextEditingController();
   String _searchQuery = '';
@@ -388,9 +414,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     required VoidCallback onTap,
   }) {
     return Tooltip(
-      message: isArabic
-          ? 'تم رصد محاولات تزييف في $daysCount ${daysCount == 1 ? "يوم واحد" : (daysCount == 2 ? "يومين مختلفين" : "أيام مختلفة")}'
-          : 'Spoofing detected on $daysCount distinct day${daysCount > 1 ? "s" : ""}',
+      message: _t.afFraudDaysTooltip(daysCount),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -436,6 +460,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       return _companyContactsCache[cacheKey]!;
     }
 
+    final t = _t;
     final List<_CompanyContact> contacts = [];
     final Set<String> seenPhones = {};
 
@@ -457,7 +482,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       seenPhones.add(normalized);
 
       contacts.add(_CompanyContact(
-        name: name.isNotEmpty ? name : (compName.isNotEmpty ? 'مسؤول $compName' : 'مشرف الشركة'),
+        name: name.isNotEmpty ? name : (compName.isNotEmpty ? t.afContactOfficial(compName) : t.afCompanySupervisor),
         phone: clean,
         role: role,
         branch: branch,
@@ -478,9 +503,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
           if (supPhone != null && supPhone.trim().isNotEmpty) {
             addContact(
-              name: supName?.trim().isNotEmpty == true ? supName!.trim() : 'المشرف المباشر للمندوب',
+              name: supName?.trim().isNotEmpty == true ? supName!.trim() : t.afDirectSupervisorOfDelegate,
               phone: supPhone,
-              role: 'المشرف المباشر للمندوب',
+              role: t.afDirectSupervisorOfDelegate,
             );
           }
 
@@ -494,9 +519,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     '${suData['firstName'] ?? ''} ${suData['lastName'] ?? ''}').toString().trim();
                 if (sPhone != null && sPhone.isNotEmpty) {
                   addContact(
-                    name: sName.isNotEmpty ? sName : 'المشرف المباشر',
+                    name: sName.isNotEmpty ? sName : t.afDirectSupervisor,
                     phone: sPhone,
-                    role: 'المشرف المباشر للمندوب',
+                    role: t.afDirectSupervisorOfDelegate,
                   );
                 }
               }
@@ -544,7 +569,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             final name = (uData['fullName'] ??
                 '${uData['firstName'] ?? ''} ${uData['lastName'] ?? ''}').toString().trim();
             final branch = (uData['branchName'] ?? uData['branch'])?.toString();
-            final roleTitle = isSupervisor ? 'مشرف الشركة' : 'مسؤول الشركة';
+            final roleTitle = isSupervisor ? t.afCompanySupervisor : t.afCompanyAdmin;
 
             addContact(
               name: name.isNotEmpty ? name : roleTitle,
@@ -592,9 +617,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
         if (cPhone != null && cPhone.isNotEmpty) {
           addContact(
-            name: cContact?.isNotEmpty == true ? cContact! : 'مشرف الشركة',
+            name: cContact?.isNotEmpty == true ? cContact! : t.afCompanySupervisor,
             phone: cPhone,
-            role: 'مشرف الشركة',
+            role: t.afCompanySupervisor,
           );
         }
       }
@@ -619,9 +644,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               '${dData['firstName'] ?? ''} ${dData['lastName'] ?? ''}').toString().trim();
           if (phone.isNotEmpty) {
             addContact(
-              name: name.isNotEmpty ? name : 'مشرف الشركة',
+              name: name.isNotEmpty ? name : t.afCompanySupervisor,
               phone: phone,
-              role: 'مشرف الشركة',
+              role: t.afCompanySupervisor,
             );
           }
         }
@@ -642,7 +667,6 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     showModalBottomSheet(
       context: context,
@@ -660,22 +684,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Drag Handle
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 12, bottom: 8),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-
+                // TAS-625: the drag handle comes from the sheet theme.
                 // Sheet Header
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   child: Row(
                     children: [
                       Container(
@@ -696,7 +708,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isArabic ? 'مشرفو ومسؤولو الشركة' : 'Company Supervisors & Contacts',
+                              _t.afContactsSheetTitle,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -704,12 +716,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             const SizedBox(height: 2),
                             Text(
                               companyName.isNotEmpty
-                                  ? (isArabic
-                                      ? 'شركة: $companyName (${contacts.length} أرقام متاحة)'
-                                      : 'Company: $companyName (${contacts.length} numbers)')
-                                  : (isArabic
-                                      ? 'قائمة الأرقام المتاحة (${contacts.length})'
-                                      : 'Available numbers (${contacts.length})'),
+                                  ? _t.afContactsSheetCompany(companyName, contacts.length)
+                                  : _t.afContactsSheetCount(contacts.length),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -719,7 +727,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.close_rounded),
-                        tooltip: isArabic ? 'إغلاق' : 'Close',
+                        tooltip: _t.afClose,
                         onPressed: () => Navigator.of(bottomSheetContext).pop(),
                       ),
                     ],
@@ -756,7 +764,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               child: Text(
                                 contact.name.trim().isNotEmpty
                                     ? contact.name.trim().characters.first
-                                    : 'م',
+                                    : _t.afContactAvatarFallback,
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
@@ -829,7 +837,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               children: [
                                 IconButton.filled(
                                   icon: const Icon(Icons.phone_rounded, size: 19),
-                                  tooltip: isArabic ? 'اتصال هاتفي' : 'Call',
+                                  tooltip: _t.afCall,
                                   onPressed: () {
                                     Navigator.of(bottomSheetContext).pop();
                                     _makePhoneCall(contact.phone);
@@ -838,7 +846,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 const SizedBox(width: 6),
                                 IconButton.filled(
                                   icon: const Icon(Icons.chat_rounded, size: 19),
-                                  tooltip: isArabic ? 'مراسلة عبر واتساب' : 'WhatsApp',
+                                  tooltip: _t.afWhatsApp,
                                   onPressed: () {
                                     Navigator.of(bottomSheetContext).pop();
                                     _openWhatsApp(contact.phone);
@@ -864,7 +872,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
   Future<void> _handleCompanyCall(BuildContext context, Map<String, dynamic> data) async {
     final companyName = _resolveCompanyName(data);
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final t = _t;
 
     showDialog(
       context: context,
@@ -884,7 +892,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 ),
                 const SizedBox(width: 16),
                 Text(
-                  isArabic ? 'جاري جلب أرقام مشرفي الشركة...' : 'Fetching company contacts...',
+                  t.afFetchingContacts,
                   style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
               ],
@@ -911,14 +919,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       showTashilSnackBar(
         context,
         companyName.isNotEmpty
-            ? (isArabic
-                ? 'لم يتم العثور على أرقام مسجلة لمشرفي شركة ($companyName).'
-                : 'No contact numbers found for supervisors of ($companyName).')
-            : (isArabic
-                ? 'لم يتم العثور على أرقام مسجلة لمشرفي الشركة.'
-                : 'No supervisor contacts found for this company.'),
+            ? t.afNoContactsForCompany(companyName)
+            : t.afNoContacts,
         actionLabel: hasPhone
-            ? (isArabic ? 'اتصال بالمندوب' : 'Call Delegate')
+            ? t.afCallDelegate
             : null,
         onAction: hasPhone ? () => _makePhoneCall(delegatePhone) : null,
       );
@@ -927,9 +931,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
     if (contacts.length == 1) {
       final contact = contacts.first;
-      showTashilSnackBar(context, isArabic
-                ? 'الاتصال بمشرف الشركة (${contact.name}): ${contact.phone}'
-                : 'Calling supervisor (${contact.name}): ${contact.phone}');
+      showTashilSnackBar(context, t.afCallingSupervisor(contact.name, contact.phone));
       _makePhoneCall(contact.phone);
       return;
     }
@@ -953,9 +955,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   }
 
   Future<void> _exportToCSV(List<Map<String, dynamic>> logs) async {
+    // TAS-775: the CSV follows the app language (headers, values, share text).
+    final t = _t;
     if (logs.isEmpty) {
       if (mounted) {
-        showTashilSnackBar(context, 'لا توجد سجلات لتصديرها حالياً');
+        showTashilSnackBar(context, t.afNoLogsToExport);
       }
       return;
     }
@@ -976,32 +980,32 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
       // CSV Header Row
       buffer.writeln([
-        'م',
-        'اسم المندوب',
-        'رقم الهاتف',
-        'الجهاز المستخدم',
-        'اسم الشركة',
-        'الفرع المرصود',
-        'تاريخ وتوقيت المحاولة',
-        'الإحداثيات المرصودة (Lat, Lng)',
-        'خط العرض (Latitude)',
-        'خط الطول (Longitude)',
-        'رابط خرائط جوجل (Google Maps)',
-        'موقع اتصال الإنترنت الفعلي (ISP & Location)',
-        'عنوان الـ IP',
-        'نوع العملية',
-        'حالة الرصد',
+        t.afCsvIndex,
+        t.afCsvDelegateName,
+        t.afCsvPhone,
+        t.afCsvDevice,
+        t.afCsvCompany,
+        t.afCsvBranch,
+        t.afCsvAttemptTime,
+        t.afCsvCoords,
+        t.afCsvLat,
+        t.afCsvLng,
+        t.afCsvMapLink,
+        t.afCsvNetwork,
+        t.afCsvIp,
+        t.afCsvActionType,
+        t.afCsvStatus,
       ].map(escapeCsv).join(','));
 
       // CSV Data Rows
       for (int i = 0; i < logs.length; i++) {
         final data = logs[i];
         final index = (i + 1).toString();
-        final delegateName = data['delegateName']?.toString() ?? 'غير محدد';
+        final delegateName = data['delegateName']?.toString() ?? t.afUnspecified;
         final delegatePhone = data['delegatePhone']?.toString() ?? '';
-        final deviceModel = data['deviceModel']?.toString() ?? 'غير معروف';
+        final deviceModel = data['deviceModel']?.toString() ?? t.afUnknown;
         final companyName = _resolveCompanyName(data);
-        final branchName = _resolveBranchName(data);
+        final branchName = auditBranchLabel(_resolveBranchName(data), t);
 
         // Attempt Timestamp
         final ts = (data['timestamp'] as Timestamp?)?.toDate();
@@ -1013,7 +1017,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         final effectiveDate = ts ?? realTs;
         final dateStr = effectiveDate != null
             ? DateFormat('yyyy-MM-dd  hh:mm a').format(effectiveDate)
-            : 'غير محدد';
+            : t.afUnspecified;
 
         // Coordinates & Map Link
         final lat = (data['latitude'] as num?)?.toDouble();
@@ -1034,8 +1038,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             ? networkLocation
             : (ipCity.isNotEmpty ? '$ipCity ($ipIsp)' : '');
         final ipAddress = data['ipAddress']?.toString() ?? '';
-        final actionType = data['actionType']?.toString() ?? 'تسجيل حضور/انصراف';
-        const status = 'محظورة (Fake GPS)';
+        final actionType = auditActionLabel(
+          data['actionType']?.toString() ?? 'تسجيل حضور/انصراف',
+          t,
+        );
+        final status = t.afCsvStatusBlocked;
 
         buffer.writeln([
           index,
@@ -1058,19 +1065,19 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
       final directory = await getTemporaryDirectory();
       final nowStr = DateFormat('yyyy_MM_dd_HHmm').format(DateTime.now());
-      final file = File('${directory.path}/تقرير_محاولات_تزييف_الموقع_$nowStr.csv');
+      final file = File('${directory.path}/fake_gps_audit_$nowStr.csv');
       await file.writeAsString(buffer.toString());
 
       if (mounted) {
         // ignore: deprecated_member_use
         await Share.shareXFiles(
           [XFile(file.path)],
-          text: 'تقرير سجلات كشف التزييف والأمان (Fake GPS Audit Report) - $nowStr',
+          text: t.afCsvShareText(nowStr),
         );
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'حدث خطأ أثناء تصدير الملف: $e');
+        showTashilSnackBar(context, t.afExportError('$e'));
       }
     } finally {
       if (mounted) {
@@ -1087,9 +1094,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     String? compId,
   }) async {
     final colorScheme = Theme.of(context).colorScheme;
+    final t = _t;
     if (delegateUid.trim().isEmpty) {
       if (context.mounted) {
-        showTashilSnackBar(context, 'تعذر تحديد معرف المندوب');
+        showTashilSnackBar(context, t.afDelegateIdMissing);
       }
       return;
     }
@@ -1102,14 +1110,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           children: [
             Icon(Icons.phonelink_erase_rounded, color: colorScheme.primary, size: 28),
             const SizedBox(width: 8),
-            Text('فك ربط الجهاز', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold,)),
+            Text(t.afUnbindDeviceTitle, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold,)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('هل أنت متأكد من فك ربط جهاز المندوب "$delegateName"؟'),
+            Text(t.afUnbindDeviceConfirm(delegateName)),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(10),
@@ -1124,7 +1132,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'سيتمكن المندوب من ربط جهازه الجديد تلقائياً بمجرد تسجيل دخوله القادم.',
+                      t.afUnbindDeviceInfo,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(),
                     ),
                   ),
@@ -1136,11 +1144,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(_t.afCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('تأكيد فك الربط'),
+            child: Text(t.afConfirmUnbind),
           ),
         ],
       ),
@@ -1185,20 +1193,21 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         }
 
         if (context.mounted) {
-          showTashilSnackBar(context, 'تم فك ربط جهاز المندوب "$delegateName" بنجاح. يستطيع الآن الدخول من هاتفه الجديد.');
+          showTashilSnackBar(context, t.afUnbindDeviceDone(delegateName));
         }
       } catch (e) {
         if (context.mounted) {
-          showTashilSnackBar(context, 'حدث خطأ أثناء فك الربط: $e');
+          showTashilSnackBar(context, t.afUnbindDeviceError('$e'));
         }
       }
     }
   }
 
   Future<void> _deleteAuditLog(BuildContext context, String docId, String delegateName) async {
+    final t = _t;
     if (docId.trim().isEmpty) {
       if (context.mounted) {
-        showTashilSnackBar(context, 'تعذر تحديد معرف السجل الأمني');
+        showTashilSnackBar(context, t.afLogIdMissing);
       }
       return;
     }
@@ -1208,16 +1217,16 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.delete_forever_rounded),
-        title: const Text('حذف السجل الأمني'),
-        content: Text('هل أنت متأكد من حذف سجل المخالفة الأمني للمندوب "$delegateName"؟'),
+        title: Text(t.afDeleteLogTitle),
+        content: Text(t.afDeleteLogConfirm(delegateName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(_t.afCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('تأكيد الحذف'),
+            child: Text(t.afConfirmDelete),
           ),
         ],
       ),
@@ -1227,11 +1236,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       try {
         await FirebaseFirestore.instance.collection('security_audit_logs').doc(docId).delete();
         if (context.mounted) {
-          showTashilSnackBar(context, 'تم حذف السجل الأمني بنجاح');
+          showTashilSnackBar(context, t.afDeleteLogDone);
         }
       } catch (e) {
         if (context.mounted) {
-          showTashilSnackBar(context, 'حدث خطأ أثناء الحذف: $e');
+          showTashilSnackBar(context, t.afDeleteLogError('$e'));
         }
       }
     }
@@ -1248,15 +1257,16 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final delegateName = data['delegateName']?.toString() ?? '';
     final resolvedBranchName = _resolveBranchName(data);
     String resolvedBranchUid = data['branchUID']?.toString() ?? '';
-    if (resolvedBranchUid.isEmpty && resolvedBranchName != 'غير محدد') {
+    if (resolvedBranchUid.isEmpty && resolvedBranchName != kUnknownAuditBranch) {
       final match = _branchesList.firstWhere(
         (b) => b['name'] == resolvedBranchName,
         orElse: () => {'id': ''},
       );
       resolvedBranchUid = (match['id'] as String?) ?? '';
     }
-    final deviceModel = data['deviceModel']?.toString() ?? 'جهاز غير محدد';
-    final actionType = data['actionType']?.toString() ?? 'تسجيل الحضور/الانصراف';
+    final t = _t;
+    final deviceModel = data['deviceModel']?.toString() ?? t.afUnspecifiedDevice;
+    final actionType = _actionLabel(data['actionType']?.toString() ?? 'تسجيل الحضور/الانصراف');
 
     final networkLocation = data['networkLocation']?.toString() ?? '';
 
@@ -1269,31 +1279,24 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         ? DateFormat('yyyy-MM-dd  hh:mm a').format(effectiveRealDate)
         : '';
 
-    final String daysSummary;
-    if (distinctDaysCount == 1) {
-      daysSummary = 'يوم واحد (1)';
-    } else if (distinctDaysCount == 2) {
-      daysSummary = 'يومان (2)';
-    } else {
-      daysSummary = '$distinctDaysCount أيام';
-    }
+    final daysSummary = t.afDaysCount(distinctDaysCount);
 
     final incidentBuffer = StringBuffer();
-    incidentBuffer.write('تم رصد محاولة تزييف موقع جغرافي (Fake GPS) بواسطة جهاز ($deviceModel)');
+    incidentBuffer.write(t.afIncidentDetected(deviceModel));
     if (actionType.isNotEmpty) {
-      incidentBuffer.write(' أثناء $actionType');
+      incidentBuffer.write(t.afIncidentDuring(actionType));
     }
-    if (resolvedBranchName.isNotEmpty && resolvedBranchName != 'غير محدد') {
-      incidentBuffer.write(' بفرع $resolvedBranchName');
+    if (resolvedBranchName.isNotEmpty && resolvedBranchName != kUnknownAuditBranch) {
+      incidentBuffer.write(t.afIncidentAtBranch(_branchLabel(resolvedBranchName)));
     }
     if (realDateStr.isNotEmpty) {
-      incidentBuffer.write(' بتاريخ $realDateStr');
+      incidentBuffer.write(t.afIncidentOnDate(realDateStr));
     }
     if (networkLocation.isNotEmpty) {
-      incidentBuffer.write('، مع رصد اتصاله بالإنترنت من موقع ($networkLocation)');
+      incidentBuffer.write(t.afIncidentNetwork(networkLocation));
     }
-    incidentBuffer.write('، مع توثيق رصد تزييف الموقع للمندوب في ($daysSummary منفصلة)');
-    incidentBuffer.write('، وتم اعتراض الإحداثيات وتوثيق الواقعة في سجل الأمان.');
+    incidentBuffer.write(t.afIncidentDays(daysSummary));
+    incidentBuffer.write(t.afIncidentEnd);
 
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -1306,7 +1309,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             initialDelegateId: delegateUid.isNotEmpty ? delegateUid : null,
             initialDelegateName: delegateName.isNotEmpty ? delegateName : null,
             initialBranchId: resolvedBranchUid.isNotEmpty ? resolvedBranchUid : null,
-            initialBranchName: resolvedBranchName != 'غير محدد' ? resolvedBranchName : null,
+            initialBranchName: resolvedBranchName != kUnknownAuditBranch ? resolvedBranchName : null,
             initialViolationId: 28, // بند تزييف موقع الحضور والانصراف (Fake GPS) - 200 جنيه
             initialIncidentDetails: incidentBuffer.toString(),
           ),
@@ -1384,6 +1387,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             return orgId.isNotEmpty && orgId != widget.delegate.organizationUID;
           });
         }
+        // TAS-732: staff actions share the collection; they are not fraud
+        // attempts, so they are neither listed nor counted here.
+        allLogs.removeWhere(isStaffActionAuditLog);
 
         // 2. Sort by timestamp descending in memory (0ms)
         allLogs.sort((a, b) {
@@ -1470,7 +1476,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           if (dev.isNotEmpty && dev != 'Unknown Device') uniqueDevices.add(dev);
 
           final bName = _resolveBranchName(item).trim();
-          if (bName.isNotEmpty && bName != 'غير محدد') {
+          if (bName.isNotEmpty && bName != kUnknownAuditBranch) {
             detectedBranchesSet.add(bName);
           }
         }
@@ -1531,7 +1537,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  isArabic ? 'سجل الأمان وكشف التزييف' : 'Security & Anti-Fraud Logs',
+                                  _t.afTitle,
                                   style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold,),
                                 ),
                                 if (widget.delegate.companyName.isNotEmpty)
@@ -1544,7 +1550,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.refresh_rounded),
-                            tooltip: isArabic ? 'تحديث' : 'Refresh',
+                            tooltip: _t.afRefresh,
                             onPressed: () => setState(() {}),
                           ),
                           IconButton(
@@ -1558,7 +1564,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                     ),
                                   )
                                 : const Icon(Icons.file_download_outlined),
-                            tooltip: isArabic ? 'تصدير إكسيل' : 'Export Excel',
+                            tooltip: _t.afExportExcel,
                             onPressed: (_isExporting || _currentFilteredLogs.isEmpty)
                                 ? null
                                 : () => _exportToCSV(_currentFilteredLogs),
@@ -1664,9 +1670,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      isArabic
-                                          ? 'نتائج البحث عن: "$_searchQuery" (${filteredLogs.length} سجل)'
-                                          : 'Results for "$_searchQuery" (${filteredLogs.length} items)',
+                                      _t.afSearchResults(_searchQuery, filteredLogs.length),
                                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                         fontWeight: FontWeight.bold,
                                         color: colorScheme.onSurface,
@@ -1682,7 +1686,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Text(
-                                          isArabic ? 'إلغاء' : 'Clear',
+                                          _t.afClear,
                                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: colorScheme.error,
@@ -1714,9 +1718,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  isArabic
-                                      ? 'سجلات محاولات التزييف المكتشفة (${filteredLogs.length})'
-                                      : 'Detected Violations (${filteredLogs.length})',
+                                  _t.afDetectedViolations(filteredLogs.length),
                                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.onSurfaceVariant,
@@ -1748,16 +1750,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            isArabic ? 'سجل الأمان نظيف تماماً' : 'Security Log Clean',
+                            _t.afLogClean,
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            isArabic
-                                ? 'لم يتم تسجيل أي محاولات لاستخدام برامج Fake Location مطابقة للبحث المحدد.'
-                                : 'No Fake Location / mock GPS attempts match your current filter.',
+                            _t.afLogCleanBody,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
@@ -1821,7 +1821,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                isArabic ? 'سجل الأمان وكشف التزييف' : 'Security & Anti-Fraud Logs',
+                _t.afTitle,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -1842,7 +1842,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh_rounded),
-              tooltip: isArabic ? 'تحديث' : 'Refresh',
+              tooltip: _t.afRefresh,
               onPressed: () => setState(() {}),
             ),
             IconButton(
@@ -1856,7 +1856,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ),
                     )
                   : const Icon(Icons.file_download_outlined),
-              tooltip: isArabic ? 'تصدير إكسيل' : 'Export Excel',
+              tooltip: _t.afExportExcel,
               onPressed: (_isExporting || _currentFilteredLogs.isEmpty)
                   ? null
                   : () => _exportToCSV(_currentFilteredLogs),
@@ -1911,7 +1911,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isArabic ? 'منظومة كشف التزييف والأمان' : 'Anti-Fraud & Security Monitor',
+                      _t.afMonitorTitle,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: colorScheme.onSurface,
                         fontWeight: FontWeight.bold,
@@ -1919,9 +1919,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      isArabic
-                          ? 'رصد محاولات الـ Fake GPS وبصمات الأجهزة المخالفة'
-                          : 'Real-time mock GPS & device fingerprint tracking',
+                      _t.afMonitorSubtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -1942,14 +1940,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               children: [
                 _buildStatBox(
                   colorScheme: colorScheme,
-                  title: isArabic ? 'إجمالي المحاولات' : 'Total Attempts',
+                  title: _t.afStatTotal,
                   value: '$totalAttempts',
                   icon: Icons.gavel_rounded,
                 ),
                 const SizedBox(width: 8),
                 _buildStatBox(
                   colorScheme: colorScheme,
-                  title: isArabic ? 'اليوم' : 'Today',
+                  title: _t.afStatToday,
                   value: '$todayAttempts',
                   icon: Icons.today_rounded,
                   isHighlight: todayAttempts > 0,
@@ -1957,14 +1955,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 const SizedBox(width: 8),
                 _buildStatBox(
                   colorScheme: colorScheme,
-                  title: isArabic ? 'المناديب' : 'Delegates',
+                  title: _t.afStatDelegates,
                   value: '$uniqueDelegatesCount',
                   icon: Icons.people_outline_rounded,
                 ),
                 const SizedBox(width: 8),
                 _buildStatBox(
                   colorScheme: colorScheme,
-                  title: isArabic ? 'الأجهزة' : 'Devices',
+                  title: _t.afStatDevices,
                   value: '$uniqueDevicesCount',
                   icon: Icons.phone_android_rounded,
                 ),
@@ -2055,7 +2053,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             flex: 23,
             child: _buildHeaderCell(
               icon: Icons.person_off_rounded,
-              label: isArabic ? 'المندوب / الموظف' : 'Delegate / User',
+              label: _t.afColDelegate,
               colorScheme: colorScheme,
             ),
           ),
@@ -2064,7 +2062,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             flex: 18,
             child: _buildHeaderCell(
               icon: Icons.storefront_rounded,
-              label: isArabic ? 'الفرع والشركة' : 'Branch & Company',
+              label: _t.afColBranch,
               colorScheme: colorScheme,
             ),
           ),
@@ -2073,7 +2071,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             flex: 19,
             child: _buildHeaderCell(
               icon: Icons.phone_android_rounded,
-              label: isArabic ? 'الجهاز والشبكة' : 'Device & Network',
+              label: _t.afColDevice,
               colorScheme: colorScheme,
             ),
           ),
@@ -2082,7 +2080,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             flex: 22,
             child: _buildHeaderCell(
               icon: Icons.security_rounded,
-              label: isArabic ? 'توقيت المحاولة والموقع' : 'Attempt & Location',
+              label: _t.afColAttempt,
               colorScheme: colorScheme,
             ),
           ),
@@ -2091,7 +2089,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             flex: 18,
             child: _buildHeaderCell(
               icon: Icons.tune_rounded,
-              label: isArabic ? 'الإجراءات والقرارات' : 'Actions',
+              label: _t.afColActions,
               colorScheme: colorScheme,
               alignment: AlignmentDirectional.centerEnd,
             ),
@@ -2166,12 +2164,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final docId = (data['docId'] != null && data['docId'].toString().trim().isNotEmpty)
         ? data['docId'].toString().trim()
         : (data['id']?.toString().trim() ?? '');
-    final delegateName = data['delegateName']?.toString() ?? 'مندوب غير محدد';
+    final delegateName = data['delegateName']?.toString() ?? _t.afUnspecifiedDelegate;
     final delegatePhone = data['delegatePhone']?.toString() ?? '';
     final companyName = _resolveCompanyName(data);
-    final branchName = _resolveBranchName(data);
-    final deviceModel = data['deviceModel']?.toString() ?? 'جهاز غير معروف';
-    final actionType = data['actionType']?.toString() ?? '';
+    final branchName = _branchLabel(_resolveBranchName(data));
+    final deviceModel = data['deviceModel']?.toString() ?? _t.afUnknownDevice;
+    final actionType = _actionLabel(data['actionType']?.toString() ?? '');
     final networkLocation = data['networkLocation']?.toString() ?? '';
     final ipAddress = data['ipAddress']?.toString() ?? '';
     final ipCity = data['ipCity']?.toString() ?? '';
@@ -2189,7 +2187,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final effectiveRealDate = ts ?? realTs;
     final realDateStr = effectiveRealDate != null
         ? DateFormat('yyyy-MM-dd  hh:mm a').format(effectiveRealDate)
-        : 'غير محدد';
+        : _t.afUnspecified;
 
     final isApple = deviceModel.toLowerCase().contains('iphone') ||
         deviceModel.toLowerCase().contains('ipad') ||
@@ -2215,8 +2213,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               child: Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: colorScheme.errorContainer,
-                    foregroundColor: colorScheme.onErrorContainer,
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: colorScheme.onPrimary,
                     radius: 17,
                     child: const Icon(Icons.person_off_rounded, size: 18),
                   ),
@@ -2245,9 +2243,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               isArabic: isArabic,
                               onTap: () {
                                 ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                showTashilSnackBar(context, isArabic
-                                          ? 'سجل المندوب: رُصدت محاولات التزييف في $distinctDaysCount ${distinctDaysCount == 1 ? "يوم واحد" : (distinctDaysCount == 2 ? "يومين مختلفين" : "أيام مختلفة")}.'
-                                          : 'Fraud record: Spoofing detected on $distinctDaysCount distinct day${distinctDaysCount > 1 ? "s" : ""}.');
+                                showTashilSnackBar(context, _t.afFraudRecordSnack(distinctDaysCount));
                               },
                             ),
                           ],
@@ -2407,7 +2403,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           border: Border.all(color: colorScheme.error.withValues(alpha: 0.3)),
                         ),
                         child: Text(
-                          'محظورة',
+                          _t.afBlocked,
                           style: HrFont.labelSmallOf(context)?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onErrorContainer,
@@ -2442,7 +2438,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     )
                   else if (actionType.isNotEmpty)
                     Text(
-                      'العملية: $actionType',
+                      _t.afOperation(actionType),
                       style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2469,7 +2465,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           icon: const Icon(Icons.map_rounded, size: 15),
-                          tooltip: isArabic ? 'عرض الموقع على الخريطة' : 'View on Map',
+                          tooltip: _t.afViewOnMap,
                           onPressed: () => _openLocationOnMap(lat, lng),
                         ),
                       const SizedBox(width: 4),
@@ -2478,9 +2474,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                         icon: const Icon(Icons.phone_rounded, size: 15),
-                        tooltip: isArabic
-                            ? 'اتصال بمشرف الشركة (${companyName.isNotEmpty ? companyName : "الشركة"})'
-                            : 'Call Company Supervisor (${companyName.isNotEmpty ? companyName : "Company"})',
+                        tooltip: _t.afCallCompanySupervisor(companyName.isNotEmpty ? companyName : _t.afTheCompany),
                         onPressed: () => _handleCompanyCall(context, data),
                       ),
                       if (delegatePhone.isNotEmpty) ...[
@@ -2490,7 +2484,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                           icon: const Icon(Icons.chat_rounded, size: 15),
-                          tooltip: isArabic ? 'مراسلة المندوب عبر واتساب' : 'WhatsApp Delegate',
+                          tooltip: _t.afWhatsAppDelegate,
                           onPressed: () => _openWhatsApp(delegatePhone),
                         ),
                       ],
@@ -2500,7 +2494,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                         icon: const Icon(Icons.gavel_rounded, size: 15),
-                        tooltip: isArabic ? 'تطبيق مخالفة وغرامة للمندوب' : 'Issue Penalty',
+                        tooltip: _t.afIssuePenalty,
                         onPressed: () => _createPenaltyForDelegate(
                           context,
                           data,
@@ -2513,7 +2507,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                         icon: const Icon(Icons.phonelink_erase_rounded, size: 15),
-                        tooltip: isArabic ? 'فك ربط جهاز المندوب' : 'Unbind Device',
+                        tooltip: _t.afUnbindDelegateDevice,
                         onPressed: () => _resetDelegateDevice(
                           context,
                           data['delegateUid']?.toString() ?? '',
@@ -2524,12 +2518,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       ),
                       if (_canDeleteLogs) ...[
                         const SizedBox(width: 4),
-                        IconButton(
+                        IconButton.filled(
                           visualDensity: VisualDensity.compact,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          icon: Icon(Icons.delete_outline_rounded, color: colorScheme.outline, size: 17),
-                          tooltip: isArabic ? 'حذف السجل' : 'Delete Log',
+                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                          tooltip: _t.afDeleteLog,
                           onPressed: () => _deleteAuditLog(context, docId, delegateName),
                         ),
                       ],
@@ -2554,12 +2548,12 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final docId = (data['docId'] != null && data['docId'].toString().trim().isNotEmpty)
         ? data['docId'].toString().trim()
         : (data['id']?.toString().trim() ?? '');
-    final delegateName = data['delegateName']?.toString() ?? 'مندوب غير محدد';
+    final delegateName = data['delegateName']?.toString() ?? _t.afUnspecifiedDelegate;
     final delegatePhone = data['delegatePhone']?.toString() ?? '';
     final companyName = _resolveCompanyName(data);
-    final branchName = _resolveBranchName(data);
-    final deviceModel = data['deviceModel']?.toString() ?? 'جهاز غير معروف';
-    final actionType = data['actionType']?.toString() ?? '';
+    final branchName = _branchLabel(_resolveBranchName(data));
+    final deviceModel = data['deviceModel']?.toString() ?? _t.afUnknownDevice;
+    final actionType = _actionLabel(data['actionType']?.toString() ?? '');
     final networkLocation = data['networkLocation']?.toString() ?? '';
     final ipAddress = data['ipAddress']?.toString() ?? '';
     final ipCity = data['ipCity']?.toString() ?? '';
@@ -2577,7 +2571,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     final effectiveRealDate = ts ?? realTs;
     final realDateStr = effectiveRealDate != null
         ? DateFormat('yyyy-MM-dd  hh:mm a').format(effectiveRealDate)
-        : 'غير محدد';
+        : _t.afUnspecified;
 
     final isApple = deviceModel.toLowerCase().contains('iphone') ||
         deviceModel.toLowerCase().contains('ipad') ||
@@ -2599,8 +2593,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: colorScheme.errorContainer,
-                  foregroundColor: colorScheme.onErrorContainer,
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
                   radius: 20,
                   child: const Icon(Icons.person_off_rounded, size: 22),
                 ),
@@ -2628,9 +2622,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             isArabic: isArabic,
                             onTap: () {
                               ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                              showTashilSnackBar(context, isArabic
-                                        ? 'سجل المندوب: رُصدت محاولات التزييف في $distinctDaysCount ${distinctDaysCount == 1 ? "يوم واحد" : (distinctDaysCount == 2 ? "يومين مختلفين" : "أيام مختلفة")}.'
-                                        : 'Fraud record: Spoofing detected on $distinctDaysCount distinct day${distinctDaysCount > 1 ? "s" : ""}.');
+                              showTashilSnackBar(context, _t.afFraudRecordSnack(distinctDaysCount));
                             },
                           ),
                         ],
@@ -2673,7 +2665,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'الجهاز المستخدم: $deviceModel',
+                      _t.afDeviceUsed(deviceModel),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -2706,7 +2698,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Icon(Icons.storefront_rounded, size: 15, color: colorScheme.primary),
                       const SizedBox(width: 5),
                       Text(
-                        'الفرع: $branchName',
+                        _t.afBranchLabel(branchName),
                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -2731,7 +2723,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         Icon(Icons.business_rounded, size: 15, color: colorScheme.primary),
                         const SizedBox(width: 5),
                         Text(
-                          'الشركة: $companyName',
+                          _t.afCompanyLabel(companyName),
                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: colorScheme.onSurface,
@@ -2762,7 +2754,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Icon(Icons.schedule_rounded, size: 16, color: colorScheme.primary),
                       const SizedBox(width: 6),
                       Text(
-                        'توقيت المحاولة: ',
+                        _t.afAttemptTimeLabel,
                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -2784,7 +2776,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           border: Border.all(color: colorScheme.error.withValues(alpha: 0.3)),
                         ),
                         child: Text(
-                          'محظورة',
+                          _t.afBlocked,
                           style: HrFont.labelSmallOf(context)?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onErrorContainer,
@@ -2810,7 +2802,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               Icon(Icons.location_on_rounded, size: 16, color: colorScheme.primary),
                               const SizedBox(width: 6),
                               Text(
-                                'الإحداثيات المرصودة: ',
+                                _t.afCoordsLabel,
                                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: colorScheme.onSurface,
@@ -2840,7 +2832,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                     Icon(Icons.map_rounded, size: 12, color: colorScheme.onPrimaryContainer),
                                     const SizedBox(width: 3),
                                     Text(
-                                      'عرض بالخريطة',
+                                      _t.afShowOnMap,
                                       style: HrFont.labelSmallOf(context)?.copyWith(
                                         fontWeight: FontWeight.bold,
                                         color: colorScheme.onPrimaryContainer,
@@ -2865,7 +2857,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         Icon(Icons.wifi_tethering_rounded, size: 16, color: colorScheme.primary),
                         const SizedBox(width: 6),
                         Text(
-                          'اتصال الإنترنت الفعلي: ',
+                          _t.afNetworkLabel,
                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
@@ -2894,17 +2886,21 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         Icon(Icons.event_note_rounded, size: 16, color: colorScheme.primary),
                         const SizedBox(width: 6),
                         Text(
-                          'نوع العملية: ',
+                          _t.afActionTypeLabel,
                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        Text(
-                          actionType,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
+                        // TAS-775: long action labels wrap instead of
+                        // overflowing a phone-width card.
+                        Expanded(
+                          child: Text(
+                            actionType,
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ],
@@ -2922,29 +2918,27 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 if (lat != null && lng != null)
                   IconButton.filled(
                     icon: const Icon(Icons.map_rounded, size: 18),
-                    tooltip: isArabic ? 'عرض الموقع على الخريطة' : 'View on Map',
+                    tooltip: _t.afViewOnMap,
                     onPressed: () => _openLocationOnMap(lat, lng),
                   ),
                 const SizedBox(width: 6),
                 IconButton.filled(
                   icon: const Icon(Icons.phone_rounded, size: 18),
-                  tooltip: isArabic
-                      ? 'اتصال بمشرف الشركة (${companyName.isNotEmpty ? companyName : "الشركة"})'
-                      : 'Call Company Supervisor (${companyName.isNotEmpty ? companyName : "Company"})',
+                  tooltip: _t.afCallCompanySupervisor(companyName.isNotEmpty ? companyName : _t.afTheCompany),
                   onPressed: () => _handleCompanyCall(context, data),
                 ),
                 if (delegatePhone.isNotEmpty) ...[
                   const SizedBox(width: 6),
                   IconButton.filled(
                     icon: const Icon(Icons.chat_rounded, size: 18),
-                    tooltip: isArabic ? 'مراسلة المندوب عبر واتساب' : 'WhatsApp Delegate',
+                    tooltip: _t.afWhatsAppDelegate,
                     onPressed: () => _openWhatsApp(delegatePhone),
                   ),
                 ],
                 const SizedBox(width: 6),
                 IconButton.filled(
                   icon: const Icon(Icons.gavel_rounded, size: 18),
-                  tooltip: isArabic ? 'تطبيق مخالفة وغرامة للمندوب' : 'Issue Penalty',
+                  tooltip: _t.afIssuePenalty,
                   onPressed: () => _createPenaltyForDelegate(
                     context,
                     data,
@@ -2954,7 +2948,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 const SizedBox(width: 6),
                 IconButton.filled(
                   icon: const Icon(Icons.phonelink_erase_rounded, size: 18),
-                  tooltip: isArabic ? 'فك ربط جهاز المندوب' : 'Unbind Device',
+                  tooltip: _t.afUnbindDelegateDevice,
                   onPressed: () => _resetDelegateDevice(
                     context,
                     data['delegateUid']?.toString() ?? '',
@@ -2965,9 +2959,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 ),
                 const Spacer(),
                 if (_canDeleteLogs)
-                  IconButton(
-                    icon: Icon(Icons.delete_outline_rounded, color: colorScheme.outline, size: 19),
-                    tooltip: isArabic ? 'حذف السجل' : 'Delete Log',
+                  IconButton.filled(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                    tooltip: _t.afDeleteLog,
                     onPressed: () => _deleteAuditLog(context, docId, delegateName),
                   ),
               ],
@@ -2997,7 +2991,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           children: [
             Expanded(
               child: _buildTabCardItem(
-                title: isArabic ? 'سجلات كشف التزييف' : 'Fraud Violations',
+                title: _t.afTabViolations,
                 icon: Icons.security_rounded,
                 isSelected: _currentTab == 'violations',
                 count: violationsCount,
@@ -3012,7 +3006,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             const SizedBox(width: 4),
             Expanded(
               child: _buildTabCardItem(
-                title: isArabic ? 'ربط أجهزة المناديب' : 'Device Binding',
+                title: _t.afTabDevices,
                 icon: Icons.phonelink_lock_rounded,
                 isSelected: _currentTab == 'devices',
                 count: pendingRequestsCount,
@@ -3061,7 +3055,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isArabic ? 'أقسام الرقابة' : 'Audit Sections',
+                      _t.afSectionsTitle,
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: colorScheme.onSurface,
                         fontWeight: FontWeight.bold,
@@ -3070,7 +3064,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      isArabic ? 'سجلات الاحتيال والأجهزة' : 'Violations & Devices',
+                      _t.afSectionsSubtitle,
                       style: HrFont.labelSmallOf(context)?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -3087,7 +3081,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           const Spacer(),
           // Tab 1: Fraud Violations
           _buildTabCardItem(
-            title: isArabic ? 'سجلات كشف التزييف' : 'Fraud Violations',
+            title: _t.afTabViolations,
             icon: Icons.security_rounded,
             isSelected: _currentTab == 'violations',
             count: violationsCount,
@@ -3101,7 +3095,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           const SizedBox(height: 6),
           // Tab 2: Device Binding
           _buildTabCardItem(
-            title: isArabic ? 'ربط أجهزة المناديب' : 'Device Binding',
+            title: _t.afTabDevices,
             icon: Icons.phonelink_lock_rounded,
             isSelected: _currentTab == 'devices',
             count: pendingRequestsCount,
@@ -3236,9 +3230,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           setState(() => _searchQuery = val.trim());
         },
         decoration: InputDecoration(
-          hintText: isArabic
-              ? 'بحث بالمندوب، الشركة، الفرع، أو نوع الجهاز...'
-              : 'Search delegate, company, branch, or device...',
+          hintText: _t.afSearchHint,
           hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w400,
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
@@ -3251,7 +3243,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           suffixIcon: _searchController.text.isNotEmpty || _searchQuery.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 16),
-                  tooltip: isArabic ? 'مسح البحث' : 'Clear search',
+                  tooltip: _t.afClearSearch,
                   onPressed: () {
                     _searchController.clear();
                     setState(() => _searchQuery = '');
@@ -3288,7 +3280,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           FocusScope.of(context).unfocus();
         },
         icon: const Icon(Icons.search_rounded, size: 19),
-        tooltip: isArabic ? 'تنفيذ البحث' : 'Search',
+        tooltip: _t.afRunSearch,
         style: IconButton.styleFrom(
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
@@ -3300,7 +3292,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
 
     // 3. Branch Filter Dropdown (M3 via PopupMenuButton)
     final branchDropdown = PopupMenuButton<String>(
-      tooltip: isArabic ? 'تصفية الفروع' : 'Filter branches',
+      tooltip: _t.afFilterBranches,
       initialValue: (detectedBranches.contains(_selectedBranchFilter) || _selectedBranchFilter == 'all')
           ? _selectedBranchFilter
           : 'all',
@@ -3331,7 +3323,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isArabic ? 'جميع الفروع المرصودة' : 'All Detected Branches',
+                    _t.afAllDetectedBranches,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: _selectedBranchFilter == 'all' ? FontWeight.bold : FontWeight.normal,
                       color: _selectedBranchFilter == 'all' ? colorScheme.primary : colorScheme.onSurface,
@@ -3376,7 +3368,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      branchName,
+                      _branchLabel(branchName),
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                         color: isSelected ? colorScheme.primary : colorScheme.onSurface,
@@ -3435,10 +3427,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Expanded(
               child: Text(
                 _selectedBranchFilter == 'all'
-                    ? (isArabic
-                        ? 'جميع الفروع (${allLogs.length})'
-                        : 'All Branches (${allLogs.length})')
-                    : '$_selectedBranchFilter (${allLogs.where((l) => _resolveBranchName(l).trim() == _selectedBranchFilter).length})',
+                    ? _t.afAllBranchesCount(allLogs.length)
+                    : '${_branchLabel(_selectedBranchFilter)} (${allLogs.where((l) => _resolveBranchName(l).trim() == _selectedBranchFilter).length})',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: _selectedBranchFilter != 'all'
@@ -3474,7 +3464,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         children: [
           Expanded(
             child: _buildSegmentButton(
-              label: isArabic ? 'الكل (${allLogs.length})' : 'All (${allLogs.length})',
+              label: _t.afAllCount(allLogs.length),
               isSelected: _timeFilter == 'all',
               colorScheme: colorScheme,
               onTap: () => setState(() => _timeFilter = 'all'),
@@ -3483,7 +3473,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           const SizedBox(width: 3),
           Expanded(
             child: _buildSegmentButton(
-              label: isArabic ? 'اليوم ($todayAttempts)' : 'Today ($todayAttempts)',
+              label: _t.afTodayCount(todayAttempts),
               isSelected: _timeFilter == 'today',
               colorScheme: colorScheme,
               onTap: () => setState(() => _timeFilter = 'today'),
@@ -3592,7 +3582,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   Widget _buildDeviceBindingSection(ColorScheme colorScheme, bool isArabic) {
     // TAS-738: by `scopeKeys`, so a request of a delegate in several chains
     // shows for every one of them (same scope as the requests screen).
-    final col = FirebaseFirestore.instance.collection(deviceUnbindRequestsCollection);
+    final col = (widget.firestore ?? FirebaseFirestore.instance)
+        .collection(deviceUnbindRequestsCollection);
     final scope = DeviceUnbindRequestsScope.of(widget.delegate);
     Query requestsQuery = col;
     if (scope.hasScope) {
@@ -3746,7 +3737,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'منظومة قفل وربط أجهزة المناديب',
+                                    _t.afBindingTitle,
                                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                       color: colorScheme.onSurface,
                                       fontWeight: FontWeight.bold,
@@ -3754,7 +3745,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'حساب كل مندوب مقترن بهاتفه المعتمد لمنع تبادل الحسابات',
+                                    _t.afBindingSubtitle,
                                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant,),
                                   ),
                                 ],
@@ -3769,7 +3760,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             children: [
                               _buildStatBox(
                                 colorScheme: colorScheme,
-                                title: 'المناديب',
+                                title: _t.afStatDelegates,
                                 value: totalDelegatesStr,
                                 icon: Icons.people_outline_rounded,
                                 isHighlight: _deviceStatusFilter == 'all',
@@ -3787,7 +3778,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               const SizedBox(width: 6),
                               _buildStatBox(
                                 colorScheme: colorScheme,
-                                title: 'مقترنة',
+                                title: _t.afStatBound,
                                 value: lockedStr,
                                 icon: Icons.lock_rounded,
                                 isHighlight: _deviceStatusFilter == 'locked',
@@ -3805,7 +3796,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               const SizedBox(width: 6),
                               _buildStatBox(
                                 colorScheme: colorScheme,
-                                title: 'متاحة',
+                                title: _t.afStatAvailable,
                                 value: unboundStr,
                                 icon: Icons.lock_open_rounded,
                                 isHighlight: _deviceStatusFilter == 'unbound',
@@ -3823,7 +3814,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                               const SizedBox(width: 6),
                               _buildStatBox(
                                 colorScheme: colorScheme,
-                                title: 'طلبات فك',
+                                title: _t.afStatUnbindRequests,
                                 value: '${pendingRequests.length}',
                                 icon: Icons.phonelink_erase_rounded,
                                 isHighlight: isRequestsView,
@@ -3896,11 +3887,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           setState(() => _deviceSearchQuery = val.trim());
                         },
                         decoration: InputDecoration(
-                          hintText: isArabic
-                              ? (isRequestsView
-                                  ? 'بحث بالاسم، الهاتف، أو الجهاز...'
-                                  : 'بحث بالاسم، الهاتف، الشركة، أو الجهاز...')
-                              : 'Search delegate, phone, company, or device...',
+                          hintText: isRequestsView
+                              ? _t.afDeviceSearchHintRequests
+                              : _t.afDeviceSearchHintAll,
                           hintStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w300,
                             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
@@ -3913,7 +3902,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           suffixIcon: _deviceSearchController.text.isNotEmpty || _deviceSearchQuery.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear_rounded, size: 16),
-                                  tooltip: isArabic ? 'مسح البحث' : 'Clear search',
+                                  tooltip: _t.afClearSearch,
                                   onPressed: () {
                                     _deviceSearchController.clear();
                                     setState(() => _deviceSearchQuery = '');
@@ -3950,7 +3939,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         FocusScope.of(context).unfocus();
                       },
                       icon: const Icon(Icons.search_rounded, size: 19),
-                      tooltip: isArabic ? 'بحث' : 'Search',
+                      tooltip: _t.afSearch,
                       style: IconButton.styleFrom(
                         backgroundColor: colorScheme.primary,
                         foregroundColor: colorScheme.onPrimary,
@@ -3976,9 +3965,9 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          isArabic
-                              ? 'نتائج البحث عن: "$_deviceSearchQuery" ($currentCount ${isRequestsView ? 'طلب' : 'مندوب'})'
-                              : 'Results for "$_deviceSearchQuery" ($currentCount items)',
+                          isRequestsView
+                              ? _t.afDeviceSearchResultsRequests(_deviceSearchQuery, currentCount)
+                              : _t.afDeviceSearchResultsDelegates(_deviceSearchQuery, currentCount),
                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
@@ -3994,7 +3983,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              isArabic ? 'إلغاء' : 'Clear',
+                              _t.afClear,
                               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: colorScheme.error,
@@ -4062,7 +4051,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'طلبات فك الارتباط (${pendingRequests.length})',
+                                _t.afUnbindRequestsCount(pendingRequests.length),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: isRequestsView ? FontWeight.bold : FontWeight.w500,
                                   color: isRequestsView && pendingRequests.isNotEmpty
@@ -4079,7 +4068,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
-                                  '${pendingRequests.length} معلق',
+                                  _t.afPendingCount(pendingRequests.length),
                                   style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.onError,
@@ -4098,8 +4087,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Expanded(
                               child: Text(
                                 _cachedLockedCount != null
-                                    ? 'الأجهزة المقترنة ($_cachedLockedCount)'
-                                    : 'الأجهزة المقترنة',
+                                    ? _t.afBoundDevicesCount(_cachedLockedCount!)
+                                    : _t.afBoundDevices,
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: _deviceStatusFilter == 'locked' ? FontWeight.bold : FontWeight.w500,
                                 ),
@@ -4117,8 +4106,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Expanded(
                               child: Text(
                                 _cachedUnboundCount != null
-                                    ? 'الأجهزة المتاحة للربط ($_cachedUnboundCount)'
-                                    : 'الأجهزة المتاحة للربط',
+                                    ? _t.afAvailableDevicesCount(_cachedUnboundCount!)
+                                    : _t.afAvailableDevices,
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: _deviceStatusFilter == 'unbound' ? FontWeight.bold : FontWeight.w500,
                                 ),
@@ -4136,8 +4125,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Expanded(
                               child: Text(
                                 _cachedTotalDelegatesCount != null
-                                    ? 'كافة المناديب والأجهزة ($_cachedTotalDelegatesCount)'
-                                    : 'كافة المناديب والأجهزة',
+                                    ? _t.afAllDelegatesDevicesCount(_cachedTotalDelegatesCount!)
+                                    : _t.afAllDelegatesDevices,
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                   fontWeight: _deviceStatusFilter == 'all' ? FontWeight.bold : FontWeight.w500,
                                 ),
@@ -4171,7 +4160,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'طلبات فك الارتباط قيد المراجعة (${filteredRequests.length})',
+                      _t.afUnbindRequestsUnderReview(filteredRequests.length),
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurfaceVariant,
@@ -4185,7 +4174,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          'تتطلب اتخاذ إجراء',
+                          _t.afNeedsAction,
                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onErrorContainer,
@@ -4211,8 +4200,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           const SizedBox(height: 12),
                           Text(
                             pendingRequests.isEmpty
-                                ? 'لا توجد طلبات فك ارتباط معلقة حالياً'
-                                : 'لا توجد طلبات فك مطابقة للبحث',
+                                ? _t.afNoPendingUnbind
+                                : _t.afNoMatchingUnbind,
                             style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
@@ -4221,7 +4210,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           if (pendingRequests.isEmpty) ...[
                             const SizedBox(height: 6),
                             Text(
-                              'كافة حسابات وأجهزة المناديب منتظمة، ويمكنك استعراض وإدارة قائمة الأجهزة بالكامل.',
+                              _t.afAllDevicesRegular,
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                             ),
@@ -4234,7 +4223,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                                 _fetchDelegatesIfNeeded();
                               },
                               icon: const Icon(Icons.people_outline_rounded, size: 18),
-                              label: const Text('استعراض كافة المناديب والأجهزة'),
+                              label: Text(_t.afBrowseAllDelegates),
                             ),
                           ],
                         ],
@@ -4262,7 +4251,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           const CircularProgressIndicator(),
                           const SizedBox(height: 14),
                           Text(
-                            'جاري تحميل بيانات أجهزة المناديب...',
+                            _t.afLoadingDevices,
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith( color: colorScheme.onSurfaceVariant),
                           ),
                         ],
@@ -4278,14 +4267,14 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           Icon(Icons.cloud_download_outlined, size: 48, color: colorScheme.primary),
                           const SizedBox(height: 12),
                           Text(
-                            'اضغط لتحميل بيانات أجهزة المناديب',
+                            _t.afTapToLoadDevices,
                             style: Theme.of(context).textTheme.bodyLarge?.copyWith( color: colorScheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 12),
                           FilledButton.tonalIcon(
                             onPressed: () => _fetchDelegatesIfNeeded(forceRefresh: true),
                             icon: const Icon(Icons.download_rounded),
-                            label: const Text('تحميل البيانات الآن'),
+                            label: Text(_t.afLoadNow),
                           ),
                         ],
                       ),
@@ -4296,7 +4285,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'قائمة المناديب وحالة الأجهزة (${filteredDelegates.length})',
+                        _t.afDelegatesListCount(filteredDelegates.length),
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurfaceVariant,
@@ -4305,7 +4294,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       IconButton(
                         onPressed: () => _fetchDelegatesIfNeeded(forceRefresh: true),
                         icon: const Icon(Icons.refresh_rounded, size: 20),
-                        tooltip: 'تحديث بيانات المناديب',
+                        tooltip: _t.afRefreshDelegates,
                       ),
                     ],
                   ),
@@ -4319,7 +4308,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                             Icon(Icons.person_search_rounded, size: 48, color: colorScheme.outlineVariant),
                             const SizedBox(height: 12),
                             Text(
-                              'لا يوجد مناديب مطابقين للبحث',
+                              _t.afNoMatchingDelegates,
                               style: Theme.of(context).textTheme.bodyLarge?.copyWith( color: colorScheme.onSurfaceVariant),
                             ),
                           ],
@@ -4351,11 +4340,11 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     Map<String, dynamic> req,
     bool isArabic,
   ) {
-    final name = (req['delegateName'] ?? 'مندوب').toString();
+    final name = (req['delegateName'] ?? _t.afDelegate).toString();
     final phone = (req['delegatePhone'] ?? '').toString();
     final company = (req['companyName'] ?? '').toString();
-    final boundDevice = (req['boundDeviceModel'] ?? 'غير محدد').toString();
-    final reqDevice = (req['requestedDeviceModel'] ?? 'غير محدد').toString();
+    final boundDevice = (req['boundDeviceModel'] ?? _t.afUnspecified).toString();
+    final reqDevice = (req['requestedDeviceModel'] ?? _t.afUnspecified).toString();
     final reason = (req['reason'] ?? '').toString();
 
     DateTime? reqDate;
@@ -4383,8 +4372,8 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: colorScheme.errorContainer,
-                  foregroundColor: colorScheme.onErrorContainer,
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
                   radius: 20,
                   child: const Icon(Icons.phonelink_erase_rounded, size: 22),
                 ),
@@ -4442,7 +4431,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Icon(Icons.phone_locked_rounded, size: 16, color: colorScheme.error),
                       const SizedBox(width: 8),
                       Text(
-                        'الجهاز المقترن حالياً: ',
+                        _t.afBoundNow,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                       ),
                       Expanded(
@@ -4463,7 +4452,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                       Icon(Icons.phone_android_rounded, size: 16, color: colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
-                        'الجهاز الجديد المطلوب: ',
+                        _t.afRequestedDevice,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                       ),
                       Expanded(
@@ -4492,7 +4481,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'السبب: $reason',
+                  _t.afReason(reason),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                 ),
               ),
@@ -4503,7 +4492,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               Align(
                 alignment: isArabic ? Alignment.centerLeft : Alignment.centerRight,
                 child: Text(
-                  'تاريخ الطلب: $reqDateStr',
+                  _t.afRequestDate(reqDateStr),
                   style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.outline),
                 ),
               ),
@@ -4522,7 +4511,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     ),
                     onPressed: () => _rejectUnbindRequest(req),
                     icon: const Icon(Icons.close_rounded, size: 18),
-                    label: const Text(DeviceUnbindLabels.reject, style: TextStyle(fontWeight: FontWeight.bold)),
+                    label: Text(DeviceUnbindLabels.of(context).reject, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -4535,7 +4524,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     ),
                     onPressed: () => _approveUnbindRequest(req),
                     icon: const Icon(Icons.check_circle_rounded, size: 18),
-                    label: const Text(DeviceUnbindLabels.approve, style: TextStyle(fontWeight: FontWeight.bold)),
+                    label: Text(DeviceUnbindLabels.of(context).approve, style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -4551,7 +4540,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   ) async {
     final requestId = requestData['docId']?.toString() ?? '';
     final delegateUid = requestData['delegateUid']?.toString() ?? '';
-    final delegateName = requestData['delegateName']?.toString() ?? 'المندوب';
+    final delegateName = requestData['delegateName']?.toString() ?? _t.afTheDelegate;
     final orgId = requestData['organizationUID']?.toString() ?? widget.delegate.organizationUID;
     final compId = requestData['companyUID']?.toString();
 
@@ -4563,21 +4552,18 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           children: [
             Icon(Icons.check_circle_outline_rounded, color: Theme.of(ctx).colorScheme.primary),
             const SizedBox(width: 8),
-            Text(DeviceUnbindLabels.approveTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
+            Text(DeviceUnbindLabels.of(context).approveTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
           ],
         ),
-        content: Text(
-          'هل تريد الموافقة على طلب فك ارتباط جهاز "$delegateName"؟\n\n'
-          'سيتم إزالة قفل الجهاز القديم، وإرسال إشعار للمندوب ليتمكن من تسجيل الدخول من جهازه الجديد واعتماده تلقائياً.',
-        ),
+        content: Text(_t.afApproveUnbindBody(delegateName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(_t.afCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(DeviceUnbindLabels.approve),
+            child: Text(DeviceUnbindLabels.of(context).approve),
           ),
         ],
       ),
@@ -4593,6 +4579,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         companyUID: compId,
         adminUid: widget.delegate.uid,
         adminName: widget.delegate.fullName.isNotEmpty ? widget.delegate.fullName : widget.delegate.firstName,
+        firestore: widget.firestore,
       );
 
       if (_cachedDelegatesList != null) {
@@ -4625,11 +4612,15 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
       }
 
       if (mounted) {
-        showTashilSnackBar(context, 'تمت الموافقة وفك ارتباط جهاز "$delegateName" بنجاح');
+        showTashilSnackBar(context, _t.afApproveUnbindDone(delegateName));
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'حدث خطأ أثناء فك الارتباط: $e');
+        showTashilSnackBar(context, _t.afApproveUnbindError('$e'));
       }
     }
   }
@@ -4639,7 +4630,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
   ) async {
     final requestId = requestData['docId']?.toString() ?? '';
     final delegateUid = requestData['delegateUid']?.toString() ?? '';
-    final delegateName = requestData['delegateName']?.toString() ?? 'المندوب';
+    final delegateName = requestData['delegateName']?.toString() ?? _t.afTheDelegate;
     final reasonController = TextEditingController();
 
     final confirm = await showDialog<bool>(
@@ -4650,21 +4641,21 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
           children: [
             Icon(Icons.cancel_outlined, color: Theme.of(ctx).colorScheme.error),
             const SizedBox(width: 8),
-            Text(DeviceUnbindLabels.rejectTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
+            Text(DeviceUnbindLabels.of(context).rejectTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith( fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('هل أنت متأكد من رفض طلب فك الارتباط للمندوب "$delegateName"؟'),
+            Text(_t.afRejectUnbindBody(delegateName)),
             const SizedBox(height: 12),
             TextField(
               controller: reasonController,
-              decoration: const InputDecoration(
-                labelText: 'سبب الرفض (اختياري)',
-                hintText: 'مثال: يلزم مراجعة الإدارة أولاً',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _t.afRejectReasonLabel,
+                hintText: _t.afRejectReasonHint,
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
@@ -4673,7 +4664,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            child: Text(_t.afCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -4681,7 +4672,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
               foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(DeviceUnbindLabels.confirmReject),
+            child: Text(DeviceUnbindLabels.of(context).confirmReject),
           ),
         ],
       ),
@@ -4696,14 +4687,19 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
         adminUid: widget.delegate.uid,
         adminName: widget.delegate.fullName.isNotEmpty ? widget.delegate.fullName : widget.delegate.firstName,
         reason: reasonController.text.trim().isNotEmpty ? reasonController.text.trim() : null,
+        firestore: widget.firestore,
       );
 
       if (mounted) {
-        showTashilSnackBar(context, 'تم رفض طلب فك ارتباط "$delegateName"');
+        showTashilSnackBar(context, _t.afRejectUnbindDone(delegateName));
+      }
+    } on UnbindRequestClosedException {
+      if (mounted) {
+        showTashilSnackBar(context, DeviceUnbindLabels.of(context).requestClosed);
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'حدث خطأ أثناء رفض الطلب: $e');
+        showTashilSnackBar(context, _t.afRejectUnbindError('$e'));
       }
     }
   }
@@ -4713,7 +4709,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
     ColorScheme colorScheme,
     Map<String, dynamic> delegateData,
   ) {
-    final name = (delegateData['fullName'] ?? delegateData['firstName'] ?? 'مندوب').toString();
+    final name = (delegateData['fullName'] ?? delegateData['firstName'] ?? _t.afDelegate).toString();
     final phone = (delegateData['phoneNumber'] ?? '').toString();
     final company = (delegateData['companyName'] ?? '').toString();
     final boundDeviceModel = (delegateData['boundDeviceModel'] as String?)?.trim() ?? '';
@@ -4749,8 +4745,10 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: isLocked ? colorScheme.primaryContainer : colorScheme.surfaceContainerHighest,
-                  foregroundColor: isLocked ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
+                  // TAS-664: primary in both states (TAS-384); the icon tells
+                  // locked from unlocked.
+                  backgroundColor: colorScheme.primary,
+                  foregroundColor: colorScheme.onPrimary,
                   radius: 18,
                   child: Icon(
                     isLocked ? Icons.phonelink_lock_rounded : Icons.phonelink_setup_rounded,
@@ -4813,7 +4811,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'الجهاز المقترن: $boundDeviceModel',
+                            _t.afBoundDevice(boundDeviceModel),
                             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: colorScheme.onSurface,
@@ -4821,7 +4819,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                           ),
                           if (boundDateStr.isNotEmpty)
                             Text(
-                              'تاريخ الاعتماد: $boundDateStr',
+                              _t.afBoundDate(boundDateStr),
                               style: HrFont.labelSmallOf(context)?.copyWith( color: colorScheme.onSurfaceVariant),
                             ),
                         ],
@@ -4836,7 +4834,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                         compId: compId,
                       ),
                       icon: const Icon(Icons.phonelink_erase_rounded, size: 18),
-                      tooltip: 'فك ربط الجهاز',
+                      tooltip: _t.afUnbindDeviceTitle,
                     ),
                   ],
                 ),
@@ -4856,7 +4854,7 @@ class _AntiFraudAuditScreenState extends State<AntiFraudAuditScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'متاح للربط: سيتم اعتماد أول هاتف يسجل منه المندوب تلقائياً.',
+                        _t.afAvailableToBind,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith( color: colorScheme.onSurfaceVariant),
                       ),
                     ),

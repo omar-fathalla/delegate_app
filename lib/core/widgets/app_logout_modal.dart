@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -33,12 +34,39 @@ class AppLogoutModal {
     BuildContext context, {
     required Delegate delegate,
     VoidCallback? onLoggedOut,
-  }) {
+  }) async {
+    // TAS-594 review: no barrier yet while the count is read; a second tap
+    // in that moment does not open a second dialog.
+    if (_opening) return;
+    _opening = true;
+    try {
+      // TAS-594: the warning reads the count once when it opens; read the
+      // queue first so it is never a stale 0 (or a stale N).
+      await refreshPendingPhotoCount();
+    } finally {
+      _opening = false;
+    }
+    if (!context.mounted) return;
     return showTashilDialog<void>(
       context: context,
       builder: (dialogContext) =>
           _LogoutDialog(delegate: delegate, onLoggedOut: onLoggedOut),
     );
+  }
+
+  static bool _opening = false;
+
+  /// TAS-594: phone only (the queue is SQLite; admins / HR log out on the
+  /// web). Bounded so a slow database never holds the dialog back.
+  @visibleForTesting
+  static Future<void> refreshPendingPhotoCount({bool isWeb = kIsWeb}) async {
+    if (isWeb) return;
+    try {
+      if (!sl.isRegistered<SyncManager>()) return;
+      await sl<SyncManager>()
+          .refreshPendingCount()
+          .timeout(const Duration(seconds: 2), onTimeout: () {});
+    } catch (_) {}
   }
 }
 

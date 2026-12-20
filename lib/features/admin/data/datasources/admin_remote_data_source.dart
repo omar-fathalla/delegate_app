@@ -6,8 +6,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/error/firestore_error_handler.dart';
+import 'package:delegate_app/core/time/company_clock.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_day_logs.dart';
+import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
+import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/admin/data/models/admin_user_model.dart';
 import 'package:delegate_app/features/admin/data/models/branch_model.dart';
+import 'package:delegate_app/features/admin/domain/on_leave_today.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_identity.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -35,7 +40,18 @@ abstract class AdminRemoteDataSource {
     String preferOrganizationUID = '',
   });
   String? get lastDelegatesWarning;
-  Future<int> getTodayCheckedInCount(String organizationId, String companyId);
+  /// Unique delegates with a check-in today (TAS-739: ids, not a count, so
+  /// a delegate on leave who checked in anyway is not counted twice).
+  Future<Set<String>> getTodayCheckedInDelegateIds(
+    String organizationId,
+    String companyId,
+  );
+
+  /// TAS-739: delegates with an approved full-day leave covering today.
+  Future<Set<String>> getTodayOnLeaveDelegateIds(
+    String organizationId,
+    String companyId,
+  );
   Future<int> getTotalCompaniesCount(String organizationId);
 }
 
@@ -47,7 +63,14 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   @override
   String? lastDelegatesWarning;
 
-  AdminRemoteDataSourceImpl({required this.firestore, this.functions});
+  /// The clock (a test seam; TAS-585).
+  final DateTime Function() _now;
+
+  AdminRemoteDataSourceImpl({
+    required this.firestore,
+    this.functions,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   CollectionReference get _branches => firestore.collection('branches');
 
@@ -502,23 +525,47 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         }
         delegatesList.addAll(unique.values);
       } else {
+        // TAS-894: super admin, every chain. The chains load in parallel (the
+        // time is the slowest chain, not the sum), and a chain that fails
+        // does not fail the whole list (same warning as the company path).
         final orgsSnap = await firestore.collection('organizations').get();
         final Map<String, DelegateModel> unique = {};
-        for (final orgDoc in orgsSnap.docs) {
-          final compSnap = await firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .get();
-          final futures = compSnap.docs.map((cDoc) => firestore
-              .collection('organizations')
-              .doc(orgDoc.id)
-              .collection('companies')
-              .doc(cDoc.id)
-              .collection('delegates')
-              .limit(1000)
-              .get());
-          final results = await Future.wait(futures);
+        final failedChains = <String>[];
+        Object? firstChainError;
+        final perChain = await Future.wait(orgsSnap.docs.map((orgDoc) async {
+          try {
+            final compSnap = await firestore
+                .collection('organizations')
+                .doc(orgDoc.id)
+                .collection('companies')
+                .get();
+            return await Future.wait(compSnap.docs.map((cDoc) => firestore
+                .collection('organizations')
+                .doc(orgDoc.id)
+                .collection('companies')
+                .doc(cDoc.id)
+                .collection('delegates')
+                .limit(1000)
+                .get()));
+          } catch (e) {
+            firstChainError ??= e;
+            final orgName = orgDoc.data()['name']?.toString() ?? '';
+            failedChains.add(orgName.isNotEmpty ? orgName : orgDoc.id);
+            return <QuerySnapshot<Map<String, dynamic>>>[];
+          }
+        }));
+        // Every chain failed (offline, no access): the first error goes to
+        // the usual handling below, as before.
+        if (firstChainError != null &&
+            failedChains.length == orgsSnap.docs.length) {
+          throw firstChainError!;
+        }
+        if (failedChains.isNotEmpty) {
+          lastDelegatesWarning =
+              'تعذر تحميل بعض السلاسل (${failedChains.length}). تم عرض المناديب المتاحين.';
+        }
+        // Same order as the old loop, so the same copy wins on a duplicate.
+        for (final results in perChain) {
           for (final res in results) {
             for (final doc in res.docs) {
               if (!delegateDocHasIdentity(doc.data())) {
@@ -577,7 +624,7 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
                 phoneNumber: uData['phoneNumber'] as String? ?? '',
                 gender: DelegateGender.male,
                 position: DelegatePosition.supervisor,
-                birthDate: DateTime.now(),
+                birthDate: null,
                 organizationUID: uData['organizationUID'] as String? ?? '',
                 organizationName: uData['organizationName'] as String? ?? '',
                 companyUID: '',
@@ -612,66 +659,88 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   }
 
   @override
-  Future<int> getTodayCheckedInCount(
+  Future<Set<String>> getTodayOnLeaveDelegateIds(
+    String organizationId,
+    String companyId,
+  ) =>
+      loadTodayOnLeaveDelegateIds(
+        firestore,
+        organizationUID: organizationId,
+        companyUID: companyId,
+      );
+
+  @override
+  Future<Set<String>> getTodayCheckedInDelegateIds(
     String organizationId,
     String companyId,
   ) async {
     try {
-      final now = DateTime.now();
+      final now = _now();
       final startOfDay = DateTime(now.year, now.month, now.day);
       final endOfDay = startOfDay.add(const Duration(days: 1));
+      // TAS-585: same rule as the attendance sheet on the admin home: read
+      // from yesterday (a session from last night still running counts
+      // today), every log type (check-outs pair the sessions), then keep
+      // today's logs with logsForDay.
+      final readFrom = startOfDay.subtract(const Duration(days: 1));
+      try {
+        await MissingCheckOutRule.ensureLoaded(firestore);
+      } catch (_) {}
+
+      Query<Map<String, dynamic>> query = firestore.collection(
+        kAttendanceCollection,
+      );
+      if (organizationId.isNotEmpty) {
+        query = query.where('organizationId', isEqualTo: organizationId);
+      }
+      if (companyId.isNotEmpty) {
+        query = query.where('companyId', isEqualTo: companyId);
+      }
 
       QuerySnapshot<Map<String, dynamic>> snapshot;
       try {
-        Query<Map<String, dynamic>> query =
-            firestore.collection(kAttendanceCollection);
-        if (organizationId.isNotEmpty) {
-          query = query.where('organizationId', isEqualTo: organizationId);
-        }
-        if (companyId.isNotEmpty) {
-          query = query.where('companyId', isEqualTo: companyId);
-        }
         snapshot = await query
-            .where('type', isEqualTo: 'check_in')
             .where(
               'timestamp',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay),
+              isGreaterThanOrEqualTo: Timestamp.fromDate(readFrom),
             )
             .where('timestamp', isLessThan: Timestamp.fromDate(endOfDay))
             .get();
-      } catch (_) {
-        Query<Map<String, dynamic>> query =
-            firestore.collection(kAttendanceCollection);
-        if (organizationId.isNotEmpty) {
-          query = query.where('organizationId', isEqualTo: organizationId);
-        }
-        if (companyId.isNotEmpty) {
-          query = query.where('companyId', isEqualTo: companyId);
-        }
-        snapshot = await query.where('type', isEqualTo: 'check_in').get();
+      } catch (e) {
+        // The (scope, timestamp) index is missing: read the scope and filter
+        // here (a limit without orderBy would return an arbitrary slice
+        // without today's logs), and say so.
+        developer.log(
+          'TAS-585: checked-in range query failed, reading the scope: $e',
+          name: 'AdminRemoteDataSource',
+        );
+        snapshot = await query.get();
       }
 
-      // Count unique delegate IDs (only today's records)
-      final uniqueDelegateIds = <String>{};
-      for (var doc in snapshot.docs) {
+      final allLogsByDelegate = <String, List<Map<String, dynamic>>>{};
+      for (final doc in snapshot.docs) {
         final data = doc.data();
-        // Client-side date filter for fallback query
-        final timestamp = data['timestamp'];
-        if (timestamp is Timestamp) {
-          final date = timestamp.toDate();
-          if (date.isBefore(startOfDay) || date.isAfter(endOfDay)) continue;
-        }
-        final delegateId = data['delegateId'] ?? data['userId'] ?? '';
-        if (delegateId.isNotEmpty) {
+        final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
+            .toString();
+        if (delegateId.isEmpty) continue;
+        allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
+          ...data,
+          kAttendanceDocIdKey: doc.id, // TAS-574: pairing by id
+        });
+      }
+
+      final uniqueDelegateIds = <String>{};
+      allLogsByDelegate.forEach((delegateId, logs) {
+        final today = logsForDay(logs, startOfDay, now);
+        if (today.any((l) => l['type'] == 'check_in')) {
           uniqueDelegateIds.add(delegateId);
         }
-      }
-      return uniqueDelegateIds.length;
-    } on FirebaseException catch (e) {
-      if (e.code == 'failed-precondition') return 0;
-      return 0;
+      });
+      return uniqueDelegateIds;
+    } on FirebaseException catch (_) {
+      return <String>{};
     } catch (_) {
-      return 0;
+      return <String>{};
     }
   }
 
@@ -714,4 +783,59 @@ bool preferDelegateCopy({
   bool live(Delegate d) =>
       d.status == DelegateStatus.active || d.status == DelegateStatus.approved;
   return !live(current) && live(candidate);
+}
+
+/// TAS-739: delegates with an approved full-day leave covering [now]'s day,
+/// in the dashboard's scope. Shared by the «Today's Overview» card and the
+/// attendance sheet behind it so both count the same people.
+///
+/// Scope follows the rules for `leave_requests` reads: a chain (with or
+/// without a company) for org-scoped staff, a company for company-scoped
+/// staff. With neither (super admin, all chains) nothing is read: that view
+/// shows no absent count. Any read error gives an empty set, so the count
+/// falls back to the old one instead of failing the card.
+/// TAS-739 follow-up: the company's zone ([CompanyClock.zoneFor]) for the
+/// leave days; Africa/Cairo when there is no company or the read fails.
+Future<String> _companyZone(FirebaseFirestore firestore, String companyUID) async {
+  if (companyUID.isEmpty) return CompanyClock.cairoZone;
+  try {
+    final doc = await firestore
+        .collection('company_payroll_configs')
+        .doc(companyUID)
+        .get();
+    final data = doc.data();
+    return CompanyClock.zoneFor(
+      timeZone: data?['timeZone'],
+      currency: data?['currency'],
+    );
+  } catch (_) {
+    return CompanyClock.cairoZone;
+  }
+}
+
+Future<Set<String>> loadTodayOnLeaveDelegateIds(
+  FirebaseFirestore firestore, {
+  required String organizationUID,
+  required String companyUID,
+  DateTime? now,
+}) async {
+  if (organizationUID.isEmpty && companyUID.isEmpty) return <String>{};
+  try {
+    Query<Map<String, dynamic>> query = firestore.collection('leave_requests');
+    if (organizationUID.isNotEmpty) {
+      query = query.where('organizationUID', isEqualTo: organizationUID);
+    }
+    if (companyUID.isNotEmpty) {
+      query = query.where('companyUID', isEqualTo: companyUID);
+    }
+    final snap = await query.where('status', isEqualTo: 'approved').get();
+    return delegatesOnFullDayLeave(
+      snap.docs.map((d) => d.data()),
+      now ?? DateTime.now(),
+      zone: await _companyZone(firestore, companyUID),
+    );
+  } catch (e) {
+    developer.log('TAS-739: leave_requests read failed: $e');
+    return <String>{};
+  }
 }

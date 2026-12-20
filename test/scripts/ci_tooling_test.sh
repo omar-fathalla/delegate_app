@@ -27,6 +27,19 @@ n_pkg="$(node -e 'const s=require("./package.json").scripts;console.log(Object.k
 n_ci="$(ci_rules_scripts | grep -c .)"
 [[ "$n_pkg" == "$n_ci" && "$n_ci" -gt 0 ]] || fail "rules scripts: package.json=$n_pkg ci=$n_ci"
 
+# 2b. TAS-1044: the rules shards in ci.yml are disjoint and cover every suite.
+n_shards="$(sed -n 's/^ *RULES_SHARDS: *\([0-9][0-9]*\).*/\1/p' .github/workflows/ci.yml | head -1)"
+[[ -n "$n_shards" && "$n_shards" -gt 1 ]] || fail "ci.yml has no RULES_SHARDS"
+grep -q "shard: \[$(seq 1 "$n_shards" | paste -sd, - | sed 's/,/, /g')\]" .github/workflows/ci.yml \
+  || fail "ci.yml matrix shard list does not match RULES_SHARDS=$n_shards"
+all="$(ci_rules_all_scripts | sort)"
+joined="$(for i in $(seq 1 "$n_shards"); do ci_rules_shard_scripts "$i" "$n_shards"; done | sort)"
+[[ "$all" == "$joined" ]] || fail "rules shards do not cover every suite exactly once"
+[[ -z "$(printf '%s\n' "$joined" | uniq -d)" ]] || fail "a rules suite is in two shards"
+for i in $(seq 1 "$n_shards"); do
+  [[ -n "$(ci_rules_shard_scripts "$i" "$n_shards")" ]] || fail "rules shard $i is empty"
+done
+
 # 3. Change-based selection.
 got="$(printf 'firestore.rules\n' | ci_jobs_for_paths)"
 [[ "$got" == "ios-guards android-guards rules" ]] || fail "rules-only change -> '$got'"
@@ -85,5 +98,68 @@ fv_got "$fv_c" >/dev/null && fail "a commit without .fvmrc must stop with an err
   || fail "LOCAL_CI_FLUTTER_SDK overrides .fvmrc"
 grep -q 'flutter-3\.[0-9]' scripts/local_ci.sh && fail "scripts/local_ci.sh hard-codes a Flutter version again"
 rm -rf "$fv_repo"
+
+# TAS-988 / TAS-965: merge_guard refuses a PR while its base gained changes
+# that need the same CI jobs and the head does not have them. A fake `gh` on PATH answers from env vars and logs
+# a merge call instead of merging.
+mg_dir="$(mktemp -d)"
+cat > "$mg_dir/gh" <<'FAKE'
+#!/usr/bin/env bash
+case "$*" in
+  "pr view"*) echo "abc123 dev OPEN false" ;;
+  *"/check-runs"*)
+    echo "Changes|completed|success"
+    for n in "Analyze" "Test" "iOS dev config (static)" "Android dev config (static)" \
+      "P0 scripts (emulators)" "Functions lint & test" \
+      "Firestore rules & delegate login e2e (emulators)" "Build web (release)"; do
+      echo "$n|completed|success"
+    done ;;
+  *"/status"*) : ;;
+  *"/pulls/"*"/files"*) printf '%b' "$MG_PR_FILES" ;;
+  *"/compare/"*) [[ -n "${MG_CMP_FAIL:-}" ]] && exit 1; printf '%b' "$MG_CMP" ;;
+  "pr merge"*) echo "$*" >> "$MG_LOG" ;;
+  *) echo "fake gh: unexpected $*" >&2; exit 2 ;;
+esac
+FAKE
+chmod +x "$mg_dir/gh"
+mg_run() { # <pr files> <compare answer> [fail]
+  : > "$mg_dir/log"
+  PATH="$mg_dir:$PATH" MG_LOG="$mg_dir/log" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
+    bash scripts/ci/merge_guard.sh 42 --merge >/dev/null 2>&1
+}
+# (a) rules PR + base changed the rules -> refused, no merge call.
+mg_run 'firestore.rules\n' '2\nlib/x.dart\nfirestore.deploy.rules\n' && fail "merge_guard merged a rules PR behind rules changes"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge after refusing"
+# (b) rules PR + base did not change the rules -> merged, pinned to the head.
+mg_run 'firestore.rules\n' '1\nlib/x.dart\n' || fail "merge_guard refused a rules PR with no newer rules changes"
+grep -q -- "--match-head-commit abc123" "$mg_dir/log" || fail "merge_guard merge is not pinned to the checked head"
+# (c) non-rules PR + base changed the rules -> merged.
+mg_run 'lib/a.dart\n' '1\nfirestore.rules\n' || fail "merge_guard refused a PR that does not touch the rules"
+# (d) compare failed, or returned 300 files -> refused.
+mg_run 'firestore.rules\n' '' fail && fail "merge_guard merged when the compare failed"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge after a failed compare"
+mg_run 'firestore.rules\n' '300\nlib/x.dart\n' && fail "merge_guard merged on a truncated compare"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge after a truncated compare"
+# (e) one file of the list alone is enough.
+mg_run 'scripts/build_firestore_rules.js\n' '1\ntest/rules/deploy-rules-budget.json\n' \
+  && fail "merge_guard missed build_firestore_rules.js / deploy-rules-budget.json"
+# TAS-965: any CI job the PR and the newer base changes share refuses, not
+# only the rules. (f) the TAS-964 case: two Dart PRs, the second one behind.
+mg_run 'lib/hr/day.dart\n' '1\nlib/hr/other.dart\n' && fail "merge_guard merged a Dart PR behind Dart changes (TAS-964)"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge on a stale Dart PR"
+# (g) non-Dart files that break the Dart build count too.
+for f in pubspec.yaml lib/l10n/app_ar.arb analysis_options.yaml; do
+  mg_run 'lib/a.dart\n' "1\n$f\n" && fail "merge_guard merged a Dart PR behind a $f change"
+done
+mg_run 'functions/src/a.ts\n' '1\nfunctions/src/b.ts\n' && fail "merge_guard merged a functions PR behind functions changes"
+# (h) docs-only on either side, or unrelated jobs -> merged.
+mg_run 'lib/a.dart\n' '2\ndocs/x.md\nREADME.md\n' || fail "merge_guard refused a Dart PR behind docs-only changes"
+mg_run 'docs/x.md\n' '1\nlib/x.dart\n' || fail "merge_guard refused a docs-only PR"
+mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard refused a functions PR behind a Dart-only change"
+# (i) a workflow change needs every job, so any code change behind it refuses.
+mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a Dart PR behind a ci.yml change"
+# (j) a docs-only PR is not compared at all (a failing compare does not refuse it).
+mg_run 'docs/x.md\n' '' fail || fail "merge_guard compared a docs-only PR"
+rm -rf "$mg_dir"
 
 echo "OK test/scripts/ci_tooling_test.sh"

@@ -33,13 +33,18 @@ class PermissionActionSuccess extends PhotoPermissionState {
   final PhotoPermission permission;
   final String message;
 
+  /// TAS-758: a new request was sent; screens show their own translated
+  /// text instead of [message].
+  final bool requested;
+
   const PermissionActionSuccess({
     required this.permission,
     required this.message,
+    this.requested = false,
   });
 
   @override
-  List<Object?> get props => [permission, message];
+  List<Object?> get props => [permission, message, requested];
 }
 
 class CapturedPhotosLoaded extends PhotoPermissionState {
@@ -79,10 +84,18 @@ class PhotoPermissionError extends PhotoPermissionState {
   /// screens keep reading [message].
   final DelegateProblemFailure? problem;
 
-  const PhotoPermissionError({required this.message, this.problem});
+  /// TAS-856: the request was refused because the company already has an
+  /// active or pending permission ([message] is then only a code).
+  final bool alreadyExists;
+
+  const PhotoPermissionError({
+    required this.message,
+    this.problem,
+    this.alreadyExists = false,
+  });
 
   @override
-  List<Object?> get props => [message, problem];
+  List<Object?> get props => [message, problem, alreadyExists];
 }
 
 /// Mutation failure that must not replace an already-loaded list.

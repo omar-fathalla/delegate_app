@@ -90,17 +90,29 @@ class MockAdminRemoteDataSource implements AdminRemoteDataSource {
     String organizationUID,
     String companyUID, {
     String preferOrganizationUID = '',
-  }) {
-    throw UnimplementedError();
-  }
+  }) async =>
+      delegates;
 
   @override
   String? get lastDelegatesWarning => null;
 
+  Set<String> checkedInIds = {};
+  Set<String> onLeaveIds = {};
+  List<DelegateModel> delegates = const [];
+
   @override
-  Future<int> getTodayCheckedInCount(String organizationId, String companyId) {
-    throw UnimplementedError();
-  }
+  Future<Set<String>> getTodayCheckedInDelegateIds(
+    String organizationId,
+    String companyId,
+  ) async =>
+      checkedInIds;
+
+  @override
+  Future<Set<String>> getTodayOnLeaveDelegateIds(
+    String organizationId,
+    String companyId,
+  ) async =>
+      onLeaveIds;
 
   @override
   Future<List<Map<String, dynamic>>> getOrganizations() {
@@ -271,5 +283,53 @@ void main() {
         expect(result, equals(const Left(tFailure)));
       },
     );
+  });
+
+  // TAS-739: Serco demo, 7 Dec: 12 delegates, 10 checked in, one absent,
+  // one on an approved leave. The card showed «Absent Today = 2».
+  group('getDashboardSummary (TAS-739)', () {
+    DelegateModel del(String uid) => DelegateModel.fromJson({
+          'uid': uid,
+          'fullName': 'fake $uid',
+          'phoneNumber': '01000000007',
+          'role': 'delegate',
+        }, uid);
+
+    final uids = [for (var i = 1; i <= 12; i++) 'd$i'];
+
+    test('approved leave today is not counted as absent', () async {
+      mockDataSource
+        ..delegates = [for (final u in uids) del(u)]
+        ..checkedInIds = uids.take(10).toSet()
+        ..onLeaveIds = {'d12'};
+      final result = await repository.getDashboardSummary('', 'co1');
+      final summary = result.getOrElse(() => throw StateError('left'));
+      expect(summary.totalDelegates, 12);
+      expect(summary.checkedInToday, 10);
+      expect(summary.absentToday, 1);
+      expect(summary.onLeaveToday, 1);
+    });
+
+    test('on leave but checked in counts as present only', () async {
+      mockDataSource
+        ..delegates = [for (final u in uids) del(u)]
+        ..checkedInIds = uids.take(10).toSet()
+        ..onLeaveIds = {'d1'};
+      final summary = (await repository.getDashboardSummary('', 'co1'))
+          .getOrElse(() => throw StateError('left'));
+      expect(summary.absentToday, 2);
+      expect(summary.onLeaveToday, 0);
+    });
+
+    test('leave of a delegate outside the list is ignored', () async {
+      mockDataSource
+        ..delegates = [for (final u in uids) del(u)]
+        ..checkedInIds = uids.take(10).toSet()
+        ..onLeaveIds = {'other-company-delegate'};
+      final summary = (await repository.getDashboardSummary('', 'co1'))
+          .getOrElse(() => throw StateError('left'));
+      expect(summary.absentToday, 2);
+      expect(summary.onLeaveToday, 0);
+    });
   });
 }

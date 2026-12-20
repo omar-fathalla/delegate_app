@@ -1,5 +1,7 @@
 /** Cross-company national ID / phone uniqueness. A delegate belongs to one company only. */
 
+import {requestTypeValue} from "./request_type";
+
 export type DuplicateReason = "same_company" | "another_company";
 export type DuplicateField = "nationalId" | "phoneNumber";
 
@@ -35,12 +37,23 @@ export function isValidDelegateNationalId(id: string): boolean {
   return isValidEgyptianNationalId(id) || isValidEmiratesId(id);
 }
 
+/**
+ * TAS-818: characters people type or paste inside an ID: whitespace, the ASCII
+ * hyphen (as printed on the Emirates ID card, 784-YYYY-NNNNNNN-C), the Unicode
+ * dashes U+2010..U+2015, the minus sign U+2212, and invisible marks a copy from
+ * Arabic text carries (zero-width space U+200B, LRM/RLM U+200E/U+200F, bidi
+ * embeds and isolates U+202A..U+202E, U+2066..U+2069). The value is stored
+ * digits only. Login (delegate_login_logic.ts normalizeNationalId) strips only
+ * [\s-]; the app sends digits only, so the two agree on what the app sends.
+ */
+const ID_SEPARATORS = /[\s\-\u2010-\u2015\u2212\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069]+/g;
+
 export function normalizeIdDigits(raw: string): string {
   return raw
     .trim()
     .replace(ARABIC_INDIC, (ch) => String(ch.charCodeAt(0) - 0x0660))
     .replace(EXTENDED_ARABIC_INDIC, (ch) => String(ch.charCodeAt(0) - 0x06F0))
-    .replace(/\s+/g, "");
+    .replace(ID_SEPARATORS, "");
 }
 
 export function isOpenRequestStatus(status: unknown): boolean {
@@ -58,7 +71,7 @@ export function requestHoldsIdentity(data: {
   status?: unknown; requestType?: unknown; delegateDeletedAt?: unknown;
 }): boolean {
   if (!isOpenRequestStatus(data.status)) return false;
-  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") return false;
+  if (requestTypeValue(data.requestType) === "delete_delegate") return false;
   if (data.delegateDeletedAt != null) return false;
   return true;
 }
@@ -83,13 +96,86 @@ export function planRequestOnDelegateDeleted(data: {
   // TAS-750: a delete_delegate request still open once the delegate is gone
   // (deleted from the HR web meanwhile) has nothing left to do: cancel it.
   // An approved one is the delete itself and stays as it is.
-  if (String(data.requestType || "").trim().toLowerCase() === "delete_delegate") {
+  if (requestTypeValue(data.requestType) === "delete_delegate") {
     return status === "pending" || status === "action_required" ? "cancel" : "skip";
   }
   if (status === "approved") return "mark";
   if (status !== "pending" && status !== "action_required") return "skip";
   const paid = String(data.paymentStatus || "").trim().toLowerCase() === "paid";
   return paid ? "mark" : "cancel";
+}
+
+/**
+ * TAS-860: who a delegate_requests doc is about: delegateUid, then
+ * existingDelegateUid, then the doc id for a new_delegate request (its id is
+ * the new delegate's uid). '' when the request names nobody.
+ */
+export function requestOwnerUid(data: Record<string, unknown>, docId: string): string {
+  const byField = String(data.delegateUid ?? "").trim() || String(data.existingDelegateUid ?? "").trim();
+  if (byField) return byField;
+  return requestTypeValue(data.requestType) === "new_delegate" ? docId : "";
+}
+
+/**
+ * TAS-860: createdAt in ms, written as a Firestore Timestamp (serverTimestamp)
+ * or as an ISO string by different app paths. null when missing, unreadable,
+ * or an ISO string with no zone offset.
+ */
+export function requestCreatedAtMs(value: unknown): number | null {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    // The app writes DateTime.now().toIso8601String(): local time with no
+    // offset. Date.parse would read it as the server's zone (UTC), hours off
+    // in Egypt / UAE, so a request made just before the delete would look
+    // later. No offset = unknown = treated as before the delete.
+    if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) return null;
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
+  const t = value as {toMillis?: () => number; seconds?: unknown; _seconds?: unknown};
+  if (typeof t.toMillis === "function") return t.toMillis();
+  const sec = typeof t.seconds === "number" ? t.seconds : (typeof t._seconds === "number" ? t._seconds : null);
+  return sec === null ? null : sec * 1000;
+}
+
+export type IdentityMatchSkip = "renewal" | "other_owner" | "created_after_delete" | "other_national_id";
+
+/**
+ * TAS-860: may onDelegateLinkDeleted touch a request it found only by the
+ * deleted copy's national ID or phone (not by its id)?
+ *  - renewal: a company request for many delegates, never one person's: skip;
+ *  - it names another owner (delegateUid / existingDelegateUid / the doc id
+ *    of a new_delegate request): skip, always, even when that owner has no
+ *    delegate copy yet (a re-added person's pending request, TAS-487);
+ *  - created after the delete (a request for the same person added again
+ *    meanwhile): skip. createdAt missing or unreadable counts as before;
+ *  - found by phone only and it carries another national ID (a family phone): skip.
+ * Returns null when the request is the deleted delegate's (owner is them or
+ * nobody), and then planRequestOnDelegateDeleted decides as for the others.
+ */
+export function identityMatchSkipReason(input: {
+  data: Record<string, unknown>;
+  docId: string;
+  delegateId: string;
+  deletedAtMs: number;
+  matchedByNationalId: boolean;
+  deletedNationalIds: string[];
+}): IdentityMatchSkip | null {
+  const {data, docId, delegateId} = input;
+  if (requestTypeValue(data.requestType) === "renewal") return "renewal";
+  const owner = requestOwnerUid(data, docId);
+  if (owner && owner !== delegateId) return "other_owner";
+  if (owner === delegateId) return null;
+  const created = requestCreatedAtMs(data.createdAt);
+  if (created !== null && created > input.deletedAtMs) return "created_after_delete";
+  if (!input.matchedByNationalId) {
+    const ids = [data.nationalId, data.nationalityID]
+      .map((v) => normalizeIdDigits(typeof v === "string" || typeof v === "number" ? String(v) : ""))
+      .filter(Boolean);
+    if (ids.some((id) => !input.deletedNationalIds.includes(id))) return "other_national_id";
+  }
+  return null;
 }
 
 /** True when a request or delegate document is the same person as excludeUid. */

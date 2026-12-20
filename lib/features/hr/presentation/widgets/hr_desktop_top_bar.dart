@@ -9,6 +9,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/web/hr_system/hr_western_digits.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_header_height.dart';
 
 /// هيدر مكتبي متطور للـ HR يستغل عرض الشاشات الكبيرة
 class HRDesktopTopBar extends StatelessWidget {
@@ -160,7 +161,7 @@ class HRDesktopTopBar extends StatelessWidget {
     final showSubtitle =
         !(WebRuntimePolicy.isWeb && activeIndex == kHrTabOverview);
     return Container(
-      height: 64,
+      height: hrHeaderHeight(context), // TAS-949: grows with the font
       padding: const EdgeInsets.symmetric(horizontal: 20),
       decoration: BoxDecoration(
         color: colorScheme.surface,

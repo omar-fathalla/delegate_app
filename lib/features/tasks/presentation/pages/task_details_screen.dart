@@ -1,3 +1,6 @@
+import 'package:delegate_app/core/services/analytics_events.dart';
+import 'package:delegate_app/core/services/analytics_service.dart';
+import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/messages/problem_report.dart';
 import 'package:delegate_app/core/design/tokens.dart';
@@ -27,6 +30,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/core/security/delegate_identity.dart';
+import 'package:delegate_app/features/auth/presentation/go_role_home.dart';
 
 class TaskDetailsScreen extends StatefulWidget {
   final TaskEntity task;
@@ -48,6 +52,11 @@ class TaskDetailsScreen extends StatefulWidget {
   /// Test seam for proof-photo reads and writes.
   final TaskRemoteDataSource? proofSource;
 
+  /// App bar leading widget. Null keeps the default back arrow. TAS-527: the
+  /// notification loader passes «back to home» when a push opened the page
+  /// and nothing is under it, so there is no back arrow.
+  final Widget? leading;
+
   const TaskDetailsScreen({
     super.key,
     required this.task,
@@ -59,6 +68,7 @@ class TaskDetailsScreen extends StatefulWidget {
     this.currentUserCompanyId,
     this.currentUserName,
     this.proofSource,
+    this.leading,
   });
 
   /// Tests swap in a fake Firestore for the completions reads (TAS-368).
@@ -203,6 +213,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.logEvent(AnalyticsEvents.taskOpened); // TAS-683
     _task = widget.task;
     _titleController = TextEditingController(text: _task.title);
     _descriptionController = TextEditingController(text: _task.description);
@@ -453,6 +464,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
             listener: _onDelegateSaveResult,
             child: Scaffold(
             appBar: AppBar(
+              leading: widget.leading,
               centerTitle: true,
               title: Text(
                 _isEditing ? l10n.addTask : l10n.taskDetails,
@@ -463,6 +475,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
                     child: IconButton.filledTonal(
+                      tooltip: AppLocalizations.of(context)!.saveChanges,
                       icon: const Icon(Symbols.check_rounded),
                       onPressed: _imageUploading
                           ? null
@@ -600,7 +613,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         );
 
     String dueText() {
-      final date = DateFormat('EEEE، d MMMM', locale).format(_dueDate);
+      final date = fullDayDate(_dueDate, locale, withYear: false);
       final today = DateUtils.dateOnly(DateTime.now());
       final days = DateUtils.dateOnly(_dueDate).difference(today).inDays;
       final rel = days == 0
@@ -1339,6 +1352,9 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   // confirm says what happens; the delete itself is unchanged.
   Future<void> _confirmDelete(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
+    // TAS-527: opened from a push, this page is the only one on the stack.
+    // Popping it after the delete would leave nothing; go home instead.
+    final isFirstPage = ModalRoute.of(context)?.isFirst ?? false;
     bool isDeleting = false;
 
     await showTashilDialog<void>(
@@ -1385,7 +1401,11 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                           },
                           (_) {
                             Navigator.pop(modalContext);
-                            Navigator.pop(context, true);
+                            if (isFirstPage) {
+                              goRoleHome(context);
+                            } else {
+                              Navigator.pop(context, true);
+                            }
                             showTashilSnackBar(context, l10n.taskDeleted);
                           },
                         );

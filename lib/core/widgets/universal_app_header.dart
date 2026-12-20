@@ -150,11 +150,13 @@ class UniversalAppHeader extends StatelessWidget
 
   /// اسم العرض في الهيدر بنفس ترتيب شاشة الملف الشخصي:
   /// fullName من المستند ← اسم الجلسة ← name/displayName من المستند.
+  /// TAS-998: [fallback] (l10n `defaultUserName`) when every name is empty.
   @visibleForTesting
   static String resolveDisplayName(
     Delegate del,
-    Map<String, dynamic>? userData,
-  ) {
+    Map<String, dynamic>? userData, {
+    String fallback = 'مستخدم',
+  }) {
     String? clean(Object? v) {
       final t = (v is String) ? v.trim() : '';
       return t.isEmpty ? null : t;
@@ -165,10 +167,12 @@ class UniversalAppHeader extends StatelessWidget
         clean(del.firstName) ??
         clean(userData?['name']) ??
         clean(userData?['displayName']) ??
-        'مستخدم';
+        fallback;
   }
 
-  String _formatOrgLabel(String raw) => chainDisplayName(raw);
+  /// Raw chain name, trimmed. The build localizes it once with
+  /// [localizeChainName] (TAS-881: no Arabic-only formatting here).
+  String _formatOrgLabel(String raw) => raw.trim();
 
   String _getActiveOrganizationLabel(
     Delegate del,
@@ -289,6 +293,7 @@ class UniversalAppHeader extends StatelessWidget
       leading: showBackButton
           ? IconButton(
               icon: const BackButtonIcon(),
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: onBackPressed ?? () => Navigator.of(context).pop(),
             )
           : useDrawer
@@ -297,7 +302,7 @@ class UniversalAppHeader extends StatelessWidget
               // have no popup menu, so the id stays unique on screen.
               builder: (ctx) => tashilMaestroDevSemantics(
                 identifier: 'tashil_main_menu_button',
-                label: 'القائمة الرئيسية',
+                label: AppLocalizations.of(ctx)?.mainMenu,
                 button: true,
                 child: IconButton(
                   icon: const Icon(Symbols.menu_rounded),
@@ -345,7 +350,12 @@ class UniversalAppHeader extends StatelessWidget
                 final photoUrl = _resolvePhotoUrl(delegate, userData);
 
                 // حل الاسم
-                final resolvedName = resolveDisplayName(delegate, userData);
+                final resolvedName = resolveDisplayName(
+                  delegate,
+                  userData,
+                  fallback:
+                      AppLocalizations.of(context)?.defaultUserName ?? 'مستخدم',
+                );
                 final displayName = nameForLocale(
                   resolvedName,
                   resolvedName,
@@ -444,15 +454,14 @@ class UniversalAppHeader extends StatelessWidget
               ...?extraActions,
               tashilMaestroDevSemantics(
                 identifier: 'tashil_main_menu_button',
-                label: 'القائمة الرئيسية',
+                label: AppLocalizations.of(context)?.mainMenu,
                 button: true,
                 child:
                     menuButton ??
                     PopupMenuButton<String>(
                       icon: const Icon(Symbols.menu_rounded),
                       tooltip:
-                          AppLocalizations.of(context)?.mainMenu ??
-                          'القائمة الرئيسية',
+                          AppLocalizations.of(context)?.mainMenu,
                       onSelected: onMenuSelected,
                       itemBuilder: (_) => menuItems,
                     ),

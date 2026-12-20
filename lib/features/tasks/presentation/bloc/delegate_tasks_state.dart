@@ -68,21 +68,37 @@ class DelegateTasksError extends DelegateTasksState {
   /// A failed load keeps replacing the list with the error and its retry.
   final bool fromSave;
 
+  /// TAS-650: which save failed (the bloc counts saves). Two failed saves
+  /// with the same message are still two states, so the second one reaches
+  /// the listener and the screen reverts again. 0 for a failed load.
+  final int saveId;
+
   const DelegateTasksError({
     required this.message,
     this.problem,
     this.fromSave = false,
+    this.saveId = 0,
     super.statusFilter,
   });
 
   @override
-  List<Object?> get props => [message, problem, fromSave, statusFilter];
+  List<Object?> get props => [message, problem, fromSave, saveId, statusFilter];
 }
 
 class TaskStatusUpdateSuccess extends DelegateTasksState {
   final TaskStatus? newStatus;
-  const TaskStatusUpdateSuccess({this.newStatus, super.statusFilter});
+
+  /// TAS-650: which save succeeded (the bloc counts saves). Without it a
+  /// second save with the same status (start then proof) equals the state
+  /// before, Bloc drops it, and the screen never says the task was saved.
+  final int saveId;
+
+  const TaskStatusUpdateSuccess({
+    this.newStatus,
+    this.saveId = 0,
+    super.statusFilter,
+  });
 
   @override
-  List<Object?> get props => [newStatus, statusFilter];
+  List<Object?> get props => [newStatus, saveId, statusFilter];
 }

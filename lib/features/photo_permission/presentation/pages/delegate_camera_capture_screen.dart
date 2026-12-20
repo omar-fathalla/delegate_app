@@ -13,26 +13,54 @@ import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'dart:io';
 import 'package:delegate_app/core/services/branch_display_cache.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
+import 'package:delegate_app/core/services/trusted_time_anchor.dart';
+import 'package:delegate_app/core/services/trusted_time_service.dart';
 import '../../data/services/photo_watermark.dart';
 import '../widgets/sync_status_banner.dart';
 import '../widgets/captured_photo_full_screen_viewer.dart';
 import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
+import '../../domain/entities/photo_permission_departments.dart';
+import '../widgets/photo_request_branches.dart';
+import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
 
 class DelegateCameraCaptureScreen extends StatefulWidget {
   final Delegate delegate;
   final PhotoPermission? initialPermission;
 
+  /// Loads the chain's branches; tests pass their own, the app reads
+  /// Firestore through [ChainBranchesLoader].
+  final PhotoRequestBranchesLoad? loadBranches;
+
+  /// TAS-556: the capture time and whether it is trusted, read once per
+  /// photo; tests pass their own, the app uses [photoTakenAtNow].
+  final TrustedNow Function()? photoClock;
+
+  /// Test hooks (TAS-556): take a photo and stamp it without the camera and
+  /// the image codec. The app uses [ImagePicker] and [PhotoWatermark].
+  @visibleForTesting
+  final Future<XFile?> Function()? pickPhoto;
+  @visibleForTesting
+  final Future<File> Function(
+    File original, {
+    required String branchName,
+    required DateTime capturedAt,
+  })?
+  stampPhoto;
+
   const DelegateCameraCaptureScreen({
     super.key,
     required this.delegate,
     this.initialPermission,
+    this.loadBranches,
+    this.photoClock,
+    this.pickPhoto,
+    this.stampPhoto,
   });
 
   @override
@@ -167,45 +195,27 @@ class _DelegateCameraCaptureScreenState
     DelegateCameraCaptureScreen._open.add(this);
   }
 
+  /// The selected chain's branches, id → name (TAS-758): the same merged
+  /// nested + root list the supervisor's request uses ([ChainBranchesLoader]),
+  /// matched by chain id only. A branch of another chain whose chain name
+  /// is empty used to match every chain by name and showed up here.
+  ///
+  /// Left null (no filtering) when the chain is unknown or a read failed,
+  /// so a partial list never hides the permission's own branches.
   Future<void> _loadOrganizationBranches() async {
+    final orgUID = _chain.organizationUID.trim();
+    if (orgUID.isEmpty) return;
     try {
-      final orgUID = _chain.organizationUID.trim();
-      final orgName = _chain.organizationName.trim().toLowerCase();
-
-      final snapshot = await FirebaseFirestore.instance
-          .collection('branches')
-          .get();
-      final map = <String, String>{};
-      for (final doc in snapshot.docs) {
-        final data = doc.data();
-        final bOrgUID = (data['organizationUID'] as String?)?.trim() ?? '';
-        final bOrgName =
-            ((data['organizationName'] as String?) ??
-                    (data['orgName'] as String?))
-                ?.trim()
-                .toLowerCase() ??
-            '';
-
-        final matchUID = orgUID.isNotEmpty && bOrgUID == orgUID;
-        // An empty chain name on a branch used to match every chain
-        // ('x'.contains('') is true), so other chains' branches showed up.
-        final matchName =
-            orgName.isNotEmpty &&
-            bOrgName.isNotEmpty &&
-            (bOrgName == orgName ||
-                bOrgName.contains(orgName) ||
-                orgName.contains(bOrgName));
-
-        if (matchUID || matchName) {
-          final branchName =
-              (data['branchName'] as String?) ??
-              (data['name'] as String?) ??
-              (data['title'] as String?) ??
-              doc.id;
-          map[doc.id] = branchName;
-        }
-      }
-
+      final load = widget.loadBranches ?? ChainBranchesLoader().load;
+      final result = await load(orgUID);
+      if (result.failed || result.partial) return;
+      final map = <String, String>{
+        for (final b in result.branches)
+          if (b.id.trim().isNotEmpty)
+            b.id.trim(): b.branchName.trim().isNotEmpty
+                ? b.branchName.trim()
+                : b.id.trim(),
+      };
       if (mounted && orgUID == _chain.organizationUID.trim()) {
         setState(() {
           _orgBranchesMap = map;
@@ -232,23 +242,29 @@ class _DelegateCameraCaptureScreenState
     required String branchName,
   }) async {
     final l10n = AppLocalizations.of(context)!;
-    final ImagePicker picker = ImagePicker();
     try {
       // إجبار المستخدم على الكاميرا فقط لضمان مصداقية التوثيق الميداني
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 50, // ضغط الصورة للأداء العالي وتوفير استهلاك البيانات
-        maxWidth: 1080,
-        maxHeight: 1080,
-      );
+      final XFile? photo = await (widget.pickPhoto?.call() ??
+          ImagePicker().pickImage(
+            source: ImageSource.camera,
+            imageQuality: 50, // ضغط الصورة للأداء العالي وتوفير استهلاك البيانات
+            maxWidth: 1080,
+            maxHeight: 1080,
+          ));
 
       if (photo != null) {
         // Trusted (server-calibrated) clock. TAS-537: the instant is what is
-        // stored; the stamp shows it as Cairo wall time.
-        final takenAt = photoTakenAtNow();
+        // stored; the stamp shows it as Cairo wall time. TAS-556: the time and
+        // whether it is trusted come from one reading.
+        final reading = (widget.photoClock ?? photoTakenAtNow)();
         final original = File(photo.path);
         setState(() => _isStamping = true);
-        final shot = await _stamp(original, takenAt, branchName);
+        final shot = await _stamp(
+          original,
+          reading.at,
+          branchName,
+          timeTrusted: reading.trusted,
+        );
         if (!mounted) return;
         setState(() {
           _isStamping = false;
@@ -294,19 +310,26 @@ class _DelegateCameraCaptureScreenState
   Future<_StampedShot> _stamp(
     File original,
     DateTime takenAt,
-    String branchName,
-  ) async {
+    String branchName, {
+    required bool timeTrusted,
+  }) async {
     final display = BranchDisplayCache.instance.displayName(
       branchName,
       fallback: branchName,
     );
     try {
-      final stamped = await PhotoWatermark.stampFile(
+      final stamped = await (widget.stampPhoto ?? PhotoWatermark.stampFile)(
         original,
         branchName: display,
         capturedAt: SubscriptionCycleHelper.cairoTime(takenAt),
       );
-      return _StampedShot(original, takenAt, stamped, branchName);
+      return _StampedShot(
+        original,
+        takenAt,
+        stamped,
+        branchName,
+        timeTrusted: timeTrusted,
+      );
     } catch (e) {
       debugPrint('TAS-302: photo stamp failed: $e');
       if (mounted) {
@@ -317,20 +340,27 @@ class _DelegateCameraCaptureScreenState
         takenAt,
         original,
         branchName,
+        timeTrusted: timeTrusted,
         watermarkFailed: true,
       );
     }
   }
 
   /// Re-stamps every shot whose stamp names another branch (the user changed
-  /// the branch after taking photos). Capture times stay as they were.
+  /// the branch after taking photos). Capture times stay as they were, and
+  /// so does whether each was trusted (TAS-556: no new reading).
   Future<void> _restampForBranch(String branchName) async {
     if (_shots.every((s) => s.branchName == branchName)) return;
     setState(() => _isStamping = true);
     for (var i = 0; i < _shots.length; i++) {
       final shot = _shots[i];
       if (shot.branchName == branchName) continue;
-      final updated = await _stamp(shot.original, shot.takenAt, branchName);
+      final updated = await _stamp(
+        shot.original,
+        shot.takenAt,
+        branchName,
+        timeTrusted: shot.timeTrusted,
+      );
       if (!mounted) return;
       if (i < _shots.length && identical(_shots[i], shot)) _shots[i] = updated;
     }
@@ -520,16 +550,20 @@ class _DelegateCameraCaptureScreenState
           i < perm.branchNames.length && perm.branchNames[i].trim().isNotEmpty
           ? perm.branchNames[i].trim()
           : AppLocalizations.of(context)!.branchWithId(id);
+      // A loaded chain list decides by branch id only (TAS-758): another
+      // chain's branch with a look-alike name is not this chain's branch.
+      // No list (unknown chain, failed or partial read) hides nothing.
       final map = _orgBranchesMap;
-      if (map != null && map.isNotEmpty) {
-        final inChain =
-            map.containsKey(id) ||
-            map.values.any((n) => n.trim().toLowerCase() == name.toLowerCase());
-        if (!inChain) continue;
-      }
+      if (map != null && map.isNotEmpty && !map.containsKey(id)) continue;
       unique.putIfAbsent(id, () => _orgBranchesMap?[id] ?? name);
     }
-    if (unique.isEmpty && (_orgBranchesMap?.isNotEmpty ?? false)) {
+    // Only a permission that lists no branch ids falls back to the whole
+    // chain; one whose ids were all filtered out (another chain's) shows
+    // none, not every branch of this chain (TAS-758).
+    final listsIds = perm.branchIds.any((id) => id.trim().isNotEmpty);
+    if (unique.isEmpty &&
+        !listsIds &&
+        (_orgBranchesMap?.isNotEmpty ?? false)) {
       unique.addAll(_orgBranchesMap!);
     }
     return unique.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
@@ -592,6 +626,9 @@ class _DelegateCameraCaptureScreenState
               key: const Key('photo_chain_menu'),
               initialSelection: _chain.organizationUID,
               expandedInsets: EdgeInsets.zero,
+              // TAS-815: with large text a long name wraps to a second line
+              // instead of scrolling its start (the right in Arabic) away.
+              maxLines: 2,
               requestFocusOnTap: false,
               enabled: _chains.length > 1,
               label: Text(l10n.attChainLabel),
@@ -622,6 +659,7 @@ class _DelegateCameraCaptureScreenState
                   key: const Key('photo_permission_menu'),
                   initialSelection: perm.uid,
                   expandedInsets: EdgeInsets.zero,
+                  maxLines: 2, // TAS-815
                   requestFocusOnTap: false,
                   label: Text(l10n.choosePhotoPermission),
                   leadingIcon: const Icon(Symbols.assignment_turned_in_rounded),
@@ -632,7 +670,7 @@ class _DelegateCameraCaptureScreenState
                         label: l10n.permissionOption(
                           p.companyName,
                           (p.department ?? '').trim().isNotEmpty
-                              ? ' (${p.department})'
+                              ? ' (${photoDepartmentLabel(l10n, p.department!)})'
                               : '',
                           p.branchNames.length,
                         ),
@@ -683,6 +721,7 @@ class _DelegateCameraCaptureScreenState
                   ),
                   initialSelection: branch?.key,
                   expandedInsets: EdgeInsets.zero,
+                  maxLines: 2, // TAS-815
                   requestFocusOnTap: false,
                   enableFilter: branches.length > 6,
                   label: Text(l10n.attBranchLabel),
@@ -709,7 +748,9 @@ class _DelegateCameraCaptureScreenState
               if ((perm.department ?? '').trim().isNotEmpty)
                 fact(
                   Symbols.groups_rounded,
-                  l10n.departmentLabel(perm.department!),
+                  l10n.departmentLabel(
+                    photoDepartmentLabel(l10n, perm.department!),
+                  ),
                 ),
               fact(
                 Symbols.event_available_rounded,
@@ -942,6 +983,7 @@ class _DelegateCameraCaptureScreenState
             PhotoShot(
               file: s.stamped,
               capturedAt: s.takenAt,
+              timeTrusted: s.timeTrusted,
               watermarkFailed: s.watermarkFailed,
             ),
         ],
@@ -956,8 +998,19 @@ class _DelegateCameraCaptureScreenState
 /// TAS-537: the instant a photo is taken: the calibrated clock as UTC, not
 /// [SubscriptionCycleHelper.cairoTime] (Cairo wall time as a local DateTime,
 /// which is not the real moment when the phone is set to another zone).
-@visibleForTesting
-DateTime photoTakenAtNow() => SubscriptionCycleHelper.currentTime();
+/// TAS-556: with whether that time is trusted, from the same reading
+/// ([TrustedTimeService.nowWithTrust]). Without the service (tests, demo)
+/// the time is [SubscriptionCycleHelper.currentTime] and not trusted.
+TrustedNow photoTakenAtNow() {
+  try {
+    if (di.sl.isRegistered<TrustedTimeService>()) {
+      return di.sl<TrustedTimeService>().nowWithTrust();
+    }
+  } catch (e) {
+    debugPrint('TAS-556: trusted time unavailable, photo time not trusted: $e');
+  }
+  return TrustedNow(at: SubscriptionCycleHelper.currentTime(), trusted: false);
+}
 
 /// TAS-302: one captured photo and its stamped copy.
 class _StampedShot {
@@ -971,11 +1024,16 @@ class _StampedShot {
 
   /// TAS-537: stamping failed, [stamped] is the original.
   final bool watermarkFailed;
+
+  /// TAS-556: [takenAt] came from the server's clock (written as
+  /// `timeTrusted`). Kept when the shot is re-stamped for another branch.
+  final bool timeTrusted;
   const _StampedShot(
     this.original,
     this.takenAt,
     this.stamped,
     this.branchName, {
+    required this.timeTrusted,
     this.watermarkFailed = false,
   });
 }

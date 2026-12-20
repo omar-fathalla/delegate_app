@@ -92,22 +92,13 @@ appId: com.tashil.delegate.dev
       - extendedWaitUntil:
           notVisible: "حفظ إثبات العمل|حفظ التعديلات"
           timeout: 30000
-      # TAS-639: «تم تحديث المهمة بنجاح» comes after this save only when it
-      # is the page's first confirmed save (the task was started in an
-      # earlier run): right after «ابدأ» here the bloc emits the same
-      # TaskStatusUpdateSuccess(inProgress) again, which Bloc drops, so no
-      # snackbar (seen on the M31). When it comes, it comes once the server
-      # confirms (TAS-411), possibly after the button is gone, and stays over
-      # «خلّصت المهمة» (TAS-593). So give it time to show (optional wait, not
-      # a bare `when: visible` that a slow network would race), then close it.
-      # Android only, like the save itself.
-      - extendedWaitUntil:
-          visible: ".*تم تحديث المهمة بنجاح.*"
-          timeout: 15000
-          optional: true
+      # TAS-650: every confirmed save says «تم تحديث المهمة بنجاح», also
+      # right after «ابدأ» on the same page (the bloc counts saves, so the
+      # same status is still a new state). It comes once the server confirms
+      # (TAS-411), possibly after the button is gone, and stays over
+      # «خلّصت المهمة» (TAS-593), so wait for it and close it every time: a
+      # missing message fails the journey. Android only, like the save itself.
       - runFlow:
-          when:
-            visible: ".*تم تحديث المهمة بنجاح.*"
           file: ../subflows/dismiss-snackbar.yaml
           env:
             MESSAGE: ".*تم تحديث المهمة بنجاح.*"

@@ -7,7 +7,8 @@ appId: com.tashil.delegate.dev
 - runFlow:
     file: ../subflows/login-marketing.yaml
 
-- tapOn: "أذونات التصوير(\\n.*)?"
+# TAS-936: the bottom tab is now «التصوير» (full name in its tooltip).
+- tapOn: "التصوير(\\n.*)*"
 - extendedWaitUntil:
     visible: ".*Fake Company Alpha.*"
     timeout: 60000
@@ -38,6 +39,13 @@ appId: com.tashil.delegate.dev
     visible: "إلغاء تثبيت الفلتر"
     timeout: 15000
 - tapOn: "إلغاء تثبيت الفلتر"
+# TAS-712: the unpin snackbar stays until closed (TAS-593) and covers the
+# second card's photos button below; "إغلاق" further down could also close it
+# instead of the branches dialog. Close it here.
+- runFlow:
+    file: ../subflows/dismiss-snackbar.yaml
+    env:
+      MESSAGE: ".*تم إلغاء تثبيت الفلتر.*"
 - tapOn: "معلبات"
 - extendedWaitUntil:
     visible: "تصفية وتثبيت الأقسام"

@@ -1,6 +1,7 @@
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,11 +48,16 @@ class SupervisorPenaltySheet extends StatefulWidget {
   /// Test seam: replaces the callable.
   final Future<void> Function(Map<String, dynamic> payload)? submitOverride;
 
+  /// Test seam (TAS-755): the company currency source. The sheet owns and
+  /// disposes the default one only.
+  final CompanyCurrencyCache? currencies;
+
   const SupervisorPenaltySheet({
     super.key,
     required this.delegate,
     required this.supervisor,
     this.submitOverride,
+    this.currencies,
   });
 
   static const double maxFine = 10000;
@@ -70,10 +76,15 @@ class SupervisorPenaltySheet extends StatefulWidget {
     return viewer.uid != target.uid;
   }
 
+  /// [submitOverride] and [currencies] are test seams (TAS-432): a widget
+  /// test opens the real modal through this method and makes the callable
+  /// fail, to check the error shows inside the sheet.
   static Future<bool?> show(
     BuildContext context, {
     required Delegate delegate,
     required Delegate supervisor,
+    Future<void> Function(Map<String, dynamic> payload)? submitOverride,
+    CompanyCurrencyCache? currencies,
   }) {
     final isDesktop = MediaQuery.of(context).size.width > 768;
     if (isDesktop) {
@@ -89,6 +100,8 @@ class SupervisorPenaltySheet extends StatefulWidget {
             child: SupervisorPenaltySheet(
               delegate: delegate,
               supervisor: supervisor,
+              submitOverride: submitOverride,
+              currencies: currencies,
             ),
           ),
         ),
@@ -97,9 +110,12 @@ class SupervisorPenaltySheet extends StatefulWidget {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) =>
-          SupervisorPenaltySheet(delegate: delegate, supervisor: supervisor),
+      builder: (_) => SupervisorPenaltySheet(
+        delegate: delegate,
+        supervisor: supervisor,
+        submitOverride: submitOverride,
+        currencies: currencies,
+      ),
     );
   }
 
@@ -125,8 +141,26 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
   String _requestId = const Uuid().v4();
   String? _lastSentKey;
 
+  /// TAS-755: the amount label is in the delegate's company currency
+  /// («Penalty amount (AED)»); EGP until read or when it cannot be read.
+  late final CompanyCurrencyCache _currencies =
+      widget.currencies ?? CompanyCurrencyCache();
+
+  void _onCurrencies() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _currencies.addListener(_onCurrencies);
+    _currencies.ensure([widget.delegate.companyUID]);
+  }
+
   @override
   void dispose() {
+    _currencies.removeListener(_onCurrencies);
+    if (widget.currencies == null) _currencies.dispose();
     _title.dispose();
     _amount.dispose();
     _description.dispose();
@@ -172,7 +206,10 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = supervisorPenaltyErrorMessage(e, AppLocalizations.of(context)!);
+        _error = supervisorPenaltyErrorMessage(
+          e,
+          AppLocalizations.of(context)!,
+        );
       });
     } catch (_) {
       if (!mounted) return;
@@ -222,13 +259,20 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
           DropdownButtonFormField<ViolationCategory>(
             key: const Key('supervisor_penalty_category'),
             initialValue: _category,
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: AppLocalizations.of(context)!.penSupCategory,
               prefixIcon: const Icon(Icons.category_rounded),
             ),
             items: [
               for (final c in ViolationCategory.values)
-                DropdownMenuItem(value: c, child: Text(c.displayName)),
+                DropdownMenuItem(
+                  value: c,
+                  child: Text(
+                    c.localizedName(AppLocalizations.of(context)!),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
             ],
             onChanged: _submitting
                 ? null
@@ -245,8 +289,12 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
             ),
             validator: (v) {
               final t = (v ?? '').trim();
-              if (t.length < 2) return AppLocalizations.of(context)!.penSupReasonRequired;
-              if (t.length > 120) return AppLocalizations.of(context)!.penSupReasonTooLong;
+              if (t.length < 2) {
+                return AppLocalizations.of(context)!.penSupReasonRequired;
+              }
+              if (t.length > 120) {
+                return AppLocalizations.of(context)!.penSupReasonTooLong;
+              }
               return null;
             },
           ),
@@ -257,14 +305,25 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
             enabled: !_submitting,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: AppLocalizations.of(context)!.penSupAmount,
+              labelText: AppLocalizations.of(context)!.penSupAmount(
+                _currencies
+                    .of(widget.delegate.companyUID)
+                    .label(AppLocalizations.of(context)!),
+              ),
               prefixIcon: const Icon(Icons.payments_rounded),
             ),
             validator: (v) {
               final n = double.tryParse((v ?? '').trim());
-              if (n == null || n <= 0) return AppLocalizations.of(context)!.penSupAmountPositive;
+              if (n == null || n <= 0) {
+                return AppLocalizations.of(context)!.penSupAmountPositive;
+              }
               if (n > SupervisorPenaltySheet.maxFine) {
-                return AppLocalizations.of(context)!.penSupAmountMax(SupervisorPenaltySheet.maxFine.toStringAsFixed(0));
+                return AppLocalizations.of(context)!.penSupAmountMax(
+                  SupervisorPenaltySheet.maxFine.toStringAsFixed(0),
+                  _currencies
+                      .of(widget.delegate.companyUID)
+                      .label(AppLocalizations.of(context)!),
+                );
               }
               return null;
             },
@@ -332,34 +391,14 @@ class _SupervisorPenaltySheetState extends State<SupervisorPenaltySheet> {
         child: SingleChildScrollView(child: body),
       );
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+    // TAS-625: colour, shape and drag handle come from the sheet theme.
+    return Padding(
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 10,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 38,
-              height: 4.5,
-              margin: const EdgeInsets.only(bottom: 14),
-              decoration: BoxDecoration(
-                color: cs.outlineVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-            body,
-          ],
-        ),
-      ),
+      child: SingleChildScrollView(child: body),
     );
   }
 }

@@ -1,5 +1,7 @@
+import 'package:delegate_app/core/utils/request_type.dart';
 import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart';
 import 'package:delegate_app/core/storage/storage_media.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:equatable/equatable.dart';
 
 List<String> _stringList(dynamic raw) {
@@ -18,6 +20,16 @@ String docReuploadDocLabel(String key) => switch (key) {
       'nationalityId' => 'البطاقة',
       'personalPhoto' => 'الصورة الشخصية',
       'paymentReceipt' => 'إيصال الدفع',
+      _ => key,
+    };
+
+/// TAS-838: [docReuploadDocLabel] in the app language. The Arabic texts are
+/// the same as [docReuploadDocLabel] (kept for the web and older code).
+String localizedDocReuploadDocLabel(AppLocalizations l10n, String key) =>
+    switch (key) {
+      'nationalityId' => l10n.dsrDocIdCard,
+      'personalPhoto' => l10n.dsrDocPersonalPhoto,
+      'paymentReceipt' => l10n.dsrDocPaymentReceipt,
       _ => key,
     };
 
@@ -81,6 +93,20 @@ extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
   }
 }
 
+/// TAS-838: [SubscriptionPaymentMethodX.displayName] in the app language.
+/// The Arabic getters stay as they are for the web and the notifications.
+extension SubscriptionPaymentMethodL10n on SubscriptionPaymentMethod {
+  String localizedName(AppLocalizations l10n) => switch (this) {
+        SubscriptionPaymentMethod.companyDeduction => l10n.dsrPmCompanyDeduction,
+        SubscriptionPaymentMethod.instaPay => l10n.dsrPmInstaPay,
+        SubscriptionPaymentMethod.branchReceipt => l10n.dsrPmBranchReceipt,
+        SubscriptionPaymentMethod.freePromotion => l10n.dsrPmFreePromotion,
+        SubscriptionPaymentMethod.paymob => l10n.dsrPmPaymob,
+        SubscriptionPaymentMethod.notRequired => l10n.dsrPmNotRequired,
+        SubscriptionPaymentMethod.freeChain => l10n.dsrPmFreeChain,
+      };
+}
+
 enum SubscriptionRequestStatus { pending, approved, rejected, cancelled, expired }
 
 /// Payment state of a request. Only the server (verified Paymob webhook)
@@ -111,6 +137,18 @@ extension SubscriptionPaymentStatusX on SubscriptionPaymentStatus {
         SubscriptionPaymentStatus.expired => 'منتهية',
         SubscriptionPaymentStatus.refunded => 'تم استرداد الدفع',
         SubscriptionPaymentStatus.voided => 'تم إلغاء الدفع',
+      };
+
+  /// TAS-838: [arabicLabel] in the app language (same Arabic text).
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+        SubscriptionPaymentStatus.pending => l10n.dsrPsPending,
+        SubscriptionPaymentStatus.paid => l10n.dsrPsPaid,
+        SubscriptionPaymentStatus.failed => l10n.dsrPsFailed,
+        SubscriptionPaymentStatus.waived => l10n.dsrPsWaived,
+        SubscriptionPaymentStatus.notRequired => l10n.dsrPsNotRequired,
+        SubscriptionPaymentStatus.expired => l10n.dsrPsExpired,
+        SubscriptionPaymentStatus.refunded => l10n.dsrPsRefunded,
+        SubscriptionPaymentStatus.voided => l10n.dsrPsVoided,
       };
 
   static SubscriptionPaymentStatus parse(dynamic v, {SubscriptionPaymentStatus fallback = SubscriptionPaymentStatus.pending}) {
@@ -219,6 +257,15 @@ class DelegateSubscriptionRequest extends Equatable {
   final SubscriptionPaymentStatus paymentStatus;
   final List<String> coveredDelegateUids;
   final List<RenewalItem> items;
+
+  /// TAS-666: the chains whose admin may decide this delete_delegate request.
+  /// Written by the server only (onDeleteDelegateRequestCreated /
+  /// approveDelegateDeleteRequest), so it is read here and never written.
+  final List<String> deleteApproverOrgUids;
+
+  /// True once the server trigger checked the request (deleteCheck set), so
+  /// [deleteApproverOrgUids] is meaningful. Older requests have neither.
+  final bool deleteChecked;
   final String? paymobTransactionId;
   final String? paymentError;
 
@@ -268,6 +315,8 @@ class DelegateSubscriptionRequest extends Equatable {
     this.status = SubscriptionRequestStatus.pending,
     this.requestType = 'new_delegate',
     this.existingDelegateUid,
+    this.deleteApproverOrgUids = const [],
+    this.deleteChecked = false,
     this.currentOrganizationName,
     this.rejectionReason,
     this.reviewedBy,
@@ -420,13 +469,17 @@ class DelegateSubscriptionRequest extends Equatable {
       fee: (map['fee'] as num?)?.toDouble() ?? 500.0,
       remainingMonths: (map['remainingMonths'] as num?)?.toInt() ?? 6,
       status: parseStatus(map['status']),
-      requestType: map['requestType'] as String? ?? 'new_delegate',
+      // TAS-780: like the rules (null / a number no longer become new_delegate or throw).
+      requestType: requestTypeOf(map),
       existingDelegateUid: map['existingDelegateUid'] as String?,
+      deleteApproverOrgUids: _stringList(map['deleteApproverOrgUids']),
+      deleteChecked: map['deleteCheck'] != null,
       currentOrganizationName: map['currentOrganizationName'] as String?,
       rejectionReason: map['rejectionReason'],
       reviewedBy: map['reviewedBy'],
-      reviewedAt: map['reviewedAt'] != null ? parseDate(map['reviewedAt']) : null,
-      createdAt: parseDate(map['createdAt']),
+      // TAS-726: renewals are written in UTC; show event times in local time.
+      reviewedAt: map['reviewedAt'] != null ? parseDate(map['reviewedAt']).toLocal() : null,
+      createdAt: parseDate(map['createdAt']).toLocal(),
       // Legacy requests have no paymentStatus: they were free (2026) or settled manually.
       paymentStatus: SubscriptionPaymentStatusX.parse(map['paymentStatus'],
           fallback: SubscriptionPaymentStatus.waived),
@@ -530,6 +583,8 @@ class DelegateSubscriptionRequest extends Equatable {
       status: status ?? this.status,
       requestType: requestType ?? this.requestType,
       existingDelegateUid: existingDelegateUid ?? this.existingDelegateUid,
+      deleteApproverOrgUids: deleteApproverOrgUids,
+      deleteChecked: deleteChecked,
       currentOrganizationName: currentOrganizationName ?? this.currentOrganizationName,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       reviewedBy: reviewedBy ?? this.reviewedBy,
@@ -580,6 +635,48 @@ class DelegateSubscriptionRequest extends Equatable {
               paymentMethod == SubscriptionPaymentMethod.freeChain
           ? SubscriptionPaymentMethod.freeChain.displayName
           : paymentStatus.arabicLabel;
+
+  /// TAS-726: header line of a renewal card. «يُعتمد تلقائياً بعد الدفع» is
+  /// only true for a Paymob renewal still waiting for its payment; a
+  /// «يخصم من الشركة» renewal waits for the super admin instead. Neutral
+  /// wording: technical support sees the same card and cannot approve it.
+  String get renewalCardHeadline {
+    final head = 'طلب تجديد (${items.length} مندوب)';
+    if (isAwaitingCompanyDeductionApproval) {
+      return '$head • يخصم من الشركة • بانتظار موافقة السوبر أدمن';
+    }
+    if (isAwaitingPaymobPayment && status == SubscriptionRequestStatus.pending) {
+      return '$head • $paymentStatusLabel • يُعتمد تلقائياً بعد الدفع';
+    }
+    return '$head • $paymentStatusLabel';
+  }
+
+  /// TAS-838: [docReuploadLabel] in the app language.
+  String localizedDocReuploadLabel(AppLocalizations l10n) => docKeys.isEmpty
+      ? l10n.dsrDocsGeneric
+      : docKeys
+          .map((k) => localizedDocReuploadDocLabel(l10n, k))
+          .reduce(l10n.dsrDocsJoinPair);
+
+  /// TAS-838: [paymentStatusLabel] in the app language.
+  String localizedPaymentStatusLabel(AppLocalizations l10n) =>
+      paymentStatus == SubscriptionPaymentStatus.waived &&
+              paymentMethod == SubscriptionPaymentMethod.freeChain
+          ? SubscriptionPaymentMethod.freeChain.localizedName(l10n)
+          : paymentStatus.localizedLabel(l10n);
+
+  /// TAS-838: [renewalCardHeadline] in the app language (same Arabic text).
+  String localizedRenewalHeadline(AppLocalizations l10n) {
+    final head = l10n.dsrRenewalHead(items.length);
+    if (isAwaitingCompanyDeductionApproval) {
+      return '$head • ${l10n.dsrRenewalCompanyDeductionTail}';
+    }
+    final payment = localizedPaymentStatusLabel(l10n);
+    if (isAwaitingPaymobPayment && status == SubscriptionRequestStatus.pending) {
+      return '$head • $payment • ${l10n.dsrRenewalAutoTail}';
+    }
+    return '$head • $payment';
+  }
 
   /// Staff may activate a new delegate only when the subscription is settled.
   bool get isPaymentSettled =>
@@ -683,6 +780,8 @@ class DelegateSubscriptionRequest extends Equatable {
         status,
         requestType,
         existingDelegateUid,
+        deleteApproverOrgUids,
+        deleteChecked,
         currentOrganizationName,
         createdAt,
         paymentStatus,

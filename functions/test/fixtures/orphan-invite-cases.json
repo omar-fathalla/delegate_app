@@ -1,0 +1,54 @@
+{
+  "//": "TAS-693: cases for the orphan invite account rules shared by registerInvitedAdmin (this repo, functions/src/staff_accounts_logic.ts) and checkEmailAvailability (youssefathalla/tashil functions/src/orphan-invite-account.ts). This file is the source; the web keeps a copy with appSha = the delegate_app commit it was copied from. Change a case here, update CASES_SHA256 in test/orphan_invite_parity.test.js, then copy the file to the web and update its constant too. The hash covers the four case sections only, not these metadata fields. Never edit the web copy by hand.",
+  "allowedDifferences": [
+    "accountLinks: delegate_app also reads the members docs of the invite being registered (staff_accounts.ts, add(scope.organizationId, scope.companyId)); the web check has no invite yet and skips getAll when no invite of the email has a scope (orphan-invite-account.ts, paths.size > 0)."
+  ],
+  "isOrphanInviteAccount": [
+    {"name": "password only, no claims, no profile, enabled", "input": {"customClaims": null, "providerIds": ["password"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": true},
+    {"name": "empty claims object", "input": {"customClaims": {}, "providerIds": ["password"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": true},
+    {"name": "claims and disabled missing", "input": {"providerIds": ["password"], "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": true},
+    {"name": "admin role claim", "input": {"customClaims": {"role": "company-admin"}, "providerIds": ["password"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "delegate role claim", "input": {"customClaims": {"role": "delegate"}, "providerIds": ["password"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "phone provider", "input": {"customClaims": null, "providerIds": ["phone"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "Google provider", "input": {"customClaims": null, "providerIds": ["google.com"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "password and Google", "input": {"customClaims": null, "providerIds": ["password", "google.com"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "password and phone", "input": {"customClaims": null, "providerIds": ["password", "phone"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "custom token account, no provider", "input": {"customClaims": null, "providerIds": [], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "providers missing", "input": {"hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "disabled", "input": {"customClaims": null, "providerIds": ["password"], "disabled": true, "hasProfile": false, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "users/{uid} profile", "input": {"customClaims": null, "providerIds": ["password"], "disabled": false, "hasProfile": true, "hasMembership": false, "emailHasProfile": false}, "expected": false},
+    {"name": "claimed invite or members doc (old-flow admin)", "input": {"customClaims": null, "providerIds": ["password"], "disabled": false, "hasProfile": false, "hasMembership": true, "emailHasProfile": false}, "expected": false},
+    {"name": "users doc with its email under another id", "input": {"customClaims": null, "providerIds": ["password"], "disabled": false, "hasProfile": false, "hasMembership": false, "emailHasProfile": true}, "expected": false},
+    {"name": "several reasons at once", "input": {"customClaims": {"role": "company-admin"}, "providerIds": ["phone"], "disabled": true, "hasProfile": true, "hasMembership": true, "emailHasProfile": true}, "expected": false}
+  ],
+  "inviteWasClaimed": [
+    {"name": "status claimed", "input": {"status": "claimed"}, "expected": true},
+    {"name": "claimedByUid only", "input": {"status": "cancelled", "claimedByUid": "u1"}, "expected": true},
+    {"name": "claimedBy only", "input": {"claimedBy": "u1"}, "expected": true},
+    {"name": "claimedAt only", "input": {"claimedAt": 1}, "expected": true},
+    {"name": "pending", "input": {"status": "pending"}, "expected": false},
+    {"name": "cancelled", "input": {"status": "cancelled"}, "expected": false},
+    {"name": "empty claim fields", "input": {"status": "pending", "claimedByUid": "", "claimedBy": null, "claimedAt": 0}, "expected": false},
+    {"name": "nothing", "input": {}, "expected": false}
+  ],
+  "memberDocPaths": [
+    {"name": "organization only", "o": "o1", "c": null, "uid": "u1", "expected": ["organizations/o1/members/u1"]},
+    {"name": "organization and company, org first", "o": "o1", "c": "c1", "uid": "u1", "expected": ["organizations/o1/members/u1", "organizations/o1/companies/c1/members/u1"]},
+    {"name": "empty companyId", "o": "o1", "c": "", "uid": "u1", "expected": ["organizations/o1/members/u1"]},
+    {"name": "companyId not a string", "o": "o1", "c": 5, "uid": "u1", "expected": ["organizations/o1/members/u1"]},
+    {"name": "companyId with /", "o": "o1", "c": "c/x", "uid": "u1", "expected": ["organizations/o1/members/u1"]},
+    {"name": "organizationId with /", "o": "o/x", "c": "c1", "uid": "u1", "expected": []},
+    {"name": "empty organizationId", "o": "", "c": "c1", "uid": "u1", "expected": []},
+    {"name": "organizationId missing", "o": null, "c": "c1", "uid": "u1", "expected": []},
+    {"name": "organizationId not a string", "o": 7, "c": "c1", "uid": "u1", "expected": []}
+  ],
+  "normalizedEmails": [
+    {"name": "already normalized", "raw": "admin@test.local", "expected": ["admin@test.local"]},
+    {"name": "spaces around", "raw": "  admin@test.local  ", "expected": ["admin@test.local"]},
+    {"name": "capitals and spaces: normalized, then as typed", "raw": "  Admin@Test.Local ", "expected": ["admin@test.local", "Admin@Test.Local"]},
+    {"name": "capitals", "raw": "ADMIN@TEST.LOCAL", "expected": ["admin@test.local", "ADMIN@TEST.LOCAL"]},
+    {"name": "only spaces", "raw": "   ", "expected": []},
+    {"name": "not a string", "raw": 42, "expected": []},
+    {"name": "missing", "raw": null, "expected": []}
+  ]
+}

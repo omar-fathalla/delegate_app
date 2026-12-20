@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
+import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
 import 'package:delegate_app/core/error/failures.dart';
@@ -69,16 +70,20 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Either<Failure, List<Delegate>>> refreshDelegateProfiles(
+  Future<Either<Failure, DelegateProfilesRefresh>> refreshDelegateProfiles(
     String phoneNumber,
   ) async {
     try {
-      final delegates = await remoteDataSource.refreshDelegateProfiles(phoneNumber);
-      return Right(delegates
-          .where((d) =>
-              d.status != DelegateStatus.suspended &&
-              d.status != DelegateStatus.rejected)
-          .toList());
+      final read = await remoteDataSource.refreshDelegateProfiles(phoneNumber);
+      return Right(DelegateProfilesRefresh(
+        delegates: read.delegates
+            .where((d) =>
+                d.status != DelegateStatus.suspended &&
+                d.status != DelegateStatus.rejected)
+            .toList(),
+        fromServer: read.fromServer,
+        allowedIds: read.allowedIds,
+      ));
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e, st) {

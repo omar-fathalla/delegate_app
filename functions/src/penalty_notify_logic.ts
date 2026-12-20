@@ -10,6 +10,8 @@
  * Technical support only for confidential penalties.
  */
 
+import {CompanyCurrency, companyCurrencyFromCode, currencyLabelAr} from "./company_currency";
+
 export type PenaltyDoc = Record<string, unknown>;
 
 export interface ManagerUser {
@@ -77,11 +79,18 @@ export function penaltyManagerRecipients(
   return out;
 }
 
-/** Same wording the app used for these notifications. */
+/**
+ * Same wording the app used for these notifications. TAS-767: the currency
+ * word is the company's ([currency], read by the trigger from
+ * company_payroll_configs; missing = the penalty's own `currency`, else EGP).
+ * The 1000 limit is the same number in every currency (user decision).
+ */
 export function penaltyManagerMessage(
   penalty: PenaltyDoc,
   isBmm: boolean,
+  currency?: CompanyCurrency,
 ): {title: string; body: string} {
+  const cur = currencyLabelAr(currency ?? companyCurrencyFromCode(penalty.currency));
   const fine = Number(penalty.fineAmount) || 0;
   const fineStr = fine.toFixed(0);
   const branch = str(penalty.branchName) || "الفرع المحدد";
@@ -90,19 +99,19 @@ export function penaltyManagerMessage(
   const title = str(penalty.title);
   if (isBmm) {
     const body = fine <= 1000 ?
-      `تم تسجيل مخالفة (${title}) بمبلغ ${fineStr} ج.م على المندوب (${delegate}) بشركة (${company}) بفرع (${branch}). المخالفة ضمن صلاحية اعتمادك وإصدارك الفوري (≤ 1000 ج.م).` :
-      `تم تسجيل مخالفة (${title}) بمبلغ ${fineStr} ج.م على المندوب (${delegate}) بشركة (${company}) بفرع (${branch}). المخالفة تتطلب مراجعتك وتمريرها للمدير العام (> 1000 ج.م).`;
+      `تم تسجيل مخالفة (${title}) بمبلغ ${fineStr} ${cur} على المندوب (${delegate}) بشركة (${company}) بفرع (${branch}). المخالفة ضمن صلاحية اعتمادك وإصدارك الفوري (≤ 1000 ${cur}).` :
+      `تم تسجيل مخالفة (${title}) بمبلغ ${fineStr} ${cur} على المندوب (${delegate}) بشركة (${company}) بفرع (${branch}). المخالفة تتطلب مراجعتك وتمريرها للمدير العام (> 1000 ${cur}).`;
     return {title: "مخالفة جديدة قيد مراجعتك واعتمادك", body};
   }
   if (penalty.isConfidential === true) {
     return {
       title: "إشعار تسجيل مخالفة سرية على النظام",
-      body: `تم تسجيل مخالفة سرية (${title}) بمبلغ ${fineStr} ج.م على المندوب (${delegate}) بشركة (${company}).`,
+      body: `تم تسجيل مخالفة سرية (${title}) بمبلغ ${fineStr} ${cur} على المندوب (${delegate}) بشركة (${company}).`,
     };
   }
   return {
     title: "إشعار تسجيل مخالفة جديدة على النظام",
-    body: `تم تسجيل مخالفة (${title}) بمبلغ ${fineStr} ج.م على المندوب (${delegate}) بشركة (${company}) بفرع (${branch})، وهي الآن قيد المراجعة والاعتماد الأول من مدير تسويق الفروع.`,
+    body: `تم تسجيل مخالفة (${title}) بمبلغ ${fineStr} ${cur} على المندوب (${delegate}) بشركة (${company}) بفرع (${branch})، وهي الآن قيد المراجعة والاعتماد الأول من مدير تسويق الفروع.`,
   };
 }
 
@@ -116,8 +125,9 @@ export function penaltyManagerNotification(
   penaltyId: string,
   penalty: PenaltyDoc,
   r: ManagerRecipient,
+  currency?: CompanyCurrency,
 ): Record<string, unknown> {
-  const {title, body} = penaltyManagerMessage(penalty, r.isBmm);
+  const {title, body} = penaltyManagerMessage(penalty, r.isBmm, currency);
   const doc: Record<string, unknown> = {
     title,
     body,

@@ -1,4 +1,38 @@
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
+import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
+
+/// TAS-720: the attendance screen's view of the live tracking engine, so
+/// widget tests can count its starts and stops. The app always uses
+/// [SharedAttendanceTracking], which drives the one shared engine (the data
+/// source stops that same instance on check-out).
+abstract interface class AttendanceTracking {
+  /// Whether the shared engine runs, without creating it (creating it needs
+  /// Firebase). An engine never created is not tracking.
+  bool get isTracking;
+
+  void start({required String delegateId, DateTime? shiftCheckInTime});
+
+  void stop();
+}
+
+/// The app's [AttendanceTracking]: the shared [DelegateTrackingEngine].
+class SharedAttendanceTracking implements AttendanceTracking {
+  const SharedAttendanceTracking();
+
+  @override
+  bool get isTracking => DelegateTrackingEngine.sharedIsTracking;
+
+  @override
+  void start({required String delegateId, DateTime? shiftCheckInTime}) {
+    DelegateTrackingEngine().startTrackingSession(
+      delegateId: delegateId,
+      shiftCheckInTime: shiftCheckInTime,
+    );
+  }
+
+  @override
+  void stop() => DelegateTrackingEngine().stopTrackingSession();
+}
 
 /// TAS-672: whether the attendance screen should start live tracking again
 /// (an open shift after an app restart, or a check-in the engine missed).

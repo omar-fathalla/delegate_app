@@ -49,6 +49,12 @@ jobs:
         with:
           xcode-version: latest-stable
 
+      # TAS-751: Flutter 3.50.1 keeps dev_dependencies in iOS release builds,
+      # so patrol would ship in the store ipa. Remove it from this checkout
+      # (after the tests, which use it) and before CocoaPods and the build.
+      - name: ✂️ Remove dev-only plugins (patrol) from the store build
+        run: bash scripts/ci/strip_dev_plugins_for_store.sh
+
       - name: 📦 Install CocoaPods
         run: |
           cd ios
@@ -161,6 +167,41 @@ jobs:
       - name: 🔔 Check push entitlement (aps-environment=production)
         run: bash scripts/ci/check_ipa_entitlements.sh "$IPA_PATH"
 
+      # TAS-762: kept before the upload, so a failed upload still leaves the
+      # ipa for Transporter.
+      - name: 📤 Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+      # TAS-698: Crashlytics had no dSYM for the store builds (1.15.0 (83),
+      # 1.11.0 (69)), so iOS crashes showed without symbols. Not an Xcode
+      # build phase: ios_dev_config_check.sh and dev_upload_guard.sh refuse
+      # upload-symbols in project.pbxproj because dev builds drop Crashlytics.
+      # The dSYMs are kept as an artifact first, so they survive a failed upload.
+      - name: 🧾 Upload dSYMs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-dsyms
+          path: build/ios/archive/Runner.xcarchive/dSYMs
+          if-no-files-found: warn
+          retention-days: 90
+
+      # TAS-698 (decision): this uploads to the prod Crashlytics project on
+      # every dispatch, also from dev and with upload_to_app_store = false.
+      # Harmless (UUIDs of builds that never ship) and it is how the upload is
+      # checked before a release. The main-only rule of TAS-675 is for
+      # TestFlight, not for symbols. A failed or hung upload never stops the
+      # release (continue-on-error, 10 min). The log's last line says done,
+      # skipped or failed, and which upload-symbols (pod or SwiftPM) was used.
+      - name: 🐞 Upload dSYMs to Crashlytics (prod)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash scripts/ci/upload_dsyms.sh build/ios/archive/Runner.xcarchive/dSYMs ios/config/prod/GoogleService-Info.plist
+
       - name: 🚀 Upload to TestFlight
         if: github.event.inputs.upload_to_app_store == 'true' && github.ref == 'refs/heads/main'
         env:
@@ -173,21 +214,26 @@ jobs:
           set -euo pipefail
           KEY_DIR="$HOME/.appstoreconnect/private_keys"
           mkdir -p "$KEY_DIR"
-          echo -n "$APP_STORE_CONNECT_API_KEY_BASE64" | base64 --decode > "$KEY_DIR/AuthKey_$APP_STORE_CONNECT_API_KEY_ID.p8"
-          trap 'rm -f "$KEY_DIR/AuthKey_$APP_STORE_CONNECT_API_KEY_ID.p8"' EXIT
+          KEY_ID="$(printf '%s' "$APP_STORE_CONNECT_API_KEY_ID" | tr -d '[:space:]')"
+          ISSUER_ID="$(printf '%s' "$APP_STORE_CONNECT_API_ISSUER_ID" | tr -d '[:space:]')"
+          KEY_FILE="$KEY_DIR/AuthKey_$KEY_ID.p8"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          # TAS-762: the secret may hold the .p8 itself, its base64 (with or
+          # without line breaks), a one-line PEM, a PEM with literal "\n", or
+          # the base64 of the DER key. Rebuild a clean PEM and check it with
+          # openssl: altool answers anything else with error 259.
+          python3 "$GITHUB_WORKSPACE/scripts/ci/normalize_asc_key.py" "$KEY_FILE"
+          if ! openssl pkey -in "$KEY_FILE" -noout 2>/dev/null; then
+            echo "::error::The App Store Connect key does not parse as a private key (TAS-762). Make a new API key in App Store Connect and save the .p8 in the secret."
+            exit 1
+          fi
+          echo "API key file: $(wc -l < "$KEY_FILE" | tr -d ' ') lines, parses as a private key"
+          unzip -tq "$IPA_PATH" >/dev/null || { echo "::error::$IPA_PATH is not a valid ipa (TAS-762)"; exit 1; }
           xcrun altool --upload-app \
             --type ios \
             --file "$IPA_PATH" \
-            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
-            --apiIssuer "$APP_STORE_CONNECT_API_ISSUER_ID"
-
-      - name: 📤 Upload IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-release
-          path: build/ios/ipa/*.ipa
-          if-no-files-found: error
-          retention-days: 7
+            --apiKey "$KEY_ID" \
+            --apiIssuer "$ISSUER_ID"
 
       - name: 🧹 Remove build keychain and profile
         if: always()

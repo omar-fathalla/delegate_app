@@ -124,16 +124,21 @@ class LoadMoreHistoryRequested extends AttendanceEvent {
 
 /// TAS-363: send what [userId] saved on the phone without network. With
 /// [reloadHistory] the history is read again afterwards (network back).
+/// [announce] (TAS-628): the delegate asked for this sync (pull to refresh,
+/// network back), so the tab says «تمت المزامنة» when it ends; it travels
+/// with the request into [AttendanceHistoryLoaded.lastSync].
 class SyncRequested extends AttendanceEvent {
   const SyncRequested({
     this.userId = '',
     this.reloadHistory = false,
+    this.announce = false,
     this.nationalityID,
     this.phoneNumber,
   });
 
   final String userId;
   final bool reloadHistory;
+  final bool announce;
   final String? nationalityID;
   final String? phoneNumber;
 
@@ -141,6 +146,7 @@ class SyncRequested extends AttendanceEvent {
   List<Object?> get props => [
     userId,
     reloadHistory,
+    announce,
     nationalityID,
     phoneNumber,
   ];

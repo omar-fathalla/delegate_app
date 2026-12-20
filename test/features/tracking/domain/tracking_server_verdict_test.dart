@@ -1,5 +1,7 @@
 // TAS-48: staff tracking screens prefer the server verdict
 // (verifiedStatus / verifiedDistanceMeters) and flag statusMismatch.
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 import 'package:delegate_app/features/tracking/data/models/delegate_tracking_session_model.dart';
 import 'package:delegate_app/features/tracking/domain/entities/delegate_tracking_session.dart';
 import 'package:delegate_app/features/tracking/domain/utils/tracking_geofence_status.dart';
@@ -107,6 +109,9 @@ void main() {
     late ColorScheme cs;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
@@ -126,11 +131,11 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('tracking-mismatch-chip')), findsNWidgets(2));
-    expect(find.text(TrackingMismatchChip.label), findsOneWidget);
+    expect(find.text('موقع غير مطابق'), findsOneWidget);
     expect(find.byIcon(Icons.gpp_maybe_rounded), findsNWidgets(2));
 
     // 400 m from a 100 m branch: "خارج (+300م)", not the app's "داخل (0م)".
-    expect(TrackingGeofenceStatus.resolve(flagged, cs).title, 'خارج (+300م)');
-    expect(TrackingGeofenceStatus.resolve(clean, cs).title, 'داخل (30م)');
+    expect(TrackingGeofenceStatus.resolve(flagged, cs, lookupAppLocalizations(const Locale('ar'))).title, 'خارج (+300م)');
+    expect(TrackingGeofenceStatus.resolve(clean, cs, lookupAppLocalizations(const Locale('ar'))).title, 'داخل (30م)');
   });
 }

@@ -67,6 +67,11 @@ fi
 if [[ -n "${PATROL_DEV_DELEGATE_PHONE:-}" ]]; then
   args+=(--dart-define=PATROL_DEV_DELEGATE_PHONE="$PATROL_DEV_DELEGATE_PHONE")
 fi
+# TAS-715: chain the delegate picks on «اختر المؤسسة» (default in the test:
+# «Fake Test Organization», the seed chain of the gate's alpha-1).
+if [[ -n "${PATROL_DEV_DELEGATE_ORG:-}" ]]; then
+  args+=(--dart-define=PATROL_DEV_DELEGATE_ORG="$PATROL_DEV_DELEGATE_ORG")
+fi
 # TAS-393: marketing account (skipped by the test when no secret is passed).
 if [[ -n "${PATROL_DEV_MARKETING_PHONE:-}" ]]; then
   args+=(--dart-define=PATROL_DEV_MARKETING_PHONE="$PATROL_DEV_MARKETING_PHONE")
@@ -90,7 +95,9 @@ fi
 # gate even when everything that did run passed.
 log="$(mktemp -t patrol-run.XXXXXX)"
 set +e
-patrol test "${args[@]}" 2>&1 | tee "$log"
+# TAS-1031: the fixed tashil-dev App Check debug token from the local file,
+# passed as --dart-define-from-file (the value is never printed).
+bash "$ROOT/scripts/ci/app_check_debug_define.sh" patrol test "${args[@]}" 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
 set -e
 bash "$ROOT/scripts/patrol_check_ran_targets.sh" "$log" "${targets[@]}" || status=1

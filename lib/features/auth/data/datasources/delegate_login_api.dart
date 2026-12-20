@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:delegate_app/features/auth/domain/delegate_otp_config.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 class DelegateLoginResponse {
@@ -92,8 +94,12 @@ abstract class StaffPhoneLookupApi {
 
 class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
   final FirebaseFunctions functions;
+  final AuthTokenCheck authTokenCheck;
 
-  FirebaseStaffPhoneLookupApi(this.functions);
+  FirebaseStaffPhoneLookupApi(
+    this.functions, {
+    this.authTokenCheck = authTokenStillValid,
+  });
 
   @override
   Future<StaffPhoneProfile?> lookup(String phone) async {
@@ -131,7 +137,9 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
         companyName: text('companyName'),
       );
     } on FirebaseFunctionsException catch (error) {
-      final reason = staffLookupErrorReason(error.code, error.details);
+      var reason = staffLookupErrorReason(error.code, error.details);
+      // TAS-1035: a broken session is not App Check; keep «try again».
+      if (reason == 'app_check' && !await authTokenCheck()) reason = 'retry';
       if (reason == 'not_found') return null;
       // TAS-655: the code and the server reason, never the phone or email.
       final details = error.details;
@@ -150,6 +158,35 @@ class FirebaseStaffPhoneLookupApi implements StaffPhoneLookupApi {
   }
 }
 
+/// TAS-1035: firebase-functions answers both a refused App Check token and a
+/// refused Firebase Auth ID token with `unauthenticated` and no details. A
+/// reasonless one is App Check only when no ID token was sent (signed out)
+/// or the ID token still refreshes. Returns false when the session itself is
+/// broken, so the caller keeps its old «try again» answer.
+typedef AuthTokenCheck = Future<bool> Function();
+
+Future<bool> authTokenStillValid() async {
+  final User? user;
+  try {
+    user = FirebaseAuth.instance.currentUser;
+  } catch (_) {
+    return true; // Firebase not set up: no ID token was sent.
+  }
+  if (user == null) return true;
+  try {
+    await user.getIdToken(true);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// TAS-1035: fallback Arabic text for the `app_check` code (App Check
+/// rejected the call). The screens show `l10n.appCheckRejected` instead.
+const appCheckRejectedMessage =
+    'النسخة دي من التطبيق أو الجهاز ده مش متأكد منه. حدّث التطبيق من المتجر، '
+    'ولو المشكلة فضلت كلّم الدعم الفني.';
+
 /// Maps a staffPhoneLookup error to a [StaffPhoneLookupException] reason
 /// (`not_found` means "no staff account", the caller returns null).
 @visibleForTesting
@@ -163,6 +200,9 @@ String staffLookupErrorReason(String code, Object? details) {
   // TAS-507: the callable is deployed and a lookup failed on the server.
   // Ask to retry; never fall back to the users query (rules deny it).
   if (detailed == 'unavailable') return 'retry';
+  // TAS-1035: staffPhoneLookup never throws `unauthenticated` itself, so one
+  // without a reason is firebase-functions refusing the App Check token.
+  if (detailed == null && code == 'unauthenticated') return 'app_check';
   // TAS-655: no reason from the server. The callable is live on tashil-dev
   // and prod, so these come from the phone's own connection or the client;
   // the same messages as the delegate login (`_reasonFor`).
@@ -171,10 +211,20 @@ String staffLookupErrorReason(String code, Object? details) {
   return 'retry';
 }
 
+/// TAS-541: the Auth uid scheme this build asks `delegateLoginV2` for.
+/// `null` = legacy (uid == delegate doc id). Kept legacy for this store
+/// release until the PR B functions (`setDelegateHold`...) are on prod;
+/// set back to 'dlg' after that.
+const String? delegateUidScheme = null;
+
 class FirebaseDelegateLoginApi implements DelegateLoginApi {
   final FirebaseFunctions functions;
+  final AuthTokenCheck authTokenCheck;
 
-  FirebaseDelegateLoginApi(this.functions);
+  FirebaseDelegateLoginApi(
+    this.functions, {
+    this.authTokenCheck = authTokenStillValid,
+  });
 
   @override
   Future<DelegateLoginResponse> login({
@@ -192,6 +242,13 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
         'deviceId': deviceId,
         if (deviceModel.isNotEmpty) 'deviceModel': deviceModel,
         if (legacyDeviceId.isNotEmpty) 'legacyDeviceId': legacyDeviceId,
+        // TAS-896: this build runs the phone step after login, so the server
+        // links the phone and opens the OTP session first.
+        if (DelegateOtpConfig.enabled) 'otpStep': true,
+        // TAS-541: this build reads its delegate id from the claims
+        // (DelegateIdentity), so the server may give it the dlg_<hash> uid.
+        // Builds without this field keep uid == delegate doc id.
+        if (delegateUidScheme != null) 'uidScheme': delegateUidScheme,
       });
       final raw = result.data;
       if (raw is! Map) {
@@ -212,8 +269,13 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
       );
     } on FirebaseFunctionsException catch (error) {
       final raw = error.details;
+      var reason = _reasonFor(error);
+      // TAS-1035: a broken session is not App Check; keep «try again».
+      if (reason == 'app_check' && !await authTokenCheck()) {
+        reason = 'unavailable';
+      }
       throw DelegateLoginException(
-        _reasonFor(error),
+        reason,
         error.message,
         raw is Map ? Map<String, dynamic>.from(raw) : const {},
       );
@@ -234,6 +296,9 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
       // TAS-373: the ID card was replaced and waits for the admin review.
       if (detailed == 'id_under_review') return 'id_under_review';
       if (detailed == 'rate_limited') return 'rate_limited';
+      // TAS-896: the phone step could not be prepared on the server.
+      if (detailed == 'phone_linked_elsewhere') return 'phone_linked_elsewhere';
+      if (detailed == 'otp_phone_unavailable') return 'otp_phone_unavailable';
       if (detailed == 'missing_phone' || detailed == 'invalid_phone') {
         return 'invalid_phone';
       }
@@ -246,7 +311,10 @@ class FirebaseDelegateLoginApi implements DelegateLoginApi {
 
     switch (error.code) {
       case 'unauthenticated':
-        return 'bad_credentials';
+        // TAS-1035: our server always sends a reason with `unauthenticated`
+        // (bad_credentials, handled above). Without one it is the
+        // firebase-functions refusal: App Check rejected the request.
+        return detailed == null ? 'app_check' : 'bad_credentials';
       case 'not-found':
         return 'not_found';
       case 'permission-denied':
@@ -313,6 +381,9 @@ class FirebaseConfirmDelegateOtpApi implements ConfirmDelegateOtpApi {
         case 'phone_mismatch':
         case 'not_delegate':
         case 'not_signed_in':
+        // TAS-896: no open OTP session for this phone sign-in.
+        case 'otp_session_missing':
+        case 'stale_phone_auth':
           return detailed;
         default:
           break;

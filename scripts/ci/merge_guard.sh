@@ -11,6 +11,9 @@
 # also counts, but only when the "Changes" job succeeded on that SHA: then the
 # skip means "this PR does not touch that job's files" (scripts/ci/ci_changes.sh).
 # Any other state blocks.
+# A PR is also refused while its base gained, since the PR head, changes that
+# need one of the same CI jobs (TAS-965, was rules files only in TAS-988):
+# merge the base into the branch and wait for CI.
 set -euo pipefail
 GH_REPO="omar-fathalla/delegate_app"
 PR="${1:?usage: merge_guard.sh <pr> [--merge]}"
@@ -63,6 +66,58 @@ if (( blocked )); then
   exit 1
 fi
 echo "merge_guard: all required jobs green"
+
+# TAS-965 (generalizes TAS-988): the CI result above was made on the PR head,
+# so on the base as the head last merged it. Refuse while the base gained
+# changes, since that head, that need one of the same CI jobs as the PR
+# itself: then the two were never tested together (#1002 + #1014 both passed
+# on an older dev and together broke the dev compile; #1032 + #1033 broke the
+# rules token budget the same way). Jobs come from ci_jobs_for_paths
+# (scripts/ci/jobs.sh), the mapping CI itself uses, so pubspec.yaml, .arb,
+# analysis_options.yaml, rules and functions all count. The always-on guards
+# (ios-guards, android-guards) are left out of the match, so a docs-only
+# change on either side never asks for an update, and neither does, say, a
+# functions-only PR behind a Dart-only dev change. The compare is head...base
+# (everything the base gained since the head last merged it). Fails closed: a
+# failed or truncated GitHub answer refuses.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=jobs.sh
+source "$HERE/jobs.sh"
+ALWAYS_ON_JOBS=" ios-guards android-guards "
+matched_jobs() { # <jobs a> <jobs b>: jobs in both, guards left out
+  local j out=""
+  for j in $1; do
+    case "$ALWAYS_ON_JOBS" in *" $j "*) continue ;; esac
+    case " $2 " in *" $j "*) out="$out $j" ;; esac
+  done
+  echo "${out# }"
+}
+if ! pr_files="$(gh api "repos/${GH_REPO}/pulls/${PR}/files?per_page=100" --paginate -q '.[].filename')"; then
+  echo "merge_guard: NOT mergeable (could not list the files of PR #$PR)" >&2
+  exit 1
+fi
+pr_jobs="$(printf '%s\n' "$pr_files" | ci_jobs_for_paths)"
+if [[ -n "$(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")" ]]; then
+  if ! base_new="$(gh api "repos/${GH_REPO}/compare/${sha}...${base}" \
+      -q '"\(.files | length)", (.files[].filename)')"; then
+    echo "merge_guard: NOT mergeable (could not compare PR #$PR with $base)" >&2
+    exit 1
+  fi
+  n_files="$(head -1 <<<"$base_new")"
+  if ! [[ "$n_files" =~ ^[0-9]+$ ]] || (( n_files >= 300 )); then
+    echo "merge_guard: NOT mergeable ($base changed too many files since PR #$PR; update the branch and wait for CI)" >&2
+    exit 1
+  fi
+  base_jobs="$(tail -n +2 <<<"$base_new" | ci_jobs_for_paths)"
+  stale="$(matched_jobs "$pr_jobs" "$base_jobs")"
+  if [[ -n "$stale" ]]; then
+    echo "merge_guard: NOT mergeable ($base changed files since the head of PR #$PR that need the same CI jobs: $stale). Merge $base into the branch, push, and wait for CI." >&2
+    exit 1
+  fi
+  echo "  up to date       $base has no newer changes for: $(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")"
+fi
+
 if (( MERGE )); then
-  gh pr merge "$PR" -R "$GH_REPO" --merge
+  # The head checked above, not a commit pushed meanwhile.
+  gh pr merge "$PR" -R "$GH_REPO" --merge --match-head-commit "$sha"
 fi

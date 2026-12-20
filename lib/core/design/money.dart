@@ -20,27 +20,31 @@ abstract final class Money {
     return '${negative ? '-' : ''}$grouped.$cents';
   }
 
-  /// `125050` -> `1,250.50 ج.م`
-  static String format(int piastres) => '${amount(piastres)} $currency';
+  /// `125050` -> `1,250.50 ج.م`. [currency] is the label after the number
+  /// (TAS-755: the company's currency, `AED` / `EGP` in English).
+  static String format(int piastres, {String currency = currency}) =>
+      '${amount(piastres)} $currency';
 
   /// Display only (TAS-357): amounts that are still stored as a double in
   /// pounds (penalties). Rounded to piastres once, after any sums, then
   /// shown like [format]. Never write the result back.
-  static String formatEgp(double egp) => format((egp * 100).round());
+  static String formatEgp(double egp, {String currency = currency}) =>
+      format((egp * 100).round(), currency: currency);
 
   /// A deduction (penalty, payroll cut) as a value, not an error (TAS-599 /
   /// TAS-605): a minus sign (U+2212) before the amount, the number kept
   /// left-to-right inside Arabic text, and no colour of its own (callers
   /// show it neutral). Zero has no sign. `5000` -> `\u2066−50.00\u2069 ج.م`.
-  static String deduction(int piastres) {
+  static String deduction(int piastres, {String currency = currency}) {
     final abs = piastres.abs();
-    if (abs == 0) return format(0);
+    if (abs == 0) return format(0, currency: currency);
     return '${Bidi.ltr('\u2212${amount(abs)}')} $currency';
   }
 
   /// [deduction] for amounts still stored as double pounds (penalties,
   /// payroll); rounded to piastres once, like [formatEgp].
-  static String deductionEgp(double egp) => deduction((egp * 100).round());
+  static String deductionEgp(double egp, {String currency = currency}) =>
+      deduction((egp * 100).round(), currency: currency);
 
   /// [deductionEgp] in whole pounds, for screens that show every other
   /// amount without piastres (payroll, TAS-605): one money format per

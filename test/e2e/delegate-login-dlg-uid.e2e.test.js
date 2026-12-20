@@ -101,8 +101,14 @@ test("a planted doc with the victim's id and another identity: both logins refus
   const rec = (await fs.doc(`delegate_id_collisions/${victim}`).get()).data();
   assert.deepEqual(rec.paths, [`organizations/o1/companies/c1/delegates/${victim}`,
     `organizations/o1/companies/c2/delegates/${victim}`]);
-  assert.equal(JSON.stringify(rec).includes("0101111"), false, "no phone in the record");
-  assert.equal(JSON.stringify(rec).includes("2900"), false, "no national ID in the record");
+  // TAS-785: only these fields; any new one must be checked here first.
+  assert.deepEqual(Object.keys(rec).sort(), ["delegateId", "lastRefusedAt", "paths", "refusals"],
+    "record fields: " + Object.keys(rec).join(","));
+  // The time's digits could hold "2900" by chance: check everything else.
+  const {lastRefusedAt, ...rest} = rec;
+  assert.ok(lastRefusedAt && typeof lastRefusedAt.toMillis === "function", "lastRefusedAt is a timestamp");
+  assert.equal(JSON.stringify(rest).includes("0101111"), false, "no phone in the record");
+  assert.equal(JSON.stringify(rest).includes("2900"), false, "no national ID in the record");
   const legacy = await login({phone: "01011115555", nationalId: "29004041234567", deviceId: "dev-cccc-0003"});
   assert.equal(legacy.err && legacy.err.code, "permission-denied");
 });

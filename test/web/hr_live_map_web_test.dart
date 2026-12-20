@@ -18,6 +18,7 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/web/hr_system/hr_web_header_bridge.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
@@ -145,7 +146,8 @@ void main() {
     setUp(() => WebRuntimePolicy.debugIsWebOverride = true);
 
     testWidgets(
-      'no refresh in the page, segmented switch 40 high, empty map message '
+      'no refresh in the page, view switch is a connected ButtonGroup with a '
+      '48dp target, empty map message '
       'with the company branches',
       (tester) async {
         await _setDesktop(tester);
@@ -174,9 +176,13 @@ void main() {
         expect(_inScreen(find.byIcon(Icons.refresh_rounded)), findsNothing);
         expect(find.byType(TashilConnectedButtonGroup<bool>), findsNothing);
 
-        final segmented = find.byKey(const ValueKey('tracking_view_switch'));
-        expect(segmented, findsOneWidget);
-        expect(tester.getSize(segmented).height, 40);
+        // TAS-804: SegmentedButton -> connected ButtonGroup (C-06); the
+        // touch target is the 48dp minimum (F-19).
+        final viewSwitch = find.byKey(const ValueKey('tracking_view_switch'));
+        expect(viewSwitch, findsOneWidget);
+        expect(tester.widget(viewSwitch), isA<ButtonGroup<bool>>());
+        expect(find.byType(SegmentedButton<bool>), findsNothing);
+        expect(tester.getSize(viewSwitch).height, 48);
 
         final empty = find.byKey(const ValueKey('tracking_map_empty'));
         expect(empty, findsOneWidget);
@@ -294,12 +300,14 @@ void main() {
 
     expect(find.byType(TashilConnectedButtonGroup<bool>), findsOneWidget);
     expect(find.byKey(const ValueKey('tracking_hr_web_bar')), findsNothing);
-    expect(find.byKey(const ValueKey('tracking_map_empty')), findsNothing);
+    // TAS-752: the supervisor app shows the empty-map card too, instead of a
+    // blank map on Cairo.
+    expect(find.byKey(const ValueKey('tracking_map_empty')), findsOneWidget);
     final map = tester.widget<TrackingLiveMapView>(
       find.byType(TrackingLiveMapView),
     );
     expect(map.showRefreshControls, isTrue);
-    expect(map.branches, isEmpty);
+    expect(map.branches, isEmpty); // no sessions, so no branch either
     await _drain(tester);
   });
 

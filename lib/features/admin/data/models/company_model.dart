@@ -31,7 +31,12 @@ class CompanyModel extends Company {
       uid: doc.id,
       name: data['name']?.toString() ?? '',
       companyCodeInOrg: data['companyCodeInOrg']?.toString() ?? '',
-      organizationUID: data['organizationUID']?.toString() ?? '',
+      // TAS-557 (Grok note 2): an old company document may lack the field;
+      // the chain is also the parent of the document's path, and the
+      // delegate count is built from it.
+      organizationUID: _nonEmpty(data['organizationUID']) ??
+          doc.reference.parent.parent?.id ??
+          '',
       type: data['type']?.toString() ?? '',
       status: data['status']?.toString() ?? 'active',
       createdAt: data['createdAt'] is Timestamp 
@@ -97,5 +102,10 @@ class CompanyModel extends Company {
       'email': email,
       'code': code, // إضافة حقل الكود
     };
+  }
+
+  static String? _nonEmpty(Object? v) {
+    final s = v?.toString().trim() ?? '';
+    return s.isEmpty ? null : s;
   }
 }

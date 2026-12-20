@@ -1,6 +1,5 @@
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
-import 'package:delegate_app/core/usecases/usecase.dart';
 import 'package:delegate_app/features/admin/domain/entities/admin_user.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_marketing_employees.dart';
 import 'package:delegate_app/features/admin/domain/repositories/admin_repository.dart';
