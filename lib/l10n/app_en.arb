@@ -707,6 +707,72 @@
   "@searchCityOrRegion": {
     "description": "Search bar hint"
   },
+  "addBranchOrgsLoadFailed": "Failed to load organizations. Please try again.",
+  "@addBranchOrgsLoadFailed": {
+    "description": "Add branch: banner when the organizations list fails to load"
+  },
+  "addBranchSelectOrgTitle": "Choose the branch's organization",
+  "@addBranchSelectOrgTitle": {
+    "description": "Add branch: organization picker title and field placeholder"
+  },
+  "addBranchSearchOrgHint": "Search organizations...",
+  "@addBranchSearchOrgHint": {
+    "description": "Add branch: organization picker search hint"
+  },
+  "addBranchLoadingOrgs": "Loading organizations...",
+  "@addBranchLoadingOrgs": {
+    "description": "Add branch: organizations are loading"
+  },
+  "addBranchNoMatchingOrgs": "No organizations match your search",
+  "@addBranchNoMatchingOrgs": {
+    "description": "Add branch: organization search has no results"
+  },
+  "addBranchSelectOrgFirst": "Please select an organization first",
+  "@addBranchSelectOrgFirst": {
+    "description": "Add branch: save pressed without an organization"
+  },
+  "addBranchSelectOrgRequired": "Please select an organization",
+  "@addBranchSelectOrgRequired": {
+    "description": "Add branch: organization field validation"
+  },
+  "addBranchLocationNotFound": "Couldn't find location: {query}",
+  "@addBranchLocationNotFound": {
+    "description": "Add branch: map search found nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "addBranchGeofenceRadius": "Geofence Radius: {radius}m",
+  "@addBranchGeofenceRadius": {
+    "description": "Add branch: geofence radius slider label",
+    "placeholders": {
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "addBranchSelectLocationOnMap": "Select Location on Map",
+  "@addBranchSelectLocationOnMap": {
+    "description": "Add branch: map section title"
+  },
+  "addBranchFullscreen": "Fullscreen",
+  "@addBranchFullscreen": {
+    "description": "Add branch: open the map full screen"
+  },
+  "addBranchZoomIn": "Zoom in",
+  "@addBranchZoomIn": {
+    "description": "Add branch: map zoom in tooltip"
+  },
+  "addBranchZoomOut": "Zoom out",
+  "@addBranchZoomOut": {
+    "description": "Add branch: map zoom out tooltip"
+  },
+  "addBranchCenterPin": "Center on pin",
+  "@addBranchCenterPin": {
+    "description": "Add branch: map center on pin tooltip"
+  },
   "branches": "Branches",
   "roleBranchMarketing": "Branch Marketing",
   "@roleBranchMarketing": {
