@@ -62,22 +62,21 @@ CapturedPhoto _photo(
   DateTime at, {
   String branch = 'فرع تجريبي',
   double lat = 0,
-}) =>
-    CapturedPhoto(
-      uid: uid,
-      permissionId: 'seed-fake-p',
-      organizationUID: 'seed-fake-org',
-      companyUID: 'seed-fake-co',
-      branchId: branch,
-      branchName: branch,
-      delegateUID: 'seed-fake-u',
-      delegateName: 'مستخدم تجريبي',
-      photoUrl: '',
-      comment: 'تعليق تجريبي',
-      latitude: lat,
-      longitude: lat,
-      capturedAt: at,
-    );
+}) => CapturedPhoto(
+  uid: uid,
+  permissionId: 'seed-fake-p',
+  organizationUID: 'seed-fake-org',
+  companyUID: 'seed-fake-co',
+  branchId: branch,
+  branchName: branch,
+  delegateUID: 'seed-fake-u',
+  delegateName: 'مستخدم تجريبي',
+  photoUrl: '',
+  comment: 'تعليق تجريبي',
+  latitude: lat,
+  longitude: lat,
+  capturedAt: at,
+);
 
 void main() {
   setUpAll(() {
@@ -159,8 +158,9 @@ void main() {
     expect(find.text('0'), findsNothing);
   });
 
-  testWidgets('photos are a grid under each group; only pending has a badge',
-      (t) async {
+  testWidgets('photos are a grid under each group; only pending has a badge', (
+    t,
+  ) async {
     await pump(
       t,
       CapturedPhotosLoaded(
@@ -180,8 +180,9 @@ void main() {
     expect(find.byType(FilterChip), findsNothing);
   });
 
-  testWidgets('a photo opens its details page: toolbar, list, comment',
-      (t) async {
+  testWidgets('a photo opens its details page: toolbar, list, comment', (
+    t,
+  ) async {
     final l10n = await pump(
       t,
       CapturedPhotosLoaded(photos: [_photo('a', today, lat: 30)]),
@@ -199,8 +200,9 @@ void main() {
     expect(find.byKey(const Key('photo_details_counter')), findsNothing);
   });
 
-  testWidgets('swipe moves to the next photo and the counter follows',
-      (t) async {
+  testWidgets('swipe moves to the next photo and the counter follows', (
+    t,
+  ) async {
     await pump(
       t,
       CapturedPhotosLoaded(
@@ -252,14 +254,12 @@ void main() {
     );
     await t.tap(find.text(l10n.photoBannerOk));
     await t.pump();
-    expect(
-      find.byKey(const Key('photo_details_pending_banner')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('photo_details_pending_banner')), findsNothing);
   });
 
-  testWidgets('a manager deletes from the ⋮ menu through the kit dialog',
-      (t) async {
+  testWidgets('a manager deletes from the ⋮ menu through the kit dialog', (
+    t,
+  ) async {
     await pump(
       t,
       CapturedPhotosLoaded(photos: [_photo('a', today)]),

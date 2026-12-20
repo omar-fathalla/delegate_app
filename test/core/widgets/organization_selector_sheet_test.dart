@@ -143,8 +143,9 @@ void main() {
         ),
       ),
     );
-    final scheme = Theme.of(tester.element(find.byType(OrganizationCard)))
-        .colorScheme;
+    final scheme = Theme.of(
+      tester.element(find.byType(OrganizationCard)),
+    ).colorScheme;
     expect(find.text('كارفور'), findsOneWidget);
     expect(find.text('شركة تجريبية'), findsOneWidget);
     final icon = tester.widget<Icon>(find.byIcon(Icons.business_rounded));

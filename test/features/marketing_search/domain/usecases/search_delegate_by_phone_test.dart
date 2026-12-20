@@ -62,24 +62,34 @@ void main() {
   );
 
   test('should search delegates from the repository', () async {
-    when(() => mockRepository.searchDelegateByPhone(
-          organizationUID: tOrganizationUID,
-          phoneNumber: tPhoneNumber,
-          limit: 20,
-          startAfterDoc: null,
-        )).thenAnswer((_) async => Right(tDelegateResponse));
+    when(
+      () => mockRepository.searchDelegateByPhone(
+        organizationUID: tOrganizationUID,
+        phoneNumber: tPhoneNumber,
+        limit: 20,
+        startAfterDoc: null,
+      ),
+    ).thenAnswer((_) async => Right(tDelegateResponse));
 
-    final result = await usecase(SearchDelegateByPhoneParams(
-        organizationUID: tOrganizationUID, phoneNumber: tPhoneNumber));
+    final result = await usecase(
+      SearchDelegateByPhoneParams(
+        organizationUID: tOrganizationUID,
+        phoneNumber: tPhoneNumber,
+      ),
+    );
 
     expect(
-        result, Right<Failure, PaginationResponse<Delegate>>(tDelegateResponse));
-    verify(() => mockRepository.searchDelegateByPhone(
-          organizationUID: tOrganizationUID,
-          phoneNumber: tPhoneNumber,
-          limit: 20,
-          startAfterDoc: null,
-        )).called(1);
+      result,
+      Right<Failure, PaginationResponse<Delegate>>(tDelegateResponse),
+    );
+    verify(
+      () => mockRepository.searchDelegateByPhone(
+        organizationUID: tOrganizationUID,
+        phoneNumber: tPhoneNumber,
+        limit: 20,
+        startAfterDoc: null,
+      ),
+    ).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
 }

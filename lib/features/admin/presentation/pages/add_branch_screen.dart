@@ -19,6 +19,7 @@ import 'package:delegate_app/core/utils/google_maps_loader.dart';
 import 'branch_details_screen.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class AddBranchScreen extends StatelessWidget {
   final bool showAppBar;
   final String? initialOrganizationUID;
@@ -128,14 +129,12 @@ class _AddBranchViewState extends State<_AddBranchView> {
       if (!mounted) return;
       final orgs = snapshot.docs.map((doc) {
         final data = doc.data();
-        final name = data['name'] as String? ??
+        final name =
+            data['name'] as String? ??
             data['title'] as String? ??
             data['orgName'] as String? ??
             doc.id;
-        return {
-          'uid': doc.id,
-          'name': name,
-        };
+        return {'uid': doc.id, 'name': name};
       }).toList();
 
       orgs.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
@@ -347,7 +346,9 @@ class _AddBranchViewState extends State<_AddBranchView> {
       context,
       initialLocation: currentPoint,
       initialRadius: radiusVal,
-      initialAddress: _searchController.text.isNotEmpty ? _searchController.text : null,
+      initialAddress: _searchController.text.isNotEmpty
+          ? _searchController.text
+          : null,
     );
 
     if (result != null && mounted) {
@@ -434,7 +435,10 @@ class _AddBranchViewState extends State<_AddBranchView> {
       serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (mounted) {
-          showTashilSnackBar(context, AppLocalizations.of(context)!.locationServicesDisabled);
+          showTashilSnackBar(
+            context,
+            AppLocalizations.of(context)!.locationServicesDisabled,
+          );
         }
         return;
       }
@@ -444,7 +448,10 @@ class _AddBranchViewState extends State<_AddBranchView> {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
           if (mounted) {
-            showTashilSnackBar(context, AppLocalizations.of(context)!.locationPermissionDenied);
+            showTashilSnackBar(
+              context,
+              AppLocalizations.of(context)!.locationPermissionDenied,
+            );
           }
           return;
         }
@@ -452,7 +459,10 @@ class _AddBranchViewState extends State<_AddBranchView> {
 
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
-          showTashilSnackBar(context, AppLocalizations.of(context)!.locationPermissionDenied);
+          showTashilSnackBar(
+            context,
+            AppLocalizations.of(context)!.locationPermissionDenied,
+          );
         }
         return;
       }
@@ -486,7 +496,10 @@ class _AddBranchViewState extends State<_AddBranchView> {
       );
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, AppLocalizations.of(context)!.errorFetchingLocation);
+        showTashilSnackBar(
+          context,
+          AppLocalizations.of(context)!.errorFetchingLocation,
+        );
       }
     } finally {
       if (mounted) {
@@ -500,8 +513,9 @@ class _AddBranchViewState extends State<_AddBranchView> {
   void _saveBranch() {
     if (_selectedOrgUID == null || _selectedOrgUID!.isEmpty) {
       setState(() {
-        _orgValidationError =
-            AppLocalizations.of(context)!.addBranchSelectOrgFirst;
+        _orgValidationError = AppLocalizations.of(
+          context,
+        )!.addBranchSelectOrgFirst;
       });
       showTashilSnackBar(
         context,
@@ -513,7 +527,10 @@ class _AddBranchViewState extends State<_AddBranchView> {
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedActionPoint == null) {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.pleaseSelectLocation);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.pleaseSelectLocation,
+      );
       return;
     }
 
@@ -528,7 +545,9 @@ class _AddBranchViewState extends State<_AddBranchView> {
     );
 
     if (widget.branchToEdit != null) {
-      context.read<BranchBloc>().add(BranchUpdateRequested(branch: branchModel));
+      context.read<BranchBloc>().add(
+        BranchUpdateRequested(branch: branchModel),
+      );
     } else {
       context.read<BranchBloc>().add(BranchAddRequested(branch: branchModel));
     }
@@ -600,529 +619,558 @@ class _AddBranchViewState extends State<_AddBranchView> {
             // clearance.
             child: SnackBarClearance(
               builder: (context, clearance) => SingleChildScrollView(
-              key: const Key('add_branch_scroll'),
-              physics: _isMapTouching
-                  ? const NeverScrollableScrollPhysics()
-                  : const ClampingScrollPhysics(),
-              padding: EdgeInsetsDirectional.fromSTEB(
-                24,
-                16,
-                24,
-                16 + clearance,
-              ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_organizationsLoadFailed) ...[
-                      Material(
-                        color: colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
+                key: const Key('add_branch_scroll'),
+                physics: _isMapTouching
+                    ? const NeverScrollableScrollPhysics()
+                    : const ClampingScrollPhysics(),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  24,
+                  16,
+                  24,
+                  16 + clearance,
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_organizationsLoadFailed) ...[
+                        Material(
+                          color: colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  color: colorScheme.onErrorContainer,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.addBranchOrgsLoadFailed,
+                                    style: TextStyle(
+                                      color: colorScheme.onErrorContainer,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _loadOrganizations,
+                                  child: Text(l10n.retry),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      // Organization Selection Field
+                      FormField<String>(
+                        initialValue: _selectedOrgUID,
+                        validator: (val) {
+                          if (_selectedOrgUID == null ||
+                              _selectedOrgUID!.isEmpty) {
+                            return l10n.addBranchSelectOrgRequired;
+                          }
+                          return null;
+                        },
+                        builder: (field) {
+                          final hasError =
+                              field.hasError || _orgValidationError != null;
+                          final errorText =
+                              field.errorText ?? _orgValidationError;
+
+                          return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                Icons.error_outline_rounded,
-                                color: colorScheme.onErrorContainer,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  l10n.addBranchOrgsLoadFailed,
-                                  style: TextStyle(
-                                    color: colorScheme.onErrorContainer,
+                              InkWell(
+                                onTap: _showOrganizationPicker,
+                                borderRadius: BorderRadius.circular(12),
+                                child: InputDecorator(
+                                  decoration: InputDecoration(
+                                    labelText: l10n.organizationLabel,
+                                    labelStyle: TextStyle(
+                                      color: hasError
+                                          ? colorScheme.error
+                                          : colorScheme.onSurfaceVariant,
+                                    ),
+                                    prefixIcon: Icon(
+                                      Icons.corporate_fare_rounded,
+                                      color: hasError
+                                          ? colorScheme.error
+                                          : colorScheme.onSurfaceVariant,
+                                    ),
+                                    suffixIcon: Icon(
+                                      Icons.arrow_drop_down_rounded,
+                                      color: colorScheme.onSurfaceVariant,
+                                      size: 30,
+                                    ),
+                                    filled: true,
+                                    fillColor:
+                                        colorScheme.surfaceContainerHighest,
+                                    border: UnderlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: hasError
+                                            ? colorScheme.error
+                                            : colorScheme.outline,
+                                      ),
+                                    ),
+                                    enabledBorder: UnderlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: hasError
+                                            ? colorScheme.error
+                                            : colorScheme.outline,
+                                      ),
+                                    ),
+                                    focusedBorder: UnderlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: colorScheme.primary,
+                                      ),
+                                    ),
                                   ),
+                                  child: _selectedOrgName != null
+                                      ? AddBranchOrgName(
+                                          rawName: _selectedOrgName!,
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            color: colorScheme.onSurface,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        )
+                                      : Text(
+                                          _isLoadingOrgs
+                                              ? l10n.addBranchLoadingOrgs
+                                              : l10n.addBranchSelectOrgTitle,
+                                          style: TextStyle(
+                                            color: colorScheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.normal,
+                                          ),
+                                        ),
                                 ),
                               ),
-                              TextButton(
-                                onPressed: _loadOrganizations,
-                                child: Text(l10n.retry),
-                              ),
+                              if (hasError && errorText != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 6,
+                                    right: 12,
+                                  ),
+                                  child: Text(
+                                    errorText,
+                                    style: TextStyle(
+                                      color: colorScheme.error,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
                             ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Branch Name Field
+                      TextFormField(
+                        controller: _nameController,
+                        textInputAction: TextInputAction.next,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: colorScheme.onSurface,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: l10n.branchName,
+                          labelStyle: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.storefront_outlined,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHighest,
+                          border: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          enabledBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
+                          ),
+                          focusedBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.primary),
                           ),
                         ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return l10n.pleaseEnterBranchName;
+                          }
+                          return null;
+                        },
                       ),
-                      const SizedBox(height: 12),
-                    ],
-                    // Organization Selection Field
-                    FormField<String>(
-                      initialValue: _selectedOrgUID,
-                      validator: (val) {
-                        if (_selectedOrgUID == null || _selectedOrgUID!.isEmpty) {
-                          return l10n.addBranchSelectOrgRequired;
-                        }
-                        return null;
-                      },
-                      builder: (field) {
-                        final hasError = field.hasError || _orgValidationError != null;
-                        final errorText = field.errorText ?? _orgValidationError;
+                      const SizedBox(height: 24),
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            InkWell(
-                              onTap: _showOrganizationPicker,
-                              borderRadius: BorderRadius.circular(12),
-                              child: InputDecorator(
-                                decoration: InputDecoration(
-                                  labelText: l10n.organizationLabel,
-                                  labelStyle: TextStyle(
-                                    color: hasError
-                                        ? colorScheme.error
-                                        : colorScheme.onSurfaceVariant,
-                                  ),
-                                  prefixIcon: Icon(
-                                    Icons.corporate_fare_rounded,
-                                    color: hasError
-                                        ? colorScheme.error
-                                        : colorScheme.onSurfaceVariant,
-                                  ),
-                                  suffixIcon: Icon(
-                                    Icons.arrow_drop_down_rounded,
-                                    color: colorScheme.onSurfaceVariant,
-                                    size: 30,
-                                  ),
-                                  filled: true,
-                                  fillColor: colorScheme.surfaceContainerHighest,
-                                  border: UnderlineInputBorder(
-                                    borderSide: BorderSide(
-                                      color: hasError
-                                          ? colorScheme.error
-                                          : colorScheme.outline,
-                                    ),
-                                  ),
-                                  enabledBorder: UnderlineInputBorder(
-                                    borderSide: BorderSide(
-                                      color: hasError
-                                          ? colorScheme.error
-                                          : colorScheme.outline,
-                                    ),
-                                  ),
-                                  focusedBorder: UnderlineInputBorder(
-                                    borderSide: BorderSide(color: colorScheme.primary),
-                                  ),
-                                ),
-                                child: _selectedOrgName != null
-                                    ? AddBranchOrgName(
-                                        rawName: _selectedOrgName!,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          color: colorScheme.onSurface,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      )
-                                    : Text(
-                                        _isLoadingOrgs
-                                            ? l10n.addBranchLoadingOrgs
-                                            : l10n.addBranchSelectOrgTitle,
-                                        style: TextStyle(
-                                          color: colorScheme.onSurfaceVariant,
-                                          fontWeight: FontWeight.normal,
-                                        ),
-                                      ),
-                              ),
+                      // Search Location Field
+                      TextFormField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onFieldSubmitted: _searchLocation,
+                        onChanged: _onSearchChanged,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: colorScheme.onSurface,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: l10n.searchCityOrRegion,
+                          labelStyle: TextStyle(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          prefixIcon: IconButton(
+                            icon: Icon(
+                              Icons.search_rounded,
+                              color: colorScheme.primary,
                             ),
-                            if (hasError && errorText != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6, right: 12),
-                                child: Text(
-                                  errorText,
-                                  style: TextStyle(
-                                    color: colorScheme.error,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Branch Name Field
-                    TextFormField(
-                      controller: _nameController,
-                      textInputAction: TextInputAction.next,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: colorScheme.onSurface,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l10n.branchName,
-                        labelStyle: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.storefront_outlined,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest,
-                        border: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.primary),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return l10n.pleaseEnterBranchName;
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Search Location Field
-                    TextFormField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      onFieldSubmitted: _searchLocation,
-                      onChanged: _onSearchChanged,
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: colorScheme.onSurface,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l10n.searchCityOrRegion,
-                        labelStyle: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        prefixIcon: IconButton(
-                          icon: Icon(
-                            Icons.search_rounded,
-                            color: colorScheme.primary,
+                            tooltip: l10n.search,
+                            onPressed: () =>
+                                _searchLocation(_searchController.text),
                           ),
-                          tooltip: l10n.search,
-                          onPressed: () => _searchLocation(_searchController.text),
-                        ),
-                        filled: true,
-                        fillColor: colorScheme.surfaceContainerHighest,
-                        border: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        enabledBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.outline),
-                        ),
-                        focusedBorder: UnderlineInputBorder(
-                          borderSide: BorderSide(color: colorScheme.primary),
-                        ),
-                        suffixIcon: (_isSearching || _isFetchingSuggestions)
-                            ? const Padding(
-                                padding: EdgeInsets.all(12.0),
-                                child: SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              )
-                            : (_searchController.text.isNotEmpty
-                                  ? IconButton(
-                                      icon: Icon(
-                                        Icons.clear,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() {
-                                          _placeSuggestions = [];
-                                          _showSuggestionsDropdown = false;
-                                        });
-                                      },
-                                    )
-                                  : null),
-                      ),
-                    ),
-
-                    // ── Live Autocomplete Suggestions Dropdown ──
-                    if (_showSuggestionsDropdown && _placeSuggestions.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Material(
-                        color: colorScheme.surfaceContainerHigh,
-                        elevation: 3,
-                        shadowColor: Colors.black.withValues(alpha: 0.15),
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(
-                            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                          filled: true,
+                          fillColor: colorScheme.surfaceContainerHighest,
+                          border: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
                           ),
-                        ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 220),
-                          child: ListView.separated(
-                            shrinkWrap: true,
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            itemCount: _placeSuggestions.length,
-                            separatorBuilder: (_, _) => Divider(
-                              height: 1,
-                              indent: 48,
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                            ),
-                            itemBuilder: (ctx, i) {
-                              final suggestion = _placeSuggestions[i];
-                              return ListTile(
-                                dense: true,
-                                leading: Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.location_on_rounded,
-                                    color: colorScheme.primary,
-                                    size: 18,
-                                  ),
-                                ),
-                                title: Text(
-                                  suggestion.mainText,
-                                  style: GoogleFonts.cairo(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                                subtitle: suggestion.secondaryText.isNotEmpty
-                                    ? Text(
-                                        suggestion.secondaryText,
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 12,
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      )
-                                    : null,
-                                onTap: () => _selectSuggestion(suggestion),
-                              );
-                            },
+                          enabledBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.outline),
                           ),
-                        ),
-                      ),
-                    ],
-
-                    const SizedBox(height: 12),
-
-                    // ── Quick City & Location Chips ──
-                    SizedBox(
-                      height: 38,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        children: [
-                          ActionChip(
-                            avatar: _isLocating
-                                ? SizedBox(
-                                    width: 14,
-                                    height: 14,
+                          focusedBorder: UnderlineInputBorder(
+                            borderSide: BorderSide(color: colorScheme.primary),
+                          ),
+                          suffixIcon: (_isSearching || _isFetchingSuggestions)
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12.0),
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : (_searchController.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: Icon(
+                                          Icons.clear,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          setState(() {
+                                            _placeSuggestions = [];
+                                            _showSuggestionsDropdown = false;
+                                          });
+                                        },
+                                      )
+                                    : null),
+                        ),
+                      ),
+
+                      // ── Live Autocomplete Suggestions Dropdown ──
+                      if (_showSuggestionsDropdown &&
+                          _placeSuggestions.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Material(
+                          color: colorScheme.surfaceContainerHigh,
+                          elevation: 3,
+                          shadowColor: Colors.black.withValues(alpha: 0.15),
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
+                          ),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 220),
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              itemCount: _placeSuggestions.length,
+                              separatorBuilder: (_, _) => Divider(
+                                height: 1,
+                                indent: 48,
+                                color: colorScheme.outlineVariant.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
+                              itemBuilder: (ctx, i) {
+                                final suggestion = _placeSuggestions[i];
+                                return ListTile(
+                                  dense: true,
+                                  leading: Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
+                                      color: colorScheme.primaryContainer
+                                          .withValues(alpha: 0.5),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.location_on_rounded,
+                                      color: colorScheme.primary,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  title: Text(
+                                    suggestion.mainText,
+                                    style: GoogleFonts.cairo(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  subtitle: suggestion.secondaryText.isNotEmpty
+                                      ? Text(
+                                          suggestion.secondaryText,
+                                          style: GoogleFonts.cairo(
+                                            fontSize: 12,
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        )
+                                      : null,
+                                  onTap: () => _selectSuggestion(suggestion),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 12),
+
+                      // ── Quick City & Location Chips ──
+                      SizedBox(
+                        height: 38,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          children: [
+                            ActionChip(
+                              avatar: _isLocating
+                                  ? SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: colorScheme.primary,
+                                      ),
+                                    )
+                                  : Icon(
+                                      Icons.my_location,
+                                      size: 16,
                                       color: colorScheme.primary,
                                     ),
-                                  )
-                                : Icon(Icons.my_location, size: 16, color: colorScheme.primary),
-                            label: Text(
-                              l10n.myLocation,
-                              style: GoogleFonts.cairo(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            backgroundColor: colorScheme.primaryContainer,
-                            side: BorderSide.none,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(19),
-                            ),
-                            onPressed: (_isLocating || isSaving)
-                                ? null
-                                : _getCurrentLocation,
-                          ),
-                          const SizedBox(width: 8),
-                          for (final city in GooglePlacesService.egyptianCities) ...[
-                            ActionChip(
                               label: Text(
-                                city.mainText,
-                                style: GoogleFonts.cairo(fontSize: 12),
+                                l10n.myLocation,
+                                style: GoogleFonts.cairo(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                              backgroundColor: colorScheme.surfaceContainerHighest,
-                              side: BorderSide(
-                                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                              ),
+                              backgroundColor: colorScheme.primaryContainer,
+                              side: BorderSide.none,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(19),
                               ),
-                              onPressed: () => _selectQuickCity(
-                                city.mainText,
-                                city.location!,
-                              ),
+                              onPressed: (_isLocating || isSaving)
+                                  ? null
+                                  : _getCurrentLocation,
                             ),
                             const SizedBox(width: 8),
+                            for (final city
+                                in GooglePlacesService.egyptianCities) ...[
+                              ActionChip(
+                                label: Text(
+                                  city.mainText,
+                                  style: GoogleFonts.cairo(fontSize: 12),
+                                ),
+                                backgroundColor:
+                                    colorScheme.surfaceContainerHighest,
+                                side: BorderSide(
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.4,
+                                  ),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(19),
+                                ),
+                                onPressed: () => _selectQuickCity(
+                                  city.mainText,
+                                  city.location!,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    // Geofence Radius Slider
-                    Text(
-                      l10n.addBranchGeofenceRadius(radius.toInt()),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: colorScheme.primary,
-                        inactiveTrackColor: colorScheme.primaryContainer,
-                        trackHeight: 4,
-                        thumbColor: colorScheme.primary,
-                        overlayColor: colorScheme.primary.withValues(
-                          alpha: 0.1,
-                        ),
-                        overlayShape: const RoundSliderOverlayShape(
-                          overlayRadius: 20,
-                        ),
-                        thumbShape: const RoundSliderThumbShape(
-                          enabledThumbRadius: 10,
+                      // Geofence Radius Slider
+                      Text(
+                        l10n.addBranchGeofenceRadius(radius.toInt()),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
                         ),
                       ),
-                      child: Slider(
-                        value: radius.clamp(50.0, 500.0),
-                        min: 50,
-                        max: 500,
-                        onChanged: (value) {
-                          setState(() {
-                            _radiusController.text = value.toStringAsFixed(0);
-                          });
-                        },
+                      const SizedBox(height: 16),
+                      SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          activeTrackColor: colorScheme.primary,
+                          inactiveTrackColor: colorScheme.primaryContainer,
+                          trackHeight: 4,
+                          thumbColor: colorScheme.primary,
+                          overlayColor: colorScheme.primary.withValues(
+                            alpha: 0.1,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 20,
+                          ),
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 10,
+                          ),
+                        ),
+                        child: Slider(
+                          value: radius.clamp(50.0, 500.0),
+                          min: 50,
+                          max: 500,
+                          onChanged: (value) {
+                            setState(() {
+                              _radiusController.text = value.toStringAsFixed(0);
+                            });
+                          },
+                        ),
                       ),
-                    ),
-                    // Slider Labels
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '50m',
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 13,
-                          ),
-                        ),
-                        Text(
-                          '500m',
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 32),
-
-                    // Select Location on Map Header
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.map_outlined,
-                          color: colorScheme.primary,
-                          size: 24,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          l10n.addBranchSelectLocationOnMap,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          onPressed: _openFullscreenPicker,
-                          icon: const Icon(Icons.fullscreen_rounded, size: 20),
-                          label: Text(
-                            l10n.addBranchFullscreen,
-                            style: GoogleFonts.cairo(
-                              fontWeight: FontWeight.bold,
+                      // Slider Labels
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '50m',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
                               fontSize: 13,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Map Container
-                    Container(
-                      height: 300,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        color: colorScheme.surfaceContainerHighest,
-                        border: Border.all(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                        ),
+                          Text(
+                            '500m',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: _buildMapWidget(radius, colorScheme),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 32),
 
-                    // Save Branch Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: FilledButton.icon(
-                        key: const Key('add_branch_save'),
-                        onPressed: isSaving ? null : _saveBranch,
-                        icon: const Icon(Icons.save_outlined),
-                        label: isSaving
-                            ? SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  color: colorScheme.onPrimary,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(
-                                widget.branchToEdit != null
-                                    ? l10n.saveChanges
-                                    : l10n.saveBranch,
-                                style: GoogleFonts.cairo(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  height: 1.2,
-                                ),
+                      // Select Location on Map Header
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.map_outlined,
+                            color: colorScheme.primary,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l10n.addBranchSelectLocationOnMap,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: _openFullscreenPicker,
+                            icon: const Icon(
+                              Icons.fullscreen_rounded,
+                              size: 20,
+                            ),
+                            label: Text(
+                              l10n.addBranchFullscreen,
+                              style: GoogleFonts.cairo(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
                               ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorScheme.primary,
-                          foregroundColor: colorScheme.onPrimary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(27),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Map Container
+                      Container(
+                        height: 300,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          color: colorScheme.surfaceContainerHighest,
+                          border: Border.all(
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: 0.5,
+                            ),
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: _buildMapWidget(radius, colorScheme),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Save Branch Button
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton.icon(
+                          key: const Key('add_branch_save'),
+                          onPressed: isSaving ? null : _saveBranch,
+                          icon: const Icon(Icons.save_outlined),
+                          label: isSaving
+                              ? SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    color: colorScheme.onPrimary,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(
+                                  widget.branchToEdit != null
+                                      ? l10n.saveChanges
+                                      : l10n.saveBranch,
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.2,
+                                  ),
+                                ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(27),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 48),
-                  ],
+                      const SizedBox(height: 48),
+                    ],
+                  ),
                 ),
               ),
-            ),
             ),
           ),
         );
@@ -1168,13 +1216,11 @@ class _AddBranchViewState extends State<_AddBranchView> {
                 if (!_isMapReady) {
                   setState(() => _isMapReady = true);
                 }
-                if (widget.branchToEdit != null && _selectedActionPoint != null) {
+                if (widget.branchToEdit != null &&
+                    _selectedActionPoint != null) {
                   controller.animateCamera(
                     CameraUpdate.newCameraPosition(
-                      CameraPosition(
-                        target: _selectedActionPoint!,
-                        zoom: 16.5,
-                      ),
+                      CameraPosition(target: _selectedActionPoint!, zoom: 16.5),
                     ),
                   );
                 }
@@ -1208,7 +1254,9 @@ class _AddBranchViewState extends State<_AddBranchView> {
                         center: _selectedActionPoint!,
                         radius: radius,
                         fillColor: colorScheme.primary.withValues(alpha: 0.22),
-                        strokeColor: colorScheme.primary.withValues(alpha: 0.65),
+                        strokeColor: colorScheme.primary.withValues(
+                          alpha: 0.65,
+                        ),
                         strokeWidth: 2,
                       ),
                     }
@@ -1225,14 +1273,16 @@ class _AddBranchViewState extends State<_AddBranchView> {
                 _buildMapMiniBtn(
                   icon: Icons.add_rounded,
                   tooltip: AppLocalizations.of(context)!.addBranchZoomIn,
-                  onTap: () => _mapController?.animateCamera(CameraUpdate.zoomIn()),
+                  onTap: () =>
+                      _mapController?.animateCamera(CameraUpdate.zoomIn()),
                   colorScheme: colorScheme,
                 ),
                 const SizedBox(height: 6),
                 _buildMapMiniBtn(
                   icon: Icons.remove_rounded,
                   tooltip: AppLocalizations.of(context)!.addBranchZoomOut,
-                  onTap: () => _mapController?.animateCamera(CameraUpdate.zoomOut()),
+                  onTap: () =>
+                      _mapController?.animateCamera(CameraUpdate.zoomOut()),
                   colorScheme: colorScheme,
                 ),
               ],

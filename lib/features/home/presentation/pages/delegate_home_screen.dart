@@ -72,10 +72,12 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   /// التحميل», TAS-387), so the card never flashes «0» first.
   bool _statsLoaded = false;
   bool _recentLoaded = false;
+
   /// Follows [DelegateHomeScreen.memberships], so an open chains sheet
   /// updates when the server refresh lands (TAS-416).
-  late final ValueNotifier<List<Delegate>> _memberships =
-      ValueNotifier(widget.memberships);
+  late final ValueNotifier<List<Delegate>> _memberships = ValueNotifier(
+    widget.memberships,
+  );
   static final Map<String, String> _orgNamesCache = {
     'PiioBFgxaHAeuRdjlDgj': 'فتح الله ماركت',
     '5DE6702w6hFwycJfZyqM': 'جملة ماركت',
@@ -88,7 +90,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
   @override
   void initState() {
     super.initState();
-    final cacheKey = '${widget.delegate.organizationUID}_${widget.delegate.companyUID}';
+    final cacheKey =
+        '${widget.delegate.organizationUID}_${widget.delegate.companyUID}';
     if (_supervisorsCache.containsKey(cacheKey)) {
       _supervisorsData = List.from(_supervisorsCache[cacheKey]!);
     }
@@ -111,7 +114,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     }
     if (oldWidget.delegate.organizationUID != widget.delegate.organizationUID ||
         oldWidget.delegate.companyUID != widget.delegate.companyUID) {
-      final cacheKey = '${widget.delegate.organizationUID}_${widget.delegate.companyUID}';
+      final cacheKey =
+          '${widget.delegate.organizationUID}_${widget.delegate.companyUID}';
       if (_supervisorsCache.containsKey(cacheKey)) {
         setState(() {
           _supervisorsData = List.from(_supervisorsCache[cacheKey]!);
@@ -158,21 +162,22 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
         try {
           final supRef = isDelegateViewer
               ? FirebaseFirestore.instance
-                  .collection('organizations')
-                  .doc(orgId)
-                  .collection('companies')
-                  .doc(compId)
-                  .collection('admins')
-                  .doc(directSupervisorUid)
+                    .collection('organizations')
+                    .doc(orgId)
+                    .collection('companies')
+                    .doc(compId)
+                    .collection('admins')
+                    .doc(directSupervisorUid)
               : FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(directSupervisorUid);
+                    .collection('users')
+                    .doc(directSupervisorUid);
           final supDoc = await supRef.getResilient(forceServer: forceRefresh);
           if (supDoc.exists) {
             final sData = supDoc.data()!;
             final name = _extractPersonName(sData, companyName);
             // `admins/{uid}` stores the number as `phone`.
-            final phone = (sData['phoneNumber'] as String?)?.trim() ??
+            final phone =
+                (sData['phoneNumber'] as String?)?.trim() ??
                 (sData['phone'] as String?)?.trim() ??
                 (widget.delegate.supervisorPhone ?? '');
             fetchedSupervisors.add({
@@ -180,8 +185,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
               'displayName': name.isNotEmpty
                   ? name
                   : (companySupervisorName.isNotEmpty
-                      ? companySupervisorName
-                      : 'مشرف الشركة'),
+                        ? companySupervisorName
+                        : 'مشرف الشركة'),
               'phoneNumber': phone,
               'email': (sData['email'] as String?)?.trim() ?? '',
               'companyName': companyName,
@@ -196,7 +201,10 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
           widget.delegate.supervisorPhone != null &&
           widget.delegate.supervisorPhone!.trim().isNotEmpty) {
         try {
-          final cleanPhone = widget.delegate.supervisorPhone!.replaceAll(RegExp(r'[^\d+]'), '');
+          final cleanPhone = widget.delegate.supervisorPhone!.replaceAll(
+            RegExp(r'[^\d+]'),
+            '',
+          );
           final phoneSnap = await FirebaseFirestore.instance
               .collection('users')
               .where('phoneNumber', isEqualTo: cleanPhone)
@@ -209,8 +217,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
               'displayName': name.isNotEmpty
                   ? name
                   : (companySupervisorName.isNotEmpty
-                      ? companySupervisorName
-                      : 'مشرف الشركة'),
+                        ? companySupervisorName
+                        : 'مشرف الشركة'),
               'phoneNumber': cleanPhone,
               'email': (sData['email'] as String?)?.trim() ?? '',
               'companyName': companyName,
@@ -267,48 +275,51 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       // Delegates must not list company users (rules deny it; M31 f7dbcf37).
       try {
         if (widget.delegate.role != UserRole.delegate) {
-        final userRoles = [
-          'company-admin',
-          'company_admin',
-          'supervisor',
-          'company_supervisor',
-          'company-supervisor',
-          'admin',
-        ];
+          final userRoles = [
+            'company-admin',
+            'company_admin',
+            'supervisor',
+            'company_supervisor',
+            'company-supervisor',
+            'admin',
+          ];
 
-        final snapshot = await FirebaseFirestore.instance
-            .collection('users')
-            .where('companyUID', isEqualTo: compId)
-            .getResilient(forceServer: forceRefresh);
+          final snapshot = await FirebaseFirestore.instance
+              .collection('users')
+              .where('companyUID', isEqualTo: compId)
+              .getResilient(forceServer: forceRefresh);
 
-        if (snapshot.docs.isNotEmpty) {
-          for (final doc in snapshot.docs) {
-            final adminData = doc.data();
-            final role = (adminData['role'] as String?)?.trim().toLowerCase() ?? '';
-            if (userRoles.any((r) => r.toLowerCase() == role)) {
-              final phone = (adminData['phoneNumber'] as String?)?.trim() ?? '';
-              final name = _extractPersonName(adminData, companyName);
+          if (snapshot.docs.isNotEmpty) {
+            for (final doc in snapshot.docs) {
+              final adminData = doc.data();
+              final role =
+                  (adminData['role'] as String?)?.trim().toLowerCase() ?? '';
+              if (userRoles.any((r) => r.toLowerCase() == role)) {
+                final phone =
+                    (adminData['phoneNumber'] as String?)?.trim() ?? '';
+                final name = _extractPersonName(adminData, companyName);
 
-              final exists = fetchedSupervisors.any(
-                (s) =>
-                    (s['phoneNumber'] as String? ?? '') == phone &&
-                    phone.isNotEmpty,
-              );
+                final exists = fetchedSupervisors.any(
+                  (s) =>
+                      (s['phoneNumber'] as String? ?? '') == phone &&
+                      phone.isNotEmpty,
+                );
 
-              if (!exists) {
-                fetchedSupervisors.add({
-                  ...adminData,
-                  'displayName':
-                      name.isNotEmpty ? name : companySupervisorName,
-                  'phoneNumber': phone.isNotEmpty ? phone : companyPhone,
-                  'email':
-                      (adminData['email'] as String?)?.trim() ?? companyEmail,
-                  'companyName': companyName,
-                });
+                if (!exists) {
+                  fetchedSupervisors.add({
+                    ...adminData,
+                    'displayName': name.isNotEmpty
+                        ? name
+                        : companySupervisorName,
+                    'phoneNumber': phone.isNotEmpty ? phone : companyPhone,
+                    'email':
+                        (adminData['email'] as String?)?.trim() ?? companyEmail,
+                    'companyName': companyName,
+                  });
+                }
               }
             }
           }
-        }
         } // skip company-users list for delegates
       } catch (_) {}
 
@@ -398,10 +409,9 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       if (fetchedSupervisors.isEmpty &&
           (companyPhone.isNotEmpty || companySupervisorName.isNotEmpty)) {
         fetchedSupervisors.add({
-          'displayName':
-              companySupervisorName.isNotEmpty
-                  ? companySupervisorName
-                  : 'مشرف الشركة',
+          'displayName': companySupervisorName.isNotEmpty
+              ? companySupervisorName
+              : 'مشرف الشركة',
           'phoneNumber': companyPhone,
           'email': companyEmail,
           'companyName': companyName,
@@ -428,7 +438,10 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     }
   }
 
-  String _extractPersonName(Map<String, dynamic> data, [String companyName = '']) {
+  String _extractPersonName(
+    Map<String, dynamic> data, [
+    String companyName = '',
+  ]) {
     final fullName = (data['fullName'] as String?)?.trim();
     if (fullName != null && fullName.isNotEmpty) {
       return fullName;
@@ -451,7 +464,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
       return combined;
     }
 
-    final userName = (data['userName'] as String?)?.trim() ??
+    final userName =
+        (data['userName'] as String?)?.trim() ??
         (data['username'] as String?)?.trim() ??
         '';
     if (userName.isNotEmpty) {
@@ -506,14 +520,17 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
               M3StaggeredItem(index: 0, child: _buildWelcomeHeroCard(context)),
               const SizedBox(height: TashilSpacing.lg),
               M3StaggeredItem(
-                  index: 1, child: _buildMonthlyAttendanceSummaryCard(context)),
+                index: 1,
+                child: _buildMonthlyAttendanceSummaryCard(context),
+              ),
               if (_recentSessions.isNotEmpty || !_recentLoaded)
                 const SizedBox(height: TashilSpacing.lg),
               M3StaggeredItem(
-                  index: 2, child: _buildRecentActivityBriefCard(context)),
+                index: 2,
+                child: _buildRecentActivityBriefCard(context),
+              ),
               const SizedBox(height: TashilSpacing.lg),
-              M3StaggeredItem(
-                  index: 3, child: _buildFeedbackCard(context)),
+              M3StaggeredItem(index: 3, child: _buildFeedbackCard(context)),
               const SizedBox(height: TashilSpacing.xl),
               M3StaggeredItem(
                 index: 4,
@@ -525,11 +542,12 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                         start: TashilSpacing.xs,
                         bottom: TashilSpacing.sm,
                       ),
-                      child: Text(AppLocalizations.of(context)!.homeSupervisorsTitle,
+                      child: Text(
+                        AppLocalizations.of(context)!.homeSupervisorsTitle,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     ..._buildSupervisorsList(context),
@@ -605,17 +623,17 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                         // TAS-434: a delegate is «مندوب» whatever its
                         // position (no "supervisor delegate"); only a staff
                         // model (position supervisor) keeps its old label.
-                        final positionLabel = widget.delegate.role ==
-                                    UserRole.delegate ||
+                        final positionLabel =
+                            widget.delegate.role == UserRole.delegate ||
                                 widget.delegate.position ==
                                     DelegatePosition.promoter ||
                                 widget.delegate.role ==
                                     UserRole.marketingPromotion
                             ? AppLocalizations.of(context)!.roleDelegate
                             : widget.delegate.position ==
-                                    DelegatePosition.supervisor
-                                ? AppLocalizations.of(context)!.roleFieldSupervisor
-                                : AppLocalizations.of(context)!.roleDelegate;
+                                  DelegatePosition.supervisor
+                            ? AppLocalizations.of(context)!.roleFieldSupervisor
+                            : AppLocalizations.of(context)!.roleDelegate;
 
                         // TAS-416: only the chain open now; the others and
                         // their branches are in the sheet behind the chip.
@@ -641,11 +659,14 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
               ),
               Builder(
                 builder: (context) {
-                  final photoUrl = widget.delegate.personalPhotoUrl ??
+                  final photoUrl =
+                      widget.delegate.personalPhotoUrl ??
                       (widget.delegate.documents
-                          .where((d) =>
-                              d.documentKey == DocumentKey.personalPhoto &&
-                              d.displayUrl.isNotEmpty)
+                          .where(
+                            (d) =>
+                                d.documentKey == DocumentKey.personalPhoto &&
+                                d.displayUrl.isNotEmpty,
+                          )
                           .firstOrNull
                           ?.displayUrl) ??
                       FirebaseAuth.instance.currentUser?.photoURL;
@@ -667,7 +688,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
           const SizedBox(height: TashilSpacing.lg),
 
           // Core Duties Summary
-          Text(AppLocalizations.of(context)!.homeCoreDuties,
+          Text(
+            AppLocalizations.of(context)!.homeCoreDuties,
             style: theme.textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.w700,
               color: _heroOn(context),
@@ -677,20 +699,17 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
 
           _buildDutyItem(
             icon: Symbols.location_on_rounded,
-            text:
-                AppLocalizations.of(context)!.homeDutyAttendance,
+            text: AppLocalizations.of(context)!.homeDutyAttendance,
           ),
           const SizedBox(height: TashilSpacing.sm),
           _buildDutyItem(
             icon: Symbols.assignment_turned_in_rounded,
-            text:
-                AppLocalizations.of(context)!.homeDutyTasks,
+            text: AppLocalizations.of(context)!.homeDutyTasks,
           ),
           const SizedBox(height: TashilSpacing.sm),
           _buildDutyItem(
             icon: Symbols.camera_alt_rounded,
-            text:
-                AppLocalizations.of(context)!.homeDutyPhotos,
+            text: AppLocalizations.of(context)!.homeDutyPhotos,
           ),
         ],
       ),
@@ -708,9 +727,9 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: _heroOn(context),
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: _heroOn(context)),
           ),
         ),
       ],
@@ -742,9 +761,9 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontWeight: fontWeight,
-                  color: colorScheme.onSecondaryContainer,
-                ),
+              fontWeight: fontWeight,
+              color: colorScheme.onSecondaryContainer,
+            ),
           ),
           if (trailing != null) ...[
             const SizedBox(width: TashilSpacing.xs),
@@ -827,13 +846,14 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                   const SizedBox(height: TashilSpacing.xs),
                   Text(
                     _supervisorError != null
-                        ? AppLocalizations.of(context)!.errorWithMessage(_supervisorError ?? '')
+                        ? AppLocalizations.of(
+                            context,
+                          )!.errorWithMessage(_supervisorError ?? '')
                         : AppLocalizations.of(context)!.noSupervisorForCompany,
                     style: textTheme.bodySmall?.copyWith(
-                      color:
-                          _supervisorError != null
-                              ? colorScheme.error
-                              : colorScheme.onSurfaceVariant,
+                      color: _supervisorError != null
+                          ? colorScheme.error
+                          : colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -849,7 +869,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     BuildContext context,
     Map<String, dynamic> supervisorData,
   ) {
-    final rawName = (supervisorData['displayName'] as String?)?.trim() ??
+    final rawName =
+        (supervisorData['displayName'] as String?)?.trim() ??
         (supervisorData['fullName'] as String?)?.trim() ??
         (supervisorData['name'] as String?)?.trim() ??
         '';
@@ -878,78 +899,83 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return M3PressScale(scale: 0.98, child: Card.filled(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          context.push('/photo-permissions/delegate', extra: widget.delegate);
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(TashilSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(TashilSpacing.md),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primary,
-                      shape: BoxShape.circle,
+    return M3PressScale(
+      scale: 0.98,
+      child: Card.filled(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            context.push('/photo-permissions/delegate', extra: widget.delegate);
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(TashilSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(TashilSpacing.md),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Symbols.photo_camera_rounded,
+                        color: colorScheme.onPrimary,
+                        size: 24,
+                      ),
                     ),
-                    child: Icon(
-                      Symbols.photo_camera_rounded,
-                      color: colorScheme.onPrimary,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: TashilSpacing.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(AppLocalizations.of(context)!.offerPhotosTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colorScheme.onSurface,
+                    const SizedBox(width: TashilSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLocalizations.of(context)!.offerPhotosTitle,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colorScheme.onSurface,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: TashilSpacing.xs),
-                        Text(AppLocalizations.of(context)!.offerPhotosSubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                          const SizedBox(height: TashilSpacing.xs),
+                          Text(
+                            AppLocalizations.of(context)!.offerPhotosSubtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: TashilSpacing.lg),
-              // TAS-384: the screen's one main action, a real FilledButton.
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const Key('home_start_photos_button'),
-                  onPressed: () => context.push(
-                    '/photo-permissions/delegate',
-                    extra: widget.delegate,
-                  ),
-                  icon: const Icon(Symbols.photo_camera_rounded),
-                  label: Text(
-                    AppLocalizations.of(context)!.startPhotosCta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  ],
+                ),
+                const SizedBox(height: TashilSpacing.lg),
+                // TAS-384: the screen's one main action, a real FilledButton.
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('home_start_photos_button'),
+                    onPressed: () => context.push(
+                      '/photo-permissions/delegate',
+                      extra: widget.delegate,
+                    ),
+                    icon: const Icon(Symbols.photo_camera_rounded),
+                    label: Text(
+                      AppLocalizations.of(context)!.startPhotosCta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   // --- Monthly Attendance Summary Logic & UI ---
@@ -1017,12 +1043,9 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
             phoneNumber: widget.delegate.phoneNumber,
           ),
         );
-        result.fold(
-          (_) {},
-          (history) {
-            _computeStats(history, approvedLeavesCount: approvedLeaves);
-          },
-        );
+        result.fold((_) {}, (history) {
+          _computeStats(history, approvedLeavesCount: approvedLeaves);
+        });
       }
     } catch (_) {}
     // Nothing came back (offline, error): show the numbers we have.
@@ -1072,8 +1095,10 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
     final textTheme = theme.textTheme;
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final trustedNow = _getTrustedNow();
-    final monthName =
-        DateFormat('MMMM yyyy', isArabic ? 'ar' : 'en').format(trustedNow);
+    final monthName = DateFormat(
+      'MMMM yyyy',
+      isArabic ? 'ar' : 'en',
+    ).format(trustedNow);
 
     return Card.filled(
       margin: EdgeInsets.zero,
@@ -1097,7 +1122,10 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                         color: colorScheme.primary,
                       ),
                       const SizedBox(width: TashilSpacing.sm),
-                      Text(AppLocalizations.of(context)!.homeAttendanceSummary(monthName),
+                      Text(
+                        AppLocalizations.of(
+                          context,
+                        )!.homeAttendanceSummary(monthName),
                         style: textTheme.titleSmall?.copyWith(
                           color: colorScheme.onSurface,
                         ),
@@ -1107,12 +1135,14 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                   if (widget.onNavigateToAttendance != null)
                     Row(
                       children: [
-                        Text(AppLocalizations.of(context)!.detailsAction,
+                        Text(
+                          AppLocalizations.of(context)!.detailsAction,
                           style: textTheme.labelMedium?.copyWith(
                             color: colorScheme.primary,
                           ),
                         ),
-                        Icon(Symbols.chevron_right_rounded,
+                        Icon(
+                          Symbols.chevron_right_rounded,
                           size: 20,
                           color: colorScheme.primary,
                         ),
@@ -1191,7 +1221,8 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                     ),
                     const SizedBox(width: TashilSpacing.sm),
                     Expanded(
-                      child: Text(AppLocalizations.of(context)!.workPolicyNote,
+                      child: Text(
+                        AppLocalizations.of(context)!.workPolicyNote,
                         style: textTheme.labelSmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -1375,8 +1406,10 @@ class _DelegateHomeScreenState extends State<DelegateHomeScreen>
                   SummaryFact(
                     icon: Symbols.login_rounded,
                     label: l10n.attCheckInLabel,
-                    value: DateFormat('h:mm a', locale)
-                        .format(session.checkInTime),
+                    value: DateFormat(
+                      'h:mm a',
+                      locale,
+                    ).format(session.checkInTime),
                   ),
                   SummaryFact(
                     icon: Symbols.logout_rounded,

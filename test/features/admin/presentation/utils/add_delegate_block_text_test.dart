@@ -16,7 +16,9 @@ void main() {
   group('addDelegateBlockReason', () {
     test('new person: no reason', () {
       expect(
-        addDelegateBlockReason(const DuplicateChainLookup(duplicateOrgUids: {})),
+        addDelegateBlockReason(
+          const DuplicateChainLookup(duplicateOrgUids: {}),
+        ),
         isNull,
       );
     });
@@ -83,7 +85,9 @@ void main() {
     test('English texts differ per reason', () {
       expect(
         addDelegateBlockText(en, AddDelegateBlockReason.pendingRequest),
-        isNot(addDelegateBlockText(en, AddDelegateBlockReason.alreadyInCompany)),
+        isNot(
+          addDelegateBlockText(en, AddDelegateBlockReason.alreadyInCompany),
+        ),
       );
     });
   });

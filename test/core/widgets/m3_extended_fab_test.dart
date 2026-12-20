@@ -55,9 +55,9 @@ class _ScreenState extends State<_Screen> with ExtendedFabScroll {
 }
 
 void main() {
-  bool extended(WidgetTester t) =>
-      t.widget<FloatingActionButton>(find.byType(FloatingActionButton))
-          .isExtended;
+  bool extended(WidgetTester t) => t
+      .widget<FloatingActionButton>(find.byType(FloatingActionButton))
+      .isExtended;
 
   testWidgets('shrinks on scroll down, comes back on scroll up', (t) async {
     await t.pumpWidget(

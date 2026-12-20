@@ -33,8 +33,13 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
   AttendanceLocalDataSourceImpl({required this.sharedPreferences});
 
   String _getKey(String? organizationId, [String? userId]) {
-    final effectiveUser = (userId != null && userId.trim().isNotEmpty) ? userId.trim() : null;
-    final effectiveOrg = (organizationId != null && organizationId.trim().isNotEmpty) ? organizationId.trim() : null;
+    final effectiveUser = (userId != null && userId.trim().isNotEmpty)
+        ? userId.trim()
+        : null;
+    final effectiveOrg =
+        (organizationId != null && organizationId.trim().isNotEmpty)
+        ? organizationId.trim()
+        : null;
 
     if (effectiveUser != null && effectiveOrg != null) {
       return 'cachedAttendance_${effectiveUser}_$effectiveOrg';
@@ -55,7 +60,10 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
     final history = await getLastAttendanceHistory(organizationId, userId);
     history.add(attendanceToCache);
     final jsonList = history.map((e) => json.encode(e.toJson())).toList();
-    await sharedPreferences.setStringList(_getKey(organizationId, userId), jsonList);
+    await sharedPreferences.setStringList(
+      _getKey(organizationId, userId),
+      jsonList,
+    );
   }
 
   @override
@@ -63,7 +71,9 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
     String? organizationId,
     String? userId,
   ]) async {
-    final jsonList = sharedPreferences.getStringList(_getKey(organizationId, userId));
+    final jsonList = sharedPreferences.getStringList(
+      _getKey(organizationId, userId),
+    );
     if (jsonList != null && jsonList.isNotEmpty) {
       final items = jsonList
           .map(
@@ -74,7 +84,9 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
           )
           .toList();
       if (userId != null && userId.trim().isNotEmpty) {
-        return items.where((e) => e.userId.isEmpty || e.userId == userId.trim()).toList();
+        return items
+            .where((e) => e.userId.isEmpty || e.userId == userId.trim())
+            .toList();
       }
       return items;
     } else {
@@ -93,7 +105,10 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
     if (index != -1) {
       history[index] = attendanceToUpdate;
       final jsonList = history.map((e) => json.encode(e.toJson())).toList();
-      await sharedPreferences.setStringList(_getKey(organizationId, userId), jsonList);
+      await sharedPreferences.setStringList(
+        _getKey(organizationId, userId),
+        jsonList,
+      );
     }
   }
 
@@ -104,7 +119,10 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
     String? userId,
   ]) async {
     final jsonList = history.map((e) => json.encode(e.toJson())).toList();
-    await sharedPreferences.setStringList(_getKey(organizationId, userId), jsonList);
+    await sharedPreferences.setStringList(
+      _getKey(organizationId, userId),
+      jsonList,
+    );
   }
 
   @override

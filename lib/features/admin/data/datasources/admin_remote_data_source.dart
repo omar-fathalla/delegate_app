@@ -28,9 +28,8 @@ abstract class AdminRemoteDataSource {
   Future<void> updateAdminUser(AdminUserModel admin);
   Future<void> deleteAdminUser(String adminId);
   Future<void> suspendAdminUser(String adminId, bool suspend);
-  Future<List<Map<String, dynamic>>> getCompaniesForOrg(
-    String organizationUID,
-  );
+  Future<List<Map<String, dynamic>>> getCompaniesForOrg(String organizationUID);
+
   /// [preferOrganizationUID] (TAS-642): when the list spans every chain,
   /// a delegate's copy in this chain wins the de-duplication, so the card
   /// shows and acts on the caller's own chain copy. Empty keeps the old rule.
@@ -40,6 +39,7 @@ abstract class AdminRemoteDataSource {
     String preferOrganizationUID = '',
   });
   String? get lastDelegatesWarning;
+
   /// Unique delegates with a check-in today (TAS-739: ids, not a count, so
   /// a delegate on leave who checked in anyway is not counted twice).
   Future<Set<String>> getTodayCheckedInDelegateIds(
@@ -91,15 +91,17 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
     try {
       developer.log('DEBUG: getBranches called');
       final snapshot = await _branches.get();
-      developer.log('DEBUG: getBranches snapshot size: ${snapshot.docs.length}');
-      final branches = snapshot.docs
-          .map((doc) {
-            developer.log('DEBUG: Parsing branch doc: ${doc.id} -> ${doc.data()}');
-            return BranchModel.fromFirestore(doc);
-          })
-          .toList();
+      developer.log(
+        'DEBUG: getBranches snapshot size: ${snapshot.docs.length}',
+      );
+      final branches = snapshot.docs.map((doc) {
+        developer.log('DEBUG: Parsing branch doc: ${doc.id} -> ${doc.data()}');
+        return BranchModel.fromFirestore(doc);
+      }).toList();
       branches.sort((a, b) => a.branchName.compareTo(b.branchName));
-      developer.log('DEBUG: getBranches parsed successfully: ${branches.length} branches');
+      developer.log(
+        'DEBUG: getBranches parsed successfully: ${branches.length} branches',
+      );
       return branches;
     } on FirebaseException catch (e) {
       developer.log('DEBUG: getBranches FirebaseException: $e');
@@ -118,7 +120,8 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       BranchesSessionCache.invalidate();
 
       // If the branch is assigned to an organization, save it directly under the organization's branches subcollection
-      if (branch.organizationUID != null && branch.organizationUID!.isNotEmpty) {
+      if (branch.organizationUID != null &&
+          branch.organizationUID!.isNotEmpty) {
         final orgBranchData = {
           ...data,
           'id': ref.id,
@@ -154,7 +157,8 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       await _branches.doc(branch.id).update(data);
       BranchesSessionCache.invalidate();
 
-      if (branch.organizationUID != null && branch.organizationUID!.isNotEmpty) {
+      if (branch.organizationUID != null &&
+          branch.organizationUID!.isNotEmpty) {
         final orgBranchData = {
           ...data,
           'id': branch.id,
@@ -181,7 +185,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       // Check if branch belongs to an organization to clean up subcollection
       try {
         final doc = await _branches.doc(branchId).get();
-        final orgUID = (doc.data() as Map<String, dynamic>?)?['organizationUID'] as String?;
+        final orgUID =
+            (doc.data() as Map<String, dynamic>?)?['organizationUID']
+                as String?;
         if (orgUID != null && orgUID.isNotEmpty) {
           await firestore
               .collection('organizations')
@@ -371,9 +377,11 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
       final list = snapshot.docs
           .map((doc) => {'uid': doc.id, ...doc.data()})
           .toList();
-      list.sort((a, b) => (a['name']?.toString() ?? '')
-          .toLowerCase()
-          .compareTo((b['name']?.toString() ?? '').toLowerCase()));
+      list.sort(
+        (a, b) => (a['name']?.toString() ?? '').toLowerCase().compareTo(
+          (b['name']?.toString() ?? '').toLowerCase(),
+        ),
+      );
       return list;
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في جلب بيانات الشركات.');
@@ -436,20 +444,24 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
                   .collection('delegates')
                   .limit(1000)
                   .get();
-              return snap.docs.where((doc) {
-                if (delegateDocHasIdentity(doc.data())) return true;
-                logSkippedGhostDelegate(doc.reference.path);
-                return false;
-              }).map((doc) {
-                final data = Map<String, dynamic>.from(doc.data());
-                if ((data['organizationUID'] as String?)?.isEmpty ?? true) {
-                  data['organizationUID'] = orgDoc.id;
-                }
-                if ((data['organizationName'] as String?)?.isEmpty ?? true) {
-                  data['organizationName'] = orgName;
-                }
-                return DelegateModel.fromJson(data, doc.id);
-              }).toList();
+              return snap.docs
+                  .where((doc) {
+                    if (delegateDocHasIdentity(doc.data())) return true;
+                    logSkippedGhostDelegate(doc.reference.path);
+                    return false;
+                  })
+                  .map((doc) {
+                    final data = Map<String, dynamic>.from(doc.data());
+                    if ((data['organizationUID'] as String?)?.isEmpty ?? true) {
+                      data['organizationUID'] = orgDoc.id;
+                    }
+                    if ((data['organizationName'] as String?)?.isEmpty ??
+                        true) {
+                      data['organizationName'] = orgName;
+                    }
+                    return DelegateModel.fromJson(data, doc.id);
+                  })
+                  .toList();
             } catch (_) {
               failedChains.add(orgName.isNotEmpty ? orgName : orgDoc.id);
               return <DelegateModel>[];
@@ -466,7 +478,9 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             for (final model in list) {
               final key = model.uid.isNotEmpty ? model.uid : model.phoneNumber;
               if (model.organizationName.isNotEmpty) {
-                orgNamesByDelegate.putIfAbsent(key, () => {}).add(model.organizationName);
+                orgNamesByDelegate
+                    .putIfAbsent(key, () => {})
+                    .add(model.organizationName);
               }
               if (!unique.containsKey(key) ||
                   preferDelegateCopy(
@@ -481,20 +495,22 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
 
           for (final entry in unique.entries) {
             final allOrgs =
-                orgNamesByDelegate[entry.key]?.where((s) => s.isNotEmpty).toList() ??
-                    [];
+                orgNamesByDelegate[entry.key]
+                    ?.where((s) => s.isNotEmpty)
+                    .toList() ??
+                [];
             if (allOrgs.length > 1) {
               delegatesList.add(
-                entry.value.copyWith(
-                  allOrganizationNames: allOrgs,
-                ),
+                entry.value.copyWith(allOrganizationNames: allOrgs),
               );
             } else {
               delegatesList.add(entry.value);
             }
           }
           if (delegatesList.isEmpty && failedChains.isNotEmpty) {
-            throw ServerFailure('فشل في جلب قائمة المناديب. (خطأ في الصلاحيات)');
+            throw ServerFailure(
+              'فشل في جلب قائمة المناديب. (خطأ في الصلاحيات)',
+            );
           }
         }
       } else if (organizationUID.isNotEmpty && organizationUID != 'all') {
@@ -503,14 +519,16 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             .doc(organizationUID)
             .collection('companies')
             .get();
-        final futures = compSnap.docs.map((cDoc) => firestore
-            .collection('organizations')
-            .doc(organizationUID)
-            .collection('companies')
-            .doc(cDoc.id)
-            .collection('delegates')
-            .limit(1000)
-            .get());
+        final futures = compSnap.docs.map(
+          (cDoc) => firestore
+              .collection('organizations')
+              .doc(organizationUID)
+              .collection('companies')
+              .doc(cDoc.id)
+              .collection('delegates')
+              .limit(1000)
+              .get(),
+        );
         final results = await Future.wait(futures);
         final Map<String, DelegateModel> unique = {};
         for (final res in results) {
@@ -532,28 +550,34 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
         final Map<String, DelegateModel> unique = {};
         final failedChains = <String>[];
         Object? firstChainError;
-        final perChain = await Future.wait(orgsSnap.docs.map((orgDoc) async {
-          try {
-            final compSnap = await firestore
-                .collection('organizations')
-                .doc(orgDoc.id)
-                .collection('companies')
-                .get();
-            return await Future.wait(compSnap.docs.map((cDoc) => firestore
-                .collection('organizations')
-                .doc(orgDoc.id)
-                .collection('companies')
-                .doc(cDoc.id)
-                .collection('delegates')
-                .limit(1000)
-                .get()));
-          } catch (e) {
-            firstChainError ??= e;
-            final orgName = orgDoc.data()['name']?.toString() ?? '';
-            failedChains.add(orgName.isNotEmpty ? orgName : orgDoc.id);
-            return <QuerySnapshot<Map<String, dynamic>>>[];
-          }
-        }));
+        final perChain = await Future.wait(
+          orgsSnap.docs.map((orgDoc) async {
+            try {
+              final compSnap = await firestore
+                  .collection('organizations')
+                  .doc(orgDoc.id)
+                  .collection('companies')
+                  .get();
+              return await Future.wait(
+                compSnap.docs.map(
+                  (cDoc) => firestore
+                      .collection('organizations')
+                      .doc(orgDoc.id)
+                      .collection('companies')
+                      .doc(cDoc.id)
+                      .collection('delegates')
+                      .limit(1000)
+                      .get(),
+                ),
+              );
+            } catch (e) {
+              firstChainError ??= e;
+              final orgName = orgDoc.data()['name']?.toString() ?? '';
+              failedChains.add(orgName.isNotEmpty ? orgName : orgDoc.id);
+              return <QuerySnapshot<Map<String, dynamic>>>[];
+            }
+          }),
+        );
         // Every chain failed (offline, no access): the first error goes to
         // the usual handling below, as before.
         if (firstChainError != null &&
@@ -602,8 +626,8 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
             final roleEnum = uRole == 'marketing'
                 ? UserRole.marketing
                 : uRole == 'marketing_promotion'
-                    ? UserRole.marketingPromotion
-                    : UserRole.delegate;
+                ? UserRole.marketingPromotion
+                : UserRole.delegate;
 
             final roleBadge = uRole == 'marketing'
                 ? '📢 (تسويق الفروع)'
@@ -662,12 +686,11 @@ class AdminRemoteDataSourceImpl implements AdminRemoteDataSource {
   Future<Set<String>> getTodayOnLeaveDelegateIds(
     String organizationId,
     String companyId,
-  ) =>
-      loadTodayOnLeaveDelegateIds(
-        firestore,
-        organizationUID: organizationId,
-        companyUID: companyId,
-      );
+  ) => loadTodayOnLeaveDelegateIds(
+    firestore,
+    organizationUID: organizationId,
+    companyUID: companyId,
+  );
 
   @override
   Future<Set<String>> getTodayCheckedInDelegateIds(
@@ -796,7 +819,10 @@ bool preferDelegateCopy({
 /// falls back to the old one instead of failing the card.
 /// TAS-739 follow-up: the company's zone ([CompanyClock.zoneFor]) for the
 /// leave days; Africa/Cairo when there is no company or the read fails.
-Future<String> _companyZone(FirebaseFirestore firestore, String companyUID) async {
+Future<String> _companyZone(
+  FirebaseFirestore firestore,
+  String companyUID,
+) async {
   if (companyUID.isEmpty) return CompanyClock.cairoZone;
   try {
     final doc = await firestore

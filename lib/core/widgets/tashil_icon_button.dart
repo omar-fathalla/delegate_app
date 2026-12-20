@@ -2,13 +2,7 @@ import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'tashil_button_group.dart';
 
-enum TashilIconButtonVariant {
-  standard,
-  filled,
-  tonal,
-  outlined,
-  close,
-}
+enum TashilIconButtonVariant { standard, filled, tonal, outlined, close }
 
 /// Official Material Design 3 Circular Icon Button
 ///
@@ -123,19 +117,20 @@ class _TashilIconButtonState extends State<TashilIconButton> {
         bg = _isPressed
             ? Color.lerp(base, Colors.black, 0.18)!
             : _isHovered
-                ? colorScheme.primaryDarkenedHover
-                : base;
+            ? colorScheme.primaryDarkenedHover
+            : base;
         fg = widget.color ?? colorScheme.onPrimary;
         break;
 
       case TashilIconButtonVariant.tonal:
-        final base = widget.backgroundColor ??
+        final base =
+            widget.backgroundColor ??
             colorScheme.surfaceContainerHighest.withValues(alpha: 0.55);
         bg = _isPressed
             ? Color.lerp(base, colorScheme.primary, 0.20)!
             : _isHovered
-                ? Color.lerp(base, colorScheme.primary, 0.12)!
-                : base;
+            ? Color.lerp(base, colorScheme.primary, 0.12)!
+            : base;
         fg = widget.color ?? colorScheme.onSurfaceVariant;
         break;
 
@@ -161,13 +156,13 @@ class _TashilIconButtonState extends State<TashilIconButton> {
 
       case TashilIconButtonVariant.close:
         // Shaded Close Button Rule
-        final base = widget.backgroundColor ??
-            colorScheme.surfaceContainerHighest;
+        final base =
+            widget.backgroundColor ?? colorScheme.surfaceContainerHighest;
         bg = _isPressed
             ? Color.lerp(base, Colors.black, 0.22)!
             : _isHovered
-                ? Color.lerp(base, Colors.black, 0.12)!
-                : base;
+            ? Color.lerp(base, Colors.black, 0.12)!
+            : base;
         fg = widget.color ?? colorScheme.onSurface;
         border = Border.all(
           color: _isHovered
@@ -204,11 +199,7 @@ class _TashilIconButtonState extends State<TashilIconButton> {
             border: border,
           ),
           child: Center(
-            child: Icon(
-              widget.icon,
-              size: widget.iconSize,
-              color: fg,
-            ),
+            child: Icon(widget.icon, size: widget.iconSize, color: fg),
           ),
         ),
       ),

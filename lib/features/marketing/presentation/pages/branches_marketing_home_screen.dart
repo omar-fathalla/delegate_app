@@ -195,9 +195,7 @@ class _BranchesMarketingHomeScreenState
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.primary.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.18)),
       ),
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -222,7 +220,9 @@ class _BranchesMarketingHomeScreenState
                     fallbackText: delegate.firstName,
                     radius: 26,
                     fallbackIcon: Icons.campaign_rounded,
-                    backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
+                    backgroundColor: colorScheme.primary.withValues(
+                      alpha: 0.15,
+                    ),
                     foregroundColor: colorScheme.primary,
                   ),
                 ),
@@ -295,7 +295,10 @@ class _BranchesMarketingHomeScreenState
           ),
 
           const SizedBox(height: 14),
-          Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.35), height: 1),
+          Divider(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+            height: 1,
+          ),
           const SizedBox(height: 12),
 
           // شريط التاريخ والمنظمة
@@ -367,15 +370,16 @@ class _BranchesMarketingHomeScreenState
       // can prove the list; pending is counted on the client.
       // TAS-90: subscribed once per scope, not on every build.
       streamKey: (companyUID, organizationUID),
-      create: () => photoPermissionsTenantQuery(
-        widget.firestore ?? FirebaseFirestore.instance,
-        companyUID: companyUID,
-        organizationUID: organizationUID,
-      ).streamResilient(
-        // TAS-260: the builder only counts docs; cache/server metadata-only
-        // events would just rebuild with the same counts.
-        includeMetadataChanges: false,
-      ),
+      create: () =>
+          photoPermissionsTenantQuery(
+            widget.firestore ?? FirebaseFirestore.instance,
+            companyUID: companyUID,
+            organizationUID: organizationUID,
+          ).streamResilient(
+            // TAS-260: the builder only counts docs; cache/server metadata-only
+            // events would just rebuild with the same counts.
+            includeMetadataChanges: false,
+          ),
       builder: (context, snapshot) {
         int pendingCount = _cachedPendingCount;
         if (snapshot.hasData) {
@@ -461,7 +465,9 @@ class _BranchesMarketingHomeScreenState
                               ),
                             ),
                             Text(
-                              isArabic ? 'بانتظار الاعتماد' : 'Pending Approvals',
+                              isArabic
+                                  ? 'بانتظار الاعتماد'
+                                  : 'Pending Approvals',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
@@ -572,7 +578,9 @@ class _BranchesMarketingHomeScreenState
           description: isArabic
               ? 'متابعة الفروع والعروض الترويجية، فحص تواجد مناديب الشركات، ومطابقة تسجيل الحضور الميداني بالفرع.'
               : 'Monitor branch promotion activities, vendor delegates presence, and verify on-ground attendance.',
-          actionButtonText: isArabic ? 'فتح متابعة الفروع' : 'Open Branches Hub',
+          actionButtonText: isArabic
+              ? 'فتح متابعة الفروع'
+              : 'Open Branches Hub',
           onTap: () => widget.onNavigateTab(2),
         ),
 
@@ -595,18 +603,16 @@ class _BranchesMarketingHomeScreenState
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => AdminTasksScreen(
-                  adminDelegate: widget.delegate,
-                ),
+                builder: (_) =>
+                    AdminTasksScreen(adminDelegate: widget.delegate),
               ),
             );
           },
           onSecondaryTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => CreateTaskScreen(
-                  adminDelegate: widget.delegate,
-                ),
+                builder: (_) =>
+                    CreateTaskScreen(adminDelegate: widget.delegate),
               ),
             );
           },
@@ -635,10 +641,7 @@ class _BranchesMarketingHomeScreenState
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.outlineVariant,
-          width: 1.2,
-        ),
+        border: Border.all(color: colorScheme.outlineVariant, width: 1.2),
         boxShadow: [
           BoxShadow(
             color: colorScheme.shadow.withValues(alpha: 0.04),
@@ -790,7 +793,9 @@ class _BranchesMarketingHomeScreenState
           icon: Icons.person_search_rounded,
           iconColor: colorScheme.primary,
           title: isArabic ? 'الاستعلامات والبحث' : 'Search & Verify',
-          subtitle: isArabic ? 'كود الشركة أو هاتف المندوب' : 'Find company/delegate',
+          subtitle: isArabic
+              ? 'كود الشركة أو هاتف المندوب'
+              : 'Find company/delegate',
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
@@ -822,9 +827,8 @@ class _BranchesMarketingHomeScreenState
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => SendNotificationScreen(
-                  senderDelegate: widget.delegate,
-                ),
+                builder: (_) =>
+                    SendNotificationScreen(senderDelegate: widget.delegate),
               ),
             );
           },
@@ -840,9 +844,8 @@ class _BranchesMarketingHomeScreenState
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => AdminTasksScreen(
-                  adminDelegate: widget.delegate,
-                ),
+                builder: (_) =>
+                    AdminTasksScreen(adminDelegate: widget.delegate),
               ),
             );
           },
@@ -865,9 +868,7 @@ class _BranchesMarketingHomeScreenState
       color: colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: colorScheme.outlineVariant,
-        ),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

@@ -335,7 +335,11 @@ Future<DuplicateChainLookup> lookupLinkChainStates({
         if (uid.isNotEmpty) col.doc(uid).get().then((d) => d.exists),
         if (nid.isNotEmpty)
           for (final field in const ['nationalId', 'nationalityID'])
-            col.where(field, isEqualTo: nid).limit(1).get().then((q) => q.docs.isNotEmpty),
+            col
+                .where(field, isEqualTo: nid)
+                .limit(1)
+                .get()
+                .then((q) => q.docs.isNotEmpty),
       ]);
       if (reads.any((hit) => hit)) linked.add(orgId);
     } catch (_) {

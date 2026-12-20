@@ -14,10 +14,12 @@ class EditPermissionBranchesDialog extends StatefulWidget {
   });
 
   @override
-  State<EditPermissionBranchesDialog> createState() => _EditPermissionBranchesDialogState();
+  State<EditPermissionBranchesDialog> createState() =>
+      _EditPermissionBranchesDialogState();
 }
 
-class _EditPermissionBranchesDialogState extends State<EditPermissionBranchesDialog> {
+class _EditPermissionBranchesDialogState
+    extends State<EditPermissionBranchesDialog> {
   final List<String> _selectedBranchIds = [];
   final List<String> _selectedBranchNames = [];
   bool _isLoading = true;
@@ -48,8 +50,14 @@ class _EditPermissionBranchesDialogState extends State<EditPermissionBranchesDia
         docs.sort((a, b) {
           final dataA = a.data();
           final dataB = b.data();
-          final nameA = (dataA['branchName'] as String?) ?? (dataA['name'] as String?) ?? '';
-          final nameB = (dataB['branchName'] as String?) ?? (dataB['name'] as String?) ?? '';
+          final nameA =
+              (dataA['branchName'] as String?) ??
+              (dataA['name'] as String?) ??
+              '';
+          final nameB =
+              (dataB['branchName'] as String?) ??
+              (dataB['name'] as String?) ??
+              '';
           return nameA.compareTo(nameB);
         });
         setState(() {
@@ -69,47 +77,55 @@ class _EditPermissionBranchesDialogState extends State<EditPermissionBranchesDia
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('تعديل الفروع المعتمدة', style: TextStyle(fontWeight: FontWeight.bold)),
+      title: const Text(
+        'تعديل الفروع المعتمدة',
+        style: TextStyle(fontWeight: FontWeight.bold),
+      ),
       content: SizedBox(
         width: double.maxFinite,
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _allBranches.isEmpty
-                ? const Text('لا توجد فروع مسجلة.')
-                : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _allBranches.length,
-                    itemBuilder: (context, index) {
-                      final doc = _allBranches[index];
-                      final data = (doc.data() as Map<String, dynamic>?) ?? {};
-                      final branchId = doc.id;
-                      final branchName = (data['branchName'] as String?) ??
-                          (data['name'] as String?) ??
-                          (data['title'] as String?) ??
-                          'بدون اسم';
+            ? const Text('لا توجد فروع مسجلة.')
+            : ListView.builder(
+                shrinkWrap: true,
+                itemCount: _allBranches.length,
+                itemBuilder: (context, index) {
+                  final doc = _allBranches[index];
+                  final data = (doc.data() as Map<String, dynamic>?) ?? {};
+                  final branchId = doc.id;
+                  final branchName =
+                      (data['branchName'] as String?) ??
+                      (data['name'] as String?) ??
+                      (data['title'] as String?) ??
+                      'بدون اسم';
 
-                      final isSelected = _selectedBranchIds.contains(branchId);
+                  final isSelected = _selectedBranchIds.contains(branchId);
 
-                      return CheckboxListTile(
-                        title: Text(BranchDisplayCache.instance.displayName(branchName)),
-                        value: isSelected,
-                        onChanged: (bool? value) {
-                          setState(() {
-                            if (value == true) {
-                              _selectedBranchIds.add(branchId);
-                              _selectedBranchNames.add(branchName);
-                            } else {
-                              final removeIndex = _selectedBranchIds.indexOf(branchId);
-                              if (removeIndex != -1) {
-                                _selectedBranchIds.removeAt(removeIndex);
-                                _selectedBranchNames.removeAt(removeIndex);
-                              }
-                            }
-                          });
-                        },
-                      );
+                  return CheckboxListTile(
+                    title: Text(
+                      BranchDisplayCache.instance.displayName(branchName),
+                    ),
+                    value: isSelected,
+                    onChanged: (bool? value) {
+                      setState(() {
+                        if (value == true) {
+                          _selectedBranchIds.add(branchId);
+                          _selectedBranchNames.add(branchName);
+                        } else {
+                          final removeIndex = _selectedBranchIds.indexOf(
+                            branchId,
+                          );
+                          if (removeIndex != -1) {
+                            _selectedBranchIds.removeAt(removeIndex);
+                            _selectedBranchNames.removeAt(removeIndex);
+                          }
+                        }
+                      });
                     },
-                  ),
+                  );
+                },
+              ),
       ),
       actions: [
         TextButton(

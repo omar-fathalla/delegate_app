@@ -9,9 +9,19 @@ void main() {
 
   setUp(() async {
     db = FakeFirebaseFirestore();
-    for (final (org, co) in [('org_a', 'co_a1'), ('org_a', 'co_a2'), ('org_b', 'co_b1')]) {
-      final perm = db.doc('organizations/$org/companies/$co/photo_permissions/p_$co');
-      await perm.set({'companyUID': co, 'organizationUID': org, 'status': 'pending'});
+    for (final (org, co) in [
+      ('org_a', 'co_a1'),
+      ('org_a', 'co_a2'),
+      ('org_b', 'co_b1'),
+    ]) {
+      final perm = db.doc(
+        'organizations/$org/companies/$co/photo_permissions/p_$co',
+      );
+      await perm.set({
+        'companyUID': co,
+        'organizationUID': org,
+        'status': 'pending',
+      });
       await perm.collection('captured_photos').doc('ph_$co').set({
         'companyUID': co,
         'organizationUID': org,
@@ -22,34 +32,65 @@ void main() {
 
   Future<List<String>> companies(Future<dynamic> q) async {
     final snap = await q;
-    return [for (final d in snap.docs) d.data()['companyUID'] as String]..sort();
+    return [for (final d in snap.docs) d.data()['companyUID'] as String]
+      ..sort();
   }
 
   test('company wins over organization', () async {
     expect(
-      await companies(photoPermissionsTenantQuery(db, companyUID: 'co_a1', organizationUID: 'org_a').get()),
+      await companies(
+        photoPermissionsTenantQuery(
+          db,
+          companyUID: 'co_a1',
+          organizationUID: 'org_a',
+        ).get(),
+      ),
       ['co_a1'],
     );
     expect(
-      await companies(capturedPhotosTenantQuery(db, companyUID: 'co_a1', organizationUID: 'org_a').get()),
+      await companies(
+        capturedPhotosTenantQuery(
+          db,
+          companyUID: 'co_a1',
+          organizationUID: 'org_a',
+        ).get(),
+      ),
       ['co_a1'],
     );
   });
 
   test('no company: filtered by organization', () async {
     expect(
-      await companies(photoPermissionsTenantQuery(db, companyUID: '', organizationUID: 'org_a').get()),
+      await companies(
+        photoPermissionsTenantQuery(
+          db,
+          companyUID: '',
+          organizationUID: 'org_a',
+        ).get(),
+      ),
       ['co_a1', 'co_a2'],
     );
     expect(
-      await companies(capturedPhotosTenantQuery(db, companyUID: ' ', organizationUID: 'org_a').get()),
+      await companies(
+        capturedPhotosTenantQuery(
+          db,
+          companyUID: ' ',
+          organizationUID: 'org_a',
+        ).get(),
+      ),
       ['co_a1', 'co_a2'],
     );
   });
 
   test('neither (global staff): unfiltered', () async {
     expect(
-      await companies(capturedPhotosTenantQuery(db, companyUID: '', organizationUID: '').get()),
+      await companies(
+        capturedPhotosTenantQuery(
+          db,
+          companyUID: '',
+          organizationUID: '',
+        ).get(),
+      ),
       ['co_a1', 'co_a2', 'co_b1'],
     );
   });

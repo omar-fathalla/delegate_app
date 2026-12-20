@@ -53,10 +53,14 @@ class ChainSelectionResult {
     if (skipped.isNotEmpty) {
       final skippedNames = skipped.map((c) => c.name).join('، ');
       if (kept.isEmpty) {
-        parts.add('المندوب مسجل بالفعل في كل السلاسل المختارة: $skippedNames. لن يتم إرسال الطلب.');
+        parts.add(
+          'المندوب مسجل بالفعل في كل السلاسل المختارة: $skippedNames. لن يتم إرسال الطلب.',
+        );
       } else {
         final keptNames = kept.map((c) => c.name).join('، ');
-        parts.add('المندوب مسجل بالفعل في: $skippedNames. سيتم تسجيله في: $keptNames.');
+        parts.add(
+          'المندوب مسجل بالفعل في: $skippedNames. سيتم تسجيله في: $keptNames.',
+        );
       }
     }
     if (droppedOverMax.isNotEmpty) {
@@ -92,7 +96,11 @@ ChainSelectionResult partitionSelectedChains({
     }
     kept.add(chain);
   }
-  return ChainSelectionResult(kept: kept, skipped: skipped, droppedOverMax: dropped);
+  return ChainSelectionResult(
+    kept: kept,
+    skipped: skipped,
+    droppedOverMax: dropped,
+  );
 }
 
 /// Toggle "select all": if every available chain is already selected, clear;

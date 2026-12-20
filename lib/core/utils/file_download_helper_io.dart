@@ -13,8 +13,5 @@ Future<void> downloadFileImpl({
   await file.writeAsBytes(bytes);
 
   // ignore: deprecated_member_use
-  await Share.shareXFiles(
-    [XFile(file.path)],
-    text: shareText,
-  );
+  await Share.shareXFiles([XFile(file.path)], text: shareText);
 }

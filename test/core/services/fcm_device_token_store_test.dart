@@ -51,47 +51,52 @@ void main() {
     expect((await read('fcm_tokens/u1'))?['token'], 'tok-b');
   });
 
-  test('logout on the older device keeps the other device and legacy',
-      () async {
-    final a = store('dev-a');
-    await a.save('u1', 'tok-a');
-    await store('dev-b').save('u1', 'tok-b');
+  test(
+    'logout on the older device keeps the other device and legacy',
+    () async {
+      final a = store('dev-a');
+      await a.save('u1', 'tok-a');
+      await store('dev-b').save('u1', 'tok-b');
 
-    await a.clear('u1');
+      await a.clear('u1');
 
-    expect(await read('fcm_tokens/u1/devices/dev-a'), isNull);
-    expect((await read('fcm_tokens/u1/devices/dev-b'))?['token'], 'tok-b');
-    expect((await read('fcm_tokens/u1'))?['token'], 'tok-b');
-  });
+      expect(await read('fcm_tokens/u1/devices/dev-a'), isNull);
+      expect((await read('fcm_tokens/u1/devices/dev-b'))?['token'], 'tok-b');
+      expect((await read('fcm_tokens/u1'))?['token'], 'tok-b');
+    },
+  );
 
-  test('logout on the device that wrote legacy deletes both its docs',
-      () async {
-    await store('dev-a').save('u1', 'tok-a');
-    final b = store('dev-b');
-    await b.save('u1', 'tok-b');
+  test(
+    'logout on the device that wrote legacy deletes both its docs',
+    () async {
+      await store('dev-a').save('u1', 'tok-a');
+      final b = store('dev-b');
+      await b.save('u1', 'tok-b');
 
-    await b.clear('u1');
+      await b.clear('u1');
 
-    expect(await read('fcm_tokens/u1/devices/dev-b'), isNull);
-    expect(await read('fcm_tokens/u1'), isNull);
-    expect((await read('fcm_tokens/u1/devices/dev-a'))?['token'], 'tok-a');
-  });
+      expect(await read('fcm_tokens/u1/devices/dev-b'), isNull);
+      expect(await read('fcm_tokens/u1'), isNull);
+      expect((await read('fcm_tokens/u1/devices/dev-a'))?['token'], 'tok-a');
+    },
+  );
 
-  test('legacy written by an old app version on another device is kept',
-      () async {
-    final a = store('dev-a');
-    await a.save('u1', 'tok-a');
-    // Old app version elsewhere: legacy only.
-    await db.doc('fcm_tokens/u1').set({'token': 'tok-old-app'});
+  test(
+    'legacy written by an old app version on another device is kept',
+    () async {
+      final a = store('dev-a');
+      await a.save('u1', 'tok-a');
+      // Old app version elsewhere: legacy only.
+      await db.doc('fcm_tokens/u1').set({'token': 'tok-old-app'});
 
-    await a.clear('u1');
+      await a.clear('u1');
 
-    expect(await read('fcm_tokens/u1/devices/dev-a'), isNull);
-    expect((await read('fcm_tokens/u1'))?['token'], 'tok-old-app');
-  });
+      expect(await read('fcm_tokens/u1/devices/dev-a'), isNull);
+      expect((await read('fcm_tokens/u1'))?['token'], 'tok-old-app');
+    },
+  );
 
-  test('device doc missing: falls back to the token saved in memory',
-      () async {
+  test('device doc missing: falls back to the token saved in memory', () async {
     final a = store('dev-a');
     await a.save('u1', 'tok-a');
     await db.doc('fcm_tokens/u1/devices/dev-a').delete();
@@ -101,12 +106,14 @@ void main() {
     expect(await read('fcm_tokens/u1'), isNull);
   });
 
-  test('own token unknown: legacy is deleted as before (no stale pushes)',
-      () async {
-    await db.doc('fcm_tokens/u1').set({'token': 'tok-x'});
-    await store('dev-a').clear('u1');
-    expect(await read('fcm_tokens/u1'), isNull);
-  });
+  test(
+    'own token unknown: legacy is deleted as before (no stale pushes)',
+    () async {
+      await db.doc('fcm_tokens/u1').set({'token': 'tok-x'});
+      await store('dev-a').clear('u1');
+      expect(await read('fcm_tokens/u1'), isNull);
+    },
+  );
 
   test('empty uid or token writes nothing', () async {
     final a = store('dev-a');

@@ -2,7 +2,8 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'google_maps_loader_stub.dart'
-    if (dart.library.js_interop) 'google_maps_loader_web.dart' as loader;
+    if (dart.library.js_interop) 'google_maps_loader_web.dart'
+    as loader;
 
 /// Test seam: overrides the platform availability check when set.
 @visibleForTesting
@@ -24,9 +25,7 @@ void reloadGoogleMapsScript() =>
 
 /// Completes when the Maps JS SDK is usable (web), or immediately (mobile).
 /// Resolves `false` after [timeout] instead of hanging.
-Future<bool> googleMapsReady({
-  Duration timeout = const Duration(seconds: 15),
-}) {
+Future<bool> googleMapsReady({Duration timeout = const Duration(seconds: 15)}) {
   if (isGoogleMapsAvailable) return Future.value(true);
   return _ready ??= _poll(timeout).whenComplete(() => _ready = null);
 }
@@ -64,7 +63,8 @@ class _GoogleMapsReadyGateState extends State<GoogleMapsReadyGate> {
   @override
   void initState() {
     super.initState();
-    if (!isGoogleMapsAvailable) _wait = googleMapsReady(timeout: widget.timeout);
+    if (!isGoogleMapsAvailable)
+      _wait = googleMapsReady(timeout: widget.timeout);
   }
 
   void _retry() {

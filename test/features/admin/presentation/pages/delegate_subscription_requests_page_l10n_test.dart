@@ -141,7 +141,10 @@ List<DelegateSubscriptionRequest> _allKinds() => [
     'paymentMethod': 'free_promotion',
     'paymentStatus': 'waived',
   }),
-  _req('free-chain', {'paymentMethod': 'free_chain', 'paymentStatus': 'waived'}),
+  _req('free-chain', {
+    'paymentMethod': 'free_chain',
+    'paymentStatus': 'waived',
+  }),
   _req('renewal-paymob', {
     'requestType': 'renewal',
     'paymentStatus': 'pending',
@@ -383,48 +386,53 @@ void main() {
     }
   });
 
-  testWidgets('English: a failed approve / reject shows English, no raw error', (
-    tester,
-  ) async {
-    await _pump(tester, locale: const Locale('en'), role: UserRole.superAdmin);
-    _repo.approveResult = const Left(
-      SubscriptionDecisionFailure(
-        'فشل اعتماد طلب المندوب. حاول مرة أخرى.',
-        SubscriptionDecisionReason.approveFailed,
-      ),
-    );
-    await _tapOnCard(tester, 'Fake Delegate paid', 'Approve and activate');
-    await tester.tap(find.text('Approve and activate').last);
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Could not approve the delegate request. Try again.'),
-      findsOneWidget,
-    );
-    _expectNoArabic(tester, 'approve failure');
+  testWidgets(
+    'English: a failed approve / reject shows English, no raw error',
+    (tester) async {
+      await _pump(
+        tester,
+        locale: const Locale('en'),
+        role: UserRole.superAdmin,
+      );
+      _repo.approveResult = const Left(
+        SubscriptionDecisionFailure(
+          'فشل اعتماد طلب المندوب. حاول مرة أخرى.',
+          SubscriptionDecisionReason.approveFailed,
+        ),
+      );
+      await _tapOnCard(tester, 'Fake Delegate paid', 'Approve and activate');
+      await tester.tap(find.text('Approve and activate').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not approve the delegate request. Try again.'),
+        findsOneWidget,
+      );
+      _expectNoArabic(tester, 'approve failure');
 
-    // A server text (Arabic) falls back to the English text.
-    _repo.rejectResult = const Left(
-      SubscriptionDecisionFailure(
-        'الطلب اتراجع خلاص.',
-        SubscriptionDecisionReason.serverMessage,
-      ),
-    );
-    await _tapOnCard(tester, 'Fake Delegate paid', 'Reject request');
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
-      'Bad photo',
-    );
-    await tester.tap(find.text('Confirm rejection'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Could not reject the request. Try again.'),
-      findsOneWidget,
-    );
-    _expectNoArabic(tester, 'reject failure');
-  });
+      // A server text (Arabic) falls back to the English text.
+      _repo.rejectResult = const Left(
+        SubscriptionDecisionFailure(
+          'الطلب اتراجع خلاص.',
+          SubscriptionDecisionReason.serverMessage,
+        ),
+      );
+      await _tapOnCard(tester, 'Fake Delegate paid', 'Reject request');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Bad photo',
+      );
+      await tester.tap(find.text('Confirm rejection'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not reject the request. Try again.'),
+        findsOneWidget,
+      );
+      _expectNoArabic(tester, 'reject failure');
+    },
+  );
 
   testWidgets('Arabic: the texts stay as they were', (tester) async {
     await _pump(tester, locale: const Locale('ar'), role: UserRole.admin);

@@ -16,13 +16,17 @@ DelegateSubscriptionRequest _req(String method, String status) =>
 void main() {
   group('TAS-744: payment label of a free-chain request', () {
     test('waived + free_chain says the base chain', () {
-      expect(_req('free_chain', 'waived').paymentStatusLabel,
-          'مجاني (السلسلة الأساسية)');
+      expect(
+        _req('free_chain', 'waived').paymentStatusLabel,
+        'مجاني (السلسلة الأساسية)',
+      );
     });
 
     test('waived free promotion keeps «سجل 2026»', () {
-      expect(_req('free_promotion', 'waived').paymentStatusLabel,
-          'مجاني (سجل 2026)');
+      expect(
+        _req('free_promotion', 'waived').paymentStatusLabel,
+        'مجاني (سجل 2026)',
+      );
     });
 
     test('other states keep the status label', () {
@@ -42,12 +46,16 @@ void main() {
 
       // Before login the read fails in the app; the compiled date is used.
       SubscriptionCycleHelper.applyConfig();
-      await db.doc('config/subscriptions').set({'freePromotionLastDay': '2026-01-15'});
+      await db.doc('config/subscriptions').set({
+        'freePromotionLastDay': '2026-01-15',
+      });
 
       auth.add(null); // signed out: nothing read
       await pumpEventQueue();
-      expect(SubscriptionCycleHelper.freePromotionLastDayIso,
-          SubscriptionCycleHelper.defaultFreePromotionLastDayIso);
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayIso,
+        SubscriptionCycleHelper.defaultFreePromotionLastDayIso,
+      );
 
       auth.add(Object()); // signed in
       await pumpEventQueue();

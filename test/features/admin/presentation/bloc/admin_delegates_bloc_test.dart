@@ -153,9 +153,9 @@ void main() {
     blocTest<AdminDelegatesBloc, AdminDelegatesState>(
       'a failed refresh keeps the list and shows why (no Error)',
       build: () {
-        when(() => mockGetCompanyDelegates(any())).thenAnswer(
-          (_) async => const Left(ServerFailure('فشل التحميل')),
-        );
+        when(
+          () => mockGetCompanyDelegates(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('فشل التحميل')));
         return bloc;
       },
       seed: () => AdminDelegatesLoaded(delegates: tDelegatesList),
@@ -169,9 +169,9 @@ void main() {
     blocTest<AdminDelegatesBloc, AdminDelegatesState>(
       'a load without the flag (HR tab) still shows Loading / Error',
       build: () {
-        when(() => mockGetCompanyDelegates(any())).thenAnswer(
-          (_) async => const Left(ServerFailure('فشل التحميل')),
-        );
+        when(
+          () => mockGetCompanyDelegates(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('فشل التحميل')));
         return bloc;
       },
       seed: () => AdminDelegatesLoaded(delegates: tDelegatesList),

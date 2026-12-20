@@ -70,7 +70,9 @@ Future<bool> confirmPrivateLabelAuditDeletion({
               decoration: BoxDecoration(
                 color: cs.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.6),
+                ),
               ),
               child: Row(
                 children: [
@@ -82,11 +84,15 @@ Future<bool> confirmPrivateLabelAuditDeletion({
                       children: [
                         Text(
                           audit.productName,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         Text(
                           'سعر الرف: ${PrivateLabelLabels.price(audit.shelfPrice)} · ${PrivateLabelLabels.time(audit.capturedAt)}',
-                          style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -150,13 +156,17 @@ class _ReviewSheetState extends State<_ReviewSheet> {
 
   late PrivateLabelAudit _audit = widget.audit;
   late PrivateLabelReviewStatus _status = _initialStatus();
-  late final TextEditingController _notesCtrl =
-      TextEditingController(text: widget.audit.reviewNotes ?? '');
+  late final TextEditingController _notesCtrl = TextEditingController(
+    text: widget.audit.reviewNotes ?? '',
+  );
 
   PrivateLabelReviewStatus _initialStatus() {
     final a = _audit;
-    if (a.reviewStatus != PrivateLabelReviewStatus.pending) return a.reviewStatus;
-    return a.hasPriceMismatch ? PrivateLabelReviewStatus.priceIssue : PrivateLabelReviewStatus.approved;
+    if (a.reviewStatus != PrivateLabelReviewStatus.pending)
+      return a.reviewStatus;
+    return a.hasPriceMismatch
+        ? PrivateLabelReviewStatus.priceIssue
+        : PrivateLabelReviewStatus.approved;
   }
 
   @override
@@ -203,7 +213,9 @@ class _ReviewSheetState extends State<_ReviewSheet> {
   void _submit() {
     if (!_isValid) return;
     final notes = _notesCtrl.text.trim();
-    Navigator.of(context).pop(PrivateLabelReviewDecision(_status, notes.isEmpty ? null : notes));
+    Navigator.of(
+      context,
+    ).pop(PrivateLabelReviewDecision(_status, notes.isEmpty ? null : notes));
   }
 
   @override
@@ -229,12 +241,18 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           if (widget.onEdit != null || widget.onDelete != null) ...[
             const SizedBox(width: 4),
             PopupMenuButton<String>(
-              icon: Icon(Icons.more_vert_rounded, size: 20, color: cs.onSurfaceVariant),
+              icon: Icon(
+                Icons.more_vert_rounded,
+                size: 20,
+                color: cs.onSurfaceVariant,
+              ),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
               splashRadius: 20,
               tooltip: 'خيارات التوثيق',
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
               onSelected: (val) {
                 if (val == 'edit') _handleEdit();
                 if (val == 'delete') _handleDelete();
@@ -245,7 +263,11 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_note_rounded, size: 20, color: cs.primary),
+                        Icon(
+                          Icons.edit_note_rounded,
+                          size: 20,
+                          color: cs.primary,
+                        ),
                         const SizedBox(width: 10),
                         const Text('تعديل التوثيق'),
                       ],
@@ -256,7 +278,11 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                     value: 'delete',
                     child: Row(
                       children: [
-                        Icon(Icons.delete_outline_rounded, size: 20, color: cs.error),
+                        Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
+                          color: cs.error,
+                        ),
                         const SizedBox(width: 10),
                         Text('حذف التوثيق', style: TextStyle(color: cs.error)),
                       ],
@@ -287,7 +313,9 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           Text(
             'اضغط على الصورة للتكبير وقراءة بطاقة السعر',
             textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 14),
           Row(
@@ -295,7 +323,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             children: [
               Text(
                 'مقارنة الأسعار',
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: cs.onSurface),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: cs.onSurface,
+                ),
               ),
               if (widget.onEdit != null)
                 TextButton.icon(
@@ -316,8 +347,14 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _InfoChip(icon: PrivateLabelLabels.stockIcon(a.stockStatus), label: PrivateLabelLabels.stock(a.stockStatus)),
-              _InfoChip(icon: Icons.schedule_rounded, label: PrivateLabelLabels.time(a.capturedAt)),
+              _InfoChip(
+                icon: PrivateLabelLabels.stockIcon(a.stockStatus),
+                label: PrivateLabelLabels.stock(a.stockStatus),
+              ),
+              _InfoChip(
+                icon: Icons.schedule_rounded,
+                label: PrivateLabelLabels.time(a.capturedAt),
+              ),
               if (a.barcode != null && a.barcode!.isNotEmpty)
                 _InfoChip(icon: Icons.qr_code_rounded, label: a.barcode!),
             ],
@@ -329,12 +366,19 @@ class _ReviewSheetState extends State<_ReviewSheet> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.sticky_note_2_rounded, size: 18, color: cs.onSurfaceVariant),
+                  Icon(
+                    Icons.sticky_note_2_rounded,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'ملاحظة المسوّق: ${a.notes}',
-                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface, height: 1.4),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurface,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ],
@@ -353,7 +397,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                   Expanded(
                     child: Text(
                       'تنبيه: التوثيق اتصور أوفلاين واترفع بعد أكتر من 24 ساعة (أو ساعة الجهاز مختلفة). راجع التاريخ في الصورة.',
-                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface, height: 1.4),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurface,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ],
@@ -363,7 +410,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           const SizedBox(height: 18),
           Text(
             'القرار',
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: cs.onSurface),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: cs.onSurface,
+            ),
           ),
           const SizedBox(height: 8),
           TashilConnectedButtonGroup<PrivateLabelReviewStatus>(
@@ -386,7 +436,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           const SizedBox(height: 8),
           Text(
             _decisionHint,
-            style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -395,22 +448,29 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             minLines: 2,
             textInputAction: TextInputAction.newline,
             decoration: InputDecoration(
-              labelText: _notesRequired ? 'سبب الرفض (إجباري)' : 'ملاحظات للفرع / المسوّق (اختياري)',
+              labelText: _notesRequired
+                  ? 'سبب الرفض (إجباري)'
+                  : 'ملاحظات للفرع / المسوّق (اختياري)',
               prefixIcon: const Icon(Icons.edit_note_rounded),
               filled: true,
               fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: cs.outlineVariant),
               ),
             ),
           ),
-          if (a.reviewedByName != null && a.reviewStatus != PrivateLabelReviewStatus.pending) ...[
+          if (a.reviewedByName != null &&
+              a.reviewStatus != PrivateLabelReviewStatus.pending) ...[
             const SizedBox(height: 10),
             Text(
               'آخر مراجعة بواسطة ${a.reviewedByName}${a.reviewedAt != null ? ' • ${PrivateLabelLabels.time(a.reviewedAt!)}' : ''}',
-              style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
             ),
           ],
           const SizedBox(height: 8),
@@ -471,24 +531,31 @@ class _PriceComparison extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final mismatch = audit.hasPriceMismatch;
-    final accent = audit.referencePrice == null ? cs.outline : (mismatch ? cs.tertiary : cs.primary);
+    final accent = audit.referencePrice == null
+        ? cs.outline
+        : (mismatch ? cs.tertiary : cs.primary);
 
     Widget cell(String label, String value, {bool strong = false}) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
-                  color: cs.onSurface,
-                ),
-              ),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
           ),
-        );
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+              color: cs.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
 
     return PrivateLabelAccentContainer(
       accent: accent,
@@ -499,10 +566,16 @@ class _PriceComparison extends StatelessWidget {
         children: [
           Row(
             children: [
-              cell('سعر الرف', PrivateLabelLabels.price(audit.shelfPrice), strong: true),
+              cell(
+                'سعر الرف',
+                PrivateLabelLabels.price(audit.shelfPrice),
+                strong: true,
+              ),
               cell(
                 'السعر المعتمد',
-                audit.referencePrice == null ? 'غير محدد' : PrivateLabelLabels.price(audit.referencePrice!),
+                audit.referencePrice == null
+                    ? 'غير محدد'
+                    : PrivateLabelLabels.price(audit.referencePrice!),
               ),
             ],
           ),
@@ -510,12 +583,14 @@ class _PriceComparison extends StatelessWidget {
           PrivateLabelStatusPill(
             icon: audit.referencePrice == null
                 ? Icons.help_outline_rounded
-                : (mismatch ? Icons.price_change_rounded : Icons.check_circle_rounded),
+                : (mismatch
+                      ? Icons.price_change_rounded
+                      : Icons.check_circle_rounded),
             label: audit.referencePrice == null
                 ? 'المنتج مالوش سعر معتمد في الكتالوج'
                 : (mismatch
-                    ? 'فرق ${PrivateLabelLabels.price((audit.shelfPrice - audit.referencePrice!).abs())}'
-                    : 'السعر مطابق'),
+                      ? 'فرق ${PrivateLabelLabels.price((audit.shelfPrice - audit.referencePrice!).abs())}'
+                      : 'السعر مطابق'),
             color: accent,
           ),
         ],
@@ -547,7 +622,9 @@ class _InfoChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cs.onSurface),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: cs.onSurface),
           ),
         ],
       ),

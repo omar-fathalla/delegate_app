@@ -67,7 +67,13 @@ extension on TrackingStatsOverview {
         Icons.warning_amber_rounded,
         status.warning,
       ),
-      ('offline', l10n.ltStatusOffline, offlineCount, Icons.cloud_off_rounded, neutral),
+      (
+        'offline',
+        l10n.ltStatusOffline,
+        offlineCount,
+        Icons.cloud_off_rounded,
+        neutral,
+      ),
     ];
 
     return LayoutBuilder(
@@ -114,15 +120,16 @@ extension on TrackingStatsOverview {
     final valueText = Text(
       '$value',
       textDirection: TextDirection.ltr,
-      style: (compact
-              ? Theme.of(context).textTheme.titleMedium
-              : Theme.of(context).textTheme.titleLarge)
-          ?.copyWith(
-        fontWeight: FontWeight.w600,
-        // Like the attendance tab: the status colour sits on the number only;
-        // zero is neutral.
-        color: value == 0 ? colorScheme.onSurfaceVariant : valueColor,
-      ),
+      style:
+          (compact
+                  ? Theme.of(context).textTheme.titleMedium
+                  : Theme.of(context).textTheme.titleLarge)
+              ?.copyWith(
+                fontWeight: FontWeight.w600,
+                // Like the attendance tab: the status colour sits on the number only;
+                // zero is neutral.
+                color: value == 0 ? colorScheme.onSurfaceVariant : valueColor,
+              ),
     );
     final titleText = Text(
       title,
@@ -130,9 +137,9 @@ extension on TrackingStatsOverview {
       maxLines: compact ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       textAlign: compact ? TextAlign.center : TextAlign.start,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: colorScheme.onSurfaceVariant,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.labelMedium?.copyWith(color: colorScheme.onSurfaceVariant),
     );
     final onTap = onFilterChanged == null
         ? null
@@ -140,13 +147,13 @@ extension on TrackingStatsOverview {
 
     final selectedColors = HrSelectedCardColors.of(colorScheme);
     Widget badge(double size) => Container(
-          padding: const EdgeInsets.all(TashilSpacing.xs),
-          decoration: BoxDecoration(
-            color: colorScheme.primary,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: size, color: colorScheme.onPrimary),
-        );
+      padding: const EdgeInsets.all(TashilSpacing.xs),
+      decoration: BoxDecoration(
+        color: colorScheme.primary,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: size, color: colorScheme.onPrimary),
+    );
 
     return Material(
       key: ValueKey('tracking_kpi_$filterKey'),

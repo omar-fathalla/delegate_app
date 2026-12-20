@@ -5,13 +5,16 @@ import 'package:delegate_app/core/usecases/usecase.dart';
 import '../entities/photo_permission.dart';
 import '../repositories/photo_permission_repository.dart';
 
-class TogglePhotoPermission implements UseCase<PhotoPermission, TogglePhotoPermissionParams> {
+class TogglePhotoPermission
+    implements UseCase<PhotoPermission, TogglePhotoPermissionParams> {
   final PhotoPermissionRepository repository;
 
   TogglePhotoPermission(this.repository);
 
   @override
-  Future<Either<Failure, PhotoPermission>> call(TogglePhotoPermissionParams params) {
+  Future<Either<Failure, PhotoPermission>> call(
+    TogglePhotoPermissionParams params,
+  ) {
     return repository.togglePermissionBySupervisor(
       organizationUID: params.organizationUID,
       companyUID: params.companyUID,
@@ -36,9 +39,9 @@ class TogglePhotoPermissionParams extends Equatable {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        permissionId,
-        isEnabled,
-      ];
+    organizationUID,
+    companyUID,
+    permissionId,
+    isEnabled,
+  ];
 }

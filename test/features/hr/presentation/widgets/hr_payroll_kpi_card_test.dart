@@ -6,7 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  Future<void> pumpRow(WidgetTester t, {required double width, double scale = 1.0}) async {
+  Future<void> pumpRow(
+    WidgetTester t, {
+    required double width,
+    double scale = 1.0,
+  }) async {
     t.view.physicalSize = Size(width, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -14,7 +18,10 @@ void main() {
       MaterialApp(
         theme: AppTheme.lightTheme(),
         home: MediaQuery(
-          data: MediaQueryData(size: Size(width, 800), textScaler: TextScaler.linear(scale)),
+          data: MediaQueryData(
+            size: Size(width, 800),
+            textScaler: TextScaler.linear(scale),
+          ),
           child: Directionality(
             textDirection: TextDirection.rtl,
             child: Scaffold(
@@ -65,7 +72,9 @@ void main() {
       // The whole amount is in the tree (shrunk to fit, not cut).
       expect(find.text('1370190 ج.م'), findsOneWidget);
       expect(find.text('استقطاع غياب: -354040 ج.م'), findsOneWidget);
-      for (final v in t.widgetList<Text>(find.byKey(const Key('hr_payroll_kpi_value')))) {
+      for (final v in t.widgetList<Text>(
+        find.byKey(const Key('hr_payroll_kpi_value')),
+      )) {
         expect(v.overflow, isNot(TextOverflow.ellipsis));
       }
       // Both cards in the row share one height, at least the minimum.
@@ -78,7 +87,9 @@ void main() {
     });
   }
 
-  testWidgets('800dp (tablet branch): one line per value, no overflow', (t) async {
+  testWidgets('800dp (tablet branch): one line per value, no overflow', (
+    t,
+  ) async {
     await pumpRow(t, width: 800);
     expect(t.takeException(), isNull);
   });

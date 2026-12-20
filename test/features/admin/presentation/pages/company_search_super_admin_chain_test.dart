@@ -69,7 +69,10 @@ void main() {
     tester,
   ) async {
     await pump(tester, null);
-    expect(find.byKey(const Key('company_search_chain_picker')), findsOneWidget);
+    expect(
+      find.byKey(const Key('company_search_chain_picker')),
+      findsOneWidget,
+    );
     expect(find.textContaining('اختار السلسلة الأول'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('company_search_chain_picker')));
@@ -88,7 +91,10 @@ void main() {
     tester,
   ) async {
     await pump(tester, '');
-    expect(find.byKey(const Key('company_search_chain_picker')), findsOneWidget);
+    expect(
+      find.byKey(const Key('company_search_chain_picker')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a chain admin (organizationUID given) sees no picker', (

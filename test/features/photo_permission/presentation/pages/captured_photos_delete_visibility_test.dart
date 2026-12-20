@@ -13,7 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockPhotoBloc extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
+class _MockPhotoBloc
+    extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
     implements PhotoPermissionBloc {}
 
 class _FakePhotoEvent extends Fake implements PhotoPermissionEvent {}

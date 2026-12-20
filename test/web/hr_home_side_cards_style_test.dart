@@ -139,7 +139,10 @@ void main() {
       );
       expect(card.color, theme.colorScheme.surfaceContainerLow);
       final title = t.widget<Text>(
-        find.descendant(of: cardWidget, matching: find.text(titles[key.value]!)),
+        find.descendant(
+          of: cardWidget,
+          matching: find.text(titles[key.value]!),
+        ),
       );
       expect(title.style?.fontSize, titleSize, reason: key.value);
     }
@@ -150,7 +153,9 @@ void main() {
   ) async {
     WebRuntimePolicy.debugIsWebOverride = true;
     await _pumpSideColumn(t);
-    final label = find.byKey(const ValueKey('hr_home_chain_chip_label_$_longChain'));
+    final label = find.byKey(
+      const ValueKey('hr_home_chain_chip_label_$_longChain'),
+    );
     final paragraph = t.renderObject<RenderParagraph>(label);
     expect(paragraph.didExceedMaxLines, isFalse, reason: 'not cut');
 

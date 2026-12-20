@@ -22,10 +22,7 @@ import 'package:delegate_app/firebase_options_dev.dart' as dev;
 class AppEnv {
   AppEnv._();
 
-  static const String name = String.fromEnvironment(
-    'ENV',
-    defaultValue: 'dev',
-  );
+  static const String name = String.fromEnvironment('ENV', defaultValue: 'dev');
 
   static const bool isDev = name == 'dev';
 

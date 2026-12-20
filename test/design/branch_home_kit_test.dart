@@ -18,19 +18,17 @@ void main() {
 
     test('$name has no Colors.* except transparent', () {
       final src = File(path).readAsStringSync();
-      final hits = RegExp(r'\bColors\.(?!transparent\b)\w+')
-          .allMatches(src)
-          .map((m) => m.group(0))
-          .toList();
+      final hits = RegExp(
+        r'\bColors\.(?!transparent\b)\w+',
+      ).allMatches(src).map((m) => m.group(0)).toList();
       expect(hits, isEmpty);
     });
 
     test('$name has no hex colours', () {
       final src = File(path).readAsStringSync();
-      final hits = RegExp(r'0x[0-9A-Fa-f]{6,8}\b')
-          .allMatches(src)
-          .map((m) => m.group(0))
-          .toList();
+      final hits = RegExp(
+        r'0x[0-9A-Fa-f]{6,8}\b',
+      ).allMatches(src).map((m) => m.group(0)).toList();
       expect(hits, isEmpty);
     });
 

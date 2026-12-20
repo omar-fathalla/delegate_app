@@ -161,7 +161,9 @@ class _PhotoDetailsPageState extends State<PhotoDetailsPage> {
       );
       message = ok ? l10n.photoSavedToGallery : l10n.grantPhotosPermission;
     } catch (e, st) {
-      message = l10n.photoSaveFailed(reportProblemCode(e, st, 'photoDetailsSave'));
+      message = l10n.photoSaveFailed(
+        reportProblemCode(e, st, 'photoDetailsSave'),
+      );
     }
     if (!mounted) return;
     setState(() => _saving = false);

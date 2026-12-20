@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/marketing_search/presentation/widgets/company_search_section.dart';
 
 void main() {
-  testWidgets('CompanySearchSection renders correctly and triggers onSearch', (tester) async {
+  testWidgets('CompanySearchSection renders correctly and triggers onSearch', (
+    tester,
+  ) async {
     final controller = TextEditingController();
     bool searchTriggered = false;
 

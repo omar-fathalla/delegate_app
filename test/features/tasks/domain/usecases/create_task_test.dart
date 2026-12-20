@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockTaskRepository extends Mock implements TaskRepository {}
+
 class FakeTaskEntity extends Fake implements TaskEntity {}
 
 void main() {
@@ -38,15 +39,18 @@ void main() {
 
   test('should create task from the repository', () async {
     // Arrange
-    when(() => mockTaskRepository.createTask(any(), any()))
-        .thenAnswer((_) async => Right(tTaskEntity));
+    when(
+      () => mockTaskRepository.createTask(any(), any()),
+    ).thenAnswer((_) async => Right(tTaskEntity));
 
     // Act
     final result = await usecase('org123', tTaskEntity);
 
     // Assert
     expect(result, Right(tTaskEntity));
-    verify(() => mockTaskRepository.createTask('org123', tTaskEntity)).called(1);
+    verify(
+      () => mockTaskRepository.createTask('org123', tTaskEntity),
+    ).called(1);
     verifyNoMoreInteractions(mockTaskRepository);
   });
 }

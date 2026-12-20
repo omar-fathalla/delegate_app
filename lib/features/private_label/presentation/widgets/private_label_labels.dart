@@ -5,15 +5,31 @@ import 'package:material_ui/material_ui.dart';
 /// Arabic labels, Google icons and seed-derived colors for the Private Label UI.
 abstract final class PrivateLabelLabels {
   static const List<String> months = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
   ];
 
   /// Saturday-first week (Egypt).
   static const List<String> weekdaysShort = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
 
   static const List<String> weekdays = [
-    'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
+    'الاثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'الخميس',
+    'الجمعة',
+    'السبت',
+    'الأحد',
   ];
 
   static String monthTitle(int year, int month) => '${months[month - 1]} $year';
@@ -26,7 +42,9 @@ abstract final class PrivateLabelLabels {
 
   static String price(double value) {
     final fixed = value.toStringAsFixed(2);
-    final trimmed = fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
+    final trimmed = fixed.endsWith('.00')
+        ? fixed.substring(0, fixed.length - 3)
+        : fixed;
     return '$trimmed ج.م';
   }
 

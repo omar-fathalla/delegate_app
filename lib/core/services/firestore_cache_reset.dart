@@ -25,13 +25,14 @@ class FirestoreCacheReset {
     Future<void> Function()? clearPersistence,
     this.pendingWritesTimeout = const Duration(seconds: 3),
     bool? isWeb,
-  })  : _wait = waitForPendingWrites ??
-            (() => FirebaseFirestore.instance.waitForPendingWrites()),
-        _terminate =
-            terminate ?? (() => FirebaseFirestore.instance.terminate()),
-        _clear = clearPersistence ??
-            (() => FirebaseFirestore.instance.clearPersistence()),
-        _isWeb = isWeb ?? kIsWeb;
+  }) : _wait =
+           waitForPendingWrites ??
+           (() => FirebaseFirestore.instance.waitForPendingWrites()),
+       _terminate = terminate ?? (() => FirebaseFirestore.instance.terminate()),
+       _clear =
+           clearPersistence ??
+           (() => FirebaseFirestore.instance.clearPersistence()),
+       _isWeb = isWeb ?? kIsWeb;
 
   static const pendingKey = 'firestore_cache_reset_pending';
 

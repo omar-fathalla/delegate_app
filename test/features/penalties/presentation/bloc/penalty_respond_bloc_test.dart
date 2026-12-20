@@ -24,50 +24,80 @@ class _All extends Mock implements GetAllPenaltiesUseCase {}
 void main() {
   late _Repo repo;
   PenaltyBloc build() => PenaltyBloc(
-        createPenaltyUseCase: _Create(),
-        getCompanyPenaltiesUseCase: _Company(),
-        getAllPenaltiesUseCase: _All(),
-        repository: repo,
-      );
+    createPenaltyUseCase: _Create(),
+    getCompanyPenaltiesUseCase: _Company(),
+    getAllPenaltiesUseCase: _All(),
+    repository: repo,
+  );
   setUp(() => repo = _Repo());
 
-  void stub(Either<Failure, String> r) => when(() => repo.respondToPenalty(
-        penaltyId: any(named: 'penaltyId'),
-        action: any(named: 'action'),
-        reason: any(named: 'reason'),
-        decision: any(named: 'decision'),
-      )).thenAnswer((_) async => r);
+  void stub(Either<Failure, String> r) => when(
+    () => repo.respondToPenalty(
+      penaltyId: any(named: 'penaltyId'),
+      action: any(named: 'action'),
+      reason: any(named: 'reason'),
+      decision: any(named: 'decision'),
+    ),
+  ).thenAnswer((_) async => r);
 
   blocTest<PenaltyBloc, PenaltyState>(
     'dispute sends action dispute with the reason (message 8.2)',
     setUp: () => stub(const Right('DISPUTED')),
     build: build,
-    act: (b) => b.add(const RespondToPenaltyEvent(
-        penaltyId: 'p1', action: PenaltyResponseAction.dispute, reason: 'غلط')),
+    act: (b) => b.add(
+      const RespondToPenaltyEvent(
+        penaltyId: 'p1',
+        action: PenaltyResponseAction.dispute,
+        reason: 'غلط',
+      ),
+    ),
     expect: () => [
       const PenaltyActionSuccessState(
-          'اعتراضك اتبعت: الجزاء مش هيتخصم لحد ما الإدارة ترد.'),
+        'اعتراضك اتبعت: الجزاء مش هيتخصم لحد ما الإدارة ترد.',
+      ),
     ],
-    verify: (_) => verify(() => repo.respondToPenalty(
-        penaltyId: 'p1', action: 'dispute', reason: 'غلط', decision: null)).called(1),
+    verify: (_) => verify(
+      () => repo.respondToPenalty(
+        penaltyId: 'p1',
+        action: 'dispute',
+        reason: 'غلط',
+        decision: null,
+      ),
+    ).called(1),
   );
 
   blocTest<PenaltyBloc, PenaltyState>(
     'uphold maps to resolve / uphold',
     setUp: () => stub(const Right('ISSUED')),
     build: build,
-    act: (b) => b.add(const RespondToPenaltyEvent(
-        penaltyId: 'p1', action: PenaltyResponseAction.upholdDispute, reason: 'واضح')),
-    verify: (_) => verify(() => repo.respondToPenalty(
-        penaltyId: 'p1', action: 'resolve', reason: 'واضح', decision: 'uphold')).called(1),
+    act: (b) => b.add(
+      const RespondToPenaltyEvent(
+        penaltyId: 'p1',
+        action: PenaltyResponseAction.upholdDispute,
+        reason: 'واضح',
+      ),
+    ),
+    verify: (_) => verify(
+      () => repo.respondToPenalty(
+        penaltyId: 'p1',
+        action: 'resolve',
+        reason: 'واضح',
+        decision: 'uphold',
+      ),
+    ).called(1),
   );
 
   blocTest<PenaltyBloc, PenaltyState>(
     'a refusal (e.g. window closed) is an action failure, not a page error',
     setUp: () => stub(const Left(ServerFailure('مدة الاعتراض خلصت'))),
     build: build,
-    act: (b) => b.add(const RespondToPenaltyEvent(
-        penaltyId: 'p1', action: PenaltyResponseAction.dispute, reason: 'غلط')),
+    act: (b) => b.add(
+      const RespondToPenaltyEvent(
+        penaltyId: 'p1',
+        action: PenaltyResponseAction.dispute,
+        reason: 'غلط',
+      ),
+    ),
     expect: () => [const PenaltyActionFailedState('مدة الاعتراض خلصت')],
   );
 }

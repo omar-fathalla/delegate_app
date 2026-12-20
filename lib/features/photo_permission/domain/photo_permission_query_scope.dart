@@ -1,4 +1,3 @@
-
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 /// How the photo-permissions list should be constrained for the signed-in user.

@@ -10,6 +10,7 @@ import 'package:delegate_app/features/notifications/data/send_staff_notification
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// مركز بث وإرسال الإشعارات السحابية الشامل
 /// يتيح للسوبر أدمن والدعم الفني إرسال إشعارات فورية لجميع الأجهزة (Android & iOS)
 /// مع محاكي حي لشكل الإشعار وقوالب جاهزة للتحديثات والصيانة.
@@ -106,7 +107,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           orgs = [
             {
               'uid': scope,
-              'name': data['name'] ??
+              'name':
+                  data['name'] ??
                   data['organizationName'] ??
                   data['title'] ??
                   widget.senderDelegate.organizationName,
@@ -114,8 +116,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           ];
         }
       } else {
-        final snap =
-            await FirebaseFirestore.instance.collection('organizations').get();
+        final snap = await FirebaseFirestore.instance
+            .collection('organizations')
+            .get();
         orgs = snap.docs.map((doc) {
           final data = doc.data();
           return {
@@ -166,7 +169,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     setState(() {
       _titleController.text = title;
       _bodyController.text = body;
-      _selectedType = (!_isGlobalSender && type == 'update') ? 'announcement' : type;
+      _selectedType = (!_isGlobalSender && type == 'update')
+          ? 'announcement'
+          : type;
       _targetAudience = audience;
     });
     showTashilSnackBar(context, 'تم تطبيق قالب: $title');
@@ -206,21 +211,27 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
 
       if (sentCount == 0) {
         if (mounted) {
-          showTashilSnackBar(context, 'لم يتم العثور على مستلمين لهذا الاختيار داخل نطاقك.');
+          showTashilSnackBar(
+            context,
+            'لم يتم العثور على مستلمين لهذا الاختيار داخل نطاقك.',
+          );
         }
         return;
       }
 
       // Optional local test chime on sender device
       try {
-        final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+        final flutterLocalNotificationsPlugin =
+            FlutterLocalNotificationsPlugin();
         const androidDetails = AndroidNotificationDetails(
           'task_notifications',
           'إشعارات المهام والتحديثات',
           importance: Importance.high,
           priority: Priority.high,
         );
-        const notificationDetails = NotificationDetails(android: androidDetails);
+        const notificationDetails = NotificationDetails(
+          android: androidDetails,
+        );
         await flutterLocalNotificationsPlugin.show(
           id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
           title: title,
@@ -243,10 +254,12 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       }
     } on FirebaseFunctionsException catch (e) {
       final details = e.details;
-      final reason =
-          details is Map ? details['reason']?.toString() : null;
+      final reason = details is Map ? details['reason']?.toString() : null;
       if (mounted) {
-        showTashilSnackBar(context, sendStaffNotificationErrorMessage(e.code, reason));
+        showTashilSnackBar(
+          context,
+          sendStaffNotificationErrorMessage(e.code, reason),
+        );
       }
     } catch (e, st) {
       debugPrint('SendNotificationScreen: send failed: $e\n$st');
@@ -272,10 +285,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       labelStyle: const TextStyle(fontWeight: FontWeight.bold),
       tabs: const [
         Tab(icon: Icon(Icons.send_rounded), text: 'إنشاء وبث إشعار جديد'),
-        Tab(
-          icon: Icon(Icons.outbox_rounded),
-          text: 'سجل الحملات الصادرة',
-        ),
+        Tab(icon: Icon(Icons.outbox_rounded), text: 'سجل الحملات الصادرة'),
       ],
     );
 
@@ -417,28 +427,28 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
             children: [
               // TAS-268: app update templates are for global staff only.
               if (_isGlobalSender) ...[
-              _buildPresetChip(
-                label: '🚀 تحديث إلزامي فوري',
-                colorScheme: colorScheme,
-                onTap: () => _applyPreset(
-                  title: 'تحديث إلزامي جديد متوفر للتطبيق 🚀',
-                  body:
-                      'يرجى تحديث التطبيق الآن فوراً من المتجر (Google Play أو App Store) لضمان استمرار الخدمة وتجنب أي انقطاع.',
-                  type: 'update',
+                _buildPresetChip(
+                  label: '🚀 تحديث إلزامي فوري',
+                  colorScheme: colorScheme,
+                  onTap: () => _applyPreset(
+                    title: 'تحديث إلزامي جديد متوفر للتطبيق 🚀',
+                    body:
+                        'يرجى تحديث التطبيق الآن فوراً من المتجر (Google Play أو App Store) لضمان استمرار الخدمة وتجنب أي انقطاع.',
+                    type: 'update',
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _buildPresetChip(
-                label: '✨ إصدار جديد ومميزات',
-                colorScheme: colorScheme,
-                onTap: () => _applyPreset(
-                  title: 'إصدار جديد متاح الآن ✨',
-                  body:
-                      'تم إطلاق إصدار جديد يضم ميزات وتحسينات جديدة للأداء. حدّث تطبيقك الآن لتجربة أسرع وأسهل.',
-                  type: 'update',
+                const SizedBox(width: 8),
+                _buildPresetChip(
+                  label: '✨ إصدار جديد ومميزات',
+                  colorScheme: colorScheme,
+                  onTap: () => _applyPreset(
+                    title: 'إصدار جديد متاح الآن ✨',
+                    body:
+                        'تم إطلاق إصدار جديد يضم ميزات وتحسينات جديدة للأداء. حدّث تطبيقك الآن لتجربة أسرع وأسهل.',
+                    type: 'update',
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
               ],
               _buildPresetChip(
                 label: '⚙️ صيانة مجدولة',
@@ -493,7 +503,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     );
   }
 
-  Widget _buildComposerForm(ThemeData theme, ColorScheme colorScheme, {bool showPresets = true}) {
+  Widget _buildComposerForm(
+    ThemeData theme,
+    ColorScheme colorScheme, {
+    bool showPresets = true,
+  }) {
     return Form(
       key: _formKey,
       child: Column(
@@ -580,8 +594,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 borderSide: BorderSide(color: colorScheme.primary, width: 2),
               ),
             ),
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? 'يرجى إدخال عنوان الإشعار' : null,
+            validator: (v) => v == null || v.trim().isEmpty
+                ? 'يرجى إدخال عنوان الإشعار'
+                : null,
           ),
           const SizedBox(height: 18),
 
@@ -598,7 +613,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
             controller: _bodyController,
             maxLines: 4,
             decoration: InputDecoration(
-              hintText: 'اكتب نص الإشعار هنا بالتفصيل ليظهر على شاشات المستخدمين...',
+              hintText:
+                  'اكتب نص الإشعار هنا بالتفصيل ليظهر على شاشات المستخدمين...',
               prefixIcon: const Padding(
                 padding: EdgeInsets.only(bottom: 55),
                 child: Icon(Icons.notes_rounded),
@@ -643,7 +659,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 _buildAudienceOptionTile(
                   title: _isGlobalSender
                       ? 'جميع مستخدمي التطبيق (بث شامل)'
-                      : (_isCompanySender ? 'جميع مستخدمي شركتك' : 'جميع مستخدمي منظمتك'),
+                      : (_isCompanySender
+                            ? 'جميع مستخدمي شركتك'
+                            : 'جميع مستخدمي منظمتك'),
                   subtitle: _isGlobalSender
                       ? 'يصل فورياً لجميع هواتف Android و iOS عبر موضوع app_updates'
                       : 'الإرسال داخل نطاقك فقط',
@@ -698,10 +716,22 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 ),
               ),
               items: const [
-                DropdownMenuItem(value: 'delegate', child: Text('جميع المناديب والمروجين')),
-                DropdownMenuItem(value: 'supervisor', child: Text('جميع المشرفين')),
-                DropdownMenuItem(value: 'marketing', child: Text('مسؤولو تسويق الفروع')),
-                DropdownMenuItem(value: 'admin', child: Text('مشرفو ومسؤولو الشركات')),
+                DropdownMenuItem(
+                  value: 'delegate',
+                  child: Text('جميع المناديب والمروجين'),
+                ),
+                DropdownMenuItem(
+                  value: 'supervisor',
+                  child: Text('جميع المشرفين'),
+                ),
+                DropdownMenuItem(
+                  value: 'marketing',
+                  child: Text('مسؤولو تسويق الفروع'),
+                ),
+                DropdownMenuItem(
+                  value: 'admin',
+                  child: Text('مشرفو ومسؤولو الشركات'),
+                ),
               ],
               onChanged: (val) {
                 if (val != null) setState(() => _selectedRole = val);
@@ -728,7 +758,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                       fillColor: colorScheme.surfaceContainerLow,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: colorScheme.outlineVariant),
+                        borderSide: BorderSide(
+                          color: colorScheme.outlineVariant,
+                        ),
                       ),
                     ),
                     items: _organizations.map((org) {
@@ -766,8 +798,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
               ),
               validator: (v) =>
                   _targetAudience == 'user' && (v == null || v.trim().isEmpty)
-                      ? 'يرجى إدخال رقم هاتف المستخدم'
-                      : null,
+                  ? 'يرجى إدخال رقم هاتف المستخدم'
+                  : null,
             ),
             const SizedBox(height: 18),
           ],
@@ -841,7 +873,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           children: [
             Icon(
               icon,
-              color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+              color: isSelected
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
               size: 24,
             ),
             const SizedBox(height: 6),
@@ -889,12 +923,16 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
           children: [
             Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+              color: isSelected
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 12),
             Icon(
               icon,
-              color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+              color: isSelected
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
               size: 22,
             ),
             const SizedBox(width: 12),
@@ -909,13 +947,18 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13.5,
-                          color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                          color: isSelected
+                              ? colorScheme.primary
+                              : colorScheme.onSurface,
                         ),
                       ),
                       if (badge != null) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: colorScheme.primary,
                             borderRadius: BorderRadius.circular(6),
@@ -968,7 +1011,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
             children: [
               Row(
                 children: [
-                  Icon(Icons.remove_red_eye_rounded, size: 18, color: colorScheme.primary),
+                  Icon(
+                    Icons.remove_red_eye_rounded,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 8),
                   const Text(
                     'معاينة حية للموبايل',
@@ -1009,7 +1056,10 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     );
   }
 
-  Widget _buildDevicePreviewCardMobile(ThemeData theme, ColorScheme colorScheme) {
+  Widget _buildDevicePreviewCardMobile(
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
     return ExpansionTile(
       initiallyExpanded: false,
       collapsedBackgroundColor: colorScheme.surfaceContainerLow,
@@ -1093,9 +1143,17 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 children: [
                   Icon(Icons.wifi_rounded, color: Colors.white, size: 14),
                   SizedBox(width: 4),
-                  Icon(Icons.signal_cellular_alt_rounded, color: Colors.white, size: 14),
+                  Icon(
+                    Icons.signal_cellular_alt_rounded,
+                    color: Colors.white,
+                    size: 14,
+                  ),
                   SizedBox(width: 4),
-                  Icon(Icons.battery_full_rounded, color: Colors.white, size: 14),
+                  Icon(
+                    Icons.battery_full_rounded,
+                    color: Colors.white,
+                    size: 14,
+                  ),
                 ],
               ),
             ],
@@ -1125,7 +1183,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     );
   }
 
-  Widget _buildAndroidNotificationCard(String title, String body, ColorScheme colorScheme) {
+  Widget _buildAndroidNotificationCard(
+    String title,
+    String body,
+    ColorScheme colorScheme,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1146,7 +1208,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                   color: colorScheme.primary,
                   borderRadius: BorderRadius.circular(5),
                 ),
-                child: const Icon(Icons.send_rounded, color: Colors.white, size: 11),
+                child: const Icon(
+                  Icons.send_rounded,
+                  color: Colors.white,
+                  size: 11,
+                ),
               ),
               const SizedBox(width: 6),
               const Text(
@@ -1163,7 +1229,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 style: TextStyle(color: Colors.white38, fontSize: 10),
               ),
               const Spacer(),
-              const Icon(Icons.expand_more_rounded, color: Colors.white38, size: 16),
+              const Icon(
+                Icons.expand_more_rounded,
+                color: Colors.white38,
+                size: 16,
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -1201,12 +1271,18 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
               decoration: BoxDecoration(
                 color: colorScheme.primary.withValues(alpha: 0.25),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: colorScheme.primary.withValues(alpha: 0.4),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.system_update_rounded, size: 13, color: colorScheme.primary),
+                  Icon(
+                    Icons.system_update_rounded,
+                    size: 13,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 5),
                   Text(
                     'تحديث التطبيق الآن',
@@ -1225,7 +1301,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
     );
   }
 
-  Widget _buildIosNotificationCard(String title, String body, ColorScheme colorScheme) {
+  Widget _buildIosNotificationCard(
+    String title,
+    String body,
+    ColorScheme colorScheme,
+  ) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1245,7 +1325,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                   color: colorScheme.primary,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.send_rounded, color: Colors.white, size: 12),
+                child: const Icon(
+                  Icons.send_rounded,
+                  color: Colors.white,
+                  size: 12,
+                ),
               ),
               const SizedBox(width: 8),
               const Text(
@@ -1331,15 +1415,15 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
       // senderUid+createdAt index is needed.
       create: () => _isGlobalSender
           ? FirebaseFirestore.instance
-              .collection('sent_notifications')
-              .orderBy('createdAt', descending: true)
-              .limit(_sentHistoryLimit)
-              .snapshots()
+                .collection('sent_notifications')
+                .orderBy('createdAt', descending: true)
+                .limit(_sentHistoryLimit)
+                .snapshots()
           : FirebaseFirestore.instance
-              .collection('sent_notifications')
-              .where('senderUid', isEqualTo: widget.senderDelegate.uid)
-              .limit(_sentHistoryLimit)
-              .snapshots(),
+                .collection('sent_notifications')
+                .where('senderUid', isEqualTo: widget.senderDelegate.uid)
+                .limit(_sentHistoryLimit)
+                .snapshots(),
       builder: (context, snapshot) {
         final colorScheme = Theme.of(context).colorScheme;
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -1375,7 +1459,10 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
                 const SizedBox(height: 8),
                 Text(
                   'أي إشعار ستقوم ببثه سيظهر هنا في السجل مع إمكانية إعادة إرساله بنقرة واحدة.',
-                  style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -1395,8 +1482,9 @@ class _SendNotificationScreenState extends State<SendNotificationScreen>
               onResend: (t, b, type, aud, ph) {
                 _titleController.text = t;
                 _bodyController.text = b;
-                _selectedType =
-                    (!_isGlobalSender && type == 'update') ? 'announcement' : type;
+                _selectedType = (!_isGlobalSender && type == 'update')
+                    ? 'announcement'
+                    : type;
                 _targetAudience = aud;
                 _phoneController.text = ph;
                 _tabController.animateTo(0);
@@ -1419,7 +1507,8 @@ class _SentNotificationCard extends StatelessWidget {
     String type,
     String audience,
     String phone,
-  ) onResend;
+  )
+  onResend;
 
   const _SentNotificationCard({
     required this.docId,
@@ -1436,7 +1525,9 @@ class _SentNotificationCard extends StatelessWidget {
     final body = data['body'] as String? ?? '';
     final type = data['type'] as String? ?? 'update';
     final rawTargetName = data['targetName'] as String? ?? 'الجميع';
-    final targetName = rawTargetName.replaceAll(RegExp(r'\s*\(\+?\d+\)\s*'), '').trim();
+    final targetName = rawTargetName
+        .replaceAll(RegExp(r'\s*\(\+?\d+\)\s*'), '')
+        .trim();
     final senderName = data['senderName'] as String? ?? 'الدعم الفني';
     final timestamp = data['createdAt'] as Timestamp?;
     final dateStr = timestamp != null
@@ -1498,9 +1589,15 @@ class _SentNotificationCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: _getTypeColor(type, colorScheme).withValues(alpha: 0.15),
+                            color: _getTypeColor(
+                              type,
+                              colorScheme,
+                            ).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1529,18 +1626,28 @@ class _SentNotificationCard extends StatelessWidget {
 
                     Row(
                       children: [
-                        Icon(Icons.schedule_rounded, size: 12, color: colorScheme.outline),
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 12,
+                          color: colorScheme.outline,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           dateStr,
-                          style: TextStyle(fontSize: 11, color: colorScheme.outline),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colorScheme.outline,
+                          ),
                         ),
                         if (senderName.isNotEmpty) ...[
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
                               '• $senderName',
-                              style: TextStyle(fontSize: 11, color: colorScheme.outline),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colorScheme.outline,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1565,11 +1672,14 @@ class _SentNotificationCard extends StatelessWidget {
                     icon: const Icon(Icons.repeat_rounded, size: 18),
                     tooltip: 'إعادة إرسال نفس الإشعار',
                     onPressed: () {
-                      final targetAudience = data['targetAudience'] as String? ?? 'all';
+                      final targetAudience =
+                          data['targetAudience'] as String? ?? 'all';
                       final targetName = data['targetName'] as String? ?? '';
                       String phone = '';
                       if (targetAudience == 'user') {
-                        final match = RegExp(r'(\+?\d{10,14})').firstMatch(targetName);
+                        final match = RegExp(
+                          r'(\+?\d{10,14})',
+                        ).firstMatch(targetName);
                         if (match != null) phone = match.group(0) ?? '';
                       }
                       onResend(title, body, type, targetAudience, phone);
@@ -1641,16 +1751,22 @@ class _SentNotificationCard extends StatelessWidget {
   void _showNotificationDetails(BuildContext context, String dateStr) {
     final title = data['title'] as String? ?? '';
     final body = data['body'] as String? ?? '';
-    final targetDetails = data['targetDetails'] as String? ?? data['targetName'] as String? ?? '';
+    final targetDetails =
+        data['targetDetails'] as String? ?? data['targetName'] as String? ?? '';
 
     showDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Row(
             children: [
-              Icon(Icons.mark_email_read_rounded, color: Theme.of(ctx).colorScheme.primary),
+              Icon(
+                Icons.mark_email_read_rounded,
+                color: Theme.of(ctx).colorScheme.primary,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(

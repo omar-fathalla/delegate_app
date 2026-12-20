@@ -32,6 +32,7 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_inner_page.dart
 import 'package:delegate_app/features/hr/presentation/widgets/hr_toolbar_line.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// The two views of the «الصور» page.
 enum HrPhotosView { photos, permissions }
 
@@ -302,7 +303,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
 
             return Dialog(
               backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 24,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -314,14 +318,21 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         photo.delegateName.isNotEmpty
                             ? photo.delegateName
                             : _l10n.hrTabsFieldPhotoPreview,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: onPhoto.onSurface,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: onPhoto.onSurface,
+                              fontWeight: FontWeight.bold,
+                            ),
                       ),
                       IconButton(
-                        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                        icon: Icon(Icons.close_rounded, color: onPhoto.onSurface, size: 28),
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).closeButtonTooltip,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: onPhoto.onSurface,
+                          size: 28,
+                        ),
                         onPressed: () => Navigator.pop(dialogContext),
                       ),
                     ],
@@ -347,7 +358,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
 
                   // Metadata Info Card
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: onPhoto.scrim.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(HrRadius.card),
@@ -358,23 +372,38 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.storefront_rounded, size: 16, color: onPhoto.primary),
+                            Icon(
+                              Icons.storefront_rounded,
+                              size: 16,
+                              color: onPhoto.primary,
+                            ),
                             const SizedBox(width: 6),
                             Text(
-                              photo.branchName.isNotEmpty ? BranchDisplayCache.instance.displayName(photo.branchName) : _l10n.hrTabsBranchUnspecified,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: onPhoto.onSurface,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              photo.branchName.isNotEmpty
+                                  ? BranchDisplayCache.instance.displayName(
+                                      photo.branchName,
+                                    )
+                                  : _l10n.hrTabsBranchUnspecified,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: onPhoto.onSurface,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                             ),
                             const Spacer(),
-                            Icon(Icons.schedule_rounded, size: 14, color: onPhoto.onSurfaceVariant),
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 14,
+                              color: onPhoto.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 4),
                             Text(
-                              DateFormat('yyyy/MM/dd - hh:mm a', Localizations.localeOf(context).languageCode).format(photo.capturedAt),
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: onPhoto.onSurfaceVariant,
-                              ),
+                              DateFormat(
+                                'yyyy/MM/dd - hh:mm a',
+                                Localizations.localeOf(context).languageCode,
+                              ).format(photo.capturedAt),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(color: onPhoto.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -382,9 +411,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           const SizedBox(height: 6),
                           Text(
                             _l10n.hrTabsNotes(photo.comment),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: onPhoto.onSurface,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: onPhoto.onSurface),
                           ),
                         ],
                       ],
@@ -400,15 +428,27 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           Navigator.pop(dialogContext);
                           _confirmDeletePhoto(photo);
                         },
-                        icon: Icon(Icons.delete_outline_rounded, color: colorScheme.error, size: 18),
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: colorScheme.error,
+                          size: 18,
+                        ),
                         label: Text(
                           _l10n.deletePhoto,
-                          style: TextStyle(color: colorScheme.error, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: colorScheme.error,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: colorScheme.error),
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 16,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(HrRadius.card),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -422,17 +462,22 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                                     statusText = null;
                                   });
                                   try {
-                                    final success = await PhotoCacheManager.savePhotoToGallery(
-                                      context,
-                                      photoUrl: photo.photoUrl,
-                                    );
+                                    final success =
+                                        await PhotoCacheManager.savePhotoToGallery(
+                                          context,
+                                          photoUrl: photo.photoUrl,
+                                        );
                                     if (dialogContentContext.mounted) {
                                       setDialogState(() {
                                         isSaving = false;
                                         saveSuccess = success;
                                         statusText = success
-                                            ? AppLocalizations.of(dialogContentContext)!.hrTabsPhotoSavedToPhone
-                                            : AppLocalizations.of(dialogContentContext)!.hrTabsGrantPhotosAccess;
+                                            ? AppLocalizations.of(
+                                                dialogContentContext,
+                                              )!.hrTabsPhotoSavedToPhone
+                                            : AppLocalizations.of(
+                                                dialogContentContext,
+                                              )!.hrTabsGrantPhotosAccess;
                                       });
                                     }
                                   } catch (e) {
@@ -440,7 +485,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                                       setDialogState(() {
                                         isSaving = false;
                                         saveSuccess = false;
-                                        statusText = AppLocalizations.of(dialogContentContext)!.hrTabsPhotoSaveFailed('$e');
+                                        statusText = AppLocalizations.of(
+                                          dialogContentContext,
+                                        )!.hrTabsPhotoSaveFailed('$e');
                                       });
                                     }
                                   }
@@ -449,24 +496,37 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                               ? SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, ),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : Icon(
-                                  saveSuccess ? Icons.check_circle_rounded : Icons.download_rounded,
+                                  saveSuccess
+                                      ? Icons.check_circle_rounded
+                                      : Icons.download_rounded,
                                   size: 18,
                                 ),
                           label: Text(
                             isSaving
                                 ? _l10n.hrTabsSavingPhoto
                                 : saveSuccess
-                                    ? _l10n.hrTabsSavedToPhone
-                                    : _l10n.savePhoto,
+                                ? _l10n.hrTabsSavedToPhone
+                                : _l10n.savePhoto,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           style: FilledButton.styleFrom(
-                            backgroundColor: saveSuccess ? colorScheme.primary : null,
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
+                            backgroundColor: saveSuccess
+                                ? colorScheme.primary
+                                : null,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                              horizontal: 16,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                HrRadius.card,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -475,17 +535,25 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   if (statusText != null) ...[
                     const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: saveSuccess ? colorScheme.primaryContainer : colorScheme.errorContainer,
+                        color: saveSuccess
+                            ? colorScheme.primaryContainer
+                            : colorScheme.errorContainer,
                         borderRadius: BorderRadius.circular(HrRadius.chip),
                       ),
                       child: Text(
                         statusText!,
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: saveSuccess ? colorScheme.onPrimaryContainer : colorScheme.onErrorContainer,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: saveSuccess
+                                  ? colorScheme.onPrimaryContainer
+                                  : colorScheme.onErrorContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -519,7 +587,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             );
             _refreshData();
           } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
+            showTashilSnackBar(
+              context,
+              photoPermissionActionText(_l10n, state.result),
+            );
             _refreshData();
           } else if (state is PhotoPermissionError) {
             showTashilSnackBar(
@@ -570,7 +641,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             children: [
               // ── Top Header with M3 2-Row Control Bar ──
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surface,
                   boxShadow: [
@@ -591,152 +665,162 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         totalPhotos: currentPhotos.length,
                       )
                     : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isDesktop = constraints.maxWidth >= 768;
+                        builder: (context, constraints) {
+                          final isDesktop = constraints.maxWidth >= 768;
 
-                    final actionButtonsGroup = _buildM3ActionButtonsGroup(colorScheme, height: 40);
-
-                    final buttonGroup = TashilConnectedButtonGroup<int>(
-                      isScrollable: false,
-                      height: 36,
-                      itemPadding: const EdgeInsets.symmetric(horizontal: 10),
-                      selectedValue: _selectedView,
-                      items: [
-                        TashilConnectedButtonItem(
-                          value: 0,
-                          label: _l10n.hrTabsFieldPhotos,
-                          icon: Icons.photo_library_rounded,
-                        ),
-                        TashilConnectedButtonItem(
-                          value: 1,
-                          label: _l10n.hrTabsPhotoPermissions,
-                          icon: Icons.verified_rounded,
-                        ),
-                      ],
-                      onSelected: (val) {
-                        setState(() {
-                          _selectedView = val;
-                          _selectedBranch = 'all';
-                          _selectedDelegate = 'all';
-                          _selectedPermissionFilter = 'all';
-                          _searchController.clear();
-                        });
-                        _refreshData();
-                      },
-                    );
-
-                    final branchDropdown = _buildM3BranchDropdown(
-                      sortedBranches: sortedBranches,
-                      branchCounts: branchCounts,
-                      colorScheme: colorScheme,
-                      totalPhotos: currentPhotos.length,
-                      height: 40,
-                    );
-
-                    final delegateDropdown = _buildM3DelegateDropdown(
-                      sortedDelegates: sortedDelegates,
-                      delegateCounts: delegateCounts,
-                      colorScheme: colorScheme,
-                      totalPhotos: currentPhotos.length,
-                      height: 36,
-                    );
-
-                    Widget scrollable(Widget child) => SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: child,
-                    );
-                    Widget wrapLine(Widget group, Widget dropdown) => SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        spacing: TashilSpacing.md,
-                        runSpacing: TashilSpacing.sm,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          scrollable(group),
-                          SizedBox(width: 240, child: dropdown),
-                        ],
-                      ),
-                    );
-
-                    if (_selectedView == 0) {
-                      // TAB 0: الصور الميدانية
-                      // Row 1: طلب إذن تصوير + التقرير الشهري مع جميع الفروع
-                      // Row 2: الصور الميدانية + أذونات التصوير مع جميع المناديب
-                      if (isDesktop) {
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // TAS-950: a dropdown that does not fit next to
-                            // its group goes under it; a group wider than the
-                            // header scrolls sideways.
-                            wrapLine(actionButtonsGroup, branchDropdown),
-                            const SizedBox(height: TashilSpacing.sm),
-                            wrapLine(buttonGroup, delegateDropdown),
-                          ],
-                        );
-                      }
-
-                      // TAS-970 / TAS-1013: phone or narrow tablet. The
-                      // group keeps its width (scrolls sideways if wider
-                      // than the header) and the dropdown fills the rest
-                      // of the line while that is at least 160dp; with
-                      // less room it takes a full line under the group.
-                      Widget narrowLine(Key key, Widget group, Widget dropdown) =>
-                          HrToolbarLine(
-                            key: key,
-                            spacing: TashilSpacing.sm,
-                            filtersFill: true,
-                            lead: scrollable(group),
-                            filters: dropdown,
-                            trailing: const SizedBox.shrink(),
+                          final actionButtonsGroup = _buildM3ActionButtonsGroup(
+                            colorScheme,
+                            height: 40,
                           );
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          narrowLine(
-                            const ValueKey('hr_photos_app_branch_line'),
-                            actionButtonsGroup,
-                            branchDropdown,
-                          ),
-                          const SizedBox(height: TashilSpacing.sm),
-                          narrowLine(
-                            const ValueKey('hr_photos_app_delegate_line'),
-                            buttonGroup,
-                            delegateDropdown,
-                          ),
-                        ],
-                      );
-                    } else {
-                      // TAB 1: أذونات التصوير
-                      // TAS-950: the two groups sit at both ends when they
-                      // fit, and the buttons drop to a second line at the
-                      // end when not (same as the web toolbar).
-                      if (isDesktop) {
-                        return HrToolbarLine(
-                          minFiltersWidth: 0,
-                          lead: scrollable(buttonGroup),
-                          filters: const SizedBox.shrink(),
-                          trailing: scrollable(actionButtonsGroup),
-                        );
-                      }
 
-                      // Narrow phone with large text: scroll sideways
-                      // instead of running past the edge.
-                      Widget line(Widget child) => Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: scrollable(child),
-                      );
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          line(actionButtonsGroup),
-                          const SizedBox(height: TashilSpacing.sm),
-                          line(buttonGroup),
-                        ],
-                      );
-                    }
-                  },
-                ),
+                          final buttonGroup = TashilConnectedButtonGroup<int>(
+                            isScrollable: false,
+                            height: 36,
+                            itemPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                            ),
+                            selectedValue: _selectedView,
+                            items: [
+                              TashilConnectedButtonItem(
+                                value: 0,
+                                label: _l10n.hrTabsFieldPhotos,
+                                icon: Icons.photo_library_rounded,
+                              ),
+                              TashilConnectedButtonItem(
+                                value: 1,
+                                label: _l10n.hrTabsPhotoPermissions,
+                                icon: Icons.verified_rounded,
+                              ),
+                            ],
+                            onSelected: (val) {
+                              setState(() {
+                                _selectedView = val;
+                                _selectedBranch = 'all';
+                                _selectedDelegate = 'all';
+                                _selectedPermissionFilter = 'all';
+                                _searchController.clear();
+                              });
+                              _refreshData();
+                            },
+                          );
+
+                          final branchDropdown = _buildM3BranchDropdown(
+                            sortedBranches: sortedBranches,
+                            branchCounts: branchCounts,
+                            colorScheme: colorScheme,
+                            totalPhotos: currentPhotos.length,
+                            height: 40,
+                          );
+
+                          final delegateDropdown = _buildM3DelegateDropdown(
+                            sortedDelegates: sortedDelegates,
+                            delegateCounts: delegateCounts,
+                            colorScheme: colorScheme,
+                            totalPhotos: currentPhotos.length,
+                            height: 36,
+                          );
+
+                          Widget scrollable(Widget child) =>
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: child,
+                              );
+                          Widget wrapLine(Widget group, Widget dropdown) =>
+                              SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  spacing: TashilSpacing.md,
+                                  runSpacing: TashilSpacing.sm,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    scrollable(group),
+                                    SizedBox(width: 240, child: dropdown),
+                                  ],
+                                ),
+                              );
+
+                          if (_selectedView == 0) {
+                            // TAB 0: الصور الميدانية
+                            // Row 1: طلب إذن تصوير + التقرير الشهري مع جميع الفروع
+                            // Row 2: الصور الميدانية + أذونات التصوير مع جميع المناديب
+                            if (isDesktop) {
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // TAS-950: a dropdown that does not fit next to
+                                  // its group goes under it; a group wider than the
+                                  // header scrolls sideways.
+                                  wrapLine(actionButtonsGroup, branchDropdown),
+                                  const SizedBox(height: TashilSpacing.sm),
+                                  wrapLine(buttonGroup, delegateDropdown),
+                                ],
+                              );
+                            }
+
+                            // TAS-970 / TAS-1013: phone or narrow tablet. The
+                            // group keeps its width (scrolls sideways if wider
+                            // than the header) and the dropdown fills the rest
+                            // of the line while that is at least 160dp; with
+                            // less room it takes a full line under the group.
+                            Widget narrowLine(
+                              Key key,
+                              Widget group,
+                              Widget dropdown,
+                            ) => HrToolbarLine(
+                              key: key,
+                              spacing: TashilSpacing.sm,
+                              filtersFill: true,
+                              lead: scrollable(group),
+                              filters: dropdown,
+                              trailing: const SizedBox.shrink(),
+                            );
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                narrowLine(
+                                  const ValueKey('hr_photos_app_branch_line'),
+                                  actionButtonsGroup,
+                                  branchDropdown,
+                                ),
+                                const SizedBox(height: TashilSpacing.sm),
+                                narrowLine(
+                                  const ValueKey('hr_photos_app_delegate_line'),
+                                  buttonGroup,
+                                  delegateDropdown,
+                                ),
+                              ],
+                            );
+                          } else {
+                            // TAB 1: أذونات التصوير
+                            // TAS-950: the two groups sit at both ends when they
+                            // fit, and the buttons drop to a second line at the
+                            // end when not (same as the web toolbar).
+                            if (isDesktop) {
+                              return HrToolbarLine(
+                                minFiltersWidth: 0,
+                                lead: scrollable(buttonGroup),
+                                filters: const SizedBox.shrink(),
+                                trailing: scrollable(actionButtonsGroup),
+                              );
+                            }
+
+                            // Narrow phone with large text: scroll sideways
+                            // instead of running past the edge.
+                            Widget line(Widget child) => Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: scrollable(child),
+                            );
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                line(actionButtonsGroup),
+                                const SizedBox(height: TashilSpacing.sm),
+                                line(buttonGroup),
+                              ],
+                            );
+                          }
+                        },
+                      ),
               ),
 
               // ── Content View ──
@@ -750,7 +834,11 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
+                            Icon(
+                              Icons.error_outline_rounded,
+                              size: 48,
+                              color: colorScheme.error,
+                            ),
                             const SizedBox(height: 12),
                             Text(
                               // TAS-856: never the raw «exists» code.
@@ -768,10 +856,20 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                           ],
                         ),
                       );
-                    } else if (_selectedView == 0 && state is CapturedPhotosLoaded) {
-                      return _buildCapturedPhotosGrid(state.photos, theme, colorScheme);
-                    } else if (_selectedView == 1 && state is PhotoPermissionsLoaded) {
-                      return _buildPermissionsList(state.permissions, theme, colorScheme);
+                    } else if (_selectedView == 0 &&
+                        state is CapturedPhotosLoaded) {
+                      return _buildCapturedPhotosGrid(
+                        state.photos,
+                        theme,
+                        colorScheme,
+                      );
+                    } else if (_selectedView == 1 &&
+                        state is PhotoPermissionsLoaded) {
+                      return _buildPermissionsList(
+                        state.permissions,
+                        theme,
+                        colorScheme,
+                      );
                     }
 
                     return const SizedBox.shrink();
@@ -811,9 +909,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         title: photos.isEmpty
             ? _l10n.hrTabsNoFieldPhotos
             : _l10n.hrTabsNoPhotosMatchFilter,
-        message: photos.isEmpty
-            ? _l10n.hrTabsFieldPhotosEmptyMessage
-            : null,
+        message: photos.isEmpty ? _l10n.hrTabsFieldPhotosEmptyMessage : null,
         action: isFiltered
             ? TextButton(
                 onPressed: () => setState(() {
@@ -923,25 +1019,32 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          photo.delegateName.isNotEmpty ? photo.delegateName : _l10n.delegateRole,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: onPhoto.onSurface,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          photo.delegateName.isNotEmpty
+                              ? photo.delegateName
+                              : _l10n.delegateRole,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: onPhoto.onSurface,
+                                fontWeight: FontWeight.bold,
+                              ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
                         Row(
                           children: [
-                            Icon(Icons.storefront_rounded, size: 12, color: onPhoto.primary),
+                            Icon(
+                              Icons.storefront_rounded,
+                              size: 12,
+                              color: onPhoto.primary,
+                            ),
                             const SizedBox(width: 4),
                             Expanded(
                               child: BranchNameLabel(
                                 branchName: photo.branchName,
-                                style: HrFont.labelSmallOf(context)?.copyWith(
-                                  color: onPhoto.onSurfaceVariant,
-                                ),
+                                style: HrFont.labelSmallOf(
+                                  context,
+                                )?.copyWith(color: onPhoto.onSurfaceVariant),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -950,10 +1053,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          DateFormat('MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
-                          style: HrFont.labelSmallOf(context)?.copyWith(
-                            color: onPhoto.onSurfaceVariant,
-                          ),
+                          DateFormat(
+                            'MM/dd - hh:mm a',
+                            localeCodeOf(context),
+                          ).format(photo.capturedAt),
+                          style: HrFont.labelSmallOf(
+                            context,
+                          )?.copyWith(color: onPhoto.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -968,7 +1074,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
   }
 
   // ── M3 Connected Action Button Group (طلب إذن تصوير + التقرير الشهري) ──
-  Widget _buildM3ActionButtonsGroup(ColorScheme colorScheme, {double height = 40}) {
+  Widget _buildM3ActionButtonsGroup(
+    ColorScheme colorScheme, {
+    double height = 40,
+  }) {
     return Container(
       height: height,
       decoration: BoxDecoration(
@@ -1253,10 +1362,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           child: PopupMenuButton<String>(
             tooltip: _l10n.hrTabsFilterByBranch,
             offset: Offset(0, height + 4),
-            constraints: BoxConstraints(
-              minWidth: menuWidth,
-              maxWidth: 320,
-            ),
+            constraints: BoxConstraints(minWidth: menuWidth, maxWidth: 320),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(HrRadius.card),
               side: BorderSide(
@@ -1360,10 +1466,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
           child: PopupMenuButton<String>(
             tooltip: _l10n.hrTabsFilterByDelegate,
             offset: Offset(0, height + 4),
-            constraints: BoxConstraints(
-              minWidth: menuWidth,
-              maxWidth: 320,
-            ),
+            constraints: BoxConstraints(minWidth: menuWidth, maxWidth: 320),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(HrRadius.card),
               side: BorderSide(
@@ -1458,7 +1561,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
     required ColorScheme colorScheme,
     Color? accentColor,
   }) {
-    final effectiveColor = accentColor ??
+    final effectiveColor =
+        accentColor ??
         (isSelected ? colorScheme.primary : colorScheme.onSurface);
 
     return PopupMenuItem<String>(
@@ -1466,11 +1570,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
       height: 40,
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 18,
-            color: effectiveColor,
-          ),
+          Icon(icon, size: 18, color: effectiveColor),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1505,11 +1605,7 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             const SizedBox(width: 8),
           ],
           if (isSelected)
-            Icon(
-              Icons.check_rounded,
-              size: 18,
-              color: colorScheme.primary,
-            ),
+            Icon(Icons.check_rounded, size: 18, color: colorScheme.primary),
         ],
       ),
     );
@@ -1644,7 +1740,10 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _l10n.hrTabsResultsShown(filtered.length, permissions.length),
+                      _l10n.hrTabsResultsShown(
+                        filtered.length,
+                        permissions.length,
+                      ),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colorScheme.primary,
                         fontWeight: FontWeight.bold,
@@ -1681,7 +1780,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       Icon(
                         Icons.assignment_outlined,
                         size: 56,
-                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.5,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Text(
@@ -1755,17 +1856,13 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             itemCount: filtered.length,
             separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, index) => _buildPermissionCard(
-              filtered[index],
-              theme,
-              colorScheme,
-            ),
+            itemBuilder: (context, index) =>
+                _buildPermissionCard(filtered[index], theme, colorScheme),
           );
         },
       ),
     );
   }
-
 
   Widget _buildPermissionCard(
     PhotoPermission perm,
@@ -1810,8 +1907,8 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     isActive
                         ? Icons.verified_rounded
                         : isPending
-                            ? Icons.hourglass_top_rounded
-                            : Icons.assignment_outlined,
+                        ? Icons.hourglass_top_rounded
+                        : Icons.assignment_outlined,
                     color: colorScheme.onPrimary,
                     size: 20,
                   ),
@@ -1822,7 +1919,9 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        perm.companyName.isNotEmpty ? perm.companyName : _l10n.hrTabsPhotoPermission,
+                        perm.companyName.isNotEmpty
+                            ? perm.companyName
+                            : _l10n.hrTabsPhotoPermission,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -1831,7 +1930,11 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _l10n.hrTabsAuthorizedPeriod(daysCount, DateFormat('yyyy/MM/dd').format(perm.startDate), DateFormat('yyyy/MM/dd').format(perm.endDate)),
+                        _l10n.hrTabsAuthorizedPeriod(
+                          daysCount,
+                          DateFormat('yyyy/MM/dd').format(perm.startDate),
+                          DateFormat('yyyy/MM/dd').format(perm.endDate),
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -1840,34 +1943,38 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: (isActive
-                            ? HrStatusColors.of(context).success
-                            : isPending
+                    color:
+                        (isActive
+                                ? HrStatusColors.of(context).success
+                                : isPending
                                 ? HrStatusColors.of(context).warning
                                 : isExpired
-                                    ? HrStatusColors.of(context).danger
-                                    : colorScheme.outline)
-                        .withValues(alpha: 0.12),
+                                ? HrStatusColors.of(context).danger
+                                : colorScheme.outline)
+                            .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(HrRadius.button),
                   ),
                   child: Text(
                     isActive
                         ? _l10n.hrTabsActiveAuthorized
                         : isPending
-                            ? _l10n.statusPendingReview
-                            : isExpired
-                                ? _l10n.hrTabsExpired
-                                : _l10n.rejectedStatus,
+                        ? _l10n.statusPendingReview
+                        : isExpired
+                        ? _l10n.hrTabsExpired
+                        : _l10n.rejectedStatus,
                     style: HrFont.labelSmallOf(context)?.copyWith(
                       color: isActive
                           ? HrStatusColors.of(context).success
                           : isPending
-                              ? HrStatusColors.of(context).warning
-                              : isExpired
-                                  ? HrStatusColors.of(context).danger
-                                  : colorScheme.outline,
+                          ? HrStatusColors.of(context).warning
+                          : isExpired
+                          ? HrStatusColors.of(context).danger
+                          : colorScheme.outline,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -1887,7 +1994,11 @@ class HRPhotosTabState extends State<HRPhotosTab> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.category_rounded, size: 14, color: colorScheme.primary),
+                    Icon(
+                      Icons.category_rounded,
+                      size: 14,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       _l10n.hrTabsDepartment(
@@ -1935,41 +2046,57 @@ class HRPhotosTabState extends State<HRPhotosTab> {
             SizedBox(
               width: double.infinity,
               child: Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: TashilSpacing.sm,
-              runSpacing: TashilSpacing.xs,
-              children: [
-                // TAS-972: only the requester may cancel (the rules allow
-                // its own pending request only); older requests whose
-                // requestedBy is not this user show no button that would fail.
-                if (isPending && perm.requestedBy == widget.hrDelegate.uid)
-                  TextButton.icon(
-                    onPressed: () => _confirmCancelPermission(perm),
-                    icon: Icon(Icons.cancel_outlined, size: 16, color: colorScheme.error),
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TashilSpacing.sm,
+                runSpacing: TashilSpacing.xs,
+                children: [
+                  // TAS-972: only the requester may cancel (the rules allow
+                  // its own pending request only); older requests whose
+                  // requestedBy is not this user show no button that would fail.
+                  if (isPending && perm.requestedBy == widget.hrDelegate.uid)
+                    TextButton.icon(
+                      onPressed: () => _confirmCancelPermission(perm),
+                      icon: Icon(
+                        Icons.cancel_outlined,
+                        size: 16,
+                        color: colorScheme.error,
+                      ),
+                      label: Text(
+                        _l10n.hrTabsCancelRequest,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: colorScheme.error,
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(HrRadius.card),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CapturedPhotosViewScreen(photoPermission: perm),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.collections_rounded, size: 16),
                     label: Text(
-                      _l10n.hrTabsCancelRequest,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colorScheme.error, fontWeight: FontWeight.bold),
+                      _l10n.hrTabsViewPermissionPhotos,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelMedium?.copyWith(),
                     ),
                   ),
-                FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
-                  ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => CapturedPhotosViewScreen(photoPermission: perm),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.collections_rounded, size: 16),
-                  label: Text(_l10n.hrTabsViewPermissionPhotos, style: Theme.of(context).textTheme.labelMedium?.copyWith()),
-                ),
-              ],
-            ),
+                ],
+              ),
             ),
           ],
         ),
@@ -2000,7 +2127,9 @@ class _HRBranchNamesListState extends State<_HRBranchNamesList> {
     final theme = Theme.of(context);
     final text = widget.branchNames.isEmpty
         ? _l10n.hrTabsAllCompanyBranches
-        : widget.branchNames.map(BranchDisplayCache.instance.displayName).join(_l10n.hrTabsListSeparator);
+        : widget.branchNames
+              .map(BranchDisplayCache.instance.displayName)
+              .join(_l10n.hrTabsListSeparator);
 
     return GestureDetector(
       onTap: () {
@@ -2015,13 +2144,17 @@ class _HRBranchNamesListState extends State<_HRBranchNamesList> {
             text,
             style: theme.textTheme.bodySmall,
             maxLines: _isExpanded ? null : 2,
-            overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+            overflow: _isExpanded
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
           ),
           if (text.length > 60 || widget.branchNames.length > 3) ...[
             const SizedBox(height: 2),
             Text(
               // No unicode arrows in labels (m3-kit icons rule).
-              _isExpanded ? _l10n.hrTabsShowLess : _l10n.hrTabsShowMoreBranches(widget.branchNames.length),
+              _isExpanded
+                  ? _l10n.hrTabsShowLess
+                  : _l10n.hrTabsShowMoreBranches(widget.branchNames.length),
               style: HrFont.labelSmallOf(context)?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.bold,
@@ -2059,12 +2192,10 @@ class HrPhotoRequestSheet extends StatefulWidget {
   });
 
   @override
-  State<HrPhotoRequestSheet> createState() =>
-      _HrPhotoRequestSheetState();
+  State<HrPhotoRequestSheet> createState() => _HrPhotoRequestSheetState();
 }
 
-class _HrPhotoRequestSheetState
-    extends State<HrPhotoRequestSheet> {
+class _HrPhotoRequestSheetState extends State<HrPhotoRequestSheet> {
   AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   late DateTime _startDate;
@@ -2115,39 +2246,45 @@ class _HrPhotoRequestSheetState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!framed) ...[
-                  Row(
-                    children: [
-                      // TAS-856: a long title wraps instead of pushing the
-                      // close button off screen.
-                      Expanded(
-                        child: Text(
-                          _l10n.hrTabsSendNewPhotoRequest,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
+                    Row(
+                      children: [
+                        // TAS-856: a long title wraps instead of pushing the
+                        // close button off screen.
+                        Expanded(
+                          child: Text(
+                            _l10n.hrTabsSendNewPhotoRequest,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
-                  const Divider(),
-                  const SizedBox(height: 12),
+                        IconButton(
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).closeButtonTooltip,
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    const SizedBox(height: 12),
                   ],
 
                   // القسم المطلوب للتصوير
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.35,
+                      ),
                       borderRadius: BorderRadius.circular(HrRadius.card),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.5,
+                        ),
                       ),
                     ),
                     child: Column(
@@ -2155,14 +2292,20 @@ class _HrPhotoRequestSheetState
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.category_rounded, color: colorScheme.primary, size: 20),
+                            Icon(
+                              Icons.category_rounded,
+                              color: colorScheme.primary,
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
-                            Flexible(child: Text(
-                              _l10n.hrTabsDepartmentToPhotograph,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: Text(
+                                _l10n.hrTabsDepartmentToPhotograph,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            )),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -2170,8 +2313,15 @@ class _HrPhotoRequestSheetState
                           initialValue: _selectedDepartment,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(HrRadius.card)),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                HrRadius.card,
+                              ),
+                            ),
                             filled: true,
                             fillColor: colorScheme.surface,
                           ),
@@ -2180,7 +2330,8 @@ class _HrPhotoRequestSheetState
                               value: dept.storedValue,
                               child: Text(
                                 dept.label(_l10n),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600,),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                             );
                           }).toList(),
@@ -2199,9 +2350,13 @@ class _HrPhotoRequestSheetState
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer.withValues(alpha: 0.25),
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.25,
+                      ),
                       borderRadius: BorderRadius.circular(HrRadius.card),
-                      border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: colorScheme.primary.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2209,54 +2364,91 @@ class _HrPhotoRequestSheetState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Flexible(child: Row(
-                              children: [
-                                Icon(Icons.timer_rounded, color: colorScheme.primary, size: 20),
-                                const SizedBox(width: 8),
-                                Flexible(child: Text(
-                                  _l10n.hrTabsPermissionDuration,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.timer_rounded,
+                                    color: colorScheme.primary,
+                                    size: 20,
                                   ),
-                                )),
-                              ],
-                            )),
-                            Flexible(child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary,
-                                borderRadius: BorderRadius.circular(HrRadius.button),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      _l10n.hrTabsPermissionDuration,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              child: Text(
-                                _l10n.hrTabsOneMonth,
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onPrimary,
-                                  fontWeight: FontWeight.bold,
+                            ),
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primary,
+                                  borderRadius: BorderRadius.circular(
+                                    HrRadius.button,
+                                  ),
+                                ),
+                                child: Text(
+                                  _l10n.hrTabsOneMonth,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: colorScheme.onPrimary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                 ),
                               ),
-                            )),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Icon(Icons.calendar_today_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+                            Icon(
+                              Icons.calendar_today_rounded,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 6),
-                            Flexible(child: Text(
-                              _l10n.hrTabsStartDate(DateFormat('yyyy-MM-dd').format(_startDate)),
-                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            )),
+                            Flexible(
+                              child: Text(
+                                _l10n.hrTabsStartDate(
+                                  DateFormat('yyyy-MM-dd').format(_startDate),
+                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(Icons.event_available_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+                            Icon(
+                              Icons.event_available_rounded,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 6),
-                            Flexible(child: Text(
-                              _l10n.hrTabsEndDate(DateFormat('yyyy-MM-dd').format(_endDate)),
-                              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                            )),
+                            Flexible(
+                              child: Text(
+                                _l10n.hrTabsEndDate(
+                                  DateFormat('yyyy-MM-dd').format(_endDate),
+                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -2268,9 +2460,13 @@ class _HrPhotoRequestSheetState
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: colorScheme.secondaryContainer.withValues(alpha: 0.25),
+                      color: colorScheme.secondaryContainer.withValues(
+                        alpha: 0.25,
+                      ),
                       borderRadius: BorderRadius.circular(HrRadius.card),
-                      border: Border.all(color: colorScheme.secondary.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: colorScheme.secondary.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2278,23 +2474,34 @@ class _HrPhotoRequestSheetState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Flexible(child: Row(
-                              children: [
-                                Icon(Icons.store_rounded, color: colorScheme.secondary, size: 20),
-                                const SizedBox(width: 8),
-                                Flexible(child: Text(
-                                  _l10n.hrTabsBranchScope,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.store_rounded,
+                                    color: colorScheme.secondary,
+                                    size: 20,
                                   ),
-                                )),
-                              ],
-                            )),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      _l10n.hrTabsBranchScope,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             if (isLoadingBranches)
                               const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             else if (!branchesState.failed)
                               // TAS-856: the count only, so it always shows
@@ -2335,19 +2542,22 @@ class _HrPhotoRequestSheetState
                         ? null
                         : () {
                             widget.photoBloc.add(
-                                  RequestPermissionRequested(
-                                    organizationUID: widget.hrDelegate.organizationUID,
-                                    companyUID: widget.hrDelegate.companyUID,
-                                    companyName: widget.hrDelegate.companyName,
-                                    companyCode: null,
-                                    branchIds: branches.map((b) => b.id).toList(),
-                                    branchNames: branches.map((b) => b.branchName).toList(),
-                                    startDate: _startDate,
-                                    endDate: _endDate,
-                                    requestedBy: widget.hrDelegate.uid,
-                                    department: _selectedDepartment,
-                                  ),
-                                );
+                              RequestPermissionRequested(
+                                organizationUID:
+                                    widget.hrDelegate.organizationUID,
+                                companyUID: widget.hrDelegate.companyUID,
+                                companyName: widget.hrDelegate.companyName,
+                                companyCode: null,
+                                branchIds: branches.map((b) => b.id).toList(),
+                                branchNames: branches
+                                    .map((b) => b.branchName)
+                                    .toList(),
+                                startDate: _startDate,
+                                endDate: _endDate,
+                                requestedBy: widget.hrDelegate.uid,
+                                department: _selectedDepartment,
+                              ),
+                            );
                             Navigator.pop(context);
                           },
                   ),

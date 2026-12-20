@@ -9,38 +9,38 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Delegate _delegate() => Delegate(
-      uid: 'd1',
-      firstName: 'a',
-      middleName: 'b',
-      lastName: 'c',
-      fullName: 'a b c',
-      nationalityID: '1',
-      motherName: 'm',
-      city: 'cairo',
-      phoneNumber: '010',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      birthDate: DateTime(1990),
-      organizationUID: 'o1',
-      organizationName: 'O',
-      companyUID: 'c1',
-      companyName: 'C',
-      status: DelegateStatus.active,
-      delegatePublicId: 'p',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2020),
-      createdBy: 'x',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: UserRole.delegate,
-      allOrganizationNames: const [],
-    );
+  uid: 'd1',
+  firstName: 'a',
+  middleName: 'b',
+  lastName: 'c',
+  fullName: 'a b c',
+  nationalityID: '1',
+  motherName: 'm',
+  city: 'cairo',
+  phoneNumber: '010',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1990),
+  organizationUID: 'o1',
+  organizationName: 'O',
+  companyUID: 'c1',
+  companyName: 'C',
+  status: DelegateStatus.active,
+  delegatePublicId: 'p',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2020),
+  createdBy: 'x',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.delegate,
+  allOrganizationNames: const [],
+);
 
 void main() {
   final signIn = DateTime(2026, 12, 12, 10);
@@ -52,9 +52,10 @@ void main() {
     DateTime? authLastSignIn,
   }) async {
     final fs = FakeFirebaseFirestore();
-    await fs
-        .doc('organizations/o1/companies/c1/delegates/d1')
-        .set({'status': 'active', ...doc});
+    await fs.doc('organizations/o1/companies/c1/delegates/d1').set({
+      'status': 'active',
+      ...doc,
+    });
     return SessionManagementService.checkSessionStatus(
       delegate: _delegate(),
       authLastSignIn: authLastSignIn,
@@ -62,42 +63,70 @@ void main() {
     );
   }
 
-  test('forceLogoutAt before the session started: stays signed in, even with the flag', () async {
-    final r = await check(
-      {'requireReLogin': true, 'forceLogoutAt': before},
-      authLastSignIn: signIn,
-    );
-    expect(r.isValid, isTrue);
-  });
+  test(
+    'forceLogoutAt before the session started: stays signed in, even with the flag',
+    () async {
+      final r = await check({
+        'requireReLogin': true,
+        'forceLogoutAt': before,
+      }, authLastSignIn: signIn);
+      expect(r.isValid, isTrue);
+    },
+  );
 
   test('forceLogoutAt after the session started: signed out', () async {
-    final r = await check(
-      {'requireReLogin': true, 'forceLogoutAt': after, 'forceLogoutReason': 'سبب'},
-      authLastSignIn: signIn,
-    );
+    final r = await check({
+      'requireReLogin': true,
+      'forceLogoutAt': after,
+      'forceLogoutReason': 'سبب',
+    }, authLastSignIn: signIn);
     expect(r.isValid, isFalse);
     expect(r.adminReason, 'سبب');
   });
 
-  test('flag cleared by the server but a newer stamp: still signed out', () async {
-    final r = await check(
-      {'requireReLogin': false, 'forceLogoutAt': after},
-      authLastSignIn: signIn,
-    );
-    expect(r.isValid, isFalse);
-  });
+  test(
+    'flag cleared by the server but a newer stamp: still signed out',
+    () async {
+      final r = await check({
+        'requireReLogin': false,
+        'forceLogoutAt': after,
+      }, authLastSignIn: signIn);
+      expect(r.isValid, isFalse);
+    },
+  );
 
   test('no forceLogoutAt (old data): the flag decides as before', () async {
-    expect((await check({'requireReLogin': true}, authLastSignIn: signIn)).isValid, isFalse);
-    expect((await check({'requireReLogin': false}, authLastSignIn: signIn)).isValid, isTrue);
+    expect(
+      (await check({'requireReLogin': true}, authLastSignIn: signIn)).isValid,
+      isFalse,
+    );
+    expect(
+      (await check({'requireReLogin': false}, authLastSignIn: signIn)).isValid,
+      isTrue,
+    );
     expect((await check({}, authLastSignIn: signIn)).isValid, isTrue);
   });
 
-  test('no sign-in time: an old stamp does not loop (TAS-273), the flag decides', () async {
-    // createdAt is 2020, so comparing the stamp with it would sign out forever.
-    expect((await check({'requireReLogin': false, 'forceLogoutAt': before})).isValid, isTrue);
-    expect((await check({'requireReLogin': true, 'forceLogoutAt': before})).isValid, isFalse);
-  });
+  test(
+    'no sign-in time: an old stamp does not loop (TAS-273), the flag decides',
+    () async {
+      // createdAt is 2020, so comparing the stamp with it would sign out forever.
+      expect(
+        (await check({
+          'requireReLogin': false,
+          'forceLogoutAt': before,
+        })).isValid,
+        isTrue,
+      );
+      expect(
+        (await check({
+          'requireReLogin': true,
+          'forceLogoutAt': before,
+        })).isValid,
+        isFalse,
+      );
+    },
+  );
 
   test('delegateForceLogoutApplies table', () {
     final at = DateTime(2026, 12, 12, 11);
@@ -115,9 +144,17 @@ void main() {
   });
 
   test('ForceLogoutPersonResult reads the callable result', () {
-    final one = ForceLogoutPersonResult.fromData({'updated': 1, 'skipped': 0, 'matched': false});
+    final one = ForceLogoutPersonResult.fromData({
+      'updated': 1,
+      'skipped': 0,
+      'matched': false,
+    });
     expect(one.singleCopyOnly, isTrue);
-    final all = ForceLogoutPersonResult.fromData({'updated': 3, 'skipped': 1, 'matched': true});
+    final all = ForceLogoutPersonResult.fromData({
+      'updated': 3,
+      'skipped': 1,
+      'matched': true,
+    });
     expect(all.singleCopyOnly, isFalse);
     expect(all.updated, 3);
     expect(all.skipped, 1);

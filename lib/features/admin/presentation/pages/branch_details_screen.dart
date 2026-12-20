@@ -17,6 +17,7 @@ import 'package:delegate_app/core/widgets/app_snack_bar.dart';
 import 'package:delegate_app/features/admin/data/services/branch_attendance_qr_service.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class BranchDetailsScreen extends StatelessWidget {
   final BranchModel branch;
 
@@ -122,10 +123,8 @@ class _BranchDetailsViewState extends State<_BranchDetailsView> {
   Future<void> _editBranch() async {
     final updated = await Navigator.of(context).push<BranchModel>(
       MaterialPageRoute(
-        builder: (_) => AddBranchScreen(
-          showAppBar: true,
-          branchToEdit: _branch,
-        ),
+        builder: (_) =>
+            AddBranchScreen(showAppBar: true, branchToEdit: _branch),
       ),
     );
 
@@ -335,7 +334,9 @@ class _BranchDetailsViewState extends State<_BranchDetailsView> {
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
-                                          color: theme.colorScheme.onPrimaryContainer,
+                                          color: theme
+                                              .colorScheme
+                                              .onPrimaryContainer,
                                         ),
                                       ),
                                     ],

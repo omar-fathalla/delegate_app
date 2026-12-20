@@ -82,6 +82,7 @@ class HrHomeOverviewActions {
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenAttendanceLog;
   final VoidCallback onOpenDelegates;
+
   /// Null hides «إضافة مندوب» (HR users, TAS-74).
   final VoidCallback? onAddDelegate;
   final VoidCallback onHowToLink;
@@ -364,9 +365,8 @@ class _UnreadNotifications extends StatefulWidget {
     return scope?.count ?? 0;
   }
 
-  static _UnreadNotificationsState? of(BuildContext context) => context
-      .getInheritedWidgetOfExactType<_UnreadNotificationsScope>()
-      ?.state;
+  static _UnreadNotificationsState? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_UnreadNotificationsScope>()?.state;
 
   @override
   State<_UnreadNotifications> createState() => _UnreadNotificationsState();
@@ -790,7 +790,9 @@ class _AbsentList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
           child: HrCardTitle(
             icon: Icons.person_off_outlined,
-            text: AppLocalizations.of(context)!.hrShellAbsentToday(absent.length),
+            text: AppLocalizations.of(
+              context,
+            )!.hrShellAbsentToday(absent.length),
           ),
         ),
         Flexible(
@@ -868,7 +870,9 @@ class _AbsentList extends StatelessWidget {
                       shape: const RoundedRectangleBorder(),
                       minimumSize: const Size.fromHeight(48),
                     ),
-                    child: Text(AppLocalizations.of(context)!.hrShellViewDelegates),
+                    child: Text(
+                      AppLocalizations.of(context)!.hrShellViewDelegates,
+                    ),
                   ),
                 ),
               ],

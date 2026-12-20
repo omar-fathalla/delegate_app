@@ -69,7 +69,9 @@ class AdminDesktopHomeGridWeb extends StatelessWidget {
         columns: 2,
       ),
     );
-    final promo = data.isCompanySupervisor ? AdminHomePromoCard(adminDelegate: d) : null;
+    final promo = data.isCompanySupervisor
+        ? AdminHomePromoCard(adminDelegate: d)
+        : null;
     final quick = AdminHomeQuickActions(adminDelegate: d);
 
     Widget pair(Widget a, Widget? b, {int fa = 8, int fb = 4}) => b == null
@@ -125,13 +127,13 @@ class _DeskCard extends StatelessWidget {
   const _DeskCard({required this.child});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: child,
-      );
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: child,
+  );
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -141,14 +143,18 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Row(children: [
-      Icon(icon, color: cs.primary, fill: 1),
-      const SizedBox(width: 8),
-      Text(text,
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold, color: cs.onSurface)),
-    ]);
+    return Row(
+      children: [
+        Icon(icon, color: cs.primary, fill: 1),
+        const SizedBox(width: 8),
+        Text(
+          text,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: cs.onSurface,
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -159,30 +159,36 @@ void main() {
   });
 
   group('AttendanceAdjustmentRecord', () {
-    test('fromFirestore keeps the stored values (no Arabic defaults)', () async {
-      final fs = await _store();
-      final snap = await fs
-          .collection(kAttendanceAdjustmentLogsCollection)
-          .doc('tas955-null')
-          .get();
-      final r = AttendanceAdjustmentRecord.fromFirestore(snap);
-      expect(r.branchName, '');
-      expect(r.branchText(_en), 'Unspecified');
+    test(
+      'fromFirestore keeps the stored values (no Arabic defaults)',
+      () async {
+        final fs = await _store();
+        final snap = await fs
+            .collection(kAttendanceAdjustmentLogsCollection)
+            .doc('tas955-null')
+            .get();
+        final r = AttendanceAdjustmentRecord.fromFirestore(snap);
+        expect(r.branchName, '');
+        expect(r.branchText(_en), 'Unspecified');
 
-      await fs
-          .collection(kAttendanceAdjustmentLogsCollection)
-          .doc('bare')
-          .set({'companyUID': 'co-tas955'});
-      final bare = AttendanceAdjustmentRecord.fromFirestore(
-        await fs.collection(kAttendanceAdjustmentLogsCollection).doc('bare').get(),
-      );
-      expect(bare.delegateName, '');
-      expect(bare.adjustedByName, '');
-      expect(bare.delegateNameText(_en), 'Unknown');
-      expect(bare.delegateNameText(_ar), 'غير معروف');
-      expect(bare.adjustedByNameText(_en), 'HR officer');
-      expect(bare.adjustedByNameText(_ar), 'مسؤول الموارد البشرية');
-    });
+        await fs
+            .collection(kAttendanceAdjustmentLogsCollection)
+            .doc('bare')
+            .set({'companyUID': 'co-tas955'});
+        final bare = AttendanceAdjustmentRecord.fromFirestore(
+          await fs
+              .collection(kAttendanceAdjustmentLogsCollection)
+              .doc('bare')
+              .get(),
+        );
+        expect(bare.delegateName, '');
+        expect(bare.adjustedByName, '');
+        expect(bare.delegateNameText(_en), 'Unknown');
+        expect(bare.delegateNameText(_ar), 'غير معروف');
+        expect(bare.adjustedByNameText(_en), 'HR officer');
+        expect(bare.adjustedByNameText(_ar), 'مسؤول الموارد البشرية');
+      },
+    );
 
     test('search «Unspecified» finds every record without a branch', () {
       for (final raw in ['', kUnspecifiedBranchPlaceholder]) {
@@ -196,8 +202,9 @@ void main() {
       expect(real.matchesSearch('fake branch', _en), isTrue);
       // The stored placeholder still matches its raw Arabic in English.
       expect(
-        _record(branchName: kUnspecifiedBranchPlaceholder)
-            .matchesSearch('غير محدد', _en),
+        _record(
+          branchName: kUnspecifiedBranchPlaceholder,
+        ).matchesSearch('غير محدد', _en),
         isTrue,
       );
     });
@@ -206,7 +213,11 @@ void main() {
       final records = [
         _record(branchName: ''),
         _record(branchName: kUnspecifiedBranchPlaceholder),
-        _record(branchName: 'Fake Branch', delegateName: '', adjustedByName: ''),
+        _record(
+          branchName: 'Fake Branch',
+          delegateName: '',
+          adjustedByName: '',
+        ),
       ];
       String csv(AppLocalizations l10n, String lang) =>
           buildAttendanceAdjustmentsCsv(

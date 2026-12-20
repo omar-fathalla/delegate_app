@@ -53,20 +53,23 @@ class PrivateLabelDayModel extends PrivateLabelDay {
 
   /// Plain JSON (no Firestore sentinels) — safe for both local cache and server.
   Map<String, dynamic> toJson() => {
-        'organizationUID': organizationUID,
-        'companyUID': companyUID,
-        'delegateUid': delegateUid,
-        'delegateName': delegateName,
-        'date': date,
-        'month': month,
-        'type': type.name,
-        'auditsCount': auditsCount,
-        'rejectedCount': rejectedCount,
-        'branchNames': branchNames,
-      };
+    'organizationUID': organizationUID,
+    'companyUID': companyUID,
+    'delegateUid': delegateUid,
+    'delegateName': delegateName,
+    'date': date,
+    'month': month,
+    'type': type.name,
+    'auditsCount': auditsCount,
+    'rejectedCount': rejectedCount,
+    'branchNames': branchNames,
+  };
 
   Map<String, dynamic> toLocalJson() => {'id': id, ...toJson()};
 
   factory PrivateLabelDayModel.fromLocalJson(Map<String, dynamic> json) =>
-      PrivateLabelDayModel.fromJson(json, PrivateLabelJson.parseString(json['id']));
+      PrivateLabelDayModel.fromJson(
+        json,
+        PrivateLabelJson.parseString(json['id']),
+      );
 }

@@ -87,7 +87,8 @@ class UserWalletScreen extends StatelessWidget {
             final viewer = authSnapshot.data?.fold((l) => null, (r) => r);
             final isSuperAdmin = viewer?.role == UserRole.superAdmin;
             final isAccountant = viewer?.role == UserRole.accountant;
-            final isFayez = viewer?.phoneNumber == '01001989360' ||
+            final isFayez =
+                viewer?.phoneNumber == '01001989360' ||
                 (viewer?.fullName.toLowerCase().contains('fayez') ?? false);
             final isAuthorized = isSuperAdmin || isAccountant || isFayez;
 
@@ -98,8 +99,11 @@ class UserWalletScreen extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.lock_outline_rounded,
-                          size: 64, color: colorScheme.error),
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 64,
+                        color: colorScheme.error,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         'غير مصرح بعرض المحفظة',
@@ -127,7 +131,9 @@ class UserWalletScreen extends StatelessWidget {
               stream: dataSource.streamUserWallet(targetUserId),
               builder: (context, walletSnapshot) {
                 if (walletSnapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator.adaptive());
+                  return const Center(
+                    child: CircularProgressIndicator.adaptive(),
+                  );
                 }
 
                 final wallet = walletSnapshot.data;
@@ -142,8 +148,11 @@ class UserWalletScreen extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.lock_outline_rounded,
-                              size: 64, color: colorScheme.outline),
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 64,
+                            color: colorScheme.outline,
+                          ),
                           const SizedBox(height: 16),
                           Text(
                             'المحفظة غير مفعلة حالياً',
@@ -183,95 +192,105 @@ class UserWalletScreen extends StatelessWidget {
                       ),
                     ),
 
-                // 2. Transactions Header
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.history_rounded,
-                            size: 20, color: colorScheme.primary),
-                        const SizedBox(width: 8),
-                        Text(
-                          'سجل حركات المحفظة والتسويات',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                    // 2. Transactions Header
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 8,
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 3. Transactions Stream List
-                StreamBuilder<List<WalletTransactionModel>>(
-                  stream: dataSource.streamUserTransactions(targetUserId),
-                  builder: (context, transSnapshot) {
-                    if (transSnapshot.connectionState ==
-                        ConnectionState.waiting) {
-                      return const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.all(32.0),
-                          child: Center(
-                              child: CircularProgressIndicator.adaptive()),
-                        ),
-                      );
-                    }
-
-                    final transactions = transSnapshot.data ?? [];
-
-                    if (transactions.isEmpty) {
-                      return SliverToBoxAdapter(
-                        child: Container(
-                          margin: const EdgeInsets.all(24),
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant
-                                  .withValues(alpha: 0.4),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.history_rounded,
+                              size: 20,
+                              color: colorScheme.primary,
                             ),
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(Icons.receipt_long_rounded,
-                                  size: 42, color: colorScheme.outline),
-                              const SizedBox(height: 10),
-                              Text(
-                                'لا توجد حركات مسجلة حتى الآن',
-                                style: TextStyle(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'سجل حركات المحفظة والتسويات',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-
-                    return SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final tx = transactions[index];
-                            return _buildTransactionTile(
-                              tx: tx,
-                              theme: theme,
-                              colorScheme: colorScheme,
-                            );
-                          },
-                          childCount: transactions.length,
+                            ),
+                          ],
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+
+                    // 3. Transactions Stream List
+                    StreamBuilder<List<WalletTransactionModel>>(
+                      stream: dataSource.streamUserTransactions(targetUserId),
+                      builder: (context, transSnapshot) {
+                        if (transSnapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.all(32.0),
+                              child: Center(
+                                child: CircularProgressIndicator.adaptive(),
+                              ),
+                            ),
+                          );
+                        }
+
+                        final transactions = transSnapshot.data ?? [];
+
+                        if (transactions.isEmpty) {
+                          return SliverToBoxAdapter(
+                            child: Container(
+                              margin: const EdgeInsets.all(24),
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.3),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.4,
+                                  ),
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.receipt_long_rounded,
+                                    size: 42,
+                                    color: colorScheme.outline,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'لا توجد حركات مسجلة حتى الآن',
+                                    style: TextStyle(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+
+                        return SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate((
+                              context,
+                              index,
+                            ) {
+                              final tx = transactions[index];
+                              return _buildTransactionTile(
+                                tx: tx,
+                                theme: theme,
+                                colorScheme: colorScheme,
+                              );
+                            }, childCount: transactions.length),
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 );
               },
@@ -345,8 +364,10 @@ class UserWalletScreen extends StatelessWidget {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: hasBalance
                       ? colorScheme.onPrimary.withValues(alpha: 0.22)
@@ -403,14 +424,20 @@ class UserWalletScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Divider(color: colorScheme.onPrimary.withValues(alpha: 0.25), height: 1),
+          Divider(
+            color: colorScheme.onPrimary.withValues(alpha: 0.25),
+            height: 1,
+          ),
           const SizedBox(height: 14),
 
           // Bottom Metric: إجمالي المنصرف فقط
           Row(
             children: [
-              Icon(Icons.payments_outlined,
-                  size: 16, color: colorScheme.onPrimary.withValues(alpha: 0.85)),
+              Icon(
+                Icons.payments_outlined,
+                size: 16,
+                color: colorScheme.onPrimary.withValues(alpha: 0.85),
+              ),
               const SizedBox(width: 8),
               Text(
                 'إجمالي المنصرف:',

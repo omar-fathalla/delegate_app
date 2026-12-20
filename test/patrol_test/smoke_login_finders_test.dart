@@ -19,9 +19,8 @@ void main() {
   });
 
   test('delegate vs staff field keys are mutually exclusive second fields', () {
-    expect(
-      const ['login_national_id'],
-      isNot(contains('login_staff_password')),
-    );
+    expect(const [
+      'login_national_id',
+    ], isNot(contains('login_staff_password')));
   });
 }

@@ -11,40 +11,39 @@ Delegate _d({
   String orgUid = 'seed-fake-hr-org',
   String orgName = 'Fake Test Organization',
   List<String> allOrgs = const [],
-}) =>
-    Delegate(
-      uid: uid,
-      firstName: 'Fake',
-      middleName: '',
-      lastName: 'Delegate',
-      fullName: 'Fake Delegate',
-      nationalityID: '',
-      motherName: '',
-      city: '',
-      phoneNumber: '01000000000',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      paymentAmount: 0,
-      birthDate: DateTime(1990),
-      organizationUID: orgUid,
-      organizationName: orgName,
-      allOrganizationNames: allOrgs,
-      companyUID: 'seed-fake-co-alpha',
-      companyName: 'Fake Company Alpha',
-      status: DelegateStatus.active,
-      delegatePublicId: '',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026),
-      createdBy: 'seed',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      version: 1,
-      documents: const [],
-      role: role,
-    );
+}) => Delegate(
+  uid: uid,
+  firstName: 'Fake',
+  middleName: '',
+  lastName: 'Delegate',
+  fullName: 'Fake Delegate',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000000',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  paymentAmount: 0,
+  birthDate: DateTime(1990),
+  organizationUID: orgUid,
+  organizationName: orgName,
+  allOrganizationNames: allOrgs,
+  companyUID: 'seed-fake-co-alpha',
+  companyName: 'Fake Company Alpha',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'seed',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
 
 void main() {
   group('isFathallaDelegate (one definition)', () {
@@ -66,12 +65,18 @@ void main() {
     test('other chains and empty fields', () {
       expect(isFathallaDelegate(_d()), isFalse);
       expect(isFathallaDelegate(_d(orgUid: '', orgName: '')), isFalse);
-      expect(isFathallaDelegate(_d(allOrgs: const ['', 'Fake Chain'])), isFalse);
+      expect(
+        isFathallaDelegate(_d(allOrgs: const ['', 'Fake Chain'])),
+        isFalse,
+      );
     });
   });
 
   group('profileCanRequestDelete', () {
-    final supervisor = _d(uid: 'seed-fake-supervisor-alpha', role: UserRole.admin);
+    final supervisor = _d(
+      uid: 'seed-fake-supervisor-alpha',
+      role: UserRole.admin,
+    );
 
     test('company supervisor: request for a delegate of another chain', () {
       expect(profileCanRequestDelete(viewer: supervisor, target: _d()), isTrue);
@@ -81,12 +86,21 @@ void main() {
     test('also for a Fathalla delegate, direct or linked', () {
       final linked = _d(allOrgs: const ['فتح الله (تجريبي)']);
       final direct = _d(orgName: 'فتح الله ماركت');
-      expect(profileCanRequestDelete(viewer: supervisor, target: linked), isTrue);
-      expect(profileCanRequestDelete(viewer: supervisor, target: direct), isTrue);
+      expect(
+        profileCanRequestDelete(viewer: supervisor, target: linked),
+        isTrue,
+      );
+      expect(
+        profileCanRequestDelete(viewer: supervisor, target: direct),
+        isTrue,
+      );
     });
 
     test('not for itself, not for other roles, not signed out', () {
-      expect(profileCanRequestDelete(viewer: supervisor, target: supervisor), isFalse);
+      expect(
+        profileCanRequestDelete(viewer: supervisor, target: supervisor),
+        isFalse,
+      );
       for (final role in [
         UserRole.superAdmin,
         UserRole.organizationAdmin,
@@ -94,7 +108,10 @@ void main() {
         UserRole.delegate,
       ]) {
         expect(
-          profileCanRequestDelete(viewer: _d(uid: 'v', role: role), target: _d()),
+          profileCanRequestDelete(
+            viewer: _d(uid: 'v', role: role),
+            target: _d(),
+          ),
           isFalse,
           reason: '$role',
         );

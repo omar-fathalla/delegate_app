@@ -286,10 +286,7 @@ void main() {
     await pump(t);
     final c = card('seed-fake-tas640-d1');
     final icon = find.descendant(of: c, matching: find.byType(Tooltip)).first;
-    final chain = find.descendant(
-      of: c,
-      matching: find.text('Fake Chain A'),
-    );
+    final chain = find.descendant(of: c, matching: find.text('Fake Chain A'));
     expect(chain, findsOneWidget);
     expect((t.getCenter(icon).dy - t.getCenter(chain).dy).abs(), lessThan(12));
   });

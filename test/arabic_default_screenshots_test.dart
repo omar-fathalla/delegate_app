@@ -8,7 +8,9 @@ import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Arabic default chrome shows RTL role/nav labels', (tester) async {
+  testWidgets('Arabic default chrome shows RTL role/nav labels', (
+    tester,
+  ) async {
     final l10n = lookupAppLocalizations(const Locale('ar'));
 
     await tester.pumpWidget(

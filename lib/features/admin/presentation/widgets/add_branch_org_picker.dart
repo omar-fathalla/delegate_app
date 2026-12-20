@@ -52,10 +52,11 @@ class AddBranchOrgName extends StatelessWidget {
         title,
         Text(
           subtitle,
-          style: subtitleStyle ??
+          style:
+              subtitleStyle ??
               Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
         ),
       ],
     );
@@ -95,8 +96,9 @@ class _AddBranchOrgPickerSheetState extends State<AddBranchOrgPickerSheet> {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
     final filtered = widget.organizations
-        .where((org) =>
-            matchesOrgQuery(org['name'] as String? ?? '', _query, l10n))
+        .where(
+          (org) => matchesOrgQuery(org['name'] as String? ?? '', _query, l10n),
+        )
         .toList();
 
     return Column(
@@ -135,10 +137,13 @@ class _AddBranchOrgPickerSheetState extends State<AddBranchOrgPickerSheet> {
               hintStyle: GoogleFonts.cairo(fontSize: 14),
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
-              fillColor:
-                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
@@ -190,8 +195,9 @@ class _AddBranchOrgPickerSheetState extends State<AddBranchOrgPickerSheet> {
                       title: Text(
                         localizeChainName(name, l10n),
                         style: GoogleFonts.cairo(
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
                           color: isSelected
                               ? colorScheme.primary
                               : colorScheme.onSurface,
@@ -202,8 +208,10 @@ class _AddBranchOrgPickerSheetState extends State<AddBranchOrgPickerSheet> {
                         null => null,
                       },
                       trailing: isSelected
-                          ? Icon(Icons.check_circle_rounded,
-                              color: colorScheme.primary)
+                          ? Icon(
+                              Icons.check_circle_rounded,
+                              color: colorScheme.primary,
+                            )
                           : null,
                       onTap: () => widget.onSelected(uid, name),
                     );

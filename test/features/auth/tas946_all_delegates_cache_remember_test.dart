@@ -101,7 +101,9 @@ void main() {
       return const Right(null);
     });
     when(() => repo.cacheDelegate(any())).thenAnswer((inv) async {
-      await local.cacheDelegateData(inv.positionalArguments[0] as DelegateModel);
+      await local.cacheDelegateData(
+        inv.positionalArguments[0] as DelegateModel,
+      );
       return const Right(null);
     });
     login = _MockLogin();
@@ -151,18 +153,20 @@ void main() {
   );
 
   group('login', () {
-    test('without «تذكرني»: nothing on the device, the list is in memory',
-        () async {
-      when(() => login(any())).thenAnswer((_) async => Right([_chainA]));
-      final b = bloc();
-      b.add(request(remember: false));
-      await b.stream.firstWhere((s) => s is AuthAuthenticated);
+    test(
+      'without «تذكرني»: nothing on the device, the list is in memory',
+      () async {
+        when(() => login(any())).thenAnswer((_) async => Right([_chainA]));
+        final b = bloc();
+        b.add(request(remember: false));
+        await b.stream.firstWhere((s) => s is AuthAuthenticated);
 
-      expect(prefs.getString(cachedAllDelegatesKey), isNull);
-      expect(prefs.getString(cachedDelegateKey), isNull);
-      expect(heldOrgs(), ['o-a']);
-      await b.close();
-    });
+        expect(prefs.getString(cachedAllDelegatesKey), isNull);
+        expect(prefs.getString(cachedDelegateKey), isNull);
+        expect(heldOrgs(), ['o-a']);
+        await b.close();
+      },
+    );
 
     test('with «تذكرني»: the list is saved with the user', () async {
       when(() => login(any())).thenAnswer((_) async => Right([_chainA]));
@@ -176,15 +180,21 @@ void main() {
     });
 
     test('several chains, picked without «تذكرني»: nothing saved', () async {
-      when(() => login(any())).thenAnswer((_) async => Right([_chainA, _chainB]));
+      when(
+        () => login(any()),
+      ).thenAnswer((_) async => Right([_chainA, _chainB]));
       final b = bloc();
       b.add(request(remember: false));
-      final pick = await b.stream.firstWhere(
-        (s) => s is AuthOrganizationSelectionRequired,
-      ) as AuthOrganizationSelectionRequired;
+      final pick =
+          await b.stream.firstWhere(
+                (s) => s is AuthOrganizationSelectionRequired,
+              )
+              as AuthOrganizationSelectionRequired;
       expect(prefs.getString(cachedAllDelegatesKey), isNull);
 
-      b.add(OrganizationSelected(delegate: pick.delegates.last, rememberMe: false));
+      b.add(
+        OrganizationSelected(delegate: pick.delegates.last, rememberMe: false),
+      );
       await b.stream.firstWhere((s) => s is AuthAuthenticated);
 
       expect(prefs.getString(cachedAllDelegatesKey), isNull);
@@ -193,16 +203,22 @@ void main() {
     });
 
     test('several chains, picked with «تذكرني»: both chains saved', () async {
-      when(() => login(any())).thenAnswer((_) async => Right([_chainA, _chainB]));
+      when(
+        () => login(any()),
+      ).thenAnswer((_) async => Right([_chainA, _chainB]));
       final b = bloc();
       b.add(request(remember: true));
-      final pick = await b.stream.firstWhere(
-        (s) => s is AuthOrganizationSelectionRequired,
-      ) as AuthOrganizationSelectionRequired;
+      final pick =
+          await b.stream.firstWhere(
+                (s) => s is AuthOrganizationSelectionRequired,
+              )
+              as AuthOrganizationSelectionRequired;
       // Not saved before the chain is picked (that is where the user is).
       expect(prefs.getString(cachedAllDelegatesKey), isNull);
 
-      b.add(OrganizationSelected(delegate: pick.delegates.last, rememberMe: true));
+      b.add(
+        OrganizationSelected(delegate: pick.delegates.last, rememberMe: true),
+      );
       await b.stream.firstWhere((s) => s is AuthAuthenticated);
 
       expect(savedOrgs(), ['o-a', 'o-b']);
@@ -245,24 +261,27 @@ void main() {
   });
 
   group('old data and logout', () {
-    test('auto-login with no saved user removes a list an older build left',
-        () async {
-      SharedPreferences.setMockInitialValues({
-        cachedAllDelegatesKey: json.encode([_chainA.toLocalJson()]),
-      });
-      prefs = await SharedPreferences.getInstance();
-      local = AuthLocalDataSourceImpl(sharedPreferences: prefs);
-      when(() => check(any()))
-          .thenAnswer((_) async => const Left(CacheFailure('no user')));
-      final b = bloc();
-      b.add(CheckAutoLoginRequested());
-      await b.stream.firstWhere((s) => s is AuthUnauthenticated);
-      await pumpEventQueue();
+    test(
+      'auto-login with no saved user removes a list an older build left',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          cachedAllDelegatesKey: json.encode([_chainA.toLocalJson()]),
+        });
+        prefs = await SharedPreferences.getInstance();
+        local = AuthLocalDataSourceImpl(sharedPreferences: prefs);
+        when(
+          () => check(any()),
+        ).thenAnswer((_) async => const Left(CacheFailure('no user')));
+        final b = bloc();
+        b.add(CheckAutoLoginRequested());
+        await b.stream.firstWhere((s) => s is AuthUnauthenticated);
+        await pumpEventQueue();
 
-      expect(prefs.getString(cachedAllDelegatesKey), isNull);
-      verifyNever(() => logout(any()));
-      await b.close();
-    });
+        expect(prefs.getString(cachedAllDelegatesKey), isNull);
+        verifyNever(() => logout(any()));
+        await b.close();
+      },
+    );
 
     test('a remembered user keeps the saved list through auto-login', () async {
       SharedPreferences.setMockInitialValues({

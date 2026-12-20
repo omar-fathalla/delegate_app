@@ -45,14 +45,20 @@ Future<Map<String, dynamic>> _request(FakeFirebaseFirestore db) async =>
     (await db.collection('device_unbind_requests').doc('r1').get()).data()!;
 
 void main() {
-  test('a pending request is approved and the mirrored binding cleared', () async {
-    final db = await _db('pending');
-    await _approve(db);
-    final r = await _request(db);
-    expect(r['status'], 'approved');
-    expect(r['notifyByServer'], isTrue);
-    expect((await db.doc(_delegatePath).get()).data()!['boundDeviceId'], isNull);
-  });
+  test(
+    'a pending request is approved and the mirrored binding cleared',
+    () async {
+      final db = await _db('pending');
+      await _approve(db);
+      final r = await _request(db);
+      expect(r['status'], 'approved');
+      expect(r['notifyByServer'], isTrue);
+      expect(
+        (await db.doc(_delegatePath).get()).data()!['boundDeviceId'],
+        isNull,
+      );
+    },
+  );
 
   test('a pending request is rejected', () async {
     final db = await _db('pending');
@@ -65,19 +71,30 @@ void main() {
       final db = await _db(closed);
       await expectLater(
         _approve(db),
-        throwsA(isA<UnbindRequestClosedException>()
-            .having((e) => e.status, 'status', closed)),
+        throwsA(
+          isA<UnbindRequestClosedException>().having(
+            (e) => e.status,
+            'status',
+            closed,
+          ),
+        ),
       );
       final r = await _request(db);
       expect(r['status'], closed);
       expect(r.containsKey('notifyByServer'), isFalse);
       // The mirrored binding of the delegate is left alone.
-      expect((await db.doc(_delegatePath).get()).data()!['boundDeviceId'], 'aid_old');
+      expect(
+        (await db.doc(_delegatePath).get()).data()!['boundDeviceId'],
+        'aid_old',
+      );
     });
 
     test('reject on a $closed request: refused, nothing changes', () async {
       final db = await _db(closed);
-      await expectLater(_reject(db), throwsA(isA<UnbindRequestClosedException>()));
+      await expectLater(
+        _reject(db),
+        throwsA(isA<UnbindRequestClosedException>()),
+      );
       final r = await _request(db);
       expect(r['status'], closed);
       expect(r.containsKey('rejectReason'), isFalse);
@@ -89,7 +106,13 @@ void main() {
     await db.collection('device_unbind_requests').doc('r1').delete();
     await expectLater(
       _approve(db),
-      throwsA(isA<UnbindRequestClosedException>().having((e) => e.status, 'status', '')),
+      throwsA(
+        isA<UnbindRequestClosedException>().having(
+          (e) => e.status,
+          'status',
+          '',
+        ),
+      ),
     );
   });
 }

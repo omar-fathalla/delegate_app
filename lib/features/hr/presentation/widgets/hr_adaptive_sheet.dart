@@ -106,7 +106,8 @@ Future<T?> showHrAdaptiveSheet<T>({
     barrierDismissible: barrierDismissible,
     useRootNavigator: useRootNavigator,
     barrierLabel:
-        AppLocalizations.of(context)?.hrShellCloseNamed(title) ?? 'إغلاق $title',
+        AppLocalizations.of(context)?.hrShellCloseNamed(title) ??
+        'إغلاق $title',
     builder: (sheetContext) => HrSheetFrame(
       title: title,
       layout: HrSheetLayout.side,
@@ -136,9 +137,7 @@ Future<T?> showHrSideSheet<T>({
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32),
       dismissible: barrierDismissible,
       label:
-          barrierLabel ??
-          AppLocalizations.of(context)?.closeAction ??
-          'إغلاق',
+          barrierLabel ?? AppLocalizations.of(context)?.closeAction ?? 'إغلاق',
       builder: (ctx) => Directionality(
         textDirection: direction,
         child: HrSideSheetSurface(width: width, child: builder(ctx)),

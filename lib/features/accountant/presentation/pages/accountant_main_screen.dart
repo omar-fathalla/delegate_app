@@ -57,10 +57,8 @@ class _AccountantMainScreenState extends State<AccountantMainScreen> {
         // Policy: Settings MUST always be the last item in the menu
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => SettingsScreen(
-              delegate: delegate,
-              showAppBar: true,
-            ),
+            builder: (_) =>
+                SettingsScreen(delegate: delegate, showAppBar: true),
           ),
         );
         break;
@@ -87,7 +85,11 @@ class _AccountantMainScreenState extends State<AccountantMainScreen> {
             value: 'profile',
             child: Row(
               children: [
-                Icon(Icons.person_outline_rounded, color: colorScheme.primary, size: 20),
+                Icon(
+                  Icons.person_outline_rounded,
+                  color: colorScheme.primary,
+                  size: 20,
+                ),
                 const SizedBox(width: 12),
                 Text(l10n.profile),
               ],
@@ -109,7 +111,11 @@ class _AccountantMainScreenState extends State<AccountantMainScreen> {
             value: 'settings',
             child: Row(
               children: [
-                Icon(Icons.settings_outlined, color: colorScheme.onSurfaceVariant, size: 20),
+                Icon(
+                  Icons.settings_outlined,
+                  color: colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
                 const SizedBox(width: 12),
                 Text(l10n.settings),
               ],
@@ -125,7 +131,9 @@ class _AccountantMainScreenState extends State<AccountantMainScreen> {
             onNavigateToTab: _onTabSelected,
           ),
           _loadedTabs.contains(1)
-              ? SuperAdminSubscriptionFinancialReportScreen(adminDelegate: delegate)
+              ? SuperAdminSubscriptionFinancialReportScreen(
+                  adminDelegate: delegate,
+                )
               : const SizedBox.shrink(),
           _loadedTabs.contains(2)
               ? AccountantBeneficiaryWalletsTab(accountantDelegate: delegate)
@@ -235,7 +243,10 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(20),
@@ -264,38 +275,51 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                   stream: _collectionsStream,
                   builder: (context, collectionsSnapshot) {
                     final allWallets = walletSnapshot.data ?? [];
-                    final collectionsMetrics = collectionsSnapshot.data ??
+                    final collectionsMetrics =
+                        collectionsSnapshot.data ??
                         const CollectionsRemainingMetrics();
 
-                    final accountantWallet = allWallets.cast<UserWalletModel?>().firstWhere(
-                      (w) => w != null && (
-                             w.userPhone == '01001989360' ||
-                             w.userId == 'oO6aifjJKXcAtNYj8EZV7BX7Sav1' ||
-                             w.userId == widget.delegate.uid ||
-                             w.userRole.toLowerCase().contains('accountant') ||
-                             w.userName.toLowerCase().contains('fayez')),
-                      orElse: () => null,
-                    );
+                    final accountantWallet = allWallets
+                        .cast<UserWalletModel?>()
+                        .firstWhere(
+                          (w) =>
+                              w != null &&
+                              (w.userPhone == '01001989360' ||
+                                  w.userId == 'oO6aifjJKXcAtNYj8EZV7BX7Sav1' ||
+                                  w.userId == widget.delegate.uid ||
+                                  w.userRole.toLowerCase().contains(
+                                    'accountant',
+                                  ) ||
+                                  w.userName.toLowerCase().contains('fayez')),
+                          orElse: () => null,
+                        );
 
                     final dedicatedWalletBalance = accountantWallet != null
                         ? accountantWallet.currentBalance
                         : (allWallets.isNotEmpty
-                            ? allWallets.fold<double>(0.0, (sum, w) => sum + w.currentBalance)
-                            : 0.0);
+                              ? allWallets.fold<double>(
+                                  0.0,
+                                  (sum, w) => sum + w.currentBalance,
+                                )
+                              : 0.0);
 
                     final dedicatedWalletPaid = accountantWallet != null
                         ? accountantWallet.totalPaid
                         : 0.0;
 
-                    final collectionsShare = collectionsMetrics.accountantRemainingShare;
-                    final grandTotalDue = dedicatedWalletBalance + collectionsShare;
-                    final remainingDue = (grandTotalDue - dedicatedWalletPaid).clamp(0.0, double.infinity);
+                    final collectionsShare =
+                        collectionsMetrics.accountantRemainingShare;
+                    final grandTotalDue =
+                        dedicatedWalletBalance + collectionsShare;
+                    final remainingDue = (grandTotalDue - dedicatedWalletPaid)
+                        .clamp(0.0, double.infinity);
 
-                    final companyName = accountantWallet?.companyName.isNotEmpty == true
+                    final companyName =
+                        accountantWallet?.companyName.isNotEmpty == true
                         ? accountantWallet!.companyName
                         : (widget.delegate.companyName.isNotEmpty
-                            ? widget.delegate.companyName
-                            : 'fathalla market');
+                              ? widget.delegate.companyName
+                              : 'fathalla market');
 
                     final hasBalance = grandTotalDue > 0;
 
@@ -332,18 +356,23 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                               children: [
                                 // Top Row: Company & Status Badge
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Row(
                                       children: [
                                         Container(
                                           padding: const EdgeInsets.all(8),
                                           decoration: BoxDecoration(
-                                            color: colorScheme.onPrimary.withValues(alpha: 0.2),
-                                            borderRadius: BorderRadius.circular(10),
+                                            color: colorScheme.onPrimary
+                                                .withValues(alpha: 0.2),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                           child: Icon(
-                                            Icons.account_balance_wallet_rounded,
+                                            Icons
+                                                .account_balance_wallet_rounded,
                                             color: colorScheme.onPrimary,
                                             size: 20,
                                           ),
@@ -360,16 +389,25 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                                       ],
                                     ),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: hasBalance
-                                            ? colorScheme.onPrimary.withValues(alpha: 0.22)
-                                            : colorScheme.onPrimary.withValues(alpha: 0.15),
+                                            ? colorScheme.onPrimary.withValues(
+                                                alpha: 0.22,
+                                              )
+                                            : colorScheme.onPrimary.withValues(
+                                                alpha: 0.15,
+                                              ),
                                         borderRadius: BorderRadius.circular(20),
                                         border: Border.all(
                                           color: hasBalance
-                                              ? colorScheme.onPrimary.withValues(alpha: 0.5)
-                                              : colorScheme.onPrimary.withValues(alpha: 0.25),
+                                              ? colorScheme.onPrimary
+                                                    .withValues(alpha: 0.5)
+                                              : colorScheme.onPrimary
+                                                    .withValues(alpha: 0.25),
                                         ),
                                       ),
                                       child: Row(
@@ -384,7 +422,9 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            hasBalance ? 'متاح ومستحق' : 'تمت التسوية',
+                                            hasBalance
+                                                ? 'متاح ومستحق'
+                                                : 'تمت التسوية',
                                             style: TextStyle(
                                               color: colorScheme.onPrimary,
                                               fontSize: 11,
@@ -402,7 +442,9 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                                 Text(
                                   'إجمالي المستحق',
                                   style: TextStyle(
-                                    color: colorScheme.onPrimary.withValues(alpha: 0.8),
+                                    color: colorScheme.onPrimary.withValues(
+                                      alpha: 0.8,
+                                    ),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -420,7 +462,9 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                                 Text(
                                   'المحفظة (${_formatCurrency(dedicatedWalletBalance)}) + نسبة التحصيلات 20% (${_formatCurrency(collectionsShare)})',
                                   style: TextStyle(
-                                    color: colorScheme.onPrimary.withValues(alpha: 0.72),
+                                    color: colorScheme.onPrimary.withValues(
+                                      alpha: 0.72,
+                                    ),
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -429,7 +473,9 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                                 ),
                                 const SizedBox(height: 16),
                                 Divider(
-                                  color: colorScheme.onPrimary.withValues(alpha: 0.25),
+                                  color: colorScheme.onPrimary.withValues(
+                                    alpha: 0.25,
+                                  ),
                                   height: 1,
                                 ),
                                 const SizedBox(height: 14),
@@ -439,12 +485,14 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                                   children: [
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'المتبقي',
                                             style: TextStyle(
-                                              color: colorScheme.onPrimary.withValues(alpha: 0.75),
+                                              color: colorScheme.onPrimary
+                                                  .withValues(alpha: 0.75),
                                               fontSize: 10.5,
                                             ),
                                           ),
@@ -463,23 +511,31 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                                     Container(
                                       height: 28,
                                       width: 1,
-                                      color: colorScheme.onPrimary.withValues(alpha: 0.25),
-                                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                                      color: colorScheme.onPrimary.withValues(
+                                        alpha: 0.25,
+                                      ),
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
                                     ),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'المصروف',
                                             style: TextStyle(
-                                              color: colorScheme.onPrimary.withValues(alpha: 0.75),
+                                              color: colorScheme.onPrimary
+                                                  .withValues(alpha: 0.75),
                                               fontSize: 10.5,
                                             ),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            _formatCurrency(dedicatedWalletPaid),
+                                            _formatCurrency(
+                                              dedicatedWalletPaid,
+                                            ),
                                             style: TextStyle(
                                               color: colorScheme.onPrimary,
                                               fontSize: 13,
@@ -527,7 +583,9 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                   subtitle: 'تحليل دخل الاشتراكات والشركات',
                   icon: Icons.pie_chart_rounded,
                   iconColor: colorScheme.primary,
-                  backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.35),
+                  backgroundColor: colorScheme.primaryContainer.withValues(
+                    alpha: 0.35,
+                  ),
                   onTap: () => widget.onNavigateToTab(1),
                 ),
                 _QuickActionCard(
@@ -535,7 +593,9 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                   subtitle: 'كشوف المستحقين والمنصرفات والتدقيق',
                   icon: Icons.account_balance_wallet_rounded,
                   iconColor: colorScheme.secondary,
-                  backgroundColor: colorScheme.secondaryContainer.withValues(alpha: 0.35),
+                  backgroundColor: colorScheme.secondaryContainer.withValues(
+                    alpha: 0.35,
+                  ),
                   onTap: () => widget.onNavigateToTab(2),
                 ),
               ],
@@ -546,7 +606,9 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.4,
+                ),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: colorScheme.outlineVariant.withValues(alpha: 0.4),
@@ -554,7 +616,11 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.shield_outlined, color: colorScheme.primary, size: 28),
+                  Icon(
+                    Icons.shield_outlined,
+                    color: colorScheme.primary,
+                    size: 28,
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -579,10 +645,16 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                         ),
                         const SizedBox(height: 10),
                         InkWell(
-                          onTap: () => context.push('/user-profile', extra: widget.delegate),
+                          onTap: () => context.push(
+                            '/user-profile',
+                            extra: widget.delegate,
+                          ),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
@@ -590,7 +662,11 @@ class _AccountantOverviewTabState extends State<_AccountantOverviewTab> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.manage_accounts_rounded, size: 15, color: colorScheme.primary),
+                                Icon(
+                                  Icons.manage_accounts_rounded,
+                                  size: 15,
+                                  color: colorScheme.primary,
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
                                   'تعديل بياناتي وكلمة المرور',

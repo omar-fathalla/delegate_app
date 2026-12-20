@@ -17,14 +17,16 @@ final _call = RegExp(r'(?<![A-Za-z0-9_])IconButton(?:\.(?!styleFrom\b)\w+)?\(');
 final _tooltip = RegExp(r'\btooltip\s*:');
 
 /// Removes `//` comments, keeping line breaks (strings are left alone).
-String _stripLineComments(String source) =>
-    source.split('\n').map((l) {
+String _stripLineComments(String source) => source
+    .split('\n')
+    .map((l) {
       final i = l.indexOf('//');
       if (i < 0) return l;
       // Keep URLs like 'https://…' inside strings.
       if (i > 0 && l[i - 1] == ':') return l;
       return l.substring(0, i);
-    }).join('\n');
+    })
+    .join('\n');
 
 /// Lines of [source] where an IconButton call has no tooltip argument.
 List<int> iconButtonsWithoutTooltip(String source) {

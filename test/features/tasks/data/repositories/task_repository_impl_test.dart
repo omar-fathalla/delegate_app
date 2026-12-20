@@ -47,43 +47,64 @@ void main() {
   final tTaskModel = TaskModel.fromEntity(tTaskEntity);
 
   group('createTask', () {
-    test('should return created TaskEntity when remote data source is successful', () async {
-      // Arrange
-      when(() => mockRemoteDataSource.createTask(any(), any()))
-          .thenAnswer((_) async => tTaskModel);
+    test(
+      'should return created TaskEntity when remote data source is successful',
+      () async {
+        // Arrange
+        when(
+          () => mockRemoteDataSource.createTask(any(), any()),
+        ).thenAnswer((_) async => tTaskModel);
 
-      // Act
-      final result = await repository.createTask('org123', tTaskEntity);
+        // Act
+        final result = await repository.createTask('org123', tTaskEntity);
 
-      // Assert
-      expect(result, equals(Right<Failure, TaskEntity>(tTaskModel)));
-      verify(() => mockRemoteDataSource.createTask('org123', any())).called(1);
-    });
+        // Assert
+        expect(result, equals(Right<Failure, TaskEntity>(tTaskModel)));
+        verify(
+          () => mockRemoteDataSource.createTask('org123', any()),
+        ).called(1);
+      },
+    );
 
-    test('should return ServerFailure when remote data source throws ServerException', () async {
-      // Arrange
-      when(() => mockRemoteDataSource.createTask(any(), any()))
-          .thenThrow(ServerException('Error creating task'));
+    test(
+      'should return ServerFailure when remote data source throws ServerException',
+      () async {
+        // Arrange
+        when(
+          () => mockRemoteDataSource.createTask(any(), any()),
+        ).thenThrow(ServerException('Error creating task'));
 
-      // Act
-      final result = await repository.createTask('org123', tTaskEntity);
+        // Act
+        final result = await repository.createTask('org123', tTaskEntity);
 
-      // Assert
-      // TAS-451: the raw text never reaches the person (10.2).
-      final failure = (result as Left).value as ServerFailure;
-      expect(failure.message, contains('حصلت مشكلة'));
-      expect(failure.message, isNot(contains('Error creating task')));
-    });
+        // Assert
+        // TAS-451: the raw text never reaches the person (10.2).
+        final failure = (result as Left).value as ServerFailure;
+        expect(failure.message, contains('حصلت مشكلة'));
+        expect(failure.message, isNot(contains('Error creating task')));
+      },
+    );
   });
 
   group('updateTaskStatus', () {
     test('should return void when update is successful', () async {
       // Arrange
-      when(() => mockRemoteDataSource.updateTaskStatus(any(), any(), any(), notes: any(named: 'notes'), completedBy: any(named: 'completedBy')))
-          .thenAnswer((_) async => Future.value());
+      when(
+        () => mockRemoteDataSource.updateTaskStatus(
+          any(),
+          any(),
+          any(),
+          notes: any(named: 'notes'),
+          completedBy: any(named: 'completedBy'),
+        ),
+      ).thenAnswer((_) async => Future.value());
 
       // Act
-      final result = await repository.updateTaskStatus('org123', 'task123', TaskStatus.completed);
+      final result = await repository.updateTaskStatus(
+        'org123',
+        'task123',
+        TaskStatus.completed,
+      );
 
       // Assert
       expect(result, equals(const Right(null)));
@@ -91,11 +112,24 @@ void main() {
 
     test('should return ServerFailure when update fails', () async {
       // Arrange
-      when(() => mockRemoteDataSource.updateTaskStatus(any(), any(), any(), notes: any(named: 'notes'), completedBy: any(named: 'completedBy')))
-          .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
+      when(
+        () => mockRemoteDataSource.updateTaskStatus(
+          any(),
+          any(),
+          any(),
+          notes: any(named: 'notes'),
+          completedBy: any(named: 'completedBy'),
+        ),
+      ).thenThrow(
+        FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+      );
 
       // Act
-      final result = await repository.updateTaskStatus('org123', 'task123', TaskStatus.completed);
+      final result = await repository.updateTaskStatus(
+        'org123',
+        'task123',
+        TaskStatus.completed,
+      );
 
       // Assert
       // TAS-451 (6.3): a network code says «check the internet».
@@ -105,21 +139,47 @@ void main() {
       expect(f.message, 'التحديث ماتسجلش. اتأكد من النت وجرّب تاني');
     });
 
-    test('TAS-451 review: permission-denied gets a problem number, not «check the internet»', () async {
-      when(() => mockRemoteDataSource.updateTaskStatus(any(), any(), any(), notes: any(named: 'notes'), completedBy: any(named: 'completedBy')))
-          .thenThrow(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
-      final result = await repository.updateTaskStatus('org123', 'task123', TaskStatus.completed);
-      final failure = (result as Left).value as ServerFailure;
-      expect(failure.message, contains('حصلت مشكلة'));
-      expect(failure.message, isNot(contains('النت')));
-    });
+    test(
+      'TAS-451 review: permission-denied gets a problem number, not «check the internet»',
+      () async {
+        when(
+          () => mockRemoteDataSource.updateTaskStatus(
+            any(),
+            any(),
+            any(),
+            notes: any(named: 'notes'),
+            completedBy: any(named: 'completedBy'),
+          ),
+        ).thenThrow(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        );
+        final result = await repository.updateTaskStatus(
+          'org123',
+          'task123',
+          TaskStatus.completed,
+        );
+        final failure = (result as Left).value as ServerFailure;
+        expect(failure.message, contains('حصلت مشكلة'));
+        expect(failure.message, isNot(contains('النت')));
+      },
+    );
   });
 
   group('getAdminTasks', () {
     test('should return list of TaskEntity on success', () async {
       // Arrange
-      when(() => mockRemoteDataSource.getAdminTasks(any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-          .thenAnswer((_) async => [tTaskModel]);
+      when(
+        () => mockRemoteDataSource.getAdminTasks(
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+        ),
+      ).thenAnswer((_) async => [tTaskModel]);
 
       // Act
       final result = await repository.getAdminTasks('org123', 'company123');
@@ -133,8 +193,15 @@ void main() {
 
     test('should return ServerFailure on ServerException', () async {
       // Arrange
-      when(() => mockRemoteDataSource.getAdminTasks(any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-          .thenThrow(ServerException('Failed to get tasks'));
+      when(
+        () => mockRemoteDataSource.getAdminTasks(
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+        ),
+      ).thenThrow(ServerException('Failed to get tasks'));
 
       // Act
       final result = await repository.getAdminTasks('org123', 'company123');
@@ -150,11 +217,25 @@ void main() {
   group('getDelegateTasks', () {
     test('should return list of TaskEntity on success', () async {
       // Arrange
-      when(() => mockRemoteDataSource.getDelegateTasks(any(), any(), any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-          .thenAnswer((_) async => [tTaskModel]);
+      when(
+        () => mockRemoteDataSource.getDelegateTasks(
+          any(),
+          any(),
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+        ),
+      ).thenAnswer((_) async => [tTaskModel]);
 
       // Act
-      final result = await repository.getDelegateTasks('org123', 'delegate123', 'company123', 'marketing');
+      final result = await repository.getDelegateTasks(
+        'org123',
+        'delegate123',
+        'company123',
+        'marketing',
+      );
 
       // Assert
       result.fold(
@@ -167,8 +248,9 @@ void main() {
   group('updateTask', () {
     test('should return void on success', () async {
       // Arrange
-      when(() => mockRemoteDataSource.updateTask(any(), any()))
-          .thenAnswer((_) async => Future.value());
+      when(
+        () => mockRemoteDataSource.updateTask(any(), any()),
+      ).thenAnswer((_) async => Future.value());
 
       // Act
       final result = await repository.updateTask('org123', tTaskEntity);
@@ -185,25 +267,35 @@ void main() {
       final result = await repository.updateTask('org123', tTaskEntity);
       final f = (result as Left).value;
       expect(f, isA<DelegateProblemFailure>());
-      expect((f as DelegateProblemFailure).problem, DelegateMessage.taskUpdateFailed);
+      expect(
+        (f as DelegateProblemFailure).problem,
+        DelegateMessage.taskUpdateFailed,
+      );
     });
 
-    test('permission-denied -> a problem number, not «check the internet»', () async {
-      when(() => mockRemoteDataSource.updateTask(any(), any())).thenThrow(
-        FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
-      );
-      final result = await repository.updateTask('org123', tTaskEntity);
-      final f = (result as Left).value as ServerFailure;
-      expect(f, isNot(isA<DelegateProblemFailure>()));
-      expect(f.message, contains('حصلت مشكلة'));
-    });
+    test(
+      'permission-denied -> a problem number, not «check the internet»',
+      () async {
+        when(() => mockRemoteDataSource.updateTask(any(), any())).thenThrow(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        );
+        final result = await repository.updateTask('org123', tTaskEntity);
+        final f = (result as Left).value as ServerFailure;
+        expect(f, isNot(isA<DelegateProblemFailure>()));
+        expect(f.message, contains('حصلت مشكلة'));
+      },
+    );
   });
 
   group('deleteTask', () {
     test('should return void on success', () async {
       // Arrange
-      when(() => mockRemoteDataSource.deleteTask(any(), any()))
-          .thenAnswer((_) async => Future.value());
+      when(
+        () => mockRemoteDataSource.deleteTask(any(), any()),
+      ).thenAnswer((_) async => Future.value());
 
       // Act
       final result = await repository.deleteTask('org123', 'task123');
@@ -214,14 +306,18 @@ void main() {
 
     test('should return ServerFailure on general exception', () async {
       // Arrange
-      when(() => mockRemoteDataSource.deleteTask(any(), any()))
-          .thenThrow(Exception());
+      when(
+        () => mockRemoteDataSource.deleteTask(any(), any()),
+      ).thenThrow(Exception());
 
       // Act
       final result = await repository.deleteTask('org123', 'task123');
 
       // Assert
-      expect(result, equals(const Left(ServerFailure('حدث خطأ أثناء حذف المهمة.'))));
+      expect(
+        result,
+        equals(const Left(ServerFailure('حدث خطأ أثناء حذف المهمة.'))),
+      );
     });
   });
 }

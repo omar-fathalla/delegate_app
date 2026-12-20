@@ -29,7 +29,9 @@ class PrivateLabelAuditTile extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final statusColor = PrivateLabelLabels.reviewColor(audit.reviewStatus, cs);
-    final accent = audit.hasPriceMismatch && audit.reviewStatus == PrivateLabelReviewStatus.pending
+    final accent =
+        audit.hasPriceMismatch &&
+            audit.reviewStatus == PrivateLabelReviewStatus.pending
         ? cs.tertiary
         : statusColor;
 
@@ -50,11 +52,7 @@ class PrivateLabelAuditTile extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _SingleThumb(
-                path: coverPhoto,
-                count: count,
-                onTap: onTap,
-              ),
+              _SingleThumb(path: coverPhoto, count: count, onTap: onTap),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -82,7 +80,8 @@ class PrivateLabelAuditTile extends StatelessWidget {
                         if (audit.hasPriceMismatch)
                           PrivateLabelStatusPill(
                             icon: Icons.price_change_rounded,
-                            label: 'الرسمي ${PrivateLabelLabels.price(audit.referencePrice!)}',
+                            label:
+                                'الرسمي ${PrivateLabelLabels.price(audit.referencePrice!)}',
                             color: cs.tertiary,
                           ),
                       ],
@@ -93,16 +92,26 @@ class PrivateLabelAuditTile extends StatelessWidget {
               if (isBusy)
                 const Padding(
                   padding: EdgeInsetsDirectional.only(start: 8),
-                  child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 )
               else if (onEdit != null || onDelete != null)
                 PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert_rounded, size: 20, color: cs.onSurfaceVariant),
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: 20,
+                    color: cs.onSurfaceVariant,
+                  ),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   splashRadius: 20,
                   tooltip: 'خيارات',
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   onSelected: (val) {
                     if (val == 'edit') onEdit?.call();
                     if (val == 'delete') onDelete?.call();
@@ -113,7 +122,11 @@ class PrivateLabelAuditTile extends StatelessWidget {
                         value: 'edit',
                         child: Row(
                           children: [
-                            Icon(Icons.edit_note_rounded, size: 20, color: cs.primary),
+                            Icon(
+                              Icons.edit_note_rounded,
+                              size: 20,
+                              color: cs.primary,
+                            ),
                             const SizedBox(width: 10),
                             const Text('تعديل التوثيق'),
                           ],
@@ -124,9 +137,16 @@ class PrivateLabelAuditTile extends StatelessWidget {
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(Icons.delete_outline_rounded, size: 20, color: cs.error),
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                              color: cs.error,
+                            ),
                             const SizedBox(width: 10),
-                            Text('حذف التوثيق', style: TextStyle(color: cs.error)),
+                            Text(
+                              'حذف التوثيق',
+                              style: TextStyle(color: cs.error),
+                            ),
                           ],
                         ),
                       ),
@@ -141,7 +161,9 @@ class PrivateLabelAuditTile extends StatelessWidget {
           Row(
             children: [
               Icon(
-                showDelegate ? Icons.person_outline_rounded : Icons.storefront_rounded,
+                showDelegate
+                    ? Icons.person_outline_rounded
+                    : Icons.storefront_rounded,
                 size: 14,
                 color: cs.onSurfaceVariant,
               ),
@@ -246,7 +268,11 @@ class PrivateLabelDraftTile extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(Icons.storefront_rounded, size: 14, color: cs.onSurfaceVariant),
+              Icon(
+                Icons.storefront_rounded,
+                size: 14,
+                color: cs.onSurfaceVariant,
+              ),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -306,11 +332,7 @@ class _SingleThumb extends StatelessWidget {
   final int count;
   final VoidCallback? onTap;
 
-  const _SingleThumb({
-    required this.path,
-    required this.count,
-    this.onTap,
-  });
+  const _SingleThumb({required this.path, required this.count, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -335,7 +357,10 @@ class _SingleThumb extends StatelessWidget {
                   bottom: 3,
                   end: 3,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.72),
                       borderRadius: BorderRadius.circular(6),

@@ -20,7 +20,10 @@ void main() {
   test('header: compact, no bold headline, role is not a chip', () {
     expect(header, contains("Key('profile_name')"));
     expect(header, contains('style: tt.titleMedium'));
-    expect(header, isNot(contains('headlineSmall?.copyWith(\n                fontWeight')));
+    expect(
+      header,
+      isNot(contains('headlineSmall?.copyWith(\n                fontWeight')),
+    );
     expect(header, isNot(contains('secondaryContainer')));
     expect(header, contains('Skeleton.circle'));
     expect(header, isNot(contains('CircularProgressIndicator')));
@@ -29,32 +32,44 @@ void main() {
   test('info rows are ListTiles; password is a list item; Maestro id kept', () {
     expect(src, contains('return ListTile('));
     expect(src, contains("Key('profileChangePasswordButton')"));
-    expect(src, isNot(contains('FilledButton.tonalIcon(\n                key: const Key(\'profileChangePasswordButton\')')));
+    expect(
+      src,
+      isNot(
+        contains(
+          'FilledButton.tonalIcon(\n                key: const Key(\'profileChangePasswordButton\')',
+        ),
+      ),
+    );
     expect(src, contains("'tashil_profile_phone_value'"));
     expect(src, contains("Key('profile_skeleton')"));
     expect(src, isNot(contains('Center(child: CircularProgressIndicator())')));
   });
 
-  test('work details: code (copy), masked national ID, city, chains, join date',
-      () {
-    final work = src.substring(
-      src.indexOf('List<Widget> _buildWorkInfo('),
-      src.indexOf('// ─── Security Card'),
-    );
-    expect(work, contains("Key('profile_work_card')"));
-    expect(work, contains("Key('profile_delegate_code')"));
-    expect(work, contains('Clipboard.setData'));
-    expect(work, contains("Key('profile_national_id')"));
-    expect(work, contains('Bidi.ltr(_showNationalId ? id : maskedId)'));
-    expect(work, contains("Key('profile_chains')"));
-    expect(work, contains("Key('profile_join_date')"));
-    // Only for a field delegate / supervisor.
-    expect(work, contains('delegate.role != UserRole.delegate'));
-  });
+  test(
+    'work details: code (copy), masked national ID, city, chains, join date',
+    () {
+      final work = src.substring(
+        src.indexOf('List<Widget> _buildWorkInfo('),
+        src.indexOf('// ─── Security Card'),
+      );
+      expect(work, contains("Key('profile_work_card')"));
+      expect(work, contains("Key('profile_delegate_code')"));
+      expect(work, contains('Clipboard.setData'));
+      expect(work, contains("Key('profile_national_id')"));
+      expect(work, contains('Bidi.ltr(_showNationalId ? id : maskedId)'));
+      expect(work, contains("Key('profile_chains')"));
+      expect(work, contains("Key('profile_join_date')"));
+      // Only for a field delegate / supervisor.
+      expect(work, contains('delegate.role != UserRole.delegate'));
+    },
+  );
 
   test('TAS-366: «مرتبي» list item for delegate tokens only', () {
     expect(src, contains("Key('profileMySalaryTile')"));
-    expect(src, contains('if (effectiveDelegate?.role == UserRole.delegate) ...['));
+    expect(
+      src,
+      contains('if (effectiveDelegate?.role == UserRole.delegate) ...['),
+    );
     expect(src, contains('DelegateMySalaryScreen(delegate: delegate)'));
   });
 }

@@ -99,12 +99,20 @@ class PenaltyResponsePanel extends StatelessWidget {
         final month = penalty.deductionMonth;
         final monthText = month == null ? '' : ' (${Bidi.ltr(month)})';
         return delegateView
-            ? AppLocalizations.of(context)!.penDisputeUpheldMine(decisionReason, monthText)
-            : AppLocalizations.of(context)!.penDisputeUpheldOther(decisionReason, monthText);
+            ? AppLocalizations.of(
+                context,
+              )!.penDisputeUpheldMine(decisionReason, monthText)
+            : AppLocalizations.of(
+                context,
+              )!.penDisputeUpheldOther(decisionReason, monthText);
       case 'cancelled':
         return delegateView
-            ? AppLocalizations.of(context)!.penDisputeCancelledMine(decisionReason)
-            : AppLocalizations.of(context)!.penDisputeCancelledOther(decisionReason);
+            ? AppLocalizations.of(
+                context,
+              )!.penDisputeCancelledMine(decisionReason)
+            : AppLocalizations.of(
+                context,
+              )!.penDisputeCancelledOther(decisionReason);
     }
     return null;
   }
@@ -114,15 +122,18 @@ class PenaltyResponsePanel extends StatelessWidget {
     final canAck = penalty.status == PenaltyStatus.issued;
     final canDispute = penalty.canDisputeAt(at);
     if (!canAck && !canDispute) return const [];
-    final until = penalty.disputeWindowStart
-        .add(const Duration(days: PenaltyEntity.disputeWindowDays));
+    final until = penalty.disputeWindowStart.add(
+      const Duration(days: PenaltyEntity.disputeWindowDays),
+    );
     return [
       if (canDispute)
         Text(
-          AppLocalizations.of(context)!.penDisputeUntil(Bidi.ltr(DateFormat('yyyy/MM/dd HH:mm').format(until))),
+          AppLocalizations.of(context)!.penDisputeUntil(
+            Bidi.ltr(DateFormat('yyyy/MM/dd HH:mm').format(until)),
+          ),
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       Wrap(
         spacing: TashilSpacing.sm,
@@ -132,11 +143,11 @@ class PenaltyResponsePanel extends StatelessWidget {
             FilledButton.tonalIcon(
               key: const ValueKey('penalty-acknowledge'),
               onPressed: () => context.read<PenaltyBloc>().add(
-                    RespondToPenaltyEvent(
-                      penaltyId: penalty.penaltyId,
-                      action: PenaltyResponseAction.acknowledge,
-                    ),
-                  ),
+                RespondToPenaltyEvent(
+                  penaltyId: penalty.penaltyId,
+                  action: PenaltyResponseAction.acknowledge,
+                ),
+              ),
               icon: const Icon(Icons.done_rounded),
               label: Text(AppLocalizations.of(context)!.penAcknowledge),
             ),
@@ -204,12 +215,12 @@ class PenaltyResponsePanel extends StatelessWidget {
     );
     if (reason == null || !context.mounted) return;
     context.read<PenaltyBloc>().add(
-          RespondToPenaltyEvent(
-            penaltyId: penalty.penaltyId,
-            action: action,
-            reason: reason,
-          ),
-        );
+      RespondToPenaltyEvent(
+        penaltyId: penalty.penaltyId,
+        action: action,
+        reason: reason,
+      ),
+    );
   }
 }
 
@@ -284,8 +295,9 @@ class _ReasonDialogState extends State<_ReasonDialog> {
         ),
         TextButton(
           key: const ValueKey('penalty-reason-confirm'),
-          onPressed:
-              _ok ? () => Navigator.pop(context, _controller.text.trim()) : null,
+          onPressed: _ok
+              ? () => Navigator.pop(context, _controller.text.trim())
+              : null,
           child: Text(widget.confirm),
         ),
       ],

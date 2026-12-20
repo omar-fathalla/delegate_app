@@ -52,20 +52,22 @@ class PhoneChangeException implements Exception {
   String toString() => 'PhoneChangeException($failure)';
 }
 
-typedef PhoneChangeCall = Future<Object?> Function(
-  String name,
-  Map<String, dynamic> data,
-);
+typedef PhoneChangeCall =
+    Future<Object?> Function(String name, Map<String, dynamic> data);
 
 class DelegatePhoneChangeApi {
-  DelegatePhoneChangeApi({PhoneChangeCall? call}) : _call = call ?? _defaultCall;
+  DelegatePhoneChangeApi({PhoneChangeCall? call})
+    : _call = call ?? _defaultCall;
 
   final PhoneChangeCall _call;
 
-  static Future<Object?> _defaultCall(String name, Map<String, dynamic> data) async {
-    final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
-        .httpsCallable(name)
-        .call<Object?>(data);
+  static Future<Object?> _defaultCall(
+    String name,
+    Map<String, dynamic> data,
+  ) async {
+    final result = await FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable(name).call<Object?>(data);
     return result.data;
   }
 
@@ -114,7 +116,8 @@ class DelegatePhoneChangeApi {
   }) async {
     final data = await _run('confirmDelegatePhoneChange', {
       // TAS-1005: the probe user's ID token proves the new number.
-      if (probeIdToken != null && probeIdToken.isNotEmpty) 'probeIdToken': probeIdToken,
+      if (probeIdToken != null && probeIdToken.isNotEmpty)
+        'probeIdToken': probeIdToken,
       if (renewSession) 'renewSession': true,
     });
     final phone = data is Map ? data['phoneNumber'] : null;

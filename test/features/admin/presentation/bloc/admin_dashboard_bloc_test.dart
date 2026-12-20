@@ -7,12 +7,13 @@ import 'package:delegate_app/features/admin/presentation/bloc/admin_dashboard_bl
 import 'package:delegate_app/features/admin/presentation/bloc/admin_dashboard_event.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/admin_dashboard_state.dart';
 
-
 import 'package:delegate_app/features/admin/domain/usecases/get_dashboard_summary.dart';
 import 'package:delegate_app/features/admin/domain/entities/dashboard_summary.dart';
 
 class MockGetDashboardSummary extends Mock implements GetDashboardSummary {}
-class FakeGetDashboardSummaryParams extends Fake implements GetDashboardSummaryParams {}
+
+class FakeGetDashboardSummaryParams extends Fake
+    implements GetDashboardSummaryParams {}
 
 void main() {
   setUpAll(() {
@@ -25,9 +26,7 @@ void main() {
   setUp(() {
     AdminDashboardBloc.clearCache();
     mockGetDashboardSummary = MockGetDashboardSummary();
-    bloc = AdminDashboardBloc(
-      getDashboardSummary: mockGetDashboardSummary
-    );
+    bloc = AdminDashboardBloc(getDashboardSummary: mockGetDashboardSummary);
   });
 
   tearDown(() {
@@ -40,7 +39,7 @@ void main() {
 
   const tOrganizationUID = 'org1';
   const tCompanyUID = 'comp1';
-  
+
   final tDashboardSummary = DashboardSummary(
     totalDelegates: 10,
     checkedInToday: 5,
@@ -51,40 +50,58 @@ void main() {
   blocTest<AdminDashboardBloc, AdminDashboardState>(
     'emits [AdminDashboardLoading, AdminDashboardLoaded] when LoadDashboard succeeds',
     build: () {
-      when(() => mockGetDashboardSummary(any()))
-          .thenAnswer((_) async => Right(tDashboardSummary));
+      when(
+        () => mockGetDashboardSummary(any()),
+      ).thenAnswer((_) async => Right(tDashboardSummary));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadDashboard(
-      organizationUID: tOrganizationUID,
-      companyUID: tCompanyUID,
-    )),
-    expect: () => [
-      isA<AdminDashboardLoading>(),
-      isA<AdminDashboardLoaded>().having((state) => state.summary, 'summary', tDashboardSummary),
-    ],
-    verify: (_) {
-      verify(() => mockGetDashboardSummary(const GetDashboardSummaryParams(
+    act: (bloc) => bloc.add(
+      const LoadDashboard(
         organizationUID: tOrganizationUID,
         companyUID: tCompanyUID,
-      ))).called(1);
+      ),
+    ),
+    expect: () => [
+      isA<AdminDashboardLoading>(),
+      isA<AdminDashboardLoaded>().having(
+        (state) => state.summary,
+        'summary',
+        tDashboardSummary,
+      ),
+    ],
+    verify: (_) {
+      verify(
+        () => mockGetDashboardSummary(
+          const GetDashboardSummaryParams(
+            organizationUID: tOrganizationUID,
+            companyUID: tCompanyUID,
+          ),
+        ),
+      ).called(1);
     },
   );
 
   blocTest<AdminDashboardBloc, AdminDashboardState>(
     'emits [AdminDashboardLoading, AdminDashboardError] when LoadDashboard fails',
     build: () {
-      when(() => mockGetDashboardSummary(any()))
-          .thenAnswer((_) async => const Left(ServerFailure('Server Error')));
+      when(
+        () => mockGetDashboardSummary(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('Server Error')));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadDashboard(
-      organizationUID: tOrganizationUID,
-      companyUID: tCompanyUID,
-    )),
+    act: (bloc) => bloc.add(
+      const LoadDashboard(
+        organizationUID: tOrganizationUID,
+        companyUID: tCompanyUID,
+      ),
+    ),
     expect: () => [
       isA<AdminDashboardLoading>(),
-      isA<AdminDashboardError>().having((state) => state.message, 'message', 'Server Error'),
+      isA<AdminDashboardError>().having(
+        (state) => state.message,
+        'message',
+        'Server Error',
+      ),
     ],
   );
 }

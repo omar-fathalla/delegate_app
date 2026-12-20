@@ -4,10 +4,17 @@ import '../models/notification_model.dart';
 
 abstract class NotificationLocalDataSource {
   Future<List<NotificationModel>> getCachedNotifications(String userKey);
-  Future<void> cacheNotifications(String userKey, List<NotificationModel> notifications);
+  Future<void> cacheNotifications(
+    String userKey,
+    List<NotificationModel> notifications,
+  );
   Future<void> markAsReadInCache(String userKey, String notificationId);
+
   /// TAS-825: marks only [notificationIds] read, not the whole cache.
-  Future<void> markAllAsReadInCache(String userKey, Set<String> notificationIds);
+  Future<void> markAllAsReadInCache(
+    String userKey,
+    Set<String> notificationIds,
+  );
   Future<void> deleteNotificationInCache(String userKey, String notificationId);
   Future<void> clearAllNotificationsInCache(String userKey);
 }
@@ -26,7 +33,10 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
       if (jsonString != null && jsonString.isNotEmpty) {
         final List<dynamic> jsonList = jsonDecode(jsonString);
         return jsonList
-            .map((item) => NotificationModel.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) =>
+                  NotificationModel.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
       }
     } catch (_) {}
@@ -34,10 +44,16 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
   }
 
   @override
-  Future<void> cacheNotifications(String userKey, List<NotificationModel> notifications) async {
+  Future<void> cacheNotifications(
+    String userKey,
+    List<NotificationModel> notifications,
+  ) async {
     try {
       final jsonList = notifications.map((n) => n.toJson()).toList();
-      await sharedPreferences.setString(_cacheKey(userKey), jsonEncode(jsonList));
+      await sharedPreferences.setString(
+        _cacheKey(userKey),
+        jsonEncode(jsonList),
+      );
     } catch (_) {}
   }
 
@@ -64,14 +80,20 @@ class NotificationLocalDataSourceImpl implements NotificationLocalDataSource {
     try {
       final cached = await getCachedNotifications(userKey);
       final updated = cached
-          .map((n) => notificationIds.contains(n.id) ? n.copyWith(isRead: true) : n)
+          .map(
+            (n) =>
+                notificationIds.contains(n.id) ? n.copyWith(isRead: true) : n,
+          )
           .toList();
       await cacheNotifications(userKey, updated);
     } catch (_) {}
   }
 
   @override
-  Future<void> deleteNotificationInCache(String userKey, String notificationId) async {
+  Future<void> deleteNotificationInCache(
+    String userKey,
+    String notificationId,
+  ) async {
     try {
       final cached = await getCachedNotifications(userKey);
       final updated = cached.where((n) => n.id != notificationId).toList();

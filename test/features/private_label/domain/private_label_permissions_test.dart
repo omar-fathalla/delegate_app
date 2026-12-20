@@ -26,9 +26,7 @@ void main() {
         userId: 'u3',
         canReviewAudit: true,
       );
-      final allDisabled = const PrivateLabelPermissions(
-        userId: 'u4',
-      );
+      final allDisabled = const PrivateLabelPermissions(userId: 'u4');
 
       expect(captureOnly.hasAnyPermission, isTrue);
       expect(reportOnly.hasAnyPermission, isTrue);

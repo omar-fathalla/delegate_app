@@ -58,11 +58,13 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     required this.getBranches,
     DateTime Function()? clock,
     Stream<bool>? connectivityStream,
-  })  : clock = clock ?? DateTime.now,
-        super(PrivateLabelState(
-          year: (clock ?? DateTime.now)().year,
-          month: (clock ?? DateTime.now)().month,
-        )) {
+  }) : clock = clock ?? DateTime.now,
+       super(
+         PrivateLabelState(
+           year: (clock ?? DateTime.now)().year,
+           month: (clock ?? DateTime.now)().month,
+         ),
+       ) {
     on<PrivateLabelStarted>(_onStarted);
     on<PrivateLabelRefreshRequested>(_onRefresh);
     on<PrivateLabelMonthChanged>(_onMonthChanged);
@@ -82,8 +84,10 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
 
   String get todayKey => PrivateLabelDates.dayKey(clock());
 
-  PrivateLabelFeedback _feedback(String message, PrivateLabelFeedbackType type) =>
-      PrivateLabelFeedback(id: ++_feedbackSeq, message: message, type: type);
+  PrivateLabelFeedback _feedback(
+    String message,
+    PrivateLabelFeedbackType type,
+  ) => PrivateLabelFeedback(id: ++_feedbackSeq, message: message, type: type);
 
   // ─────────────────────────── Derivations ───────────────────────────
 
@@ -124,12 +128,15 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
       } else {
         byDate[date] = existing.copyWith(
           type: PrivateLabelDayType.worked,
-          auditsCount: existing.isRest ? drafts.length : existing.auditsCount + drafts.length,
+          auditsCount: existing.isRest
+              ? drafts.length
+              : existing.auditsCount + drafts.length,
           branchNames: branches,
         );
       }
     });
-    final merged = byDate.values.toList()..sort((a, b) => a.date.compareTo(b.date));
+    final merged = byDate.values.toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
     return merged;
   }
 
@@ -171,26 +178,32 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
       month: now.month,
     );
 
-    emit(state.copyWith(
-      status: PrivateLabelStatus.loading,
-      year: now.year,
-      month: now.month,
-      selectedDate: event.loadDetails ? todayKey : null,
-      clearError: true,
-    ));
+    emit(
+      state.copyWith(
+        status: PrivateLabelStatus.loading,
+        year: now.year,
+        month: now.month,
+        selectedDate: event.loadDetails ? todayKey : null,
+        clearError: true,
+      ),
+    );
 
     // 1) Cache-first: render instantly (0 ms) from local storage.
     final pending = await _loadPending();
     final cached = await getCachedMonth(params);
     final cachedData = cached.fold((_) => null, (data) => data);
     if (cachedData != null || pending.isNotEmpty) {
-      emit(_recompute(state.copyWith(
-        status: PrivateLabelStatus.ready,
-        serverDays: cachedData?.days ?? const [],
-        restAllowance: cachedData?.restAllowance,
-        pendingDrafts: pending,
-        isRefreshing: true,
-      )));
+      emit(
+        _recompute(
+          state.copyWith(
+            status: PrivateLabelStatus.ready,
+            serverDays: cachedData?.days ?? const [],
+            restAllowance: cachedData?.restAllowance,
+            pendingDrafts: pending,
+            isRefreshing: true,
+          ),
+        ),
+      );
     } else {
       emit(state.copyWith(pendingDrafts: pending));
     }
@@ -201,10 +214,12 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     if (event.loadDetails) {
       final products = await getProducts(_org);
       final branches = await getBranches(_org);
-      emit(state.copyWith(
-        products: products.fold((_) => state.products, (p) => p),
-        branches: branches.fold((_) => state.branches, (b) => b),
-      ));
+      emit(
+        state.copyWith(
+          products: products.fold((_) => state.products, (p) => p),
+          branches: branches.fold((_) => state.branches, (b) => b),
+        ),
+      );
       await _loadAuditsFor(todayKey, emit);
     }
 
@@ -221,47 +236,64 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     fresh.fold(
       (failure) {
         if (state.status == PrivateLabelStatus.ready) {
-          emit(state.copyWith(
-            isRefreshing: false,
-            feedback: _feedback(
-              'بنعرض آخر بيانات محفوظة لحد ما النت يرجع.',
-              PrivateLabelFeedbackType.info,
+          emit(
+            state.copyWith(
+              isRefreshing: false,
+              feedback: _feedback(
+                'بنعرض آخر بيانات محفوظة لحد ما النت يرجع.',
+                PrivateLabelFeedbackType.info,
+              ),
             ),
-          ));
+          );
         } else {
-          emit(_recompute(state.copyWith(
-            status: PrivateLabelStatus.failure,
-            isRefreshing: false,
-            errorMessage: failure.message,
-          )));
+          emit(
+            _recompute(
+              state.copyWith(
+                status: PrivateLabelStatus.failure,
+                isRefreshing: false,
+                errorMessage: failure.message,
+              ),
+            ),
+          );
         }
       },
       (data) {
         // Ignore stale responses if the user navigated to another month meanwhile.
         if (data.year != state.year || data.month != state.month) return;
-        emit(_recompute(state.copyWith(
-          status: PrivateLabelStatus.ready,
-          serverDays: data.days,
-          restAllowance: data.restAllowance,
-          isRefreshing: false,
-          clearError: true,
-        )));
+        emit(
+          _recompute(
+            state.copyWith(
+              status: PrivateLabelStatus.ready,
+              serverDays: data.days,
+              restAllowance: data.restAllowance,
+              isRefreshing: false,
+              clearError: true,
+            ),
+          ),
+        );
       },
     );
   }
 
-  Future<void> _loadAuditsFor(String date, Emitter<PrivateLabelState> emit) async {
+  Future<void> _loadAuditsFor(
+    String date,
+    Emitter<PrivateLabelState> emit,
+  ) async {
     emit(state.copyWith(selectedDate: date, isLoadingAudits: true));
-    final result = await getAudits(GetPrivateLabelAuditsParams(
-      organizationUID: _org,
-      date: date,
-      delegateUid: _uid,
-    ));
+    final result = await getAudits(
+      GetPrivateLabelAuditsParams(
+        organizationUID: _org,
+        date: date,
+        delegateUid: _uid,
+      ),
+    );
     if (state.selectedDate != date) return;
-    emit(state.copyWith(
-      isLoadingAudits: false,
-      selectedDateAudits: result.fold((_) => const [], (list) => list),
-    ));
+    emit(
+      state.copyWith(
+        isLoadingAudits: false,
+        selectedDateAudits: result.fold((_) => const [], (list) => list),
+      ),
+    );
   }
 
   Future<void> _onRefresh(
@@ -283,10 +315,12 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     );
     final products = await getProducts(_org);
     final branches = await getBranches(_org);
-    emit(state.copyWith(
-      products: products.fold((_) => state.products, (p) => p),
-      branches: branches.fold((_) => state.branches, (b) => b),
-    ));
+    emit(
+      state.copyWith(
+        products: products.fold((_) => state.products, (p) => p),
+        branches: branches.fold((_) => state.branches, (b) => b),
+      ),
+    );
     final date = state.selectedDate;
     if (date != null) await _loadAuditsFor(date, emit);
     if (state.pendingDrafts.isNotEmpty) add(const PrivateLabelSyncRequested());
@@ -305,13 +339,17 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     );
     final cached = await getCachedMonth(params);
     final cachedData = cached.fold((_) => null, (d) => d);
-    emit(_recompute(state.copyWith(
-      year: event.year,
-      month: event.month,
-      serverDays: cachedData?.days ?? const [],
-      restAllowance: cachedData?.restAllowance,
-      isRefreshing: true,
-    )));
+    emit(
+      _recompute(
+        state.copyWith(
+          year: event.year,
+          month: event.month,
+          serverDays: cachedData?.days ?? const [],
+          restAllowance: cachedData?.restAllowance,
+          isRefreshing: true,
+        ),
+      ),
+    );
     await _revalidateMonth(emit, params);
   }
 
@@ -325,22 +363,33 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
 
     await result.fold(
       (failure) async {
-        emit(state.copyWith(
-          isSubmitting: false,
-          feedback: _feedback(failure.message, PrivateLabelFeedbackType.error),
-        ));
+        emit(
+          state.copyWith(
+            isSubmitting: false,
+            feedback: _feedback(
+              failure.message,
+              PrivateLabelFeedbackType.error,
+            ),
+          ),
+        );
       },
       (res) async {
-        emit(_recompute(state.copyWith(
-          isSubmitting: false,
-          pendingDrafts: pending,
-          feedback: _feedback(
-            res.synced
-                ? 'تم رفع التوثيق بنجاح'
-                : 'تم التوثيق على الموبايل، وهيترفع أول ما النت يرجع',
-            res.synced ? PrivateLabelFeedbackType.success : PrivateLabelFeedbackType.info,
+        emit(
+          _recompute(
+            state.copyWith(
+              isSubmitting: false,
+              pendingDrafts: pending,
+              feedback: _feedback(
+                res.synced
+                    ? 'تم رفع التوثيق بنجاح'
+                    : 'تم التوثيق على الموبايل، وهيترفع أول ما النت يرجع',
+                res.synced
+                    ? PrivateLabelFeedbackType.success
+                    : PrivateLabelFeedbackType.info,
+              ),
+            ),
           ),
-        )));
+        );
         if (res.synced) {
           await _revalidateMonth(
             emit,
@@ -363,49 +412,64 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     Emitter<PrivateLabelState> emit,
   ) async {
     if (event.date.compareTo(todayKey) < 0) {
-      emit(state.copyWith(
-        feedback: _feedback(
-          'الإجازة تتسجل للنهارده أو الأيام الجاية بس.',
-          PrivateLabelFeedbackType.error,
+      emit(
+        state.copyWith(
+          feedback: _feedback(
+            'الإجازة تتسجل للنهارده أو الأيام الجاية بس.',
+            PrivateLabelFeedbackType.error,
+          ),
         ),
-      ));
+      );
       return;
     }
     final kpi = state.kpi;
     if (kpi != null && kpi.remainingRestDays <= 0) {
-      emit(state.copyWith(
-        feedback: _feedback(
-          'خلّصت رصيد الإجازات للشهر ده.',
-          PrivateLabelFeedbackType.error,
+      emit(
+        state.copyWith(
+          feedback: _feedback(
+            'خلّصت رصيد الإجازات للشهر ده.',
+            PrivateLabelFeedbackType.error,
+          ),
         ),
-      ));
+      );
       return;
     }
 
     emit(state.copyWith(isUpdatingRest: true));
-    final result = await registerRestDay(RegisterRestDayParams(
-      organizationUID: _org,
-      companyUID: _company,
-      delegateUid: _uid,
-      delegateName: _name,
-      date: event.date,
-      restAllowance: state.restAllowance,
-    ));
+    final result = await registerRestDay(
+      RegisterRestDayParams(
+        organizationUID: _org,
+        companyUID: _company,
+        delegateUid: _uid,
+        delegateName: _name,
+        date: event.date,
+        restAllowance: state.restAllowance,
+      ),
+    );
     result.fold(
-      (failure) => emit(state.copyWith(
-        isUpdatingRest: false,
-        feedback: _feedback(failure.message, PrivateLabelFeedbackType.error),
-      )),
+      (failure) => emit(
+        state.copyWith(
+          isUpdatingRest: false,
+          feedback: _feedback(failure.message, PrivateLabelFeedbackType.error),
+        ),
+      ),
       (day) {
         final serverDays = [
           ...state.serverDays.where((d) => d.date != day.date),
           day,
         ];
-        emit(_recompute(state.copyWith(
-          isUpdatingRest: false,
-          serverDays: serverDays,
-          feedback: _feedback('تم تسجيل اليوم كإجازة', PrivateLabelFeedbackType.success),
-        )));
+        emit(
+          _recompute(
+            state.copyWith(
+              isUpdatingRest: false,
+              serverDays: serverDays,
+              feedback: _feedback(
+                'تم تسجيل اليوم كإجازة',
+                PrivateLabelFeedbackType.success,
+              ),
+            ),
+          ),
+        );
       },
     );
   }
@@ -415,23 +479,34 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     Emitter<PrivateLabelState> emit,
   ) async {
     emit(state.copyWith(isUpdatingRest: true));
-    final result = await cancelRestDay(CancelRestDayParams(
-      organizationUID: _org,
-      delegateUid: _uid,
-      date: event.date,
-    ));
+    final result = await cancelRestDay(
+      CancelRestDayParams(
+        organizationUID: _org,
+        delegateUid: _uid,
+        date: event.date,
+      ),
+    );
     result.fold(
-      (failure) => emit(state.copyWith(
-        isUpdatingRest: false,
-        feedback: _feedback(failure.message, PrivateLabelFeedbackType.error),
-      )),
-      (_) => emit(_recompute(state.copyWith(
-        isUpdatingRest: false,
-        serverDays: state.serverDays
-            .where((d) => !(d.date == event.date && d.isRest))
-            .toList(),
-        feedback: _feedback('تم إلغاء الإجازة ورجعت لرصيدك', PrivateLabelFeedbackType.success),
-      ))),
+      (failure) => emit(
+        state.copyWith(
+          isUpdatingRest: false,
+          feedback: _feedback(failure.message, PrivateLabelFeedbackType.error),
+        ),
+      ),
+      (_) => emit(
+        _recompute(
+          state.copyWith(
+            isUpdatingRest: false,
+            serverDays: state.serverDays
+                .where((d) => !(d.date == event.date && d.isRest))
+                .toList(),
+            feedback: _feedback(
+              'تم إلغاء الإجازة ورجعت لرصيدك',
+              PrivateLabelFeedbackType.success,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -443,9 +518,14 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
     final pendingBefore = await _loadPending();
     if (pendingBefore.isEmpty) {
       if (event.manual) {
-        emit(state.copyWith(
-          feedback: _feedback('كل التوثيقات مترفعة بالفعل', PrivateLabelFeedbackType.success),
-        ));
+        emit(
+          state.copyWith(
+            feedback: _feedback(
+              'كل التوثيقات مترفعة بالفعل',
+              PrivateLabelFeedbackType.success,
+            ),
+          ),
+        );
       }
       return;
     }
@@ -456,22 +536,33 @@ class PrivateLabelBloc extends Bloc<PrivateLabelEvent, PrivateLabelState> {
 
     await result.fold(
       (failure) async {
-        emit(_recompute(state.copyWith(
-          isSyncing: false,
-          pendingDrafts: pendingAfter,
-          feedback: event.manual
-              ? _feedback(failure.message, PrivateLabelFeedbackType.error)
-              : null,
-        )));
+        emit(
+          _recompute(
+            state.copyWith(
+              isSyncing: false,
+              pendingDrafts: pendingAfter,
+              feedback: event.manual
+                  ? _feedback(failure.message, PrivateLabelFeedbackType.error)
+                  : null,
+            ),
+          ),
+        );
       },
       (count) async {
-        emit(_recompute(state.copyWith(
-          isSyncing: false,
-          pendingDrafts: pendingAfter,
-          feedback: count > 0
-              ? _feedback('اترفع $count توثيق كان محفوظ على الموبايل', PrivateLabelFeedbackType.success)
-              : null,
-        )));
+        emit(
+          _recompute(
+            state.copyWith(
+              isSyncing: false,
+              pendingDrafts: pendingAfter,
+              feedback: count > 0
+                  ? _feedback(
+                      'اترفع $count توثيق كان محفوظ على الموبايل',
+                      PrivateLabelFeedbackType.success,
+                    )
+                  : null,
+            ),
+          ),
+        );
         if (count > 0) {
           await _revalidateMonth(
             emit,

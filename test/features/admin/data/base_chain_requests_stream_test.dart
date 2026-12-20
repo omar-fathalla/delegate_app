@@ -16,18 +16,28 @@ void main() {
 
   setUp(() async {
     db = FakeFirebaseFirestore();
-    repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage());
-    await db.doc('config/subscriptions').set({'freeChainOrgUids': ['base']});
+    repo = DelegateSubscriptionRepositoryImpl(
+      firestore: db,
+      storage: _MockStorage(),
+    );
+    await db.doc('config/subscriptions').set({
+      'freeChainOrgUids': ['base'],
+    });
     for (final (id, org) in [('r1', 'base'), ('r2', 'paid')]) {
       await db.doc('delegate_requests/$id').set({
-        'requestType': 'new_delegate', 'status': 'pending', 'organizationUID': org,
-        'companyUID': 'co-a', 'createdAt': DateTime(2026, 11, 23).toIso8601String(),
+        'requestType': 'new_delegate',
+        'status': 'pending',
+        'organizationUID': org,
+        'companyUID': 'co-a',
+        'createdAt': DateTime(2026, 11, 23).toIso8601String(),
       });
     }
   });
 
   test('base chain org admin sees none of its chain requests', () async {
-    final list = await repo.getSubscriptionRequestsStream(organizationUID: 'base').first;
+    final list = await repo
+        .getSubscriptionRequestsStream(organizationUID: 'base')
+        .first;
     expect(list, isEmpty);
   });
 
@@ -36,31 +46,49 @@ void main() {
   // through that list (the chain query stays off: the rules deny it).
   test('base chain org admin sees the delete requests listed for it', () async {
     await db.doc('delegate_requests/d1').set({
-      'requestType': 'delete_delegate', 'status': 'pending', 'organizationUID': 'paid',
-      'companyUID': 'co-a', 'deleteApproverOrgUids': ['base', 'paid'], 'deleteCheck': 'ok',
+      'requestType': 'delete_delegate',
+      'status': 'pending',
+      'organizationUID': 'paid',
+      'companyUID': 'co-a',
+      'deleteApproverOrgUids': ['base', 'paid'],
+      'deleteCheck': 'ok',
       'createdAt': DateTime(2026, 12, 12).toIso8601String(),
     });
     await db.doc('delegate_requests/d2').set({
-      'requestType': 'delete_delegate', 'status': 'pending', 'organizationUID': 'paid',
-      'companyUID': 'co-b', 'deleteApproverOrgUids': ['paid'], 'deleteCheck': 'ok',
+      'requestType': 'delete_delegate',
+      'status': 'pending',
+      'organizationUID': 'paid',
+      'companyUID': 'co-b',
+      'deleteApproverOrgUids': ['paid'],
+      'deleteCheck': 'ok',
       'createdAt': DateTime(2026, 12, 12).toIso8601String(),
     });
-    final list = await repo.getSubscriptionRequestsStream(organizationUID: 'base').first;
+    final list = await repo
+        .getSubscriptionRequestsStream(organizationUID: 'base')
+        .first;
     expect(list.map((r) => r.id), ['d1']);
     expect(list.single.deleteApproverOrgUids, contains('base'));
   });
 
   test('another chain org admin sees its own requests', () async {
-    final list = await repo.getSubscriptionRequestsStream(organizationUID: 'paid').first;
+    final list = await repo
+        .getSubscriptionRequestsStream(organizationUID: 'paid')
+        .first;
     expect(list.map((r) => r.id), ['r2']);
   });
 
-  test('company filter (supervisor of the requesting company) still lists the base-chain request', () async {
-    final list = await repo
-        .getSubscriptionRequestsStream(organizationUID: 'base', companyUID: 'co-a')
-        .first;
-    expect(list.map((r) => r.id), ['r1']);
-  });
+  test(
+    'company filter (supervisor of the requesting company) still lists the base-chain request',
+    () async {
+      final list = await repo
+          .getSubscriptionRequestsStream(
+            organizationUID: 'base',
+            companyUID: 'co-a',
+          )
+          .first;
+      expect(list.map((r) => r.id), ['r1']);
+    },
+  );
 
   test('super admin (no filter) sees both', () async {
     final list = await repo.getSubscriptionRequestsStream().first;

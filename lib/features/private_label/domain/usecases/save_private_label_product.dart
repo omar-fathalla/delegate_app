@@ -11,12 +11,16 @@ class SavePrivateLabelProduct
   SavePrivateLabelProduct(this.repository);
 
   @override
-  Future<Either<Failure, PrivateLabelProduct>> call(PrivateLabelProduct params) {
+  Future<Either<Failure, PrivateLabelProduct>> call(
+    PrivateLabelProduct params,
+  ) {
     if (params.name.trim().isEmpty) {
       return Future.value(const Left(ServerFailure('اكتب اسم المنتج.')));
     }
     if (params.referencePrice != null && params.referencePrice! <= 0) {
-      return Future.value(const Left(ServerFailure('السعر الرسمي لازم يكون أكبر من صفر.')));
+      return Future.value(
+        const Left(ServerFailure('السعر الرسمي لازم يكون أكبر من صفر.')),
+      );
     }
     return repository.saveProduct(params);
   }

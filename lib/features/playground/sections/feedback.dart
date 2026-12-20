@@ -136,9 +136,9 @@ class FeedbackSection extends StatelessWidget {
                       Text(
                         'صنف جديد',
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onPrimaryContainer,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onPrimaryContainer,
                         ),
                       ),
                     ],

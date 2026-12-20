@@ -49,13 +49,16 @@ void main() {
     getOrgMonthDays = GetOrganizationPrivateLabelDays(repo);
     getBranches = GetPrivateLabelBranches(repo);
 
-    when(() => repo.getBranches(any()))
-        .thenAnswer((_) async => const Right(['Abo Yousif', 'Semouha']));
-    when(() => repo.getOrganizationMonthDays(
-          organizationUID: any(named: 'organizationUID'),
-          monthKey: any(named: 'monthKey'),
-          companyUID: any(named: 'companyUID'),
-        )).thenAnswer((_) async => Right([sampleDay1, sampleDay2]));
+    when(
+      () => repo.getBranches(any()),
+    ).thenAnswer((_) async => const Right(['Abo Yousif', 'Semouha']));
+    when(
+      () => repo.getOrganizationMonthDays(
+        organizationUID: any(named: 'organizationUID'),
+        monthKey: any(named: 'monthKey'),
+        companyUID: any(named: 'companyUID'),
+      ),
+    ).thenAnswer((_) async => Right([sampleDay1, sampleDay2]));
   });
 
   PrivateLabelReportBloc buildBloc() {
@@ -70,18 +73,27 @@ void main() {
     blocTest<PrivateLabelReportBloc, PrivateLabelReportState>(
       'loads report data, calculates branch scores and marketer KPIs',
       build: () => buildBloc(),
-      act: (bloc) => bloc.add(const PrivateLabelReportStarted(
-        organizationUID: 'org1',
-        companyUID: 'comp1',
-      )),
+      act: (bloc) => bloc.add(
+        const PrivateLabelReportStarted(
+          organizationUID: 'org1',
+          companyUID: 'comp1',
+        ),
+      ),
       expect: () => [
-        predicate<PrivateLabelReportState>((s) => s.status == PrivateLabelReportStatus.loading),
+        predicate<PrivateLabelReportState>(
+          (s) => s.status == PrivateLabelReportStatus.loading,
+        ),
         predicate<PrivateLabelReportState>((s) {
           return s.status == PrivateLabelReportStatus.ready &&
               s.branchReports.length == 2 &&
               s.marketerReports.length == 2 &&
-              s.branchReports.any((b) => b.branchName == 'Abo Yousif' && b.totalAudits == 5) &&
-              s.marketerReports.any((m) => m.delegateUid == 'u1' && m.delegateName == 'Sobhy Kassem');
+              s.branchReports.any(
+                (b) => b.branchName == 'Abo Yousif' && b.totalAudits == 5,
+              ) &&
+              s.marketerReports.any(
+                (m) =>
+                    m.delegateUid == 'u1' && m.delegateName == 'Sobhy Kassem',
+              );
         }),
       ],
     );
@@ -90,14 +102,24 @@ void main() {
       'updates view mode and sort mode correctly',
       build: () => buildBloc(),
       act: (bloc) {
-        bloc.add(const PrivateLabelReportViewModeChanged(PrivateLabelReportViewMode.marketers));
-        bloc.add(const PrivateLabelReportSortModeChanged(PrivateLabelReportSortMode.alphabetical));
+        bloc.add(
+          const PrivateLabelReportViewModeChanged(
+            PrivateLabelReportViewMode.marketers,
+          ),
+        );
+        bloc.add(
+          const PrivateLabelReportSortModeChanged(
+            PrivateLabelReportSortMode.alphabetical,
+          ),
+        );
       },
       expect: () => [
         predicate<PrivateLabelReportState>(
-            (s) => s.viewMode == PrivateLabelReportViewMode.marketers),
+          (s) => s.viewMode == PrivateLabelReportViewMode.marketers,
+        ),
         predicate<PrivateLabelReportState>(
-            (s) => s.sortMode == PrivateLabelReportSortMode.alphabetical),
+          (s) => s.sortMode == PrivateLabelReportSortMode.alphabetical,
+        ),
       ],
     );
 
@@ -173,9 +195,10 @@ void main() {
       bloc.add(const PrivateLabelReportMonthChanged('2026-09'));
       expectLater(
         bloc.stream,
-        emitsThrough(predicate<PrivateLabelReportState>((s) => s.monthKey == '2026-09')),
+        emitsThrough(
+          predicate<PrivateLabelReportState>((s) => s.monthKey == '2026-09'),
+        ),
       );
     });
   });
 }
-

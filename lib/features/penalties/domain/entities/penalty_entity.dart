@@ -198,11 +198,7 @@ class EvidenceFile extends Equatable {
         'fileName': fileName,
       };
     }
-    return {
-      'fileUrl': fileUrl,
-      'fileType': fileType,
-      'fileName': fileName,
-    };
+    return {'fileUrl': fileUrl, 'fileType': fileType, 'fileName': fileName};
   }
 
   factory EvidenceFile.fromJson(Map<String, dynamic> json) {
@@ -329,45 +325,46 @@ class PenaltyEntity extends Equatable {
           status == PenaltyStatus.acknowledged) &&
       !wasDisputed &&
       now.isBefore(
-          disputeWindowStart.add(const Duration(days: disputeWindowDays)));
+        disputeWindowStart.add(const Duration(days: disputeWindowDays)),
+      );
 
   @override
   List<Object?> get props => [
-        penaltyId,
-        companyId,
-        companyName,
-        organizationId,
-        branchId,
-        branchName,
-        createdById,
-        createdByName,
-        createdByPhone,
-        title,
-        category,
-        incidentDescription,
-        fineAmount,
-        currency,
-        status,
-        evidenceFiles,
-        branchesMarketingApprovedBy,
-        branchesMarketingApprovedAt,
-        generalManagerApprovedBy,
-        generalManagerApprovedAt,
-        rejectionReason,
-        targetDelegateId,
-        targetDelegateName,
-        isRepeated,
-        isConfidential,
-        createdAt,
-        updatedAt,
-        issuedAt,
-        disputeReason,
-        disputedAt,
-        disputeResolution,
-        disputeResolutionReason,
-        disputeResolvedByName,
-        deductionMonth,
-      ];
+    penaltyId,
+    companyId,
+    companyName,
+    organizationId,
+    branchId,
+    branchName,
+    createdById,
+    createdByName,
+    createdByPhone,
+    title,
+    category,
+    incidentDescription,
+    fineAmount,
+    currency,
+    status,
+    evidenceFiles,
+    branchesMarketingApprovedBy,
+    branchesMarketingApprovedAt,
+    generalManagerApprovedBy,
+    generalManagerApprovedAt,
+    rejectionReason,
+    targetDelegateId,
+    targetDelegateName,
+    isRepeated,
+    isConfidential,
+    createdAt,
+    updatedAt,
+    issuedAt,
+    disputeReason,
+    disputedAt,
+    disputeResolution,
+    disputeResolutionReason,
+    disputeResolvedByName,
+    deductionMonth,
+  ];
 }
 
 /// Localized label for UI. [ViolationCategory.displayName] stays Arabic

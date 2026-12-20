@@ -7,6 +7,7 @@ import 'package:delegate_app/features/admin/domain/repositories/admin_repository
 import 'package:delegate_app/features/admin/domain/usecases/update_admin_user.dart';
 
 class MockAdminRepository extends Mock implements AdminRepository {}
+
 class FakeAdminUser extends Fake implements AdminUser {}
 
 void main() {
@@ -34,20 +35,18 @@ void main() {
 
   final tParams = UpdateAdminUserParams(admin: tAdmin);
 
-  test(
-    'should update admin user via repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.updateAdminUser(any()))
-          .thenAnswer((_) async => const Right(unit));
-      
-      // act
-      final result = await usecase(tParams);
-      
-      // assert
-      expect(result, const Right(unit));
-      verify(() => mockAdminRepository.updateAdminUser(tAdmin)).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
-    },
-  );
+  test('should update admin user via repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.updateAdminUser(any()),
+    ).thenAnswer((_) async => const Right(unit));
+
+    // act
+    final result = await usecase(tParams);
+
+    // assert
+    expect(result, const Right(unit));
+    verify(() => mockAdminRepository.updateAdminUser(tAdmin)).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
 }

@@ -11,7 +11,10 @@ import 'package:flutter/foundation.dart';
 /// The delegate's own payroll estimate for this month and the one before.
 @immutable
 class DelegatePayrollEstimate {
-  const DelegatePayrollEstimate({required this.current, required this.previous});
+  const DelegatePayrollEstimate({
+    required this.current,
+    required this.previous,
+  });
 
   final DelegatePayrollItem current;
   final DelegatePayrollItem previous;
@@ -29,7 +32,10 @@ class DelegatePayrollSource {
 
   final FirebaseFirestore _db;
 
-  Future<DelegatePayrollEstimate> load(Delegate delegate, {DateTime? now}) async {
+  Future<DelegatePayrollEstimate> load(
+    Delegate delegate, {
+    DateTime? now,
+  }) async {
     final at = now ?? DateTime.now();
     final company = delegate.companyUID;
     final currentMonth = DateTime(at.year, at.month);
@@ -43,24 +49,32 @@ class DelegatePayrollSource {
       _db
           .collection(kAttendanceCollection)
           .where('delegateId', isEqualTo: delegate.uid)
-          .where('timestamp', isGreaterThanOrEqualTo: Timestamp.fromDate(previousMonth))
+          .where(
+            'timestamp',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(previousMonth),
+          )
           .get(),
       _db
           .collection('leave_requests')
           .where('companyUID', isEqualTo: company)
           .where('delegateUid', isEqualTo: delegate.uid)
           .get(),
-      _db.collection('penalties').where('targetDelegateId', isEqualTo: delegate.uid).get(),
+      _db
+          .collection('penalties')
+          .where('targetDelegateId', isEqualTo: delegate.uid)
+          .get(),
     ]);
 
     final config = results[0] as CompanyPayrollConfig;
     final wallet = results[1] as Map<String, dynamic>;
     final attendance = [
       for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>).docs)
-        if (d.data()['companyId'] == company) {...d.data(), kAttendanceDocIdKey: d.id}, // TAS-574
+        if (d.data()['companyId'] == company)
+          {...d.data(), kAttendanceDocIdKey: d.id}, // TAS-574
     ];
     final leaves = [
-      for (final d in (results[3] as QuerySnapshot<Map<String, dynamic>>).docs) d.data(),
+      for (final d in (results[3] as QuerySnapshot<Map<String, dynamic>>).docs)
+        d.data(),
     ];
     final penalties = [
       for (final d in (results[4] as QuerySnapshot<Map<String, dynamic>>).docs)
@@ -68,32 +82,41 @@ class DelegatePayrollSource {
     ];
 
     DelegatePayrollItem month(DateTime m) => DelegatePayrollCalculator.compute(
-          delegate: delegate,
-          config: config,
-          wallet: wallet,
-          attendance: attendance,
-          leaves: leaves,
-          penalties: penalties,
-          month: m,
-          now: at,
-        );
+      delegate: delegate,
+      config: config,
+      wallet: wallet,
+      attendance: attendance,
+      leaves: leaves,
+      penalties: penalties,
+      month: m,
+      now: at,
+    );
 
-    return DelegatePayrollEstimate(current: month(currentMonth), previous: month(previousMonth));
+    return DelegatePayrollEstimate(
+      current: month(currentMonth),
+      previous: month(previousMonth),
+    );
   }
 
   /// Company policy; the default policy when it is missing (as on the HR
   /// screen). A read error is not hidden: the estimate would be wrong.
   Future<CompanyPayrollConfig> _config(String company) async {
-    if (company.isEmpty) return DelegatePayrollCalculator.defaultConfig(company);
-    final doc = await _db.collection('company_payroll_configs').doc(company).get();
-    if (!doc.exists || doc.data() == null) return DelegatePayrollCalculator.defaultConfig(company);
+    if (company.isEmpty)
+      return DelegatePayrollCalculator.defaultConfig(company);
+    final doc = await _db
+        .collection('company_payroll_configs')
+        .doc(company)
+        .get();
+    if (!doc.exists || doc.data() == null)
+      return DelegatePayrollCalculator.defaultConfig(company);
     return CompanyPayrollConfigModel.fromFirestore(doc);
   }
 
   Future<Map<String, dynamic>> _wallet(Delegate delegate) async {
     final doc = await _db.collection('user_wallets').doc(delegate.uid).get();
     final data = doc.data();
-    if (data == null || data['companyUID'] != delegate.companyUID) return const {};
+    if (data == null || data['companyUID'] != delegate.companyUID)
+      return const {};
     return data;
   }
 }

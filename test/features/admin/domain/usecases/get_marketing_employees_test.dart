@@ -29,41 +29,51 @@ void main() {
       createdAt: DateTime.now(),
       createdBy: 'admin1',
       temporaryPassword: 'temp',
-    )
+    ),
   ];
 
+  test('should get marketing employees from the repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.getMarketingEmployees(
+        companyUID: '',
+        organizationUID: 'org1',
+      ),
+    ).thenAnswer((_) async => Right(tEmployees));
+    // act
+    final result = await usecase(
+      const MarketingEmployeesScope(organizationUID: 'org1'),
+    );
+    // assert
+    expect(result, Right(tEmployees));
+    verify(
+      () => mockAdminRepository.getMarketingEmployees(
+        companyUID: '',
+        organizationUID: 'org1',
+      ),
+    ).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
+
   test(
-    'should get marketing employees from the repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.getMarketingEmployees(
-            companyUID: '',
-            organizationUID: 'org1',
-          )).thenAnswer((_) async => Right(tEmployees));
-      // act
-      final result = await usecase(
-        const MarketingEmployeesScope(organizationUID: 'org1'),
+    'MarketingEmployeesScope.forUser: global staff list everyone (TAS-73)',
+    () {
+      expect(
+        MarketingEmployeesScope.forUser(
+          isGlobalStaff: true,
+          companyUID: 'co',
+          organizationUID: 'org',
+        ),
+        const MarketingEmployeesScope(),
       );
-      // assert
-      expect(result, Right(tEmployees));
-      verify(() => mockAdminRepository.getMarketingEmployees(
-            companyUID: '',
-            organizationUID: 'org1',
-          )).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
+      expect(
+        MarketingEmployeesScope.forUser(
+          isGlobalStaff: false,
+          companyUID: ' co ',
+          organizationUID: 'org',
+        ),
+        const MarketingEmployeesScope(companyUID: 'co', organizationUID: 'org'),
+      );
     },
   );
-
-  test('MarketingEmployeesScope.forUser: global staff list everyone (TAS-73)', () {
-    expect(
-      MarketingEmployeesScope.forUser(
-        isGlobalStaff: true, companyUID: 'co', organizationUID: 'org'),
-      const MarketingEmployeesScope(),
-    );
-    expect(
-      MarketingEmployeesScope.forUser(
-        isGlobalStaff: false, companyUID: ' co ', organizationUID: 'org'),
-      const MarketingEmployeesScope(companyUID: 'co', organizationUID: 'org'),
-    );
-  });
 }

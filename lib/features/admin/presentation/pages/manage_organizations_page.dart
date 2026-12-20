@@ -7,7 +7,8 @@ class ManageOrganizationsPage extends StatefulWidget {
   const ManageOrganizationsPage({super.key});
 
   @override
-  State<ManageOrganizationsPage> createState() => _ManageOrganizationsPageState();
+  State<ManageOrganizationsPage> createState() =>
+      _ManageOrganizationsPageState();
 }
 
 class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
@@ -34,7 +35,9 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
         return StatefulBuilder(
           builder: (context, setStateDialog) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
               title: Row(
                 children: [
                   Icon(Icons.add_business_rounded, color: colorScheme.primary),
@@ -59,8 +62,9 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                           prefixIcon: Icon(Icons.corporate_fare_rounded),
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'يرجى إدخال اسم المنظمة' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'يرجى إدخال اسم المنظمة'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -72,8 +76,9 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                           prefixIcon: Icon(Icons.tag_rounded),
                           border: OutlineInputBorder(),
                         ),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'يرجى إدخال كود المنظمة' : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'يرجى إدخال كود المنظمة'
+                            : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -106,8 +111,9 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                           final address = addressController.text.trim();
 
                           try {
-                            final orgRef =
-                                FirebaseFirestore.instance.collection('organizations').doc();
+                            final orgRef = FirebaseFirestore.instance
+                                .collection('organizations')
+                                .doc();
                             await orgRef.set({
                               'organizationUID': orgRef.id,
                               'uid': orgRef.id,
@@ -129,7 +135,10 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                           } catch (e) {
                             if (ctx.mounted) {
                               setStateDialog(() => isSaving = false);
-                              AppSnackBar.showError(ctx, 'فشل إنشاء المنظمة: $e');
+                              AppSnackBar.showError(
+                                ctx,
+                                'فشل إنشاء المنظمة: $e',
+                              );
                             }
                           }
                         },
@@ -137,7 +146,10 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                       ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: colorScheme.onPrimary),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colorScheme.onPrimary,
+                          ),
                         )
                       : const Text('حفظ المنظمة'),
                 ),
@@ -178,12 +190,20 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
               decoration: InputDecoration(
                 hintText: 'البحث عن منظمة أو سلسلة...',
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                fillColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
               ),
-              onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
+              onChanged: (val) =>
+                  setState(() => _searchQuery = val.trim().toLowerCase()),
             ),
           ),
 
@@ -192,7 +212,9 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
             // Subscribed once, not on every search keystroke (TAS-90).
             child: KeyedStreamBuilder<QuerySnapshot>(
               streamKey: 'organizations',
-              create: () => FirebaseFirestore.instance.collection('organizations').snapshots(),
+              create: () => FirebaseFirestore.instance
+                  .collection('organizations')
+                  .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -213,9 +235,12 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
 
                 if (_searchQuery.isNotEmpty) {
                   filtered = filtered.where((org) {
-                    final name = (org['name'] ?? org['title'] ?? '').toString().toLowerCase();
+                    final name = (org['name'] ?? org['title'] ?? '')
+                        .toString()
+                        .toLowerCase();
                     final code = (org['code'] ?? '').toString().toLowerCase();
-                    return name.contains(_searchQuery) || code.contains(_searchQuery);
+                    return name.contains(_searchQuery) ||
+                        code.contains(_searchQuery);
                   }).toList();
                 }
 
@@ -223,13 +248,19 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                   return Center(
                     child: Text(
                       'لا توجد منظمات مسجلة حتى الآن.',
-                      style: TextStyle(fontSize: 15, color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   );
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final org = filtered[index];
@@ -243,11 +274,16 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                         side: BorderSide(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.4,
+                          ),
                         ),
                       ),
                       child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 4,
+                        ),
                         leading: CircleAvatar(
                           backgroundColor: colorScheme.primaryContainer,
                           foregroundColor: colorScheme.primary,
@@ -255,17 +291,28 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                         ),
                         title: Text(
                           name,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14.5,
+                          ),
                         ),
                         subtitle: Text(
                           code.isNotEmpty ? 'الكود: $code' : 'منظمة مسجلة',
-                          style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colorScheme.outline,
+                          ),
                         ),
                         trailing: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: isActive
-                                ? colorScheme.primaryContainer.withValues(alpha: 0.5)
+                                ? colorScheme.primaryContainer.withValues(
+                                    alpha: 0.5,
+                                  )
                                 : colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -274,7 +321,9 @@ class _ManageOrganizationsPageState extends State<ManageOrganizationsPage> {
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: isActive ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                              color: isActive
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),

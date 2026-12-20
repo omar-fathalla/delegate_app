@@ -36,6 +36,9 @@ class GetCompanyDelegatesParams extends Equatable {
   });
 
   @override
-  List<Object> get props =>
-      [organizationUID, companyUID, preferOrganizationUID];
+  List<Object> get props => [
+    organizationUID,
+    companyUID,
+    preferOrganizationUID,
+  ];
 }

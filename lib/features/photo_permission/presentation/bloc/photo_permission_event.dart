@@ -34,17 +34,17 @@ class RequestPermissionRequested extends PhotoPermissionEvent {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        companyName,
-        companyCode,
-        branchIds,
-        branchNames,
-        startDate,
-        endDate,
-        requestedBy,
-        department,
-      ];
+    organizationUID,
+    companyUID,
+    companyName,
+    companyCode,
+    branchIds,
+    branchNames,
+    startDate,
+    endDate,
+    requestedBy,
+    department,
+  ];
 }
 
 class LoadPermissionsRequested extends PhotoPermissionEvent {
@@ -85,7 +85,13 @@ class ApprovePermissionRequested extends PhotoPermissionEvent {
   });
 
   @override
-  List<Object?> get props => [organizationUID, companyUID, permissionId, status, approvedBy];
+  List<Object?> get props => [
+    organizationUID,
+    companyUID,
+    permissionId,
+    status,
+    approvedBy,
+  ];
 }
 
 class TogglePermissionRequested extends PhotoPermissionEvent {
@@ -102,7 +108,12 @@ class TogglePermissionRequested extends PhotoPermissionEvent {
   });
 
   @override
-  List<Object?> get props => [organizationUID, companyUID, permissionId, isEnabled];
+  List<Object?> get props => [
+    organizationUID,
+    companyUID,
+    permissionId,
+    isEnabled,
+  ];
 }
 
 class LoadCapturedPhotosRequested extends PhotoPermissionEvent {
@@ -123,9 +134,7 @@ class LoadCapturedPhotosRequested extends PhotoPermissionEvent {
 class LoadDelegateCapturedPhotosRequested extends PhotoPermissionEvent {
   final String delegateUID;
 
-  const LoadDelegateCapturedPhotosRequested({
-    required this.delegateUID,
-  });
+  const LoadDelegateCapturedPhotosRequested({required this.delegateUID});
 
   @override
   List<Object?> get props => [delegateUID];
@@ -166,7 +175,13 @@ class DeleteCapturedPhotoRequested extends PhotoPermissionEvent {
   });
 
   @override
-  List<Object?> get props => [photoId, organizationUID, companyUID, permissionId, photoUrl];
+  List<Object?> get props => [
+    photoId,
+    organizationUID,
+    companyUID,
+    permissionId,
+    photoUrl,
+  ];
 }
 
 class DeletePhotoPermissionRequested extends PhotoPermissionEvent {
@@ -181,11 +196,7 @@ class DeletePhotoPermissionRequested extends PhotoPermissionEvent {
   });
 
   @override
-  List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        permissionId,
-      ];
+  List<Object?> get props => [organizationUID, companyUID, permissionId];
 }
 
 class UpdatePhotoPermissionBranchesRequested extends PhotoPermissionEvent {
@@ -204,7 +215,13 @@ class UpdatePhotoPermissionBranchesRequested extends PhotoPermissionEvent {
   });
 
   @override
-  List<Object?> get props => [organizationUID, companyUID, permissionId, branchIds, branchNames];
+  List<Object?> get props => [
+    organizationUID,
+    companyUID,
+    permissionId,
+    branchIds,
+    branchNames,
+  ];
 }
 
 class UpdatePhotoPermissionDatesRequested extends PhotoPermissionEvent {
@@ -224,12 +241,12 @@ class UpdatePhotoPermissionDatesRequested extends PhotoPermissionEvent {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        permissionId,
-        startDate,
-        endDate,
-      ];
+    organizationUID,
+    companyUID,
+    permissionId,
+    startDate,
+    endDate,
+  ];
 }
 
 /// TAS-537: one photo to send, with the moment it was taken (an instant from
@@ -250,8 +267,12 @@ class PhotoShot extends Equatable {
   });
 
   @override
-  List<Object?> get props =>
-      [file.path, capturedAt, timeTrusted, watermarkFailed];
+  List<Object?> get props => [
+    file.path,
+    capturedAt,
+    timeTrusted,
+    watermarkFailed,
+  ];
 }
 
 class UploadBatchPhotosRequested extends PhotoPermissionEvent {
@@ -289,19 +310,18 @@ class UploadBatchPhotosRequested extends PhotoPermissionEvent {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        companyName,
-        companyCode,
-        permissionId,
-        branchId,
-        branchName,
-        delegateUID,
-        delegateName,
-        shots,
-        comment,
-        latitude,
-        longitude,
-      ];
+    organizationUID,
+    companyUID,
+    companyName,
+    companyCode,
+    permissionId,
+    branchId,
+    branchName,
+    delegateUID,
+    delegateName,
+    shots,
+    comment,
+    latitude,
+    longitude,
+  ];
 }
-

@@ -16,7 +16,9 @@ void main() {
   });
 
   test('should call deleteFeedback on repository', () async {
-    when(() => mockRepository.deleteFeedback(any())).thenAnswer((_) async => const Right(null));
+    when(
+      () => mockRepository.deleteFeedback(any()),
+    ).thenAnswer((_) async => const Right(null));
 
     final result = await usecase('test_id');
 

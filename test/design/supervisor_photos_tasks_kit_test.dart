@@ -10,7 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const files = {
     'lib/features/hr/presentation/pages/tabs/hr_photos_tab.dart': true,
-    'lib/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart': true,
+    'lib/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart':
+        true,
     'lib/features/tasks/presentation/pages/create_task_screen.dart': false,
     'lib/features/tasks/presentation/pages/admin_tasks_screen.dart': false,
   };
@@ -25,8 +26,9 @@ void main() {
       // Shades and named colours; the photos tab keeps white / black only
       // on the full-screen photo viewer and grid overlays (media scrim).
       expect(
-        RegExp(r'Colors\.(red|green|orange|blue|purple|teal|indigo|deepPurple|blueGrey)\b')
-            .hasMatch(src),
+        RegExp(
+          r'Colors\.(red|green|orange|blue|purple|teal|indigo|deepPurple|blueGrey)\b',
+        ).hasMatch(src),
         isFalse,
       );
     });

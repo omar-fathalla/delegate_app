@@ -74,7 +74,10 @@ void main() {
           find
               .descendant(
                 of: find
-                    .ancestor(of: find.byTooltip(tip), matching: find.byType(IconButton))
+                    .ancestor(
+                      of: find.byTooltip(tip),
+                      matching: find.byType(IconButton),
+                    )
                     .first,
                 matching: find.byType(Material),
               )
@@ -125,7 +128,9 @@ void main() {
     expect(cleared, 1);
   });
 
-  testWidgets('fake-GPS badge has no action without onClearMockFlag', (tester) async {
+  testWidgets('fake-GPS badge has no action without onClearMockFlag', (
+    tester,
+  ) async {
     await pumpCard(tester);
     await tester.tap(find.byIcon(Icons.gpp_bad_rounded));
     await tester.pumpAndSettle();

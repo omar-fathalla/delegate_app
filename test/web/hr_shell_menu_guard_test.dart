@@ -163,9 +163,9 @@ void main() {
         final titles = _titles(_delegate(role), HrShellPlacement.sidebar);
         expect(
           titles,
-          _menuFor(role).where(
-            (title) => title != 'الإعدادات' && title != 'الملف الشخصي',
-          ),
+          _menuFor(
+            role,
+          ).where((title) => title != 'الإعدادات' && title != 'الملف الشخصي'),
         );
         expect(titles, isNot(contains('الملف الشخصي')));
       });
@@ -320,7 +320,10 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ar'),
             home: Scaffold(
               body: HRMoreBottomSheet(
                 hrDelegate: _delegate(UserRole.hr),
@@ -345,7 +348,10 @@ void main() {
     ) async {
       WebRuntimePolicy.debugIsWebOverride = false;
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Scaffold(
             body: HRMoreBottomSheet(
               hrDelegate: _delegate(UserRole.hr),
@@ -440,7 +446,14 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
+          routerConfig: router,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/marketing/home');
       expect(find.text('marketing-home'), findsOneWidget);
@@ -467,7 +480,14 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
+          routerConfig: router,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/home');
       expect(find.text('delegate-home'), findsOneWidget);

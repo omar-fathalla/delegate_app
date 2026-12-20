@@ -9,37 +9,37 @@ import 'package:delegate_app/features/hr/presentation/widgets/hr_table.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
 Delegate _delegate() => Delegate(
-      uid: 'del1',
-      firstName: 'Ahmed',
-      middleName: 'Ali',
-      lastName: 'Hassan',
-      fullName: 'Ahmed Ali Hassan',
-      nationalityID: '29501010101234',
-      motherName: 'Mother',
-      city: 'Cairo',
-      phoneNumber: '01012345678',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      birthDate: DateTime(1995, 1, 1),
-      organizationUID: 'org1',
-      organizationName: 'Org',
-      companyUID: 'comp1',
-      companyName: 'Company',
-      status: DelegateStatus.active,
-      delegatePublicId: 'del_pub1',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2024, 1, 1),
-      createdBy: 'admin',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: UserRole.delegate,
-    );
+  uid: 'del1',
+  firstName: 'Ahmed',
+  middleName: 'Ali',
+  lastName: 'Hassan',
+  fullName: 'Ahmed Ali Hassan',
+  nationalityID: '29501010101234',
+  motherName: 'Mother',
+  city: 'Cairo',
+  phoneNumber: '01012345678',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1995, 1, 1),
+  organizationUID: 'org1',
+  organizationName: 'Org',
+  companyUID: 'comp1',
+  companyName: 'Company',
+  status: DelegateStatus.active,
+  delegatePublicId: 'del_pub1',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2024, 1, 1),
+  createdBy: 'admin',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.delegate,
+);
 
 void main() {
   final d = _delegate();
@@ -136,9 +136,7 @@ void main() {
     expect(table, contains('HrTableHeader('));
     expect(table, contains('HrTableDivider()'));
 
-    final rowStart = src.indexOf(
-      'class _HRAttendanceTableRowItemState',
-    );
+    final rowStart = src.indexOf('class _HRAttendanceTableRowItemState');
     final rowEnd = src.indexOf('Widget _buildTimeHoursGroup(', rowStart);
     final row = src.substring(rowStart, rowEnd);
     expect(row, contains('HrTableRow('));
