@@ -244,7 +244,8 @@ void main() {
       final lang = locale.languageCode;
 
       testWidgets('$lang desktop table and details dialog', (t) async {
-        await _pump(t, locale, const Size(1440, 900));
+        // Wide enough for the test font in the English time cells.
+        await _pump(t, locale, const Size(1920, 1080));
         expect(find.text('Fake Delegate Null'), findsOneWidget);
         // The table's branch cell for all three records.
         expect(find.text(unspecified), findsNWidgets(3));
