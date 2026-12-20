@@ -3378,11 +3378,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get companiesCount => 'Companies';
 
   @override
-  String companiesN(Object count) {
-    return '$count companies';
-  }
-
-  @override
   String get filterByCompany => 'Filter by company:';
 
   @override
@@ -12427,4 +12422,169 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trackingNotificationText =>
       'Your location is recorded until check-out';
+
+  @override
+  String get sadReceiptsIntro =>
+      'Live statistics of electronic payment receipts and the system, updated in real time.';
+
+  @override
+  String get sadReceiptsStatsTitle => 'Payment receipt statistics';
+
+  @override
+  String get sadUploadedWithPhoto => 'Uploaded with a photo';
+
+  @override
+  String get sadUploadedWithPhotoSub => 'Stored electronic payment receipt';
+
+  @override
+  String get sadEmptyPending => 'Empty / pending files';
+
+  @override
+  String get sadEmptyPendingSub => 'No photo, or not uploaded';
+
+  @override
+  String get sadApprovedReceipts => 'Approved receipts';
+
+  @override
+  String get sadApprovedReceiptsSub => 'Reviewed and approved';
+
+  @override
+  String get sadCompanyDeduction => 'Company deduction';
+
+  @override
+  String get sadCompanyDeductionSub => 'Delegates on the deduction plan';
+
+  @override
+  String get sadQuickActions => 'Quick actions';
+
+  @override
+  String get sadDelegateSubscriptionRequests =>
+      'Delegate subscription requests';
+
+  @override
+  String get sadReceiptsReport => 'Receipts report';
+
+  @override
+  String get sadSubscriptionsFinancialReport =>
+      'Subscriptions financial report';
+
+  @override
+  String get sadPhotosAndPermissions => 'Photos and photo permissions';
+
+  @override
+  String get sadAddBranch => 'Add a branch';
+
+  @override
+  String get sadCreateAdmin => 'Create a new admin';
+
+  @override
+  String get sadFinesSettings => 'Fines settings';
+
+  @override
+  String get sadWalletsAndDues => 'Wallets and dues';
+
+  @override
+  String get sadManagersAndSupport => 'Managers and technical support';
+
+  @override
+  String get sadPrivateLabelPermissions => 'Private Label permissions';
+
+  @override
+  String get sadFeedbackIntro =>
+      'Follow suggestions, complaints, and branch and user problem reports.';
+
+  @override
+  String get sadFeedbackStatsTitle => 'Suggestions and complaints statistics';
+
+  @override
+  String get sadTotalSuggestions => 'Total suggestions';
+
+  @override
+  String get sadTotalSuggestionsSub => 'Suggestions and complaints sent';
+
+  @override
+  String get sadUnderReview => 'Under review';
+
+  @override
+  String get sadUnderReviewSub => 'Waiting for technical support';
+
+  @override
+  String get sadInProgress => 'In progress';
+
+  @override
+  String get sadInProgressSub => 'Being worked on';
+
+  @override
+  String get sadResolved => 'Resolved and called';
+
+  @override
+  String get sadResolvedSub => 'Completed suggestions and complaints';
+
+  @override
+  String get sadDelegateSessions => 'Delegate sessions';
+
+  @override
+  String get sadManageSuggestions => 'Manage suggestions';
+
+  @override
+  String get sadFakeDetection => 'Fake location and device detection';
+
+  @override
+  String get sadBroadcastNotifications => 'Cloud notification broadcast';
+
+  @override
+  String get sadMarketingManagement => 'Marketing management';
+
+  @override
+  String get sadFinesLog => 'Fines and violations log';
+
+  @override
+  String get sadLatestFeedback => 'Latest suggestions and complaints';
+
+  @override
+  String get sadViewAll => 'View all';
+
+  @override
+  String get sadNoFeedback => 'No suggestions or complaints yet';
+
+  @override
+  String sadWelcome(String name) {
+    return 'Welcome, $name';
+  }
+
+  @override
+  String sadDelegatesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delegates',
+      one: '1 delegate',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sadStatsLoadFailed(String error) {
+    return 'Couldn\'t load the statistics: $error';
+  }
+
+  @override
+  String get ppActionRequestCanceled => 'Photo request cancelled.';
+
+  @override
+  String get ppActionRequestCancelFailed =>
+      'Couldn\'t cancel the photo request. Try again.';
+
+  @override
+  String get ppActionPermissionDeleteFailed =>
+      'Couldn\'t delete the photo permission. Try again.';
+
+  @override
+  String get marketingMenuFieldPhotoReports => 'Field photo reports';
+
+  @override
+  String get logoutConfirmSemantics => 'Confirm logout';
+
+  @override
+  String get hrShellNavAttendance => 'Check-ins';
 }

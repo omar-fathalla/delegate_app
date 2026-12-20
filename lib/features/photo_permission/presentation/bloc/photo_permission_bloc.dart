@@ -982,7 +982,8 @@ class PhotoPermissionBloc
     DeletePhotoPermissionRequested event,
     Emitter<PhotoPermissionState> emit,
   ) async {
-    emit(PhotoPermissionLoading());
+    // TAS-1065: no PhotoPermissionLoading here: the list stays on screen
+    // while the request runs, and a failure is a snackbar over it.
     final result = await deletePhotoPermission(
       DeletePhotoPermissionParams(
         organizationUID: event.organizationUID,
@@ -991,7 +992,12 @@ class PhotoPermissionBloc
       ),
     );
     result.fold(
-      (failure) => emit(PhotoPermissionError(message: failure.message)),
+      (failure) => emit(
+        PhotoPermissionActionFailure(
+          message: failure.message,
+          action: PhotoPermissionActionResult.permissionDeleted,
+        ),
+      ),
       (_) {
         _removeCachedPermission(event.companyUID, event.permissionId);
         emit(

@@ -1423,7 +1423,10 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
               state is PhotoPermissionActionFailure) {
             final message = state is PhotoPermissionError
                 ? state.message
-                : (state as PhotoPermissionActionFailure).message;
+                : photoPermissionActionFailureText(
+                    AppLocalizations.of(context)!,
+                    state as PhotoPermissionActionFailure,
+                  );
             showTashilSnackBar(context, message);
           }
         },
