@@ -311,7 +311,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     }
     // TAS-963: no duplicate-chain warning here. Any duplicate chain comes
     // from a delegate doc or a pending request, which stopped above, and no
-    // `max` is passed, so `selection.warningAr` is always null at this point.
+    // `max` is passed, so nothing is skipped or dropped at this point
+    // (TAS-1058 removed the unused Arabic `warningAr`).
     if (!selection.canSubmit) {
       AppSnackBar.showError(
         context,
