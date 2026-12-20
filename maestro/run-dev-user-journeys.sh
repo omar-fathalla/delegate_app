@@ -11,6 +11,18 @@ LOG="${TASHIL_MAESTRO_LOG:-$LOG_DIR/maestro_dev_journeys_${SHORT_SHA}.log}"
 : "${TASHIL_MAESTRO_DEV_SECRET:?Set TASHIL_MAESTRO_DEV_SECRET from Project store only}"
 
 mkdir -p "$LOG_DIR"
+
+# TAS-1060: the flows were written and last checked on this Maestro CLI. A
+# different version only prints a warning (a small version gap must not stop
+# the whole Mac gate); when a journey then fails, look at the version first.
+# Bump it in the same PR that moves the Mac to a new Maestro.
+MAESTRO_EXPECTED_VERSION="2.13.0"
+MAESTRO_INSTALLED_VERSION="$(maestro --version 2>/dev/null | head -n 1 | tr -d '[:space:]' || true)"
+MAESTRO_INSTALLED_VERSION="${MAESTRO_INSTALLED_VERSION#cli-}"
+if [[ "$MAESTRO_INSTALLED_VERSION" != "$MAESTRO_EXPECTED_VERSION" ]]; then
+  echo "maestro: WARNING installed CLI is '${MAESTRO_INSTALLED_VERSION:-missing}', the flows expect ${MAESTRO_EXPECTED_VERSION} (TAS-1060); continuing" | tee -a "$LOG" >&2
+fi
+
 if [[ "${TASHIL_CAPTURE_LOGIN_ROLES:-1}" == 1 ]]; then
   bash "$ROOT/scripts/capture-dev-login-roles-screenshot.sh" || true
 fi

@@ -16,6 +16,11 @@
 # merge the base into the branch and wait for CI. Counted from the base the
 # PR's GitHub CI tested when every needed job is green from that run
 # (TAS-1064), else from the PR head.
+# A Dart PR also waits its turn behind an older PR that holds the merge queue
+# (label "merge-queue: waiting", TAS-1079): a PR that touches shared Dart code
+# (pubspec, lib/core, ...) overlaps every Dart change, so without a turn it
+# never lands while dev is busy. With --merge such a PR joins the queue by
+# itself when it is refused or has to wait.
 set -euo pipefail
 GH_REPO="omar-fathalla/delegate_app"
 PR="${1:?usage: merge_guard.sh <pr> [--merge]}"
@@ -135,6 +140,82 @@ fi
 pr_jobs="$(printf '%s\n' "$pr_files" | ci_jobs_for_paths)"
 need_jobs="$(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")"
 
+# TAS-1079: merge queue. A PR that touches shared Dart code ("shared" in
+# dart_areas) is refused after any Dart merge on the base, and with CI taking
+# 20-60 min and a Dart merge every ~20 min it never lands (PR #1149 was
+# refused five times). A green shared PR takes a turn by holding the label
+# QUEUE_LABEL; while it holds it, other PRs with Dart files wait, so the base
+# stays still for one CI cycle. The turn is fairness, not safety: the
+# up-to-date check below is unchanged, so an error here never blocks (warns
+# and skips) and a turn ends by itself after QUEUE_TTL_MIN minutes, counted
+# from the label's "labeled" event (updatedAt moves with every comment).
+# A holder counts only while it is open, not a draft, on this base, touches
+# shared Dart code, has no failed check run on its head, and is inside the
+# TTL. Between holders the older turn goes first (then the lower PR number),
+# so two holders never block each other. PRs with no Dart files (docs,
+# functions, rules) never wait.
+QUEUE_LABEL="merge-queue: waiting"
+QUEUE_TTL_MIN="${MERGE_QUEUE_TTL_MIN:-120}"
+q_now="${MERGE_QUEUE_NOW:-$(date +%s)}"
+pr_areas="$(printf '%s\n' "$pr_files" | dart_areas)"
+q_labeled=0      # this PR has the label (even an expired turn)
+q_own_t=""       # this PR's turn (epoch) when it is a valid holder
+q_holders=""     # "<epoch> <pr>" of the other valid holders
+q_label_time() { # <pr> -> epoch of the last time the label was added
+  gh api "repos/${GH_REPO}/issues/$1/events?per_page=100" --paginate \
+    -q ".[] | select(.event == \"labeled\" and .label.name == \"${QUEUE_LABEL}\") | .created_at | fromdateiso8601" \
+    2>/dev/null | tail -1
+}
+queue_scan() {
+  local list n draft hsha t files concl
+  if ! list="$(gh pr list -R "$GH_REPO" --base "$base" --state open --label "$QUEUE_LABEL" --limit 50 \
+      --json number,isDraft,headRefOid -q '.[] | "\(.number) \(.isDraft) \(.headRefOid)"' 2>/dev/null)"; then
+    echo "  merge queue      could not list the queue; not enforced this time" >&2
+    return 0
+  fi
+  while read -r n draft hsha; do
+    [[ "$n" =~ ^[0-9]+$ ]] || continue
+    [[ "$n" == "$PR" ]] && q_labeled=1
+    [[ "$draft" == false ]] || continue
+    t="$(q_label_time "$n")" || continue
+    t="${t%%.*}"; [[ "$t" =~ ^[0-9]+$ ]] || continue
+    (( q_now - t < QUEUE_TTL_MIN * 60 )) || continue
+    if [[ "$n" == "$PR" ]]; then
+      grep -qx shared <<<"$pr_areas" && q_own_t="$t"
+      continue
+    fi
+    files="$(gh api "repos/${GH_REPO}/pulls/${n}/files?per_page=100" --paginate -q '.[].filename' 2>/dev/null)" || continue
+    grep -qx shared <<<"$(printf '%s\n' "$files" | dart_areas)" || continue
+    concl="$(gh api "repos/${GH_REPO}/commits/${hsha}/check-runs?per_page=100" -q '.check_runs[].conclusion' 2>/dev/null)" || continue
+    grep -Eqx 'failure|cancelled|timed_out' <<<"$concl" && continue
+    q_holders="${q_holders}${t} ${n}"$'\n'
+  done <<<"$list"
+}
+queue_ahead() { # holders whose turn comes before this PR: "<pr> (<age> min)" list
+  local t n out=""
+  while read -r t n; do
+    [[ -n "$n" ]] || continue
+    if [[ -z "$q_own_t" ]] || (( t < q_own_t )) || { (( t == q_own_t )) && (( n < PR )); }; then
+      out="$out #$n ($(( (q_now - t) / 60 )) min)"
+    fi
+  done <<<"$q_holders"
+  echo "${out# }"
+}
+queue_join() { # with --merge, a shared PR takes (or renews) its turn
+  (( MERGE )) && grep -qx shared <<<"$pr_areas" && [[ -z "$q_own_t" ]] || return 0
+  gh label create "$QUEUE_LABEL" -R "$GH_REPO" --color FBCA04 --force \
+    --description "merge_guard.sh: shared Dart PR waiting for its turn (TAS-1079)" >/dev/null 2>&1 || true
+  # An expired turn: take the label off first, so the new "labeled" event
+  # starts a new turn at the back of the queue.
+  (( q_labeled )) && { gh pr edit "$PR" -R "$GH_REPO" --remove-label "$QUEUE_LABEL" >/dev/null 2>&1 || true; }
+  if gh pr edit "$PR" -R "$GH_REPO" --add-label "$QUEUE_LABEL" >/dev/null 2>&1; then
+    echo "  merge queue      PR #$PR took a turn (label \"$QUEUE_LABEL\"); other Dart PRs wait for it up to ${QUEUE_TTL_MIN} min" >&2
+  else
+    echo "  merge queue      could not add the label \"$QUEUE_LABEL\" to PR #$PR" >&2
+  fi
+}
+[[ -n "$pr_areas" ]] && queue_scan
+
 # TAS-1064: where to compare from. GitHub's pull_request CI checks out the
 # merge commit (github.sha), so it tested the head together with the base as
 # it was when the run started; the ci.yml job "tested-base" writes that base
@@ -180,15 +261,26 @@ if [[ -n "$need_jobs" ]]; then
   base_jobs="$(tail -n +2 <<<"$base_new" | ci_jobs_for_paths)"
   stale="$(matched_jobs "$(without_dart "$pr_jobs")" "$base_jobs")"
   dart_stale="$(matched_jobs "$(only_dart "$pr_jobs")" "$base_jobs")"
-  if [[ -n "$dart_stale" ]] && areas_overlap "$(printf '%s\n' "$pr_files" | dart_areas)" \
-      "$(tail -n +2 <<<"$base_new" | dart_areas)"; then
-    stale="${dart_stale}${stale:+ $stale}"
+  dart_refused=0
+  if [[ -n "$dart_stale" ]] && areas_overlap "$pr_areas" "$(tail -n +2 <<<"$base_new" | dart_areas)"; then
+    stale="${dart_stale}${stale:+ $stale}"; dart_refused=1
   fi
   if [[ -n "$stale" ]]; then
+    (( dart_refused )) && queue_join
     echo "merge_guard: NOT mergeable ($base changed files since $from_what of PR #$PR that need the same CI jobs: $stale). Merge $base into the branch, push, and wait for CI." >&2
     exit 1
   fi
   echo "  up to date       $base has no changes since $from_what for: $need_jobs"
+fi
+
+if [[ -n "$pr_areas" ]]; then
+  ahead="$(queue_ahead)"
+  if [[ -n "$ahead" ]]; then
+    queue_join
+    echo "merge_guard: NOT mergeable (PR $ahead holds the Dart merge queue, label \"$QUEUE_LABEL\"; wait until it merges, closes, fails CI, or its turn passes ${QUEUE_TTL_MIN} min, then run merge_guard again)" >&2
+    exit 1
+  fi
+  [[ -n "$q_own_t" ]] && echo "  merge queue      PR #$PR holds the turn"
 fi
 
 if (( MERGE )); then

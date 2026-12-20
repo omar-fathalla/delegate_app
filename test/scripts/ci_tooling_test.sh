@@ -130,6 +130,7 @@ case "$*" in
       echo "$n|https://github.com/o/r/actions/runs/$run/job/1"
     done ;;
   *"/status"*"tested-base"*) printf '%b' "${MG_TB:-}" ;;
+  *"/commits/hfail/check-runs"*) printf 'success\nfailure\n' ;;
   *"/check-runs"*)
     echo "Changes|completed|success"
     for n in "Analyze" "Test" "iOS dev config (static)" "Android dev config (static)" \
@@ -138,7 +139,12 @@ case "$*" in
       echo "$n|completed|success"
     done ;;
   *"/status"*) : ;;
-  *"/pulls/"*"/files"*) printf '%b' "$MG_PR_FILES" ;;
+  *"/pulls/42/files"*) printf '%b' "$MG_PR_FILES" ;;
+  # TAS-1079: the merge queue (other PRs' files, label events, holder checks).
+  *"/pulls/"*"/files"*) a="$*"; n="${a#*pulls/}"; n="${n%%/*}"; v="MG_FILES_$n"; printf '%b' "${!v:-lib/core/x.dart\n}" ;;
+  *"/issues/"*"/events"*) a="$*"; n="${a#*issues/}"; n="${n%%/*}"; v="MG_QT_$n"; echo "${!v:-}" ;;
+  "pr list"*) [[ -n "${MG_QLIST_FAIL:-}" ]] && exit 1; printf '%b' "${MG_QLIST:-}" ;;
+  "label create"* | "pr edit"*) echo "$*" >> "$MG_EDIT_LOG" ;;
   *"/compare/"*)
     [[ -n "${MG_CMP_FAIL:-}" ]] && exit 1
     echo "$*" >> "$MG_CMP_LOG"
@@ -149,8 +155,8 @@ esac
 FAKE
 chmod +x "$mg_dir/gh"
 mg_run() { # <pr files> <compare answer> [fail]
-  : > "$mg_dir/log"; : > "$mg_dir/cmp"
-  PATH="$mg_dir:$PATH" MG_LOG="$mg_dir/log" MG_CMP_LOG="$mg_dir/cmp" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
+  : > "$mg_dir/log"; : > "$mg_dir/cmp"; : > "$mg_dir/edit"
+  PATH="$mg_dir:$PATH" MERGE_QUEUE_NOW=100000 MG_EDIT_LOG="$mg_dir/edit" MG_LOG="$mg_dir/log" MG_CMP_LOG="$mg_dir/cmp" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
     bash scripts/ci/merge_guard.sh 42 --merge >/dev/null 2>&1
 }
 # (a) rules PR + base changed the rules -> refused, no merge call.
@@ -227,6 +233,43 @@ sed -i.bak 's#^  \*"/status"\*) : ;;#  *"/status"*) echo "local-ci/test|success"
 MG_TB="$TB run 77\n" mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "merge_guard refused a PR whose Test passed in local-ci"
 [[ "$(cmp_from)" == "abc123" ]] || fail "a job green from local-ci only: not compared from the head"
 mv "$mg_dir/gh.orig" "$mg_dir_gh"
+# TAS-1079: the merge queue. Now = 100000, TTL 120 min; PR 51 holds the label
+# (shared files by default), labeled 10 min ago unless said otherwise.
+Q51="51 false h1\n"
+# (o) a Dart PR behind a valid holder waits, even when up to date.
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'lib/features/hr/a.dart\n' '1\ndocs/x.md\n' \
+  && fail "merge_guard merged a Dart PR while another PR holds the merge queue"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge while the queue is held"
+grep -q -- "--add-label" "$mg_dir/edit" && fail "a feature-only PR joined the merge queue"
+# (p) PRs without Dart files never wait.
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'docs/x.md\n' '' || fail "merge_guard held back a docs-only PR"
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard held back a functions-only PR"
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'firestore.rules\n' '1\nlib/x.dart\n' || fail "merge_guard held back a rules-only PR"
+# (q) the holder itself merges; of two holders the older turn goes first, no deadlock.
+MG_QLIST="42 false abc123\n" MG_QT_42=99400 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' || fail "merge_guard refused the queue holder"
+MG_QLIST="42 false abc123\n$Q51" MG_QT_42=99400 MG_QT_51=99700 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' \
+  || fail "merge_guard refused the older of two queue holders"
+MG_QLIST="42 false abc123\n$Q51" MG_QT_42=99700 MG_QT_51=99400 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' \
+  && fail "merge_guard merged the newer of two queue holders first"
+grep -q -- "--add-label" "$mg_dir/edit" && fail "a PR with a valid turn took the label again"
+MG_QLIST="42 false abc123\n$Q51" MG_QT_42=99400 MG_QT_51=99400 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' \
+  || fail "merge_guard: same turn time, the lower PR number goes first"
+# (r) the lock frees: turn expired, draft, failed check, holder not shared, or the queue unreadable.
+MG_QLIST="$Q51" MG_QT_51=90000 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "an expired turn still holds the queue"
+MG_QLIST="51 true h1\n" MG_QT_51=99400 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "a draft holds the queue"
+MG_QLIST="51 false hfail\n" MG_QT_51=99400 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "a holder with a failed check holds the queue"
+MG_QLIST="$Q51" MG_QT_51=99400 MG_FILES_51='lib/features/x/a.dart\n' mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' \
+  || fail "a holder without shared Dart code holds the queue"
+MG_QLIST="$Q51" MG_QT_51='' mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "a holder with no label event holds the queue"
+MG_QLIST_FAIL=1 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "an unreadable queue blocked the merge (the queue is not the safety check)"
+# (s) a shared PR refused for newer Dart changes takes a turn by itself; an
+# expired turn is renewed (label off, then on); a feature PR does not join.
+mg_run 'pubspec.lock\n' '1\nlib/features/hr/x.dart\n' && fail "merge_guard merged a shared PR behind Dart changes"
+grep -q -- "pr edit 42 .*--add-label merge-queue: waiting" "$mg_dir/edit" || fail "a refused shared PR did not join the merge queue"
+MG_QLIST="42 false abc123\n" MG_QT_42=90000 mg_run 'pubspec.lock\n' '1\nlib/x.dart\n' || true
+grep -q -- "--remove-label" "$mg_dir/edit" || fail "an expired turn was not renewed"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/core/x.dart\n' || true
+[[ -s "$mg_dir/edit" ]] && fail "a feature PR joined the merge queue"
 rm -rf "$mg_dir"
 
 echo "OK test/scripts/ci_tooling_test.sh"
