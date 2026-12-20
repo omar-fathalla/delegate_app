@@ -38,6 +38,38 @@ env:
   LC_ALL: en_US.UTF-8
 
 jobs:
+  # TAS-1064: records which base this run tests, for merge_guard.sh. Every job
+  # checks out github.sha, the merge commit of the PR head and the base as it
+  # was when the run started; its first parent is that base. Written as the
+  # commit status "tested-base" on the PR head ("<base sha> run <run id>"; a
+  # re-run keeps both). Not a required job and allowed to fail: without the
+  # status merge_guard.sh compares from the PR head, as before.
+  tested-base:
+    name: Tested base
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Record the base this run tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          parents="$(gh api "repos/$REPO/commits/$MERGE_SHA" -q '.parents[].sha')"
+          base_sha="$(sed -n 1p <<<"$parents")"
+          [[ "$(sed -n 2p <<<"$parents")" == "$HEAD_SHA" && "$base_sha" =~ ^[0-9a-f]{40}$ ]] \
+            || { echo "github.sha $MERGE_SHA is not a merge of the PR head $HEAD_SHA; no status" >&2; exit 1; }
+          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success -f context=tested-base \
+            -f description="$base_sha run $RUN_ID" >/dev/null
+          echo "tested base: $base_sha (run $RUN_ID)"
+
   analyze:
     name: Analyze
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false

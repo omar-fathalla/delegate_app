@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_action_text.dart';
 import 'package:delegate_app/features/photo_permission/domain/permission_focus.dart';
 import 'package:delegate_app/features/photo_permission/presentation/utils/photo_permission_error_text.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -145,11 +146,11 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           if (state is PermissionActionSuccess) {
             showTashilSnackBar(
               context,
-              state.requested ? _l10n.photoReqSent : state.message,
+              photoPermissionActionText(_l10n, state.result),
             );
             _loadData();
           } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(context, state.message);
+            showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
             _loadData();
           } else if (state is PhotoPermissionError) {
             showTashilSnackBar(
