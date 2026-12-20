@@ -152,9 +152,9 @@ void main() {
             ];
             expect(others, isNotEmpty);
             for (final e in others) {
-              final rect = tester.getRect(find.byElementPredicate(
-                (x) => identical(x, e),
-              ));
+              final rect = tester.getRect(
+                find.byElementPredicate((x) => identical(x, e)),
+              );
               expect(
                 rect.overlaps(badgeRect),
                 isFalse,

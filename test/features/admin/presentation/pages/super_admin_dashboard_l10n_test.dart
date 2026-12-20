@@ -18,7 +18,7 @@ void main() {
     final offenders = <String>[];
     for (var i = 0; i < lines.length; i++) {
       final code = lines[i].split('//').first;
-      final literal = RegExp(r"""'[^']*'|"[^"]*\"""");
+      final literal = RegExp('\'[^\']*\'|"[^"]*"');
       for (final m in literal.allMatches(code)) {
         if (arabic.hasMatch(m.group(0)!)) offenders.add('${i + 1}: ${m[0]}');
       }

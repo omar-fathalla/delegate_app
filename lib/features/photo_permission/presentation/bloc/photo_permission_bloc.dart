@@ -992,10 +992,12 @@ class PhotoPermissionBloc
       ),
     );
     result.fold(
-      (failure) => emit(PhotoPermissionActionFailure(
-        message: failure.message,
-        action: PhotoPermissionActionResult.permissionDeleted,
-      )),
+      (failure) => emit(
+        PhotoPermissionActionFailure(
+          message: failure.message,
+          action: PhotoPermissionActionResult.permissionDeleted,
+        ),
+      ),
       (_) {
         _removeCachedPermission(event.companyUID, event.permissionId);
         emit(

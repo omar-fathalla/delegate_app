@@ -363,7 +363,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = AppLocalizations.of(context)!.sadStatsLoadFailed('$e');
+          _errorMessage = AppLocalizations.of(
+            context,
+          )!.sadStatsLoadFailed('$e');
           _isLoading = false;
         });
       }
@@ -460,7 +462,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        AppLocalizations.of(context)!.sadWelcome(widget.delegate.firstName),
+                        AppLocalizations.of(
+                          context,
+                        )!.sadWelcome(widget.delegate.firstName),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -558,7 +562,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      AppLocalizations.of(context)!.sadDelegatesCount(_totalDelegatesCount),
+                      AppLocalizations.of(
+                        context,
+                      )!.sadDelegatesCount(_totalDelegatesCount),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -670,7 +676,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             childAspectRatio: actionAspectRatio,
             children: [
               _buildActionButton(
-                label: AppLocalizations.of(context)!.sadDelegateSubscriptionRequests,
+                label: AppLocalizations.of(
+                  context,
+                )!.sadDelegateSubscriptionRequests,
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {
@@ -706,7 +714,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: AppLocalizations.of(context)!.sadSubscriptionsFinancialReport,
+                label: AppLocalizations.of(
+                  context,
+                )!.sadSubscriptionsFinancialReport,
                 icon: Icons.payments_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -843,7 +853,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        AppLocalizations.of(context)!.sadWelcome(widget.delegate.firstName),
+                        AppLocalizations.of(
+                          context,
+                        )!.sadWelcome(widget.delegate.firstName),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -990,7 +1002,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 : (MediaQuery.of(context).size.width < 400 ? 2.1 : 2.35),
             children: [
               _buildActionButton(
-                label: AppLocalizations.of(context)!.sadDelegateSubscriptionRequests,
+                label: AppLocalizations.of(
+                  context,
+                )!.sadDelegateSubscriptionRequests,
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {

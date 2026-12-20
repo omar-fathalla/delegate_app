@@ -548,17 +548,15 @@ class HRDesktopSidebar extends StatelessWidget {
     if (badgeCollection != null && trailingBadge && !web) {
       final status = HrStatusColors.of(context);
       trailing = pendingCount((context, snapshot) {
-          final count = snapshot.data ?? 0;
-          return Badge(
-            key: ValueKey('hr_sidebar_trailing_badge_${item.index}'),
-            isLabelVisible: count > 0,
-            label: Text('$count'),
-            backgroundColor:
-                item.badgeWarning ? status.warning : status.danger,
-            textColor: item.badgeWarning ? status.onWarning : status.onDanger,
-          );
-        },
-      );
+        final count = snapshot.data ?? 0;
+        return Badge(
+          key: ValueKey('hr_sidebar_trailing_badge_${item.index}'),
+          isLabelVisible: count > 0,
+          label: Text('$count'),
+          backgroundColor: item.badgeWarning ? status.warning : status.danger,
+          textColor: item.badgeWarning ? status.onWarning : status.onDanger,
+        );
+      });
     } else if (badgeCollection != null && trailingBadge) {
       trailing = pendingCount((context, snapshot) {
         final count = snapshot.data ?? 0;
@@ -649,10 +647,7 @@ class HRDesktopSidebar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: 8),
-              trailing,
-            ],
+            if (trailing != null) ...[const SizedBox(width: 8), trailing],
           ],
         ],
       ),

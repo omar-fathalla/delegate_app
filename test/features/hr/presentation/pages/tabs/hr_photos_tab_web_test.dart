@@ -836,9 +836,11 @@ void main() {
             size: const Size(1440, 1600),
             locale: locale,
           );
-          states.add(PhotoPermissionsLoaded(
-            permissions: [perm('p-pending', 'pending', 1)],
-          ));
+          states.add(
+            PhotoPermissionsLoaded(
+              permissions: [perm('p-pending', 'pending', 1)],
+            ),
+          );
           await tester.pump();
           await tester.pump();
           final l10n = AppLocalizations.of(
@@ -849,15 +851,16 @@ void main() {
           await tester.tap(find.text(l10n.hrTabsConfirmCancel));
           await tester.pumpAndSettle();
           verify(
-            () => photoBloc.add(
-              any(that: isA<DeletePhotoPermissionRequested>()),
-            ),
+            () =>
+                photoBloc.add(any(that: isA<DeletePhotoPermissionRequested>())),
           ).called(1);
 
-          states.add(const PhotoPermissionActionFailure(
-            message: 'فشل في حذف إذن التصوير.',
-            action: PhotoPermissionActionResult.permissionDeleted,
-          ));
+          states.add(
+            const PhotoPermissionActionFailure(
+              message: 'فشل في حذف إذن التصوير.',
+              action: PhotoPermissionActionResult.permissionDeleted,
+            ),
+          );
           await tester.pump();
           await tester.pump();
           expect(find.text(l10n.ppActionRequestCancelFailed), findsOneWidget);
@@ -867,15 +870,14 @@ void main() {
           expect(find.text(l10n.retry), findsNothing);
           if (locale.languageCode == 'en') {
             final arabic = RegExp('[\u0600-\u06FF]');
-            expect(
-              arabic.hasMatch(l10n.ppActionRequestCancelFailed),
-              isFalse,
-            );
+            expect(arabic.hasMatch(l10n.ppActionRequestCancelFailed), isFalse);
           }
 
-          states.add(const PhotoPermissionActionSuccess(
-            result: PhotoPermissionActionResult.permissionDeleted,
-          ));
+          states.add(
+            const PhotoPermissionActionSuccess(
+              result: PhotoPermissionActionResult.permissionDeleted,
+            ),
+          );
           await tester.pump();
           await tester.pump();
           expect(find.text(l10n.ppActionRequestCanceled), findsOneWidget);
