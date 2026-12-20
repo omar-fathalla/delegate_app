@@ -105,8 +105,19 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
               return const Center(child: LoadingIndicator());
             }
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(TashilSpacing.page),
+            // TAS-960: the send button ends the page, with no FAB or
+            // navigation bar under it (route on mobile, inner page of the
+            // HR shell on the web); a snackbar that stays (TAS-593) would
+            // cover it without the clearance.
+            return SnackBarClearance(
+              builder: (context, clearance) => SingleChildScrollView(
+              key: const Key('submit_feedback_scroll'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                TashilSpacing.page,
+                TashilSpacing.page,
+                TashilSpacing.page,
+                TashilSpacing.page + clearance,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -237,6 +248,7 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
                     ),
                   ],
                 ),
+              ),
               ),
             );
           },
