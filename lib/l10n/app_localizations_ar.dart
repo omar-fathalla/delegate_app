@@ -10970,6 +10970,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'الملف مش موجود في التخزين. ارفعه تاني وجرّب.';
 
   @override
+  String get docReplaceErrStorageCheckFailed =>
+      'ماقدرناش نتأكد من ملف المستند دلوقتي. جرّب تاني.';
+
+  @override
   String get docReplaceErrDelegateNotEditable =>
       'المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.';
 

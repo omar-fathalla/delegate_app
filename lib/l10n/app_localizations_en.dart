@@ -11038,6 +11038,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The file isn\'t in storage. Upload it again, then try again.';
 
   @override
+  String get docReplaceErrStorageCheckFailed =>
+      'We couldn\'t check the document file right now. Try again.';
+
+  @override
   String get docReplaceErrDelegateNotEditable =>
       'This delegate was deleted or disabled, so their documents can\'t be changed.';
 

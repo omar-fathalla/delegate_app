@@ -10553,6 +10553,8 @@
   "@docReplaceErrOtherBucket": {"description": "TAS-902 document replace/review refusal (details.reason)"},
   "docReplaceErrFileMissing": "The file isn't in storage. Upload it again, then try again.",
   "@docReplaceErrFileMissing": {"description": "TAS-902 document replace/review refusal (details.reason)"},
+  "docReplaceErrStorageCheckFailed": "We couldn't check the document file right now. Try again.",
+  "@docReplaceErrStorageCheckFailed": {"description": "TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed"},
   "docReplaceErrDelegateNotEditable": "This delegate was deleted or disabled, so their documents can't be changed.",
   "@docReplaceErrDelegateNotEditable": {"description": "TAS-902 document replace/review refusal (details.reason)"},
   "docReplaceErrRejectionReasonRequired": "Write the reason for the rejection.",

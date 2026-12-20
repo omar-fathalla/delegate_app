@@ -5543,6 +5543,7 @@
   "docReplaceErrInvalidLink": "رابط المستند مش صالح. ارفع الصورة تاني.",
   "docReplaceErrOtherBucket": "رابط المستند من برّه تخزين التطبيق. ارفع الصورة تاني.",
   "docReplaceErrFileMissing": "الملف مش موجود في التخزين. ارفعه تاني وجرّب.",
+  "docReplaceErrStorageCheckFailed": "ماقدرناش نتأكد من ملف المستند دلوقتي. جرّب تاني.",
   "docReplaceErrDelegateNotEditable": "المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.",
   "docReplaceErrRejectionReasonRequired": "اكتب سبب الرفض.",
   "docReplaceErrDocNotFound": "المندوب ده مالوش المستند ده. حدّث الصفحة وجرّب تاني.",

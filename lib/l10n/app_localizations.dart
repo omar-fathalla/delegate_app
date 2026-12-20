@@ -18533,6 +18533,12 @@ abstract class AppLocalizations {
   /// **'The file isn\'t in storage. Upload it again, then try again.'**
   String get docReplaceErrFileMissing;
 
+  /// TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check the document file right now. Try again.'**
+  String get docReplaceErrStorageCheckFailed;
+
   /// TAS-902 document replace/review refusal (details.reason)
   ///
   /// In en, this message translates to:
