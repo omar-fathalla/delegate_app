@@ -11910,11 +11910,11 @@ abstract class AppLocalizations {
   /// **'Exclusive for companies'**
   String get hrShellExclusiveBadge;
 
-  /// No description provided for @hrShellExclusiveFreeUntil.
+  /// TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort
   ///
   /// In en, this message translates to:
-  /// **'Free until 31/12'**
-  String get hrShellExclusiveFreeUntil;
+  /// **'Free until {date}'**
+  String hrShellExclusiveFreeUntil(String date);
 
   /// No description provided for @hrShellExclusiveTitle.
   ///
@@ -11922,11 +11922,11 @@ abstract class AppLocalizations {
   /// **'Track your delegates across all chains from one place'**
   String get hrShellExclusiveTitle;
 
-  /// No description provided for @hrShellExclusiveBodyFree.
+  /// TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort
   ///
   /// In en, this message translates to:
-  /// **'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.'**
-  String get hrShellExclusiveBodyFree;
+  /// **'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until {date}, with no subscription fees.'**
+  String hrShellExclusiveBodyFree(String date);
 
   /// No description provided for @hrShellExclusiveBody.
   ///
@@ -18827,11 +18827,11 @@ abstract class AppLocalizations {
   /// **'Attached documents and photos'**
   String get adfDocumentsSection;
 
-  /// TAS-925 add delegate form
+  /// TAS-925 add delegate form; TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort
   ///
   /// In en, this message translates to:
-  /// **'Subscription and linking (free until 31/12)'**
-  String get adfPromoSectionTitle;
+  /// **'Subscription and linking (free until {date})'**
+  String adfPromoSectionTitle(String date);
 
   /// TAS-925 add delegate form
   ///
@@ -20225,11 +20225,17 @@ abstract class AppLocalizations {
   /// **'Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate\'s default sign-in password'**
   String get adfNationalIdSupporting;
 
-  /// TAS-962 add delegate form
+  /// TAS-962 add delegate form; TAS-939: only when the promo ends on 31/12 of the current year
   ///
   /// In en, this message translates to:
   /// **'Free promotional offer until the end of the year'**
   String get adfBannerFreeTitle;
+
+  /// TAS-939 add delegate form banner when the promo does not end with the current year
+  ///
+  /// In en, this message translates to:
+  /// **'Free promotional offer extended until {date}'**
+  String adfBannerFreeTitleUntil(String date);
 
   /// TAS-962 add delegate form
   ///
