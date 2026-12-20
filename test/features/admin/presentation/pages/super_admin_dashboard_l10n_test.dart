@@ -24,6 +24,12 @@ void main() {
       }
     }
     expect(offenders, isEmpty);
+    // A const Arabic title from another page (CompanyBillingPage.title)
+    // stayed Arabic in English; labels come from AppLocalizations.
+    expect(
+      lines.join('\n'),
+      isNot(contains('label: CompanyBillingPage.title')),
+    );
   });
 
   test('the English dashboard texts have no Arabic', () {

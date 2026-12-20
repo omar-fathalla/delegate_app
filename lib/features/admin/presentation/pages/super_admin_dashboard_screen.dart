@@ -731,7 +731,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               ),
               // TAS-711: «يخصم من الشركة» balances and «تم التحصيل».
               _buildActionButton(
-                label: CompanyBillingPage.title,
+                label: AppLocalizations.of(context)!.dsrCompanyBillingTooltip,
                 icon: Icons.account_balance_wallet_rounded,
                 onTap: () {
                   Navigator.of(context).push(
