@@ -19583,6 +19583,576 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Requested branch for photos (1)} other{Requested branches for photos ({count})}}'**
   String mppRequestedBranches(int count);
 
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission approved and turned on.'**
+  String get ppActionApprovedActive;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission approved; waiting for the supervisor to turn it on.'**
+  String get ppActionApprovedWaiting;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission request rejected.'**
+  String get ppActionRejected;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission turned on for delegates.'**
+  String get ppActionEnabled;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission paused.'**
+  String get ppActionPaused;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo deleted.'**
+  String get ppActionPhotoDeleted;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission deleted.'**
+  String get ppActionPermissionDeleted;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Branches updated.'**
+  String get ppActionBranchesUpdated;
+
+  /// TAS-990 photo permission action result
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission dates updated.'**
+  String get ppActionDatesUpdated;
+
+  /// TAS-990 confirm before the supervisor switch turns a permission off
+  ///
+  /// In en, this message translates to:
+  /// **'Pause photo permission?'**
+  String get mppPauseTitle;
+
+  /// TAS-990 confirm before the supervisor switch turns a permission off
+  ///
+  /// In en, this message translates to:
+  /// **'Delegates of \"{company}\" can\'t take photos until the permission is turned on again.'**
+  String mppPauseBody(String company);
+
+  /// TAS-990 confirm before the supervisor switch turns a permission off
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get mppPauseConfirm;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & Permissions Hub'**
+  String get sapHubTitle;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Field Visits, Permissions Approvals & Billing'**
+  String get sapHubSubtitle;
+
+  /// TAS-981 super admin photos and permissions screen (short tab label)
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get sapTabPermissions;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Billing'**
+  String get sapTabBilling;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Field photo deleted.'**
+  String get sapFieldPhotoDeleted;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No photo permissions match the selected filters.'**
+  String get sapNoMatchingPermissions;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Total permissions'**
+  String get sapKpiTotal;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Active permissions'**
+  String get sapKpiActive;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pending approval'**
+  String get sapKpiPending;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search by company name or code...'**
+  String get sapSearchHint;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all filters'**
+  String get sapResetFilters;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get sapStatusPaused;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count} departments selected'**
+  String sapDepartmentsSelected(int count);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by department'**
+  String get sapFilterByDepartment;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'All departments (show all)'**
+  String get sapAllDepartmentsShowAll;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Select several departments...'**
+  String get sapPickSeveralDepartments;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter photo permissions by department'**
+  String get sapDepartmentSheetTitle;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Apply filter'**
+  String get sapApplyFilter;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'All companies'**
+  String get sapAllCompanies;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by company'**
+  String get sapFilterByCompany;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Photo permission request awaiting the super admin\'s decision:'**
+  String get sapPendingDecision;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Valid: {start} - {end}'**
+  String sapValidity(String start, String end);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Branches covered by the permission:'**
+  String get sapCoveredBranches;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on again and approve'**
+  String get sapReactivateApprove;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke approval / reject'**
+  String get sapRevokeReject;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Edit validity'**
+  String get sapEditValidity;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve photo permission'**
+  String get sapApproveTitle;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Approve the photo permission for \"{company}\" and turn it on now in the selected branches?'**
+  String sapApproveBody(String company);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm approval'**
+  String get sapApproveConfirm;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject photo permission request'**
+  String get sapRejectTitle;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Reject the photo permission request for \"{company}\"?'**
+  String sapRejectBody(String company);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete photo permission permanently'**
+  String get sapDeleteTitle;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the permission and its records from the database permanently.'**
+  String get sapDeleteBody;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the new validity period'**
+  String get sapPickNewValidity;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Field visit and photo branches'**
+  String get sapBranchesTitle;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a branch to see its approved companies and their photos'**
+  String get sapBranchesHint;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search branches ({count})...'**
+  String sapSearchBranchesHint(int count);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No branches match \"{query}\"'**
+  String sapNoBranchesForQuery(String query);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 company registered} other{{count} companies registered}}'**
+  String sapCompaniesRegistered(int count);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Browse photos'**
+  String get sapBrowsePhotos;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Branch {branch}'**
+  String sapBranchCrumb(String branch);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'All companies in the branch'**
+  String get sapAllCompaniesInBranch;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Show all photos of this branch (all companies)'**
+  String get sapShowAllBranchPhotos;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Browse the latest 20 photos taken in \"{branch}\"'**
+  String sapLatestBranchPhotos(String branch);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a company in {branch}...'**
+  String sapSearchCompanyInBranch(String branch);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Companies registered in this branch ({count})'**
+  String sapBranchCompanies(int count);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No company has had a photo permission in this branch yet.'**
+  String get sapNoBranchCompanies;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No companies match the search.'**
+  String get sapNoCompaniesForQuery;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Or pick any company in the system:'**
+  String get sapOrPickAnyCompany;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No photos taken for \"{company}\" in \"{branch}\".'**
+  String sapNoCompanyPhotos(String company, String branch);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No photos match the selected filters.'**
+  String get sapNoPhotosForFilters;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Load more photos (+20) • Showing: {count}'**
+  String sapLoadMorePhotos(int count);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'All available photos shown ({count})'**
+  String sapAllPhotosShown(int count);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Search by delegate name or note...'**
+  String get sapSearchPhotosHint;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get sapListView;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get sapGridView;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s photos'**
+  String get sapTodayPhotos;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Branches covered'**
+  String get sapCoveredBranchesKpi;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'All dates'**
+  String get sapDateAll;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get sapLast7Days;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get sapThisMonth;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Specific date...'**
+  String get sapPickDate;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by date'**
+  String get sapFilterByDate;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Notes: {comment}'**
+  String sapNotes(String comment);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Location: {lat}, {lng} (open map)'**
+  String sapLocation(String lat, String lng);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete photo permanently'**
+  String get sapDeletePhotoTooltip;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Field photo - {branch}'**
+  String sapShareText(String branch);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Share photo'**
+  String get sapSharePhoto;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete field photo'**
+  String get sapDeletePhotoTitle;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this photo taken by \"{delegate}\" in \"{branch}\" permanently?'**
+  String sapDeletePhotoBody(String delegate, String branch);
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Active subscribed companies'**
+  String get sapActiveSubscribedCompanies;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Active monthly subscription'**
+  String get sapMonthlySubscriptionActive;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Total monthly bills'**
+  String get sapTotalMonthlyBills;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'EGP 500 / company per month'**
+  String get sapPricePerCompany;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Active companies billing details'**
+  String get sapBillingDetails;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'No company has an active photo permission subscription now.'**
+  String get sapNoActiveSubscriptions;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company code'**
+  String get sapCompanyCode;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Department'**
+  String get sapDepartmentColumn;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly permission price'**
+  String get sapMonthlyPrice;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'End date'**
+  String get sapEndDate;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'EGP 500'**
+  String get sapPriceCell;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company name,Company code,Department,Monthly subscription (EGP),Start date,End date'**
+  String get sapCsvHeader;
+
+  /// TAS-981 super admin photos and permissions screen
+  ///
+  /// In en, this message translates to:
+  /// **'Company photo permission billing and subscriptions report'**
+  String get sapCsvShareText;
+
   /// TAS-916 Firestore web client reload banner and add-branch sheet
   ///
   /// In en, this message translates to:

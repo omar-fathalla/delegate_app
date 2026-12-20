@@ -123,20 +123,25 @@ void main() {
     });
   });
 
-  group('TAS-270 approve permission message', () {
+  group('TAS-270 approve permission result', () {
     test('says waiting for supervisor when not enabled', () {
-      final msg = approvePermissionMessage(
-        status: 'approved',
-        isSupervisorEnabled: false,
+      expect(
+        approvePermissionResult(status: 'approved', isSupervisorEnabled: false),
+        PhotoPermissionActionResult.approvedWaitingSupervisor,
       );
-      expect(msg, contains('انتظار'));
-      expect(msg, isNot(contains('وتفعيله بنجاح')));
     });
 
     test('says active when enabled', () {
       expect(
-        approvePermissionMessage(status: 'approved', isSupervisorEnabled: true),
-        contains('وتفعيله بنجاح'),
+        approvePermissionResult(status: 'approved', isSupervisorEnabled: true),
+        PhotoPermissionActionResult.approvedActive,
+      );
+    });
+
+    test('a rejection is its own result', () {
+      expect(
+        approvePermissionResult(status: 'rejected', isSupervisorEnabled: true),
+        PhotoPermissionActionResult.rejected,
       );
     });
   });
