@@ -699,6 +699,72 @@
   "@searchCityOrRegion": {
     "description": "Search bar hint"
   },
+  "addBranchOrgsLoadFailed": "Failed to load organizations. Please try again.",
+  "@addBranchOrgsLoadFailed": {
+    "description": "Add branch: banner when the organizations list fails to load"
+  },
+  "addBranchSelectOrgTitle": "Choose the branch's organization",
+  "@addBranchSelectOrgTitle": {
+    "description": "Add branch: organization picker title and field placeholder"
+  },
+  "addBranchSearchOrgHint": "Search organizations...",
+  "@addBranchSearchOrgHint": {
+    "description": "Add branch: organization picker search hint"
+  },
+  "addBranchLoadingOrgs": "Loading organizations...",
+  "@addBranchLoadingOrgs": {
+    "description": "Add branch: organizations are loading"
+  },
+  "addBranchNoMatchingOrgs": "No organizations match your search",
+  "@addBranchNoMatchingOrgs": {
+    "description": "Add branch: organization search has no results"
+  },
+  "addBranchSelectOrgFirst": "Please select an organization first",
+  "@addBranchSelectOrgFirst": {
+    "description": "Add branch: save pressed without an organization"
+  },
+  "addBranchSelectOrgRequired": "Please select an organization",
+  "@addBranchSelectOrgRequired": {
+    "description": "Add branch: organization field validation"
+  },
+  "addBranchLocationNotFound": "Couldn't find location: {query}",
+  "@addBranchLocationNotFound": {
+    "description": "Add branch: map search found nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "addBranchGeofenceRadius": "Geofence Radius: {radius}m",
+  "@addBranchGeofenceRadius": {
+    "description": "Add branch: geofence radius slider label",
+    "placeholders": {
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "addBranchSelectLocationOnMap": "Select Location on Map",
+  "@addBranchSelectLocationOnMap": {
+    "description": "Add branch: map section title"
+  },
+  "addBranchFullscreen": "Fullscreen",
+  "@addBranchFullscreen": {
+    "description": "Add branch: open the map full screen"
+  },
+  "addBranchZoomIn": "Zoom in",
+  "@addBranchZoomIn": {
+    "description": "Add branch: map zoom in tooltip"
+  },
+  "addBranchZoomOut": "Zoom out",
+  "@addBranchZoomOut": {
+    "description": "Add branch: map zoom out tooltip"
+  },
+  "addBranchCenterPin": "Center on pin",
+  "@addBranchCenterPin": {
+    "description": "Add branch: map center on pin tooltip"
+  },
   "branches": "Branches",
   "roleBranchMarketing": "Branch Marketing",
   "@roleBranchMarketing": {
@@ -5707,9 +5773,11 @@
   "hrShellNoChainsYet": "No chains linked to your delegates yet",
   "hrShellAddFirstChain": "Add your first chain",
   "hrShellExclusiveBadge": "Exclusive for companies",
-  "hrShellExclusiveFreeUntil": "Free until 31/12",
+  "hrShellExclusiveFreeUntil": "Free until {date}",
+  "@hrShellExclusiveFreeUntil": {"description": "TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort", "placeholders": {"date": {"type": "String", "example": "31/12"}}},
   "hrShellExclusiveTitle": "Track your delegates across all chains from one place",
-  "hrShellExclusiveBodyFree": "You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.",
+  "hrShellExclusiveBodyFree": "You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until {date}, with no subscription fees.",
+  "@hrShellExclusiveBodyFree": {"description": "TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort", "placeholders": {"date": {"type": "String", "example": "31/12"}}},
   "hrShellExclusiveBody": "Your company can now add and track attendance of its delegates at branches of retail chains and other organizations, with unified, real-time field discipline reports.",
   "hrShellHowToLink": "How linking works",
   "hrShellDutiesGuide": "Tasks and responsibilities guide",
@@ -10772,8 +10840,8 @@
   "@adfPersonalSection": {"description": "TAS-925 add delegate form"},
   "adfDocumentsSection": "Attached documents and photos",
   "@adfDocumentsSection": {"description": "TAS-925 add delegate form"},
-  "adfPromoSectionTitle": "Subscription and linking (free until 31/12)",
-  "@adfPromoSectionTitle": {"description": "TAS-925 add delegate form"},
+  "adfPromoSectionTitle": "Subscription and linking (free until {date})",
+  "@adfPromoSectionTitle": {"description": "TAS-925 add delegate form; TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort", "placeholders": {"date": {"type": "String", "example": "31/12"}}},
   "adfFreeChainSectionTitle": "Subscription (free: base chain)",
   "@adfFreeChainSectionTitle": {"description": "TAS-925 add delegate form"},
   "adfPaidSectionTitle": "Subscription and payment ({months} months - {fee} EGP)",
@@ -11112,7 +11180,9 @@
   "adfNationalIdSupporting": "Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate's default sign-in password",
   "@adfNationalIdSupporting": {"description": "TAS-962 add delegate form"},
   "adfBannerFreeTitle": "Free promotional offer until the end of the year",
-  "@adfBannerFreeTitle": {"description": "TAS-962 add delegate form"},
+  "@adfBannerFreeTitle": {"description": "TAS-962 add delegate form; TAS-939: only when the promo ends on 31/12 of the current year"},
+  "adfBannerFreeTitleUntil": "Free promotional offer extended until {date}",
+  "@adfBannerFreeTitleUntil": {"description": "TAS-939 add delegate form banner when the promo does not end with the current year", "placeholders": {"date": {"type": "String", "example": "31/03/2027"}}},
   "adfBannerPaidTitle": "Current half-year subscription period",
   "@adfBannerPaidTitle": {"description": "TAS-962 add delegate form"},
   "adfBannerFreeBody": "The service is completely free for all chains and organizations until {date}",

@@ -993,6 +993,90 @@ abstract class AppLocalizations {
   /// **'Search city or region...'**
   String get searchCityOrRegion;
 
+  /// Add branch: banner when the organizations list fails to load
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load organizations. Please try again.'**
+  String get addBranchOrgsLoadFailed;
+
+  /// Add branch: organization picker title and field placeholder
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the branch\'s organization'**
+  String get addBranchSelectOrgTitle;
+
+  /// Add branch: organization picker search hint
+  ///
+  /// In en, this message translates to:
+  /// **'Search organizations...'**
+  String get addBranchSearchOrgHint;
+
+  /// Add branch: organizations are loading
+  ///
+  /// In en, this message translates to:
+  /// **'Loading organizations...'**
+  String get addBranchLoadingOrgs;
+
+  /// Add branch: organization search has no results
+  ///
+  /// In en, this message translates to:
+  /// **'No organizations match your search'**
+  String get addBranchNoMatchingOrgs;
+
+  /// Add branch: save pressed without an organization
+  ///
+  /// In en, this message translates to:
+  /// **'Please select an organization first'**
+  String get addBranchSelectOrgFirst;
+
+  /// Add branch: organization field validation
+  ///
+  /// In en, this message translates to:
+  /// **'Please select an organization'**
+  String get addBranchSelectOrgRequired;
+
+  /// Add branch: map search found nothing
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find location: {query}'**
+  String addBranchLocationNotFound(String query);
+
+  /// Add branch: geofence radius slider label
+  ///
+  /// In en, this message translates to:
+  /// **'Geofence Radius: {radius}m'**
+  String addBranchGeofenceRadius(int radius);
+
+  /// Add branch: map section title
+  ///
+  /// In en, this message translates to:
+  /// **'Select Location on Map'**
+  String get addBranchSelectLocationOnMap;
+
+  /// Add branch: open the map full screen
+  ///
+  /// In en, this message translates to:
+  /// **'Fullscreen'**
+  String get addBranchFullscreen;
+
+  /// Add branch: map zoom in tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get addBranchZoomIn;
+
+  /// Add branch: map zoom out tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get addBranchZoomOut;
+
+  /// Add branch: map center on pin tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Center on pin'**
+  String get addBranchCenterPin;
+
   /// Label for the branches tab in the admin dashboard navigation.
   ///
   /// In en, this message translates to:
@@ -12066,11 +12150,11 @@ abstract class AppLocalizations {
   /// **'Exclusive for companies'**
   String get hrShellExclusiveBadge;
 
-  /// No description provided for @hrShellExclusiveFreeUntil.
+  /// TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort
   ///
   /// In en, this message translates to:
-  /// **'Free until 31/12'**
-  String get hrShellExclusiveFreeUntil;
+  /// **'Free until {date}'**
+  String hrShellExclusiveFreeUntil(String date);
 
   /// No description provided for @hrShellExclusiveTitle.
   ///
@@ -12078,11 +12162,11 @@ abstract class AppLocalizations {
   /// **'Track your delegates across all chains from one place'**
   String get hrShellExclusiveTitle;
 
-  /// No description provided for @hrShellExclusiveBodyFree.
+  /// TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort
   ///
   /// In en, this message translates to:
-  /// **'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until 31/12, with no subscription fees.'**
-  String get hrShellExclusiveBodyFree;
+  /// **'You can now add delegates to other chains and organizations and track their check-ins, check-outs and photo uploads completely free until {date}, with no subscription fees.'**
+  String hrShellExclusiveBodyFree(String date);
 
   /// No description provided for @hrShellExclusiveBody.
   ///
@@ -18983,11 +19067,11 @@ abstract class AppLocalizations {
   /// **'Attached documents and photos'**
   String get adfDocumentsSection;
 
-  /// TAS-925 add delegate form
+  /// TAS-925 add delegate form; TAS-939: date = SubscriptionCycleHelper.freePromotionLastDayShort
   ///
   /// In en, this message translates to:
-  /// **'Subscription and linking (free until 31/12)'**
-  String get adfPromoSectionTitle;
+  /// **'Subscription and linking (free until {date})'**
+  String adfPromoSectionTitle(String date);
 
   /// TAS-925 add delegate form
   ///
@@ -19811,11 +19895,17 @@ abstract class AppLocalizations {
   /// **'Egyptian national ID (14 digits) or Emirates ID (15 digits). It is also the delegate\'s default sign-in password'**
   String get adfNationalIdSupporting;
 
-  /// TAS-962 add delegate form
+  /// TAS-962 add delegate form; TAS-939: only when the promo ends on 31/12 of the current year
   ///
   /// In en, this message translates to:
   /// **'Free promotional offer until the end of the year'**
   String get adfBannerFreeTitle;
+
+  /// TAS-939 add delegate form banner when the promo does not end with the current year
+  ///
+  /// In en, this message translates to:
+  /// **'Free promotional offer extended until {date}'**
+  String adfBannerFreeTitleUntil(String date);
 
   /// TAS-962 add delegate form
   ///

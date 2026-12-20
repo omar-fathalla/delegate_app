@@ -671,6 +671,72 @@
   "@searchCityOrRegion": {
     "description": "Search bar hint"
   },
+  "addBranchOrgsLoadFailed": "فشل في تحميل المنظمات. يرجى المحاولة مرة أخرى.",
+  "@addBranchOrgsLoadFailed": {
+    "description": "Add branch: banner when the organizations list fails to load"
+  },
+  "addBranchSelectOrgTitle": "اختر المنظمة التابع لها الفرع",
+  "@addBranchSelectOrgTitle": {
+    "description": "Add branch: organization picker title and field placeholder"
+  },
+  "addBranchSearchOrgHint": "ابحث عن منظمة...",
+  "@addBranchSearchOrgHint": {
+    "description": "Add branch: organization picker search hint"
+  },
+  "addBranchLoadingOrgs": "جاري تحميل المنظمات...",
+  "@addBranchLoadingOrgs": {
+    "description": "Add branch: organizations are loading"
+  },
+  "addBranchNoMatchingOrgs": "لا توجد منظمات مطابقة للبحث",
+  "@addBranchNoMatchingOrgs": {
+    "description": "Add branch: organization search has no results"
+  },
+  "addBranchSelectOrgFirst": "يرجى اختيار المنظمة أولاً",
+  "@addBranchSelectOrgFirst": {
+    "description": "Add branch: save pressed without an organization"
+  },
+  "addBranchSelectOrgRequired": "يرجى اختيار المنظمة",
+  "@addBranchSelectOrgRequired": {
+    "description": "Add branch: organization field validation"
+  },
+  "addBranchLocationNotFound": "تعذر العثور على موقع: {query}",
+  "@addBranchLocationNotFound": {
+    "description": "Add branch: map search found nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "addBranchGeofenceRadius": "نطاق السياج الجغرافي: {radius} متر",
+  "@addBranchGeofenceRadius": {
+    "description": "Add branch: geofence radius slider label",
+    "placeholders": {
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "addBranchSelectLocationOnMap": "اختر الموقع على الخريطة",
+  "@addBranchSelectLocationOnMap": {
+    "description": "Add branch: map section title"
+  },
+  "addBranchFullscreen": "شاشة كاملة",
+  "@addBranchFullscreen": {
+    "description": "Add branch: open the map full screen"
+  },
+  "addBranchZoomIn": "تكبير",
+  "@addBranchZoomIn": {
+    "description": "Add branch: map zoom in tooltip"
+  },
+  "addBranchZoomOut": "تصغير",
+  "@addBranchZoomOut": {
+    "description": "Add branch: map zoom out tooltip"
+  },
+  "addBranchCenterPin": "توسيط الدبوس",
+  "@addBranchCenterPin": {
+    "description": "Add branch: map center on pin tooltip"
+  },
   "branches": "الفروع",
   "roleBranchMarketing": "تسويق الفروع",
   "@roleBranchMarketing": {
@@ -3610,9 +3676,9 @@
   "hrShellNoChainsYet": "لا توجد سلاسل مرتبطة بمناديبك بعد",
   "hrShellAddFirstChain": "أضف أول سلسلة",
   "hrShellExclusiveBadge": "ميزة حصرية للشركات",
-  "hrShellExclusiveFreeUntil": "مجاناً حتى 31/12",
+  "hrShellExclusiveFreeUntil": "مجاناً حتى {date}",
   "hrShellExclusiveTitle": "متابعة مناديبك في كافة السلاسل من مكان واحد",
-  "hrShellExclusiveBodyFree": "يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.",
+  "hrShellExclusiveBodyFree": "يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى {date} بدون أي رسوم اشتراك.",
   "hrShellExclusiveBody": "الآن يمكن لشركتك إضافة ومتابعة حضور وانصراف مناديبها المتواجدين في فروع السلاسل التجارية والمنظمات الأخرى، مع تقارير انضباط ميداني موحدة ولحظية.",
   "hrShellHowToLink": "كيفية الربط",
   "hrShellDutiesGuide": "دليل المهام والمسؤوليات",
@@ -5701,7 +5767,7 @@
   "adfTitle": "إضافة مندوب لمنظمة جديدة",
   "adfPersonalSection": "البيانات الشخصية للمندوب",
   "adfDocumentsSection": "المستندات والصور المرفقة",
-  "adfPromoSectionTitle": "الاشتراك والربط (مجاناً حتى 31/12)",
+  "adfPromoSectionTitle": "الاشتراك والربط (مجاناً حتى {date})",
   "adfFreeChainSectionTitle": "الاشتراك (مجاني: السلسلة الأساسية)",
   "adfPaidSectionTitle": "الاشتراك والدفع ({months} أشهر - {fee} ج.م)",
   "adfBaseChainMissing": "تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.",
@@ -5840,6 +5906,7 @@
   "adfNationalIdLabel": "رقم الهوية",
   "adfNationalIdSupporting": "الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب",
   "adfBannerFreeTitle": "عرض ترويجي مجاني ممتد لنهاية العام",
+  "adfBannerFreeTitleUntil": "عرض ترويجي مجاني ممتد حتى {date}",
   "adfBannerPaidTitle": "دورة الاشتراك النصف سنوية المطبقة",
   "adfBannerFreeBody": "الخدمة مجانية بالكامل لجميع السلاسل والمنظمات حتى {date}",
   "adfCycleTitleH1": "دورة النصف الأول ({year}) • 1 يناير حتى 30 يونيو",
