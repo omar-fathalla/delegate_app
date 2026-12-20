@@ -12,6 +12,7 @@ import 'package:delegate_app/config/theme/app_motion.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+
 class SuperAdminWalletsScreen extends StatefulWidget {
   final Delegate adminDelegate;
   final double? initialRemainingBalance;
@@ -29,7 +30,8 @@ class SuperAdminWalletsScreen extends StatefulWidget {
   });
 
   @override
-  State<SuperAdminWalletsScreen> createState() => _SuperAdminWalletsScreenState();
+  State<SuperAdminWalletsScreen> createState() =>
+      _SuperAdminWalletsScreenState();
 }
 
 class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
@@ -47,7 +49,8 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    _currentPeriodKey = widget.initialPeriodKey ??
+    _currentPeriodKey =
+        widget.initialPeriodKey ??
         '${now.year}_${now.month.toString().padLeft(2, '0')}';
     _remainingCollectionsBalance = widget.initialRemainingBalance ?? 42000.0;
   }
@@ -125,8 +128,11 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.error_outline_rounded,
-                          size: 48, color: colorScheme.error),
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 48,
+                        color: colorScheme.error,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'حدث خطأ في جلب بيانات المحافظ:\n${snapshot.error}',
@@ -144,14 +150,20 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
               0.0,
               (sum, w) => sum + w.currentBalance,
             );
-            final activeWalletsCount =
-                allWallets.where((w) => w.isWalletEnabled).length;
-            final positiveBalanceCount =
-                allWallets.where((w) => w.currentBalance > 0).length;
-            final disabledWalletsCount =
-                allWallets.where((w) => !w.isWalletEnabled).length;
-            final netFreeRemaining = (_remainingCollectionsBalance - totalAllocated)
-                .clamp(0.0, double.infinity);
+            final activeWalletsCount = allWallets
+                .where((w) => w.isWalletEnabled)
+                .length;
+            final positiveBalanceCount = allWallets
+                .where((w) => w.currentBalance > 0)
+                .length;
+            final disabledWalletsCount = allWallets
+                .where((w) => !w.isWalletEnabled)
+                .length;
+            final netFreeRemaining =
+                (_remainingCollectionsBalance - totalAllocated).clamp(
+                  0.0,
+                  double.infinity,
+                );
 
             // Filtering
             final filteredWallets = allWallets.where((w) {
@@ -203,13 +215,17 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                 // 2. Search Box and Filter Dropdown
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     child: Column(
                       children: [
                         TextField(
                           controller: _searchController,
                           decoration: InputDecoration(
-                            hintText: 'ابحث باسم المستخدم، الهاتف، الشركة، أو الدور...',
+                            hintText:
+                                'ابحث باسم المستخدم، الهاتف، الشركة، أو الدور...',
                             prefixIcon: const Icon(Icons.search_rounded),
                             suffixIcon: _searchQuery.isNotEmpty
                                 ? IconButton(
@@ -224,11 +240,16 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                             fillColor: colorScheme.surfaceContainerHighest
                                 .withValues(alpha: 0.35),
                             contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 12),
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
                               borderSide: BorderSide(
-                                  color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                                color: colorScheme.outlineVariant.withValues(
+                                  alpha: 0.4,
+                                ),
+                              ),
                             ),
                           ),
                           onChanged: (val) {
@@ -239,34 +260,51 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         // Dropdown Filter Menu with ONLY Google Icons (No emojis)
                         Container(
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                            color: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.35),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.4,
+                              ),
                             ),
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 2,
+                          ),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: _selectedFilter,
                               isExpanded: true,
                               dropdownColor: colorScheme.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(14),
-                              icon: Icon(Icons.arrow_drop_down_rounded, color: colorScheme.primary, size: 26),
+                              icon: Icon(
+                                Icons.arrow_drop_down_rounded,
+                                color: colorScheme.primary,
+                                size: 26,
+                              ),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                                 color: colorScheme.onSurface,
-                                fontFamily: theme.textTheme.bodyMedium?.fontFamily,
+                                fontFamily:
+                                    theme.textTheme.bodyMedium?.fontFamily,
                               ),
                               items: [
                                 DropdownMenuItem(
                                   value: 'all',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.format_list_bulleted_rounded, size: 18, color: colorScheme.primary),
+                                      Icon(
+                                        Icons.format_list_bulleted_rounded,
+                                        size: 18,
+                                        color: colorScheme.primary,
+                                      ),
                                       const SizedBox(width: 10),
-                                      Text('جميع المحافظ (${allWallets.length})'),
+                                      Text(
+                                        'جميع المحافظ (${allWallets.length})',
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -274,9 +312,15 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                   value: 'enabled',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.check_circle_outline_rounded, size: 18, color: colorScheme.primary),
+                                      Icon(
+                                        Icons.check_circle_outline_rounded,
+                                        size: 18,
+                                        color: colorScheme.primary,
+                                      ),
                                       const SizedBox(width: 10),
-                                      Text('المحافظ المفعلة ($activeWalletsCount)'),
+                                      Text(
+                                        'المحافظ المفعلة ($activeWalletsCount)',
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -284,9 +328,15 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                   value: 'positive_balance',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.account_balance_wallet_outlined, size: 18, color: colorScheme.tertiary),
+                                      Icon(
+                                        Icons.account_balance_wallet_outlined,
+                                        size: 18,
+                                        color: colorScheme.tertiary,
+                                      ),
                                       const SizedBox(width: 10),
-                                      Text('محافظ ذات رصيد مستحق ($positiveBalanceCount)'),
+                                      Text(
+                                        'محافظ ذات رصيد مستحق ($positiveBalanceCount)',
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -294,9 +344,15 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                   value: 'disabled',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.pause_circle_outline_rounded, size: 18, color: colorScheme.outline),
+                                      Icon(
+                                        Icons.pause_circle_outline_rounded,
+                                        size: 18,
+                                        color: colorScheme.outline,
+                                      ),
                                       const SizedBox(width: 10),
-                                      Text('المحافظ المعطلة ($disabledWalletsCount)'),
+                                      Text(
+                                        'المحافظ المعطلة ($disabledWalletsCount)',
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -324,8 +380,11 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.account_balance_wallet_rounded,
-                                size: 54, color: colorScheme.outline),
+                            Icon(
+                              Icons.account_balance_wallet_rounded,
+                              size: 54,
+                              color: colorScheme.outline,
+                            ),
                             const SizedBox(height: 16),
                             Text(
                               allWallets.isEmpty
@@ -347,17 +406,14 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
                     sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final wallet = filteredWallets[index];
-                          return _buildWalletCard(
-                            wallet: wallet,
-                            theme: theme,
-                            colorScheme: colorScheme,
-                          );
-                        },
-                        childCount: filteredWallets.length,
-                      ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final wallet = filteredWallets[index];
+                        return _buildWalletCard(
+                          wallet: wallet,
+                          theme: theme,
+                          colorScheme: colorScheme,
+                        );
+                      }, childCount: filteredWallets.length),
                     ),
                   ),
               ],
@@ -565,7 +621,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                     wallet.userName.isNotEmpty
                         ? wallet.userName[0].toUpperCase()
                         : 'U',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -581,7 +640,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
-                                color: wallet.isWalletEnabled ? null : colorScheme.outline,
+                                color: wallet.isWalletEnabled
+                                    ? null
+                                    : colorScheme.outline,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -590,7 +651,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           if (wallet.isInternalOnly) ...[
                             const SizedBox(width: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: colorScheme.tertiaryContainer,
                                 borderRadius: BorderRadius.circular(6),
@@ -630,11 +694,17 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                     value: wallet.isWalletEnabled,
                     thumbIcon: WidgetStateProperty.resolveWith<Icon?>((states) {
                       if (states.contains(WidgetState.selected)) {
-                        return Icon(Icons.check_rounded,
-                            size: 14, color: colorScheme.onPrimary);
+                        return Icon(
+                          Icons.check_rounded,
+                          size: 14,
+                          color: colorScheme.onPrimary,
+                        );
                       }
-                      return Icon(Icons.close_rounded,
-                          size: 14, color: colorScheme.outline);
+                      return Icon(
+                        Icons.close_rounded,
+                        size: 14,
+                        color: colorScheme.outline,
+                      );
                     }),
                     activeTrackColor: colorScheme.primary,
                     activeThumbColor: colorScheme.onPrimary,
@@ -650,7 +720,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                 // More Popup Menu
                 PopupMenuButton<String>(
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                   icon: Icon(
                     Icons.more_vert_rounded,
                     size: 20,
@@ -680,9 +753,19 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete_forever_rounded, size: 18, color: colorScheme.error),
+                          Icon(
+                            Icons.delete_forever_rounded,
+                            size: 18,
+                            color: colorScheme.error,
+                          ),
                           const SizedBox(width: 8),
-                          Text('حذف المحفظة نهائياً', style: TextStyle(color: colorScheme.error, fontWeight: FontWeight.bold)),
+                          Text(
+                            'حذف المحفظة نهائياً',
+                            style: TextStyle(
+                              color: colorScheme.error,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -701,11 +784,16 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                 // الرصيد المستحق
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: hasBalance
                           ? colorScheme.primaryContainer.withValues(alpha: 0.4)
-                          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                          : colorScheme.surfaceContainerHighest.withValues(
+                              alpha: 0.3,
+                            ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -742,9 +830,14 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                 // إجمالي المنصرف
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.3,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -812,7 +905,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                   style: FilledButton.styleFrom(
                     backgroundColor: colorScheme.primary,
                     foregroundColor: colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -828,13 +924,15 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                     style: TextStyle(fontSize: 11.5),
                   ),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                 ),
-
 
                 // 4. زر السجل
                 OutlinedButton.icon(
@@ -851,12 +949,12 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                     );
                   },
                   icon: const Icon(Icons.history_rounded, size: 15),
-                  label: const Text(
-                    'السجل',
-                    style: TextStyle(fontSize: 11.5),
-                  ),
+                  label: const Text('السجل', style: TextStyle(fontSize: 11.5)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -919,8 +1017,11 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.add_card_rounded,
-                                    color: colorScheme.primary, size: 24),
+                                Icon(
+                                  Icons.add_card_rounded,
+                                  color: colorScheme.primary,
+                                  size: 24,
+                                ),
                                 const SizedBox(width: 8),
                                 const Text(
                                   'تخصيص رصيد مستحق لمستخدم',
@@ -942,41 +1043,53 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         // Step 1: User Picker
                         const Text(
                           '1. اختر المستخدم المستحق:',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         TextField(
                           controller: userSearchController,
                           decoration: InputDecoration(
                             hintText: 'ابحث بالاسم، رقم الهاتف، أو المسمى...',
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              size: 20,
+                            ),
                             suffixIcon: isLoadingUsers
                                 ? const SizedBox(
                                     width: 20,
                                     height: 20,
                                     child: Center(
                                       child: CircularProgressIndicator.adaptive(
-                                          strokeWidth: 2),
+                                        strokeWidth: 2,
+                                      ),
                                     ),
                                   )
                                 : (userSearchController.text.isNotEmpty
-                                    ? IconButton(
-                                        icon: const Icon(Icons.clear_rounded, size: 18),
-                                        onPressed: () {
-                                          setModalState(() {
-                                            userSearchController.clear();
-                                            searchResults = [];
-                                            selectedUser = null;
-                                            hasSearched = false;
-                                          });
-                                        },
-                                      )
-                                    : null),
+                                      ? IconButton(
+                                          icon: const Icon(
+                                            Icons.clear_rounded,
+                                            size: 18,
+                                          ),
+                                          onPressed: () {
+                                            setModalState(() {
+                                              userSearchController.clear();
+                                              searchResults = [];
+                                              selectedUser = null;
+                                              hasSearched = false;
+                                            });
+                                          },
+                                        )
+                                      : null),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                             contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                           ),
                           onChanged: (query) async {
                             if (query.trim().length < 2) {
@@ -991,7 +1104,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               hasSearched = true;
                             });
                             try {
-                              final users = await _dataSource.searchUsers(query);
+                              final users = await _dataSource.searchUsers(
+                                query,
+                              );
                               setModalState(() {
                                 searchResults = users;
                                 isLoadingUsers = false;
@@ -1010,14 +1125,18 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                             padding: const EdgeInsets.only(top: 8, bottom: 4),
                             child: Row(
                               children: [
-                                Icon(Icons.info_outline_rounded,
-                                    size: 16, color: colorScheme.onSurfaceVariant),
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 16,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
                                   'لم يتم العثور على مستخدم مطابق لهذا الرقم أو الاسم',
                                   style: TextStyle(
-                                      fontSize: 12,
-                                      color: colorScheme.onSurfaceVariant),
+                                    fontSize: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1032,12 +1151,15 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 side: BorderSide(
-                                  color: colorScheme.outlineVariant
-                                      .withValues(alpha: 0.4),
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.4,
+                                  ),
                                 ),
                               ),
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxHeight: 180),
+                                constraints: const BoxConstraints(
+                                  maxHeight: 180,
+                                ),
                                 child: ListView.builder(
                                   shrinkWrap: true,
                                   padding: EdgeInsets.zero,
@@ -1048,7 +1170,8 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       dense: true,
                                       leading: CircleAvatar(
                                         radius: 14,
-                                        backgroundColor: colorScheme.primaryContainer,
+                                        backgroundColor:
+                                            colorScheme.primaryContainer,
                                         child: Text(
                                           u['name']!.isNotEmpty
                                               ? u['name']![0].toUpperCase()
@@ -1056,14 +1179,17 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: colorScheme.onPrimaryContainer,
+                                            color:
+                                                colorScheme.onPrimaryContainer,
                                           ),
                                         ),
                                       ),
                                       title: Text(
                                         u['name']!,
                                         style: const TextStyle(
-                                            fontWeight: FontWeight.bold, fontSize: 13),
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
                                       ),
                                       subtitle: Text(
                                         '${u['role']} • ${u['companyName']}',
@@ -1075,7 +1201,8 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       onTap: () {
                                         setModalState(() {
                                           selectedUser = u;
-                                          userSearchController.text = u['name'] ?? '';
+                                          userSearchController.text =
+                                              u['name'] ?? '';
                                           searchResults = [];
                                         });
                                       },
@@ -1091,31 +1218,41 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           Builder(
                             builder: (context) {
                               final existingWallet = _lastLoadedWallets
-                                  .where((w) => w.userId == selectedUser!['uid'])
+                                  .where(
+                                    (w) => w.userId == selectedUser!['uid'],
+                                  )
                                   .firstOrNull;
 
                               if (existingWallet == null) {
                                 return Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 8),
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: colorScheme.primaryContainer
                                         .withValues(alpha: 0.3),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: colorScheme.primary.withValues(alpha: 0.4),
+                                      color: colorScheme.primary.withValues(
+                                        alpha: 0.4,
+                                      ),
                                     ),
                                   ),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.check_circle_rounded,
-                                          color: colorScheme.primary, size: 18),
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        color: colorScheme.primary,
+                                        size: 18,
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           'المستخدم المحدد: ${selectedUser!['name']} (${selectedUser!['role']})',
                                           style: TextStyle(
-                                            color: colorScheme.onPrimaryContainer,
+                                            color:
+                                                colorScheme.onPrimaryContainer,
                                             fontWeight: FontWeight.bold,
                                             fontSize: 12.5,
                                           ),
@@ -1123,9 +1260,12 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       ),
                                       TextButton(
                                         onPressed: () => setModalState(
-                                            () => selectedUser = null),
-                                        child: const Text('تغيير',
-                                            style: TextStyle(fontSize: 12)),
+                                          () => selectedUser = null,
+                                        ),
+                                        child: const Text(
+                                          'تغيير',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -1135,7 +1275,8 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               return Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: colorScheme.tertiaryContainer.withValues(alpha: 0.35),
+                                  color: colorScheme.tertiaryContainer
+                                      .withValues(alpha: 0.35),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: colorScheme.tertiary,
@@ -1147,8 +1288,11 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                   children: [
                                     Row(
                                       children: [
-                                        Icon(Icons.warning_amber_rounded,
-                                            color: colorScheme.tertiary, size: 20),
+                                        Icon(
+                                          Icons.warning_amber_rounded,
+                                          color: colorScheme.tertiary,
+                                          size: 20,
+                                        ),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
@@ -1156,13 +1300,15 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               fontSize: 12.5,
-                                              color: colorScheme.onTertiaryContainer,
+                                              color: colorScheme
+                                                  .onTertiaryContainer,
                                             ),
                                           ),
                                         ),
                                         TextButton(
                                           onPressed: () => setModalState(
-                                              () => selectedUser = null),
+                                            () => selectedUser = null,
+                                          ),
                                           child: const Text('تغيير'),
                                         ),
                                       ],
@@ -1184,17 +1330,26 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                         onPressed: () {
                                           Navigator.pop(ctx);
                                           _showDeleteWalletDialog(
-                                              context, existingWallet);
+                                            context,
+                                            existingWallet,
+                                          );
                                         },
                                         icon: Icon(
-                                            Icons.delete_forever_rounded,
-                                            size: 15,
-                                            color: colorScheme.error),
-                                        label: Text('حذف المحفظة',
-                                            style: TextStyle(
-                                                fontSize: 11, color: colorScheme.error)),
+                                          Icons.delete_forever_rounded,
+                                          size: 15,
+                                          color: colorScheme.error,
+                                        ),
+                                        label: Text(
+                                          'حذف المحفظة',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: colorScheme.error,
+                                          ),
+                                        ),
                                         style: OutlinedButton.styleFrom(
-                                          side: BorderSide(color: colorScheme.error),
+                                          side: BorderSide(
+                                            color: colorScheme.error,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1211,15 +1366,19 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           builder: (context) {
                             final existing = selectedUser != null
                                 ? _lastLoadedWallets
-                                    .where((w) => w.userId == selectedUser!['uid'])
-                                    .firstOrNull
+                                      .where(
+                                        (w) => w.userId == selectedUser!['uid'],
+                                      )
+                                      .firstOrNull
                                 : null;
                             return Text(
                               existing != null
                                   ? '2. إضافة مبلغ للرصيد القائم بالمحفظة (ج.م):'
                                   : '2. المبلغ المراد تخصيصه كرصيد أولي (ج.م):',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 13),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             );
                           },
                         ),
@@ -1227,7 +1386,8 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         TextField(
                           controller: amountController,
                           keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
+                            decimal: true,
+                          ),
                           decoration: InputDecoration(
                             hintText: 'مثال: 15000',
                             suffixText: 'ج.م',
@@ -1235,7 +1395,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -1243,7 +1405,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         // Step 3: Notes / Purpose
                         const Text(
                           '3. بيان وملاحظات التخصيص:',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         TextField(
@@ -1261,26 +1426,37 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
 
                         // Step 5: Internal Secrecy Toggle
                         Material(
-                          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                          color: colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.4,
+                          ),
                           clipBehavior: Clip.antiAlias,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                             side: BorderSide(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: 0.4,
+                              ),
                             ),
                           ),
                           child: SwitchListTile(
                             value: isInternalOnly,
-                            onChanged: (v) => setModalState(() => isInternalOnly = v),
+                            onChanged: (v) =>
+                                setModalState(() => isInternalOnly = v),
                             title: const Text(
                               'محفظة حسابات داخلية وسرية',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                             subtitle: const Text(
                               'لن تظهر المحفظة للمستخدم في تطبيقه ولن تصله أي إشعارات (تظهر للإدارة والمحاسب فقط).',
                               style: TextStyle(fontSize: 11),
                             ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -1294,20 +1470,36 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                 ? null
                                 : () async {
                                     if (selectedUser == null) {
-                                      showTashilSnackBar(ctx, 'يرجى اختيار المستخدم أولاً');
+                                      showTashilSnackBar(
+                                        ctx,
+                                        'يرجى اختيار المستخدم أولاً',
+                                      );
                                       return;
                                     }
 
-                                    final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
+                                    final amt =
+                                        double.tryParse(
+                                          amountController.text.trim(),
+                                        ) ??
+                                        0.0;
 
                                     if (amt <= 0) {
-                                      showTashilSnackBar(ctx, 'يرجى إدخال مبلغ صحيح أكبر من صفر');
+                                      showTashilSnackBar(
+                                        ctx,
+                                        'يرجى إدخال مبلغ صحيح أكبر من صفر',
+                                      );
                                       return;
                                     }
 
-                                    final targetUid = selectedUser!['uid'] ?? selectedUser!['id'];
-                                    if (targetUid == null || targetUid.isEmpty) {
-                                      showTashilSnackBar(ctx, 'معرف المستخدم غير صالح');
+                                    final targetUid =
+                                        selectedUser!['uid'] ??
+                                        selectedUser!['id'];
+                                    if (targetUid == null ||
+                                        targetUid.isEmpty) {
+                                      showTashilSnackBar(
+                                        ctx,
+                                        'معرف المستخدم غير صالح',
+                                      );
                                       return;
                                     }
 
@@ -1319,13 +1511,19 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                         userName: selectedUser!['name'] ?? '',
                                         userPhone: selectedUser!['phone'] ?? '',
                                         userRole: selectedUser!['role'] ?? '',
-                                        companyName: selectedUser!['companyName'] ?? '',
-                                        companyUID: selectedUser!['companyUID'] ?? '',
+                                        companyName:
+                                            selectedUser!['companyName'] ?? '',
+                                        companyUID:
+                                            selectedUser!['companyUID'] ?? '',
                                         amount: amt,
                                         periodKey: _currentPeriodKey,
                                         note: noteController.text.trim(),
                                         adminUid: widget.adminDelegate.uid,
-                                        adminName: widget.adminDelegate.fullName.isNotEmpty
+                                        adminName:
+                                            widget
+                                                .adminDelegate
+                                                .fullName
+                                                .isNotEmpty
                                             ? widget.adminDelegate.fullName
                                             : widget.adminDelegate.firstName,
                                         isInternalOnly: isInternalOnly,
@@ -1335,17 +1533,26 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       Navigator.pop(ctx);
 
                                       if (!context.mounted) return;
-                                      showTashilSnackBar(context, 'تم تخصيص ${_formatCurrency(amt)} لمحفظة ${selectedUser!['name']} بنجاح!');
+                                      showTashilSnackBar(
+                                        context,
+                                        'تم تخصيص ${_formatCurrency(amt)} لمحفظة ${selectedUser!['name']} بنجاح!',
+                                      );
                                     } catch (e) {
                                       setModalState(() => isSubmitting = false);
                                       if (!context.mounted) return;
-                                      showTashilSnackBar(context, 'حدث خطأ: $e');
+                                      showTashilSnackBar(
+                                        context,
+                                        'حدث خطأ: $e',
+                                      );
                                     }
                                   },
                             style: FilledButton.styleFrom(
                               backgroundColor: colorScheme.primary,
                               foregroundColor: colorScheme.onPrimary,
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 12,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -1354,10 +1561,13 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                             child: AnimatedSwitcher(
                               duration: AppMotionDurations.short3,
                               switchInCurve: AppMotionCurves.standardDecelerate,
-                              switchOutCurve: AppMotionCurves.standardAccelerate,
+                              switchOutCurve:
+                                  AppMotionCurves.standardAccelerate,
                               child: isSubmitting
                                   ? SizedBox(
-                                      key: const ValueKey('alloc_submitting_spinner'),
+                                      key: const ValueKey(
+                                        'alloc_submitting_spinner',
+                                      ),
                                       width: 22,
                                       height: 22,
                                       child: CircularProgressIndicator(
@@ -1366,11 +1576,17 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                       ),
                                     )
                                   : const Row(
-                                      key: ValueKey('alloc_confirm_btn_content'),
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      key: ValueKey(
+                                        'alloc_confirm_btn_content',
+                                      ),
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.check_circle_rounded, size: 20),
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          size: 20,
+                                        ),
                                         SizedBox(width: 8),
                                         Text(
                                           'تأكيد',
@@ -1441,13 +1657,18 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.payments_rounded,
-                                    color: colorScheme.primary, size: 22),
+                                Icon(
+                                  Icons.payments_rounded,
+                                  color: colorScheme.primary,
+                                  size: 22,
+                                ),
                                 const SizedBox(width: 8),
                                 const Text(
                                   'تسجيل صرف / تسوية مستحقات',
                                   style: TextStyle(
-                                      fontWeight: FontWeight.bold, fontSize: 16),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1463,7 +1684,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         Text(
                           'المستفيد: ${wallet.userName}',
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 14),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -1481,14 +1704,17 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           children: [
                             Expanded(
                               child: ChoiceChip(
-                                label: const Center(child: Text('سداد كامل (تصفير)')),
+                                label: const Center(
+                                  child: Text('سداد كامل (تصفير)'),
+                                ),
                                 selected: isFullSettlement,
                                 selectedColor: colorScheme.primaryContainer,
                                 onSelected: (val) {
                                   setModalState(() {
                                     isFullSettlement = true;
-                                    payoutAmountController.text =
-                                        wallet.currentBalance.toStringAsFixed(2);
+                                    payoutAmountController.text = wallet
+                                        .currentBalance
+                                        .toStringAsFixed(2);
                                     noteController.text =
                                         'تسوية وصرف مستحقات نقدية (تم التحصيل بالكامل)';
                                   });
@@ -1519,7 +1745,8 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         TextField(
                           controller: payoutAmountController,
                           keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
+                            decimal: true,
+                          ),
                           enabled: !isFullSettlement,
                           decoration: InputDecoration(
                             labelText: 'المبلغ المسدد المنصرف',
@@ -1528,7 +1755,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 12),
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -1553,11 +1782,16 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           height: 52,
                           child: FilledButton.icon(
                             onPressed: () async {
-                              final amt = double.tryParse(
-                                      payoutAmountController.text.trim()) ??
+                              final amt =
+                                  double.tryParse(
+                                    payoutAmountController.text.trim(),
+                                  ) ??
                                   0.0;
                               if (amt <= 0 || amt > wallet.currentBalance) {
-                                showTashilSnackBar(ctx, 'المبلغ يجب أن يكون بين 1 و ${_formatAmountOnly(wallet.currentBalance)} ج.م');
+                                showTashilSnackBar(
+                                  ctx,
+                                  'المبلغ يجب أن يكون بين 1 و ${_formatAmountOnly(wallet.currentBalance)} ج.م',
+                                );
                                 return;
                               }
 
@@ -1569,13 +1803,17 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                   amount: amt,
                                   note: noteController.text.trim(),
                                   adminUid: widget.adminDelegate.uid,
-                                  adminName: widget.adminDelegate.fullName.isNotEmpty
+                                  adminName:
+                                      widget.adminDelegate.fullName.isNotEmpty
                                       ? widget.adminDelegate.fullName
                                       : widget.adminDelegate.firstName,
                                 );
 
                                 if (!context.mounted) return;
-                                showTashilSnackBar(context, 'تم تسجيل صرف ${_formatCurrency(amt)} وتحديث رصيد المحفظة بنجاح!');
+                                showTashilSnackBar(
+                                  context,
+                                  'تم تسجيل صرف ${_formatCurrency(amt)} وتحديث رصيد المحفظة بنجاح!',
+                                );
                               } catch (e) {
                                 if (!context.mounted) return;
                                 showTashilSnackBar(context, 'حدث خطأ: $e');
@@ -1589,7 +1827,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                               ),
                               elevation: 2,
                             ),
-                            icon: const Icon(Icons.check_circle_outline_rounded),
+                            icon: const Icon(
+                              Icons.check_circle_outline_rounded,
+                            ),
                             label: const Text(
                               'تأكيد السداد والخصم',
                               style: TextStyle(
@@ -1651,11 +1891,18 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.tune_rounded, color: colorScheme.primary, size: 22),
+                                Icon(
+                                  Icons.tune_rounded,
+                                  color: colorScheme.primary,
+                                  size: 22,
+                                ),
                                 const SizedBox(width: 8),
                                 Text(
                                   'تعديل رصيد - ${wallet.userName}',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1669,13 +1916,17 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                            color: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('الرصيد الحالي بالمحفظة:', style: TextStyle(fontSize: 12)),
+                              const Text(
+                                'الرصيد الحالي بالمحفظة:',
+                                style: TextStyle(fontSize: 12),
+                              ),
                               Text(
                                 _formatCurrency(wallet.currentBalance),
                                 style: TextStyle(
@@ -1688,7 +1939,13 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text('نوع التعديل:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        const Text(
+                          'نوع التعديل:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         Row(
                           children: [
@@ -1697,26 +1954,37 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                 avatar: Icon(
                                   Icons.add_circle_outline_rounded,
                                   size: 18,
-                                  color: isAddition ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
+                                  color: isAddition
+                                      ? colorScheme.onPrimaryContainer
+                                      : colorScheme.onSurfaceVariant,
                                 ),
                                 label: Center(
                                   child: Text(
                                     'إضافة للرصيد (+)',
                                     style: TextStyle(
-                                      fontWeight: isAddition ? FontWeight.bold : FontWeight.normal,
-                                      color: isAddition ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
+                                      fontWeight: isAddition
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                      color: isAddition
+                                          ? colorScheme.onPrimaryContainer
+                                          : colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ),
                                 selected: isAddition,
                                 selectedColor: colorScheme.primaryContainer,
-                                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                backgroundColor: colorScheme
+                                    .surfaceContainerHighest
+                                    .withValues(alpha: 0.35),
                                 side: BorderSide(
                                   color: isAddition
                                       ? colorScheme.primary
-                                      : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                                      : colorScheme.outlineVariant.withValues(
+                                          alpha: 0.4,
+                                        ),
                                 ),
-                                onSelected: (v) => setModalState(() => isAddition = true),
+                                onSelected: (v) =>
+                                    setModalState(() => isAddition = true),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -1725,52 +1993,85 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                 avatar: Icon(
                                   Icons.remove_circle_outline_rounded,
                                   size: 18,
-                                  color: !isAddition ? colorScheme.onErrorContainer : colorScheme.onSurfaceVariant,
+                                  color: !isAddition
+                                      ? colorScheme.onErrorContainer
+                                      : colorScheme.onSurfaceVariant,
                                 ),
                                 label: Center(
                                   child: Text(
                                     'خصم / إنقاص (-)',
                                     style: TextStyle(
-                                      fontWeight: !isAddition ? FontWeight.bold : FontWeight.normal,
-                                      color: !isAddition ? colorScheme.onErrorContainer : colorScheme.onSurfaceVariant,
+                                      fontWeight: !isAddition
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                      color: !isAddition
+                                          ? colorScheme.onErrorContainer
+                                          : colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ),
                                 selected: !isAddition,
                                 selectedColor: colorScheme.errorContainer,
-                                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                backgroundColor: colorScheme
+                                    .surfaceContainerHighest
+                                    .withValues(alpha: 0.35),
                                 side: BorderSide(
                                   color: !isAddition
                                       ? colorScheme.error
-                                      : colorScheme.outlineVariant.withValues(alpha: 0.4),
+                                      : colorScheme.outlineVariant.withValues(
+                                          alpha: 0.4,
+                                        ),
                                 ),
-                                onSelected: (v) => setModalState(() => isAddition = false),
+                                onSelected: (v) =>
+                                    setModalState(() => isAddition = false),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 14),
-                        const Text('المبلغ (ج.م):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        const Text(
+                          'المبلغ (ج.م):',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         TextField(
                           controller: amountController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           decoration: InputDecoration(
                             hintText: 'مثال: 1000',
                             suffixText: 'ج.م',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text('سبب وبيان التعديل (إلزامي):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                        const Text(
+                          'سبب وبيان التعديل (إلزامي):',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         TextField(
                           controller: reasonController,
                           maxLines: 2,
                           decoration: InputDecoration(
-                            hintText: 'اكتب سبب التعديل ليتم توثيقه في السجل المالي...',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            hintText:
+                                'اكتب سبب التعديل ليتم توثيقه في السجل المالي...',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             contentPadding: const EdgeInsets.all(12),
                           ),
                         ),
@@ -1780,18 +2081,28 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                           height: 52,
                           child: FilledButton.icon(
                             onPressed: () async {
-                              final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
+                              final amt =
+                                  double.tryParse(
+                                    amountController.text.trim(),
+                                  ) ??
+                                  0.0;
                               final reason = reasonController.text.trim();
                               if (amt <= 0) {
                                 showTashilSnackBar(ctx, 'يرجى إدخال مبلغ صحيح');
                                 return;
                               }
                               if (reason.isEmpty) {
-                                showTashilSnackBar(ctx, 'يرجى كتابة سبب التعديل');
+                                showTashilSnackBar(
+                                  ctx,
+                                  'يرجى كتابة سبب التعديل',
+                                );
                                 return;
                               }
                               if (!isAddition && amt > wallet.currentBalance) {
-                                showTashilSnackBar(ctx, 'مبلغ الخصم أكبر من الرصيد الحالي للمحفظة');
+                                showTashilSnackBar(
+                                  ctx,
+                                  'مبلغ الخصم أكبر من الرصيد الحالي للمحفظة',
+                                );
                                 return;
                               }
 
@@ -1803,29 +2114,46 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                                   deltaAmount: delta,
                                   reason: reason,
                                   adminUid: widget.adminDelegate.uid,
-                                  adminName: widget.adminDelegate.fullName.isNotEmpty
+                                  adminName:
+                                      widget.adminDelegate.fullName.isNotEmpty
                                       ? widget.adminDelegate.fullName
                                       : widget.adminDelegate.firstName,
                                 );
                                 if (!context.mounted) return;
-                                showTashilSnackBar(context, 'تم تعديل رصيد ${wallet.userName} بمقدار ${_formatCurrency(amt)} بنجاح!');
+                                showTashilSnackBar(
+                                  context,
+                                  'تم تعديل رصيد ${wallet.userName} بمقدار ${_formatCurrency(amt)} بنجاح!',
+                                );
                               } catch (e) {
                                 if (!context.mounted) return;
                                 showTashilSnackBar(context, 'حدث خطأ: $e');
                               }
                             },
                             icon: Icon(
-                              isAddition ? Icons.check_circle_outline_rounded : Icons.remove_circle_outline_rounded,
+                              isAddition
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.remove_circle_outline_rounded,
                               size: 20,
                             ),
                             label: Text(
-                              isAddition ? 'تأكيد إضافة الرصيد' : 'تأكيد خصم الرصيد',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              isAddition
+                                  ? 'تأكيد إضافة الرصيد'
+                                  : 'تأكيد خصم الرصيد',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
                             ),
                             style: FilledButton.styleFrom(
-                              backgroundColor: isAddition ? colorScheme.primary : colorScheme.error,
-                              foregroundColor: isAddition ? colorScheme.onPrimary : colorScheme.onError,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              backgroundColor: isAddition
+                                  ? colorScheme.primary
+                                  : colorScheme.error,
+                              foregroundColor: isAddition
+                                  ? colorScheme.onPrimary
+                                  : colorScheme.onError,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
                               elevation: 2,
                             ),
                           ),
@@ -1851,10 +2179,16 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Row(
             children: [
-              Icon(Icons.delete_forever_rounded, color: colorScheme.error, size: 26),
+              Icon(
+                Icons.delete_forever_rounded,
+                color: colorScheme.error,
+                size: 26,
+              ),
               const SizedBox(width: 8),
               const Text('تأكيد حذف المحفظة نهائياً'),
             ],
@@ -1865,14 +2199,21 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
             children: [
               Text(
                 'هل أنت متأكد من حذف محفظة المستفيد "${wallet.userName}" نهائياً؟',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 '• الرصيد المتبقي الحالي: ${_formatCurrency(wallet.currentBalance)}\n'
                 '• إجمالي المستحق: ${_formatCurrency(wallet.totalAllocated)}\n'
                 '• سيتم مسح كافة سجلات الحركات المرتبطة بهذه المحفظة نهائياً من النظام ولا يمكن التراجع عن هذا الإجراء.',
-                style: TextStyle(fontSize: 12, color: colorScheme.error, height: 1.5),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colorScheme.error,
+                  height: 1.5,
+                ),
               ),
             ],
           ),
@@ -1887,7 +2228,10 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
                 try {
                   await _dataSource.deleteWallet(userId: wallet.userId);
                   if (!context.mounted) return;
-                  showTashilSnackBar(context, 'تم حذف محفظة ${wallet.userName} بنجاح');
+                  showTashilSnackBar(
+                    context,
+                    'تم حذف محفظة ${wallet.userName} بنجاح',
+                  );
                 } catch (e) {
                   if (!context.mounted) return;
                   showTashilSnackBar(context, 'حدث خطأ أثناء الحذف: $e');
@@ -1914,19 +2258,22 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
     }
 
     try {
-      final csvHeader = '\uFEFFاسم المستفيد,المسمى الوظيفي,الشركة,رقم الهاتف,الرصيد الحالي,إجمالي المستحق,إجمالي المنصرف,حالة المحفظة,ملاحظات\n';
-      final csvRows = wallets.map((w) {
-        final name = w.userName.replaceAll(',', ' ');
-        final role = w.userRole.replaceAll(',', ' ');
-        final company = w.companyName.replaceAll(',', ' ');
-        final phone = w.userPhone;
-        final currentBal = w.currentBalance.toStringAsFixed(2);
-        final totalAlloc = w.totalAllocated.toStringAsFixed(2);
-        final totalPaid = w.totalPaid.toStringAsFixed(2);
-        final status = w.isWalletEnabled ? 'مفعلة' : 'معطلة';
-        final notes = w.notes.replaceAll(',', ' ').replaceAll('\n', ' ');
-        return '$name,$role,$company,$phone,$currentBal,$totalAlloc,$totalPaid,$status,$notes';
-      }).join('\n');
+      final csvHeader =
+          '\uFEFFاسم المستفيد,المسمى الوظيفي,الشركة,رقم الهاتف,الرصيد الحالي,إجمالي المستحق,إجمالي المنصرف,حالة المحفظة,ملاحظات\n';
+      final csvRows = wallets
+          .map((w) {
+            final name = w.userName.replaceAll(',', ' ');
+            final role = w.userRole.replaceAll(',', ' ');
+            final company = w.companyName.replaceAll(',', ' ');
+            final phone = w.userPhone;
+            final currentBal = w.currentBalance.toStringAsFixed(2);
+            final totalAlloc = w.totalAllocated.toStringAsFixed(2);
+            final totalPaid = w.totalPaid.toStringAsFixed(2);
+            final status = w.isWalletEnabled ? 'مفعلة' : 'معطلة';
+            final notes = w.notes.replaceAll(',', ' ').replaceAll('\n', ' ');
+            return '$name,$role,$company,$phone,$currentBal,$totalAlloc,$totalPaid,$status,$notes';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
       final directory = await getTemporaryDirectory();
@@ -1936,10 +2283,9 @@ class _SuperAdminWalletsScreenState extends State<SuperAdminWalletsScreen> {
 
       if (mounted) {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'تقرير كشف حسابات ومحافظ المستحقات المالية',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'تقرير كشف حسابات ومحافظ المستحقات المالية');
       }
     } catch (e) {
       if (mounted) {

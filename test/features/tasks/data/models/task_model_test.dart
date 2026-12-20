@@ -4,13 +4,14 @@ import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockDocumentSnapshot extends Mock implements DocumentSnapshot<Map<String, dynamic>> {}
+class MockDocumentSnapshot extends Mock
+    implements DocumentSnapshot<Map<String, dynamic>> {}
 
 void main() {
   final tCreatedAt = DateTime(2023, 1, 1);
   final tDueDate = DateTime(2023, 1, 2);
   final tCompletedAt = DateTime(2023, 1, 3);
-  
+
   final tTaskModel = TaskModel(
     uid: 'task123',
     title: 'Test Task',
@@ -54,7 +55,7 @@ void main() {
       );
 
       final result = TaskModel.fromEntity(tTaskEntity);
-      
+
       expect(result, equals(tTaskModel));
     });
   });
@@ -89,7 +90,7 @@ void main() {
   group('toFirestore', () {
     test('should return a JSON map containing the proper data', () {
       final result = tTaskModel.toFirestore();
-      
+
       final expectedMap = {
         'title': 'Test Task',
         'description': 'Task description',
@@ -106,7 +107,7 @@ void main() {
         'completedBy': 'delegate456',
         'notes': 'Task completed successfully',
       };
-      
+
       expect(result, equals(expectedMap));
     });
   });

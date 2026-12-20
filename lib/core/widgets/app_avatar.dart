@@ -41,15 +41,15 @@ class AppAvatar extends StatelessWidget {
   });
 
   AppAvatar _withImage(String? url) => AppAvatar(
-        imageUrl: url,
-        fallbackText: fallbackText,
-        radius: radius,
-        backgroundColor: backgroundColor,
-        foregroundColor: foregroundColor,
-        badge: badge,
-        fallbackIcon: fallbackIcon,
-        verbatimFallback: verbatimFallback,
-      );
+    imageUrl: url,
+    fallbackText: fallbackText,
+    radius: radius,
+    backgroundColor: backgroundColor,
+    foregroundColor: foregroundColor,
+    badge: badge,
+    fallbackIcon: fallbackIcon,
+    verbatimFallback: verbatimFallback,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -84,11 +84,7 @@ class AppAvatar extends StatelessWidget {
         color: bg,
         alignment: Alignment.center,
         child: fallbackIcon != null
-            ? Icon(
-                fallbackIcon,
-                color: fg,
-                size: radius * 1.15,
-              )
+            ? Icon(fallbackIcon, color: fg, size: radius * 1.15)
             // TAS-384: Cairo puts the baseline low (large descent), so an
             // Arabic letter sat under the centre. Height 1 with even leading
             // centres the line box; Arabic initials are then lifted by a
@@ -114,7 +110,8 @@ class AppAvatar extends StatelessWidget {
     }
 
     final cleanUrl = imageUrl?.trim();
-    final hasUrl = cleanUrl != null &&
+    final hasUrl =
+        cleanUrl != null &&
         cleanUrl.isNotEmpty &&
         (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://'));
 
@@ -202,11 +199,7 @@ class AppAvatar extends StatelessWidget {
     }
 
     final circularAvatar = ClipOval(
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: avatarContent,
-      ),
+      child: SizedBox(width: size, height: size, child: avatarContent),
     );
 
     if (badge == null) {
@@ -217,11 +210,7 @@ class AppAvatar extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         circularAvatar,
-        Positioned(
-          bottom: -1,
-          right: -1,
-          child: badge!,
-        ),
+        Positioned(bottom: -1, right: -1, child: badge!),
       ],
     );
   }

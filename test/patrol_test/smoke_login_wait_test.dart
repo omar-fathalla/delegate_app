@@ -3,11 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('smokeDevLoginFieldValueKeys', () {
-    test('delegate (default مندوب) waits on national ID not staff password', () {
-      final keys = smokeDevLoginFieldValueKeys(SmokeDevLoginFieldMode.delegate);
-      expect(keys, ['login_phone', 'login_national_id']);
-      expect(keys, isNot(contains('login_staff_password')));
-    });
+    test(
+      'delegate (default مندوب) waits on national ID not staff password',
+      () {
+        final keys = smokeDevLoginFieldValueKeys(
+          SmokeDevLoginFieldMode.delegate,
+        );
+        expect(keys, ['login_phone', 'login_national_id']);
+        expect(keys, isNot(contains('login_staff_password')));
+      },
+    );
 
     test('staff waits on staff password after mode switch', () {
       final keys = smokeDevLoginFieldValueKeys(SmokeDevLoginFieldMode.staff);

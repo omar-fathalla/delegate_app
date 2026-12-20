@@ -280,7 +280,13 @@ class _MonthlyPhotoReportContentState
             } else if (state is PhotoBatchUploadSuccess) {
               _loadPhotos();
             } else if (state is PhotoPermissionActionSuccess) {
-              showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
+              showTashilSnackBar(
+                context,
+                photoPermissionActionText(
+                  AppLocalizations.of(context)!,
+                  state.result,
+                ),
+              );
               _loadPhotos();
             } else if (state is PhotoPermissionError) {
               if (_hasLoadedPhotos) showTashilSnackBar(context, state.message);

@@ -16,7 +16,10 @@ void main() {
   testWidgets('Skeleton is a surfaceContainerHighest shape', (t) async {
     await t.pumpWidget(app(const Skeleton(width: 80, height: 14)));
     final box = t.widget<Container>(
-      find.descendant(of: find.byType(Skeleton), matching: find.byType(Container)),
+      find.descendant(
+        of: find.byType(Skeleton),
+        matching: find.byType(Container),
+      ),
     );
     final cs = AppTheme.lightTheme().colorScheme;
     expect((box.decoration as BoxDecoration).color, cs.surfaceContainerHighest);
@@ -50,7 +53,9 @@ void main() {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            children: [for (var i = 0; i < 20; i++) ListTile(title: Text('$i'))],
+            children: [
+              for (var i = 0; i < 20; i++) ListTile(title: Text('$i')),
+            ],
           ),
         ),
       ),
@@ -61,7 +66,10 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(milliseconds: 300));
     expect(find.byType(LoadingIndicator), findsOneWidget);
-    expect(t.widget<LoadingIndicator>(find.byType(LoadingIndicator)).contained, isTrue);
+    expect(
+      t.widget<LoadingIndicator>(find.byType(LoadingIndicator)).contained,
+      isTrue,
+    );
     await t.pumpAndSettle();
     expect(refreshed, 1);
     expect(find.byType(LoadingIndicator), findsNothing);

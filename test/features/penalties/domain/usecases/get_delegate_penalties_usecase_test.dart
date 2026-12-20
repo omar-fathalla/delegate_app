@@ -38,31 +38,38 @@ void main() {
 
   final tPenaltiesList = [tPenaltyEntity];
 
-  test('should get delegate penalties from repository with correct identifiers', () async {
-    // Arrange
-    when(() => mockPenaltyRepository.getDelegatePenalties(
+  test(
+    'should get delegate penalties from repository with correct identifiers',
+    () async {
+      // Arrange
+      when(
+        () => mockPenaltyRepository.getDelegatePenalties(
           delegateId: any(named: 'delegateId'),
           companyId: any(named: 'companyId'),
           phoneNumber: any(named: 'phoneNumber'),
           fullName: any(named: 'fullName'),
-        )).thenAnswer((_) async => Right(tPenaltiesList));
+        ),
+      ).thenAnswer((_) async => Right(tPenaltiesList));
 
-    // Act
-    final result = await usecase(
-      delegateId: 'delegate_uid_123',
-      companyId: 'company_123',
-      phoneNumber: '01012345678',
-      fullName: 'Ahmed Test',
-    );
+      // Act
+      final result = await usecase(
+        delegateId: 'delegate_uid_123',
+        companyId: 'company_123',
+        phoneNumber: '01012345678',
+        fullName: 'Ahmed Test',
+      );
 
-    // Assert
-    expect(result, Right(tPenaltiesList));
-    verify(() => mockPenaltyRepository.getDelegatePenalties(
+      // Assert
+      expect(result, Right(tPenaltiesList));
+      verify(
+        () => mockPenaltyRepository.getDelegatePenalties(
           delegateId: 'delegate_uid_123',
           companyId: 'company_123',
           phoneNumber: '01012345678',
           fullName: 'Ahmed Test',
-        )).called(1);
-    verifyNoMoreInteractions(mockPenaltyRepository);
-  });
+        ),
+      ).called(1);
+      verifyNoMoreInteractions(mockPenaltyRepository);
+    },
+  );
 }

@@ -4,7 +4,8 @@ import 'package:delegate_app/features/notifications/domain/usecases/mark_all_not
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockNotificationRepository extends Mock implements NotificationRepository {}
+class MockNotificationRepository extends Mock
+    implements NotificationRepository {}
 
 void main() {
   late MarkAllNotificationsRead usecase;
@@ -17,9 +18,13 @@ void main() {
 
   test('should mark all notifications as read in the repository', () async {
     // Arrange
-    when(() => mockRepository.markAllAsRead(any(), any(),
-            notificationIds: any(named: 'notificationIds')))
-        .thenAnswer((_) async => const Right(null));
+    when(
+      () => mockRepository.markAllAsRead(
+        any(),
+        any(),
+        notificationIds: any(named: 'notificationIds'),
+      ),
+    ).thenAnswer((_) async => const Right(null));
 
     // Act
     final result = await usecase(
@@ -32,8 +37,13 @@ void main() {
 
     // Assert
     expect(result, equals(const Right(null)));
-    verify(() => mockRepository.markAllAsRead('del1', 'org1',
-        notificationIds: ['n1', 'n2'])).called(1);
+    verify(
+      () => mockRepository.markAllAsRead(
+        'del1',
+        'org1',
+        notificationIds: ['n1', 'n2'],
+      ),
+    ).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
 }

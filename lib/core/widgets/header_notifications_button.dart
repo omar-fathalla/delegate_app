@@ -33,8 +33,9 @@ class HeaderNotificationsButton extends StatelessWidget {
         ),
       child: BlocBuilder<NotificationBloc, NotificationState>(
         builder: (context, state) {
-          final unreadCount =
-              state is NotificationLoaded ? state.unreadCount : 0;
+          final unreadCount = state is NotificationLoaded
+              ? state.unreadCount
+              : 0;
           return tashilMaestroDevSemantics(
             identifier: 'tashil_notifications_button',
             child: IconButton(

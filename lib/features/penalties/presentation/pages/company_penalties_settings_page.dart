@@ -133,8 +133,8 @@ class _CompanyPenaltiesSettingsPageState
         _pinnedBranchIds = pinnedSet;
         final kept = keepSelection
             ? _selectedBranchIds
-                .where((id) => list.any((b) => b['id'] == id))
-                .toSet()
+                  .where((id) => list.any((b) => b['id'] == id))
+                  .toSet()
             : <String>{};
         if (kept.isNotEmpty) {
           _selectedBranchIds = kept;
@@ -1541,10 +1541,7 @@ class _CompanyPenaltiesSettingsPageState
         },
       ),
     );
-    return ShellFab(
-      fab: shellHosted ? fab : null,
-      child: scaffold,
-    );
+    return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
   }
 }
 
@@ -1702,12 +1699,14 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                           ),
                           decoration: BoxDecoration(
                             color: Theme.of(context).colorScheme.surface,
-                            borderRadius:
-                                BorderRadius.circular(TashilRadius.small),
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.small,
+                            ),
                           ),
                           child: Text(
-                            widget.penalty.status
-                                .localizedName(AppLocalizations.of(context)!),
+                            widget.penalty.status.localizedName(
+                              AppLocalizations.of(context)!,
+                            ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.labelMedium
@@ -1748,8 +1747,9 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                             ),
                             decoration: BoxDecoration(
                               color: colorScheme.tertiaryContainer,
-                              borderRadius:
-                                  BorderRadius.circular(TashilRadius.small),
+                              borderRadius: BorderRadius.circular(
+                                TashilRadius.small,
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -1828,7 +1828,9 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    widget.penalty.category.localizedName(AppLocalizations.of(context)!),
+                    widget.penalty.category.localizedName(
+                      AppLocalizations.of(context)!,
+                    ),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w600,
@@ -2604,9 +2606,7 @@ class _CompanyPenaltiesGroupCardState
                     borderRadius: BorderRadius.circular(TashilRadius.medium),
                   ),
                   child: Text(
-                    AppLocalizations.of(
-                      context,
-                    )!.totalWithValue(totalLabel),
+                    AppLocalizations.of(context)!.totalWithValue(totalLabel),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.error,
                       fontWeight: FontWeight.bold,

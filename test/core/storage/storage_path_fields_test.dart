@@ -12,35 +12,44 @@ import 'package:flutter_test/flutter_test.dart';
 /// TAS-42: each changed field writes `<field>Path` (plus the old URL field
 /// only when given) and reads the path first, the old URL otherwise.
 void main() {
-  const oldUrl = 'https://firebasestorage.googleapis.com/v0/b/b/o/x%2Fy.jpg?alt=media&token=t';
+  const oldUrl =
+      'https://firebasestorage.googleapis.com/v0/b/b/o/x%2Fy.jpg?alt=media&token=t';
 
   group('captured_photos', () {
     CapturedPhotoModel model(String ref) => CapturedPhotoModel(
-          uid: 'ph1',
-          permissionId: 'p1',
-          organizationUID: 'org_a',
-          companyUID: 'co_1',
-          branchId: 'b1',
-          branchName: 'Fake branch',
-          delegateUID: 'd1',
-          delegateName: 'Fake',
-          photoUrl: ref,
-          comment: '',
-          latitude: 30,
-          longitude: 31,
-          capturedAt: DateTime(2026, 11, 25),
+      uid: 'ph1',
+      permissionId: 'p1',
+      organizationUID: 'org_a',
+      companyUID: 'co_1',
+      branchId: 'b1',
+      branchName: 'Fake branch',
+      delegateUID: 'd1',
+      delegateName: 'Fake',
+      photoUrl: ref,
+      comment: '',
+      latitude: 30,
+      longitude: 31,
+      capturedAt: DateTime(2026, 11, 25),
+    );
+    const path =
+        'organizations/org_a/companies/co_1/permissions/p1/photo_d1_1.jpg';
+
+    test(
+      'a new upload writes photoPath and, when given, the legacy photoUrl',
+      () {
+        final withUrl = capturedPhotoWriteData(
+          model(path),
+          legacyUrl: oldUrl,
+          timeTrusted: true,
         );
-    const path = 'organizations/org_a/companies/co_1/permissions/p1/photo_d1_1.jpg';
+        expect(withUrl['photoPath'], path);
+        expect(withUrl['photoUrl'], oldUrl);
 
-    test('a new upload writes photoPath and, when given, the legacy photoUrl', () {
-      final withUrl = capturedPhotoWriteData(model(path), legacyUrl: oldUrl, timeTrusted: true);
-      expect(withUrl['photoPath'], path);
-      expect(withUrl['photoUrl'], oldUrl);
-
-      final pathOnly = capturedPhotoWriteData(model(path), timeTrusted: true);
-      expect(pathOnly['photoPath'], path);
-      expect(pathOnly.containsKey('photoUrl'), isFalse);
-    });
+        final pathOnly = capturedPhotoWriteData(model(path), timeTrusted: true);
+        expect(pathOnly['photoPath'], path);
+        expect(pathOnly.containsKey('photoUrl'), isFalse);
+      },
+    );
 
     test('an old URL value is still written as photoUrl', () {
       final data = model(oldUrl).toFirestore();
@@ -65,8 +74,11 @@ void main() {
         'fileType': 'IMAGE',
         'fileName': 'receipt.jpg',
       });
-      const noLegacy =
-          EvidenceFile(fileUrl: path, fileType: 'PDF', fileName: 'a.pdf');
+      const noLegacy = EvidenceFile(
+        fileUrl: path,
+        fileType: 'PDF',
+        fileName: 'a.pdf',
+      );
       expect(noLegacy.toJson().containsKey('fileUrl'), isFalse);
     });
 
@@ -83,36 +95,51 @@ void main() {
     });
 
     test('an old document with only fileUrl reads and writes as before', () {
-      final f = EvidenceFile.fromJson(
-          {'fileUrl': oldUrl, 'fileType': 'IMAGE', 'fileName': 'r.jpg'});
+      final f = EvidenceFile.fromJson({
+        'fileUrl': oldUrl,
+        'fileType': 'IMAGE',
+        'fileName': 'r.jpg',
+      });
       expect(f.fileUrl, oldUrl);
       expect(f.legacyUrl, isNull);
-      expect(f.toJson(), {'fileUrl': oldUrl, 'fileType': 'IMAGE', 'fileName': 'r.jpg'});
+      expect(f.toJson(), {
+        'fileUrl': oldUrl,
+        'fileType': 'IMAGE',
+        'fileName': 'r.jpg',
+      });
     });
   });
 
   group('feedbacks', () {
     Map<String, dynamic> doc(Map<String, dynamic> extra) => {
-          'userId': 'u',
-          'userName': 'n',
-          'userEmail': 'e',
-          'type': 'other',
-          'content': 'c',
-          'status': 'pending',
-          'createdAt': Timestamp.fromDate(DateTime(2026, 11, 25)),
-          ...extra,
-        };
+      'userId': 'u',
+      'userName': 'n',
+      'userEmail': 'e',
+      'type': 'other',
+      'content': 'c',
+      'status': 'pending',
+      'createdAt': Timestamp.fromDate(DateTime(2026, 11, 25)),
+      ...extra,
+    };
 
     test('reads screenshotPath before screenshotUrl', () {
       expect(
         FeedbackModel.fromJson(
-          doc({'screenshotPath': 'feedback_screenshots/a.jpg', 'screenshotUrl': oldUrl}),
+          doc({
+            'screenshotPath': 'feedback_screenshots/a.jpg',
+            'screenshotUrl': oldUrl,
+          }),
           'f1',
         ).screenshotUrl,
         'feedback_screenshots/a.jpg',
       );
-      expect(FeedbackModel.fromJson(doc({'screenshotUrl': oldUrl}), 'f1').screenshotUrl,
-          oldUrl);
+      expect(
+        FeedbackModel.fromJson(
+          doc({'screenshotUrl': oldUrl}),
+          'f1',
+        ).screenshotUrl,
+        oldUrl,
+      );
       expect(FeedbackModel.fromJson(doc({}), 'f1').screenshotUrl, isNull);
     });
   });
@@ -136,8 +163,10 @@ void main() {
     test('audit stores both paths and the URLs only when given', () {
       final withUrls = PrivateLabelAuditModel.firestoreFromDraft(
         draft,
-        productPhotoPath: 'organizations/org_a/private_label/2026-11/a1_product.jpg',
-        pricePhotoPath: 'organizations/org_a/private_label/2026-11/a1_price.jpg',
+        productPhotoPath:
+            'organizations/org_a/private_label/2026-11/a1_product.jpg',
+        pricePhotoPath:
+            'organizations/org_a/private_label/2026-11/a1_price.jpg',
         productPhotoUrl: oldUrl,
         pricePhotoUrl: oldUrl,
       );
@@ -164,8 +193,10 @@ void main() {
       expect(fresh.productPhotoUrl, 'x/a1_product.jpg');
       expect(fresh.pricePhotoUrl, 'x/a1_price.jpg');
 
-      final old = PrivateLabelAuditModel.fromJson(
-          {'productPhotoUrl': oldUrl, 'pricePhotoUrl': oldUrl}, 'a1');
+      final old = PrivateLabelAuditModel.fromJson({
+        'productPhotoUrl': oldUrl,
+        'pricePhotoUrl': oldUrl,
+      }, 'a1');
       expect(old.productPhotoUrl, oldUrl);
       expect(old.pricePhotoUrl, oldUrl);
     });
@@ -197,7 +228,10 @@ void main() {
         'imageUrl': oldUrl,
       }, 'p1');
       expect(p.imageUrl, 'organizations/o/private_label_products/p1.jpg');
-      final old = PrivateLabelProductModel.fromJson({'name': 'X', 'imageUrl': oldUrl}, 'p1');
+      final old = PrivateLabelProductModel.fromJson({
+        'name': 'X',
+        'imageUrl': oldUrl,
+      }, 'p1');
       expect(old.imageUrl, oldUrl);
     });
   });

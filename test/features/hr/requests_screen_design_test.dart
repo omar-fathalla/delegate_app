@@ -41,7 +41,10 @@ void main() {
       'lib/features/home/presentation/pages/main_screen.dart',
     ).readAsStringSync();
     expect(main, contains('pendingRequestsCount(widget.delegate)'));
-    expect(main, contains('badge: _pendingRequests > 0 ? _pendingRequests : null'));
+    expect(
+      main,
+      contains('badge: _pendingRequests > 0 ? _pendingRequests : null'),
+    );
     expect(src, contains("isEqualTo: 'pending'"));
   });
 

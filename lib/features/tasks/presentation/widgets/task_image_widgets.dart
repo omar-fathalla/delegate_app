@@ -13,6 +13,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Rounded thumbnail of a task image. Tapping opens [TaskImageViewer].
 ///
 /// Bytes are loaded through [TaskImageFetcher] (getTaskImage). A stored

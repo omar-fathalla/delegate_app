@@ -17,7 +17,7 @@ void main() {
 
   testWidgets('renders delegate details correctly', (tester) async {
     await initializeDateFormatting('en', null);
-    
+
     final delegate = Delegate(
       uid: 'user1',
       firstName: 'Test',

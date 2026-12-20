@@ -93,7 +93,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   String _searchQuery = '';
-  String _selectedStatusFilter = 'all'; // all, tracking_active, inside, outside, offline
+  String _selectedStatusFilter =
+      'all'; // all, tracking_active, inside, outside, offline
   String _selectedBranch = 'all';
 
   bool _isSyncing = false;
@@ -197,25 +198,22 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             companyUID: widget.adminDelegate.companyUID,
           ),
         );
-        delegatesResult.fold(
-          (_) {},
-          (page) {
-            for (final d in page.delegates) {
-              final rawFull = d.fullName.trim();
-              final combined = '${d.firstName} ${d.lastName}'.trim();
-              final effective = rawFull.isNotEmpty ? rawFull : combined;
-              if (effective.isNotEmpty) {
-                _delegateNamesMap[d.uid] = effective;
-              }
-              if (d.phoneNumber.trim().isNotEmpty) {
-                _delegatePhonesMap[d.uid] = d.phoneNumber.trim();
-              }
-              if ((d.personalPhotoForCopy ?? "").isNotEmpty) {
-                _delegatePhotosMap[d.uid] = d.personalPhotoForCopy!;
-              }
+        delegatesResult.fold((_) {}, (page) {
+          for (final d in page.delegates) {
+            final rawFull = d.fullName.trim();
+            final combined = '${d.firstName} ${d.lastName}'.trim();
+            final effective = rawFull.isNotEmpty ? rawFull : combined;
+            if (effective.isNotEmpty) {
+              _delegateNamesMap[d.uid] = effective;
             }
-          },
-        );
+            if (d.phoneNumber.trim().isNotEmpty) {
+              _delegatePhonesMap[d.uid] = d.phoneNumber.trim();
+            }
+            if ((d.personalPhotoForCopy ?? "").isNotEmpty) {
+              _delegatePhotosMap[d.uid] = d.personalPhotoForCopy!;
+            }
+          }
+        });
       } catch (e, st) {
         debugPrint('LiveTracking: failed loading company delegates: $e\n$st');
       }
@@ -235,10 +233,11 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           for (final doc in snap.docs) {
             final d = doc.data();
             final rawFull = (d['fullName'] ?? d['name'])?.toString().trim();
-            final combined =
-                '${d['firstName'] ?? ''} ${d['lastName'] ?? ''}'.trim();
-            final effective =
-                (rawFull != null && rawFull.isNotEmpty) ? rawFull : combined;
+            final combined = '${d['firstName'] ?? ''} ${d['lastName'] ?? ''}'
+                .trim();
+            final effective = (rawFull != null && rawFull.isNotEmpty)
+                ? rawFull
+                : combined;
             if (effective.isNotEmpty) {
               _delegateNamesMap[doc.id] = effective;
             }
@@ -304,22 +303,13 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         );
         return;
       case PingRequestResult.notConfirmed:
-        AppSnackBar.showInfo(
-          context,
-          l10n.ltPingNotConfirmed,
-        );
+        AppSnackBar.showInfo(context, l10n.ltPingNotConfirmed);
         return;
       case PingRequestResult.failed:
-        AppSnackBar.showError(
-          context,
-          l10n.ltPingFailed,
-        );
+        AppSnackBar.showError(context, l10n.ltPingFailed);
         return;
     }
-    AppSnackBar.showInfo(
-      context,
-      l10n.ltPingSent(session.delegateName),
-    );
+    AppSnackBar.showInfo(context, l10n.ltPingSent(session.delegateName));
     final answered = await _trackingService.waitForPingAnswer(
       delegateId: session.delegateId,
     );
@@ -330,15 +320,14 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         l10n.ltPingAnswered(session.delegateName),
       );
     } else {
-      AppSnackBar.showError(
-        context,
-        l10n.ltPingNoAnswer(session.delegateName),
-      );
+      AppSnackBar.showError(context, l10n.ltPingNoAnswer(session.delegateName));
     }
   }
 
   Future<void> _handleToggleTracking(
-      DelegateTrackingSession session, bool newValue) async {
+    DelegateTrackingSession session,
+    bool newValue,
+  ) async {
     final l10n = _l10n;
     try {
       await _trackingService.toggleTracking(
@@ -425,7 +414,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         final ctxColorScheme = ctxTheme.colorScheme;
 
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
           title: Row(
             children: [
               Icon(
@@ -435,7 +426,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               const SizedBox(width: 10),
               Text(
                 enable ? l10n.ltEnableAllTitle : l10n.ltDisableAllTitle,
-                style: ctxTheme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: ctxTheme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -454,10 +447,16 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               onPressed: () => Navigator.pop(ctx, true),
               style: FilledButton.styleFrom(
                 shape: const StadiumBorder(),
-                backgroundColor: enable ? ctxColorScheme.primary : ctxColorScheme.error,
-                foregroundColor: enable ? ctxColorScheme.onPrimary : ctxColorScheme.onError,
+                backgroundColor: enable
+                    ? ctxColorScheme.primary
+                    : ctxColorScheme.error,
+                foregroundColor: enable
+                    ? ctxColorScheme.onPrimary
+                    : ctxColorScheme.onError,
               ),
-              child: Text(enable ? l10n.ltConfirmEnable : l10n.ltConfirmDisable),
+              child: Text(
+                enable ? l10n.ltConfirmEnable : l10n.ltConfirmDisable,
+              ),
             ),
           ],
         );
@@ -483,9 +482,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       if (mounted) {
         AppSnackBar.showSuccess(
           context,
-          enable
-              ? l10n.ltBulkEnabled(ids.length)
-              : l10n.ltBulkDisabled,
+          enable ? l10n.ltBulkEnabled(ids.length) : l10n.ltBulkDisabled,
         );
       }
     } catch (e) {
@@ -503,10 +500,12 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   }
 
   List<DelegateTrackingSession> _filterSessions(
-      List<DelegateTrackingSession> sessions) {
+    List<DelegateTrackingSession> sessions,
+  ) {
     return sessions.where((s) {
       // 1. Search query
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           s.delegateName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
           s.delegatePhone.contains(_searchQuery) ||
           s.branchName.toLowerCase().contains(_searchQuery.toLowerCase());
@@ -547,51 +546,51 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       backgroundColor: colorScheme.surfaceContainerLowest,
       appBar: widget.showAppBar
           ? AppBar(
-        title: Text(
-          AppLocalizations.of(context)!.liveTrackingTitle,
-          style: textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        elevation: 0,
-        scrolledUnderElevation: 2,
-        backgroundColor: colorScheme.surface,
-        actions: [
-          // Toggle View: List vs Map
-          IconButton(
-            icon: Icon(
-              _isMapView ? Icons.view_list_rounded : Icons.map_rounded,
-            ),
-            tooltip: _isMapView ? _l10n.ltShowList : _l10n.ltShowLiveMap,
-            onPressed: () {
-              setState(() {
-                if (_isMapView) {
-                  _selectedDelegateId = null;
-                }
-                _isMapView = !_isMapView;
-              });
-            },
-          ),
-          if (_isSyncing || _isBulkUpdating)
-            const Padding(
-              padding: EdgeInsetsDirectional.symmetric(horizontal: 16.0),
-              child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+              title: Text(
+                AppLocalizations.of(context)!.liveTrackingTitle,
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
                 ),
               ),
+              elevation: 0,
+              scrolledUnderElevation: 2,
+              backgroundColor: colorScheme.surface,
+              actions: [
+                // Toggle View: List vs Map
+                IconButton(
+                  icon: Icon(
+                    _isMapView ? Icons.view_list_rounded : Icons.map_rounded,
+                  ),
+                  tooltip: _isMapView ? _l10n.ltShowList : _l10n.ltShowLiveMap,
+                  onPressed: () {
+                    setState(() {
+                      if (_isMapView) {
+                        _selectedDelegateId = null;
+                      }
+                      _isMapView = !_isMapView;
+                    });
+                  },
+                ),
+                if (_isSyncing || _isBulkUpdating)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.symmetric(horizontal: 16.0),
+                    child: Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    icon: const Icon(Icons.sync_rounded),
+                    tooltip: _l10n.ltRefreshPresent,
+                    onPressed: _populateInitialData,
+                  ),
+              ],
             )
-          else
-            IconButton(
-              icon: const Icon(Icons.sync_rounded),
-              tooltip: _l10n.ltRefreshPresent,
-              onPressed: _populateInitialData,
-            ),
-        ],
-      )
           : null,
       // TAS-231: one listener per scope (and per retry generation). Creating
       // the stream in build() re-subscribed, and re-read every session doc,
@@ -644,21 +643,23 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             final realName = _delegateNamesMap[s.delegateId];
             final realPhone = _delegatePhonesMap[s.delegateId];
             final realPhoto = _delegatePhotosMap[s.delegateId];
-            final isGeneric = s.delegateName == 'مندوب' ||
+            final isGeneric =
+                s.delegateName == 'مندوب' ||
                 s.delegateName == 'مندوب غير محدد' ||
                 s.delegateName.trim().isEmpty ||
                 s.delegateName.trim() == 'مندوب';
 
             final hasRealName = realName != null && realName.isNotEmpty;
-            final effectiveName = (hasRealName &&
-                    (isGeneric || s.delegateName != realName))
+            final effectiveName =
+                (hasRealName && (isGeneric || s.delegateName != realName))
                 ? realName
                 : (isGeneric ? _l10n.unknownDelegate : s.delegateName);
-            final effectivePhone = (s.delegatePhone.isEmpty && realPhone != null)
+            final effectivePhone =
+                (s.delegatePhone.isEmpty && realPhone != null)
                 ? realPhone
                 : (realPhone != null && realPhone.isNotEmpty
-                    ? realPhone
-                    : s.delegatePhone);
+                      ? realPhone
+                      : s.delegatePhone);
             final effectivePhoto = (realPhoto != null && realPhoto.isNotEmpty)
                 ? realPhoto
                 : s.avatarUrl;
@@ -681,8 +682,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
 
           // حساب الإحصائيات الحية (على القائمة المفلترة فقط)
           final totalCount = allSessions.length;
-          final activeTrackingCount =
-              allSessions.where((s) => s.isTrackingEnabled).length;
+          final activeTrackingCount = allSessions
+              .where((s) => s.isTrackingEnabled)
+              .length;
           final insideCount = allSessions.where((s) => s.isInside).length;
           final outsideCount = allSessions.where((s) => s.isOutside).length;
           final offlineCount = allSessions.where((s) => s.isOffline).length;
@@ -725,7 +727,11 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(
-                          16.0, 12.0, 16.0, 8.0),
+                        16.0,
+                        12.0,
+                        16.0,
+                        8.0,
+                      ),
                       child: TrackingStatsOverview(
                         totalCount: totalCount,
                         activeTrackingCount: activeTrackingCount,
@@ -744,7 +750,11 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(
-                          16.0, 6.0, 16.0, 8.0),
+                        16.0,
+                        6.0,
+                        16.0,
+                        8.0,
+                      ),
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final isDesktop = constraints.maxWidth >= 768;
@@ -850,83 +860,87 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
 
                   const SliverToBoxAdapter(child: SizedBox(height: 8)),
 
-                // 4. Delegate Tracking List / Empty State
-                if (filteredSessions.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: EmptyState(
-                        icon: Icons.radar_rounded,
-                        title: allSessions.isEmpty
-                            ? _l10n.ltEmptyNoneTitle
-                            : _l10n.ltEmptyNoMatchTitle,
-                        message: allSessions.isEmpty
-                            ? _l10n.ltEmptyNoneMessage
-                            : _l10n.ltEmptyNoMatchMessage,
+                  // 4. Delegate Tracking List / Empty State
+                  if (filteredSessions.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: EmptyState(
+                          icon: Icons.radar_rounded,
+                          title: allSessions.isEmpty
+                              ? _l10n.ltEmptyNoneTitle
+                              : _l10n.ltEmptyNoMatchTitle,
+                          message: allSessions.isEmpty
+                              ? _l10n.ltEmptyNoneMessage
+                              : _l10n.ltEmptyNoMatchMessage,
+                        ),
+                      ),
+                    )
+                  else
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          16.0,
+                          4.0,
+                          16.0,
+                          24.0,
+                        ),
+                        child: DelegateTrackingTable(
+                          sessions: filteredSessions,
+                          onSelectDelegate: (session) {
+                            setState(() {
+                              _selectedDelegateId = session.delegateId;
+                              _isMapView = true;
+                            });
+                          },
+                          onToggleTracking: (session, val) =>
+                              _handleToggleTracking(session, val),
+                          onRefreshPing: _requestPing,
+                        ),
                       ),
                     ),
-                  )
-                else
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                          16.0, 4.0, 16.0, 24.0),
-                      child: DelegateTrackingTable(
-                        sessions: filteredSessions,
-                        onSelectDelegate: (session) {
-                          setState(() {
-                            _selectedDelegateId = session.delegateId;
-                            _isMapView = true;
-                          });
-                        },
-                        onToggleTracking: (session, val) =>
-                            _handleToggleTracking(session, val),
-                        onRefreshPing: _requestPing,
-                      ),
-                    ),
-                  ),
 
-                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                ],
+              ),
+            );
+          }
+
+          if (!widget.showAppBar && _hrWeb) {
+            return Column(
+              children: [
+                _buildHrWebTopBar(
+                  context: context,
+                  totalCount: totalCount,
+                  insideCount: insideCount,
+                  outsideCount: outsideCount,
+                ),
+                Expanded(child: content),
               ],
-            ),
-          );
-        }
+            );
+          }
 
-        if (!widget.showAppBar && _hrWeb) {
-          return Column(
-            children: [
-              _buildHrWebTopBar(
-                context: context,
-                totalCount: totalCount,
-                insideCount: insideCount,
-                outsideCount: outsideCount,
-              ),
-              Expanded(child: content),
-            ],
-          );
-        }
+          if (!widget.showAppBar) {
+            return Column(
+              children: [
+                _buildEmbeddedTopBar(
+                  context: context,
+                  totalCount: totalCount,
+                  insideCount: insideCount,
+                  outsideCount: outsideCount,
+                  allAreActive: allAreActive,
+                  allSessions: allSessions,
+                ),
+                Expanded(child: content),
+              ],
+            );
+          }
 
-        if (!widget.showAppBar) {
-          return Column(
-            children: [
-              _buildEmbeddedTopBar(
-                context: context,
-                totalCount: totalCount,
-                insideCount: insideCount,
-                outsideCount: outsideCount,
-                allAreActive: allAreActive,
-                allSessions: allSessions,
-              ),
-              Expanded(child: content),
-            ],
-          );
-        }
-
-        return content;
-      },
-    ),
-  );
-}
+          return content;
+        },
+      ),
+    );
+  }
 
   Widget _buildSearchField(ColorScheme colorScheme) {
     return SizedBox(
@@ -935,13 +949,15 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
         controller: _searchController,
         onChanged: (val) => setState(() => _searchQuery = val.trim()),
         textAlignVertical: TextAlignVertical.center,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: colorScheme.onSurface,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface),
         decoration: InputDecoration(
           isDense: true,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 0,
+          ),
           hintText: _l10n.ltSearchHint,
           hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
@@ -953,7 +969,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           ),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
-                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                   icon: const Icon(Icons.close_rounded, size: 16),
                   onPressed: () {
                     _searchController.clear();
@@ -972,10 +988,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(22),
-            borderSide: BorderSide(
-              color: colorScheme.primary,
-              width: 1.5,
-            ),
+            borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -997,31 +1010,41 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     switch (_selectedStatusFilter) {
       case 'tracking_active':
         currentLabel = _l10n.ltLabelWithCount(
-            _l10n.ltFilterTrackingActive, activeTrackingCount);
+          _l10n.ltFilterTrackingActive,
+          activeTrackingCount,
+        );
         currentIcon = Icons.radar_rounded;
         break;
       case 'inside':
-        currentLabel =
-            _l10n.ltLabelWithCount(_l10n.ltFilterInside, insideCount);
+        currentLabel = _l10n.ltLabelWithCount(
+          _l10n.ltFilterInside,
+          insideCount,
+        );
         currentIcon = Icons.check_circle_outline_rounded;
         currentIconColor = TashilSemanticColors.of(context).success;
         break;
       case 'outside':
-        currentLabel =
-            _l10n.ltLabelWithCount(_l10n.ltFilterOutside, outsideCount);
+        currentLabel = _l10n.ltLabelWithCount(
+          _l10n.ltFilterOutside,
+          outsideCount,
+        );
         currentIcon = Icons.warning_amber_rounded;
         currentIconColor = TashilSemanticColors.of(context).warning;
         break;
       case 'offline':
-        currentLabel =
-            _l10n.ltLabelWithCount(_l10n.ltStatusOffline, offlineCount);
+        currentLabel = _l10n.ltLabelWithCount(
+          _l10n.ltStatusOffline,
+          offlineCount,
+        );
         currentIcon = Icons.cloud_off_rounded;
         currentIconColor = colorScheme.outline;
         break;
       case 'all':
       default:
-        currentLabel =
-            _l10n.ltLabelWithCount(_l10n.ltFilterAllStatuses, totalCount);
+        currentLabel = _l10n.ltLabelWithCount(
+          _l10n.ltFilterAllStatuses,
+          totalCount,
+        );
         currentIcon = Icons.filter_alt_outlined;
         break;
     }
@@ -1139,8 +1162,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     required ColorScheme colorScheme,
     required Set<String> branches,
   }) {
-    final currentLabel =
-        _selectedBranch == 'all' ? _l10n.hrAttAllBranches : BranchDisplayCache.instance.displayName(_selectedBranch);
+    final currentLabel = _selectedBranch == 'all'
+        ? _l10n.hrAttAllBranches
+        : BranchDisplayCache.instance.displayName(_selectedBranch);
 
     return LayoutBuilder(
       builder: (context, menuConstraints) {
@@ -1170,7 +1194,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               final isSelected = _selectedBranch == b;
               return _buildM3MenuItem(
                 value: b,
-                label: b == 'all' ? _l10n.hrAttAllBranches : BranchDisplayCache.instance.displayName(b),
+                label: b == 'all'
+                    ? _l10n.hrAttAllBranches
+                    : BranchDisplayCache.instance.displayName(b),
                 count: null,
                 icon: Icons.storefront_rounded,
                 isSelected: isSelected,
@@ -1260,9 +1286,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
               : const Icon(Icons.power_settings_new_rounded, size: 18),
           label: Text(
             _l10n.ltDisableAllCount(totalCount),
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
       );
@@ -1295,9 +1321,9 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             : const Icon(Icons.radar_rounded, size: 18),
         label: Text(
           _l10n.ltEnableAllCount(totalCount),
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -1312,7 +1338,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
     required ColorScheme colorScheme,
     Color? accentColor,
   }) {
-    final effectiveColor = accentColor ??
+    final effectiveColor =
+        accentColor ??
         (isSelected ? colorScheme.primary : colorScheme.onSurface);
 
     return PopupMenuItem<String>(
@@ -1320,11 +1347,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       height: 40,
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 18,
-            color: effectiveColor,
-          ),
+          Icon(icon, size: 18, color: effectiveColor),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1357,11 +1380,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             const SizedBox(width: 8),
           ],
           if (isSelected)
-            Icon(
-              Icons.check_rounded,
-              size: 18,
-              color: colorScheme.primary,
-            )
+            Icon(Icons.check_rounded, size: 18, color: colorScheme.primary)
           else
             const SizedBox(width: 18),
         ],
@@ -1371,8 +1390,8 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
 
   String _emptyMapTitle(List<DelegateTrackingSession> allSessions) =>
       allSessions.isEmpty
-          ? _l10n.ltEmptyMapNoneTitle
-          : _l10n.ltEmptyMapNoMatchTitle;
+      ? _l10n.ltEmptyMapNoneTitle
+      : _l10n.ltEmptyMapNoMatchTitle;
 
   String _emptyMapMessage(
     List<DelegateTrackingSession> allSessions,
@@ -1400,9 +1419,7 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(color: colorScheme.outlineVariant),
-        ),
+        border: Border(bottom: BorderSide(color: colorScheme.outlineVariant)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -1464,93 +1481,97 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
   }
 
   Widget _buildEmbeddedTopBar({
-  required BuildContext context,
-  required int totalCount,
-  required int insideCount,
-  required int outsideCount,
-  required bool allAreActive,
-  required List<DelegateTrackingSession> allSessions,
-}) {
-  final theme = Theme.of(context);
-  final colorScheme = theme.colorScheme;
+    required BuildContext context,
+    required int totalCount,
+    required int insideCount,
+    required int outsideCount,
+    required bool allAreActive,
+    required List<DelegateTrackingSession> allSessions,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    decoration: BoxDecoration(
-      color: colorScheme.surface,
-      border: Border(
-        bottom: BorderSide(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-          width: 1,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+            width: 1,
+          ),
         ),
       ),
-    ),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // View Switcher (Map vs List) using standard TashilConnectedButtonGroup
-          TashilConnectedButtonGroup<bool>(
-            height: 38,
-            selectedValue: _isMapView,
-            onSelected: (val) {
-              setState(() {
-                if (!val) {
-                  _selectedDelegateId = null;
-                }
-                _isMapView = val;
-              });
-            },
-            items: [
-              TashilConnectedButtonItem<bool>(
-                value: true,
-                label: _l10n.hrShellLiveMap,
-                icon: Icons.map_rounded,
-              ),
-              TashilConnectedButtonItem<bool>(
-                value: false,
-                label: _l10n.ltDetailedList(totalCount),
-                icon: Icons.view_list_rounded,
-              ),
-            ],
-          ),
-          const SizedBox(width: 10),
-          // Live status chips
-          if (totalCount > 0) ...[
-            SummaryLabel(
-              _l10n.ltInsideShortCount(insideCount),
-              container: TashilSemanticColors.of(context).successContainer,
-              onContainer: TashilSemanticColors.of(context).onSuccessContainer,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // View Switcher (Map vs List) using standard TashilConnectedButtonGroup
+            TashilConnectedButtonGroup<bool>(
+              height: 38,
+              selectedValue: _isMapView,
+              onSelected: (val) {
+                setState(() {
+                  if (!val) {
+                    _selectedDelegateId = null;
+                  }
+                  _isMapView = val;
+                });
+              },
+              items: [
+                TashilConnectedButtonItem<bool>(
+                  value: true,
+                  label: _l10n.hrShellLiveMap,
+                  icon: Icons.map_rounded,
+                ),
+                TashilConnectedButtonItem<bool>(
+                  value: false,
+                  label: _l10n.ltDetailedList(totalCount),
+                  icon: Icons.view_list_rounded,
+                ),
+              ],
             ),
-            const SizedBox(width: TashilSpacing.xs),
-            if (outsideCount > 0)
-              SummaryLabel(
-                _l10n.ltOutsideShortCount(outsideCount),
-                container: TashilSemanticColors.of(context).warningContainer,
-                onContainer: TashilSemanticColors.of(context).onWarningContainer,
-              ),
             const SizedBox(width: 10),
+            // Live status chips
+            if (totalCount > 0) ...[
+              SummaryLabel(
+                _l10n.ltInsideShortCount(insideCount),
+                container: TashilSemanticColors.of(context).successContainer,
+                onContainer: TashilSemanticColors.of(
+                  context,
+                ).onSuccessContainer,
+              ),
+              const SizedBox(width: TashilSpacing.xs),
+              if (outsideCount > 0)
+                SummaryLabel(
+                  _l10n.ltOutsideShortCount(outsideCount),
+                  container: TashilSemanticColors.of(context).warningContainer,
+                  onContainer: TashilSemanticColors.of(
+                    context,
+                  ).onWarningContainer,
+                ),
+              const SizedBox(width: 10),
+            ],
+            // Refresh Button
+            if (_isSyncing || _isBulkUpdating)
+              const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              IconButton.filledTonal(
+                iconSize: 18,
+                visualDensity: VisualDensity.compact,
+                tooltip: _l10n.ltRefreshPresentData,
+                onPressed: _populateInitialData,
+                icon: const Icon(Icons.sync_rounded),
+              ),
           ],
-          // Refresh Button
-          if (_isSyncing || _isBulkUpdating)
-            const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          else
-            IconButton.filledTonal(
-              iconSize: 18,
-              visualDensity: VisualDensity.compact,
-              tooltip: _l10n.ltRefreshPresentData,
-              onPressed: _populateInitialData,
-              icon: const Icon(Icons.sync_rounded),
-            ),
-        ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 }

@@ -38,10 +38,10 @@ class DeleteCapturedPhotoParams extends Equatable {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        permissionId,
-        photoId,
-        photoUrl,
-      ];
+    organizationUID,
+    companyUID,
+    permissionId,
+    photoId,
+    photoUrl,
+  ];
 }

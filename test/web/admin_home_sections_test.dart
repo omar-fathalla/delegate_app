@@ -27,25 +27,52 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'web_golden.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
-class FakeAdminDashboardBloc extends MockBloc<AdminDashboardEvent, AdminDashboardState>
+class FakeAdminDashboardBloc
+    extends MockBloc<AdminDashboardEvent, AdminDashboardState>
     implements AdminDashboardBloc {}
 
 class _MockRepo extends Mock implements DelegateSubscriptionRepository {}
 
 final sup = Delegate(
-  uid: 'test_sup', firstName: 'مشرف', middleName: '', lastName: 'تجريبي',
-  fullName: 'مشرف تجريبي', nationalityID: '', motherName: '', city: 'Cairo',
-  phoneNumber: '', gender: DelegateGender.male,
-  position: DelegatePosition.supervisor, birthDate: DateTime(1990),
-  organizationUID: 'org', organizationName: 'فتح الله ماركت', companyUID: '',
-  companyName: 'energizer', status: DelegateStatus.active,
-  delegatePublicId: 'X', allReceiptCodes: const [], createdAt: DateTime(2024),
-  createdBy: 't', hasPendingUpdate: false, isDeductedFromCompany: false,
-  isPrinted: false, isProfileComplete: true, numberOfDocuments: 0,
-  paymentAmount: 0, version: 1, documents: const [], role: UserRole.admin
+  uid: 'test_sup',
+  firstName: 'مشرف',
+  middleName: '',
+  lastName: 'تجريبي',
+  fullName: 'مشرف تجريبي',
+  nationalityID: '',
+  motherName: '',
+  city: 'Cairo',
+  phoneNumber: '',
+  gender: DelegateGender.male,
+  position: DelegatePosition.supervisor,
+  birthDate: DateTime(1990),
+  organizationUID: 'org',
+  organizationName: 'فتح الله ماركت',
+  companyUID: '',
+  companyName: 'energizer',
+  status: DelegateStatus.active,
+  delegatePublicId: 'X',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2024),
+  createdBy: 't',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.admin,
 );
 
-const _orgs = ['فتح الله ماركت', 'جملة ماركت', 'كارفور', 'زهران ماركت', 'سبينس'];
+const _orgs = [
+  'فتح الله ماركت',
+  'جملة ماركت',
+  'كارفور',
+  'زهران ماركت',
+  'سبينس',
+];
 
 Future<void> _fonts() async {
   final cairo = FontLoader('Cairo')
@@ -53,10 +80,24 @@ Future<void> _fonts() async {
     ..addFont(rootBundle.load('assets/fonts/Cairo/Cairo-Bold.ttf'));
   await cairo.load();
   final mi = FontLoader('MaterialIcons')
-    ..addFont(Future.value(ByteData.sublistView(File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf').readAsBytesSync())));
+    ..addFont(
+      Future.value(
+        ByteData.sublistView(
+          File(
+            '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+          ).readAsBytesSync(),
+        ),
+      ),
+    );
   await mi.load();
-  final sym = FontLoader('packages/material_symbols_icons/MaterialSymbolsRounded')
-    ..addFont(rootBundle.load('packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf'));
+  final sym =
+      FontLoader(
+        'packages/material_symbols_icons/MaterialSymbolsRounded',
+      )..addFont(
+        rootBundle.load(
+          'packages/material_symbols_icons/lib/fonts/MaterialSymbolsRounded.ttf',
+        ),
+      );
   await sym.load();
 }
 
@@ -88,28 +129,38 @@ void main() {
     for (final m in ['registerIdTokenListener', 'registerAuthStateListener']) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMessageHandler(
-        'dev.flutter.pigeon.firebase_auth_platform_interface.FirebaseAuthHostApi.$m',
-        (_) async => const StandardMessageCodec().encodeMessage(<Object?>['noop']),
-      );
+            'dev.flutter.pigeon.firebase_auth_platform_interface.FirebaseAuthHostApi.$m',
+            (_) async =>
+                const StandardMessageCodec().encodeMessage(<Object?>['noop']),
+          );
     }
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('noop'), (_) async => null);
-    SharedPreferences.setMockInitialValues({'supervisor_orgs_energizer': _orgs});
+        .setMockMethodCallHandler(
+          const MethodChannel('noop'),
+          (_) async => null,
+        );
+    SharedPreferences.setMockInitialValues({
+      'supervisor_orgs_energizer': _orgs,
+    });
     final prefs = await SharedPreferences.getInstance();
     if (!sl.isRegistered<LocaleProvider>()) {
       sl.registerSingleton<LocaleProvider>(LocaleProvider(prefs));
     }
     final repo = _MockRepo();
-    when(() => repo.getSubscriptionRequestsStream(
-          statusFilter: any(named: 'statusFilter'),
-          organizationUID: any(named: 'organizationUID'),
-          companyUID: any(named: 'companyUID'),
-          limit: any(named: 'limit'),
-        )).thenAnswer((_) => Stream.value(<DelegateSubscriptionRequest>[]));
+    when(
+      () => repo.getSubscriptionRequestsStream(
+        statusFilter: any(named: 'statusFilter'),
+        organizationUID: any(named: 'organizationUID'),
+        companyUID: any(named: 'companyUID'),
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer((_) => Stream.value(<DelegateSubscriptionRequest>[]));
     if (!sl.isRegistered<DelegateSubscriptionRepository>()) {
       sl.registerSingleton<DelegateSubscriptionRepository>(repo);
     }
-    registerFallbackValue(const LoadDashboard(organizationUID: '', companyUID: ''));
+    registerFallbackValue(
+      const LoadDashboard(organizationUID: '', companyUID: ''),
+    );
   });
 
   setUp(() {
@@ -118,10 +169,15 @@ void main() {
       bloc,
       const Stream<AdminDashboardState>.empty(),
       initialState: const AdminDashboardLoaded(
-        summary: DashboardSummary(totalDelegates: 12, checkedInToday: 9, absentToday: 3),
+        summary: DashboardSummary(
+          totalDelegates: 12,
+          checkedInToday: 9,
+          absentToday: 3,
+        ),
       ),
     );
-    if (sl.isRegistered<AdminDashboardBloc>()) sl.unregister<AdminDashboardBloc>();
+    if (sl.isRegistered<AdminDashboardBloc>())
+      sl.unregister<AdminDashboardBloc>();
     sl.registerFactory<AdminDashboardBloc>(() => bloc);
   });
 
@@ -136,7 +192,9 @@ void main() {
   // marketing homes: hero (chains inside), today, quick access, promo, then
   // the collapsed duties guide.
   for (final dark in [false, true]) {
-    testWidgets('mobile home renders all sections in order (dark=$dark)', (t) async {
+    testWidgets('mobile home renders all sections in order (dark=$dark)', (
+      t,
+    ) async {
       _size(t, const Size(390, 1800));
       await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup), dark: dark));
       for (var i = 0; i < 20; i++) {
@@ -160,12 +218,20 @@ void main() {
       expect(y(promo) < y(duties), isTrue);
       // Duties start collapsed so the day's numbers come first.
       expect(find.byType(ExpansionTile), findsOneWidget);
-      expect(find.text(adminHomeDuties(sup, isArabic: true).first.desc), findsNothing);
-      await expectWebGolden(find.byType(MaterialApp), 'goldens/home_mobile_390_${dark ? 'dark' : 'light'}.png');
+      expect(
+        find.text(adminHomeDuties(sup, isArabic: true).first.desc),
+        findsNothing,
+      );
+      await expectWebGolden(
+        find.byType(MaterialApp),
+        'goldens/home_mobile_390_${dark ? 'dark' : 'light'}.png',
+      );
     });
   }
 
-  testWidgets('today card shows the facts as values, absence not in error', (t) async {
+  testWidgets('today card shows the facts as values, absence not in error', (
+    t,
+  ) async {
     _size(t, const Size(390, 1800));
     await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup)));
     for (var i = 0; i < 20; i++) {
@@ -176,41 +242,53 @@ void main() {
     expect(find.byKey(const Key('admin_home_fact_present')), findsOneWidget);
     final absent = find.byKey(const Key('admin_home_fact_absent'));
     expect(absent, findsOneWidget);
-    for (final text in t.widgetList<Text>(find.descendant(of: absent, matching: find.byType(Text)))) {
+    for (final text in t.widgetList<Text>(
+      find.descendant(of: absent, matching: find.byType(Text)),
+    )) {
       expect(text.style?.color, isNot(cs.error));
     }
     // 9 of 12 present = 75%.
     expect(find.textContaining('75%'), findsOneWidget);
   });
 
-  testWidgets('quick access cards use primary icons and one card style', (t) async {
+  testWidgets('quick access cards use primary icons and one card style', (
+    t,
+  ) async {
     _size(t, const Size(390, 1800));
     await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup)));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 200));
     }
     final cs = AppTheme.lightTheme().colorScheme;
-    final icons = t.widgetList<AdminHomePrimaryIcon>(find.descendant(
-      of: find.byType(AdminHomeQuickActions),
-      matching: find.byType(AdminHomePrimaryIcon),
-    ));
+    final icons = t.widgetList<AdminHomePrimaryIcon>(
+      find.descendant(
+        of: find.byType(AdminHomeQuickActions),
+        matching: find.byType(AdminHomePrimaryIcon),
+      ),
+    );
     expect(icons.length, 5);
-    final box = t.widget<Container>(find.descendant(
-      of: find.byType(AdminHomePrimaryIcon).first,
-      matching: find.byType(Container),
-    ));
+    final box = t.widget<Container>(
+      find.descendant(
+        of: find.byType(AdminHomePrimaryIcon).first,
+        matching: find.byType(Container),
+      ),
+    );
     expect((box.decoration as BoxDecoration).color, cs.primary);
   });
 
-  testWidgets('quick access titles fit at 360dp with text scale 1.3', (t) async {
+  testWidgets('quick access titles fit at 360dp with text scale 1.3', (
+    t,
+  ) async {
     _size(t, const Size(360, 2000));
-    await t.pumpWidget(MediaQuery(
-      data: const MediaQueryData(
-        size: Size(360, 2000),
-        textScaler: TextScaler.linear(1.3),
+    await t.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 2000),
+          textScaler: TextScaler.linear(1.3),
+        ),
+        child: _app(AdminHomeScreen(adminDelegate: sup)),
       ),
-      child: _app(AdminHomeScreen(adminDelegate: sup)),
-    ));
+    );
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 200));
     }
@@ -229,28 +307,37 @@ void main() {
   });
 
   for (final web in [false, true]) {
-    testWidgets('hero dark mode uses primaryContainer with readable contrast (web=$web)', (t) async {
-      if (web) WebRuntimePolicy.debugIsWebOverride = true;
-      _size(t, const Size(390, 1800));
-      await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup), dark: true));
-      for (var i = 0; i < 20; i++) {
-        await t.pump(const Duration(milliseconds: 200));
-      }
-      final cs = AppTheme.darkTheme().colorScheme;
-      final box = t.widget<Container>(find.byKey(const Key('admin_home_hero')));
-      final deco = box.decoration as BoxDecoration;
-      expect(deco.color, cs.primaryContainer);
-      expect(deco.gradient, isNull);
-      final title = t.widget<Text>(find.textContaining('أهلاً بك'));
-      expect(title.style!.color, cs.onPrimaryContainer);
-      double lum(Color c) => c.computeLuminance();
-      final a = lum(cs.onPrimaryContainer), b = lum(cs.primaryContainer);
-      final ratio = (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05);
-      expect(ratio, greaterThanOrEqualTo(4.5));
-    });
+    testWidgets(
+      'hero dark mode uses primaryContainer with readable contrast (web=$web)',
+      (t) async {
+        if (web) WebRuntimePolicy.debugIsWebOverride = true;
+        _size(t, const Size(390, 1800));
+        await t.pumpWidget(
+          _app(AdminHomeScreen(adminDelegate: sup), dark: true),
+        );
+        for (var i = 0; i < 20; i++) {
+          await t.pump(const Duration(milliseconds: 200));
+        }
+        final cs = AppTheme.darkTheme().colorScheme;
+        final box = t.widget<Container>(
+          find.byKey(const Key('admin_home_hero')),
+        );
+        final deco = box.decoration as BoxDecoration;
+        expect(deco.color, cs.primaryContainer);
+        expect(deco.gradient, isNull);
+        final title = t.widget<Text>(find.textContaining('أهلاً بك'));
+        expect(title.style!.color, cs.onPrimaryContainer);
+        double lum(Color c) => c.computeLuminance();
+        final a = lum(cs.onPrimaryContainer), b = lum(cs.primaryContainer);
+        final ratio = (a > b ? a + .05 : b + .05) / (a > b ? b + .05 : a + .05);
+        expect(ratio, greaterThanOrEqualTo(4.5));
+      },
+    );
   }
 
-  testWidgets('hero light mode is primary with onPrimary text, no gradient', (t) async {
+  testWidgets('hero light mode is primary with onPrimary text, no gradient', (
+    t,
+  ) async {
     _size(t, const Size(390, 1800));
     await t.pumpWidget(_app(AdminHomeScreen(adminDelegate: sup)));
     for (var i = 0; i < 20; i++) {
@@ -260,7 +347,10 @@ void main() {
     final box = t.widget<Container>(find.byKey(const Key('admin_home_hero')));
     expect((box.decoration as BoxDecoration).gradient, isNull);
     expect((box.decoration as BoxDecoration).color, cs.primary);
-    expect(t.widget<Text>(find.textContaining('أهلاً بك')).style!.color, cs.onPrimary);
+    expect(
+      t.widget<Text>(find.textContaining('أهلاً بك')).style!.color,
+      cs.onPrimary,
+    );
   });
 
   final cases = <(Size, bool, String)>[

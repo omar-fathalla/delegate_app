@@ -18,24 +18,19 @@ void main() {
   });
 
   final tOrganizations = [
-    {
-      'id': 'org1',
-      'name': 'Test Organization',
-    }
+    {'id': 'org1', 'name': 'Test Organization'},
   ];
 
-  test(
-    'should get organizations from the repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.getOrganizations())
-          .thenAnswer((_) async => Right(tOrganizations));
-      // act
-      final result = await usecase(NoParams());
-      // assert
-      expect(result, Right(tOrganizations));
-      verify(() => mockAdminRepository.getOrganizations()).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
-    },
-  );
+  test('should get organizations from the repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.getOrganizations(),
+    ).thenAnswer((_) async => Right(tOrganizations));
+    // act
+    final result = await usecase(NoParams());
+    // assert
+    expect(result, Right(tOrganizations));
+    verify(() => mockAdminRepository.getOrganizations()).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
 }

@@ -59,7 +59,6 @@ Delegate _person({
   role: role,
 );
 
-
 Future<void> _pump(
   WidgetTester tester,
   DateTime? birthDate, {

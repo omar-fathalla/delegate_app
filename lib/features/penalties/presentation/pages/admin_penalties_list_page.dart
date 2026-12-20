@@ -64,7 +64,8 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String _selectedStatusFilter = 'all'; // all, pending, issued, deducted, rejected
+  String _selectedStatusFilter =
+      'all'; // all, pending, issued, deducted, rejected
 
   // Violation type / rule filter & pin state
   String? _selectedViolationTitle;
@@ -99,12 +100,16 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   void _loadData() {
     if (widget.ownPenaltiesOnly) {
-      context.read<PenaltyBloc>().add(LoadOwnPenaltiesEvent(widget.adminDelegate));
+      context.read<PenaltyBloc>().add(
+        LoadOwnPenaltiesEvent(widget.adminDelegate),
+      );
     } else {
-      context.read<PenaltyBloc>().add(penaltyListEventFor(
-        widget.adminDelegate,
-        companyViewOnly: widget.companyViewOnly,
-      ));
+      context.read<PenaltyBloc>().add(
+        penaltyListEventFor(
+          widget.adminDelegate,
+          companyViewOnly: widget.companyViewOnly,
+        ),
+      );
     }
   }
 
@@ -130,19 +135,19 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         }
       }
 
-      final snapshot = await FirebaseFirestore.instance.collection('branches').get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection('branches')
+          .get();
       if (!mounted) return;
 
       final list = snapshot.docs.map((doc) {
         final data = doc.data();
-        final name = (data['branchName'] as String?) ??
+        final name =
+            (data['branchName'] as String?) ??
             (data['name'] as String?) ??
             (data['title'] as String?) ??
             doc.id;
-        return {
-          'id': doc.id,
-          'name': name,
-        };
+        return {'id': doc.id, 'name': name};
       }).toList();
       list.sort((a, b) => (a['name'] ?? '').compareTo(b['name'] ?? ''));
 
@@ -160,8 +165,8 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         _pinnedBranchIds = pinnedSet;
         final kept = keepSelection
             ? _selectedBranchIds
-                .where((id) => list.any((b) => b['id'] == id))
-                .toSet()
+                  .where((id) => list.any((b) => b['id'] == id))
+                  .toSet()
             : <String>{};
         if (kept.isNotEmpty) {
           _selectedBranchIds = kept;
@@ -189,7 +194,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
 
   Future<void> _togglePinCurrentBranches() async {
     if (_selectedBranchIds.isEmpty) {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectBranchesToPin);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penSelectBranchesToPin,
+      );
       return;
     }
 
@@ -205,7 +213,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       setState(() {
         _pinnedBranchIds.clear();
       });
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penDefaultUnpinned);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penDefaultUnpinned,
+      );
     } else {
       // Pin
       final listToSave = _selectedBranchIds.toList();
@@ -230,9 +241,12 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
   Future<void> _loadPinnedViolation() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final keyPinned = 'pinned_penalty_violation_title_${widget.adminDelegate.uid}';
+      final keyPinned =
+          'pinned_penalty_violation_title_${widget.adminDelegate.uid}';
       final pinnedTitle = prefs.getString(keyPinned);
-      if (pinnedTitle != null && pinnedTitle.isNotEmpty && pinnedTitle != 'all') {
+      if (pinnedTitle != null &&
+          pinnedTitle.isNotEmpty &&
+          pinnedTitle != 'all') {
         if (!mounted) return;
         setState(() {
           _pinnedViolationTitle = pinnedTitle;
@@ -243,18 +257,23 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
   }
 
   bool get _isCurrentViolationPinned {
-    if (_selectedViolationTitle == null || _selectedViolationTitle == 'all') return false;
+    if (_selectedViolationTitle == null || _selectedViolationTitle == 'all')
+      return false;
     return _selectedViolationTitle == _pinnedViolationTitle;
   }
 
   Future<void> _togglePinCurrentViolation() async {
     if (_selectedViolationTitle == null || _selectedViolationTitle == 'all') {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectViolationToPin);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penSelectViolationToPin,
+      );
       return;
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final keyPinned = 'pinned_penalty_violation_title_${widget.adminDelegate.uid}';
+    final keyPinned =
+        'pinned_penalty_violation_title_${widget.adminDelegate.uid}';
 
     if (_isCurrentViolationPinned) {
       // Unpin
@@ -263,7 +282,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       setState(() {
         _pinnedViolationTitle = null;
       });
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penViolationPinRemoved);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penViolationPinRemoved,
+      );
     } else {
       // Pin
       await prefs.setString(keyPinned, _selectedViolationTitle!);
@@ -272,7 +294,12 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         _pinnedViolationTitle = _selectedViolationTitle;
       });
 
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penViolationPinned(_selectedViolationTitle ?? ''));
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(
+          context,
+        )!.penViolationPinned(_selectedViolationTitle ?? ''),
+      );
     }
   }
 
@@ -318,7 +345,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               return title.toLowerCase().contains(query);
             }).toList();
 
-            final isAllSelected = _selectedViolationTitle == null || _selectedViolationTitle == 'all';
+            final isAllSelected =
+                _selectedViolationTitle == null ||
+                _selectedViolationTitle == 'all';
 
             // TAS-625: colour, shape and drag handle come from the sheet theme.
             return Material(
@@ -326,207 +355,305 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
-                children: [
-                  // Header
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.gavel_rounded, color: colorScheme.primary, size: 24),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppLocalizations.of(context)!.penSelectPenaltyType,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                isAllSelected
-                                    ? AppLocalizations.of(context)!.penShowingAllItems(_latestPenalties.length)
-                                    : AppLocalizations.of(context)!.penSelectedItem('$_selectedViolationTitle'),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                  children: [
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.gavel_rounded,
+                            color: colorScheme.primary,
+                            size: 24,
                           ),
-                        ),
-                        if (!isAllSelected)
-                          TextButton.icon(
-                            onPressed: () {
-                              Navigator.pop(sheetContext);
-                              setState(() {
-                                _selectedViolationTitle = 'all';
-                              });
-                            },
-                            icon: const Icon(Icons.clear_all_rounded, size: 18),
-                            label: Text(AppLocalizations.of(context)!.showAll),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  const Divider(height: 1),
-
-                  // Search + Quick Actions
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: searchController,
-                          onChanged: (_) => setSheetState(() {}),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
-                          decoration: InputDecoration(
-                            hintText: AppLocalizations.of(context)!.penSearchViolationHint,
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                            suffixIcon: searchController.text.isNotEmpty
-                                ? IconButton(
-                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
-                                    icon: const Icon(Icons.clear_rounded, size: 18),
-                                    onPressed: () {
-                                      searchController.clear();
-                                      setSheetState(() {});
-                                    },
-                                  )
-                                : null,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(
-                                  color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penSelectPenaltyType,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                  isAllSelected
+                                      ? AppLocalizations.of(
+                                          context,
+                                        )!.penShowingAllItems(
+                                          _latestPenalties.length,
+                                        )
+                                      : AppLocalizations.of(
+                                          context,
+                                        )!.penSelectedItem(
+                                          '$_selectedViolationTitle',
+                                        ),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            ActionChip(
-                              avatar: Icon(
-                                isAllSelected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                size: 16,
-                                color: isAllSelected ? colorScheme.primary : null,
-                              ),
-                              label: Text(AppLocalizations.of(context)!.penAllItemsCount(_latestPenalties.length),
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith()),
-                              backgroundColor: isAllSelected
-                                  ? colorScheme.primaryContainer
-                                  : colorScheme.surfaceContainerHigh,
+                          if (!isAllSelected)
+                            TextButton.icon(
                               onPressed: () {
                                 Navigator.pop(sheetContext);
                                 setState(() {
                                   _selectedViolationTitle = 'all';
                                 });
                               },
+                              icon: const Icon(
+                                Icons.clear_all_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                AppLocalizations.of(context)!.showAll,
+                              ),
                             ),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
 
-                  // Violations List
-                  Expanded(
-                    child: filteredList.isEmpty
-                        ? Center(
-                            child: Text(
-                              AppLocalizations.of(context)!.penNoMatchingItems,
-                              style: TextStyle(color: colorScheme.onSurfaceVariant),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: filteredList.length,
-                            itemBuilder: (context, index) {
-                              final title = filteredList[index];
-                              final isSelected = !isAllSelected && _selectedViolationTitle == title;
-                              final isPinned = _pinnedViolationTitle == title;
-                              final count = titleCounts[title] ?? 0;
+                    const Divider(height: 1),
 
-                              return ListTile(
-                                leading: Icon(
-                                  isSelected
-                                      ? Icons.check_circle_rounded
-                                      : Icons.radio_button_unchecked_rounded,
-                                  color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
-                                  size: 20,
-                                ),
-                                title: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        title,
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                          color: isSelected ? colorScheme.primary : colorScheme.onSurface,
-                                        ),
+                    // Search + Quick Actions
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: searchController,
+                            onChanged: (_) => setSheetState(() {}),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.copyWith(),
+                            decoration: InputDecoration(
+                              hintText: AppLocalizations.of(
+                                context,
+                              )!.penSearchViolationHint,
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 20,
+                              ),
+                              suffixIcon: searchController.text.isNotEmpty
+                                  ? IconButton(
+                                      tooltip: MaterialLocalizations.of(
+                                        context,
+                                      ).clearButtonTooltip,
+                                      icon: const Icon(
+                                        Icons.clear_rounded,
+                                        size: 18,
                                       ),
-                                    ),
-                                    if (isPinned) ...[
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: colorScheme.secondaryContainer.withValues(alpha: 0.6),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          AppLocalizations.of(context)!.penPinned,
-                                          style: HrFont.labelSmallOf(context)?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: colorScheme.onSecondaryContainer,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                subtitle: Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: count > 0
-                                              ? colorScheme.primaryContainer.withValues(alpha: 0.5)
-                                              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          count > 0 ? AppLocalizations.of(context)!.penRecordedCount(count) : AppLocalizations.of(context)!.penNotRecorded,
-                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                            fontWeight: count > 0 ? FontWeight.bold : FontWeight.normal,
-                                            color: count > 0 ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                      onPressed: () {
+                                        searchController.clear();
+                                        setSheetState(() {});
+                                      },
+                                    )
+                                  : null,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.35),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.5,
                                   ),
                                 ),
-                                onTap: () {
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              ActionChip(
+                                avatar: Icon(
+                                  isAllSelected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.radio_button_unchecked_rounded,
+                                  size: 16,
+                                  color: isAllSelected
+                                      ? colorScheme.primary
+                                      : null,
+                                ),
+                                label: Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penAllItemsCount(_latestPenalties.length),
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.bodySmall?.copyWith(),
+                                ),
+                                backgroundColor: isAllSelected
+                                    ? colorScheme.primaryContainer
+                                    : colorScheme.surfaceContainerHigh,
+                                onPressed: () {
                                   Navigator.pop(sheetContext);
                                   setState(() {
-                                    _selectedViolationTitle = title;
+                                    _selectedViolationTitle = 'all';
                                   });
                                 },
-                              );
-                            },
+                              ),
+                            ],
                           ),
-                  ),
-                ],
+                        ],
+                      ),
+                    ),
+
+                    // Violations List
+                    Expanded(
+                      child: filteredList.isEmpty
+                          ? Center(
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.penNoMatchingItems,
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: filteredList.length,
+                              itemBuilder: (context, index) {
+                                final title = filteredList[index];
+                                final isSelected =
+                                    !isAllSelected &&
+                                    _selectedViolationTitle == title;
+                                final isPinned = _pinnedViolationTitle == title;
+                                final count = titleCounts[title] ?? 0;
+
+                                return ListTile(
+                                  leading: Icon(
+                                    isSelected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.radio_button_unchecked_rounded,
+                                    color: isSelected
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurfaceVariant,
+                                    size: 20,
+                                  ),
+                                  title: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          title,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: isSelected
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                                color: isSelected
+                                                    ? colorScheme.primary
+                                                    : colorScheme.onSurface,
+                                              ),
+                                        ),
+                                      ),
+                                      if (isPinned) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colorScheme
+                                                .secondaryContainer
+                                                .withValues(alpha: 0.6),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            AppLocalizations.of(
+                                              context,
+                                            )!.penPinned,
+                                            style: HrFont.labelSmallOf(context)
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: colorScheme
+                                                      .onSecondaryContainer,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  subtitle: Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: count > 0
+                                                ? colorScheme.primaryContainer
+                                                      .withValues(alpha: 0.5)
+                                                : colorScheme
+                                                      .surfaceContainerHighest
+                                                      .withValues(alpha: 0.5),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            count > 0
+                                                ? AppLocalizations.of(
+                                                    context,
+                                                  )!.penRecordedCount(count)
+                                                : AppLocalizations.of(
+                                                    context,
+                                                  )!.penNotRecorded,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  fontWeight: count > 0
+                                                      ? FontWeight.bold
+                                                      : FontWeight.normal,
+                                                  color: count > 0
+                                                      ? colorScheme
+                                                            .onPrimaryContainer
+                                                      : colorScheme
+                                                            .onSurfaceVariant,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    Navigator.pop(sheetContext);
+                                    setState(() {
+                                      _selectedViolationTitle = title;
+                                    });
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
+            );
           },
         );
       },
@@ -553,7 +680,8 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
             }).toList();
 
             final selectedCount = tempSelection.length;
-            final isAllSelected = tempSelection.isEmpty ||
+            final isAllSelected =
+                tempSelection.isEmpty ||
                 (tempSelection.length == _availableBranches.length &&
                     _availableBranches.isNotEmpty);
 
@@ -563,236 +691,326 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.78,
                 child: Column(
-                children: [
-                  // Header
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.hub_rounded, color: colorScheme.primary, size: 24),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                AppLocalizations.of(context)!.penSelectDisplayBranches,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                selectedCount == 0
-                                    ? AppLocalizations.of(context)!.penShowingAllBranchesLog
-                                    : AppLocalizations.of(context)!.penBranchesSelected(selectedCount),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                  children: [
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.hub_rounded,
+                            color: colorScheme.primary,
+                            size: 24,
                           ),
-                        ),
-                        if (selectedCount > 0)
-                          TextButton.icon(
-                            onPressed: () {
-                              setSheetState(() {
-                                tempSelection.clear();
-                              });
-                            },
-                            icon: const Icon(Icons.clear_all_rounded, size: 18),
-                            label: Text(AppLocalizations.of(context)!.clearSelection),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  const Divider(height: 1),
-
-                  // Search + Quick Actions
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: searchController,
-                          onChanged: (_) => setSheetState(() {}),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(),
-                          decoration: InputDecoration(
-                            hintText: AppLocalizations.of(context)!.penSearchBranchHint,
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                            suffixIcon: searchController.text.isNotEmpty
-                                ? IconButton(
-                                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
-                                    icon: const Icon(Icons.clear_rounded, size: 18),
-                                    onPressed: () {
-                                      searchController.clear();
-                                      setSheetState(() {});
-                                    },
-                                  )
-                                : null,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(
-                                  color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penSelectDisplayBranches,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                Text(
+                                  selectedCount == 0
+                                      ? AppLocalizations.of(
+                                          context,
+                                        )!.penShowingAllBranchesLog
+                                      : AppLocalizations.of(
+                                          context,
+                                        )!.penBranchesSelected(selectedCount),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            ActionChip(
-                              avatar: Icon(
-                                isAllSelected
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                size: 16,
-                                color: isAllSelected ? colorScheme.primary : null,
-                              ),
-                              label: Text(AppLocalizations.of(context)!.allBranchesAll, style: Theme.of(context).textTheme.bodySmall?.copyWith()),
-                              backgroundColor: isAllSelected
-                                  ? colorScheme.primaryContainer
-                                  : colorScheme.surfaceContainerHigh,
+                          if (selectedCount > 0)
+                            TextButton.icon(
                               onPressed: () {
                                 setSheetState(() {
                                   tempSelection.clear();
                                 });
                               },
+                              icon: const Icon(
+                                Icons.clear_all_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                AppLocalizations.of(context)!.clearSelection,
+                              ),
                             ),
-                            const SizedBox(width: 8),
-                            ActionChip(
-                              avatar: const Icon(Icons.select_all_rounded, size: 16),
-                              label: Text(AppLocalizations.of(context)!.selectAll, style: Theme.of(context).textTheme.bodySmall?.copyWith()),
-                              onPressed: () {
-                                setSheetState(() {
-                                  tempSelection.clear();
-                                  for (final b in _availableBranches) {
-                                    tempSelection.add(b['id']!);
-                                  }
-                                });
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
 
-                  // Branches List
-                  Expanded(
-                    child: filteredBranches.isEmpty
-                        ? Center(
-                            child: Text(
-                              AppLocalizations.of(context)!.noMatchingBranches,
-                              style: TextStyle(color: colorScheme.onSurfaceVariant),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: filteredBranches.length,
-                            itemBuilder: (context, index) {
-                              final b = filteredBranches[index];
-                              final branchId = b['id']!;
-                              final branchName = b['name'] ?? '';
-                              final isChecked = tempSelection.contains(branchId);
-                              final isPinned = _pinnedBranchIds.contains(branchId);
+                    const Divider(height: 1),
 
-                              return CheckboxListTile(
-                                value: isChecked,
-                                activeColor: colorScheme.primary,
-                                title: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        branchName,
-                                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                          fontWeight:
-                                              isChecked ? FontWeight.bold : FontWeight.normal,
-                                        ),
+                    // Search + Quick Actions
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: searchController,
+                            onChanged: (_) => setSheetState(() {}),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.copyWith(),
+                            decoration: InputDecoration(
+                              hintText: AppLocalizations.of(
+                                context,
+                              )!.penSearchBranchHint,
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                size: 20,
+                              ),
+                              suffixIcon: searchController.text.isNotEmpty
+                                  ? IconButton(
+                                      tooltip: MaterialLocalizations.of(
+                                        context,
+                                      ).clearButtonTooltip,
+                                      icon: const Icon(
+                                        Icons.clear_rounded,
+                                        size: 18,
                                       ),
-                                    ),
-                                    if (isPinned)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          AppLocalizations.of(context)!.penInDefault,
-                                          style: HrFont.labelSmallOf(context)?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: colorScheme.onSecondaryContainer,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                subtitle: Text(
-                                  AppLocalizations.of(context)!.codeLabel(branchId),
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                      onPressed: () {
+                                        searchController.clear();
+                                        setSheetState(() {});
+                                      },
+                                    )
+                                  : null,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.35),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.5,
                                   ),
                                 ),
-                                onChanged: (val) {
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              ActionChip(
+                                avatar: Icon(
+                                  isAllSelected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.radio_button_unchecked_rounded,
+                                  size: 16,
+                                  color: isAllSelected
+                                      ? colorScheme.primary
+                                      : null,
+                                ),
+                                label: Text(
+                                  AppLocalizations.of(context)!.allBranchesAll,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.bodySmall?.copyWith(),
+                                ),
+                                backgroundColor: isAllSelected
+                                    ? colorScheme.primaryContainer
+                                    : colorScheme.surfaceContainerHigh,
+                                onPressed: () {
                                   setSheetState(() {
-                                    if (val == true) {
-                                      tempSelection.add(branchId);
-                                    } else {
-                                      tempSelection.remove(branchId);
+                                    tempSelection.clear();
+                                  });
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                              ActionChip(
+                                avatar: const Icon(
+                                  Icons.select_all_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  AppLocalizations.of(context)!.selectAll,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.bodySmall?.copyWith(),
+                                ),
+                                onPressed: () {
+                                  setSheetState(() {
+                                    tempSelection.clear();
+                                    for (final b in _availableBranches) {
+                                      tempSelection.add(b['id']!);
                                     }
                                   });
                                 },
-                              );
-                            },
+                              ),
+                            ],
                           ),
-                  ),
-
-                  // Bottom Action Bar
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerLow,
-                      border: Border(
-                        top: BorderSide(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                        ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
+
+                    // Branches List
+                    Expanded(
+                      child: filteredBranches.isEmpty
+                          ? Center(
+                              child: Text(
+                                AppLocalizations.of(
+                                  context,
+                                )!.noMatchingBranches,
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
+                            )
+                          : ListView.builder(
+                              itemCount: filteredBranches.length,
+                              itemBuilder: (context, index) {
+                                final b = filteredBranches[index];
+                                final branchId = b['id']!;
+                                final branchName = b['name'] ?? '';
+                                final isChecked = tempSelection.contains(
+                                  branchId,
+                                );
+                                final isPinned = _pinnedBranchIds.contains(
+                                  branchId,
+                                );
+
+                                return CheckboxListTile(
+                                  value: isChecked,
+                                  activeColor: colorScheme.primary,
+                                  title: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          branchName,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: isChecked
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                              ),
+                                        ),
+                                      ),
+                                      if (isPinned)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colorScheme
+                                                .secondaryContainer
+                                                .withValues(alpha: 0.5),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            AppLocalizations.of(
+                                              context,
+                                            )!.penInDefault,
+                                            style: HrFont.labelSmallOf(context)
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: colorScheme
+                                                      .onSecondaryContainer,
+                                                ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  subtitle: Text(
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.codeLabel(branchId),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant
+                                              .withValues(alpha: 0.7),
+                                        ),
+                                  ),
+                                  onChanged: (val) {
+                                    setSheetState(() {
+                                      if (val == true) {
+                                        tempSelection.add(branchId);
+                                      } else {
+                                        tempSelection.remove(branchId);
+                                      }
+                                    });
+                                  },
+                                );
+                              },
                             ),
-                            onPressed: () {
-                              Navigator.pop(sheetContext);
-                              setState(() {
-                                _selectedBranchIds = Set.from(tempSelection);
-                              });
-                            },
-                            icon: const Icon(Icons.check_rounded, size: 18),
-                            label: Text(
-                              tempSelection.isEmpty
-                                  ? AppLocalizations.of(context)!.confirmShowAllBranches
-                                  : AppLocalizations.of(context)!.confirmFilterCount(tempSelection.length),
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+
+                    // Bottom Action Bar
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        border: Border(
+                          top: BorderSide(
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: 0.4,
                             ),
                           ),
                         ),
-                      ],
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(sheetContext);
+                                setState(() {
+                                  _selectedBranchIds = Set.from(tempSelection);
+                                });
+                              },
+                              icon: const Icon(Icons.check_rounded, size: 18),
+                              label: Text(
+                                tempSelection.isEmpty
+                                    ? AppLocalizations.of(
+                                        context,
+                                      )!.confirmShowAllBranches
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.confirmFilterCount(
+                                        tempSelection.length,
+                                      ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
+            );
           },
         );
       },
@@ -833,11 +1051,17 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
   List<PenaltyEntity> _filterPenalties(List<PenaltyEntity> all) {
     return all.where((p) {
       // 1. Multi-Branch filter
-      if (_selectedBranchIds.isNotEmpty && !_selectedBranchIds.contains('all')) {
-        final matchesBranchId = p.branchId != null && _selectedBranchIds.contains(p.branchId);
-        final matchesBranchName = p.branchName != null &&
-            _availableBranches.any((b) =>
-                _selectedBranchIds.contains(b['id']) && b['name'] == p.branchName);
+      if (_selectedBranchIds.isNotEmpty &&
+          !_selectedBranchIds.contains('all')) {
+        final matchesBranchId =
+            p.branchId != null && _selectedBranchIds.contains(p.branchId);
+        final matchesBranchName =
+            p.branchName != null &&
+            _availableBranches.any(
+              (b) =>
+                  _selectedBranchIds.contains(b['id']) &&
+                  b['name'] == p.branchName,
+            );
         if (!matchesBranchId && !matchesBranchName) {
           return false;
         }
@@ -847,12 +1071,14 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       if (_selectedStatusFilter != 'all') {
         switch (_selectedStatusFilter) {
           case 'pending':
-            final isPending = p.status == PenaltyStatus.pendingBranchesMarketing ||
+            final isPending =
+                p.status == PenaltyStatus.pendingBranchesMarketing ||
                 p.status == PenaltyStatus.pendingGeneralManager;
             if (!isPending) return false;
             break;
           case 'issued':
-            final isIssued = p.status == PenaltyStatus.issued ||
+            final isIssued =
+                p.status == PenaltyStatus.issued ||
                 p.status == PenaltyStatus.acknowledged;
             if (!isIssued) return false;
             break;
@@ -860,7 +1086,8 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
             if (p.status != PenaltyStatus.deducted) return false;
             break;
           case 'rejected':
-            final isRejected = p.status == PenaltyStatus.rejectedByBranchesMarketing ||
+            final isRejected =
+                p.status == PenaltyStatus.rejectedByBranchesMarketing ||
                 p.status == PenaltyStatus.rejectedByGeneralManager ||
                 p.status == PenaltyStatus.cancelled;
             if (!isRejected) return false;
@@ -887,7 +1114,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         final matchTitle = p.title.toLowerCase().contains(q);
         final matchCompany = p.companyName.toLowerCase().contains(q);
         final matchBranch = (p.branchName ?? '').toLowerCase().contains(q);
-        final matchDelegate = (p.targetDelegateName ?? '').toLowerCase().contains(q);
+        final matchDelegate = (p.targetDelegateName ?? '')
+            .toLowerCase()
+            .contains(q);
         final matchCreator = p.createdByName.toLowerCase().contains(q);
         final matchDesc = p.incidentDescription.toLowerCase().contains(q);
         if (!matchTitle &&
@@ -907,7 +1136,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       // 3) Company Supervisor (Admin with same companyId)
       // 4) Target Delegate (if delegate is viewing)
       if (p.isConfidential && !widget.ownPenaltiesOnly) {
-        final canView = _canUserViewConfidentialPenalty(p, widget.adminDelegate);
+        final canView = _canUserViewConfidentialPenalty(
+          p,
+          widget.adminDelegate,
+        );
         if (!canView) return false;
       }
 
@@ -948,7 +1180,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
     if (p.targetDelegateId != null && p.targetDelegateId!.trim().isNotEmpty) {
       final tid = p.targetDelegateId!.trim();
       if (tid == delegate.uid) return true;
-      if (delegate.delegatePublicId.isNotEmpty && tid == delegate.delegatePublicId) return true;
+      if (delegate.delegatePublicId.isNotEmpty &&
+          tid == delegate.delegatePublicId)
+        return true;
 
       final cleanTid = tid.replaceAll(RegExp(r'\D'), '');
       final cleanDelPhone = delegate.phoneNumber.replaceAll(RegExp(r'\D'), '');
@@ -961,12 +1195,15 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       }
     }
 
-    if (p.targetDelegateName != null && p.targetDelegateName!.trim().isNotEmpty) {
+    if (p.targetDelegateName != null &&
+        p.targetDelegateName!.trim().isNotEmpty) {
       final tName = p.targetDelegateName!.trim().toLowerCase();
       final delName = delegate.fullName.trim().toLowerCase();
       if (tName == delName) return true;
 
-      final combined = '${delegate.firstName} ${delegate.lastName}'.trim().toLowerCase();
+      final combined = '${delegate.firstName} ${delegate.lastName}'
+          .trim()
+          .toLowerCase();
       if (combined.isNotEmpty && tName == combined) return true;
     }
 
@@ -1077,7 +1314,11 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.error_outline_rounded, size: 54, color: colorScheme.error),
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 54,
+                            color: colorScheme.error,
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             state.message,
@@ -1110,14 +1351,24 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                     AppLocalizations.of(context)!,
                     fallback: _currencies.of(widget.adminDelegate.companyUID),
                   );
-                  final pendingCount = filteredList.where((p) =>
-                      p.status == PenaltyStatus.pendingBranchesMarketing ||
-                      p.status == PenaltyStatus.pendingGeneralManager).length;
+                  final pendingCount = filteredList
+                      .where(
+                        (p) =>
+                            p.status ==
+                                PenaltyStatus.pendingBranchesMarketing ||
+                            p.status == PenaltyStatus.pendingGeneralManager,
+                      )
+                      .length;
 
                   return Column(
                     children: [
                       // Statistics Summary Card
-                      _buildStatsBar(colorScheme, totalCount, totalFines, pendingCount),
+                      _buildStatsBar(
+                        colorScheme,
+                        totalCount,
+                        totalFines,
+                        pendingCount,
+                      ),
 
                       // List of cards
                       Expanded(
@@ -1129,16 +1380,25 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                           },
                           child: filteredList.isEmpty
                               ? SingleChildScrollView(
-                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
                                   child: Container(
-                                    height: MediaQuery.of(context).size.height * 0.45,
+                                    height:
+                                        MediaQuery.of(context).size.height *
+                                        0.45,
                                     alignment: Alignment.center,
                                     child: _buildEmptyState(theme, colorScheme),
                                   ),
                                 )
                               : ListView.builder(
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 85),
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    8,
+                                    14,
+                                    85,
+                                  ),
                                   itemCount: filteredList.length,
                                   itemBuilder: (context, index) {
                                     final p = filteredList[index];
@@ -1151,13 +1411,17 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                                         isReadOnly: _readOnly,
                                         onStatusChanged: (newStatus) {
                                           context.read<PenaltyBloc>().add(
-                                                UpdatePenaltyStatusEvent(
-                                                  penaltyId: p.penaltyId,
-                                                  status: newStatus,
-                                                ),
-                                              );
+                                            UpdatePenaltyStatusEvent(
+                                              penaltyId: p.penaltyId,
+                                              status: newStatus,
+                                            ),
+                                          );
                                         },
-                                        onDelete: () => _confirmAndDeletePenalty(context, p),
+                                        onDelete: () =>
+                                            _confirmAndDeletePenalty(
+                                              context,
+                                              p,
+                                            ),
                                       ),
                                     );
                                   },
@@ -1175,10 +1439,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         ],
       ),
     );
-    return ShellFab(
-      fab: shellHosted ? fab : null,
-      child: scaffold,
-    );
+    return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
   }
 
   Widget _buildFilterHeader(BuildContext context, ColorScheme colorScheme) {
@@ -1196,7 +1457,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
       );
       branchLabel = match['name'] ?? singleId;
     } else {
-      branchLabel = AppLocalizations.of(context)!.selectedGroupCount(selectedCount);
+      branchLabel = AppLocalizations.of(
+        context,
+      )!.selectedGroupCount(selectedCount);
     }
 
     return Container(
@@ -1217,10 +1480,15 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
             children: [
               Expanded(
                 child: InkWell(
-                  onTap: _isLoadingBranches ? null : _openMultiBranchPickerSheet,
+                  onTap: _isLoadingBranches
+                      ? null
+                      : _openMultiBranchPickerSheet,
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
@@ -1236,7 +1504,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                         Icon(
                           Icons.storefront_rounded,
                           size: 20,
-                          color: isPinned ? colorScheme.secondary : colorScheme.primary,
+                          color: isPinned
+                              ? colorScheme.secondary
+                              : colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1246,15 +1516,18 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             children: [
                               Text(
                                 branchLabel,
-                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colorScheme.onSurface,
-                                ),
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurface,
+                                    ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                               if (isPinned)
                                 Text(
-                                  AppLocalizations.of(context)!.penPinnedDefaultBranches,
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penPinnedDefaultBranches,
                                   style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.secondary,
@@ -1302,10 +1575,7 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                     ),
                   ),
                 ),
-                icon: const Icon(
-                  Icons.refresh_rounded,
-                  size: 20,
-                ),
+                icon: const Icon(Icons.refresh_rounded, size: 20),
                 // TAS-959: no "refreshed" snackbar: it showed before the load
                 // finished. The spinner and the error view show the result.
                 onPressed: _refresh,
@@ -1328,10 +1598,15 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                     return Padding(
                       padding: const EdgeInsetsDirectional.only(start: 6),
                       child: Chip(
-                        avatar: Icon(Icons.location_on_rounded, size: 14, color: colorScheme.primary),
+                        avatar: Icon(
+                          Icons.location_on_rounded,
+                          size: 14,
+                          color: colorScheme.primary,
+                        ),
                         label: Text(
                           branchObj['name'] ?? branchId,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith( fontWeight: FontWeight.bold),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         deleteIcon: const Icon(Icons.close_rounded, size: 14),
                         onDeleted: () {
@@ -1341,11 +1616,16 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                         },
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 0,
+                        ),
                         backgroundColor: colorScheme.surface,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: colorScheme.primary.withValues(alpha: 0.3)),
+                          side: BorderSide(
+                            color: colorScheme.primary.withValues(alpha: 0.3),
+                          ),
                         ),
                       ),
                     );
@@ -1353,7 +1633,12 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 6),
                     child: ActionChip(
-                      label: Text(AppLocalizations.of(context)!.showAll, style: Theme.of(context).textTheme.bodySmall?.copyWith()),
+                      label: Text(
+                        AppLocalizations.of(context)!.showAll,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(),
+                      ),
                       visualDensity: VisualDensity.compact,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onPressed: () {
@@ -1378,18 +1663,26 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                   onTap: _openViolationTypePickerSheet,
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _isCurrentViolationPinned
                             ? colorScheme.secondary
-                            : (_selectedViolationTitle != null && _selectedViolationTitle != 'all'
-                                ? colorScheme.primary
-                                : colorScheme.outlineVariant.withValues(alpha: 0.6)),
-                        width: (_isCurrentViolationPinned ||
-                                (_selectedViolationTitle != null && _selectedViolationTitle != 'all'))
+                            : (_selectedViolationTitle != null &&
+                                      _selectedViolationTitle != 'all'
+                                  ? colorScheme.primary
+                                  : colorScheme.outlineVariant.withValues(
+                                      alpha: 0.6,
+                                    )),
+                        width:
+                            (_isCurrentViolationPinned ||
+                                (_selectedViolationTitle != null &&
+                                    _selectedViolationTitle != 'all'))
                             ? 1.5
                             : 1.0,
                       ),
@@ -1401,9 +1694,10 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                           size: 20,
                           color: _isCurrentViolationPinned
                               ? colorScheme.secondary
-                              : (_selectedViolationTitle != null && _selectedViolationTitle != 'all'
-                                  ? colorScheme.primary
-                                  : colorScheme.onSurfaceVariant),
+                              : (_selectedViolationTitle != null &&
+                                        _selectedViolationTitle != 'all'
+                                    ? colorScheme.primary
+                                    : colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1412,19 +1706,29 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                _selectedViolationTitle == null || _selectedViolationTitle == 'all'
-                                    ? AppLocalizations.of(context)!.penTypeAllItems
-                                    : AppLocalizations.of(context)!.penItemLabel('$_selectedViolationTitle'),
-                                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colorScheme.onSurface,
-                                ),
+                                _selectedViolationTitle == null ||
+                                        _selectedViolationTitle == 'all'
+                                    ? AppLocalizations.of(
+                                        context,
+                                      )!.penTypeAllItems
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.penItemLabel(
+                                        '$_selectedViolationTitle',
+                                      ),
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurface,
+                                    ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               if (_isCurrentViolationPinned)
                                 Text(
-                                  AppLocalizations.of(context)!.penPinnedDefaultItem,
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penPinnedDefaultItem,
                                   style: HrFont.labelSmallOf(context)?.copyWith(
                                     fontWeight: FontWeight.bold,
                                     color: colorScheme.secondary,
@@ -1433,11 +1737,15 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                             ],
                           ),
                         ),
-                        if (_selectedViolationTitle != null && _selectedViolationTitle != 'all')
+                        if (_selectedViolationTitle != null &&
+                            _selectedViolationTitle != 'all')
                           GestureDetector(
-                            onTap: () => setState(() => _selectedViolationTitle = 'all'),
+                            onTap: () =>
+                                setState(() => _selectedViolationTitle = 'all'),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
                               child: Icon(
                                 Icons.close_rounded,
                                 size: 18,
@@ -1458,7 +1766,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               // Pin Violation Button
               // TAS-624: pinned = filled (primary), not pinned = outlined; the
               // state shows in shape and icon too, not only in colour.
-              (_isCurrentViolationPinned ? IconButton.filled : IconButton.outlined)(
+              (_isCurrentViolationPinned
+                  ? IconButton.filled
+                  : IconButton.outlined)(
                 // A new key per state: the button is rebuilt instead of keeping
                 // the outlined button's selected state and colours.
                 key: ValueKey('pin-violation-$_isCurrentViolationPinned'),
@@ -1488,7 +1798,9 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                    tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).clearButtonTooltip,
                       icon: const Icon(Icons.clear_rounded, size: 18),
                       onPressed: () {
                         _searchController.clear();
@@ -1496,16 +1808,23 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
                       },
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
               filled: true,
               fillColor: colorScheme.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                borderSide: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                borderSide: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -1540,18 +1859,27 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
         child: DropdownButton<String>(
           value: _selectedStatusFilter,
           isExpanded: true,
-          icon: Icon(Icons.arrow_drop_down_rounded, color: colorScheme.onSurfaceVariant),
+          icon: Icon(
+            Icons.arrow_drop_down_rounded,
+            color: colorScheme.onSurfaceVariant,
+          ),
           borderRadius: BorderRadius.circular(14),
           items: [
             DropdownMenuItem(
               value: 'all',
               child: Row(
                 children: [
-                  Icon(Icons.filter_list_rounded, size: 18, color: colorScheme.primary),
+                  Icon(
+                    Icons.filter_list_rounded,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     AppLocalizations.of(context)!.penStatusAll,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -1560,11 +1888,17 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'pending',
               child: Row(
                 children: [
-                  Icon(Icons.hourglass_top_rounded, size: 18, color: HrStatusColors.of(context).warning),
+                  Icon(
+                    Icons.hourglass_top_rounded,
+                    size: 18,
+                    color: HrStatusColors.of(context).warning,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     AppLocalizations.of(context)!.penStatusPending,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -1573,11 +1907,17 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'issued',
               child: Row(
                 children: [
-                  Icon(Icons.check_circle_rounded, size: 18, color: HrStatusColors.of(context).success),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: HrStatusColors.of(context).success,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     AppLocalizations.of(context)!.penStatusIssued,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -1586,11 +1926,17 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'deducted',
               child: Row(
                 children: [
-                  Icon(Icons.paid_rounded, size: 18, color: Theme.of(context).colorScheme.tertiary),
+                  Icon(
+                    Icons.paid_rounded,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.tertiary,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     AppLocalizations.of(context)!.penStatusDeducted,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -1599,11 +1945,17 @@ class _AdminPenaltiesListPageState extends State<AdminPenaltiesListPage> {
               value: 'rejected',
               child: Row(
                 children: [
-                  Icon(Icons.cancel_rounded, size: 18, color: Theme.of(context).colorScheme.error),
+                  Icon(
+                    Icons.cancel_rounded,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     AppLocalizations.of(context)!.penStatusRejected,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith( fontWeight: FontWeight.w500),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -1735,7 +2087,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
   @override
   void initState() {
     super.initState();
-    final requiresAction = (widget.currentDelegate.role == UserRole.branchesMarketingManager &&
+    final requiresAction =
+        (widget.currentDelegate.role == UserRole.branchesMarketingManager &&
             widget.penalty.status == PenaltyStatus.pendingBranchesMarketing) ||
         ((widget.currentDelegate.role == UserRole.organizationAdmin ||
                 widget.currentDelegate.role == UserRole.superAdmin ||
@@ -1791,7 +2144,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
     );
     if (res == true) {
       if (context.mounted) {
-        context.read<PenaltyBloc>().add(penaltyListEventFor(widget.currentDelegate));
+        context.read<PenaltyBloc>().add(
+          penaltyListEventFor(widget.currentDelegate),
+        );
       }
     }
   }
@@ -1801,7 +2156,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final statusColor = _getStatusColor(colorScheme, widget.penalty.status);
-    final dateStr = DateFormat('yyyy/MM/dd HH:mm').format(widget.penalty.createdAt);
+    final dateStr = DateFormat(
+      'yyyy/MM/dd HH:mm',
+    ).format(widget.penalty.createdAt);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1835,14 +2192,21 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       children: [
                         // Status Badge
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: statusColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: statusColor.withValues(alpha: 0.3)),
+                            border: Border.all(
+                              color: statusColor.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: Text(
-                            widget.penalty.status.localizedName(AppLocalizations.of(context)!),
+                            widget.penalty.status.localizedName(
+                              AppLocalizations.of(context)!,
+                            ),
                             style: HrFont.labelSmallOf(context)?.copyWith(
                               color: statusColor,
                               fontWeight: FontWeight.bold,
@@ -1853,9 +2217,14 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         // Company Badge
                         if (widget.penalty.companyName.isNotEmpty)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2.5,
+                            ),
                             decoration: BoxDecoration(
-                              color: colorScheme.primaryContainer.withValues(alpha: 0.6),
+                              color: colorScheme.primaryContainer.withValues(
+                                alpha: 0.6,
+                              ),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1871,9 +2240,14 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         if (widget.penalty.branchName != null &&
                             widget.penalty.branchName!.isNotEmpty)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2.5,
+                            ),
                             decoration: BoxDecoration(
-                              color: colorScheme.secondaryContainer.withValues(alpha: 0.6),
+                              color: colorScheme.secondaryContainer.withValues(
+                                alpha: 0.6,
+                              ),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -1898,7 +2272,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                         if (widget.penalty.isRepeated)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2.5,
+                            ),
                             decoration: BoxDecoration(
                               color: colorScheme.errorContainer,
                               borderRadius: BorderRadius.circular(6),
@@ -1914,16 +2291,29 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 
                         if (widget.penalty.isConfidential)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2.5,
+                            ),
                             decoration: BoxDecoration(
-                              color: colorScheme.tertiaryContainer.withValues(alpha: 0.5),
+                              color: colorScheme.tertiaryContainer.withValues(
+                                alpha: 0.5,
+                              ),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.4)),
+                              border: Border.all(
+                                color: colorScheme.tertiary.withValues(
+                                  alpha: 0.4,
+                                ),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.lock_rounded, size: 10.5, color: colorScheme.tertiary),
+                                Icon(
+                                  Icons.lock_rounded,
+                                  size: 10.5,
+                                  color: colorScheme.tertiary,
+                                ),
                                 const SizedBox(width: 3),
                                 Text(
                                   AppLocalizations.of(context)!.confidential,
@@ -1974,7 +2364,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
               Text(
                 widget.penalty.title,
                 maxLines: _isExpanded ? null : 2,
-                overflow: _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                overflow: _isExpanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: colorScheme.onSurface,
@@ -1987,7 +2379,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
               Row(
                 children: [
                   Text(
-                    widget.penalty.category.localizedName(AppLocalizations.of(context)!),
+                    widget.penalty.category.localizedName(
+                      AppLocalizations.of(context)!,
+                    ),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w500,
@@ -1997,7 +2391,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       widget.penalty.targetDelegateName!.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(6),
@@ -2005,8 +2402,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.person_rounded,
-                              size: 12, color: colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.person_rounded,
+                            size: 12,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             widget.penalty.targetDelegateName!,
@@ -2036,7 +2436,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.3),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.3,
+                        ),
                       ),
                     ),
                     child: Column(
@@ -2044,17 +2446,17 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       children: [
                         Text(
                           AppLocalizations.of(context)!.penIncidentDetailsNotes,
-                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           widget.penalty.incidentDescription,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurface,
-                          ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colorScheme.onSurface),
                         ),
                       ],
                     ),
@@ -2070,15 +2472,17 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     key: const Key('penalty_details_prescribed_action'),
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.gavel_rounded,
-                          size: 18, color: colorScheme.primary),
+                      Icon(
+                        Icons.gavel_rounded,
+                        size: 18,
+                        color: colorScheme.primary,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           '${AppLocalizations.of(context)!.prescribedActionLabel}: $_prescribedAction',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
                       ),
                     ],
@@ -2092,10 +2496,14 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.35,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.4,
+                        ),
                       ),
                     ),
                     child: Column(
@@ -2110,18 +2518,21 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              AppLocalizations.of(context)!.penAttachmentsCount(widget.penalty.evidenceFiles.length),
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.primary,
+                              AppLocalizations.of(context)!.penAttachmentsCount(
+                                widget.penalty.evidenceFiles.length,
                               ),
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.primary,
+                                  ),
                             ),
                             const Spacer(),
                             Text(
                               AppLocalizations.of(context)!.tapToPreview2,
-                              style: HrFont.labelSmallOf(context)?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
+                              style: HrFont.labelSmallOf(
+                                context,
+                              )?.copyWith(color: colorScheme.onSurfaceVariant),
                             ),
                           ],
                         ),
@@ -2129,10 +2540,13 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
-                          children: widget.penalty.evidenceFiles.asMap().entries.map((entry) {
+                          children: widget.penalty.evidenceFiles.asMap().entries.map((
+                            entry,
+                          ) {
                             final idx = entry.key;
                             final file = entry.value;
-                            final isImage = file.fileType.toUpperCase() == 'IMAGE' ||
+                            final isImage =
+                                file.fileType.toUpperCase() == 'IMAGE' ||
                                 file.fileType.toUpperCase() == 'IMG' ||
                                 file.fileName.toLowerCase().endsWith('.jpg') ||
                                 file.fileName.toLowerCase().endsWith('.jpeg') ||
@@ -2165,7 +2579,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                   color: colorScheme.surface,
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
-                                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                                    color: colorScheme.outlineVariant
+                                        .withValues(alpha: 0.6),
                                   ),
                                 ),
                                 child: Stack(
@@ -2174,45 +2589,71 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(10),
                                         child: isImage
-                                            ? StorageResolvedImage(pathOrUrl: file.fileUrl, builder: (_, resolved) => CachedNetworkImage(
-                                                imageUrl: resolved,
-                                                fit: BoxFit.cover,
-                                                placeholder: (context, url) => Center(
-                                                  child: SizedBox(
-                                                    width: 18,
-                                                    height: 18,
-                                                    child: CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                      color: colorScheme.primary,
+                                            ? StorageResolvedImage(
+                                                pathOrUrl: file.fileUrl,
+                                                builder: (_, resolved) =>
+                                                    CachedNetworkImage(
+                                                      imageUrl: resolved,
+                                                      fit: BoxFit.cover,
+                                                      placeholder:
+                                                          (
+                                                            context,
+                                                            url,
+                                                          ) => Center(
+                                                            child: SizedBox(
+                                                              width: 18,
+                                                              height: 18,
+                                                              child: CircularProgressIndicator(
+                                                                strokeWidth: 2,
+                                                                color:
+                                                                    colorScheme
+                                                                        .primary,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      errorWidget:
+                                                          (
+                                                            context,
+                                                            url,
+                                                            err,
+                                                          ) => Center(
+                                                            child: Icon(
+                                                              Icons
+                                                                  .broken_image_rounded,
+                                                              size: 24,
+                                                              color: colorScheme
+                                                                  .error,
+                                                            ),
+                                                          ),
                                                     ),
-                                                  ),
-                                                ),
-                                                errorWidget: (context, url, err) => Center(
-                                                  child: Icon(
-                                                    Icons.broken_image_rounded,
-                                                    size: 24,
-                                                    color: colorScheme.error,
-                                                  ),
-                                                ),
-                                              ),)
+                                              )
                                             : Center(
                                                 child: Column(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
                                                   children: [
                                                     Icon(
                                                       file.fileType == 'PDF'
-                                                          ? Icons.picture_as_pdf_rounded
-                                                          : Icons.insert_drive_file_rounded,
-                                                      color: colorScheme.primary,
+                                                          ? Icons
+                                                                .picture_as_pdf_rounded
+                                                          : Icons
+                                                                .insert_drive_file_rounded,
+                                                      color:
+                                                          colorScheme.primary,
                                                       size: 26,
                                                     ),
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       file.fileType,
-                                                      style: HrFont.labelSmallOf(context)?.copyWith(
-                                                        fontWeight: FontWeight.bold,
-                                                        color: colorScheme.primary,
-                                                      ),
+                                                      style:
+                                                          HrFont.labelSmallOf(
+                                                            context,
+                                                          )?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: colorScheme
+                                                                .primary,
+                                                          ),
                                                     ),
                                                   ],
                                                 ),
@@ -2226,7 +2667,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                                         child: Container(
                                           padding: const EdgeInsets.all(2),
                                           decoration: BoxDecoration(
-                                            color: colorScheme.scrim.withValues(alpha: 0.65),
+                                            color: colorScheme.scrim.withValues(
+                                              alpha: 0.65,
+                                            ),
                                             shape: BoxShape.circle,
                                           ),
                                           child: Icon(
@@ -2249,9 +2692,14 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                 ] else ...[
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.2,
+                      ),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
@@ -2259,14 +2707,19 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         Icon(
                           Icons.attach_file_rounded,
                           size: 13,
-                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           AppLocalizations.of(context)!.penNoAttachments,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.7,
+                                ),
+                              ),
                         ),
                       ],
                     ),
@@ -2277,7 +2730,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                 // Metadata Row
                 Row(
                   children: [
-                    Icon(Icons.badge_rounded, size: 13, color: colorScheme.onSurfaceVariant),
+                    Icon(
+                      Icons.badge_rounded,
+                      size: 13,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     // TAS-845: the name takes all the free space up to the
                     // date (no Spacer sharing it) and ends with «…». The
@@ -2285,7 +2742,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                     // button is the IconButton.filled in the action row.
                     Expanded(
                       child: Text(
-                        AppLocalizations.of(context)!.editorName(widget.penalty.createdByName),
+                        AppLocalizations.of(
+                          context,
+                        )!.editorName(widget.penalty.createdByName),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -2294,7 +2753,11 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Icon(Icons.schedule_rounded, size: 13, color: colorScheme.onSurfaceVariant),
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 13,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       dateStr,
@@ -2312,51 +2775,80 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                   children: [
                     if (!widget.isReadOnly &&
                         (widget.currentDelegate.role == UserRole.superAdmin ||
-                            widget.currentDelegate.role == UserRole.technicalSupport ||
-                            widget.currentDelegate.role == UserRole.organizationAdmin))
+                            widget.currentDelegate.role ==
+                                UserRole.technicalSupport ||
+                            widget.currentDelegate.role ==
+                                UserRole.organizationAdmin))
                       Flexible(
                         child: PopupMenuButton<PenaltyStatus>(
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          tooltip: AppLocalizations.of(context)!.penChangeStatus,
+                          tooltip: AppLocalizations.of(
+                            context,
+                          )!.penChangeStatus,
                           onSelected: widget.onStatusChanged,
                           // TAS-365: ACKNOWLEDGED / DISPUTED are the delegate's
                           // moves (respondToPenalty); a dispute is decided below.
-                          enabled: widget.penalty.status != PenaltyStatus.disputed,
+                          enabled:
+                              widget.penalty.status != PenaltyStatus.disputed,
                           itemBuilder: (context) => PenaltyStatus.values
-                              .where((st) =>
-                                  st != PenaltyStatus.acknowledged &&
-                                  st != PenaltyStatus.disputed)
+                              .where(
+                                (st) =>
+                                    st != PenaltyStatus.acknowledged &&
+                                    st != PenaltyStatus.disputed,
+                              )
                               .map((st) {
-                            return PopupMenuItem(
-                              value: st,
-                              child: Text(st.localizedName(AppLocalizations.of(context)!), style: Theme.of(context).textTheme.bodyMedium?.copyWith()),
-                            );
-                          }).toList(),
+                                return PopupMenuItem(
+                                  value: st,
+                                  child: Text(
+                                    st.localizedName(
+                                      AppLocalizations.of(context)!,
+                                    ),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium?.copyWith(),
+                                  ),
+                                );
+                              })
+                              .toList(),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: statusColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                              border: Border.all(
+                                color: statusColor.withValues(alpha: 0.4),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Flexible(
                                   child: Text(
-                                    widget.penalty.status.localizedName(AppLocalizations.of(context)!),
+                                    widget.penalty.status.localizedName(
+                                      AppLocalizations.of(context)!,
+                                    ),
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 1,
-                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                      color: statusColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: statusColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                Icon(Icons.arrow_drop_down_rounded, size: 18, color: statusColor),
+                                Icon(
+                                  Icons.arrow_drop_down_rounded,
+                                  size: 18,
+                                  color: statusColor,
+                                ),
                               ],
                             ),
                           ),
@@ -2376,22 +2868,33 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       label: AppLocalizations.of(context)!.callAction,
                       button: true,
                       child: IconButton.filled(
-                        key: ValueKey('penalty_call_${widget.penalty.penaltyId}'),
+                        key: ValueKey(
+                          'penalty_call_${widget.penalty.penaltyId}',
+                        ),
                         style: IconButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
-                        icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
-                        tooltip: AppLocalizations.of(context)!.penCallIssuer(widget.penalty.createdByName),
+                        icon: const Icon(
+                          Icons.phone_forwarded_rounded,
+                          size: 18,
+                        ),
+                        tooltip: AppLocalizations.of(
+                          context,
+                        )!.penCallIssuer(widget.penalty.createdByName),
                         onPressed: () => _callCreator(context, widget.penalty),
                       ),
                     ),
 
                     if (!widget.isReadOnly &&
                         (widget.currentDelegate.role == UserRole.superAdmin ||
-                            widget.currentDelegate.role == UserRole.technicalSupport ||
-                            widget.currentDelegate.role == UserRole.organizationAdmin ||
-                            widget.currentDelegate.role == UserRole.branchesMarketingManager ||
-                            widget.penalty.createdById == widget.currentDelegate.uid)) ...[
+                            widget.currentDelegate.role ==
+                                UserRole.technicalSupport ||
+                            widget.currentDelegate.role ==
+                                UserRole.organizationAdmin ||
+                            widget.currentDelegate.role ==
+                                UserRole.branchesMarketingManager ||
+                            widget.penalty.createdById ==
+                                widget.currentDelegate.uid)) ...[
                       const SizedBox(width: 4),
                       IconButton.filled(
                         style: IconButton.styleFrom(
@@ -2409,7 +2912,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         style: IconButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                        ),
                         tooltip: AppLocalizations.of(context)!.penDeletePenalty,
                         onPressed: widget.onDelete,
                       ),
@@ -2421,7 +2927,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -2432,8 +2941,12 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                         ),
                         icon: const Icon(Icons.attach_file_rounded, size: 15),
                         label: Text(
-                          AppLocalizations.of(context)!.documentsCount(widget.penalty.evidenceFiles.length),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(),
+                          AppLocalizations.of(context)!.documentsCount(
+                            widget.penalty.evidenceFiles.length,
+                          ),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(),
                         ),
                       ),
                   ],
@@ -2442,12 +2955,16 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                 // TAS-365: the dispute and its decision (super admin, chain admin).
                 PenaltyResponsePanel(
                   penalty: widget.penalty,
-                  currentDelegate: widget.isReadOnly ? null : widget.currentDelegate,
+                  currentDelegate: widget.isReadOnly
+                      ? null
+                      : widget.currentDelegate,
                 ),
 
                 // Approvals by Branches Marketing Manager
-                if (widget.currentDelegate.role == UserRole.branchesMarketingManager &&
-                    widget.penalty.status == PenaltyStatus.pendingBranchesMarketing) ...[
+                if (widget.currentDelegate.role ==
+                        UserRole.branchesMarketingManager &&
+                    widget.penalty.status ==
+                        PenaltyStatus.pendingBranchesMarketing) ...[
                   Container(
                     margin: const EdgeInsets.only(top: 10),
                     padding: const EdgeInsets.all(4),
@@ -2455,7 +2972,9 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                       color: colorScheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                        color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.4,
+                        ),
                       ),
                     ),
                     child: Row(
@@ -2472,17 +2991,18 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                               elevation: 0,
                             ),
                             onPressed: () {
-                              final isDirectApproval = widget.penalty.fineAmount <= 1000.0;
+                              final isDirectApproval =
+                                  widget.penalty.fineAmount <= 1000.0;
                               final nextStatus = isDirectApproval
                                   ? PenaltyStatus.issued
                                   : PenaltyStatus.pendingGeneralManager;
                               context.read<PenaltyBloc>().add(
-                                    UpdatePenaltyStatusEvent(
-                                      penaltyId: widget.penalty.penaltyId,
-                                      status: nextStatus,
-                                      reviewerName: widget.currentDelegate.fullName,
-                                    ),
-                                  );
+                                UpdatePenaltyStatusEvent(
+                                  penaltyId: widget.penalty.penaltyId,
+                                  status: nextStatus,
+                                  reviewerName: widget.currentDelegate.fullName,
+                                ),
+                              );
                             },
                             icon: Icon(
                               widget.penalty.fineAmount <= 1000.0
@@ -2492,9 +3012,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             ),
                             label: Text(
                               AppLocalizations.of(context)!.approveAction,
-                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
@@ -2517,9 +3036,8 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
                             icon: const Icon(Icons.cancel_rounded, size: 16),
                             label: Text(
                               AppLocalizations.of(context)!.rejectAction,
-                              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
@@ -2540,7 +3058,10 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.penRejectReasonTitle, style: Theme.of(context).textTheme.titleMedium?.copyWith()),
+        title: Text(
+          AppLocalizations.of(context)!.penRejectReasonTitle,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(),
+        ),
         content: TextField(
           controller: reasonController,
           maxLines: 3,
@@ -2565,13 +3086,13 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
               if (reason.isEmpty) return;
               Navigator.pop(ctx);
               context.read<PenaltyBloc>().add(
-                    UpdatePenaltyStatusEvent(
-                      penaltyId: widget.penalty.penaltyId,
-                      status: rejectStatus,
-                      rejectionReason: reason,
-                      reviewerName: widget.currentDelegate.fullName,
-                    ),
-                  );
+                UpdatePenaltyStatusEvent(
+                  penaltyId: widget.penalty.penaltyId,
+                  status: rejectStatus,
+                  rejectionReason: reason,
+                  reviewerName: widget.currentDelegate.fullName,
+                ),
+              );
             },
             child: Text(AppLocalizations.of(context)!.confirmRejection),
           ),
@@ -2588,7 +3109,6 @@ class _AdminPenaltyCardState extends State<_AdminPenaltyCard> {
 String penaltyAmountLabel(
   PenaltyEntity penalty, {
   String currency = Money.currency,
-}) =>
-    isPayrollDeductiblePenaltyStatus(penalty.status.toFirestoreString())
-        ? Money.deductionEgp(penalty.fineAmount, currency: currency)
-        : Money.formatEgp(penalty.fineAmount, currency: currency);
+}) => isPayrollDeductiblePenaltyStatus(penalty.status.toFirestoreString())
+    ? Money.deductionEgp(penalty.fineAmount, currency: currency)
+    : Money.formatEgp(penalty.fineAmount, currency: currency);

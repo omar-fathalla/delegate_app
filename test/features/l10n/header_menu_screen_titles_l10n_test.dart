@@ -84,59 +84,62 @@ void main() {
   final oa = _staff(UserRole.organizationAdmin);
   final sa = _staff(UserRole.superAdmin);
 
-  final cases = <({
-    String name,
-    Widget Function() build,
-    List<String> en,
-    List<String> ar,
-  })>[
-    (
-      name: 'device unbind requests',
-      build: () => HRDeviceUnbindRequestsScreen(
-        hrDelegate: oa,
-        firestore: FakeFirebaseFirestore(),
-      ),
-      en: ['Device unlink and link requests'],
-      ar: ['طلبات فك وربط الأجهزة'],
-    ),
-    (
-      name: 'branch location reports',
-      build: () => BranchLocationReportsScreen(
-        viewer: oa,
-        repository: BranchLocationReportRepository(
-          firestore: FakeFirebaseFirestore(),
+  final cases =
+      <
+        ({
+          String name,
+          Widget Function() build,
+          List<String> en,
+          List<String> ar,
+        })
+      >[
+        (
+          name: 'device unbind requests',
+          build: () => HRDeviceUnbindRequestsScreen(
+            hrDelegate: oa,
+            firestore: FakeFirebaseFirestore(),
+          ),
+          en: ['Device unlink and link requests'],
+          ar: ['طلبات فك وربط الأجهزة'],
         ),
-      ),
-      en: ['Branch location reports'],
-      ar: ['بلاغات أماكن الفروع'],
-    ),
-    (
-      name: 'session control',
-      build: () => SuperAdminSessionControlScreen(
-        adminDelegate: sa,
-        firestore: FakeFirebaseFirestore(),
-      ),
-      en: [
-        'Sessions and forced logout',
-        'Direct admin control to make delegates verify again',
-      ],
-      ar: [
-        'إدارة الجلسات والخروج الإجباري',
-        'تحكم إداري مباشر لإجبار المناديب على إعادة التحقق',
-      ],
-    ),
-    (
-      name: 'wallets',
-      build: () => SuperAdminWalletsScreen(
-        adminDelegate: sa,
-        dataSource: WalletRemoteDataSourceImpl(
-          firestore: FakeFirebaseFirestore(),
+        (
+          name: 'branch location reports',
+          build: () => BranchLocationReportsScreen(
+            viewer: oa,
+            repository: BranchLocationReportRepository(
+              firestore: FakeFirebaseFirestore(),
+            ),
+          ),
+          en: ['Branch location reports'],
+          ar: ['بلاغات أماكن الفروع'],
         ),
-      ),
-      en: ['Wallets and dues'],
-      ar: ['إدارة المحافظ والمستحقات'],
-    ),
-  ];
+        (
+          name: 'session control',
+          build: () => SuperAdminSessionControlScreen(
+            adminDelegate: sa,
+            firestore: FakeFirebaseFirestore(),
+          ),
+          en: [
+            'Sessions and forced logout',
+            'Direct admin control to make delegates verify again',
+          ],
+          ar: [
+            'إدارة الجلسات والخروج الإجباري',
+            'تحكم إداري مباشر لإجبار المناديب على إعادة التحقق',
+          ],
+        ),
+        (
+          name: 'wallets',
+          build: () => SuperAdminWalletsScreen(
+            adminDelegate: sa,
+            dataSource: WalletRemoteDataSourceImpl(
+              firestore: FakeFirebaseFirestore(),
+            ),
+          ),
+          en: ['Wallets and dues'],
+          ar: ['إدارة المحافظ والمستحقات'],
+        ),
+      ];
 
   for (final c in cases) {
     testWidgets('English: ${c.name} app bar title has no Arabic', (t) async {

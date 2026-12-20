@@ -341,17 +341,20 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         ),
       );
       if (!mounted || requestId != _monthSessionsRequestId) return;
-      result.fold((failure) {
-        if (widget.viewOnly) {
-          setState(() => _monthLoadError = failure.message);
-        }
-      }, (sessions) {
-        setState(() {
-          _monthSessions = sessions;
-          _monthSessionsFor = month;
-          _recomputeFilteredHistory();
-        });
-      });
+      result.fold(
+        (failure) {
+          if (widget.viewOnly) {
+            setState(() => _monthLoadError = failure.message);
+          }
+        },
+        (sessions) {
+          setState(() {
+            _monthSessions = sessions;
+            _monthSessionsFor = month;
+            _recomputeFilteredHistory();
+          });
+        },
+      );
     } catch (e) {
       if (mounted && widget.viewOnly && requestId == _monthSessionsRequestId) {
         setState(() => _monthLoadError = _monthLoadFallbackError);
@@ -456,6 +459,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   List<Branch> _orgBranches = [];
   bool _isLoadingBranches = false;
   Position? _currentPosition;
+
   /// Set in build from the bloc state (TAS-681).
   bool _hasOpenShift = false;
   Branch? _matchedBranch;
@@ -1044,97 +1048,96 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           // the container roles with their on colours; shape, elevation
           // and press feedback come from the theme.
           final Widget? fab = widget.viewOnly
-                ? null
-                : Builder(
-                    // TAS-619: inside the delegate shell this Builder is
-                    // drawn on the shell Scaffold, and it is replaced when
-                    // the delegate changes tab. So [fabContext] is only for
-                    // theme and text here; every action uses the screen's
-                    // own context ([this.context]), which stays mounted
-                    // while the tab is hidden (the QR flow awaits the
-                    // location after the scan).
-                    builder: (fabContext) {
-                      final cs = Theme.of(fabContext).colorScheme;
-                      final secondary =
-                          !isCheckedIn && _isGeofenceMode && !_isInsideGeofence;
-                      final fabBg = secondary
-                          ? cs.secondaryContainer
-                          : cs.primaryContainer;
-                      final fabFg = secondary
-                          ? cs.onSecondaryContainer
-                          : cs.onPrimaryContainer;
-                      final label = _actionLock.isBusy
-                          ? l10n.attLocatingShort
-                          : _buildFabLabel(
-                              fabContext,
-                              isCheckedIn: isCheckedIn,
-                              activeAttendance: activeAttendance,
-                              l10n: l10n,
-                            );
-                      return FloatingActionButton.extended(
-                        key: const Key('attendanceFab'),
-                        isExtended: _fabExtended,
-                        tooltip: label,
-                        backgroundColor: fabBg,
-                        foregroundColor: fabFg,
-                        onPressed:
-                            (_actionLock.isBusy ||
-                                state is AttendanceLoading ||
-                                isSyncing)
-                            ? null
-                            : () {
-                                _actionLock.run(
-                                  bloc: _attendanceBloc,
-                                  onChanged: () {
-                                    if (mounted) setState(() {});
-                                  },
-                                  action: () {
-                                    if (!WebRuntimePolicy.checkInEnabled) {
-                                      AppSnackBar.showInfo(
-                                        this.context,
-                                        WebRuntimePolicy.checkInWebMessage,
-                                      );
-                                      return Future<void>.value();
-                                    }
-                                    return _isGeofenceMode
-                                        ? _handleGeofenceAction(
-                                            isCheckedIn: isCheckedIn,
-                                            activeAttendance: activeAttendance,
-                                          )
-                                        : _showQRScanner(
-                                            this.context,
-                                            isCheckedIn,
-                                            activeAttendance,
-                                          );
-                                  },
-                                );
-                              },
-                        icon: _actionLock.isBusy
-                            ? SizedBox.square(
-                                key: const Key('attendanceFabBusy'),
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: fabFg,
-                                ),
-                              )
-                            : Icon(
-                                isCheckedIn
-                                    ? Symbols.logout_rounded
-                                    : (_isGeofenceMode
-                                          ? (_isCheckingLocation
-                                                ? Symbols.radar_rounded
-                                                : (_isInsideGeofence
-                                                      ? Symbols
-                                                            .how_to_reg_rounded
-                                                      : Symbols
-                                                            .location_searching_rounded))
-                                          : Symbols.qr_code_scanner_rounded),
+              ? null
+              : Builder(
+                  // TAS-619: inside the delegate shell this Builder is
+                  // drawn on the shell Scaffold, and it is replaced when
+                  // the delegate changes tab. So [fabContext] is only for
+                  // theme and text here; every action uses the screen's
+                  // own context ([this.context]), which stays mounted
+                  // while the tab is hidden (the QR flow awaits the
+                  // location after the scan).
+                  builder: (fabContext) {
+                    final cs = Theme.of(fabContext).colorScheme;
+                    final secondary =
+                        !isCheckedIn && _isGeofenceMode && !_isInsideGeofence;
+                    final fabBg = secondary
+                        ? cs.secondaryContainer
+                        : cs.primaryContainer;
+                    final fabFg = secondary
+                        ? cs.onSecondaryContainer
+                        : cs.onPrimaryContainer;
+                    final label = _actionLock.isBusy
+                        ? l10n.attLocatingShort
+                        : _buildFabLabel(
+                            fabContext,
+                            isCheckedIn: isCheckedIn,
+                            activeAttendance: activeAttendance,
+                            l10n: l10n,
+                          );
+                    return FloatingActionButton.extended(
+                      key: const Key('attendanceFab'),
+                      isExtended: _fabExtended,
+                      tooltip: label,
+                      backgroundColor: fabBg,
+                      foregroundColor: fabFg,
+                      onPressed:
+                          (_actionLock.isBusy ||
+                              state is AttendanceLoading ||
+                              isSyncing)
+                          ? null
+                          : () {
+                              _actionLock.run(
+                                bloc: _attendanceBloc,
+                                onChanged: () {
+                                  if (mounted) setState(() {});
+                                },
+                                action: () {
+                                  if (!WebRuntimePolicy.checkInEnabled) {
+                                    AppSnackBar.showInfo(
+                                      this.context,
+                                      WebRuntimePolicy.checkInWebMessage,
+                                    );
+                                    return Future<void>.value();
+                                  }
+                                  return _isGeofenceMode
+                                      ? _handleGeofenceAction(
+                                          isCheckedIn: isCheckedIn,
+                                          activeAttendance: activeAttendance,
+                                        )
+                                      : _showQRScanner(
+                                          this.context,
+                                          isCheckedIn,
+                                          activeAttendance,
+                                        );
+                                },
+                              );
+                            },
+                      icon: _actionLock.isBusy
+                          ? SizedBox.square(
+                              key: const Key('attendanceFabBusy'),
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: fabFg,
                               ),
-                        label: Text(label),
-                      );
-                    },
-                  );
+                            )
+                          : Icon(
+                              isCheckedIn
+                                  ? Symbols.logout_rounded
+                                  : (_isGeofenceMode
+                                        ? (_isCheckingLocation
+                                              ? Symbols.radar_rounded
+                                              : (_isInsideGeofence
+                                                    ? Symbols.how_to_reg_rounded
+                                                    : Symbols
+                                                          .location_searching_rounded))
+                                        : Symbols.qr_code_scanner_rounded),
+                            ),
+                      label: Text(label),
+                    );
+                  },
+                );
           // TAS-619: inside the delegate shell the FAB is drawn on the
           // shell Scaffold, so the snackbar (it stays until closed) floats
           // above «تسجيل الانصراف» instead of covering it.
@@ -1405,8 +1408,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       AnimatedSwitcher(
                         duration: AppMotionDurations.medium2,
                         child: Text(
-                          DateFormat('MMMM yyyy', locale)
-                              .format(_selectedMonth),
+                          DateFormat(
+                            'MMMM yyyy',
+                            locale,
+                          ).format(_selectedMonth),
                           key: ValueKey(_selectedMonth),
                           style: textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
@@ -1512,9 +1517,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   else
                     LinearProgressIndicator(
                       key: const Key('attendance_month_progress'),
-                      value: (attendedDays /
-                              MonthlyAttendanceStats.workDaysPerMonth)
-                          .clamp(0.0, 1.0),
+                      value:
+                          (attendedDays /
+                                  MonthlyAttendanceStats.workDaysPerMonth)
+                              .clamp(0.0, 1.0),
                     ),
                 ],
               ),
@@ -1761,7 +1767,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                 DropdownMenuEntry(
                   value: 'all',
                   // TAS-681: «· 0» read as «not added»; it is days.
-                  label: '${l10n.allChains} · ${l10n.daysCount(_allAttendedDaysCount)}',
+                  label:
+                      '${l10n.allChains} · ${l10n.daysCount(_allAttendedDaysCount)}',
                 ),
                 for (final c in chains)
                   DropdownMenuEntry(
@@ -2046,9 +2053,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       Expanded(
                         child: Text(
                           fullDateStr,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
+                          style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(color: colorScheme.onSurface),
                         ),
                       ),
@@ -2107,9 +2112,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       if (item.isMissingCheckOut)
                         SummaryLabel(
                           l10n.missingCheckOut,
-                          container: warn?.warningContainer ??
+                          container:
+                              warn?.warningContainer ??
                               colorScheme.surfaceContainerHighest,
-                          onContainer: warn?.onWarningContainer ??
+                          onContainer:
+                              warn?.onWarningContainer ??
                               colorScheme.onSurfaceVariant,
                         ),
                       if (item.showsAutoClosedBadge)
@@ -2124,9 +2131,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       if (!item.isSynced)
                         SummaryLabel(
                           l10n.pendingSync,
-                          container: warn?.warningContainer ??
+                          container:
+                              warn?.warningContainer ??
                               colorScheme.surfaceContainerHighest,
-                          onContainer: warn?.onWarningContainer ??
+                          onContainer:
+                              warn?.onWarningContainer ??
                               colorScheme.onSurfaceVariant,
                         ),
                     ],
@@ -2426,14 +2435,18 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         _locationStatusMessage = weakSignal
             ? AppLocalizations.of(context)!.attWeakSignalNearBranch
             : _openChainName != null
-            ? AppLocalizations.of(context)!.attMoveCloserInChain(_openChainName!)
+            ? AppLocalizations.of(
+                context,
+              )!.attMoveCloserInChain(_openChainName!)
             : AppLocalizations.of(context)!.attMoveCloser;
         if (weakSignal && !silent) {
           _locationFailure = LocationFailureKind.weakSignal;
         }
       } else {
         _locationStatusMessage = _openChainName != null
-            ? AppLocalizations.of(context)!.attOutsideChainBranches(_openChainName!)
+            ? AppLocalizations.of(
+                context,
+              )!.attOutsideChainBranches(_openChainName!)
             : AppLocalizations.of(context)!.attOutsideApprovedBranches;
       }
     });
@@ -3188,7 +3201,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       final fix = await _locationFetcher.fetch();
       if (fix == null) {
         // TAS-396: weak signal (imprecise position) vs no position at all.
-        final weak = _locationFetcher.lastFailure?.reason ==
+        final weak =
+            _locationFetcher.lastFailure?.reason ==
             LocationFetchFailureReason.weakSignal;
         if (silent) {
           _noteSilentLocationFailure(
@@ -3283,9 +3297,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              LocationHelpCard(kind: kind),
-            ],
+            children: [LocationHelpCard(kind: kind)],
           ),
         );
       },
@@ -3538,7 +3550,10 @@ class _ScannerModalState extends State<_ScannerModal>
     final dark = base.brightness == Brightness.dark
         ? base
         : AppTheme.darkTheme();
-    return Theme(data: dark, child: Builder(builder: _buildScanner));
+    return Theme(
+      data: dark,
+      child: Builder(builder: _buildScanner),
+    );
   }
 
   Widget _buildScanner(BuildContext context) {
@@ -3757,7 +3772,7 @@ class _ScannerModalState extends State<_ScannerModal>
                                 ),
                               ),
                               if (_timeService.isSynced) ...[
-                                  const SizedBox(width: TashilSpacing.sm),
+                                const SizedBox(width: TashilSpacing.sm),
                                 Builder(
                                   builder: (context) {
                                     final sem = Theme.of(
@@ -3770,7 +3785,8 @@ class _ScannerModalState extends State<_ScannerModal>
                                             vertical: 2,
                                           ),
                                       decoration: BoxDecoration(
-                                        color: sem?.successContainer ??
+                                        color:
+                                            sem?.successContainer ??
                                             colorScheme.primaryContainer,
                                         borderRadius: BorderRadius.circular(
                                           TashilRadius.small,
@@ -3781,7 +3797,8 @@ class _ScannerModalState extends State<_ScannerModal>
                                           context,
                                         )!.trustedTime,
                                         style: textTheme.labelSmall?.copyWith(
-                                          color: sem?.onSuccessContainer ??
+                                          color:
+                                              sem?.onSuccessContainer ??
                                               colorScheme.onPrimaryContainer,
                                         ),
                                       ),

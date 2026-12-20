@@ -42,14 +42,14 @@ class CachedDelegateProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'fullName': fullName,
-        'phoneNumber': phoneNumber,
-        'personalPhotoURL': personalPhotoURL,
-        'companyName': companyName,
-        'companyUID': companyUID,
-        'organizationUID': organizationUID,
-        'companyNameCachedAtMs': companyNameCachedAtMs,
-      };
+    'fullName': fullName,
+    'phoneNumber': phoneNumber,
+    'personalPhotoURL': personalPhotoURL,
+    'companyName': companyName,
+    'companyUID': companyUID,
+    'organizationUID': organizationUID,
+    'companyNameCachedAtMs': companyNameCachedAtMs,
+  };
 
   factory CachedDelegateProfile.fromJson(Map<String, dynamic> json) {
     return CachedDelegateProfile(
@@ -67,8 +67,9 @@ class CachedDelegateProfile {
     return CachedDelegateProfile(
       fullName: newer.hasUsableName ? newer.fullName : fullName,
       phoneNumber: newer.hasUsablePhone ? newer.phoneNumber : phoneNumber,
-      personalPhotoURL:
-          newer.hasUsablePhoto ? newer.personalPhotoURL : personalPhotoURL,
+      personalPhotoURL: newer.hasUsablePhoto
+          ? newer.personalPhotoURL
+          : personalPhotoURL,
       companyName: newer.companyName.trim().isNotEmpty
           ? newer.companyName
           : companyName,
@@ -77,8 +78,8 @@ class CachedDelegateProfile {
           : companyUID,
       organizationUID:
           (newer.organizationUID != null && newer.organizationUID!.isNotEmpty)
-              ? newer.organizationUID
-              : organizationUID,
+          ? newer.organizationUID
+          : organizationUID,
       companyNameCachedAtMs: newer.companyName.trim().isNotEmpty
           ? newer.companyNameCachedAtMs
           : companyNameCachedAtMs,
@@ -147,8 +148,9 @@ class DelegateProfileCache {
     if (delegateId.isEmpty) return;
     _ensureLoaded();
     final existingSession = session[delegateId];
-    final mergedSession =
-        existingSession == null ? profile : existingSession.merge(profile);
+    final mergedSession = existingSession == null
+        ? profile
+        : existingSession.merge(profile);
     session[delegateId] = mergedSession;
 
     final existingPersisted = _persistent[delegateId];

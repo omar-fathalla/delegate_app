@@ -779,45 +779,48 @@ void main() {
     // TAS-972: the rules let the requester cancel its own pending request
     // only, so «cancel» shows on the HR's own pending request and not on one
     // requested by someone else (older requests before TAS-910).
-    testWidgets('cancel shows only on the HR\'s own pending request (TAS-972)', (
-      tester,
-    ) async {
-      await pumpPage(
-        tester,
-        initialView: HrPhotosView.permissions,
-        size: const Size(1440, 1600),
-        locale: const Locale('en'),
-      );
-      final other = PhotoPermission(
-        uid: 'p-pending-other',
-        organizationUID: 'seed-fake-org',
-        companyUID: 'seed-fake-co-alpha',
-        companyName: 'Fake Co',
-        branchIds: const ['b0'],
-        branchNames: const ['Fake Branch'],
-        startDate: today,
-        endDate: today.add(const Duration(days: 30)),
-        status: 'pending',
-        requestedBy: 'seed-fake-someone-else',
-        createdAt: today,
-        updatedAt: today,
-        isSupervisorEnabled: true,
-      );
-      states.add(PhotoPermissionsLoaded(permissions: [other]));
-      await tester.pump();
-      await tester.pump();
-      final l10nNow = AppLocalizations.of(
-        tester.element(find.byType(HRPhotosTab)),
-      )!;
-      expect(find.text(l10nNow.hrTabsCancelRequest), findsNothing);
+    testWidgets(
+      'cancel shows only on the HR\'s own pending request (TAS-972)',
+      (tester) async {
+        await pumpPage(
+          tester,
+          initialView: HrPhotosView.permissions,
+          size: const Size(1440, 1600),
+          locale: const Locale('en'),
+        );
+        final other = PhotoPermission(
+          uid: 'p-pending-other',
+          organizationUID: 'seed-fake-org',
+          companyUID: 'seed-fake-co-alpha',
+          companyName: 'Fake Co',
+          branchIds: const ['b0'],
+          branchNames: const ['Fake Branch'],
+          startDate: today,
+          endDate: today.add(const Duration(days: 30)),
+          status: 'pending',
+          requestedBy: 'seed-fake-someone-else',
+          createdAt: today,
+          updatedAt: today,
+          isSupervisorEnabled: true,
+        );
+        states.add(PhotoPermissionsLoaded(permissions: [other]));
+        await tester.pump();
+        await tester.pump();
+        final l10nNow = AppLocalizations.of(
+          tester.element(find.byType(HRPhotosTab)),
+        )!;
+        expect(find.text(l10nNow.hrTabsCancelRequest), findsNothing);
 
-      states.add(PhotoPermissionsLoaded(
-        permissions: [perm('p-pending', 'pending', 1)],
-      ));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text(l10nNow.hrTabsCancelRequest), findsOneWidget);
-    });
+        states.add(
+          PhotoPermissionsLoaded(
+            permissions: [perm('p-pending', 'pending', 1)],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(l10nNow.hrTabsCancelRequest), findsOneWidget);
+      },
+    );
 
     // TAS-1065: a failed cancel is a snackbar in the app language over the
     // list, not an error view that replaces it; a done cancel says the

@@ -32,11 +32,18 @@ void main() {
   // model; watermarkFailed is written only when the stamp failed.
   test('watermarkFailed only when true', () {
     expect(
-      capturedPhotoWriteData(model, timeTrusted: true).containsKey('watermarkFailed'),
+      capturedPhotoWriteData(
+        model,
+        timeTrusted: true,
+      ).containsKey('watermarkFailed'),
       isFalse,
     );
     expect(
-      capturedPhotoWriteData(model, timeTrusted: true, watermarkFailed: true)['watermarkFailed'],
+      capturedPhotoWriteData(
+        model,
+        timeTrusted: true,
+        watermarkFailed: true,
+      )['watermarkFailed'],
       isTrue,
     );
   });

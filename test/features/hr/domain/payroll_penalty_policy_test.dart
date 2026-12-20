@@ -34,11 +34,17 @@ void main() {
       expect(isPenaltyInPayrollMonth(d, year: 2026, month: 11), isTrue);
       expect(isPenaltyInPayrollMonth(d, year: 2026, month: 12), isFalse);
     });
-    test('upheld after a dispute: the decision month, not the creation month', () {
-      final d = {'createdAt': DateTime(2026, 11, 29), 'deductionMonth': '2026-12'};
-      expect(isPenaltyInPayrollMonth(d, year: 2026, month: 12), isTrue);
-      expect(isPenaltyInPayrollMonth(d, year: 2026, month: 11), isFalse);
-    });
+    test(
+      'upheld after a dispute: the decision month, not the creation month',
+      () {
+        final d = {
+          'createdAt': DateTime(2026, 11, 29),
+          'deductionMonth': '2026-12',
+        };
+        expect(isPenaltyInPayrollMonth(d, year: 2026, month: 12), isTrue);
+        expect(isPenaltyInPayrollMonth(d, year: 2026, month: 11), isFalse);
+      },
+    );
     test('a disputed penalty is never deducted while open', () {
       expect(isPayrollDeductiblePenaltyStatus('DISPUTED'), isFalse);
     });

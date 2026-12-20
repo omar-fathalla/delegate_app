@@ -14,6 +14,7 @@ import '../../domain/entities/captured_photo.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class CapturedPhotosViewScreen extends StatelessWidget {
   final PhotoPermission photoPermission;
 
@@ -246,7 +247,13 @@ class _CapturedPhotosViewContentState
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         listener: (context, state) {
           if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
+            showTashilSnackBar(
+              context,
+              photoPermissionActionText(
+                AppLocalizations.of(context)!,
+                state.result,
+              ),
+            );
             _loadPhotos();
           } else if (state is PhotoPermissionError) {
             showTashilSnackBar(context, state.message);
@@ -809,9 +816,16 @@ class _CapturedPhotosViewContentState
                                       setDialogState(() {
                                         isSaving = false;
                                         saveSuccess = false;
-                                        statusText = AppLocalizations.of(
-                                          context,
-                                        )!.photoSaveFailed(reportProblemCode(e, st, 'capturedPhotoSave'));
+                                        statusText =
+                                            AppLocalizations.of(
+                                              context,
+                                            )!.photoSaveFailed(
+                                              reportProblemCode(
+                                                e,
+                                                st,
+                                                'capturedPhotoSave',
+                                              ),
+                                            );
                                       });
                                     }
                                   }

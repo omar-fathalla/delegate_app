@@ -49,7 +49,8 @@ class SuperAdminDashboardScreen extends StatefulWidget {
   });
 
   @override
-  State<SuperAdminDashboardScreen> createState() => _SuperAdminDashboardScreenState();
+  State<SuperAdminDashboardScreen> createState() =>
+      _SuperAdminDashboardScreenState();
 }
 
 class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
@@ -105,7 +106,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
   Future<void> _refreshPendingDelegateRequestsCount() async {
     try {
-      final count = await countPendingDelegateRequests(FirebaseFirestore.instance);
+      final count = await countPendingDelegateRequests(
+        FirebaseFirestore.instance,
+      );
       if (mounted) {
         setState(() {
           _pendingDelegateRequestsCount = count;
@@ -159,24 +162,37 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     if (widget.delegate.role == UserRole.technicalSupport) {
       if (_cachedSupportStats != null) {
         _totalFeedbacksCount = _cachedSupportStats!['totalFeedbacksCount'] ?? 0;
-        _pendingFeedbacksCount = _cachedSupportStats!['pendingFeedbacksCount'] ?? 0;
-        _inProgressFeedbacksCount = _cachedSupportStats!['inProgressFeedbacksCount'] ?? 0;
-        _resolvedFeedbacksCount = _cachedSupportStats!['resolvedFeedbacksCount'] ?? 0;
-        _recentFeedbacks = List<FeedbackModel>.from(_cachedSupportStats!['recentFeedbacks'] ?? []);
+        _pendingFeedbacksCount =
+            _cachedSupportStats!['pendingFeedbacksCount'] ?? 0;
+        _inProgressFeedbacksCount =
+            _cachedSupportStats!['inProgressFeedbacksCount'] ?? 0;
+        _resolvedFeedbacksCount =
+            _cachedSupportStats!['resolvedFeedbacksCount'] ?? 0;
+        _recentFeedbacks = List<FeedbackModel>.from(
+          _cachedSupportStats!['recentFeedbacks'] ?? [],
+        );
         _isLoading = false;
       }
     } else {
       if (_cachedAdminStats != null) {
-        _electronicWithImageCount = _cachedAdminStats!['electronicWithImageCount'] ?? 0;
+        _electronicWithImageCount =
+            _cachedAdminStats!['electronicWithImageCount'] ?? 0;
         _electronicEmptyCount = _cachedAdminStats!['electronicEmptyCount'] ?? 0;
-        _electronicApprovedCount = _cachedAdminStats!['electronicApprovedCount'] ?? 0;
-        _deductedFromCompanyCount = _cachedAdminStats!['deductedFromCompanyCount'] ?? 0;
+        _electronicApprovedCount =
+            _cachedAdminStats!['electronicApprovedCount'] ?? 0;
+        _deductedFromCompanyCount =
+            _cachedAdminStats!['deductedFromCompanyCount'] ?? 0;
         _totalDelegatesCount = _cachedAdminStats!['totalDelegatesCount'] ?? 0;
         _totalFeedbacksCount = _cachedAdminStats!['totalFeedbacksCount'] ?? 0;
-        _pendingFeedbacksCount = _cachedAdminStats!['pendingFeedbacksCount'] ?? 0;
-        _inProgressFeedbacksCount = _cachedAdminStats!['inProgressFeedbacksCount'] ?? 0;
-        _resolvedFeedbacksCount = _cachedAdminStats!['resolvedFeedbacksCount'] ?? 0;
-        _recentFeedbacks = List<FeedbackModel>.from(_cachedAdminStats!['recentFeedbacks'] ?? []);
+        _pendingFeedbacksCount =
+            _cachedAdminStats!['pendingFeedbacksCount'] ?? 0;
+        _inProgressFeedbacksCount =
+            _cachedAdminStats!['inProgressFeedbacksCount'] ?? 0;
+        _resolvedFeedbacksCount =
+            _cachedAdminStats!['resolvedFeedbacksCount'] ?? 0;
+        _recentFeedbacks = List<FeedbackModel>.from(
+          _cachedAdminStats!['recentFeedbacks'] ?? [],
+        );
         _isLoading = false;
       }
     }
@@ -189,9 +205,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     }
 
     // If we already have fresh cached data and it's not a manual pull-to-refresh, don't show loading spinner
-    final cacheTime = isSupport ? _cachedSupportStatsTime : _cachedAdminStatsTime;
-    final hasCache = isSupport ? (_cachedSupportStats != null) : (_cachedAdminStats != null);
-    final isCacheFresh = cacheTime != null && DateTime.now().difference(cacheTime).inMinutes < 5;
+    final cacheTime = isSupport
+        ? _cachedSupportStatsTime
+        : _cachedAdminStatsTime;
+    final hasCache = isSupport
+        ? (_cachedSupportStats != null)
+        : (_cachedAdminStats != null);
+    final isCacheFresh =
+        cacheTime != null && DateTime.now().difference(cacheTime).inMinutes < 5;
 
     if (hasCache && isCacheFresh && !isPullToRefresh) {
       return;
@@ -209,7 +230,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
       if (isSupport) {
         // Fast Technical Support path: Fetch ONLY feedback stats and top 4 recent items
-        final totalCountQuery = await firestore.collection('feedbacks').count().get();
+        final totalCountQuery = await firestore
+            .collection('feedbacks')
+            .count()
+            .get();
         final pendingCountQuery = await firestore
             .collection('feedbacks')
             .where('status', isEqualTo: 'pending')
@@ -274,7 +298,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
       List<FeedbackModel> recentFeedbacks = [];
 
       try {
-        final totalCountQuery = await firestore.collection('feedbacks').count().get();
+        final totalCountQuery = await firestore
+            .collection('feedbacks')
+            .count()
+            .get();
         final pendingCountQuery = await firestore
             .collection('feedbacks')
             .where('status', isEqualTo: 'pending')
@@ -308,7 +335,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
       // 2. If pull to refresh, refresh delegates explicitly
       if (isPullToRefresh) {
-        _applyDelegateStats(await loadSuperAdminDelegateStats(firestore, orgUID));
+        _applyDelegateStats(
+          await loadSuperAdminDelegateStats(firestore, orgUID),
+        );
       }
 
       _cachedAdminStats = {
@@ -342,14 +371,16 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   }
 
   void _openAdminFeedbacks(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BlocProvider(
-          create: (_) => di.sl<AdminFeedbackBloc>(),
-          child: const AdminFeedbacksScreen(),
-        ),
-      ),
-    ).then((_) => _loadStats());
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => BlocProvider(
+              create: (_) => di.sl<AdminFeedbackBloc>(),
+              child: const AdminFeedbacksScreen(),
+            ),
+          ),
+        )
+        .then((_) => _loadStats());
   }
 
   @override
@@ -368,12 +399,19 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline_rounded, size: 64, color: colorScheme.error),
+              Icon(
+                Icons.error_outline_rounded,
+                size: 64,
+                color: colorScheme.error,
+              ),
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 24),
               FilledButton.icon(
@@ -392,8 +430,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     }
 
     final screenWidth = MediaQuery.of(context).size.width;
-    final statAspectRatio = screenWidth < 360 ? 1.0 : (screenWidth < 400 ? 1.15 : 1.25);
-    final actionAspectRatio = screenWidth < 360 ? 1.9 : (screenWidth < 400 ? 2.1 : 2.35);
+    final statAspectRatio = screenWidth < 360
+        ? 1.0
+        : (screenWidth < 400 ? 1.15 : 1.25);
+    final actionAspectRatio = screenWidth < 360
+        ? 1.9
+        : (screenWidth < 400 ? 2.1 : 2.35);
 
     return RefreshIndicator(
       onRefresh: () => _loadStats(isPullToRefresh: true),
@@ -428,11 +470,15 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     const SizedBox(width: 12),
                     Builder(
                       builder: (context) {
-                        final photoUrl = widget.delegate.personalPhotoUrl ??
+                        final photoUrl =
+                            widget.delegate.personalPhotoUrl ??
                             (widget.delegate.documents
-                                .where((d) =>
-                                    d.documentKey == DocumentKey.personalPhoto &&
-                                    d.displayUrl.isNotEmpty)
+                                .where(
+                                  (d) =>
+                                      d.documentKey ==
+                                          DocumentKey.personalPhoto &&
+                                      d.displayUrl.isNotEmpty,
+                                )
                                 .firstOrNull
                                 ?.displayUrl) ??
                             FirebaseAuth.instance.currentUser?.photoURL;
@@ -476,7 +522,11 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.receipt_long_rounded, color: colorScheme.primary, size: 22),
+                  Icon(
+                    Icons.receipt_long_rounded,
+                    color: colorScheme.primary,
+                    size: 22,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     AppLocalizations.of(context)!.sadReceiptsStatsTitle,
@@ -491,7 +541,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -537,7 +589,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
@@ -550,7 +604,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
@@ -563,7 +619,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
@@ -576,7 +634,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
@@ -614,13 +674,15 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => DelegateSubscriptionRequestsPage(
-                        currentAdmin: widget.delegate,
-                      ),
-                    ),
-                  ).then((_) => _refreshPendingDelegateRequestsCount());
+                  Navigator.of(context)
+                      .push(
+                        MaterialPageRoute(
+                          builder: (_) => DelegateSubscriptionRequestsPage(
+                            currentAdmin: widget.delegate,
+                          ),
+                        ),
+                      )
+                      .then((_) => _refreshPendingDelegateRequestsCount());
                 },
               ),
               // TAS-979: the only mobile entry to company search / details.
@@ -636,7 +698,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPaymentReceiptsReportScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
@@ -647,9 +711,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminSubscriptionFinancialReportScreen(
-                        adminDelegate: widget.delegate,
-                      ),
+                      builder: (_) =>
+                          SuperAdminSubscriptionFinancialReportScreen(
+                            adminDelegate: widget.delegate,
+                          ),
                     ),
                   );
                 },
@@ -660,7 +725,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 icon: Icons.account_balance_wallet_rounded,
                 onTap: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CompanyBillingPage()),
+                    MaterialPageRoute(
+                      builder: (_) => const CompanyBillingPage(),
+                    ),
                   );
                 },
               ),
@@ -670,7 +737,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => SuperAdminPhotosAndPermissionsScreen(delegate: widget.delegate),
+                      builder: (_) => SuperAdminPhotosAndPermissionsScreen(
+                        delegate: widget.delegate,
+                      ),
                     ),
                   );
                 },
@@ -784,11 +853,15 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     const SizedBox(width: 12),
                     Builder(
                       builder: (context) {
-                        final photoUrl = widget.delegate.personalPhotoUrl ??
+                        final photoUrl =
+                            widget.delegate.personalPhotoUrl ??
                             (widget.delegate.documents
-                                .where((d) =>
-                                    d.documentKey == DocumentKey.personalPhoto &&
-                                    d.displayUrl.isNotEmpty)
+                                .where(
+                                  (d) =>
+                                      d.documentKey ==
+                                          DocumentKey.personalPhoto &&
+                                      d.displayUrl.isNotEmpty,
+                                )
                                 .firstOrNull
                                 ?.displayUrl) ??
                             FirebaseAuth.instance.currentUser?.photoURL;
@@ -805,7 +878,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                             imageUrl: photoUrl,
                             fallbackText: widget.delegate.firstName,
                             radius: 24,
-                            backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
+                            backgroundColor: colorScheme.primary.withValues(
+                              alpha: 0.15,
+                            ),
                             foregroundColor: colorScheme.primary,
                             fallbackIcon: Icons.support_agent_rounded,
                           ),
@@ -829,7 +904,11 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
           // Statistics Header Title
           Row(
             children: [
-              Icon(Icons.mark_chat_unread_rounded, color: colorScheme.primary, size: 22),
+              Icon(
+                Icons.mark_chat_unread_rounded,
+                color: colorScheme.primary,
+                size: 22,
+              ),
               const SizedBox(width: 8),
               Text(
                 AppLocalizations.of(context)!.sadFeedbackStatsTitle,
@@ -848,7 +927,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: MediaQuery.of(context).size.width < 360 ? 1.0 : (MediaQuery.of(context).size.width < 400 ? 1.15 : 1.25),
+            childAspectRatio: MediaQuery.of(context).size.width < 360
+                ? 1.0
+                : (MediaQuery.of(context).size.width < 400 ? 1.15 : 1.25),
             children: [
               _buildStatCard(
                 title: AppLocalizations.of(context)!.sadTotalSuggestions,
@@ -904,20 +985,24 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: MediaQuery.of(context).size.width < 360 ? 1.9 : (MediaQuery.of(context).size.width < 400 ? 2.1 : 2.35),
+            childAspectRatio: MediaQuery.of(context).size.width < 360
+                ? 1.9
+                : (MediaQuery.of(context).size.width < 400 ? 2.1 : 2.35),
             children: [
               _buildActionButton(
                 label: AppLocalizations.of(context)!.sadDelegateSubscriptionRequests,
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => DelegateSubscriptionRequestsPage(
-                        currentAdmin: widget.delegate,
-                      ),
-                    ),
-                  ).then((_) => _refreshPendingDelegateRequestsCount());
+                  Navigator.of(context)
+                      .push(
+                        MaterialPageRoute(
+                          builder: (_) => DelegateSubscriptionRequestsPage(
+                            currentAdmin: widget.delegate,
+                          ),
+                        ),
+                      )
+                      .then((_) => _refreshPendingDelegateRequestsCount());
                 },
               ),
               _buildActionButton(
@@ -941,27 +1026,33 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               _buildActionButton(
                 label: AppLocalizations.of(context)!.sadFakeDetection,
                 icon: Icons.security_rounded,
-                onTap: widget.onNavigateToAntiFraud ?? () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AntiFraudAuditScreen(
-                        delegate: widget.delegate,
-                        showAppBar: true,
-                      ),
-                    ),
-                  );
-                },
+                onTap:
+                    widget.onNavigateToAntiFraud ??
+                    () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AntiFraudAuditScreen(
+                            delegate: widget.delegate,
+                            showAppBar: true,
+                          ),
+                        ),
+                      );
+                    },
               ),
               _buildActionButton(
                 label: AppLocalizations.of(context)!.sadBroadcastNotifications,
                 icon: Icons.campaign_rounded,
-                onTap: widget.onNavigateToSendNotification ?? () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SendNotificationScreen(senderDelegate: widget.delegate),
-                    ),
-                  );
-                },
+                onTap:
+                    widget.onNavigateToSendNotification ??
+                    () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SendNotificationScreen(
+                            senderDelegate: widget.delegate,
+                          ),
+                        ),
+                      );
+                    },
               ),
               _buildActionButton(
                 label: AppLocalizations.of(context)!.sadCreateAdmin,
@@ -992,7 +1083,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     MaterialPageRoute(
                       builder: (_) => BlocProvider(
                         create: (_) => di.sl<PenaltyBloc>(),
-                        child: AdminPenaltiesListPage(adminDelegate: widget.delegate),
+                        child: AdminPenaltiesListPage(
+                          adminDelegate: widget.delegate,
+                        ),
                       ),
                     ),
                   );
@@ -1023,7 +1116,11 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.history_rounded, color: colorScheme.primary, size: 24),
+                  Icon(
+                    Icons.history_rounded,
+                    color: colorScheme.primary,
+                    size: 24,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     AppLocalizations.of(context)!.sadLatestFeedback,
@@ -1045,7 +1142,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             Card(
               elevation: 0,
               color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
@@ -1058,14 +1157,21 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             )
           else
             ..._recentFeedbacks.map((f) {
-              final statusColor = _getFeedbackStatusColor(colorScheme, f.status);
+              final statusColor = _getFeedbackStatusColor(
+                colorScheme,
+                f.status,
+              );
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 elevation: 0,
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                  side: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: InkWell(
                   onTap: () => _openAdminFeedbacks(context),
@@ -1078,9 +1184,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer.withValues(alpha: 0.6),
+                                color: colorScheme.primaryContainer.withValues(
+                                  alpha: 0.6,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -1094,11 +1205,16 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                             ),
                             const Spacer(),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: statusColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                                border: Border.all(
+                                  color: statusColor.withValues(alpha: 0.35),
+                                ),
                               ),
                               child: Text(
                                 f.status.labelAr,
@@ -1114,7 +1230,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         const SizedBox(height: 8),
                         Text(
                           f.userName,
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -1129,7 +1247,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                         Text(
                           dateFormat.format(f.createdAt),
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.7,
+                            ),
                           ),
                         ),
                       ],
@@ -1143,7 +1263,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     );
   }
 
-  Color _getFeedbackStatusColor(ColorScheme colorScheme, FeedbackStatus status) {
+  Color _getFeedbackStatusColor(
+    ColorScheme colorScheme,
+    FeedbackStatus status,
+  ) {
     switch (status) {
       case FeedbackStatus.pending:
         return colorScheme.tertiary;
@@ -1168,7 +1291,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final iconBgColor = tonalColor?.withValues(alpha: 0.12) ?? colorScheme.primaryContainer.withValues(alpha: 0.6);
+    final iconBgColor =
+        tonalColor?.withValues(alpha: 0.12) ??
+        colorScheme.primaryContainer.withValues(alpha: 0.6);
     final iconColor = tonalColor ?? colorScheme.primary;
 
     return Card(

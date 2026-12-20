@@ -29,10 +29,12 @@ class MarketingPromotionHomeScreen extends StatefulWidget {
   });
 
   @override
-  State<MarketingPromotionHomeScreen> createState() => _MarketingPromotionHomeScreenState();
+  State<MarketingPromotionHomeScreen> createState() =>
+      _MarketingPromotionHomeScreenState();
 }
 
-class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScreen> {
+class _MarketingPromotionHomeScreenState
+    extends State<MarketingPromotionHomeScreen> {
   Set<String> _pinnedDepartments = {};
   int _cachedPendingCount = 0;
   int _cachedActiveCount = 0;
@@ -41,8 +43,10 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
 
   bool get _isSuperAdmin => widget.delegate.role == UserRole.superAdmin;
   bool get _canCapture => _isSuperAdmin || (_permissions?.canCapture ?? false);
-  bool get _canViewReports => _isSuperAdmin || (_permissions?.canViewReports ?? false);
-  bool get _canReviewAudit => _isSuperAdmin || (_permissions?.canReviewAudit ?? false);
+  bool get _canViewReports =>
+      _isSuperAdmin || (_permissions?.canViewReports ?? false);
+  bool get _canReviewAudit =>
+      _isSuperAdmin || (_permissions?.canReviewAudit ?? false);
   bool get _hasPrivateLabelAccess =>
       _isSuperAdmin || _canCapture || _canViewReports || _canReviewAudit;
 
@@ -57,12 +61,12 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
     _permissionsSubscription = sl<PrivateLabelPermissionsRemoteDataSource>()
         .streamUserPermissions(widget.delegate.uid)
         .listen((p) {
-      if (mounted) {
-        setState(() => _permissions = p);
-        // TAS-683: true / false only, never a brand or company name.
-        AnalyticsService.setPrivateLabel(_hasPrivateLabelAccess);
-      }
-    });
+          if (mounted) {
+            setState(() => _permissions = p);
+            // TAS-683: true / false only, never a brand or company name.
+            AnalyticsService.setPrivateLabel(_hasPrivateLabelAccess);
+          }
+        });
   }
 
   @override
@@ -77,8 +81,10 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       final key = 'pinned_photo_departments_${widget.delegate.uid}';
       final list = prefs.getStringList(key);
       final orgId = widget.delegate.organizationUID;
-      final cachedPending = prefs.getInt('photo_permissions_pending_count_$orgId') ?? 0;
-      final cachedActive = prefs.getInt('photo_permissions_active_count_$orgId') ?? 0;
+      final cachedPending =
+          prefs.getInt('photo_permissions_pending_count_$orgId') ?? 0;
+      final cachedActive =
+          prefs.getInt('photo_permissions_active_count_$orgId') ?? 0;
       if (mounted) {
         setState(() {
           _pinnedDepartments = list != null ? list.toSet() : {};
@@ -137,7 +143,9 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isArabic ? 'المؤشرات والنبض اللحظي' : 'Live Operations Pulse',
+                    isArabic
+                        ? 'المؤشرات والنبض اللحظي'
+                        : 'Live Operations Pulse',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
@@ -149,31 +157,46 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                 if (_pinnedDepartments.isNotEmpty)
                   Flexible(
                     child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: colorScheme.tertiaryContainer.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.push_pin_rounded, size: 12, color: colorScheme.tertiary),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            AppLocalizations.of(context)!.marketingPinnedDepartments(_pinnedDepartments.length),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onTertiaryContainer,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.tertiaryContainer.withValues(
+                          alpha: 0.5,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: colorScheme.tertiary.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.push_pin_rounded,
+                            size: 12,
+                            color: colorScheme.tertiary,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              AppLocalizations.of(
+                                context,
+                              )!.marketingPinnedDepartments(
+                                _pinnedDepartments.length,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onTertiaryContainer,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                   ),
               ],
             ),
@@ -194,7 +217,11 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
   }
 
   /// بطاقة وصول سريعة وأنيقة لتبويب Private Label الموحد الجديد
-  Widget _buildPrivateLabelShortcutCard(BuildContext context, ColorScheme colorScheme, bool isArabic) {
+  Widget _buildPrivateLabelShortcutCard(
+    BuildContext context,
+    ColorScheme colorScheme,
+    bool isArabic,
+  ) {
     final theme = Theme.of(context);
     return Material(
       color: colorScheme.surfaceContainerLow,
@@ -205,7 +232,8 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         hoverColor: colorScheme.primary.withValues(alpha: 0.05),
-        onTap: () => widget.onNavigateTab(3), // الانتقال لتبويب Private Label الموحد
+        onTap: () =>
+            widget.onNavigateTab(3), // الانتقال لتبويب Private Label الموحد
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -217,7 +245,11 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                   color: colorScheme.primary,
                   borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
-                child: Icon(Icons.sell_rounded, size: 20, color: colorScheme.onPrimary),
+                child: Icon(
+                  Icons.sell_rounded,
+                  size: 20,
+                  color: colorScheme.onPrimary,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -233,14 +265,19 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          isArabic ? 'مركز العلامة الخاصة' : 'Private Label Hub',
+                          isArabic
+                              ? 'مركز العلامة الخاصة'
+                              : 'Private Label Hub',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
                           decoration: BoxDecoration(
                             color: colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
@@ -268,7 +305,10 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
@@ -284,7 +324,11 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 11, color: colorScheme.primary),
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 11,
+                      color: colorScheme.primary,
+                    ),
                   ],
                 ),
               ),
@@ -315,9 +359,7 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.primary.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.18)),
       ),
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -342,7 +384,9 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                     fallbackText: delegate.firstName,
                     radius: 26,
                     fallbackIcon: Icons.campaign_rounded,
-                    backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
+                    backgroundColor: colorScheme.primary.withValues(
+                      alpha: 0.15,
+                    ),
                     foregroundColor: colorScheme.primary,
                   ),
                 ),
@@ -353,7 +397,9 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isArabic ? 'مرحباً بك، $displayName' : 'Welcome, $displayName',
+                      isArabic
+                          ? 'مرحباً بك، $displayName'
+                          : 'Welcome, $displayName',
                       style: TextStyle(
                         color: colorScheme.onSurface,
                         fontSize: 18,
@@ -362,7 +408,10 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                     ),
                     const SizedBox(height: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
@@ -385,12 +434,17 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
           ),
 
           const SizedBox(height: 16),
-          Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.35), height: 1),
+          Divider(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+            height: 1,
+          ),
           const SizedBox(height: 14),
 
           // المهام والمسؤوليات الأساسية لليوزر
           Text(
-            isArabic ? 'المهام والمسؤوليات التشغيلية:' : 'Core Responsibilities:',
+            isArabic
+                ? 'المهام والمسؤوليات التشغيلية:'
+                : 'Core Responsibilities:',
             style: TextStyle(
               color: colorScheme.onSurface,
               fontSize: 13,
@@ -459,11 +513,7 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: colorScheme.primary,
-            size: 18,
-          ),
+          Icon(icon, color: colorScheme.primary, size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -508,15 +558,16 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       // has none, so the rules can prove the list. Counted on the client.
       // TAS-90: subscribed once per scope, not on every build.
       streamKey: (firestore, companyUID, organizationUID),
-      create: () => photoPermissionsTenantQuery(
-        firestore ?? FirebaseFirestore.instance,
-        companyUID: companyUID,
-        organizationUID: organizationUID,
-      ).streamResilient(
-        // TAS-260: the builder only counts docs; cache/server metadata-only
-        // events would just rebuild with the same counts.
-        includeMetadataChanges: false,
-      ),
+      create: () =>
+          photoPermissionsTenantQuery(
+            firestore ?? FirebaseFirestore.instance,
+            companyUID: companyUID,
+            organizationUID: organizationUID,
+          ).streamResilient(
+            // TAS-260: the builder only counts docs; cache/server metadata-only
+            // events would just rebuild with the same counts.
+            includeMetadataChanges: false,
+          ),
       builder: (context, permissionsSnapshot) {
         int pendingCount = _cachedPendingCount;
         int activeCount = _cachedActiveCount;
@@ -558,7 +609,8 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
               pendingCount++;
             } else if (status == 'approved' && isEnabled) {
               if (startDate != null && endDate != null) {
-                if (!startDate.isAfter(todayEnd) && !endDate.isBefore(todayStart)) {
+                if (!startDate.isAfter(todayEnd) &&
+                    !endDate.isBefore(todayStart)) {
                   activeCount++;
                 }
               } else {
@@ -567,7 +619,8 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
             }
           }
 
-          if (pendingCount != _cachedPendingCount || activeCount != _cachedActiveCount) {
+          if (pendingCount != _cachedPendingCount ||
+              activeCount != _cachedActiveCount) {
             _cachedPendingCount = pendingCount;
             _cachedActiveCount = activeCount;
             _saveCachedPulseCounts(pendingCount, activeCount);
@@ -582,7 +635,9 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                 value: '$pendingCount',
                 icon: Icons.pending_actions_rounded,
                 color: colorScheme.tertiary,
-                onTap: () => widget.onNavigateTab(1), // الانتقال المباشر لتبويب أذونات التصوير
+                onTap: () => widget.onNavigateTab(
+                  1,
+                ), // الانتقال المباشر لتبويب أذونات التصوير
               ),
             ),
             const SizedBox(width: 12),
@@ -592,7 +647,9 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                 value: '$activeCount',
                 icon: Icons.verified_rounded,
                 color: colorScheme.primary,
-                onTap: () => widget.onNavigateTab(1), // الانتقال المباشر لتبويب أذونات التصوير
+                onTap: () => widget.onNavigateTab(
+                  1,
+                ), // الانتقال المباشر لتبويب أذونات التصوير
               ),
             ),
           ],
@@ -706,10 +763,12 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
               // TAS-937: the title wraps on a narrow phone.
               Expanded(
                 child: Text(
-                  isArabic ? 'إرشادات تشغيلية للمسؤول' : 'Operational Best Practices',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  isArabic
+                      ? 'إرشادات تشغيلية للمسؤول'
+                      : 'Operational Best Practices',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ],

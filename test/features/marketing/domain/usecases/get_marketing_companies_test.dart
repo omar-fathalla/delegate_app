@@ -18,12 +18,13 @@ void main() {
 
   final tOrganizationUID = 'org_uid';
   final tCompanies = [
-    {'uid': '1', 'name': 'Company 1'}
+    {'uid': '1', 'name': 'Company 1'},
   ];
 
   test('should get list of companies from the repository', () async {
-    when(() => mockRepository.getCompanies(tOrganizationUID))
-        .thenAnswer((_) async => Right(tCompanies));
+    when(
+      () => mockRepository.getCompanies(tOrganizationUID),
+    ).thenAnswer((_) async => Right(tCompanies));
 
     final result = await usecase(tOrganizationUID);
 

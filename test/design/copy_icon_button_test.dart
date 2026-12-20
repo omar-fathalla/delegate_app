@@ -141,20 +141,22 @@ void main() {
       return sent;
     }
 
-    testWidgets('on Android uses the sensitive channel, not Clipboard.setData',
-        (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final copied = _mockClipboard(tester);
-      final sent = mockSensitive(tester);
-      await tester.pumpWidget(sensitiveHost());
-      await tester.tap(find.byType(IconButton));
-      await tester.pump();
-      expect(sent, [_secret]);
-      expect(copied, isEmpty);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-      await tester.pump(const Duration(seconds: 2));
-    });
+    testWidgets(
+      'on Android uses the sensitive channel, not Clipboard.setData',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final copied = _mockClipboard(tester);
+        final sent = mockSensitive(tester);
+        await tester.pumpWidget(sensitiveHost());
+        await tester.tap(find.byType(IconButton));
+        await tester.pump();
+        expect(sent, [_secret]);
+        expect(copied, isEmpty);
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        await tester.pump(const Duration(seconds: 2));
+      },
+    );
 
     testWidgets('on iOS stays on Clipboard.setData', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -183,8 +185,9 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
-    testWidgets('a missing channel (old native build) falls back too',
-        (tester) async {
+    testWidgets('a missing channel (old native build) falls back too', (
+      tester,
+    ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final copied = _mockClipboard(tester);
@@ -196,8 +199,9 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
-    testWidgets('not sensitive on Android stays on Clipboard.setData',
-        (tester) async {
+    testWidgets('not sensitive on Android stays on Clipboard.setData', (
+      tester,
+    ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final copied = _mockClipboard(tester);

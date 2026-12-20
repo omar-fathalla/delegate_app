@@ -209,8 +209,10 @@ void main() {
     );
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
-    expect(t.widget<BottomSheet>(find.byType(BottomSheet)).showDragHandle,
-        isFalse);
+    expect(
+      t.widget<BottomSheet>(find.byType(BottomSheet)).showDragHandle,
+      isFalse,
+    );
     expect(find.byType(SheetFrame), findsOneWidget);
   });
 }

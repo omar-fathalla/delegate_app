@@ -120,7 +120,9 @@ void main() {
     // The supervisor switch and the options menu are on the current tab.
     await t.tap(
       find.text(
-        locale.languageCode == 'ar' ? 'الأذونات الجارية' : 'Current permissions',
+        locale.languageCode == 'ar'
+            ? 'الأذونات الجارية'
+            : 'Current permissions',
       ),
     );
     await t.pumpAndSettle();
@@ -130,7 +132,9 @@ void main() {
   List<String> arabicTexts(WidgetTester t, Finder scope) {
     final out = <String>[];
     for (final e
-        in find.descendant(of: scope, matching: find.byType(RichText)).evaluate()) {
+        in find
+            .descendant(of: scope, matching: find.byType(RichText))
+            .evaluate()) {
       final s = (e.widget as RichText).text.toPlainText();
       if (_arabic.hasMatch(s)) out.add(s);
     }
@@ -143,10 +147,26 @@ void main() {
   }
 
   for (final (locale, result, text) in [
-    (const Locale('en'), PhotoPermissionActionResult.paused, 'Photo permission paused.'),
-    (const Locale('en'), PhotoPermissionActionResult.datesUpdated, 'Photo permission dates updated.'),
-    (const Locale('ar'), PhotoPermissionActionResult.paused, 'تم إيقاف/تجميد إذن التصوير مؤقتاً.'),
-    (const Locale('ar'), PhotoPermissionActionResult.permissionDeleted, 'تم حذف إذن التصوير بنجاح.'),
+    (
+      const Locale('en'),
+      PhotoPermissionActionResult.paused,
+      'Photo permission paused.',
+    ),
+    (
+      const Locale('en'),
+      PhotoPermissionActionResult.datesUpdated,
+      'Photo permission dates updated.',
+    ),
+    (
+      const Locale('ar'),
+      PhotoPermissionActionResult.paused,
+      'تم إيقاف/تجميد إذن التصوير مؤقتاً.',
+    ),
+    (
+      const Locale('ar'),
+      PhotoPermissionActionResult.permissionDeleted,
+      'تم حذف إذن التصوير بنجاح.',
+    ),
   ]) {
     testWidgets('${result.name} snackbar in ${locale.languageCode}', (t) async {
       await pump(t, locale: locale);
@@ -227,9 +247,6 @@ void main() {
     final picker = find.byType(DatePickerDialog);
     expect(picker, findsOneWidget);
     expect(arabicTexts(t, picker), isEmpty);
-    expect(
-      Directionality.of(t.element(picker)),
-      TextDirection.ltr,
-    );
+    expect(Directionality.of(t.element(picker)), TextDirection.ltr);
   });
 }

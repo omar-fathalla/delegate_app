@@ -26,6 +26,7 @@ import 'package:delegate_app/features/photo_permission/presentation/utils/photo_
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// شاشة موحدة وشاملة للسوبر أدمن تدمج:
 /// 1. أذونات التصوير والاعتمادات المباشرة (الموافقة والرفض)
 /// 2. الصور والزيارات الميدانية الملتقطة
@@ -54,9 +55,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
   late PhotoPermissionBloc _photosBloc;
 
   // ── فلاتر وبحث أذونات التصوير ──
-  final TextEditingController _permissionsSearchController = TextEditingController();
+  final TextEditingController _permissionsSearchController =
+      TextEditingController();
   String _permissionsSearchQuery = '';
-  String _selectedStatusFilter = 'pending'; // all, pending, active, disabled, expired, rejected (افتراضي: في انتظار الاعتماد)
+  String _selectedStatusFilter =
+      'pending'; // all, pending, active, disabled, expired, rejected (افتراضي: في انتظار الاعتماد)
   Set<String> _selectedDepartments = {}; // فارغة = كل الأقسام
   String _selectedCompanyFilter = 'all'; // all أو companyUID محدد
   final Set<String> _expandedPermissionIds = {};
@@ -70,14 +73,16 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
   // ── التسلسل الهرمي للصور الميدانية (3-Level Hierarchical Drill-Down) ──
   String? _selectedBranchDrillDown; // المستوى 1: الفرع المختار
-  Map<String, dynamic>? _selectedCompanyDrillDown; // المستوى 2: الشركة المختارة في الفرع
+  Map<String, dynamic>?
+  _selectedCompanyDrillDown; // المستوى 2: الشركة المختارة في الفرع
   int _photosLimit = 20; // حد الصور المعروضة مبدئياً
   bool _isLoadingMorePhotos = false;
 
   final TextEditingController _branchSearchController = TextEditingController();
   String _branchSearchQuery = '';
 
-  final TextEditingController _branchCompanySearchController = TextEditingController();
+  final TextEditingController _branchCompanySearchController =
+      TextEditingController();
   String _branchCompanySearchQuery = '';
 
   // إحصائيات صور النظام عبر Firestore count (سريعة وخفيفة بدون جلب داتا الصور)
@@ -119,13 +124,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
       final branchSet = <String>{};
       for (final doc in branchesSnap.docs) {
         final data = doc.data();
-        final name = ((data['branchName'] as String?) ?? (data['name'] as String?) ?? '').trim();
+        final name =
+            ((data['branchName'] as String?) ?? (data['name'] as String?) ?? '')
+                .trim();
         if (name.isNotEmpty) branchSet.add(name);
       }
       _firestoreBranches = branchSet.toList()..sort();
 
       // 2. إجمالي الصور (Count aggregate - 0 documents downloaded)
-      final totalSnap = await firestore.collectionGroup('captured_photos').count().get();
+      final totalSnap = await firestore
+          .collectionGroup('captured_photos')
+          .count()
+          .get();
       _totalPhotosCount = totalSnap.count ?? 0;
 
       // 3. صور اليوم (Count aggregate)
@@ -133,7 +143,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
       final todayStart = DateTime(now.year, now.month, now.day);
       final todaySnap = await firestore
           .collectionGroup('captured_photos')
-          .where('capturedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart))
+          .where(
+            'capturedAt',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(todayStart),
+          )
           .count()
           .get();
       _todayPhotosCount = todaySnap.count ?? 0;
@@ -189,13 +202,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
         try {
           final compDoc = await firestore
               .collection('organizations')
-              .doc(p.organizationUID.isNotEmpty ? p.organizationUID : widget.delegate.organizationUID)
+              .doc(
+                p.organizationUID.isNotEmpty
+                    ? p.organizationUID
+                    : widget.delegate.organizationUID,
+              )
               .collection('companies')
               .doc(p.companyUID)
               .get();
           final data = compDoc.data();
           if (data != null && data['code'] != null) {
-            _companyCodesCache[p.companyUID] = int.tryParse(data['code'].toString());
+            _companyCodesCache[p.companyUID] = int.tryParse(
+              data['code'].toString(),
+            );
           } else {
             _companyCodesCache[p.companyUID] = p.companyCode;
           }
@@ -214,14 +233,22 @@ class _SuperAdminPhotosAndPermissionsScreenState
   Future<void> _exportToCSV(List<PhotoPermission> activePermissions) async {
     try {
       final csvHeader = '\uFEFF${_l10n.sapCsvHeader}\n';
-      final csvRows = activePermissions.map((p) {
-        final name = p.companyName.replaceAll(',', ' ');
-        final code = _companyCodesCache[p.companyUID]?.toString() ?? p.companyCode?.toString() ?? '-';
-        final dept = photoDepartmentLabel(_l10n, p.department ?? PhotoPermissionDepartment.general.storedValue).replaceAll(',', ' ');
-        final start = DateFormat('yyyy-MM-dd').format(p.startDate);
-        final end = DateFormat('yyyy-MM-dd').format(p.endDate);
-        return '$name,$code,$dept,500,$start,$end';
-      }).join('\n');
+      final csvRows = activePermissions
+          .map((p) {
+            final name = p.companyName.replaceAll(',', ' ');
+            final code =
+                _companyCodesCache[p.companyUID]?.toString() ??
+                p.companyCode?.toString() ??
+                '-';
+            final dept = photoDepartmentLabel(
+              _l10n,
+              p.department ?? PhotoPermissionDepartment.general.storedValue,
+            ).replaceAll(',', ' ');
+            final start = DateFormat('yyyy-MM-dd').format(p.startDate);
+            final end = DateFormat('yyyy-MM-dd').format(p.endDate);
+            return '$name,$code,$dept,500,$start,$end';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
       final directory = await getTemporaryDirectory();
@@ -230,15 +257,16 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
       if (mounted) {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: _l10n.sapCsvShareText,
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: _l10n.sapCsvShareText);
       }
     } catch (e, st) {
       if (mounted) {
-        showTashilSnackBar(context, // TAS-451: no raw error text (10.2).
-              unexpectedProblemText(e, st, 'exportPhotosReport'));
+        showTashilSnackBar(
+          context, // TAS-451: no raw error text (10.2).
+          unexpectedProblemText(e, st, 'exportPhotosReport'),
+        );
       }
     }
   }
@@ -258,10 +286,16 @@ class _SuperAdminPhotosAndPermissionsScreenState
             bloc: _permissionsBloc,
             listener: (context, state) {
               if (state is PermissionActionSuccess) {
-                showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
+                showTashilSnackBar(
+                  context,
+                  photoPermissionActionText(_l10n, state.result),
+                );
                 _loadPermissionsData();
               } else if (state is PhotoPermissionActionSuccess) {
-                showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
+                showTashilSnackBar(
+                  context,
+                  photoPermissionActionText(_l10n, state.result),
+                );
                 _loadPermissionsData();
               } else if (state is PhotoPermissionActionFailure) {
                 // TAS-1065: a snackbar, the list stays.
@@ -287,8 +321,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
           ),
         ],
         child: PopScope(
-          canPop: _selectedTab != 1 ||
-              (_selectedBranchDrillDown == null && _selectedCompanyDrillDown == null),
+          canPop:
+              _selectedTab != 1 ||
+              (_selectedBranchDrillDown == null &&
+                  _selectedCompanyDrillDown == null),
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) return;
             if (_selectedCompanyDrillDown != null) {
@@ -298,96 +334,103 @@ class _SuperAdminPhotosAndPermissionsScreenState
             }
           },
           child: Scaffold(
-          backgroundColor: colorScheme.surfaceContainerLowest,
-          appBar: AppBar(
-            backgroundColor: colorScheme.surfaceContainer,
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            scrolledUnderElevation: 2.0,
-            shape: Border(
-              bottom: BorderSide(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                width: 0.8,
+            backgroundColor: colorScheme.surfaceContainerLowest,
+            appBar: AppBar(
+              backgroundColor: colorScheme.surfaceContainer,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 2.0,
+              shape: Border(
+                bottom: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                  width: 0.8,
+                ),
               ),
-            ),
-            titleSpacing: 0,
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _l10n.sapHubTitle,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14.5,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
-                      ),
-                      child: Text(
-                        _l10n.roleSuperAdmin,
-                        style: TextStyle(
-                          color: colorScheme.primary,
-                          fontSize: 10.5,
+              titleSpacing: 0,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _l10n.sapHubTitle,
+                        style: const TextStyle(
                           fontWeight: FontWeight.bold,
+                          fontSize: 14.5,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: colorScheme.primary.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Text(
+                          _l10n.roleSuperAdmin,
+                          style: TextStyle(
+                            color: colorScheme.primary,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                Text(
-                  _l10n.sapHubSubtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.85),
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  Text(
+                    _l10n.sapHubSubtitle,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.85,
+                      ),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: _l10n.mppRefresh,
+                  onPressed: _refreshAll,
+                ),
+                const SizedBox(width: 4),
+              ],
+            ),
+            body: Column(
+              children: [
+                // ── شريط التبديل المتصل M3 ──
+                _buildTopConnectedTabBar(colorScheme),
+
+                // ── المحتوى التفاعلي للتبويب النشط ──
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: AppMotionDurations.medium2,
+                    switchInCurve: AppMotionCurves.emphasized,
+                    switchOutCurve: AppMotionCurves.emphasizedAccelerate,
+                    child: _buildActiveTabContent(colorScheme, theme),
+                  ),
                 ),
               ],
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: _l10n.mppRefresh,
-                onPressed: _refreshAll,
-              ),
-              const SizedBox(width: 4),
-            ],
-          ),
-          body: Column(
-            children: [
-              // ── شريط التبديل المتصل M3 ──
-              _buildTopConnectedTabBar(colorScheme),
-
-              // ── المحتوى التفاعلي للتبويب النشط ──
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: AppMotionDurations.medium2,
-                  switchInCurve: AppMotionCurves.emphasized,
-                  switchOutCurve: AppMotionCurves.emphasizedAccelerate,
-                  child: _buildActiveTabContent(colorScheme, theme),
-                ),
-              ),
-            ],
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   // ══════════════════════════════════════════════════════════════════════════
   // ── شريط التبديل المتصل M3 (Tab Switcher) ──
@@ -483,7 +526,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.error_outline_rounded, size: 56, color: colorScheme.error),
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 56,
+                  color: colorScheme.error,
+                ),
                 const SizedBox(height: 12),
                 Text(state.message, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
@@ -515,7 +562,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
             if (_permissionsSearchQuery.isNotEmpty) {
               final query = _permissionsSearchQuery.toLowerCase();
               final nameMatch = p.companyName.toLowerCase().contains(query);
-              final codeMatch = p.companyCode?.toString().contains(query) ?? false;
+              final codeMatch =
+                  p.companyCode?.toString().contains(query) ?? false;
               if (!nameMatch && !codeMatch) return false;
             }
 
@@ -528,9 +576,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
             if (_selectedStatusFilter == 'pending') {
               if (status != 'pending') return false;
             } else if (_selectedStatusFilter == 'active') {
-              if (status != 'approved' || isExpired || p.isSupervisorEnabled == false) return false;
+              if (status != 'approved' ||
+                  isExpired ||
+                  p.isSupervisorEnabled == false)
+                return false;
             } else if (_selectedStatusFilter == 'disabled') {
-              if (status != 'approved' || p.isSupervisorEnabled != false) return false;
+              if (status != 'approved' || p.isSupervisorEnabled != false)
+                return false;
             } else if (_selectedStatusFilter == 'expired') {
               if (!isExpired || status == 'rejected') return false;
             } else if (_selectedStatusFilter == 'rejected') {
@@ -539,7 +591,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
             // فلتر الأقسام المتعدد
             if (_selectedDepartments.isNotEmpty) {
-              if (p.department == null || !_selectedDepartments.contains(p.department)) {
+              if (p.department == null ||
+                  !_selectedDepartments.contains(p.department)) {
                 return false;
               }
             }
@@ -553,11 +606,17 @@ class _SuperAdminPhotosAndPermissionsScreenState
           }).toList();
 
           // حساب العدادات
-          final pendingCount = allPermissions.where((p) => p.status.toLowerCase() == 'pending').length;
+          final pendingCount = allPermissions
+              .where((p) => p.status.toLowerCase() == 'pending')
+              .length;
           final now = DateTime.now();
           final todayStart = DateTime(now.year, now.month, now.day);
           final activeCount = allPermissions
-              .where((p) => p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart))
+              .where(
+                (p) =>
+                    p.status.toLowerCase() == 'approved' &&
+                    !p.endDate.isBefore(todayStart),
+              )
               .length;
 
           return RefreshIndicator(
@@ -585,18 +644,27 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     child: Center(
                       child: Column(
                         children: [
-                          Icon(Icons.assignment_outlined, size: 56, color: colorScheme.outline),
+                          Icon(
+                            Icons.assignment_outlined,
+                            size: 56,
+                            color: colorScheme.outline,
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             _l10n.sapNoMatchingPermissions,
-                            style: TextStyle(color: colorScheme.onSurfaceVariant),
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   )
                 else
-                  ...filtered.map((permission) => _buildPermissionCard(permission, colorScheme, theme)),
+                  ...filtered.map(
+                    (permission) =>
+                        _buildPermissionCard(permission, colorScheme, theme),
+                  ),
               ],
             ),
           );
@@ -608,8 +676,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   // ── بطاقات KPI لأذونات التصوير ──
-  Widget _buildPermissionsKPIHeader(ColorScheme colorScheme,
-      {required int total, required int active, required int pending}) {
+  Widget _buildPermissionsKPIHeader(
+    ColorScheme colorScheme, {
+    required int total,
+    required int active,
+    required int pending,
+  }) {
     return Row(
       children: [
         Expanded(
@@ -672,19 +744,23 @@ class _SuperAdminPhotosAndPermissionsScreenState
     );
   }
 
-  Widget _buildMiniKPICard(ColorScheme colorScheme,
-      {required String title,
-      required String count,
-      required IconData icon,
-      required Color color,
-      bool highlight = false}) {
+  Widget _buildMiniKPICard(
+    ColorScheme colorScheme, {
+    required String title,
+    required String count,
+    required IconData icon,
+    required Color color,
+    bool highlight = false,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: highlight ? color.withValues(alpha: 0.12) : colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: highlight ? color.withValues(alpha: 0.4) : colorScheme.outlineVariant.withValues(alpha: 0.4),
+          color: highlight
+              ? color.withValues(alpha: 0.4)
+              : colorScheme.outlineVariant.withValues(alpha: 0.4),
           width: highlight ? 1.4 : 0.8,
         ),
       ),
@@ -725,8 +801,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   // ── شريط فلاتر أذونات التصوير ──
-  Widget _buildPermissionsFilterBar(ColorScheme colorScheme, Map<String, String> companiesMap) {
-    final hasActiveFilters = _selectedStatusFilter != 'all' ||
+  Widget _buildPermissionsFilterBar(
+    ColorScheme colorScheme,
+    Map<String, String> companiesMap,
+  ) {
+    final hasActiveFilters =
+        _selectedStatusFilter != 'all' ||
         _selectedDepartments.isNotEmpty ||
         _selectedCompanyFilter != 'all' ||
         _permissionsSearchQuery.isNotEmpty;
@@ -745,7 +825,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     hintText: _l10n.sapSearchHint,
                     hintStyle: TextStyle(
                       fontSize: 12,
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                      color: colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.75,
+                      ),
                     ),
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     suffixIcon: _permissionsSearchQuery.isNotEmpty
@@ -762,18 +844,28 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         : null,
                     filled: true,
                     fillColor: colorScheme.surface,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 0,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide(color: colorScheme.outlineVariant),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.7)),
+                      borderSide: BorderSide(
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.7,
+                        ),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+                      borderSide: BorderSide(
+                        color: colorScheme.primary,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                   style: const TextStyle(fontSize: 12.5),
@@ -796,13 +888,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
         // ── الصف الثاني: دروب داون الحالة (في انتظار الاعتماد) + دروب داون الأقسام (+ زر إعادة الضبط إن وجد) ──
         Row(
           children: [
-            Expanded(
-              child: _buildStatusFilterDropdown(colorScheme),
-            ),
+            Expanded(child: _buildStatusFilterDropdown(colorScheme)),
             const SizedBox(width: 8),
-            Expanded(
-              child: _buildDepartmentFilterDropdown(colorScheme),
-            ),
+            Expanded(child: _buildDepartmentFilterDropdown(colorScheme)),
             if (hasActiveFilters) ...[
               const SizedBox(width: 6),
               Tooltip(
@@ -824,12 +912,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     decoration: BoxDecoration(
                       color: colorScheme.errorContainer.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: colorScheme.error.withValues(alpha: 0.35)),
+                      border: Border.all(
+                        color: colorScheme.error.withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.filter_alt_off_rounded, size: 16, color: colorScheme.error),
+                        Icon(
+                          Icons.filter_alt_off_rounded,
+                          size: 16,
+                          color: colorScheme.error,
+                        ),
                       ],
                     ),
                   ),
@@ -860,16 +954,48 @@ class _SuperAdminPhotosAndPermissionsScreenState
       elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       onSelected: (val) => setState(() => _selectedStatusFilter = val),
       itemBuilder: (context) => [
-        _buildPopupCheckItem('all', statusLabels['all']!, Icons.list_alt_rounded, colorScheme),
-        _buildPopupCheckItem('pending', statusLabels['pending']!, Icons.hourglass_top_rounded, colorScheme),
-        _buildPopupCheckItem('active', statusLabels['active']!, Icons.check_circle_rounded, colorScheme),
-        _buildPopupCheckItem('disabled', statusLabels['disabled']!, Icons.pause_circle_rounded, colorScheme),
-        _buildPopupCheckItem('expired', statusLabels['expired']!, Icons.history_rounded, colorScheme),
-        _buildPopupCheckItem('rejected', statusLabels['rejected']!, Icons.cancel_rounded, colorScheme),
+        _buildPopupCheckItem(
+          'all',
+          statusLabels['all']!,
+          Icons.list_alt_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'pending',
+          statusLabels['pending']!,
+          Icons.hourglass_top_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'active',
+          statusLabels['active']!,
+          Icons.check_circle_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'disabled',
+          statusLabels['disabled']!,
+          Icons.pause_circle_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'expired',
+          statusLabels['expired']!,
+          Icons.history_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'rejected',
+          statusLabels['rejected']!,
+          Icons.cancel_rounded,
+          colorScheme,
+        ),
       ],
       child: Container(
         height: 40,
@@ -887,7 +1013,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
         ),
         child: Row(
           children: [
-            Icon(Icons.filter_list_rounded, size: 16, color: colorScheme.primary),
+            Icon(
+              Icons.filter_list_rounded,
+              size: 16,
+              color: colorScheme.primary,
+            ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -895,14 +1025,20 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: _selectedStatusFilter != 'all' ? colorScheme.primary : colorScheme.onSurface,
+                  color: _selectedStatusFilter != 'all'
+                      ? colorScheme.primary
+                      : colorScheme.onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.expand_more_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -917,7 +1053,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
     } else if (_selectedDepartments.length == 1) {
       label = photoDepartmentLabel(_l10n, _selectedDepartments.first);
     } else if (_selectedDepartments.length == 2) {
-      label = _selectedDepartments.map((d) => photoDepartmentLabel(_l10n, d)).join(' + ');
+      label = _selectedDepartments
+          .map((d) => photoDepartmentLabel(_l10n, d))
+          .join(' + ');
     } else {
       label = _l10n.sapDepartmentsSelected(_selectedDepartments.length);
     }
@@ -930,7 +1068,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
       elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       onSelected: (val) {
         if (val == '__all__') {
@@ -996,14 +1136,20 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: isFiltered ? colorScheme.primary : colorScheme.onSurface,
+                  color: isFiltered
+                      ? colorScheme.primary
+                      : colorScheme.onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.expand_more_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -1011,7 +1157,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   // ── نافذة اختيار الأقسام المتعددة ──
-  void _showDepartmentFilterPicker(BuildContext context, ColorScheme colorScheme) {
+  void _showDepartmentFilterPicker(
+    BuildContext context,
+    ColorScheme colorScheme,
+  ) {
     final availableDepts = kPhotoPermissionDepartments;
     final tempSelected = Set<String>.from(_selectedDepartments);
 
@@ -1027,11 +1176,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
         children: [
           Row(
             children: [
-              Icon(Icons.category_rounded, color: colorScheme.primary, size: 22),
+              Icon(
+                Icons.category_rounded,
+                color: colorScheme.primary,
+                size: 22,
+              ),
               const SizedBox(width: 8),
               Text(
                 _l10n.sapDepartmentSheetTitle,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -1073,7 +1229,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                  color: isSelected
+                      ? colorScheme.primary
+                      : colorScheme.onSurface,
                 ),
                 onSelected: (selected) {
                   modalSetState(() {
@@ -1139,7 +1297,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.check_rounded, size: 18, color: colorScheme.onPrimary),
+                            Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: colorScheme.onPrimary,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               _l10n.sapApplyFilter,
@@ -1180,9 +1342,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  buildPickerContent(modalSetState),
-                ],
+                children: [buildPickerContent(modalSetState)],
               ),
             ),
           ),
@@ -1193,7 +1353,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
         context: context,
         builder: (ctx) => Dialog(
           backgroundColor: colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: StatefulBuilder(
@@ -1209,8 +1371,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   // ── دروب داون فلتر الشركة ──
-  Widget _buildCompanyFilterDropdown(ColorScheme colorScheme, Map<String, String> companiesMap) {
-    final selectedName = companiesMap[_selectedCompanyFilter] ?? _l10n.sapAllCompanies;
+  Widget _buildCompanyFilterDropdown(
+    ColorScheme colorScheme,
+    Map<String, String> companiesMap,
+  ) {
+    final selectedName =
+        companiesMap[_selectedCompanyFilter] ?? _l10n.sapAllCompanies;
 
     return PopupMenuButton<String>(
       initialValue: _selectedCompanyFilter,
@@ -1219,14 +1385,26 @@ class _SuperAdminPhotosAndPermissionsScreenState
       elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       onSelected: (val) => setState(() => _selectedCompanyFilter = val),
       itemBuilder: (context) => [
-        _buildPopupCheckItem('all', _l10n.sapAllCompanies, Icons.domain_rounded, colorScheme),
+        _buildPopupCheckItem(
+          'all',
+          _l10n.sapAllCompanies,
+          Icons.domain_rounded,
+          colorScheme,
+        ),
         const PopupMenuDivider(),
         ...companiesMap.entries.map(
-          (entry) => _buildPopupCheckItem(entry.key, entry.value, Icons.business_rounded, colorScheme),
+          (entry) => _buildPopupCheckItem(
+            entry.key,
+            entry.value,
+            Icons.business_rounded,
+            colorScheme,
+          ),
         ),
       ],
       child: Container(
@@ -1255,14 +1433,20 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: _selectedCompanyFilter != 'all' ? colorScheme.primary : colorScheme.onSurface,
+                  color: _selectedCompanyFilter != 'all'
+                      ? colorScheme.primary
+                      : colorScheme.onSurface,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.expand_more_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -1270,15 +1454,26 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   PopupMenuItem<String> _buildPopupCheckItem(
-      String value, String label, IconData icon, ColorScheme colorScheme,
-      {bool? isSelectedOverride}) {
-    final isSelected = isSelectedOverride ??
+    String value,
+    String label,
+    IconData icon,
+    ColorScheme colorScheme, {
+    bool? isSelectedOverride,
+  }) {
+    final isSelected =
+        isSelectedOverride ??
         (_selectedStatusFilter == value || _selectedCompanyFilter == value);
     return PopupMenuItem<String>(
       value: value,
       child: Row(
         children: [
-          Icon(icon, size: 18, color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant),
+          Icon(
+            icon,
+            size: 18,
+            color: isSelected
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -1297,7 +1492,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   // ── كارت إذن التصوير الشامل مع أزرار الموافقة والرفض ──
-  Widget _buildPermissionCard(PhotoPermission permission, ColorScheme colorScheme, ThemeData theme) {
+  Widget _buildPermissionCard(
+    PhotoPermission permission,
+    ColorScheme colorScheme,
+    ThemeData theme,
+  ) {
     final isExpanded = _expandedPermissionIds.contains(permission.uid);
     final status = permission.status.toLowerCase();
     final isPending = status == 'pending';
@@ -1325,7 +1524,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
       color: colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: IntrinsicHeight(
@@ -1347,7 +1548,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       children: [
                         Expanded(
                           child: CompanyNameWithCode(
-                            organizationUID: permission.organizationUID.isNotEmpty
+                            organizationUID:
+                                permission.organizationUID.isNotEmpty
                                 ? permission.organizationUID
                                 : widget.delegate.organizationUID,
                             companyUID: permission.companyUID,
@@ -1361,7 +1563,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             codeStyle: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w500,
-                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.75,
+                              ),
                             ),
                           ),
                         ),
@@ -1376,12 +1580,17 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                 turns: isExpanded ? 0.5 : 0.0,
                                 duration: AppMotionDurations.short4,
                                 curve: AppMotionCurves.emphasized,
-                                child: const Icon(Icons.expand_more_rounded, size: 22),
+                                child: const Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 22,
+                                ),
                               ),
                               onPressed: () {
                                 setState(() {
                                   if (isExpanded) {
-                                    _expandedPermissionIds.remove(permission.uid);
+                                    _expandedPermissionIds.remove(
+                                      permission.uid,
+                                    );
                                   } else {
                                     _expandedPermissionIds.add(permission.uid);
                                   }
@@ -1394,26 +1603,47 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     ),
 
                     // السطر الثاني: القسم على اليمين وشيبس "بواسطة" على أقصى الشمال
-                    if ((permission.department != null && permission.department!.isNotEmpty) ||
-                        (permission.approvedBy != null && permission.approvedBy!.trim().isNotEmpty)) ...[
+                    if ((permission.department != null &&
+                            permission.department!.isNotEmpty) ||
+                        (permission.approvedBy != null &&
+                            permission.approvedBy!.trim().isNotEmpty)) ...[
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          if (permission.department != null && permission.department!.isNotEmpty)
+                          if (permission.department != null &&
+                              permission.department!.isNotEmpty)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
+                              ),
                               decoration: BoxDecoration(
-                                color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+                                color: colorScheme.primaryContainer.withValues(
+                                  alpha: 0.35,
+                                ),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.25)),
+                                border: Border.all(
+                                  color: colorScheme.primary.withValues(
+                                    alpha: 0.25,
+                                  ),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.category_rounded, size: 11, color: colorScheme.primary),
+                                  Icon(
+                                    Icons.category_rounded,
+                                    size: 11,
+                                    color: colorScheme.primary,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    _l10n.departmentLabel(photoDepartmentLabel(_l10n, permission.department!)),
+                                    _l10n.departmentLabel(
+                                      photoDepartmentLabel(
+                                        _l10n,
+                                        permission.department!,
+                                      ),
+                                    ),
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
@@ -1424,15 +1654,21 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               ),
                             ),
                           const Spacer(),
-                          if (permission.approvedBy != null && permission.approvedBy!.trim().isNotEmpty)
+                          if (permission.approvedBy != null &&
+                              permission.approvedBy!.trim().isNotEmpty)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2.5,
+                              ),
                               decoration: BoxDecoration(
                                 color: colorScheme.primary,
                                 borderRadius: BorderRadius.circular(6),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: colorScheme.primary.withValues(alpha: 0.25),
+                                    color: colorScheme.primary.withValues(
+                                      alpha: 0.25,
+                                    ),
                                     blurRadius: 3,
                                     offset: const Offset(0, 1),
                                   ),
@@ -1441,15 +1677,22 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.person_rounded, size: 11, color: colorScheme.onPrimary),
+                                  Icon(
+                                    Icons.person_rounded,
+                                    size: 11,
+                                    color: colorScheme.onPrimary,
+                                  ),
                                   const SizedBox(width: 4),
                                   ConstrainedBox(
                                     constraints: BoxConstraints(
-                                      maxWidth: MediaQuery.sizeOf(context).width * 0.48,
+                                      maxWidth:
+                                          MediaQuery.sizeOf(context).width *
+                                          0.48,
                                     ),
                                     child: ApproverNameText(
                                       approvedBy: permission.approvedBy!,
-                                      organizationUID: permission.organizationUID.isNotEmpty
+                                      organizationUID:
+                                          permission.organizationUID.isNotEmpty
                                           ? permission.organizationUID
                                           : widget.delegate.organizationUID,
                                       companyUID: permission.companyUID,
@@ -1476,15 +1719,26 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     if (isPending) ...[
                       const SizedBox(height: 10),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
                         decoration: BoxDecoration(
-                          color: colorScheme.tertiaryContainer.withValues(alpha: 0.35),
+                          color: colorScheme.tertiaryContainer.withValues(
+                            alpha: 0.35,
+                          ),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: colorScheme.tertiary.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.pending_actions_rounded, size: 16, color: colorScheme.onTertiaryContainer),
+                            Icon(
+                              Icons.pending_actions_rounded,
+                              size: 16,
+                              color: colorScheme.onTertiaryContainer,
+                            ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
@@ -1497,7 +1751,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               ),
                             ),
                             const SizedBox(width: 8),
-                            _buildPendingActionButtonsGroup(permission, colorScheme),
+                            _buildPendingActionButtonsGroup(
+                              permission,
+                              colorScheme,
+                            ),
                           ],
                         ),
                       ),
@@ -1507,18 +1764,30 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Icon(Icons.date_range_rounded, size: 13, color: colorScheme.onSurfaceVariant),
+                        Icon(
+                          Icons.date_range_rounded,
+                          size: 13,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           _l10n.sapValidity(
-                            DateFormat('yyyy/MM/dd').format(permission.startDate),
+                            DateFormat(
+                              'yyyy/MM/dd',
+                            ).format(permission.startDate),
                             DateFormat('yyyy/MM/dd').format(permission.endDate),
                           ),
-                          style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: colorScheme.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(6),
@@ -1526,11 +1795,21 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.storefront_rounded, size: 11, color: colorScheme.onSurfaceVariant),
+                              Icon(
+                                Icons.storefront_rounded,
+                                size: 11,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 3),
                               Text(
-                                _l10n.mppBranchesCount(permission.branchIds.length),
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: colorScheme.onSurfaceVariant),
+                                _l10n.mppBranchesCount(
+                                  permission.branchIds.length,
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -1549,7 +1828,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                 const Divider(height: 16),
                                 Text(
                                   _l10n.sapCoveredBranches,
-                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 const SizedBox(height: 6),
                                 Wrap(
@@ -1557,12 +1839,21 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                   runSpacing: 4,
                                   children: permission.branchNames.map((name) {
                                     return Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 3,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color: colorScheme.surfaceContainerHighest,
+                                        color:
+                                            colorScheme.surfaceContainerHighest,
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: Text(BranchDisplayCache.instance.displayName(name), style: const TextStyle(fontSize: 10.5)),
+                                      child: Text(
+                                        BranchDisplayCache.instance.displayName(
+                                          name,
+                                        ),
+                                        style: const TextStyle(fontSize: 10.5),
+                                      ),
                                     );
                                   }).toList(),
                                 ),
@@ -1577,40 +1868,85 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                     if (!isPending) ...[
                                       if (status != 'approved')
                                         FilledButton.icon(
-                                          onPressed: () => _confirmApprovePermission(permission),
+                                          onPressed: () =>
+                                              _confirmApprovePermission(
+                                                permission,
+                                              ),
                                           style: FilledButton.styleFrom(
-                                            backgroundColor: colorScheme.primary,
-                                            foregroundColor: colorScheme.onPrimary,
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            backgroundColor:
+                                                colorScheme.primary,
+                                            foregroundColor:
+                                                colorScheme.onPrimary,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
                                           ),
-                                          icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
-                                          label: Text(_l10n.sapReactivateApprove, style: const TextStyle(fontSize: 11)),
+                                          icon: const Icon(
+                                            Icons.check_circle_outline_rounded,
+                                            size: 14,
+                                          ),
+                                          label: Text(
+                                            _l10n.sapReactivateApprove,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                          ),
                                         )
                                       else
                                         OutlinedButton.icon(
-                                          onPressed: () => _confirmRejectPermission(permission),
+                                          onPressed: () =>
+                                              _confirmRejectPermission(
+                                                permission,
+                                              ),
                                           style: OutlinedButton.styleFrom(
                                             foregroundColor: colorScheme.error,
-                                            side: BorderSide(color: colorScheme.error.withValues(alpha: 0.5)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            side: BorderSide(
+                                              color: colorScheme.error
+                                                  .withValues(alpha: 0.5),
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
                                           ),
-                                          icon: const Icon(Icons.cancel_outlined, size: 14),
-                                          label: Text(_l10n.sapRevokeReject, style: const TextStyle(fontSize: 11)),
+                                          icon: const Icon(
+                                            Icons.cancel_outlined,
+                                            size: 14,
+                                          ),
+                                          label: Text(
+                                            _l10n.sapRevokeReject,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                          ),
                                         ),
                                       const SizedBox(width: 8),
                                     ],
                                     // زر تمديد الصلاحية
                                     TextButton.icon(
-                                      onPressed: () => _showExtendDatesDialog(permission),
-                                      icon: const Icon(Icons.update_rounded, size: 15),
-                                      label: Text(_l10n.sapEditValidity, style: const TextStyle(fontSize: 11)),
+                                      onPressed: () =>
+                                          _showExtendDatesDialog(permission),
+                                      icon: const Icon(
+                                        Icons.update_rounded,
+                                        size: 15,
+                                      ),
+                                      label: Text(
+                                        _l10n.sapEditValidity,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
                                     ),
                                     const SizedBox(width: 4),
                                     // زر الحذف
                                     IconButton(
-                                      icon: Icon(Icons.delete_outline_rounded, size: 18, color: colorScheme.error),
+                                      icon: Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: colorScheme.error,
+                                      ),
                                       tooltip: _l10n.sppDeleteTooltip,
-                                      onPressed: () => _confirmDeletePermission(permission),
+                                      onPressed: () =>
+                                          _confirmDeletePermission(permission),
                                     ),
                                   ],
                                 ),
@@ -1629,7 +1965,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   // ── أزرار الموافقة والرفض المتصلة (Connected Action Button Group) ──
-  Widget _buildPendingActionButtonsGroup(PhotoPermission permission, ColorScheme colorScheme) {
+  Widget _buildPendingActionButtonsGroup(
+    PhotoPermission permission,
+    ColorScheme colorScheme,
+  ) {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final rejectRadius = BorderRadius.horizontal(
       right: isRtl ? const Radius.circular(8) : Radius.zero,
@@ -1657,11 +1996,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
               onTap: () => _confirmRejectPermission(permission),
               borderRadius: rejectRadius,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.close_rounded, size: 14, color: colorScheme.error),
+                    Icon(
+                      Icons.close_rounded,
+                      size: 14,
+                      color: colorScheme.error,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       _l10n.rejectAction,
@@ -1677,11 +2023,7 @@ class _SuperAdminPhotosAndPermissionsScreenState
             ),
           ),
           // فاصل رأسي متصل
-          Container(
-            width: 1,
-            height: 20,
-            color: colorScheme.outlineVariant,
-          ),
+          Container(width: 1, height: 20, color: colorScheme.outlineVariant),
           // زر الاعتماد
           Material(
             color: colorScheme.primary,
@@ -1690,11 +2032,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
               onTap: () => _confirmApprovePermission(permission),
               borderRadius: approveRadius,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.check_rounded, size: 14, color: colorScheme.onPrimary),
+                    Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: colorScheme.onPrimary,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       _l10n.approveAction,
@@ -1715,7 +2064,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   // ── شارة الحالة المنعزلة بدون اسم المعتمد تحتها ──
-  Widget _buildStatusBadge(PhotoPermission permission, ColorScheme colorScheme) {
+  Widget _buildStatusBadge(
+    PhotoPermission permission,
+    ColorScheme colorScheme,
+  ) {
     final now = DateTime.now();
     final todayStart = DateTime(now.year, now.month, now.day);
     final status = permission.status.toLowerCase();
@@ -1726,12 +2078,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
         decoration: BoxDecoration(
           color: colorScheme.tertiaryContainer.withValues(alpha: 0.7),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.3)),
+          border: Border.all(
+            color: colorScheme.tertiary.withValues(alpha: 0.3),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.hourglass_top_rounded, size: 11, color: colorScheme.onTertiaryContainer),
+            Icon(
+              Icons.hourglass_top_rounded,
+              size: 11,
+              color: colorScheme.onTertiaryContainer,
+            ),
             const SizedBox(width: 4),
             Text(
               _l10n.mppStatusAwaitingApproval,
@@ -1754,7 +2112,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
         ),
         child: Text(
           _l10n.sppStatusRejected,
-          style: TextStyle(color: colorScheme.onErrorContainer, fontSize: 11, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: colorScheme.onErrorContainer,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       );
     } else if (permission.endDate.isBefore(todayStart)) {
@@ -1767,7 +2129,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
         ),
         child: Text(
           _l10n.mppStatusExpired,
-          style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: colorScheme.onSurfaceVariant,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       );
     } else if (permission.isSupervisorEnabled == false) {
@@ -1776,11 +2142,17 @@ class _SuperAdminPhotosAndPermissionsScreenState
         decoration: BoxDecoration(
           color: colorScheme.secondaryContainer.withValues(alpha: 0.7),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: colorScheme.secondary.withValues(alpha: 0.3)),
+          border: Border.all(
+            color: colorScheme.secondary.withValues(alpha: 0.3),
+          ),
         ),
         child: Text(
           _l10n.mppStatusPaused,
-          style: TextStyle(color: colorScheme.onSecondaryContainer, fontSize: 11, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: colorScheme.onSecondaryContainer,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       );
     } else {
@@ -1793,7 +2165,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
         ),
         child: Text(
           _l10n.mppStatusActive,
-          style: TextStyle(color: colorScheme.onPrimaryContainer, fontSize: 11, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: colorScheme.onPrimaryContainer,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       );
     }
@@ -1925,9 +2301,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
             children: [
               Icon(confirmIcon, color: confirmColor, size: 36),
               const SizedBox(height: 10),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                ),
+              ),
               const SizedBox(height: 10),
-              Text(content, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+              Text(
+                content,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13),
+              ),
               const SizedBox(height: 20),
               // أزرار متصلة Connected Button Group
               Container(
@@ -1942,7 +2328,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       child: InkWell(
                         onTap: () => Navigator.pop(ctx, false),
                         borderRadius: BorderRadius.horizontal(
-                          right: isRtl ? const Radius.circular(24) : Radius.zero,
+                          right: isRtl
+                              ? const Radius.circular(24)
+                              : Radius.zero,
                           left: isRtl ? Radius.zero : const Radius.circular(24),
                         ),
                         child: Center(
@@ -1963,19 +2351,29 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         color: confirmColor,
                         borderRadius: BorderRadius.horizontal(
                           left: isRtl ? const Radius.circular(24) : Radius.zero,
-                          right: isRtl ? Radius.zero : const Radius.circular(24),
+                          right: isRtl
+                              ? Radius.zero
+                              : const Radius.circular(24),
                         ),
                         child: InkWell(
                           onTap: () => Navigator.pop(ctx, true),
                           borderRadius: BorderRadius.horizontal(
-                            left: isRtl ? const Radius.circular(24) : Radius.zero,
-                            right: isRtl ? Radius.zero : const Radius.circular(24),
+                            left: isRtl
+                                ? const Radius.circular(24)
+                                : Radius.zero,
+                            right: isRtl
+                                ? Radius.zero
+                                : const Radius.circular(24),
                           ),
                           child: Center(
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(confirmIcon, size: 16, color: colorScheme.onPrimary),
+                                Icon(
+                                  confirmIcon,
+                                  size: 16,
+                                  color: colorScheme.onPrimary,
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
                                   confirmLabel,
@@ -2007,7 +2405,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
           children: [
             Icon(confirmIcon, color: confirmColor, size: 24),
             const SizedBox(width: 8),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
           ],
         ),
         content: Text(content),
@@ -2050,11 +2451,14 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   Map<String, Map<String, dynamic>> _getCompaniesForBranch(
-      String branchName, List<PhotoPermission> permissions) {
+    String branchName,
+    List<PhotoPermission> permissions,
+  ) {
     final map = <String, Map<String, dynamic>>{};
     for (final p in permissions) {
-      final matches = p.branchNames
-          .any((b) => b.trim().toLowerCase() == branchName.trim().toLowerCase());
+      final matches = p.branchNames.any(
+        (b) => b.trim().toLowerCase() == branchName.trim().toLowerCase(),
+      );
       if (matches && p.companyUID.isNotEmpty) {
         map[p.companyUID] = {
           'uid': p.companyUID,
@@ -2068,7 +2472,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
     return map;
   }
 
-  Map<String, Map<String, dynamic>> _getAllCompanies(List<PhotoPermission> permissions) {
+  Map<String, Map<String, dynamic>> _getAllCompanies(
+    List<PhotoPermission> permissions,
+  ) {
     final map = <String, Map<String, dynamic>>{};
     for (final p in permissions) {
       if (p.companyUID.isNotEmpty && !map.containsKey(p.companyUID)) {
@@ -2090,13 +2496,22 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
     // المستوى 1: عرض الفروع (Branches)
     if (_selectedBranchDrillDown == null) {
-      return _buildLevel1BranchesView(colorScheme, theme, permissions, allBranches);
+      return _buildLevel1BranchesView(
+        colorScheme,
+        theme,
+        permissions,
+        allBranches,
+      );
     }
 
     // المستوى 2: عرض شركات الفرع المختار (Companies in selected branch)
     if (_selectedCompanyDrillDown == null) {
       return _buildLevel2CompaniesView(
-          colorScheme, theme, permissions, _selectedBranchDrillDown!);
+        colorScheme,
+        theme,
+        permissions,
+        _selectedBranchDrillDown!,
+      );
     }
 
     // المستوى 3: عرض صور الشركة بالفرع مع تحميل 20 صورة فقط (Photos with limit 20)
@@ -2141,7 +2556,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   color: colorScheme.primaryContainer.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.storefront_rounded, size: 20, color: colorScheme.primary),
+                child: Icon(
+                  Icons.storefront_rounded,
+                  size: 20,
+                  color: colorScheme.primary,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -2150,11 +2569,17 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   children: [
                     Text(
                       _l10n.sapBranchesTitle,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     Text(
                       _l10n.sapBranchesHint,
-                      style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -2180,14 +2605,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   : null,
               filled: true,
               fillColor: colorScheme.surface,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: colorScheme.outlineVariant),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+                borderSide: BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                ),
               ),
             ),
             onChanged: (val) => setState(() => _branchSearchQuery = val.trim()),
@@ -2201,7 +2631,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
               child: Center(
                 child: Column(
                   children: [
-                    Icon(Icons.storefront_outlined, size: 48, color: colorScheme.outline),
+                    Icon(
+                      Icons.storefront_outlined,
+                      size: 48,
+                      color: colorScheme.outline,
+                    ),
                     const SizedBox(height: 10),
                     Text(
                       _l10n.sapNoBranchesForQuery(_branchSearchQuery),
@@ -2220,21 +2654,33 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: filteredBranches.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: isDesktop ? 3 : (constraints.maxWidth > 480 ? 2 : 1),
-                    childAspectRatio: isDesktop ? 2.8 : (constraints.maxWidth > 480 ? 2.2 : 3.6),
+                    crossAxisCount: isDesktop
+                        ? 3
+                        : (constraints.maxWidth > 480 ? 2 : 1),
+                    childAspectRatio: isDesktop
+                        ? 2.8
+                        : (constraints.maxWidth > 480 ? 2.2 : 3.6),
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
                   ),
                   itemBuilder: (context, index) {
                     final branch = filteredBranches[index];
                     final companiesCount = permissions
-                        .where((p) => p.branchNames.any(
-                            (b) => b.trim().toLowerCase() == branch.toLowerCase()))
+                        .where(
+                          (p) => p.branchNames.any(
+                            (b) =>
+                                b.trim().toLowerCase() == branch.toLowerCase(),
+                          ),
+                        )
                         .map((p) => p.companyUID)
                         .toSet()
                         .length;
 
-                    return _buildBranchCard(branch, companiesCount, colorScheme);
+                    return _buildBranchCard(
+                      branch,
+                      companiesCount,
+                      colorScheme,
+                    );
                   },
                 );
               },
@@ -2244,7 +2690,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
     );
   }
 
-  Widget _buildBranchCard(String branch, int companiesCount, ColorScheme colorScheme) {
+  Widget _buildBranchCard(
+    String branch,
+    int companiesCount,
+    ColorScheme colorScheme,
+  ) {
     return InkWell(
       onTap: () {
         setState(() {
@@ -2260,7 +2710,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
         decoration: BoxDecoration(
           color: colorScheme.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.025),
@@ -2277,9 +2729,15 @@ class _SuperAdminPhotosAndPermissionsScreenState
               decoration: BoxDecoration(
                 color: colorScheme.primaryContainer.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colorScheme.primary.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: colorScheme.primary.withValues(alpha: 0.2),
+                ),
               ),
-              child: Icon(Icons.storefront_rounded, color: colorScheme.primary, size: 22),
+              child: Icon(
+                Icons.storefront_rounded,
+                color: colorScheme.primary,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -2289,23 +2747,34 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 children: [
                   Text(
                     branch,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14.5,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.business_rounded, size: 12, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.business_rounded,
+                        size: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 4),
                       Text(
-                        companiesCount > 0 ? _l10n.sapCompaniesRegistered(companiesCount) : _l10n.sapBrowsePhotos,
+                        companiesCount > 0
+                            ? _l10n.sapCompaniesRegistered(companiesCount)
+                            : _l10n.sapBrowsePhotos,
                         style: TextStyle(
                           fontSize: 12,
                           color: companiesCount > 0
                               ? colorScheme.primary
                               : colorScheme.onSurfaceVariant,
-                          fontWeight: companiesCount > 0 ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight: companiesCount > 0
+                              ? FontWeight.w600
+                              : FontWeight.normal,
                         ),
                       ),
                     ],
@@ -2313,7 +2782,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: colorScheme.outlineVariant),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: colorScheme.outlineVariant,
+            ),
           ],
         ),
       ),
@@ -2339,8 +2812,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
       final storedDept = c['department'] as String? ?? '';
       // TAS-981: the stored (Arabic) value and the shown label both match.
       final dept = storedDept.toLowerCase();
-      final deptLabel = storedDept.isEmpty ? '' : photoDepartmentLabel(_l10n, storedDept).toLowerCase();
-      return name.contains(query) || code.contains(query) || dept.contains(query) || deptLabel.contains(query);
+      final deptLabel = storedDept.isEmpty
+          ? ''
+          : photoDepartmentLabel(_l10n, storedDept).toLowerCase();
+      return name.contains(query) ||
+          code.contains(query) ||
+          dept.contains(query) ||
+          deptLabel.contains(query);
     }).toList();
 
     return ListView(
@@ -2359,7 +2837,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
               }),
             ),
             _BreadcrumbItem(
-              label: _l10n.sapBranchCrumb(BranchDisplayCache.instance.displayName(branchName)),
+              label: _l10n.sapBranchCrumb(
+                BranchDisplayCache.instance.displayName(branchName),
+              ),
               icon: Icons.place_rounded,
               isActive: true,
             ),
@@ -2371,18 +2851,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
         InkWell(
           onTap: () {
             setState(() {
-              _selectedCompanyDrillDown = {
-                'uid': '',
-                'name': '',
-                'code': null,
-              };
+              _selectedCompanyDrillDown = {'uid': '', 'name': '', 'code': null};
               _photosLimit = 20;
             });
-            _loadPhotosData(
-              branchName: branchName,
-              companyUID: '',
-              limit: 20,
-            );
+            _loadPhotosData(branchName: branchName, companyUID: '', limit: 20);
           },
           borderRadius: BorderRadius.circular(14),
           child: Container(
@@ -2397,7 +2869,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 end: Alignment.bottomLeft,
               ),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colorScheme.primary.withValues(alpha: 0.35)),
+              border: Border.all(
+                color: colorScheme.primary.withValues(alpha: 0.35),
+              ),
             ),
             child: Row(
               children: [
@@ -2407,7 +2881,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.photo_library_rounded, color: Colors.white, size: 22),
+                  child: const Icon(
+                    Icons.photo_library_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -2416,17 +2894,29 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     children: [
                       Text(
                         _l10n.sapShowAllBranchPhotos,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14.5,
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        _l10n.sapLatestBranchPhotos(BranchDisplayCache.instance.displayName(branchName)),
-                        style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                        _l10n.sapLatestBranchPhotos(
+                          BranchDisplayCache.instance.displayName(branchName),
+                        ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.arrow_forward_ios_rounded, size: 14, color: colorScheme.primary),
+                Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: colorScheme.primary,
+                ),
               ],
             ),
           ),
@@ -2437,7 +2927,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
         TextField(
           controller: _branchCompanySearchController,
           decoration: InputDecoration(
-            hintText: _l10n.sapSearchCompanyInBranch(BranchDisplayCache.instance.displayName(branchName)),
+            hintText: _l10n.sapSearchCompanyInBranch(
+              BranchDisplayCache.instance.displayName(branchName),
+            ),
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: _branchCompanySearchQuery.isNotEmpty
                 ? IconButton(
@@ -2450,17 +2942,23 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 : null,
             filled: true,
             fillColor: colorScheme.surface,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: colorScheme.outlineVariant),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+              borderSide: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
             ),
           ),
-          onChanged: (val) => setState(() => _branchCompanySearchQuery = val.trim()),
+          onChanged: (val) =>
+              setState(() => _branchCompanySearchQuery = val.trim()),
         ),
         const SizedBox(height: 14),
 
@@ -2483,7 +2981,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
             child: Center(
               child: Column(
                 children: [
-                  Icon(Icons.business_outlined, size: 44, color: colorScheme.outline),
+                  Icon(
+                    Icons.business_outlined,
+                    size: 44,
+                    color: colorScheme.outline,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     branchCompaniesMap.isEmpty
@@ -2501,7 +3003,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
             Text(
               _l10n.sapOrPickAnyCompany,
               style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.bold, color: colorScheme.primary),
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.primary,
+              ),
             ),
             const SizedBox(height: 10),
             ...allSystemCompaniesMap.values.map(
@@ -2517,7 +3022,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
   }
 
   Widget _buildCompanyItemCard(
-      Map<String, dynamic> comp, ColorScheme colorScheme, String branchName) {
+    Map<String, dynamic> comp,
+    ColorScheme colorScheme,
+    String branchName,
+  ) {
     final companyName = comp['name'] as String? ?? '';
     final companyCode = comp['code'] as int?;
     final department = comp['department'] as String?;
@@ -2527,7 +3035,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -2541,45 +3051,81 @@ class _SuperAdminPhotosAndPermissionsScreenState
       child: Material(
         type: MaterialType.transparency,
         child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(10),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 4,
           ),
-          child: Icon(Icons.business_rounded, color: colorScheme.primary, size: 20),
-        ),
-        title: CompanyNameWithCode(
-          organizationUID: widget.delegate.organizationUID,
-          companyUID: comp['uid'] as String? ?? '',
-          companyName: companyName,
-          companyCode: companyCode,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
-        ),
-        subtitle: department != null && department.isNotEmpty
-            ? Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(6),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Icons.business_rounded,
+              color: colorScheme.primary,
+              size: 20,
+            ),
+          ),
+          title: CompanyNameWithCode(
+            organizationUID: widget.delegate.organizationUID,
+            companyUID: comp['uid'] as String? ?? '',
+            companyName: companyName,
+            companyCode: companyCode,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+          ),
+          subtitle: department != null && department.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          photoDepartmentLabel(_l10n, department),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                      child: Text(
-                        photoDepartmentLabel(_l10n, department),
-                        style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : null,
-        trailing: FilledButton.tonalIcon(
-          onPressed: () {
+                    ],
+                  ),
+                )
+              : null,
+          trailing: FilledButton.tonalIcon(
+            onPressed: () {
+              setState(() {
+                _selectedCompanyDrillDown = comp;
+                _photosLimit = 20;
+              });
+              _loadPhotosData(
+                branchName: branchName,
+                companyUID: comp['uid'] as String? ?? '',
+                limit: 20,
+              );
+            },
+            icon: const Icon(Icons.photo_library_outlined, size: 16),
+            label: Text(
+              _l10n.sppViewPhotos,
+              style: const TextStyle(fontSize: 12),
+            ),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          onTap: () {
             setState(() {
               _selectedCompanyDrillDown = comp;
               _photosLimit = 20;
@@ -2590,24 +3136,6 @@ class _SuperAdminPhotosAndPermissionsScreenState
               limit: 20,
             );
           },
-          icon: const Icon(Icons.photo_library_outlined, size: 16),
-          label: Text(_l10n.sppViewPhotos, style: const TextStyle(fontSize: 12)),
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-        onTap: () {
-          setState(() {
-            _selectedCompanyDrillDown = comp;
-            _photosLimit = 20;
-          });
-          _loadPhotosData(
-            branchName: branchName,
-            companyUID: comp['uid'] as String? ?? '',
-            limit: 20,
-          );
-        },
         ),
       ),
     );
@@ -2645,9 +3173,13 @@ class _SuperAdminPhotosAndPermissionsScreenState
             } else if (_selectedPhotoDateFilter == 'month') {
               final monthAgo = todayStart.subtract(const Duration(days: 30));
               if (photo.capturedAt.isBefore(monthAgo)) return false;
-            } else if (_selectedPhotoDateFilter == 'custom' && _customPhotoDate != null) {
+            } else if (_selectedPhotoDateFilter == 'custom' &&
+                _customPhotoDate != null) {
               final customStart = DateTime(
-                  _customPhotoDate!.year, _customPhotoDate!.month, _customPhotoDate!.day);
+                _customPhotoDate!.year,
+                _customPhotoDate!.month,
+                _customPhotoDate!.day,
+              );
               final customEnd = customStart.add(const Duration(days: 1));
               if (photo.capturedAt.isBefore(customStart) ||
                   photo.capturedAt.isAfter(customEnd)) {
@@ -2687,7 +3219,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             }),
                           ),
                           _BreadcrumbItem(
-                            label: BranchDisplayCache.instance.displayName(branchName),
+                            label: BranchDisplayCache.instance.displayName(
+                              branchName,
+                            ),
                             icon: Icons.place_rounded,
                             onTap: () => setState(() {
                               _selectedCompanyDrillDown = null;
@@ -2723,7 +3257,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     child: Center(
                       child: Column(
                         children: [
-                          Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 48,
+                            color: colorScheme.error,
+                          ),
                           const SizedBox(height: 10),
                           Text(state.message, textAlign: TextAlign.center),
                           const SizedBox(height: 12),
@@ -2748,14 +3286,24 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     child: Center(
                       child: Column(
                         children: [
-                          Icon(Icons.photo_library_outlined,
-                              size: 52, color: colorScheme.outline),
+                          Icon(
+                            Icons.photo_library_outlined,
+                            size: 52,
+                            color: colorScheme.outline,
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             state.photos.isEmpty
-                                ? _l10n.sapNoCompanyPhotos(companyName, BranchDisplayCache.instance.displayName(branchName))
+                                ? _l10n.sapNoCompanyPhotos(
+                                    companyName,
+                                    BranchDisplayCache.instance.displayName(
+                                      branchName,
+                                    ),
+                                  )
                                 : _l10n.sapNoPhotosForFilters,
-                            style: TextStyle(color: colorScheme.onSurfaceVariant),
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -2770,19 +3318,23 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       final crossAxisCount = constraints.crossAxisExtent > 900
                           ? 4
                           : constraints.crossAxisExtent > 600
-                              ? 3
-                              : 2;
+                          ? 3
+                          : 2;
                       return SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         sliver: SliverGrid(
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: crossAxisCount,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                            childAspectRatio: 0.78,
-                          ),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
+                                childAspectRatio: 0.78,
+                              ),
                           delegate: SliverChildBuilderDelegate(
-                            (context, index) => _buildPhotoGridCard(filtered[index], colorScheme),
+                            (context, index) => _buildPhotoGridCard(
+                              filtered[index],
+                              colorScheme,
+                            ),
                             childCount: filtered.length,
                           ),
                         ),
@@ -2794,7 +3346,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        (context, index) => _buildPhotoListItem(filtered[index], colorScheme),
+                        (context, index) =>
+                            _buildPhotoListItem(filtered[index], colorScheme),
                         childCount: filtered.length,
                       ),
                     ),
@@ -2819,22 +3372,33 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                         companyUID: companyUID,
                                         limit: _photosLimit,
                                       );
-                                      setState(() => _isLoadingMorePhotos = false);
+                                      setState(
+                                        () => _isLoadingMorePhotos = false,
+                                      );
                                     },
                               icon: _isLoadingMorePhotos
                                   ? const SizedBox(
                                       width: 16,
                                       height: 16,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     )
-                                  : const Icon(Icons.add_photo_alternate_rounded, size: 18),
+                                  : const Icon(
+                                      Icons.add_photo_alternate_rounded,
+                                      size: 18,
+                                    ),
                               label: Text(
-                                  _l10n.sapLoadMorePhotos(state.photos.length)),
+                                _l10n.sapLoadMorePhotos(state.photos.length),
+                              ),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 20, vertical: 12),
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12)),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             ),
                           )
@@ -2842,7 +3406,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             child: Text(
                               _l10n.sapAllPhotosShown(state.photos.length),
                               style: TextStyle(
-                                  fontSize: 12, color: colorScheme.onSurfaceVariant),
+                                fontSize: 12,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                   ),
@@ -2874,14 +3440,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 : null,
             filled: true,
             fillColor: colorScheme.surface,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: colorScheme.outlineVariant),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+              borderSide: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
             ),
           ),
           onChanged: (val) => setState(() => _photosSearchQuery = val.trim()),
@@ -2892,10 +3463,15 @@ class _SuperAdminPhotosAndPermissionsScreenState
             _buildDateFilterDropdown(colorScheme),
             const Spacer(),
             IconButton.filledTonal(
-              icon: Icon(_isPhotoGridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
-                  size: 18),
+              icon: Icon(
+                _isPhotoGridView
+                    ? Icons.view_list_rounded
+                    : Icons.grid_view_rounded,
+                size: 18,
+              ),
               tooltip: _isPhotoGridView ? _l10n.sapListView : _l10n.sapGridView,
-              onPressed: () => setState(() => _isPhotoGridView = !_isPhotoGridView),
+              onPressed: () =>
+                  setState(() => _isPhotoGridView = !_isPhotoGridView),
             ),
             const SizedBox(width: 8),
             IconButton.filledTonal(
@@ -2909,14 +3485,18 @@ class _SuperAdminPhotosAndPermissionsScreenState
     );
   }
 
-  Widget _buildBreadcrumbBar(ColorScheme colorScheme,
-      {required List<_BreadcrumbItem> items}) {
+  Widget _buildBreadcrumbBar(
+    ColorScheme colorScheme, {
+    required List<_BreadcrumbItem> items,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -2926,14 +3506,20 @@ class _SuperAdminPhotosAndPermissionsScreenState
               if (i > 0)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(Icons.chevron_left_rounded,
-                      size: 18, color: colorScheme.outlineVariant),
+                  child: Icon(
+                    Icons.chevron_left_rounded,
+                    size: 18,
+                    color: colorScheme.outlineVariant,
+                  ),
                 ),
               InkWell(
                 onTap: items[i].onTap,
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: items[i].isActive
                         ? colorScheme.primaryContainer.withValues(alpha: 0.5)
@@ -2955,8 +3541,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         items[i].label,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight:
-                              items[i].isActive ? FontWeight.bold : FontWeight.w500,
+                          fontWeight: items[i].isActive
+                              ? FontWeight.bold
+                              : FontWeight.w500,
                           color: items[i].isActive
                               ? colorScheme.primary
                               : colorScheme.onSurfaceVariant,
@@ -2973,8 +3560,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
     );
   }
 
-  Widget _buildPhotosKPIHeader(ColorScheme colorScheme,
-      {required int totalPhotos, required int todayPhotos, required int branchesCount}) {
+  Widget _buildPhotosKPIHeader(
+    ColorScheme colorScheme, {
+    required int totalPhotos,
+    required int todayPhotos,
+    required int branchesCount,
+  }) {
     return Row(
       children: [
         Expanded(
@@ -3028,7 +3619,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
       elevation: 3,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       onSelected: (val) async {
         if (val == 'custom') {
@@ -3052,11 +3645,36 @@ class _SuperAdminPhotosAndPermissionsScreenState
         }
       },
       itemBuilder: (context) => [
-        _buildPopupCheckItem('all', dateLabels['all']!, Icons.event_note_rounded, colorScheme),
-        _buildPopupCheckItem('today', dateLabels['today']!, Icons.today_rounded, colorScheme),
-        _buildPopupCheckItem('week', dateLabels['week']!, Icons.date_range_rounded, colorScheme),
-        _buildPopupCheckItem('month', dateLabels['month']!, Icons.calendar_month_rounded, colorScheme),
-        _buildPopupCheckItem('custom', dateLabels['custom']!, Icons.edit_calendar_rounded, colorScheme),
+        _buildPopupCheckItem(
+          'all',
+          dateLabels['all']!,
+          Icons.event_note_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'today',
+          dateLabels['today']!,
+          Icons.today_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'week',
+          dateLabels['week']!,
+          Icons.date_range_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'month',
+          dateLabels['month']!,
+          Icons.calendar_month_rounded,
+          colorScheme,
+        ),
+        _buildPopupCheckItem(
+          'custom',
+          dateLabels['custom']!,
+          Icons.edit_calendar_rounded,
+          colorScheme,
+        ),
       ],
       child: Container(
         height: 38,
@@ -3075,24 +3693,33 @@ class _SuperAdminPhotosAndPermissionsScreenState
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.calendar_today_rounded, size: 15, color: colorScheme.primary),
+            Icon(
+              Icons.calendar_today_rounded,
+              size: 15,
+              color: colorScheme.primary,
+            ),
             const SizedBox(width: 6),
             Text(
               dateLabels[_selectedPhotoDateFilter] ?? _l10n.dateField,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: _selectedPhotoDateFilter != 'all' ? colorScheme.primary : colorScheme.onSurface,
+                color: _selectedPhotoDateFilter != 'all'
+                    ? colorScheme.primary
+                    : colorScheme.onSurface,
               ),
             ),
             const SizedBox(width: 4),
-            Icon(Icons.expand_more_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
     );
   }
-
 
   Widget _buildPhotoGridCard(CapturedPhoto photo, ColorScheme colorScheme) {
     return InkWell(
@@ -3102,7 +3729,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
         decoration: BoxDecoration(
           color: colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
@@ -3130,7 +3759,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     top: 6,
                     right: 6,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(6),
@@ -3138,13 +3770,23 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.storefront_rounded, size: 10, color: Colors.amber),
+                          const Icon(
+                            Icons.storefront_rounded,
+                            size: 10,
+                            color: Colors.amber,
+                          ),
                           const SizedBox(width: 3),
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 80),
                             child: Text(
-                              BranchDisplayCache.instance.displayName(photo.branchName),
-                              style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                              BranchDisplayCache.instance.displayName(
+                                photo.branchName,
+                              ),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.bold,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -3166,7 +3808,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 children: [
                   Text(
                     photo.delegateName,
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -3174,7 +3819,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     const SizedBox(height: 2),
                     Text(
                       photo.companyName,
-                      style: TextStyle(fontSize: 10.5, color: colorScheme.primary, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -3182,12 +3831,22 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      Icon(Icons.schedule_rounded, size: 10, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 10,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 3),
                       Expanded(
                         child: Text(
-                          DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
-                          style: TextStyle(fontSize: 9.5, color: colorScheme.onSurfaceVariant),
+                          DateFormat(
+                            'yyyy/MM/dd - hh:mm a',
+                            localeCodeOf(context),
+                          ).format(photo.capturedAt),
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -3211,7 +3870,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
       color: colorScheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -3241,25 +3902,45 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   children: [
                     Text(
                       photo.delegateName,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        Icon(Icons.storefront_rounded, size: 12, color: colorScheme.primary),
+                        Icon(
+                          Icons.storefront_rounded,
+                          size: 12,
+                          color: colorScheme.primary,
+                        ),
                         const SizedBox(width: 4),
                         Text(
-                          BranchDisplayCache.instance.displayName(photo.branchName),
-                          style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                          BranchDisplayCache.instance.displayName(
+                            photo.branchName,
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                         if (photo.companyName.isNotEmpty) ...[
                           const SizedBox(width: 8),
-                          Icon(Icons.business_rounded, size: 12, color: colorScheme.primary),
+                          Icon(
+                            Icons.business_rounded,
+                            size: 12,
+                            color: colorScheme.primary,
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               photo.companyName,
-                              style: TextStyle(fontSize: 11, color: colorScheme.primary, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -3269,14 +3950,26 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
-                      style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8)),
+                      DateFormat(
+                        'yyyy/MM/dd - hh:mm a',
+                        localeCodeOf(context),
+                      ).format(photo.capturedAt),
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.8,
+                        ),
+                      ),
                     ),
                     if (photo.comment.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
                         photo.comment,
-                        style: TextStyle(fontSize: 10.5, fontStyle: FontStyle.italic, color: colorScheme.onSurface),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontStyle: FontStyle.italic,
+                          color: colorScheme.onSurface,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -3308,7 +4001,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
             return Dialog(
               backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 20,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -3317,11 +4013,21 @@ class _SuperAdminPhotosAndPermissionsScreenState
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        photo.delegateName.isNotEmpty ? photo.delegateName : _l10n.hrTabsFieldPhotoPreview,
-                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                        photo.delegateName.isNotEmpty
+                            ? photo.delegateName
+                            : _l10n.hrTabsFieldPhotoPreview,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
                         onPressed: () => Navigator.pop(dialogContext),
                       ),
                     ],
@@ -3347,7 +4053,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
                   // كارت بيانات الصورة
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(12),
@@ -3358,25 +4067,49 @@ class _SuperAdminPhotosAndPermissionsScreenState
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.storefront_rounded, size: 14, color: Colors.amber),
+                            const Icon(
+                              Icons.storefront_rounded,
+                              size: 14,
+                              color: Colors.amber,
+                            ),
                             const SizedBox(width: 4),
                             Text(
-                              BranchDisplayCache.instance.displayName(photo.branchName),
-                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                              BranchDisplayCache.instance.displayName(
+                                photo.branchName,
+                              ),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             if (photo.companyName.isNotEmpty) ...[
                               const SizedBox(width: 10),
-                              const Icon(Icons.business_rounded, size: 14, color: Colors.cyanAccent),
+                              const Icon(
+                                Icons.business_rounded,
+                                size: 14,
+                                color: Colors.cyanAccent,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 photo.companyName,
-                                style: const TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  color: Colors.cyanAccent,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                             const Spacer(),
                             Text(
-                              DateFormat('yyyy/MM/dd - hh:mm a', localeCodeOf(context)).format(photo.capturedAt),
-                              style: const TextStyle(color: Colors.white70, fontSize: 11),
+                              DateFormat(
+                                'yyyy/MM/dd - hh:mm a',
+                                localeCodeOf(context),
+                              ).format(photo.capturedAt),
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
@@ -3384,24 +4117,43 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           const SizedBox(height: 6),
                           Text(
                             _l10n.sapNotes(photo.comment),
-                            style: const TextStyle(color: Colors.white, fontSize: 11.5),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                            ),
                           ),
                         ],
-                        if (photo.latitude != 0.0 && photo.longitude != 0.0) ...[
+                        if (photo.latitude != 0.0 &&
+                            photo.longitude != 0.0) ...[
                           const SizedBox(height: 6),
                           InkWell(
                             onTap: () {
-                              final mapUrl = 'https://www.google.com/maps/search/?api=1&query=${photo.latitude},${photo.longitude}';
-                              launchUrl(Uri.parse(mapUrl), mode: LaunchMode.externalApplication);
+                              final mapUrl =
+                                  'https://www.google.com/maps/search/?api=1&query=${photo.latitude},${photo.longitude}';
+                              launchUrl(
+                                Uri.parse(mapUrl),
+                                mode: LaunchMode.externalApplication,
+                              );
                             },
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.location_on_rounded, size: 13, color: Colors.greenAccent),
+                                const Icon(
+                                  Icons.location_on_rounded,
+                                  size: 13,
+                                  color: Colors.greenAccent,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  _l10n.sapLocation(photo.latitude.toStringAsFixed(4), photo.longitude.toStringAsFixed(4)),
-                                  style: const TextStyle(color: Colors.greenAccent, fontSize: 11, decoration: TextDecoration.underline),
+                                  _l10n.sapLocation(
+                                    photo.latitude.toStringAsFixed(4),
+                                    photo.longitude.toStringAsFixed(4),
+                                  ),
+                                  style: const TextStyle(
+                                    color: Colors.greenAccent,
+                                    fontSize: 11,
+                                    decoration: TextDecoration.underline,
+                                  ),
                                 ),
                               ],
                             ),
@@ -3421,7 +4173,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           Navigator.pop(dialogContext);
                           _confirmDeletePhoto(photo);
                         },
-                        icon: const Icon(Icons.delete_forever_rounded, size: 20),
+                        icon: const Icon(
+                          Icons.delete_forever_rounded,
+                          size: 20,
+                        ),
                         tooltip: _l10n.sapDeletePhotoTooltip,
                       ),
                       const SizedBox(width: 8),
@@ -3431,10 +4186,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         onPressed: () async {
                           try {
                             final File? file =
-                                await PhotoCacheManager.fileForStoredPhoto(photo.photoUrl);
+                                await PhotoCacheManager.fileForStoredPhoto(
+                                  photo.photoUrl,
+                                );
                             if (file != null && await file.exists()) {
                               // ignore: deprecated_member_use
-                              await Share.shareXFiles([XFile(file.path)], text: _l10n.sapShareText(BranchDisplayCache.instance.displayName(photo.branchName)));
+                              await Share.shareXFiles(
+                                [XFile(file.path)],
+                                text: _l10n.sapShareText(
+                                  BranchDisplayCache.instance.displayName(
+                                    photo.branchName,
+                                  ),
+                                ),
+                              );
                             }
                           } catch (_) {}
                         },
@@ -3454,10 +4218,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
                                     statusText = null;
                                   });
                                   try {
-                                    final success = await PhotoCacheManager.savePhotoToGallery(
-                                      context,
-                                      photoUrl: photo.photoUrl,
-                                    );
+                                    final success =
+                                        await PhotoCacheManager.savePhotoToGallery(
+                                          context,
+                                          photoUrl: photo.photoUrl,
+                                        );
                                     if (dialogContentContext.mounted) {
                                       setDialogState(() {
                                         isSaving = false;
@@ -3485,19 +4250,29 @@ class _SuperAdminPhotosAndPermissionsScreenState
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
                                 )
-                              : Icon(saveSuccess ? Icons.check_circle_rounded : Icons.download_rounded, size: 18),
+                              : Icon(
+                                  saveSuccess
+                                      ? Icons.check_circle_rounded
+                                      : Icons.download_rounded,
+                                  size: 18,
+                                ),
                           label: Text(
                             isSaving
                                 ? _l10n.editDlgSaving
                                 : saveSuccess
-                                    ? _l10n.savedToPhone
-                                    : _l10n.savePhoto,
+                                ? _l10n.savedToPhone
+                                : _l10n.savePhoto,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           style: FilledButton.styleFrom(
-                            backgroundColor: saveSuccess ? Colors.green.shade700 : colorScheme.primary,
+                            backgroundColor: saveSuccess
+                                ? Colors.green.shade700
+                                : colorScheme.primary,
                           ),
                         ),
                       ),
@@ -3506,15 +4281,22 @@ class _SuperAdminPhotosAndPermissionsScreenState
                   if (statusText != null) ...[
                     const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: saveSuccess ? Colors.green.shade800 : colorScheme.errorContainer,
+                        color: saveSuccess
+                            ? Colors.green.shade800
+                            : colorScheme.errorContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         statusText!,
                         style: TextStyle(
-                          color: saveSuccess ? Colors.white : colorScheme.onErrorContainer,
+                          color: saveSuccess
+                              ? Colors.white
+                              : colorScheme.onErrorContainer,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -3533,7 +4315,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
   Future<void> _confirmDeletePhoto(CapturedPhoto photo) async {
     final confirmed = await _showActionConfirmDialog(
       title: _l10n.sapDeletePhotoTitle,
-      content: _l10n.sapDeletePhotoBody(photo.delegateName, BranchDisplayCache.instance.displayName(photo.branchName)),
+      content: _l10n.sapDeletePhotoBody(
+        photo.delegateName,
+        BranchDisplayCache.instance.displayName(photo.branchName),
+      ),
       confirmLabel: _l10n.sppDeleteForever,
       confirmIcon: Icons.delete_forever_rounded,
       confirmColor: Colors.red.shade700,
@@ -3574,7 +4359,11 @@ class _SuperAdminPhotosAndPermissionsScreenState
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.error_outline_rounded, size: 56, color: colorScheme.error),
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 56,
+                  color: colorScheme.error,
+                ),
                 const SizedBox(height: 12),
                 Text(state.message, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
@@ -3594,7 +4383,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
 
           // تصفية الشركات ذات الأذونات النشطة والموافَق عليها
           final activeApproved = state.permissions.where((p) {
-            return p.status.toLowerCase() == 'approved' && !p.endDate.isBefore(todayStart);
+            return p.status.toLowerCase() == 'approved' &&
+                !p.endDate.isBefore(todayStart);
           }).toList();
 
           // تجميع الشركات الفريدة لاحتساب الفاتورة الشهرية بدقة (500 ج.م لكل شركة)
@@ -3647,7 +4437,9 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             _l10n.sapMonthlySubscriptionActive,
                             style: TextStyle(
                               fontSize: 11,
-                              color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
+                              color: colorScheme.onPrimaryContainer.withValues(
+                                alpha: 0.8,
+                              ),
                             ),
                           ),
                         ],
@@ -3702,7 +4494,8 @@ class _SuperAdminPhotosAndPermissionsScreenState
                             _l10n.sapPricePerCompany,
                             style: TextStyle(
                               fontSize: 11,
-                              color: colorScheme.onSecondaryContainer.withValues(alpha: 0.8),
+                              color: colorScheme.onSecondaryContainer
+                                  .withValues(alpha: 0.8),
                             ),
                           ),
                         ],
@@ -3719,14 +4512,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
                 color: colorScheme.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  side: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       color: colorScheme.surfaceContainerHigh,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3735,12 +4533,19 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           Expanded(
                             child: Row(
                               children: [
-                                Icon(Icons.receipt_long_rounded, color: colorScheme.primary, size: 20),
+                                Icon(
+                                  Icons.receipt_long_rounded,
+                                  color: colorScheme.primary,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
                                     _l10n.sapBillingDetails,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -3748,14 +4553,28 @@ class _SuperAdminPhotosAndPermissionsScreenState
                           ),
                           const SizedBox(width: 8),
                           FilledButton.icon(
-                            onPressed: activeCompaniesList.isEmpty ? null : () => _exportToCSV(activeCompaniesList),
+                            onPressed: activeCompaniesList.isEmpty
+                                ? null
+                                : () => _exportToCSV(activeCompaniesList),
                             style: FilledButton.styleFrom(
                               backgroundColor: colorScheme.primary,
                               foregroundColor: colorScheme.onPrimary,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                             ),
-                            icon: const Icon(Icons.file_download_rounded, size: 16),
-                            label: Text(_l10n.mktExportButton, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            icon: const Icon(
+                              Icons.file_download_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              _l10n.mktExportButton,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -3776,26 +4595,95 @@ class _SuperAdminPhotosAndPermissionsScreenState
                         child: DataTable(
                           columnSpacing: 24,
                           columns: [
-                            DataColumn(label: Text(_l10n.afCsvCompany, style: const TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text(_l10n.sapCompanyCode, style: const TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text(_l10n.sapDepartmentColumn, style: const TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text(_l10n.sapMonthlyPrice, style: const TextStyle(fontWeight: FontWeight.bold))),
-                            DataColumn(label: Text(_l10n.sapEndDate, style: const TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(
+                              label: Text(
+                                _l10n.afCsvCompany,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            DataColumn(
+                              label: Text(
+                                _l10n.sapCompanyCode,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            DataColumn(
+                              label: Text(
+                                _l10n.sapDepartmentColumn,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            DataColumn(
+                              label: Text(
+                                _l10n.sapMonthlyPrice,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            DataColumn(
+                              label: Text(
+                                _l10n.sapEndDate,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
                           ],
                           rows: activeCompaniesList.map((p) {
-                            final code = _companyCodesCache[p.companyUID]?.toString() ?? p.companyCode?.toString() ?? '-';
+                            final code =
+                                _companyCodesCache[p.companyUID]?.toString() ??
+                                p.companyCode?.toString() ??
+                                '-';
                             return DataRow(
                               cells: [
-                                DataCell(Text(p.companyName, style: const TextStyle(fontWeight: FontWeight.w600))),
-                                DataCell(Text(code, style: const TextStyle(fontFamily: 'monospace'))),
-                                DataCell(Text(photoDepartmentLabel(_l10n, p.department ?? PhotoPermissionDepartment.general.storedValue))),
+                                DataCell(
+                                  Text(
+                                    p.companyName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    code,
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                    ),
+                                  ),
+                                ),
+                                DataCell(
+                                  Text(
+                                    photoDepartmentLabel(
+                                      _l10n,
+                                      p.department ??
+                                          PhotoPermissionDepartment
+                                              .general
+                                              .storedValue,
+                                    ),
+                                  ),
+                                ),
                                 DataCell(
                                   Text(
                                     _l10n.sapPriceCell,
-                                    style: TextStyle(color: colorScheme.primary, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      color: colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
-                                DataCell(Text(DateFormat('yyyy/MM/dd').format(p.endDate))),
+                                DataCell(
+                                  Text(
+                                    DateFormat('yyyy/MM/dd').format(p.endDate),
+                                  ),
+                                ),
                               ],
                             );
                           }).toList(),

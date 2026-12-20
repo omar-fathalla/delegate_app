@@ -65,7 +65,9 @@ Future<void> _pump(WidgetTester t, Locale locale, double textScale) async {
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
       home: Scaffold(
@@ -78,7 +80,10 @@ Future<void> _pump(WidgetTester t, Locale locale, double textScale) async {
           ),
           rows: [
             (
-              delegate: _person(uid: 'd1', fullName: 'Overnight Delegate With A Long Name'),
+              delegate: _person(
+                uid: 'd1',
+                fullName: 'Overnight Delegate With A Long Name',
+              ),
               checkInTime: yesterday8pm,
               checkOutTime: null,
               branchName: 'Al Barsha',
@@ -97,7 +102,9 @@ Future<void> _pump(WidgetTester t, Locale locale, double textScale) async {
 void main() {
   for (final locale in const [Locale('ar'), Locale('en')]) {
     for (final scale in const [1.0, 1.3]) {
-      testWidgets('TAS-999: 360dp $locale x$scale: the check-in line fits', (t) async {
+      testWidgets('TAS-999: 360dp $locale x$scale: the check-in line fits', (
+        t,
+      ) async {
         // Only overflows of the check-in / check-out rows fail this test;
         // others in the sheet are printed (tracked on their own ticket).
         final errors = <String>[];
@@ -106,17 +113,25 @@ void main() {
         addTearDown(() => FlutterError.onError = previous);
         await _pump(t, locale, scale);
         FlutterError.onError = previous;
-        final ours = errors.where((e) =>
-            e.contains('admin_att_sheet_in_row') || e.contains('admin_att_sheet_out_row'));
+        final ours = errors.where(
+          (e) =>
+              e.contains('admin_att_sheet_in_row') ||
+              e.contains('admin_att_sheet_out_row'),
+        );
         for (final e in errors.where((e) => !ours.contains(e))) {
           // ignore: avoid_print
-          print('TAS-999 other sheet error ($locale x$scale): ${e.split('\n').take(40).join('\n')}');
+          print(
+            'TAS-999 other sheet error ($locale x$scale): ${e.split('\n').take(40).join('\n')}',
+          );
         }
         expect(ours, isEmpty);
         final line = find.byKey(const ValueKey('admin_att_sheet_check_in'));
         expect(line, findsOneWidget);
         final text = t.widget<Text>(line).data!;
-        expect(text, contains(locale.languageCode == 'ar' ? 'من الأمس' : 'Yesterday'));
+        expect(
+          text,
+          contains(locale.languageCode == 'ar' ? 'من الأمس' : 'Yesterday'),
+        );
         // Fully inside the screen (nothing cut at either edge).
         final rect = t.getRect(line);
         expect(rect.left, greaterThanOrEqualTo(0));
@@ -133,10 +148,31 @@ void main() {
       organizationUID: org,
       companyUID: company,
     );
-    expect(isChainAdminWithoutCompany(admin(UserRole.organizationAdmin, 'seed-fake-tas304-org', '')), isTrue);
-    expect(isChainAdminWithoutCompany(admin(UserRole.organizationAdmin, 'seed-fake-tas304-org', 'co')), isFalse);
-    expect(isChainAdminWithoutCompany(admin(UserRole.organizationAdmin, '', '')), isFalse);
-    expect(isChainAdminWithoutCompany(admin(UserRole.admin, 'seed-fake-tas304-org', '')), isFalse);
-    expect(isChainAdminWithoutCompany(admin(UserRole.superAdmin, 'org', '')), isFalse);
+    expect(
+      isChainAdminWithoutCompany(
+        admin(UserRole.organizationAdmin, 'seed-fake-tas304-org', ''),
+      ),
+      isTrue,
+    );
+    expect(
+      isChainAdminWithoutCompany(
+        admin(UserRole.organizationAdmin, 'seed-fake-tas304-org', 'co'),
+      ),
+      isFalse,
+    );
+    expect(
+      isChainAdminWithoutCompany(admin(UserRole.organizationAdmin, '', '')),
+      isFalse,
+    );
+    expect(
+      isChainAdminWithoutCompany(
+        admin(UserRole.admin, 'seed-fake-tas304-org', ''),
+      ),
+      isFalse,
+    );
+    expect(
+      isChainAdminWithoutCompany(admin(UserRole.superAdmin, 'org', '')),
+      isFalse,
+    );
   });
 }

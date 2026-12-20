@@ -22,55 +22,55 @@ class _MockPenaltyBloc extends MockBloc<PenaltyEvent, PenaltyState>
     implements PenaltyBloc {}
 
 Delegate _bmm() => Delegate(
-      uid: 'seed-fake-bmm',
-      firstName: 'مدير',
-      middleName: '',
-      lastName: 'وهمي',
-      fullName: 'مدير تسويق وهمي',
-      nationalityID: '',
-      motherName: '',
-      city: '',
-      phoneNumber: '01000000902',
-      gender: DelegateGender.male,
-      position: DelegatePosition.supervisor,
-      paymentAmount: 0,
-      birthDate: DateTime(1990),
-      organizationUID: 'seed-fake-org',
-      organizationName: 'Fake Org',
-      companyUID: '',
-      companyName: '',
-      status: DelegateStatus.active,
-      delegatePublicId: '',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026),
-      createdBy: 'seed',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      version: 1,
-      documents: const [],
-      role: UserRole.branchesMarketingManager,
-    );
+  uid: 'seed-fake-bmm',
+  firstName: 'مدير',
+  middleName: '',
+  lastName: 'وهمي',
+  fullName: 'مدير تسويق وهمي',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000902',
+  gender: DelegateGender.male,
+  position: DelegatePosition.supervisor,
+  paymentAmount: 0,
+  birthDate: DateTime(1990),
+  organizationUID: 'seed-fake-org',
+  organizationName: 'Fake Org',
+  companyUID: '',
+  companyName: '',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'seed',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.branchesMarketingManager,
+);
 
 PenaltyEntity _penalty() => PenaltyEntity(
-      penaltyId: 'seed-fake-pen-1',
-      companyId: 'seed-fake-co',
-      companyName: 'شركة وهمية',
-      createdById: 'seed',
-      createdByName: 'تسويق وهمي',
-      title: 'مخالفة وهمية للاعتماد',
-      category: ViolationCategory.dataMissing,
-      incidentDescription: 'وهمي',
-      fineAmount: 100,
-      currency: 'EGP',
-      status: PenaltyStatus.pendingBranchesMarketing,
-      evidenceFiles: const [],
-      organizationId: 'seed-fake-org',
-      createdAt: DateTime(2026, 11, 1),
-      updatedAt: DateTime(2026, 11, 1),
-    );
+  penaltyId: 'seed-fake-pen-1',
+  companyId: 'seed-fake-co',
+  companyName: 'شركة وهمية',
+  createdById: 'seed',
+  createdByName: 'تسويق وهمي',
+  title: 'مخالفة وهمية للاعتماد',
+  category: ViolationCategory.dataMissing,
+  incidentDescription: 'وهمي',
+  fineAmount: 100,
+  currency: 'EGP',
+  status: PenaltyStatus.pendingBranchesMarketing,
+  evidenceFiles: const [],
+  organizationId: 'seed-fake-org',
+  createdAt: DateTime(2026, 11, 1),
+  updatedAt: DateTime(2026, 11, 1),
+);
 
 void main() {
   setUpAll(() => registerFallbackValue(const LoadAllPenaltiesEvent()));
@@ -94,25 +94,28 @@ void main() {
         deductedAmount: 0,
       ),
     );
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('ar'),
-      home: BlocProvider<PenaltyBloc>.value(
-        value: bloc,
-        child: CompanyPenaltiesSettingsPage(delegate: _bmm()),
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
+        home: BlocProvider<PenaltyBloc>.value(
+          value: bloc,
+          child: CompanyPenaltiesSettingsPage(delegate: _bmm()),
+        ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 300));
     return bloc;
   }
 
-  int loads(_MockPenaltyBloc bloc) => verify(() => bloc.add(captureAny()))
-      .captured
-      .whereType<LoadCompanyPenaltiesEvent>()
-      .length;
+  int loads(_MockPenaltyBloc bloc) => verify(
+    () => bloc.add(captureAny()),
+  ).captured.whereType<LoadCompanyPenaltiesEvent>().length;
 
-  testWidgets('refresh reloads, shows the spinner and no snackbar', (tester) async {
+  testWidgets('refresh reloads, shows the spinner and no snackbar', (
+    tester,
+  ) async {
     final states = StreamController<PenaltyState>();
     addTearDown(states.close);
     final bloc = await pumpPage(tester, states);
@@ -130,7 +133,9 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('a failed refresh shows the error view, not a success message', (tester) async {
+  testWidgets('a failed refresh shows the error view, not a success message', (
+    tester,
+  ) async {
     final states = StreamController<PenaltyState>();
     addTearDown(states.close);
     await pumpPage(tester, states);

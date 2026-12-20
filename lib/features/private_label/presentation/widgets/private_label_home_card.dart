@@ -21,13 +21,15 @@ class PrivateLabelHomeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<PrivateLabelBloc>(
       create: (_) => sl<PrivateLabelBloc>()
-        ..add(PrivateLabelStarted(
-          organizationUID: delegate.organizationUID,
-          companyUID: delegate.companyUID,
-          delegateUid: delegate.uid,
-          delegateName: delegate.fullName,
-          loadDetails: false,
-        )),
+        ..add(
+          PrivateLabelStarted(
+            organizationUID: delegate.organizationUID,
+            companyUID: delegate.companyUID,
+            delegateUid: delegate.uid,
+            delegateName: delegate.fullName,
+            loadDetails: false,
+          ),
+        ),
       child: _HomeCardView(delegate: delegate),
     );
   }
@@ -68,9 +70,11 @@ class _HomeCardView extends StatelessWidget {
       cancel: cancel,
     );
     if (!ok) return;
-    bloc.add(cancel
-        ? PrivateLabelRestDayCancelled(bloc.todayKey)
-        : PrivateLabelRestDayRequested(bloc.todayKey));
+    bloc.add(
+      cancel
+          ? PrivateLabelRestDayCancelled(bloc.todayKey)
+          : PrivateLabelRestDayRequested(bloc.todayKey),
+    );
   }
 
   @override
@@ -83,7 +87,8 @@ class _HomeCardView extends StatelessWidget {
           p.pendingDrafts.length != c.pendingDrafts.length,
       builder: (context, state) {
         final kpi = state.kpi;
-        final canEditRest = kpi != null &&
+        final canEditRest =
+            kpi != null &&
             kpi.todayStatus != PrivateLabelTodayStatus.outsideMonth &&
             !state.isUpdatingRest;
         return PrivateLabelKpiCard(
@@ -98,7 +103,9 @@ class _HomeCardView extends StatelessWidget {
           onRegisterRestToday: canEditRest && kpi.remainingRestDays > 0
               ? () => _rest(context, cancel: false)
               : null,
-          onCancelRestToday: canEditRest ? () => _rest(context, cancel: true) : null,
+          onCancelRestToday: canEditRest
+              ? () => _rest(context, cancel: true)
+              : null,
         );
       },
     );

@@ -22,15 +22,34 @@ void main() {
 
   test('should update task status via repository', () async {
     // Arrange
-    when(() => mockTaskRepository.updateTaskStatus(any(), any(), any(), notes: any(named: 'notes'), completedBy: any(named: 'completedBy')))
-        .thenAnswer((_) async => const Right(null));
+    when(
+      () => mockTaskRepository.updateTaskStatus(
+        any(),
+        any(),
+        any(),
+        notes: any(named: 'notes'),
+        completedBy: any(named: 'completedBy'),
+      ),
+    ).thenAnswer((_) async => const Right(null));
 
     // Act
-    final result = await usecase('org1', 'task1', TaskStatus.completed, notes: 'Done');
+    final result = await usecase(
+      'org1',
+      'task1',
+      TaskStatus.completed,
+      notes: 'Done',
+    );
 
     // Assert
     expect(result, const Right(null));
-    verify(() => mockTaskRepository.updateTaskStatus('org1', 'task1', TaskStatus.completed, notes: 'Done')).called(1);
+    verify(
+      () => mockTaskRepository.updateTaskStatus(
+        'org1',
+        'task1',
+        TaskStatus.completed,
+        notes: 'Done',
+      ),
+    ).called(1);
     verifyNoMoreInteractions(mockTaskRepository);
   });
 }

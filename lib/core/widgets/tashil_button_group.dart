@@ -67,7 +67,8 @@ class TashilConnectedButtonGroup<T> extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final defaultPadding = itemPadding ??
+    final defaultPadding =
+        itemPadding ??
         (isScrollable
             ? const EdgeInsets.symmetric(horizontal: 14.0)
             : const EdgeInsets.symmetric(horizontal: 4.0));
@@ -87,7 +88,9 @@ class TashilConnectedButtonGroup<T> extends StatelessWidget {
         ),
       ),
       child: Row(
-        mainAxisSize: isScrollable || width == null ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisSize: isScrollable || width == null
+            ? MainAxisSize.min
+            : MainAxisSize.max,
         children: items.map((item) {
           final isSelected = item.value == selectedValue;
           final buttonWidget = _TashilConnectedButtonSegment<T>(
@@ -151,7 +154,8 @@ class _TashilConnectedButtonSegmentState<T>
 
     final defaultActiveColor = colorScheme.primary;
     final activeBg = item.activeColor ?? defaultActiveColor;
-    final activeFg = item.activeForegroundColor ??
+    final activeFg =
+        item.activeForegroundColor ??
         (activeBg == colorScheme.primary
             ? colorScheme.onPrimary
             : Colors.white);
@@ -169,17 +173,18 @@ class _TashilConnectedButtonSegmentState<T>
           duration: AppMotionDurations.short4,
           curve: AppMotionCurves.standardDefaultEffects,
           height: widget.height,
-          padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: 14.0),
+          padding:
+              widget.padding ?? const EdgeInsets.symmetric(horizontal: 14.0),
           decoration: BoxDecoration(
             color: isSelected
                 ? (_isHovered
-                    ? (item.activeColor != null
-                        ? Color.lerp(activeBg, Colors.black, 0.08)!
-                        : colorScheme.primaryDarkenedHover)
-                    : activeBg)
+                      ? (item.activeColor != null
+                            ? Color.lerp(activeBg, Colors.black, 0.08)!
+                            : colorScheme.primaryDarkenedHover)
+                      : activeBg)
                 : (_isHovered
-                    ? colorScheme.primaryHoverStateLayer
-                    : Colors.transparent),
+                      ? colorScheme.primaryHoverStateLayer
+                      : Colors.transparent),
             borderRadius: BorderRadius.circular(widget.height / 2),
             boxShadow: isSelected
                 ? [
@@ -218,7 +223,10 @@ class _TashilConnectedButtonSegmentState<T>
                 if (item.count != null) ...[
                   const SizedBox(width: 5.0),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5.5,
+                      vertical: 1.5,
+                    ),
                     decoration: BoxDecoration(
                       color: isSelected
                           ? activeFg.withValues(alpha: 0.22)

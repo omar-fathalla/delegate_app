@@ -5,13 +5,16 @@ import 'package:delegate_app/core/usecases/usecase.dart';
 import '../entities/photo_permission.dart';
 import '../repositories/photo_permission_repository.dart';
 
-class ApprovePhotoPermission implements UseCase<PhotoPermission, ApprovePhotoPermissionParams> {
+class ApprovePhotoPermission
+    implements UseCase<PhotoPermission, ApprovePhotoPermissionParams> {
   final PhotoPermissionRepository repository;
 
   ApprovePhotoPermission(this.repository);
 
   @override
-  Future<Either<Failure, PhotoPermission>> call(ApprovePhotoPermissionParams params) {
+  Future<Either<Failure, PhotoPermission>> call(
+    ApprovePhotoPermissionParams params,
+  ) {
     return repository.approvePermission(
       organizationUID: params.organizationUID,
       companyUID: params.companyUID,
@@ -39,10 +42,10 @@ class ApprovePhotoPermissionParams extends Equatable {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        permissionId,
-        status,
-        approvedBy,
-      ];
+    organizationUID,
+    companyUID,
+    permissionId,
+    status,
+    approvedBy,
+  ];
 }

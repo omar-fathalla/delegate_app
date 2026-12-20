@@ -50,19 +50,25 @@ void main() {
       paymentAmount: 0,
       version: 1,
       documents: [],
-    )
+    ),
   ];
 
   test('should get list of delegates from the repository', () async {
-    when(() => mockRepository.getDelegates(tOrganizationUID, tCompanyUID))
-        .thenAnswer((_) async => Right(tDelegates));
+    when(
+      () => mockRepository.getDelegates(tOrganizationUID, tCompanyUID),
+    ).thenAnswer((_) async => Right(tDelegates));
 
-    final result = await usecase(GetMarketingDelegatesParams(
-        organizationUID: tOrganizationUID, companyUID: tCompanyUID));
+    final result = await usecase(
+      GetMarketingDelegatesParams(
+        organizationUID: tOrganizationUID,
+        companyUID: tCompanyUID,
+      ),
+    );
 
     expect(result, Right<Failure, List<Delegate>>(tDelegates));
-    verify(() => mockRepository.getDelegates(tOrganizationUID, tCompanyUID))
-        .called(1);
+    verify(
+      () => mockRepository.getDelegates(tOrganizationUID, tCompanyUID),
+    ).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
 }

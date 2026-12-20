@@ -8,13 +8,20 @@ void main() {
     expect(baseChainIdFromConfig(null), isNull);
     expect(baseChainIdFromConfig({}), isNull);
     expect(baseChainIdFromConfig({'freeChainOrgUids': 'x'}), isNull);
-    expect(baseChainIdFromConfig({'freeChainOrgUids': ['', '  ', 'f1', 'f2']}), 'f1');
+    expect(
+      baseChainIdFromConfig({
+        'freeChainOrgUids': ['', '  ', 'f1', 'f2'],
+      }),
+      'f1',
+    );
   });
 
   test('loads id and name; null when not configured', () async {
     final db = FakeFirebaseFirestore();
     expect(await loadBaseChain(db), isNull);
-    await db.doc('config/subscriptions').set({'freeChainOrgUids': ['org-f']});
+    await db.doc('config/subscriptions').set({
+      'freeChainOrgUids': ['org-f'],
+    });
     await db.doc('organizations/org-f').set({'name': 'فتح الله ماركت'});
     final base = await loadBaseChain(db);
     expect(base?.uid, 'org-f');

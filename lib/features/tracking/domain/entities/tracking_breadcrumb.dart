@@ -24,13 +24,13 @@ class TrackingBreadcrumb extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        latitude,
-        longitude,
-        timestamp,
-        speed,
-        batteryLevel,
-        distanceMeters,
-        isInside,
-      ];
+    id,
+    latitude,
+    longitude,
+    timestamp,
+    speed,
+    batteryLevel,
+    distanceMeters,
+    isInside,
+  ];
 }

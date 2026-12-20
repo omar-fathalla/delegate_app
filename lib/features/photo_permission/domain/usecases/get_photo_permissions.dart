@@ -5,13 +5,16 @@ import 'package:delegate_app/core/usecases/usecase.dart';
 import '../entities/photo_permission.dart';
 import '../repositories/photo_permission_repository.dart';
 
-class GetPhotoPermissions implements UseCase<List<PhotoPermission>, GetPhotoPermissionsParams> {
+class GetPhotoPermissions
+    implements UseCase<List<PhotoPermission>, GetPhotoPermissionsParams> {
   final PhotoPermissionRepository repository;
 
   GetPhotoPermissions(this.repository);
 
   @override
-  Future<Either<Failure, List<PhotoPermission>>> call(GetPhotoPermissionsParams params) {
+  Future<Either<Failure, List<PhotoPermission>>> call(
+    GetPhotoPermissionsParams params,
+  ) {
     return repository.getPermissions(
       organizationUID: params.organizationUID,
       companyUID: params.companyUID,

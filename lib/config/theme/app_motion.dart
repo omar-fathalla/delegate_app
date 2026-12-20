@@ -116,26 +116,44 @@ abstract final class AppMotionSprings {
   }
 
   // Preset M3 Springs
-  static final SpringDescription expressiveFastSpatial =
-      create(dampingRatio: 0.6, stiffness: 800.0);
-  static final SpringDescription expressiveDefaultSpatial =
-      create(dampingRatio: 0.8, stiffness: 380.0);
-  static final SpringDescription expressiveSlowSpatial =
-      create(dampingRatio: 0.8, stiffness: 200.0);
+  static final SpringDescription expressiveFastSpatial = create(
+    dampingRatio: 0.6,
+    stiffness: 800.0,
+  );
+  static final SpringDescription expressiveDefaultSpatial = create(
+    dampingRatio: 0.8,
+    stiffness: 380.0,
+  );
+  static final SpringDescription expressiveSlowSpatial = create(
+    dampingRatio: 0.8,
+    stiffness: 200.0,
+  );
 
-  static final SpringDescription standardFastSpatial =
-      create(dampingRatio: 0.9, stiffness: 1400.0);
-  static final SpringDescription standardDefaultSpatial =
-      create(dampingRatio: 0.9, stiffness: 700.0);
-  static final SpringDescription standardSlowSpatial =
-      create(dampingRatio: 0.9, stiffness: 300.0);
+  static final SpringDescription standardFastSpatial = create(
+    dampingRatio: 0.9,
+    stiffness: 1400.0,
+  );
+  static final SpringDescription standardDefaultSpatial = create(
+    dampingRatio: 0.9,
+    stiffness: 700.0,
+  );
+  static final SpringDescription standardSlowSpatial = create(
+    dampingRatio: 0.9,
+    stiffness: 300.0,
+  );
 
-  static final SpringDescription effectsFast =
-      create(dampingRatio: 1.0, stiffness: 3800.0);
-  static final SpringDescription effectsDefault =
-      create(dampingRatio: 1.0, stiffness: 1600.0);
-  static final SpringDescription effectsSlow =
-      create(dampingRatio: 1.0, stiffness: 800.0);
+  static final SpringDescription effectsFast = create(
+    dampingRatio: 1.0,
+    stiffness: 3800.0,
+  );
+  static final SpringDescription effectsDefault = create(
+    dampingRatio: 1.0,
+    stiffness: 1600.0,
+  );
+  static final SpringDescription effectsSlow = create(
+    dampingRatio: 1.0,
+    stiffness: 800.0,
+  );
 }
 
 /// Direction for Shared Axis transitions
@@ -205,7 +223,10 @@ abstract final class AppMotionTransitions {
             end: Offset.zero,
           ).animate(curvedAnimation),
           child: FadeTransition(
-            opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curvedAnimation),
+            opacity: Tween<double>(
+              begin: 0.0,
+              end: 1.0,
+            ).animate(curvedAnimation),
             child: child,
           ),
         );
@@ -223,7 +244,10 @@ abstract final class AppMotionTransitions {
             end: Offset.zero,
           ).animate(curvedAnimation),
           child: FadeTransition(
-            opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curvedAnimation),
+            opacity: Tween<double>(
+              begin: 0.0,
+              end: 1.0,
+            ).animate(curvedAnimation),
             child: child,
           ),
         );
@@ -257,7 +281,11 @@ abstract final class AppMotionTransitions {
     // Fade in from 35% to 100% of progress
     final fadeIn = CurvedAnimation(
       parent: animation,
-      curve: const Interval(0.35, 1.0, curve: AppMotionCurves.standardDecelerate),
+      curve: const Interval(
+        0.35,
+        1.0,
+        curve: AppMotionCurves.standardDecelerate,
+      ),
     );
 
     // Subtle scale up from 92% to 100%
@@ -270,10 +298,7 @@ abstract final class AppMotionTransitions {
 
     return FadeTransition(
       opacity: fadeIn,
-      child: ScaleTransition(
-        scale: scaleIn,
-        child: child,
-      ),
+      child: ScaleTransition(scale: scaleIn, child: child),
     );
   }
 
@@ -310,9 +335,12 @@ class M3PageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) =>
-      AppMotionTransitions.sharedAxisX(
-          context, animation, secondaryAnimation, child);
+  ) => AppMotionTransitions.sharedAxisX(
+    context,
+    animation,
+    secondaryAnimation,
+    child,
+  );
 }
 
 /// GoRouter CustomTransitionPage helpers adhering to M3 Motion
@@ -336,7 +364,11 @@ abstract final class AppMotionPage {
         // mix two different animations on screen at once.
         if (direction == M3SharedAxisDirection.horizontal) {
           return AppMotionTransitions.sharedAxisX(
-              context, animation, secondaryAnimation, pageChild);
+            context,
+            animation,
+            secondaryAnimation,
+            pageChild,
+          );
         }
         return AppMotionTransitions.buildSharedAxis(
           context: context,
@@ -411,7 +443,8 @@ Future<T?> showM3Dialog<T>({
     context: context,
     barrierDismissible: barrierDismissible,
     barrierColor: barrierColor,
-    barrierLabel: barrierLabel ??
+    barrierLabel:
+        barrierLabel ??
         MaterialLocalizations.of(context).modalBarrierDismissLabel,
     transitionDuration: AppMotionDurations.medium1, // 250ms enter
     pageBuilder: (dialogContext, animation, secondaryAnimation) =>
@@ -456,7 +489,8 @@ Future<T?> showM3ModalBottomSheet<T>({
     ),
     backgroundColor: backgroundColor,
     isScrollControlled: isScrollControlled,
-    shape: shape ??
+    shape:
+        shape ??
         const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -522,8 +556,9 @@ class _M3FadeThroughIndexedStackState extends State<M3FadeThroughIndexedStack>
       _currentIndex = widget.index;
       _visited.add(widget.index);
       final reduced = MediaQuery.of(context).disableAnimations;
-      _controller.duration =
-          reduced ? AppMotionDurations.short3 : widget.duration;
+      _controller.duration = reduced
+          ? AppMotionDurations.short3
+          : widget.duration;
       _controller.forward(from: 0.0);
     }
   }
@@ -560,8 +595,8 @@ class _M3FadeThroughIndexedStackState extends State<M3FadeThroughIndexedStack>
         final double opacity;
         final double scale;
         if (outgoing) {
-          opacity = 1 -
-              AppMotionCurves.emphasizedAccelerate.transform(t / _outFrac);
+          opacity =
+              1 - AppMotionCurves.emphasizedAccelerate.transform(t / _outFrac);
           scale = 1;
         } else {
           final u = ((t - _outFrac) / (1 - _outFrac)).clamp(0.0, 1.0);
@@ -614,25 +649,23 @@ class _M3StaggeredItemState extends State<M3StaggeredItem>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    );
+    _controller = AnimationController(vsync: this, duration: widget.duration);
 
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.standardDecelerate,
     );
 
-    _slideAnimation = Tween<Offset>(
-      begin: Offset(0.0, widget.slideOffset),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: AppMotionCurves.emphasizedDecelerate,
-      ),
-    );
+    _slideAnimation =
+        Tween<Offset>(
+          begin: Offset(0.0, widget.slideOffset),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: AppMotionCurves.emphasizedDecelerate,
+          ),
+        );
 
     final delayMs =
         // Stagger capped at 5 items (index 0..4) so the entrance stays short.
@@ -658,10 +691,7 @@ class _M3StaggeredItemState extends State<M3StaggeredItem>
 
     return FadeTransition(
       opacity: _fadeAnimation,
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: widget.child,
-      ),
+      child: SlideTransition(position: _slideAnimation, child: widget.child),
     );
   }
 }

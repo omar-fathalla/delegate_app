@@ -18,7 +18,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 class MockAuthBloc extends Mock implements AuthBloc {}
-class MockPushNotificationService extends Mock implements PushNotificationService {}
+
+class MockPushNotificationService extends Mock
+    implements PushNotificationService {}
 
 void main() {
   late MockAuthBloc mockAuthBloc;
@@ -26,7 +28,9 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(AuthInitial());
-    registerFallbackValue(LoginRequested(phoneNumber: '', password: '', rememberMe: false));
+    registerFallbackValue(
+      LoginRequested(phoneNumber: '', password: '', rememberMe: false),
+    );
   });
 
   setUp(() async {
@@ -36,7 +40,9 @@ void main() {
 
     // Default stream for AuthBloc
     when(() => mockAuthBloc.state).thenReturn(AuthInitial());
-    when(() => mockAuthBloc.stream).thenAnswer((_) => Stream.value(AuthInitial()));
+    when(
+      () => mockAuthBloc.stream,
+    ).thenAnswer((_) => Stream.value(AuthInitial()));
     when(() => mockAuthBloc.close()).thenAnswer((_) async {});
 
     if (!sl.isRegistered<AuthBloc>()) {
@@ -44,7 +50,9 @@ void main() {
     }
 
     if (!sl.isRegistered<PushNotificationService>()) {
-      sl.registerLazySingleton<PushNotificationService>(() => mockPushNotificationService);
+      sl.registerLazySingleton<PushNotificationService>(
+        () => mockPushNotificationService,
+      );
     }
 
     if (!sl.isRegistered<SharedPreferences>()) {
@@ -88,7 +96,7 @@ void main() {
 
     // Pump another widget to trigger disposal of LoginScreen
     await tester.pumpWidget(const SizedBox());
-    
+
     // Ensure all animations and controllers are disposed without errors
     await tester.pump();
   });
@@ -102,12 +110,14 @@ void main() {
     await tester.tap(find.byKey(ValueKey('group_item_${LoginMode.staff}')));
     await tester.pumpAndSettle();
     final passwordFieldFinder = find.byType(TextFormField).at(1);
-    
+
     // Verify initial state: obscured
-    TextField passwordTextField = tester.widget(find.descendant(
-      of: passwordFieldFinder,
-      matching: find.byType(TextField),
-    ));
+    TextField passwordTextField = tester.widget(
+      find.descendant(
+        of: passwordFieldFinder,
+        matching: find.byType(TextField),
+      ),
+    );
     expect(passwordTextField.obscureText, isTrue);
 
     // Verify initial visibility off icon exists
@@ -116,17 +126,21 @@ void main() {
 
     // Tap the visibility toggle button (IconButton)
     await tester.ensureVisible(visibilityOffIconFinder);
-    await tester.tap(find.ancestor(
-      of: visibilityOffIconFinder,
-      matching: find.byType(IconButton),
-    ));
+    await tester.tap(
+      find.ancestor(
+        of: visibilityOffIconFinder,
+        matching: find.byType(IconButton),
+      ),
+    );
     await tester.pump();
 
     // Verify state: visible
-    passwordTextField = tester.widget(find.descendant(
-      of: passwordFieldFinder,
-      matching: find.byType(TextField),
-    ));
+    passwordTextField = tester.widget(
+      find.descendant(
+        of: passwordFieldFinder,
+        matching: find.byType(TextField),
+      ),
+    );
     expect(passwordTextField.obscureText, isFalse);
 
     // Verify icon changed to visibility on
@@ -134,21 +148,27 @@ void main() {
     expect(visibilityOnIconFinder, findsOneWidget);
 
     // Tap the visibility toggle button again
-    await tester.tap(find.ancestor(
-      of: visibilityOnIconFinder,
-      matching: find.byType(IconButton),
-    ));
+    await tester.tap(
+      find.ancestor(
+        of: visibilityOnIconFinder,
+        matching: find.byType(IconButton),
+      ),
+    );
     await tester.pump();
 
     // Verify state: obscured again
-    passwordTextField = tester.widget(find.descendant(
-      of: passwordFieldFinder,
-      matching: find.byType(TextField),
-    ));
+    passwordTextField = tester.widget(
+      find.descendant(
+        of: passwordFieldFinder,
+        matching: find.byType(TextField),
+      ),
+    );
     expect(passwordTextField.obscureText, isTrue);
   });
 
-  testWidgets('LoginScreen requires both phone and national ID', (tester) async {
+  testWidgets('LoginScreen requires both phone and national ID', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -189,7 +209,9 @@ void main() {
     await tester.tap(loginButton);
     await tester.pump();
 
-    final captured = verify(() => mockAuthBloc.add(captureAny())).captured.single as LoginRequested;
+    final captured =
+        verify(() => mockAuthBloc.add(captureAny())).captured.single
+            as LoginRequested;
     expect(captured.phoneNumber, '01234567890');
     expect(captured.password, '29712200201981');
     expect(captured.mode, LoginMode.delegate);
@@ -335,8 +357,14 @@ void main() {
       find.byKey(const ValueKey('login_mode_switch')),
     );
     expect(group.variant, ButtonGroupVariant.connected);
-    expect(find.byKey(ValueKey('group_item_${LoginMode.delegate}')), findsOneWidget);
-    expect(find.byKey(ValueKey('group_item_${LoginMode.staff}')), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('group_item_${LoginMode.delegate}')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey('group_item_${LoginMode.staff}')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('phone and national ID show a character counter', (
@@ -346,7 +374,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('0/11'), findsOneWidget);
     expect(find.text('0/14'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('login_national_id')), '2971');
+    await tester.enterText(
+      find.byKey(const ValueKey('login_national_id')),
+      '2971',
+    );
     await tester.pump();
     expect(find.text('4/14'), findsOneWidget);
     // TAS-724: an Emirates ID (784…) counts up to 15.
@@ -367,15 +398,17 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('ar'),
-      home: BlocProvider<AuthBloc>.value(
-        value: mockAuthBloc,
-        child: const LoginScreen(),
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
+        home: BlocProvider<AuthBloc>.value(
+          value: mockAuthBloc,
+          child: const LoginScreen(),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('group_item_${LoginMode.staff}')));
     await tester.pumpAndSettle();
@@ -408,15 +441,17 @@ void main() {
   // and English, and the digits start right after it.
   for (final code in ['ar', 'en']) {
     testWidgets('phone country code is on the left ($code)', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: Locale(code),
-        home: BlocProvider<AuthBloc>.value(
-          value: mockAuthBloc,
-          child: const LoginScreen(),
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: Locale(code),
+          home: BlocProvider<AuthBloc>.value(
+            value: mockAuthBloc,
+            child: const LoginScreen(),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       final field = find.byKey(const ValueKey('login_phone'));
       final dial = find.descendant(
@@ -425,16 +460,21 @@ void main() {
       );
       expect(dial, findsOneWidget);
       final fieldRect = tester.getRect(field);
-      expect(tester.getCenter(dial).dx, lessThan(fieldRect.left + fieldRect.width / 3));
+      expect(
+        tester.getCenter(dial).dx,
+        lessThan(fieldRect.left + fieldRect.width / 3),
+      );
       final editable = tester.widget<EditableText>(
         find.descendant(of: field, matching: find.byType(EditableText)),
       );
       expect(editable.textAlign, TextAlign.left);
       expect(editable.textDirection, TextDirection.ltr);
-      final idEditable = tester.widget<EditableText>(find.descendant(
-        of: find.byKey(const ValueKey('login_national_id')),
-        matching: find.byType(EditableText),
-      ));
+      final idEditable = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(const ValueKey('login_national_id')),
+          matching: find.byType(EditableText),
+        ),
+      );
       expect(idEditable.textAlign, TextAlign.left);
     });
   }

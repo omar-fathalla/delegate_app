@@ -64,8 +64,16 @@ class ContainmentSection extends StatelessWidget {
               ),
             ],
             facts: const [
-              SummaryFact(icon: Icons.login_rounded, label: 'الدخول', value: '09:02 ص'),
-              SummaryFact(icon: Icons.logout_rounded, label: 'الخروج', value: '04:47 م'),
+              SummaryFact(
+                icon: Icons.login_rounded,
+                label: 'الدخول',
+                value: '09:02 ص',
+              ),
+              SummaryFact(
+                icon: Icons.logout_rounded,
+                label: 'الخروج',
+                value: '04:47 م',
+              ),
             ],
           ),
         ],
@@ -294,8 +302,9 @@ class _GroupTitle extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.titleSmall
-          ?.copyWith(color: Theme.of(context).colorScheme.primary),
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+      ),
     ),
   );
 }

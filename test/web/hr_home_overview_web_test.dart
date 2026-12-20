@@ -1383,12 +1383,22 @@ void main() {
   group('TAS-974: check-in from yesterday says so', () {
     List<HRAttendanceRecord> rows() => [
       HRAttendanceRecord(
-        delegate: _person('3001', 'مندوب امبارح', org: 'كارفور', code: 'TS-3001'),
+        delegate: _person(
+          '3001',
+          'مندوب امبارح',
+          org: 'كارفور',
+          code: 'TS-3001',
+        ),
         branchName: 'فرع الدقي',
         checkInTime: DateTime(2026, 11, 15, 23),
       ),
       HRAttendanceRecord(
-        delegate: _person('3002', 'مندوب النهارده', org: 'كارفور', code: 'TS-3002'),
+        delegate: _person(
+          '3002',
+          'مندوب النهارده',
+          org: 'كارفور',
+          code: 'TS-3002',
+        ),
         branchName: 'فرع الدقي',
         checkInTime: _at(9, 0),
       ),
@@ -1402,33 +1412,48 @@ void main() {
       recordsDay: day,
     );
     String rowText(WidgetTester t, String uid) => t
-        .widgetList<Text>(find.descendant(
-          of: find.byKey(ValueKey('hr_home_row_$uid')),
-          matching: find.byType(Text),
-        ))
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('hr_home_row_$uid')),
+            matching: find.byType(Text),
+          ),
+        )
         .map((w) => w.data ?? '')
         .join(' | ');
 
     for (final locale in const [Locale('ar'), Locale('en')]) {
       final yesterday = locale.languageCode == 'ar' ? 'من الأمس' : 'Yesterday';
       for (final size in const [Size(1440, 2000), Size(412, 2000)]) {
-        testWidgets('${locale.languageCode} ${size.width.toInt()}: «$yesterday» on yesterday\'s row only', (t) async {
-          _clockNow = _at(9, 30);
-          addTearDown(() => _clockNow = _at(13, 40));
-          await _pumpView(t, size, data(day: DateTime(2026, 11, 16)), locale: locale);
-          expect(t.takeException(), isNull);
-          expect(rowText(t, '3001'), contains(yesterday));
-          expect(rowText(t, '3002'), isNot(contains(yesterday)));
-        });
+        testWidgets(
+          '${locale.languageCode} ${size.width.toInt()}: «$yesterday» on yesterday\'s row only',
+          (t) async {
+            _clockNow = _at(9, 30);
+            addTearDown(() => _clockNow = _at(13, 40));
+            await _pumpView(
+              t,
+              size,
+              data(day: DateTime(2026, 11, 16)),
+              locale: locale,
+            );
+            expect(t.takeException(), isNull);
+            expect(rowText(t, '3001'), contains(yesterday));
+            expect(rowText(t, '3002'), isNot(contains(yesterday)));
+          },
+        );
       }
     }
 
-    testWidgets('records of yesterday loaded before midnight: no «من الأمس»', (t) async {
+    testWidgets('records of yesterday loaded before midnight: no «من الأمس»', (
+      t,
+    ) async {
       _clockNow = DateTime(2026, 11, 16, 0, 5);
       addTearDown(() => _clockNow = _at(13, 40));
-      await _pumpView(t, const Size(1440, 2000), data(day: DateTime(2026, 11, 15)));
+      await _pumpView(
+        t,
+        const Size(1440, 2000),
+        data(day: DateTime(2026, 11, 15)),
+      );
       expect(rowText(t, '3001'), isNot(contains('من الأمس')));
     });
   });
 }
-

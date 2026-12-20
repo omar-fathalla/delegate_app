@@ -36,16 +36,15 @@ class PrivateLabelCatalogScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<PrivateLabelReviewBloc>(
       create: (_) => sl<PrivateLabelReviewBloc>()
-        ..add(PrivateLabelReviewStarted(
-          organizationUID: delegate.organizationUID,
-          companyUID: delegate.companyUID,
-          reviewerUid: delegate.uid,
-          reviewerName: delegate.fullName,
-        )),
-      child: _CatalogView(
-        delegate: delegate,
-        readOnly: isReadOnly,
-      ),
+        ..add(
+          PrivateLabelReviewStarted(
+            organizationUID: delegate.organizationUID,
+            companyUID: delegate.companyUID,
+            reviewerUid: delegate.uid,
+            reviewerName: delegate.fullName,
+          ),
+        ),
+      child: _CatalogView(delegate: delegate, readOnly: isReadOnly),
     );
   }
 }
@@ -54,10 +53,7 @@ class _CatalogView extends StatefulWidget {
   final Delegate delegate;
   final bool readOnly;
 
-  const _CatalogView({
-    required this.delegate,
-    required this.readOnly,
-  });
+  const _CatalogView({required this.delegate, required this.readOnly});
 
   @override
   State<_CatalogView> createState() => _CatalogViewState();
@@ -109,7 +105,8 @@ class _CatalogViewState extends State<_CatalogView> {
     final cs = theme.colorScheme;
 
     return BlocListener<PrivateLabelReviewBloc, PrivateLabelReviewState>(
-      listenWhen: (p, c) => c.feedback != null && p.feedback?.id != c.feedback?.id,
+      listenWhen: (p, c) =>
+          c.feedback != null && p.feedback?.id != c.feedback?.id,
       listener: (context, state) {
         final f = state.feedback!;
         f.isError
@@ -118,12 +115,13 @@ class _CatalogViewState extends State<_CatalogView> {
       },
       child: BlocBuilder<PrivateLabelReviewBloc, PrivateLabelReviewState>(
         builder: (context, state) {
-          final categories = state.products
-              .map((p) => (p.category ?? '').trim())
-              .where((c) => c.isNotEmpty)
-              .toSet()
-              .toList()
-            ..sort();
+          final categories =
+              state.products
+                  .map((p) => (p.category ?? '').trim())
+                  .where((c) => c.isNotEmpty)
+                  .toSet()
+                  .toList()
+                ..sort();
 
           final q = _searchCtrl.text.trim().toLowerCase();
           final filtered = state.products.where((p) {
@@ -181,9 +179,9 @@ class _CatalogViewState extends State<_CatalogView> {
                 IconButton(
                   tooltip: 'تحديث الكتالوج',
                   icon: const Icon(Icons.refresh_rounded),
-                  onPressed: () => context
-                      .read<PrivateLabelReviewBloc>()
-                      .add(const PrivateLabelReviewRefreshRequested()),
+                  onPressed: () => context.read<PrivateLabelReviewBloc>().add(
+                    const PrivateLabelReviewRefreshRequested(),
+                  ),
                 ),
                 const SizedBox(width: 4),
               ],
@@ -192,7 +190,9 @@ class _CatalogViewState extends State<_CatalogView> {
                 ? null
                 : FloatingActionButton.extended(
                     heroTag: 'pl_catalog_add_fab',
-                    onPressed: state.isSavingProduct ? null : () => _openProductSheet(),
+                    onPressed: state.isSavingProduct
+                        ? null
+                        : () => _openProductSheet(),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('إضافة منتج للكتالوج'),
                   ),
@@ -201,8 +201,13 @@ class _CatalogViewState extends State<_CatalogView> {
                 final bloc = context.read<PrivateLabelReviewBloc>()
                   ..add(const PrivateLabelReviewRefreshRequested());
                 await bloc.stream
-                    .firstWhere((s) => s.status != PrivateLabelReviewStatusView.loading)
-                    .timeout(const Duration(seconds: 15), onTimeout: () => bloc.state);
+                    .firstWhere(
+                      (s) => s.status != PrivateLabelReviewStatusView.loading,
+                    )
+                    .timeout(
+                      const Duration(seconds: 15),
+                      onTimeout: () => bloc.state,
+                    );
               },
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -235,14 +240,21 @@ class _CatalogViewState extends State<_CatalogView> {
                             const SizedBox(height: 16),
 
                             // 3. Products Grid / List
-                            if (state.status == PrivateLabelReviewStatusView.loading &&
+                            if (state.status ==
+                                    PrivateLabelReviewStatusView.loading &&
                                 state.products.isEmpty)
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 48),
-                                child: Center(child: CircularProgressIndicator()),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
                               )
                             else if (filtered.isEmpty)
-                              _buildEmptyState(context, cs, state.products.isEmpty)
+                              _buildEmptyState(
+                                context,
+                                cs,
+                                state.products.isEmpty,
+                              )
                             else if (desktop)
                               LayoutBuilder(
                                 builder: (context, c) {
@@ -316,7 +328,11 @@ class _CatalogViewState extends State<_CatalogView> {
                   color: cs.primary,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.inventory_2_rounded, color: Colors.white, size: 24),
+                child: const Icon(
+                  Icons.inventory_2_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -426,7 +442,11 @@ class _CatalogViewState extends State<_CatalogView> {
             fontWeight: FontWeight.normal,
             color: cs.onSurfaceVariant.withValues(alpha: 0.65),
           ),
-          prefixIcon: Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: cs.onSurfaceVariant,
+          ),
           suffixIcon: _searchCtrl.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
@@ -435,7 +455,10 @@ class _CatalogViewState extends State<_CatalogView> {
               : null,
           filled: true,
           fillColor: cs.surfaceContainerLow,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 10,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide(color: cs.outlineVariant),
@@ -475,7 +498,10 @@ class _CatalogViewState extends State<_CatalogView> {
                 Icon(Icons.category_rounded, size: 18, color: cs.primary),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text('كل الأقسام', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'كل الأقسام',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
                 if (_selectedCategory == null)
                   Icon(Icons.check_rounded, size: 18, color: cs.primary),
@@ -488,13 +514,19 @@ class _CatalogViewState extends State<_CatalogView> {
               value: c,
               child: Row(
                 children: [
-                  Icon(Icons.label_outline_rounded, size: 18, color: cs.onSurfaceVariant),
+                  Icon(
+                    Icons.label_outline_rounded,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       c,
                       style: TextStyle(
-                        fontWeight: _selectedCategory == c ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: _selectedCategory == c
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                     ),
                   ),
@@ -524,7 +556,9 @@ class _CatalogViewState extends State<_CatalogView> {
               Icon(
                 Icons.category_rounded,
                 size: 18,
-                color: _selectedCategory != null ? cs.primary : cs.onSurfaceVariant,
+                color: _selectedCategory != null
+                    ? cs.primary
+                    : cs.onSurfaceVariant,
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -532,14 +566,20 @@ class _CatalogViewState extends State<_CatalogView> {
                   _selectedCategory ?? 'كل الأقسام',
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: _selectedCategory != null ? cs.primary : cs.onSurface,
+                    color: _selectedCategory != null
+                        ? cs.primary
+                        : cs.onSurface,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 6),
-              Icon(Icons.expand_more_rounded, size: 18, color: cs.onSurfaceVariant),
+              Icon(
+                Icons.expand_more_rounded,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -568,7 +608,11 @@ class _CatalogViewState extends State<_CatalogView> {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, ColorScheme cs, bool isCatalogEmpty) {
+  Widget _buildEmptyState(
+    BuildContext context,
+    ColorScheme cs,
+    bool isCatalogEmpty,
+  ) {
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 36),
@@ -579,10 +623,16 @@ class _CatalogViewState extends State<_CatalogView> {
       ),
       child: Column(
         children: [
-          Icon(Icons.inventory_2_outlined, size: 48, color: cs.primary.withValues(alpha: 0.7)),
+          Icon(
+            Icons.inventory_2_outlined,
+            size: 48,
+            color: cs.primary.withValues(alpha: 0.7),
+          ),
           const SizedBox(height: 12),
           Text(
-            isCatalogEmpty ? 'لا توجد منتجات مسجلة في الكتالوج حالياً' : 'لا توجد منتجات مطابقة للبحث',
+            isCatalogEmpty
+                ? 'لا توجد منتجات مسجلة في الكتالوج حالياً'
+                : 'لا توجد منتجات مطابقة للبحث',
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
               color: cs.onSurface,
@@ -592,11 +642,13 @@ class _CatalogViewState extends State<_CatalogView> {
           Text(
             isCatalogEmpty
                 ? (widget.readOnly
-                    ? 'لم يتم تسجيل منتجات في الكتالوج من قِبل إدارة التسويق بعد.'
-                    : 'اضغط على "إضافة منتج للكتالوج" لإدخال اسم المنتج والسعر والباركود والصورة.')
+                      ? 'لم يتم تسجيل منتجات في الكتالوج من قِبل إدارة التسويق بعد.'
+                      : 'اضغط على "إضافة منتج للكتالوج" لإدخال اسم المنتج والسعر والباركود والصورة.')
                 : 'جرّب البحث بكلمة أخرى أو تغيير فلتر القسم.',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
           ),
         ],
       ),

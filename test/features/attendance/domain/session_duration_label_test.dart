@@ -21,10 +21,12 @@ void main() {
 
   test('closed: hh:mm', () {
     expect(
-      sessionDurationLabel(s(
-        const Duration(hours: 9),
-        worked: const Duration(hours: 8, minutes: 5),
-      )),
+      sessionDurationLabel(
+        s(
+          const Duration(hours: 9),
+          worked: const Duration(hours: 8, minutes: 5),
+        ),
+      ),
       '08:05',
     );
   });

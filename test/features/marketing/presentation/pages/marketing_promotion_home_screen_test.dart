@@ -98,8 +98,9 @@ void main() {
     mockPermissionsDataSource = MockPermissionsDataSource();
     streamController = StreamController<PrivateLabelPermissions?>.broadcast();
 
-    when(() => mockPermissionsDataSource.streamUserPermissions(any()))
-        .thenAnswer((_) => streamController.stream);
+    when(
+      () => mockPermissionsDataSource.streamUserPermissions(any()),
+    ).thenAnswer((_) => streamController.stream);
 
     if (di.sl.isRegistered<PrivateLabelPermissionsRemoteDataSource>()) {
       di.sl.unregister<PrivateLabelPermissionsRemoteDataSource>();
@@ -116,53 +117,58 @@ void main() {
     }
   });
 
-  testWidgets('MarketingPromotionHomeScreen renders clean shortcut card to Private Label tab and triggers onNavigateTab(3)', (tester) async {
-    final delegate = _createPromoDelegate();
-    int? navigatedTab;
+  testWidgets(
+    'MarketingPromotionHomeScreen renders clean shortcut card to Private Label tab and triggers onNavigateTab(3)',
+    (tester) async {
+      final delegate = _createPromoDelegate();
+      int? navigatedTab;
 
-    await tester.pumpWidget(
-      _buildTestApp(
-        MarketingPromotionHomeScreen(
-          delegate: delegate,
-          firestore: fakeFirestore,
-          onNavigateTab: (tabIndex) {
-            navigatedTab = tabIndex;
-          },
+      await tester.pumpWidget(
+        _buildTestApp(
+          MarketingPromotionHomeScreen(
+            delegate: delegate,
+            firestore: fakeFirestore,
+            onNavigateTab: (tabIndex) {
+              navigatedTab = tabIndex;
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    // Verify Welcome Duties banner
-    expect(find.text('متابعة تقارير الصور الميدانية'), findsOneWidget);
+      // Verify Welcome Duties banner
+      expect(find.text('متابعة تقارير الصور الميدانية'), findsOneWidget);
 
-    // Verify Live Pulse is visible
-    expect(find.text('المؤشرات والنبض اللحظي'), findsOneWidget);
+      // Verify Live Pulse is visible
+      expect(find.text('المؤشرات والنبض اللحظي'), findsOneWidget);
 
-    // Initially without permissions, shortcut card is not shown
-    expect(find.text('مركز العلامة الخاصة'), findsNothing);
+      // Initially without permissions, shortcut card is not shown
+      expect(find.text('مركز العلامة الخاصة'), findsNothing);
 
-    // Emit private label permissions
-    streamController.add(const PrivateLabelPermissions(
-      userId: 'promo123',
-      canCapture: true,
-      canReviewAudit: true,
-    ));
-    await tester.pump(Duration.zero);
-    await tester.pump();
+      // Emit private label permissions
+      streamController.add(
+        const PrivateLabelPermissions(
+          userId: 'promo123',
+          canCapture: true,
+          canReviewAudit: true,
+        ),
+      );
+      await tester.pump(Duration.zero);
+      await tester.pump();
 
-    // Verify shortcut card appears
-    expect(find.text('مركز العلامة الخاصة'), findsOneWidget);
-    expect(find.text('Private Label'), findsOneWidget);
-    expect(find.text('فتح'), findsOneWidget);
+      // Verify shortcut card appears
+      expect(find.text('مركز العلامة الخاصة'), findsOneWidget);
+      expect(find.text('Private Label'), findsOneWidget);
+      expect(find.text('فتح'), findsOneWidget);
 
-    // Tap on the shortcut card to navigate
-    await tester.tap(find.text('مركز العلامة الخاصة'));
-    await tester.pump();
+      // Tap on the shortcut card to navigate
+      await tester.tap(find.text('مركز العلامة الخاصة'));
+      await tester.pump();
 
-    // Verify onNavigateTab was called with 3 (the Private Label tab index)
-    expect(navigatedTab, equals(3));
-  });
+      // Verify onNavigateTab was called with 3 (the Private Label tab index)
+      expect(navigatedTab, equals(3));
+    },
+  );
 
   // TAS-937: on a 320dp phone with the font at 130% the title row of the
   // «Private Label Hub» card overflowed by ~95px. The «Private Label» chip
@@ -212,11 +218,13 @@ void main() {
               ),
             );
             await tester.pump();
-            streamController.add(const PrivateLabelPermissions(
-              userId: 'promo123',
-              canCapture: true,
-              canReviewAudit: true,
-            ));
+            streamController.add(
+              const PrivateLabelPermissions(
+                userId: 'promo123',
+                canCapture: true,
+                canReviewAudit: true,
+              ),
+            );
             await tester.pump(Duration.zero);
             await tester.pump();
 
@@ -262,11 +270,13 @@ void main() {
 
     // Each permissions event calls setState on the screen and rebuilds it.
     for (var i = 0; i < 3; i++) {
-      streamController.add(PrivateLabelPermissions(
-        userId: 'promo123',
-        canCapture: i.isEven,
-        canReviewAudit: true,
-      ));
+      streamController.add(
+        PrivateLabelPermissions(
+          userId: 'promo123',
+          canCapture: i.isEven,
+          canReviewAudit: true,
+        ),
+      );
       await tester.pump(Duration.zero);
       await tester.pump();
     }

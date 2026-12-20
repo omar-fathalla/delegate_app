@@ -44,7 +44,11 @@ String hrFormatTime(DateTime t, [AppLocalizations? l10n]) {
 /// from another day than [day] (a session carried over from yesterday) says
 /// «من الأمس», like the attendance tab; there only the time is kept LTR. The
 /// same-day text stays exactly as before.
-String hrCheckInLabel(DateTime checkIn, DateTime day, [AppLocalizations? l10n]) {
+String hrCheckInLabel(
+  DateTime checkIn,
+  DateTime day, [
+  AppLocalizations? l10n,
+]) {
   final t = hrFormatTime(checkIn, l10n);
   if (sameDay(checkIn, day)) return t;
   final ltr = Bidi.ltr(t);
@@ -370,7 +374,9 @@ class _StatsRow extends StatelessWidget {
               icon: Icons.how_to_reg_rounded,
               label: AppLocalizations.of(context)!.hrShellAttended,
               value: known ? '${summary.attended}' : '—',
-              suffix: known ? AppLocalizations.of(context)!.hrShellOfTotal(summary.total) : null,
+              suffix: known
+                  ? AppLocalizations.of(context)!.hrShellOfTotal(summary.total)
+                  : null,
               footer: Row(
                 children: [
                   Expanded(
@@ -632,7 +638,9 @@ class _FilterBar extends StatelessWidget {
       side: BorderSide(
         color: selected ? Colors.transparent : cs.outlineVariant,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.chip)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HrRadius.chip),
+      ),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       onSelected: enabled ? (_) => onPresenceChanged(value) : null,
     );
@@ -680,10 +688,7 @@ class _ChainFilterChip extends StatelessWidget {
           selected == null,
         ),
         // TAS-941: the label is translated, the value stays the raw name.
-        for (final c in hrChainsByLabel(
-          chains,
-          AppLocalizations.of(context),
-        ))
+        for (final c in hrChainsByLabel(chains, AppLocalizations.of(context)))
           _item(
             context,
             c,
@@ -790,7 +795,10 @@ class _SearchField extends StatelessWidget {
         controller: controller,
         enabled: enabled,
         onChanged: (_) => onChanged(),
-        style: const TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.normal),
+        style: const TextStyle(
+          fontSize: HrFont.body,
+          fontWeight: FontWeight.normal,
+        ),
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           isDense: true,
@@ -977,7 +985,10 @@ class _ChainCell extends StatelessWidget {
                 branch,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: HrFont.body, color: cs.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: HrFont.body,
+                  color: cs.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1074,7 +1085,9 @@ class _AttendanceTable extends StatelessWidget {
                     chain: hrRecordChain(rows[i], branches),
                     branch: hrBranchLabel(rows[i].branchName),
                   ),
-                  _TimeText(hrCheckInLabel(rows[i].checkInTime!, recordsDay, l10n)),
+                  _TimeText(
+                    hrCheckInLabel(rows[i].checkInTime!, recordsDay, l10n),
+                  ),
                   rows[i].isPresent
                       ? const Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -1156,7 +1169,9 @@ class _Pagination extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            AppLocalizations.of(context)!.hrShellPageRange(start + 1, end, total),
+            AppLocalizations.of(
+              context,
+            )!.hrShellPageRange(start + 1, end, total),
             key: const ValueKey('hr_home_page_label'),
             style: TextStyle(
               fontSize: HrFont.body,
@@ -1244,7 +1259,9 @@ class _AttendanceList extends StatelessWidget {
               child: Text(
                 showAll
                     ? AppLocalizations.of(context)!.hrShellShowLess
-                    : AppLocalizations.of(context)!.hrShellShowAllPresent(rows.length),
+                    : AppLocalizations.of(
+                        context,
+                      )!.hrShellShowAllPresent(rows.length),
                 style: const TextStyle(
                   fontSize: HrFont.body,
                   fontWeight: FontWeight.w600,
@@ -1480,7 +1497,9 @@ class _ErrorPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            AppLocalizations.of(context)!.hrShellErrorCode(hrAttendanceErrorCode(message)),
+            AppLocalizations.of(
+              context,
+            )!.hrShellErrorCode(hrAttendanceErrorCode(message)),
             key: const ValueKey('hr_home_error_code'),
             style: TextStyle(
               fontSize: HrFont.labelMedium,
@@ -1514,7 +1533,10 @@ class _NoMatches extends StatelessWidget {
           Text(
             AppLocalizations.of(context)!.hrShellNoFilterMatches,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: HrFont.titleMedium, color: cs.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: HrFont.titleMedium,
+              color: cs.onSurfaceVariant,
+            ),
           ),
         ],
       ),

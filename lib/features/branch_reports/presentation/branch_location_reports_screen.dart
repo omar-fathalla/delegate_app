@@ -438,8 +438,9 @@ class BranchReportMapPage extends StatelessWidget {
           radius: report.branchRadius!,
           strokeWidth: 2,
           strokeColor: Theme.of(context).colorScheme.primary,
-          fillColor: Theme.of(context).colorScheme.primary
-              .withValues(alpha: 0.12),
+          fillColor: Theme.of(
+            context,
+          ).colorScheme.primary.withValues(alpha: 0.12),
         ),
     };
     return Scaffold(

@@ -150,60 +150,62 @@ void main() {
     });
   });
 
-  test('TAS-980: a chain admin with no company opens a delegate of its chain',
-      () async {
-    final fs = await _store();
-    await fs.collection('users').doc('d-chain').set({
-      ..._delegateDoc('مندوب السلسلة', company: 'co-alpha'),
-      'organizationUID': 'o-chain',
-    });
-    await fs.collection('users').doc('d-multi').set({
-      ..._delegateDoc('مندوب متعدد', company: 'co-gamma'),
-      'organizationUID': 'o-first',
-      'organizationUIDs': ['o-first', 'o-chain'],
-    });
-    await fs.collection('users').doc('d-other-chain').set({
-      ..._delegateDoc('مندوب سلسلة أخرى', company: 'co-alpha'),
-      'organizationUID': 'o-other',
-    });
-    final chainAdmin = _hr(org: 'o-chain', company: '');
-    expect(
-      (await loadHrDelegateForDetailUrl(
-        firestore: fs,
-        delegateId: 'd-chain',
-        hrDelegate: chainAdmin,
-      ))?.uid,
-      'd-chain',
-    );
-    expect(
-      (await loadHrDelegateForDetailUrl(
-        firestore: fs,
-        delegateId: 'd-multi',
-        hrDelegate: chainAdmin,
-      ))?.uid,
-      'd-multi',
-    );
-    for (final id in ['d-other-chain', 'd-profile', 'd-missing', ' ']) {
+  test(
+    'TAS-980: a chain admin with no company opens a delegate of its chain',
+    () async {
+      final fs = await _store();
+      await fs.collection('users').doc('d-chain').set({
+        ..._delegateDoc('مندوب السلسلة', company: 'co-alpha'),
+        'organizationUID': 'o-chain',
+      });
+      await fs.collection('users').doc('d-multi').set({
+        ..._delegateDoc('مندوب متعدد', company: 'co-gamma'),
+        'organizationUID': 'o-first',
+        'organizationUIDs': ['o-first', 'o-chain'],
+      });
+      await fs.collection('users').doc('d-other-chain').set({
+        ..._delegateDoc('مندوب سلسلة أخرى', company: 'co-alpha'),
+        'organizationUID': 'o-other',
+      });
+      final chainAdmin = _hr(org: 'o-chain', company: '');
+      expect(
+        (await loadHrDelegateForDetailUrl(
+          firestore: fs,
+          delegateId: 'd-chain',
+          hrDelegate: chainAdmin,
+        ))?.uid,
+        'd-chain',
+      );
+      expect(
+        (await loadHrDelegateForDetailUrl(
+          firestore: fs,
+          delegateId: 'd-multi',
+          hrDelegate: chainAdmin,
+        ))?.uid,
+        'd-multi',
+      );
+      for (final id in ['d-other-chain', 'd-profile', 'd-missing', ' ']) {
+        expect(
+          await loadHrDelegateForDetailUrl(
+            firestore: fs,
+            delegateId: id,
+            hrDelegate: chainAdmin,
+          ),
+          isNull,
+          reason: id,
+        );
+      }
+      // Neither a company nor a chain: nothing.
       expect(
         await loadHrDelegateForDetailUrl(
           firestore: fs,
-          delegateId: id,
-          hrDelegate: chainAdmin,
+          delegateId: 'd-chain',
+          hrDelegate: _hr(org: '', company: ''),
         ),
         isNull,
-        reason: id,
       );
-    }
-    // Neither a company nor a chain: nothing.
-    expect(
-      await loadHrDelegateForDetailUrl(
-        firestore: fs,
-        delegateId: 'd-chain',
-        hrDelegate: _hr(org: '', company: ''),
-      ),
-      isNull,
-    );
-  });
+    },
+  );
 
   test('TAS-991: a chain admin opens a delegate linked only by '
       'organizationUIDs from its copy in the chain', () async {
@@ -284,7 +286,10 @@ void main() {
       addTearDown(t.view.resetDevicePixelRatio);
       final key = GlobalKey<NavigatorState>();
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: HrInnerPageHost(
             navigatorKey: key,
             parentTitle: 'الحضور والانصراف',

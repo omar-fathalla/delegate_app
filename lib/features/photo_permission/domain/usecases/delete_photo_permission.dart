@@ -4,7 +4,8 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import '../repositories/photo_permission_repository.dart';
 
-class DeletePhotoPermission implements UseCase<void, DeletePhotoPermissionParams> {
+class DeletePhotoPermission
+    implements UseCase<void, DeletePhotoPermissionParams> {
   final PhotoPermissionRepository repository;
 
   DeletePhotoPermission(this.repository);
@@ -31,9 +32,5 @@ class DeletePhotoPermissionParams extends Equatable {
   });
 
   @override
-  List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        permissionId,
-      ];
+  List<Object?> get props => [organizationUID, companyUID, permissionId];
 }

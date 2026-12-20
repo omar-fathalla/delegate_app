@@ -1346,7 +1346,12 @@ class _BranchHomeViewState extends State<_BranchHomeView>
             return KeyedSubtree(
               key: ValueKey('delegate_${branchName}_$delegateId'),
               child: Container(
-                margin: EdgeInsetsDirectional.fromSTEB(16, 0, 16, isLast ? 8 : 0),
+                margin: EdgeInsetsDirectional.fromSTEB(
+                  16,
+                  0,
+                  16,
+                  isLast ? 8 : 0,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerLow,
                   border: Border(
@@ -2281,6 +2286,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
   List<Map<String, String>> _organizations = [];
   String? _selectedOrgUID;
   bool _loading = true;
+
   /// TAS-916: set when the Firestore web client died; the reload message is
   /// resolved in `build` like [_loadFailed].
   bool _clientDead = false;
@@ -2865,10 +2871,10 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
                           shownName,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
-                            fontWeight: isAlreadyAdded
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
+                                fontWeight: isAlreadyAdded
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
                         ),
                         trailing: isAlreadyAdded
                             ? Row(
@@ -3099,7 +3105,10 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
         Navigator.of(context).pop();
         // The Arabic file name is isolated, so its date and `.csv` keep
         // their order inside the English sentence.
-        showTashilSnackBar(context, _l10n.mktExportSuccess(Bidi.auto(fileName)));
+        showTashilSnackBar(
+          context,
+          _l10n.mktExportSuccess(Bidi.auto(fileName)),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -3276,51 +3285,55 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                           builder: (context, rowConstraints) {
                             final rowWidth = rowConstraints.maxWidth;
                             return Row(
-                          children: [
-                            // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis). TAS-912: the count chip keeps its
-                            // width up to 40% of the row, then wraps.
-                            Expanded(
-                              child: Text(
-                                _l10n.mktExportNotCheckedOutTitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const SizedBox(width: TashilSpacing.sm),
-                            // TAS-912: the chip never takes more than 40% of
-                            // the row; a long count («999 delegates» at x2.0)
-                            // wraps inside it instead of overflowing.
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: rowWidth * 0.4,
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: semantic.warningContainer,
-                                  borderRadius: BorderRadius.circular(
-                                    TashilRadius.medium,
+                              children: [
+                                // TAS-848: the title shrinks (2 lines, then
+                                // ellipsis). TAS-912: the count chip keeps its
+                                // width up to 40% of the row, then wraps.
+                                Expanded(
+                                  child: Text(
+                                    _l10n.mktExportNotCheckedOutTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                child: Text(
-                                  _l10n.mktExportPresentCount(presentCount),
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: semantic.onWarningContainer,
-                                        fontWeight: FontWeight.bold,
+                                const SizedBox(width: TashilSpacing.sm),
+                                // TAS-912: the chip never takes more than 40% of
+                                // the row; a long count («999 delegates» at x2.0)
+                                // wraps inside it instead of overflowing.
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: rowWidth * 0.4,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: semantic.warningContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        TashilRadius.medium,
                                       ),
+                                    ),
+                                    child: Text(
+                                      _l10n.mktExportPresentCount(presentCount),
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            color: semantic.onWarningContainer,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ],
-                        );
+                              ],
+                            );
                           },
                         ),
                         const SizedBox(height: 3),
@@ -3394,51 +3407,55 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                           builder: (context, rowConstraints) {
                             final rowWidth = rowConstraints.maxWidth;
                             return Row(
-                          children: [
-                            // TAS-848: the title shrinks (2 lines, then
-                            // ellipsis). TAS-912: the count chip keeps its
-                            // width up to 40% of the row, then wraps.
-                            Expanded(
-                              child: Text(
-                                _l10n.mktExportFullTitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            const SizedBox(width: TashilSpacing.sm),
-                            // TAS-912: the chip never takes more than 40% of
-                            // the row; a long count («999 delegates» at x2.0)
-                            // wraps inside it instead of overflowing.
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: rowWidth * 0.4,
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: semantic.successContainer,
-                                  borderRadius: BorderRadius.circular(
-                                    TashilRadius.medium,
+                              children: [
+                                // TAS-848: the title shrinks (2 lines, then
+                                // ellipsis). TAS-912: the count chip keeps its
+                                // width up to 40% of the row, then wraps.
+                                Expanded(
+                                  child: Text(
+                                    _l10n.mktExportFullTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                 ),
-                                child: Text(
-                                  _l10n.mktExportDelegateCount(totalCount),
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: semantic.onSuccessContainer,
-                                        fontWeight: FontWeight.bold,
+                                const SizedBox(width: TashilSpacing.sm),
+                                // TAS-912: the chip never takes more than 40% of
+                                // the row; a long count («999 delegates» at x2.0)
+                                // wraps inside it instead of overflowing.
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: rowWidth * 0.4,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: semantic.successContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        TashilRadius.medium,
                                       ),
+                                    ),
+                                    child: Text(
+                                      _l10n.mktExportDelegateCount(totalCount),
+                                      textAlign: TextAlign.center,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelMedium
+                                          ?.copyWith(
+                                            color: semantic.onSuccessContainer,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ],
-                        );
+                              ],
+                            );
                           },
                         ),
                         const SizedBox(height: 3),
@@ -3495,25 +3512,27 @@ class _ExportExcelBottomSheetState extends State<_ExportExcelBottomSheet> {
                           : FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.file_download_rounded,
-                                  size: 18,
-                                  color: semantic.success,
-                                ),
-                                const SizedBox(width: TashilSpacing.sm),
-                                Text(
-                                  _l10n.mktExportButton,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: semantic.success,
-                                      ),
-                                ),
-                              ],
-                            ),
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.file_download_rounded,
+                                    size: 18,
+                                    color: semantic.success,
+                                  ),
+                                  const SizedBox(width: TashilSpacing.sm),
+                                  Text(
+                                    _l10n.mktExportButton,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: semantic.success,
+                                        ),
+                                  ),
+                                ],
+                              ),
                             ),
                     ),
                   ),

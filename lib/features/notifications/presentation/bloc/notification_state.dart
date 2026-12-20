@@ -70,8 +70,12 @@ class NotificationLoaded extends NotificationState {
   }
 
   @override
-  List<Object?> get props =>
-      [notifications, unreadCount, deleteResult, markAllReadFailureId];
+  List<Object?> get props => [
+    notifications,
+    unreadCount,
+    deleteResult,
+    markAllReadFailureId,
+  ];
 }
 
 class NotificationError extends NotificationState {

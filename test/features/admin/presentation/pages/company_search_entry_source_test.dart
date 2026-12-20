@@ -11,8 +11,11 @@ void main() {
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))
-        .where((f) => RegExp(r"pushNamed\([^)]*'/admin/company-search'")
-            .hasMatch(f.readAsStringSync()))
+        .where(
+          (f) => RegExp(
+            r"pushNamed\([^)]*'/admin/company-search'",
+          ).hasMatch(f.readAsStringSync()),
+        )
         .map((f) => f.path)
         .toList();
     expect(hits, isEmpty);
@@ -31,13 +34,17 @@ void main() {
       'lib/features/admin/presentation/pages/admin_home_screen.dart',
     ).readAsStringSync();
     expect(src, contains("Key('admin_quick_company_search')"));
-    expect(src, contains("context.push(\n                '/admin/company-search',"));
+    // Whitespace-insensitive: dart format decides where the call breaks.
+    expect(src, matches(RegExp(r"context\.push\(\s*'/admin/company-search',")));
     expect(src, contains('extra: adminDelegate.organizationUID'));
   });
 
   test('the go_router table still declares /admin/company-search', () {
     final src = File('lib/config/routes/app_router.dart').readAsStringSync();
     expect(src, contains("path: '/admin/company-search'"));
-    expect(src, contains('CompanySearchScreen(organizationUID: organizationUID)'));
+    expect(
+      src,
+      contains('CompanySearchScreen(organizationUID: organizationUID)'),
+    );
   });
 }

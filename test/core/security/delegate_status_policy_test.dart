@@ -194,27 +194,30 @@ void main() {
         );
       }
     });
-    test('chain admin does not see reactivate on billing / expiry / unknown', () {
-      for (final reason in <String?>[
-        'billing_cycle_reset',
-        'subscription_expired',
-        'activate',
-        'foo',
-        '',
-        null,
-      ]) {
-        expect(
-          delegateHoldShowsReactivate(
-            canSetHold: true,
-            delegateSuspended: true,
-            viewerRole: UserRole.organizationAdmin,
-            statusReason: reason,
-          ),
-          isFalse,
-          reason: '$reason',
-        );
-      }
-    });
+    test(
+      'chain admin does not see reactivate on billing / expiry / unknown',
+      () {
+        for (final reason in <String?>[
+          'billing_cycle_reset',
+          'subscription_expired',
+          'activate',
+          'foo',
+          '',
+          null,
+        ]) {
+          expect(
+            delegateHoldShowsReactivate(
+              canSetHold: true,
+              delegateSuspended: true,
+              viewerRole: UserRole.organizationAdmin,
+              statusReason: reason,
+            ),
+            isFalse,
+            reason: '$reason',
+          );
+        }
+      },
+    );
     test('chain admin out of scope (canSetHold false) sees nothing', () {
       expect(
         delegateHoldShowsReactivate(

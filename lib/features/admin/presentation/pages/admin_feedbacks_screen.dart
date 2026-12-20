@@ -55,7 +55,11 @@ class _AdminFeedbacksView extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 48,
+                    color: colorScheme.error,
+                  ),
                   const SizedBox(height: 16),
                   Text(state.message, textAlign: TextAlign.center),
                   const SizedBox(height: 16),
@@ -314,8 +318,8 @@ class _AdminFeedbacksView extends StatelessWidget {
             ),
             onPressed: () {
               context.read<AdminFeedbackBloc>().add(
-                    DeleteFeedbackEvent(feedback.id ?? ''),
-                  );
+                DeleteFeedbackEvent(feedback.id ?? ''),
+              );
               Navigator.pop(context);
             },
             child: const Text('حذف'),

@@ -75,10 +75,7 @@ class PhotoUploadSuccess extends PhotoPermissionState {
   final CapturedPhoto photo;
   final bool isOffline;
 
-  const PhotoUploadSuccess({
-    required this.photo,
-    this.isOffline = false,
-  });
+  const PhotoUploadSuccess({required this.photo, this.isOffline = false});
 
   @override
   List<Object?> get props => [photo, isOffline];
@@ -165,5 +162,10 @@ class PhotoBatchUploadSuccess extends PhotoPermissionState {
   });
 
   @override
-  List<Object?> get props => [uploadedCount, isOffline, failedFiles, problemCode];
+  List<Object?> get props => [
+    uploadedCount,
+    isOffline,
+    failedFiles,
+    problemCode,
+  ];
 }

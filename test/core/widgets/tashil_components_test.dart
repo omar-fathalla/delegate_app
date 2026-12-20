@@ -5,8 +5,9 @@ import 'package:delegate_app/core/widgets/tashil_icon_button.dart';
 
 void main() {
   group('TashilConnectedButtonGroup Widget Tests', () {
-    testWidgets('renders items with single-icon rule and triggers callback',
-        (tester) async {
+    testWidgets('renders items with single-icon rule and triggers callback', (
+      tester,
+    ) async {
       String selected = 'all';
 
       await tester.pumpWidget(
@@ -52,8 +53,9 @@ void main() {
   });
 
   group('TashilIconButton Widget Tests', () {
-    testWidgets('renders circular M3 button with correct icon and tooltip',
-        (tester) async {
+    testWidgets('renders circular M3 button with correct icon and tooltip', (
+      tester,
+    ) async {
       bool tapped = false;
 
       await tester.pumpWidget(
@@ -78,11 +80,7 @@ void main() {
 
     testWidgets('shaded close button conforms to M3 rules', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: TashilIconButton.close(),
-          ),
-        ),
+        const MaterialApp(home: Scaffold(body: TashilIconButton.close())),
       );
 
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);

@@ -22,7 +22,10 @@ class _MockBloc extends MockBloc<FeedbackEvent, FeedbackState>
 
 class _FakeEvent extends Fake implements FeedbackEvent {}
 
-Delegate _user({UserRole role = UserRole.delegate, DelegatePosition position = DelegatePosition.promoter}) => Delegate(
+Delegate _user({
+  UserRole role = UserRole.delegate,
+  DelegatePosition position = DelegatePosition.promoter,
+}) => Delegate(
   uid: 'seed-fake-u',
   firstName: 'مستخدم',
   middleName: '',

@@ -18,16 +18,18 @@ class _Probe extends StatefulWidget {
 class _ProbeState extends State<_Probe> {
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onReady(context));
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.onReady(context),
+    );
     return const SizedBox.expand();
   }
 }
 
 Future<void> _run(WidgetTester t, {required bool fail}) async {
   BuildContext? ctx;
-  await t.pumpWidget(MaterialApp(
-    home: Scaffold(body: _Probe((c) => ctx ??= c)),
-  ));
+  await t.pumpWidget(
+    MaterialApp(home: Scaffold(body: _Probe((c) => ctx ??= c))),
+  );
   await t.pump();
   final gate = Completer<void>();
   final done = clearMockFlagAndReport(
@@ -37,9 +39,11 @@ Future<void> _run(WidgetTester t, {required bool fail}) async {
     failureText: 'clear failed',
   );
   // The screen is rebuilt with a new State while the write runs.
-  await t.pumpWidget(MaterialApp(
-    home: Scaffold(body: _Probe((_) {}, key: UniqueKey())),
-  ));
+  await t.pumpWidget(
+    MaterialApp(
+      home: Scaffold(body: _Probe((_) {}, key: UniqueKey())),
+    ),
+  );
   expect(ctx!.mounted, isFalse);
   fail ? gate.completeError(StateError('x')) : gate.complete();
   await done;
@@ -48,6 +52,12 @@ Future<void> _run(WidgetTester t, {required bool fail}) async {
 }
 
 void main() {
-  testWidgets('success message shows after the State was replaced', (t) => _run(t, fail: false));
-  testWidgets('failure message shows after the State was replaced', (t) => _run(t, fail: true));
+  testWidgets(
+    'success message shows after the State was replaced',
+    (t) => _run(t, fail: false),
+  );
+  testWidgets(
+    'failure message shows after the State was replaced',
+    (t) => _run(t, fail: true),
+  );
 }

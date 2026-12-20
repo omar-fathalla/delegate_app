@@ -50,19 +50,22 @@ void main() {
       expect(t.at.isUtc, isTrue);
     });
 
-    test('synced, phone clock moved by more than 10 minutes: still trusted', () {
-      final t = decideTrustedNow(
-        syncedThisRun: true,
-        baseServerMs: server,
-        bootAtSyncMs: 5 * hour,
-        bootNowMs: 5 * hour + 3 * minute,
-        stopwatchMs: 3 * minute,
-        wallNowMs: server - 5 * hour, // user set the clock back 5 h
-        offline: noOffline,
-      );
-      expect(t.trusted, isTrue);
-      expect(t.at.millisecondsSinceEpoch, server + 3 * minute);
-    });
+    test(
+      'synced, phone clock moved by more than 10 minutes: still trusted',
+      () {
+        final t = decideTrustedNow(
+          syncedThisRun: true,
+          baseServerMs: server,
+          bootAtSyncMs: 5 * hour,
+          bootNowMs: 5 * hour + 3 * minute,
+          stopwatchMs: 3 * minute,
+          wallNowMs: server - 5 * hour, // user set the clock back 5 h
+          offline: noOffline,
+        );
+        expect(t.trusted, isTrue);
+        expect(t.at.millisecondsSinceEpoch, server + 3 * minute);
+      },
+    );
 
     test('synced, no boot clock (web, tests): stopwatch, trusted', () {
       final t = decideTrustedNow(
@@ -85,25 +88,30 @@ void main() {
       wallMs: server,
     );
 
-    TrustedNow offline({required int bootNow, required int wallNow,
-        TrustedTimeAnchor? a}) =>
-        decideTrustedNow(
-          syncedThisRun: false,
-          baseServerMs: 0,
-          bootAtSyncMs: null,
-          bootNowMs: null,
-          stopwatchMs: 0,
-          wallNowMs: wallNow,
-          offline: () => decideOfflineCapture(
-            anchor: a,
-            bootNowMs: bootNow,
-            wallNowMs: wallNow,
-          ),
-        );
+    TrustedNow offline({
+      required int bootNow,
+      required int wallNow,
+      TrustedTimeAnchor? a,
+    }) => decideTrustedNow(
+      syncedThisRun: false,
+      baseServerMs: 0,
+      bootAtSyncMs: null,
+      bootNowMs: null,
+      stopwatchMs: 0,
+      wallNowMs: wallNow,
+      offline: () => decideOfflineCapture(
+        anchor: a,
+        bootNowMs: bootNow,
+        wallNowMs: wallNow,
+      ),
+    );
 
     test('not synced, trusted anchor: anchor time, trusted', () {
       final t = offline(
-          a: anchor, bootNow: 6 * hour, wallNow: server + 1 * hour + 10);
+        a: anchor,
+        bootNow: 6 * hour,
+        wallNow: server + 1 * hour + 10,
+      );
       expect(t.trusted, isTrue);
       expect(t.at.millisecondsSinceEpoch, server + 1 * hour);
       expect(t.at.isUtc, isTrue);
@@ -167,8 +175,10 @@ void main() {
         t.at.difference(DateTime.now()).inSeconds.abs(),
         lessThanOrEqualTo(2),
       );
-      expect(s.now.difference(DateTime.now()).inSeconds.abs(),
-          lessThanOrEqualTo(2));
+      expect(
+        s.now.difference(DateTime.now()).inSeconds.abs(),
+        lessThanOrEqualTo(2),
+      );
     });
 
     test('synced, then the phone sleeps 2 h: nowWithTrust and now count it '

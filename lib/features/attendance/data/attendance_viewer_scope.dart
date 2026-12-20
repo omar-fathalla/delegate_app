@@ -99,30 +99,54 @@ const String kAttendanceViewerClaimsFailedMessage =
 // in step: a role missing here gets `denied`, a role missing there gets
 // permission-denied.
 const Set<String> _globalRoles = {
-  'super-admin', 'super_admin', 'superadmin', 'superAdmin', 'Super-Admin',
+  'super-admin',
+  'super_admin',
+  'superadmin',
+  'superAdmin',
+  'Super-Admin',
   'SUPER_ADMIN',
-  'technical_support', 'technical-support', 'technicalSupport',
-  'technicalsupport', 'tech_support', 'techsupport',
+  'technical_support',
+  'technical-support',
+  'technicalSupport',
+  'technicalsupport',
+  'tech_support',
+  'techsupport',
 };
 
 const Set<String> _companyRoles = {
-  'company-admin', 'company_admin', 'companyadmin', 'admin', 'supervisor',
+  'company-admin',
+  'company_admin',
+  'companyadmin',
+  'admin',
+  'supervisor',
   'company_supervisor',
-  'hr', 'company-hr', 'company_hr', 'human_resources',
-  'accountant', 'accounting', 'account_admin',
+  'hr',
+  'company-hr',
+  'company_hr',
+  'human_resources',
+  'accountant',
+  'accounting',
+  'account_admin',
   ..._branchesMarketingRoles,
 };
 
 const Set<String> _orgRoles = {
-  'organization-admin', 'organization_admin', 'organizationadmin',
+  'organization-admin',
+  'organization_admin',
+  'organizationadmin',
   'organizationAdmin',
-  'marketing', 'marketing_promotion', 'marketingpromotion',
+  'marketing',
+  'marketing_promotion',
+  'marketingpromotion',
   'marketingPromotion',
 };
 
 const Set<String> _branchesMarketingRoles = {
-  'branches_marketing', 'branches-marketing', 'branches_marketing_manager',
-  'branches-marketing-manager', 'branchesmarketingmanager',
+  'branches_marketing',
+  'branches-marketing',
+  'branches_marketing_manager',
+  'branches-marketing-manager',
+  'branchesmarketingmanager',
   'branchesMarketingManager',
 };
 

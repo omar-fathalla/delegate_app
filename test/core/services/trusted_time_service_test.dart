@@ -8,10 +8,7 @@ void main() {
       final now = service.now;
       final localNow = DateTime.now();
 
-      expect(
-        now.difference(localNow).inSeconds.abs(),
-        lessThanOrEqualTo(2),
-      );
+      expect(now.difference(localNow).inSeconds.abs(), lessThanOrEqualTo(2));
 
       service.dispose();
     });

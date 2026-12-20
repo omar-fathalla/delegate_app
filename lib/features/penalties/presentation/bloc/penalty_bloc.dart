@@ -68,7 +68,8 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     );
     result.fold(
       (failure) => emit(PenaltyActionFailedState(failure.message)),
-      (_) => emit(PenaltyActionSuccessState(respondSuccessMessage(event.action))),
+      (_) =>
+          emit(PenaltyActionSuccessState(respondSuccessMessage(event.action))),
     );
   }
 
@@ -91,28 +92,27 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
             fullName: event.delegate.fullName,
           );
 
-    result.fold(
-      (failure) => emit(PenaltyErrorState(failure.message)),
-      (penalties) {
-        double totalFine = 0.0;
-        double deductedFine = 0.0;
-        for (var p in penalties) {
-          if (p.status != PenaltyStatus.cancelled) {
-            totalFine += p.fineAmount;
-          }
-          if (p.status == PenaltyStatus.deducted) {
-            deductedFine += p.fineAmount;
-          }
+    result.fold((failure) => emit(PenaltyErrorState(failure.message)), (
+      penalties,
+    ) {
+      double totalFine = 0.0;
+      double deductedFine = 0.0;
+      for (var p in penalties) {
+        if (p.status != PenaltyStatus.cancelled) {
+          totalFine += p.fineAmount;
         }
-        emit(
-          PenaltyLoadedState(
-            penalties: penalties,
-            totalFineAmount: totalFine,
-            deductedAmount: deductedFine,
-          ),
-        );
-      },
-    );
+        if (p.status == PenaltyStatus.deducted) {
+          deductedFine += p.fineAmount;
+        }
+      }
+      emit(
+        PenaltyLoadedState(
+          penalties: penalties,
+          totalFineAmount: totalFine,
+          deductedAmount: deductedFine,
+        ),
+      );
+    });
   }
 
   Future<void> _onLoadCompanyPenalties(
@@ -125,28 +125,27 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
       organizationId: event.organizationId,
     );
 
-    result.fold(
-      (failure) => emit(PenaltyErrorState(failure.message)),
-      (penalties) {
-        double totalFine = 0.0;
-        double deductedFine = 0.0;
-        for (var p in penalties) {
-          if (p.status != PenaltyStatus.cancelled) {
-            totalFine += p.fineAmount;
-          }
-          if (p.status == PenaltyStatus.deducted) {
-            deductedFine += p.fineAmount;
-          }
+    result.fold((failure) => emit(PenaltyErrorState(failure.message)), (
+      penalties,
+    ) {
+      double totalFine = 0.0;
+      double deductedFine = 0.0;
+      for (var p in penalties) {
+        if (p.status != PenaltyStatus.cancelled) {
+          totalFine += p.fineAmount;
         }
-        emit(
-          PenaltyLoadedState(
-            penalties: penalties,
-            totalFineAmount: totalFine,
-            deductedAmount: deductedFine,
-          ),
-        );
-      },
-    );
+        if (p.status == PenaltyStatus.deducted) {
+          deductedFine += p.fineAmount;
+        }
+      }
+      emit(
+        PenaltyLoadedState(
+          penalties: penalties,
+          totalFineAmount: totalFine,
+          deductedAmount: deductedFine,
+        ),
+      );
+    });
   }
 
   Future<void> _onLoadAllPenalties(
@@ -156,28 +155,27 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     emit(PenaltyLoadingState());
     final result = await getAllPenaltiesUseCase();
 
-    result.fold(
-      (failure) => emit(PenaltyErrorState(failure.message)),
-      (penalties) {
-        double totalFine = 0.0;
-        double deductedFine = 0.0;
-        for (var p in penalties) {
-          if (p.status != PenaltyStatus.cancelled) {
-            totalFine += p.fineAmount;
-          }
-          if (p.status == PenaltyStatus.deducted) {
-            deductedFine += p.fineAmount;
-          }
+    result.fold((failure) => emit(PenaltyErrorState(failure.message)), (
+      penalties,
+    ) {
+      double totalFine = 0.0;
+      double deductedFine = 0.0;
+      for (var p in penalties) {
+        if (p.status != PenaltyStatus.cancelled) {
+          totalFine += p.fineAmount;
         }
-        emit(
-          PenaltyLoadedState(
-            penalties: penalties,
-            totalFineAmount: totalFine,
-            deductedAmount: deductedFine,
-          ),
-        );
-      },
-    );
+        if (p.status == PenaltyStatus.deducted) {
+          deductedFine += p.fineAmount;
+        }
+      }
+      emit(
+        PenaltyLoadedState(
+          penalties: penalties,
+          totalFineAmount: totalFine,
+          deductedAmount: deductedFine,
+        ),
+      );
+    });
   }
 
   Future<void> _onLoadOwnPenalties(
@@ -191,28 +189,27 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
       phoneNumber: event.user.phoneNumber,
     );
 
-    result.fold(
-      (failure) => emit(PenaltyErrorState(failure.message)),
-      (penalties) {
-        double totalFine = 0.0;
-        double deductedFine = 0.0;
-        for (var p in penalties) {
-          if (p.status != PenaltyStatus.cancelled) {
-            totalFine += p.fineAmount;
-          }
-          if (p.status == PenaltyStatus.deducted) {
-            deductedFine += p.fineAmount;
-          }
+    result.fold((failure) => emit(PenaltyErrorState(failure.message)), (
+      penalties,
+    ) {
+      double totalFine = 0.0;
+      double deductedFine = 0.0;
+      for (var p in penalties) {
+        if (p.status != PenaltyStatus.cancelled) {
+          totalFine += p.fineAmount;
         }
-        emit(
-          PenaltyLoadedState(
-            penalties: penalties,
-            totalFineAmount: totalFine,
-            deductedAmount: deductedFine,
-          ),
-        );
-      },
-    );
+        if (p.status == PenaltyStatus.deducted) {
+          deductedFine += p.fineAmount;
+        }
+      }
+      emit(
+        PenaltyLoadedState(
+          penalties: penalties,
+          totalFineAmount: totalFine,
+          deductedAmount: deductedFine,
+        ),
+      );
+    });
   }
 
   Future<void> _onCreatePenaltyRequested(
@@ -222,7 +219,9 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     emit(PenaltyLoadingState());
 
     try {
-      final List<EvidenceFile> uploadedEvidences = [...event.penalty.evidenceFiles];
+      final List<EvidenceFile> uploadedEvidences = [
+        ...event.penalty.evidenceFiles,
+      ];
 
       for (var file in event.evidenceFilesToUpload) {
         final uploadRes = await repository.uploadEvidenceFile(
@@ -263,7 +262,9 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
 
       result.fold(
         (failure) => emit(PenaltyErrorState(failure.message)),
-        (_) => emit(const PenaltyActionSuccessState('تم تسجيل الغرامة والمخالفة بنجاح.')),
+        (_) => emit(
+          const PenaltyActionSuccessState('تم تسجيل الغرامة والمخالفة بنجاح.'),
+        ),
       );
     } catch (e) {
       emit(PenaltyErrorState('فشل في تسجيل المخالفة: $e'));
@@ -277,7 +278,9 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
     emit(PenaltyLoadingState());
 
     try {
-      final List<EvidenceFile> updatedEvidences = [...event.penalty.evidenceFiles];
+      final List<EvidenceFile> updatedEvidences = [
+        ...event.penalty.evidenceFiles,
+      ];
 
       for (var file in event.newEvidenceFilesToUpload) {
         final uploadRes = await repository.uploadEvidenceFile(
@@ -285,10 +288,7 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
           penaltyId: event.penalty.penaltyId,
           companyId: event.penalty.companyId,
         );
-        uploadRes.fold(
-          (_) {},
-          (ev) => updatedEvidences.add(ev),
-        );
+        uploadRes.fold((_) {}, (ev) => updatedEvidences.add(ev));
       }
 
       final penaltyWithFiles = PenaltyEntity(
@@ -327,7 +327,11 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
 
       result.fold(
         (failure) => emit(PenaltyErrorState(failure.message)),
-        (_) => emit(const PenaltyActionSuccessState('تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.')),
+        (_) => emit(
+          const PenaltyActionSuccessState(
+            'تم حفظ وتعديل بيانات ومستندات المخالفة بنجاح.',
+          ),
+        ),
       );
     } catch (e) {
       emit(PenaltyErrorState('فشل في تعديل المخالفة: $e'));
@@ -347,7 +351,9 @@ class PenaltyBloc extends Bloc<PenaltyEvent, PenaltyState> {
 
     result.fold(
       (failure) => emit(PenaltyErrorState(failure.message)),
-      (_) => emit(const PenaltyActionSuccessState('تم تحديث حالة المخالفة بنجاح.')),
+      (_) => emit(
+        const PenaltyActionSuccessState('تم تحديث حالة المخالفة بنجاح.'),
+      ),
     );
   }
 

@@ -18,7 +18,14 @@ void main() {
 
   test('ghost doc with device/backfill fields only has no identity', () {
     expect(delegateDocHasIdentity(ghost), isFalse);
-    expect(delegateDocHasIdentity({...ghost, 'forceLogoutAt': 1, 'requireReLogin': true}), isFalse);
+    expect(
+      delegateDocHasIdentity({
+        ...ghost,
+        'forceLogoutAt': 1,
+        'requireReLogin': true,
+      }),
+      isFalse,
+    );
     expect(delegateDocHasIdentity({'fullName': '   '}), isFalse);
     expect(delegateDocHasIdentity(null), isFalse);
     expect(delegateDocHasIdentity(const {}), isFalse);

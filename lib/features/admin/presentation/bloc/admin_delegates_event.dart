@@ -29,6 +29,10 @@ class LoadCompanyDelegates extends AdminDelegatesEvent {
   });
 
   @override
-  List<Object> get props =>
-      [organizationUID, companyUID, preferOrganizationUID, keepListOnReload];
+  List<Object> get props => [
+    organizationUID,
+    companyUID,
+    preferOrganizationUID,
+    keepListOnReload,
+  ];
 }

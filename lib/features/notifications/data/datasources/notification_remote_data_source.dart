@@ -72,10 +72,20 @@ Future<List<QuerySnapshot<T>>> queryAllSettled<T>(
 List<String>? marketingBroadcastTargets(String role) {
   final r = role.toLowerCase();
   if (r.contains('branches')) {
-    return const ['all', 'branchesMarketingManager', 'branches_marketing', 'branches-marketing'];
+    return const [
+      'all',
+      'branchesMarketingManager',
+      'branches_marketing',
+      'branches-marketing',
+    ];
   }
   if (r.contains('marketing')) {
-    return const ['all', 'marketing', 'marketing_promotion', 'marketingPromotion'];
+    return const [
+      'all',
+      'marketing',
+      'marketing_promotion',
+      'marketingPromotion',
+    ];
   }
   return null;
 }
@@ -142,9 +152,9 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
   /// TAS-51: ids this user writes into readBy / deletedBy of a shared
   /// notification. The rules accept only the caller's own ids.
   Set<String> _selfIds(String userUid) => {
-        if (userUid.trim().isNotEmpty) userUid.trim(),
-        if ((currentAuthUid() ?? '').isNotEmpty) currentAuthUid()!,
-      };
+    if (userUid.trim().isNotEmpty) userUid.trim(),
+    if ((currentAuthUid() ?? '').isNotEmpty) currentAuthUid()!,
+  };
 
   CollectionReference get _collection => firestore.collection('notifications');
 
@@ -175,7 +185,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       // auth uid / phones claim. Broadcasts and phone-format variants
       // are unprovable and were emptying the bell with PERMISSION_DENIED
       // (M31 f7dbcf37).
-      final bool delegateOnly = (userRole == null ||
+      final bool delegateOnly =
+          (userRole == null ||
               userRole.toLowerCase() == 'delegate' ||
               userRole.toLowerCase().endsWith('_delegate')) &&
           !(userRole ?? '').toLowerCase().contains('admin') &&
@@ -184,7 +195,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           !(userRole ?? '').toLowerCase().contains('marketing') &&
           !(userRole ?? '').toLowerCase().contains('hr');
 
-      final bool orgAdminOnly = normalizedRole.contains('organization') &&
+      final bool orgAdminOnly =
+          normalizedRole.contains('organization') &&
           normalizedRole.contains('admin');
 
       final marketingTargets = marketingBroadcastTargets(normalizedRole);
@@ -195,7 +207,10 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         // path below also sent phone-format and other roles' queries that
         // the rules deny (13+ PERMISSION_DENIED per login on the M31).
         final queries = <Future<QuerySnapshot>>[
-          _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
+          _collection
+              .where('delegateUid', isEqualTo: delegateUid)
+              .limit(50)
+              .get(),
           for (final r in marketingTargets)
             _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
         ];
@@ -205,7 +220,10 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         }
       } else if (delegateOnly) {
         final queries = <Future<QuerySnapshot>>[
-          _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
+          _collection
+              .where('delegateUid', isEqualTo: delegateUid)
+              .limit(50)
+              .get(),
         ];
         final snaps = await queryAllSettled(queries);
         for (final snap in snaps) {
@@ -224,7 +242,10 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
                 .limit(50)
                 .get()
           else
-            _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
+            _collection
+                .where('delegateUid', isEqualTo: delegateUid)
+                .limit(50)
+                .get(),
           for (final r in [
             'organizationAdmin',
             'organization-admin',
@@ -237,181 +258,256 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           addDocs(snap.docs);
         }
       } else {
-      // 1. Initial parallel queries (UID, broadcast 'all', phone tag)
-      final initialQueries = await queryAllSettled([
-        _collection.where('delegateUid', isEqualTo: delegateUid).limit(50).get(),
-        _collection.where('delegateUid', isEqualTo: 'all').limit(30).get(),
-        _collection.where('delegateUid', isEqualTo: 'phone_$delegateUid').limit(30).get(),
-      ]);
+        // 1. Initial parallel queries (UID, broadcast 'all', phone tag)
+        final initialQueries = await queryAllSettled([
+          _collection
+              .where('delegateUid', isEqualTo: delegateUid)
+              .limit(50)
+              .get(),
+          _collection.where('delegateUid', isEqualTo: 'all').limit(30).get(),
+          _collection
+              .where('delegateUid', isEqualTo: 'phone_$delegateUid')
+              .limit(30)
+              .get(),
+        ]);
 
-      for (final snap in initialQueries) {
-        addDocs(snap.docs);
-      }
-
-      final phonesToCheck = <String>{
-        if (phoneNumber != null && phoneNumber.isNotEmpty) phoneNumber,
-        if (RegExp(r'^\+?[0-9]{8,15}$').hasMatch(delegateUid)) delegateUid,
-      };
-
-      // 2. Super admin matching
-      if (delegateUid == 'super-admin-login' ||
-          delegateUid.toLowerCase().contains('super')) {
-        try {
-          final adminDocs = await firestore
-              .collection('users')
-              .where('role', whereIn: ['super-admin', 'super_admin'])
-              .get();
-          final adminQueries = <Future<QuerySnapshot>>[];
-          for (final doc in adminDocs.docs) {
-            adminQueries.add(
-              _collection.where('delegateUid', isEqualTo: doc.id).limit(30).get(),
-            );
-            final data = doc.data();
-            final p = (data['phoneNumber'] ??
-                    data['phone'] ??
-                    data['mobileNumber'] ??
-                    data['mobile']) as String?;
-            if (p != null && p.isNotEmpty) phonesToCheck.add(p);
-          }
-          final adminSnaps = await queryAllSettled(adminQueries);
-          for (final snap in adminSnaps) {
-            addDocs(snap.docs);
-          }
-        } catch (_) {}
-      }
-
-      // 3. User profile lookup for companyId & role
-      String? userCompanyId;
-      try {
-        final userDoc = await firestore.collection('users').doc(delegateUid).get();
-        if (userDoc.exists) {
-          final userData = userDoc.data();
-          final p = (userData?['phoneNumber'] ??
-                  userData?['phone'] ??
-                  userData?['mobileNumber']) as String?;
-          userCompanyId = (userData?['companyUID'] ?? userData?['companyId']) as String?;
-          final r = userData?['role']?.toString();
-          if (normalizedRole.isEmpty && r != null && r.isNotEmpty) {
-            normalizedRole = r.toLowerCase();
-          }
-          storedAccountCreatedAt ??= (userData?['createdAt'] as Timestamp?)?.toDate();
-          if (p != null && p.isNotEmpty) phonesToCheck.add(p);
-        }
-      } catch (_) {}
-
-      // Fallback lookup from delegates collection if companyId or createdAt is still missing
-      if (userCompanyId == null || storedAccountCreatedAt == null) {
-        try {
-          final delSnap = await firestore
-              .collectionGroup('delegates')
-              .where('uid', isEqualTo: delegateUid)
-              .limit(1)
-              .get();
-          if (delSnap.docs.isNotEmpty) {
-            final delData = delSnap.docs.first.data();
-            userCompanyId ??= (delData['companyUID'] ?? delData['companyId']) as String?;
-            if (normalizedRole.isEmpty) {
-              normalizedRole = (delData['role']?.toString() ?? 'delegate').toLowerCase();
-            }
-            storedAccountCreatedAt ??= (delData['createdAt'] as Timestamp?)?.toDate();
-          }
-        } catch (_) {}
-      }
-
-      final isSupervisorOrAdmin = normalizedRole.contains('supervisor') ||
-          normalizedRole.contains('admin') ||
-          normalizedRole.contains('company_admin') ||
-          normalizedRole.contains('company-admin') ||
-          normalizedRole.contains('super') ||
-          normalizedRole.contains('support') ||
-          delegateUid == 'super-admin-login';
-
-      final isDelegate = normalizedRole.contains('delegate') ||
-          (!isSupervisorOrAdmin && (userRole?.toLowerCase() == 'delegate'));
-
-      // 4. Parallel Company and Role broadcast queries
-      final roleQueries = <Future<QuerySnapshot>>[];
-      if (userCompanyId != null && userCompanyId.isNotEmpty) {
-        roleQueries.add(
-          _collection.where('delegateUid', isEqualTo: 'company_$userCompanyId').limit(30).get(),
-        );
-        // Only supervisors and admins receive supervisor-specific and all_company_supervisors broadcasts
-        if (isSupervisorOrAdmin) {
-          roleQueries.add(
-            _collection.where('delegateUid', isEqualTo: 'supervisor_$userCompanyId').limit(30).get(),
-          );
-          roleQueries.add(
-            _collection.where('companyId', isEqualTo: userCompanyId).where('delegateUid', isEqualTo: 'all_company_supervisors').limit(30).get(),
-          );
-        }
-        if (isDelegate) {
-          roleQueries.add(
-            _collection.where('delegateUid', isEqualTo: 'delegates_$userCompanyId').limit(30).get(),
-          );
-        }
-      }
-
-      if (isDelegate) {
-        roleQueries.add(_collection.where('delegateUid', isEqualTo: 'delegates').limit(30).get());
-      }
-
-      if (normalizedRole.contains('marketing') || normalizedRole.contains('branches')) {
-        for (final r in ['branchesMarketingManager', 'branches_marketing', 'marketing']) {
-          roleQueries.add(_collection.where('delegateUid', isEqualTo: r).limit(30).get());
-        }
-      }
-      if (normalizedRole.contains('org') || normalizedRole.contains('organization')) {
-        for (final r in ['organizationAdmin', 'organization_admin']) {
-          roleQueries.add(_collection.where('delegateUid', isEqualTo: r).limit(30).get());
-        }
-      }
-      if (normalizedRole.contains('super') ||
-          delegateUid == 'super-admin-login' ||
-          delegateUid.toLowerCase().contains('super')) {
-        for (final r in ['super-admin', 'super_admin', 'superAdmin', 'role_super_admin']) {
-          roleQueries.add(_collection.where('delegateUid', isEqualTo: r).limit(30).get());
-        }
-      }
-      if (normalizedRole.contains('technical') ||
-          normalizedRole.contains('support') ||
-          delegateUid.toLowerCase().contains('support')) {
-        for (final r in ['technicalSupport', 'technical-support', 'role_technical_support']) {
-          roleQueries.add(_collection.where('delegateUid', isEqualTo: r).limit(30).get());
-        }
-      }
-
-      if (roleQueries.isNotEmpty) {
-        final roleSnaps = await queryAllSettled(roleQueries);
-        for (final snap in roleSnaps) {
+        for (final snap in initialQueries) {
           addDocs(snap.docs);
         }
-      }
 
-      // 5. Parallel phone variation queries
-      final phoneQueries = <Future<QuerySnapshot>>[];
-      for (final rawP in phonesToCheck) {
-        final cleanPhone = rawP.replaceAll(RegExp(r'\s+'), '').trim();
-        final variations = <String>{
-          cleanPhone,
-          cleanPhone.startsWith('0') ? cleanPhone.substring(1) : '0$cleanPhone',
-          if (!cleanPhone.startsWith('+')) '+20$cleanPhone',
-          if (!cleanPhone.startsWith('+') && cleanPhone.startsWith('0'))
-            '+20${cleanPhone.substring(1)}',
+        final phonesToCheck = <String>{
+          if (phoneNumber != null && phoneNumber.isNotEmpty) phoneNumber,
+          if (RegExp(r'^\+?[0-9]{8,15}$').hasMatch(delegateUid)) delegateUid,
         };
 
-        for (final p in variations) {
-          phoneQueries.add(_collection.where('phoneNumber', isEqualTo: p).limit(30).get());
-          phoneQueries.add(_collection.where('delegateUid', isEqualTo: 'phone_$p').limit(30).get());
-          phoneQueries.add(_collection.where('delegateUid', isEqualTo: p).limit(30).get());
+        // 2. Super admin matching
+        if (delegateUid == 'super-admin-login' ||
+            delegateUid.toLowerCase().contains('super')) {
+          try {
+            final adminDocs = await firestore
+                .collection('users')
+                .where('role', whereIn: ['super-admin', 'super_admin'])
+                .get();
+            final adminQueries = <Future<QuerySnapshot>>[];
+            for (final doc in adminDocs.docs) {
+              adminQueries.add(
+                _collection
+                    .where('delegateUid', isEqualTo: doc.id)
+                    .limit(30)
+                    .get(),
+              );
+              final data = doc.data();
+              final p =
+                  (data['phoneNumber'] ??
+                          data['phone'] ??
+                          data['mobileNumber'] ??
+                          data['mobile'])
+                      as String?;
+              if (p != null && p.isNotEmpty) phonesToCheck.add(p);
+            }
+            final adminSnaps = await queryAllSettled(adminQueries);
+            for (final snap in adminSnaps) {
+              addDocs(snap.docs);
+            }
+          } catch (_) {}
         }
-      }
 
-      if (phoneQueries.isNotEmpty) {
-        final phoneSnaps = await queryAllSettled(phoneQueries);
-        for (final snap in phoneSnaps) {
-          addDocs(snap.docs);
+        // 3. User profile lookup for companyId & role
+        String? userCompanyId;
+        try {
+          final userDoc = await firestore
+              .collection('users')
+              .doc(delegateUid)
+              .get();
+          if (userDoc.exists) {
+            final userData = userDoc.data();
+            final p =
+                (userData?['phoneNumber'] ??
+                        userData?['phone'] ??
+                        userData?['mobileNumber'])
+                    as String?;
+            userCompanyId =
+                (userData?['companyUID'] ?? userData?['companyId']) as String?;
+            final r = userData?['role']?.toString();
+            if (normalizedRole.isEmpty && r != null && r.isNotEmpty) {
+              normalizedRole = r.toLowerCase();
+            }
+            storedAccountCreatedAt ??= (userData?['createdAt'] as Timestamp?)
+                ?.toDate();
+            if (p != null && p.isNotEmpty) phonesToCheck.add(p);
+          }
+        } catch (_) {}
+
+        // Fallback lookup from delegates collection if companyId or createdAt is still missing
+        if (userCompanyId == null || storedAccountCreatedAt == null) {
+          try {
+            final delSnap = await firestore
+                .collectionGroup('delegates')
+                .where('uid', isEqualTo: delegateUid)
+                .limit(1)
+                .get();
+            if (delSnap.docs.isNotEmpty) {
+              final delData = delSnap.docs.first.data();
+              userCompanyId ??=
+                  (delData['companyUID'] ?? delData['companyId']) as String?;
+              if (normalizedRole.isEmpty) {
+                normalizedRole = (delData['role']?.toString() ?? 'delegate')
+                    .toLowerCase();
+              }
+              storedAccountCreatedAt ??= (delData['createdAt'] as Timestamp?)
+                  ?.toDate();
+            }
+          } catch (_) {}
         }
-      }
+
+        final isSupervisorOrAdmin =
+            normalizedRole.contains('supervisor') ||
+            normalizedRole.contains('admin') ||
+            normalizedRole.contains('company_admin') ||
+            normalizedRole.contains('company-admin') ||
+            normalizedRole.contains('super') ||
+            normalizedRole.contains('support') ||
+            delegateUid == 'super-admin-login';
+
+        final isDelegate =
+            normalizedRole.contains('delegate') ||
+            (!isSupervisorOrAdmin && (userRole?.toLowerCase() == 'delegate'));
+
+        // 4. Parallel Company and Role broadcast queries
+        final roleQueries = <Future<QuerySnapshot>>[];
+        if (userCompanyId != null && userCompanyId.isNotEmpty) {
+          roleQueries.add(
+            _collection
+                .where('delegateUid', isEqualTo: 'company_$userCompanyId')
+                .limit(30)
+                .get(),
+          );
+          // Only supervisors and admins receive supervisor-specific and all_company_supervisors broadcasts
+          if (isSupervisorOrAdmin) {
+            roleQueries.add(
+              _collection
+                  .where('delegateUid', isEqualTo: 'supervisor_$userCompanyId')
+                  .limit(30)
+                  .get(),
+            );
+            roleQueries.add(
+              _collection
+                  .where('companyId', isEqualTo: userCompanyId)
+                  .where('delegateUid', isEqualTo: 'all_company_supervisors')
+                  .limit(30)
+                  .get(),
+            );
+          }
+          if (isDelegate) {
+            roleQueries.add(
+              _collection
+                  .where('delegateUid', isEqualTo: 'delegates_$userCompanyId')
+                  .limit(30)
+                  .get(),
+            );
+          }
+        }
+
+        if (isDelegate) {
+          roleQueries.add(
+            _collection
+                .where('delegateUid', isEqualTo: 'delegates')
+                .limit(30)
+                .get(),
+          );
+        }
+
+        if (normalizedRole.contains('marketing') ||
+            normalizedRole.contains('branches')) {
+          for (final r in [
+            'branchesMarketingManager',
+            'branches_marketing',
+            'marketing',
+          ]) {
+            roleQueries.add(
+              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+            );
+          }
+        }
+        if (normalizedRole.contains('org') ||
+            normalizedRole.contains('organization')) {
+          for (final r in ['organizationAdmin', 'organization_admin']) {
+            roleQueries.add(
+              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+            );
+          }
+        }
+        if (normalizedRole.contains('super') ||
+            delegateUid == 'super-admin-login' ||
+            delegateUid.toLowerCase().contains('super')) {
+          for (final r in [
+            'super-admin',
+            'super_admin',
+            'superAdmin',
+            'role_super_admin',
+          ]) {
+            roleQueries.add(
+              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+            );
+          }
+        }
+        if (normalizedRole.contains('technical') ||
+            normalizedRole.contains('support') ||
+            delegateUid.toLowerCase().contains('support')) {
+          for (final r in [
+            'technicalSupport',
+            'technical-support',
+            'role_technical_support',
+          ]) {
+            roleQueries.add(
+              _collection.where('delegateUid', isEqualTo: r).limit(30).get(),
+            );
+          }
+        }
+
+        if (roleQueries.isNotEmpty) {
+          final roleSnaps = await queryAllSettled(roleQueries);
+          for (final snap in roleSnaps) {
+            addDocs(snap.docs);
+          }
+        }
+
+        // 5. Parallel phone variation queries
+        final phoneQueries = <Future<QuerySnapshot>>[];
+        for (final rawP in phonesToCheck) {
+          final cleanPhone = rawP.replaceAll(RegExp(r'\s+'), '').trim();
+          final variations = <String>{
+            cleanPhone,
+            cleanPhone.startsWith('0')
+                ? cleanPhone.substring(1)
+                : '0$cleanPhone',
+            if (!cleanPhone.startsWith('+')) '+20$cleanPhone',
+            if (!cleanPhone.startsWith('+') && cleanPhone.startsWith('0'))
+              '+20${cleanPhone.substring(1)}',
+          };
+
+          for (final p in variations) {
+            phoneQueries.add(
+              _collection.where('phoneNumber', isEqualTo: p).limit(30).get(),
+            );
+            phoneQueries.add(
+              _collection
+                  .where('delegateUid', isEqualTo: 'phone_$p')
+                  .limit(30)
+                  .get(),
+            );
+            phoneQueries.add(
+              _collection.where('delegateUid', isEqualTo: p).limit(30).get(),
+            );
+          }
+        }
+
+        if (phoneQueries.isNotEmpty) {
+          final phoneSnaps = await queryAllSettled(phoneQueries);
+          for (final snap in phoneSnaps) {
+            addDocs(snap.docs);
+          }
+        }
       } // staff/admin query path
     } catch (_) {}
 
@@ -426,7 +522,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       if (deletedBy is List) {
         if (self.any(deletedBy.contains)) return false;
         // Legacy soft deletes were stored by phone number.
-        if (phoneNumber != null && deletedBy.contains(phoneNumber)) return false;
+        if (phoneNumber != null && deletedBy.contains(phoneNumber))
+          return false;
       }
 
       final type = data['type']?.toString();
@@ -436,7 +533,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           type == 'delegate_profile_edit' ||
           type == 'delegate_national_id_request' ||
           type == 'delegate_doc_reupload_request') {
-        final isPrivileged = normalizedRole.contains('super') ||
+        final isPrivileged =
+            normalizedRole.contains('super') ||
             normalizedRole.contains('technical') ||
             normalizedRole.contains('support') ||
             delegateUid == 'super-admin-login' ||
@@ -445,7 +543,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         if (!isPrivileged) return false;
       }
 
-      final isSupervisorOrAdmin = normalizedRole.contains('supervisor') ||
+      final isSupervisorOrAdmin =
+          normalizedRole.contains('supervisor') ||
           normalizedRole.contains('admin') ||
           normalizedRole.contains('company_admin') ||
           normalizedRole.contains('company-admin') ||
@@ -455,7 +554,8 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
 
       // Attendance check-in / check-out alerts are strictly for supervisors & admins to monitor their delegates.
       // Delegates should NEVER receive attendance alerts of other delegates or administrative check-in broadcasts.
-      final isAttendance = type == 'attendance_check_in' ||
+      final isAttendance =
+          type == 'attendance_check_in' ||
           type == 'attendance_check_out' ||
           data['attendanceType'] != null;
       if (isAttendance && !isSupervisorOrAdmin) {
@@ -658,8 +758,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
               .where('isRead', isEqualTo: false)
               .get();
           const chunkSize = 400;
-          final docs =
-              snapshot.docs.where((d) => ids.contains(d.id)).toList();
+          final docs = snapshot.docs.where((d) => ids.contains(d.id)).toList();
           final commits = <Future<void>>[];
           for (var i = 0; i < docs.length; i += chunkSize) {
             final batch = firestore.batch();
@@ -724,11 +823,9 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
 
       final batch = firestore.batch();
       for (final id in chunk) {
-        batch.set(
-          _collection.doc(id),
-          {'deletedBy': FieldValue.arrayUnion(identifiers)},
-          SetOptions(merge: true),
-        );
+        batch.set(_collection.doc(id), {
+          'deletedBy': FieldValue.arrayUnion(identifiers),
+        }, SetOptions(merge: true));
       }
       commits.add(batch.commit());
     }

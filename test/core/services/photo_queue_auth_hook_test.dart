@@ -31,14 +31,14 @@ void main() {
   });
 
   void hear(AuthState state, {bool isWeb = false}) => photoQueueOnAuthState(
-        state,
-        syncManager: () {
-          created++;
-          return sync;
-        },
-        syncManagerExists: () => exists,
-        isWeb: isWeb,
-      );
+    state,
+    syncManager: () {
+      created++;
+      return sync;
+    },
+    syncManagerExists: () => exists,
+    isWeb: isWeb,
+  );
 
   test('AuthAuthenticated -> onSignedIn', () {
     hear(AuthAuthenticated(delegate: _FakeDelegate()));
@@ -46,27 +46,41 @@ void main() {
     verifyNever(() => sync.onSignedOut());
   });
 
-  test('device mismatch, organization choice, loading, error: no sync, the last delegate is forgotten', () {
-    for (final state in <AuthState>[
-      AuthInitial(),
-      AuthLoading(),
-      AuthDeviceMismatchState(delegate: _FakeDelegate(), message: 'bound to another device'),
-      AuthOrganizationSelectionRequired(delegates: [_FakeDelegate()], rememberMe: false),
-      const AuthError(message: 'x'),
-    ]) {
-      hear(state);
-    }
-    verifyNever(() => sync.onSignedIn());
-    verifyNever(() => sync.onSignedOut());
-    // TAS-594 review: e.g. auto-login's device mismatch signs Firebase out
-    // without AuthUnauthenticated.
-    verify(() => sync.forgetSignedIn()).called(5);
-  });
+  test(
+    'device mismatch, organization choice, loading, error: no sync, the last delegate is forgotten',
+    () {
+      for (final state in <AuthState>[
+        AuthInitial(),
+        AuthLoading(),
+        AuthDeviceMismatchState(
+          delegate: _FakeDelegate(),
+          message: 'bound to another device',
+        ),
+        AuthOrganizationSelectionRequired(
+          delegates: [_FakeDelegate()],
+          rememberMe: false,
+        ),
+        const AuthError(message: 'x'),
+      ]) {
+        hear(state);
+      }
+      verifyNever(() => sync.onSignedIn());
+      verifyNever(() => sync.onSignedOut());
+      // TAS-594 review: e.g. auto-login's device mismatch signs Firebase out
+      // without AuthUnauthenticated.
+      verify(() => sync.forgetSignedIn()).called(5);
+    },
+  );
 
   test('before any sign-in, those states do not create the SyncManager', () {
     exists = false;
     hear(AuthLoading());
-    hear(AuthDeviceMismatchState(delegate: _FakeDelegate(), message: 'bound to another device'));
+    hear(
+      AuthDeviceMismatchState(
+        delegate: _FakeDelegate(),
+        message: 'bound to another device',
+      ),
+    );
     expect(created, 0, reason: 'the queue is not even opened');
     verifyNever(() => sync.forgetSignedIn());
   });

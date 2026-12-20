@@ -23,8 +23,14 @@ void main() {
     });
 
     test('midnight and noon show 12', () {
-      expect(PhotoWatermark.formatStamp(DateTime(2026, 1, 1, 0, 0)), '01/01/2026  12:00 ص');
-      expect(PhotoWatermark.formatStamp(DateTime(2026, 1, 1, 12, 0)), '01/01/2026  12:00 م');
+      expect(
+        PhotoWatermark.formatStamp(DateTime(2026, 1, 1, 0, 0)),
+        '01/01/2026  12:00 ص',
+      );
+      expect(
+        PhotoWatermark.formatStamp(DateTime(2026, 1, 1, 12, 0)),
+        '01/01/2026  12:00 م',
+      );
     });
   });
 
@@ -51,7 +57,9 @@ void main() {
       return sum / n;
     }
 
-    testWidgets('keeps the size and darkens only the bottom strip', (tester) async {
+    testWidgets('keeps the size and darkens only the bottom strip', (
+      tester,
+    ) async {
       await tester.runAsync(() async {
         final source = whiteJpeg(600, 800);
         final out = await PhotoWatermark.stampBytes(
@@ -115,7 +123,8 @@ void main() {
       addTearDown(() => dir.delete(recursive: true));
       final white = img.Image(width: 200, height: 200);
       img.fill(white, color: img.ColorRgb8(255, 255, 255));
-      final src = File('${dir.path}/shot.jpg')..writeAsBytesSync(img.encodeJpg(white));
+      final src = File('${dir.path}/shot.jpg')
+        ..writeAsBytesSync(img.encodeJpg(white));
       final out = await PhotoWatermark.stampFile(
         src,
         branchName: 'فرع',

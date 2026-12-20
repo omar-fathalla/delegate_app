@@ -25,6 +25,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Two panes from this content width up. 600–839 stays a single pane.
 const double kSubscriptionTwoPaneMinWidth = 840;
 
@@ -213,21 +214,13 @@ Widget subscriptionLtrText(String value, TextStyle? style) {
         ? 'تم اعتماد المستندات'
         : 'تم الاعتماد';
     return (
-      before: [
-        action,
-        ?reviewer,
-        if (at != null) 'يوم',
-      ].join(' '),
+      before: [action, ?reviewer, if (at != null) 'يوم'].join(' '),
       at: at,
       after: '',
     );
   }
   if (request.status == SubscriptionRequestStatus.rejected) {
-    final before = [
-      'تم الرفض',
-      ?reviewer,
-      if (at != null) 'يوم',
-    ].join(' ');
+    final before = ['تم الرفض', ?reviewer, if (at != null) 'يوم'].join(' ');
     final after = hasReason ? '. السبب: $reason' : '';
     if (!hasWho && at == null && !hasReason) {
       return (before: 'تم رفض الطلب', at: null, after: '');
@@ -608,8 +601,9 @@ class _DelegateSubscriptionRequestsWebState
                     child: TickerMode(
                       enabled: current == tab.index,
                       child: switch (tab) {
-                        SubscriptionRequestsWebTab.delegates =>
-                          _delegatesTab(context),
+                        SubscriptionRequestsWebTab.delegates => _delegatesTab(
+                          context,
+                        ),
                         SubscriptionRequestsWebTab.chains =>
                           CompanyChainRequestsHistory(
                             companyUID: widget.currentAdmin.companyUID,
@@ -685,8 +679,7 @@ class _DelegateSubscriptionRequestsWebState
               role: widget.currentAdmin.role,
               deciding: _deciding,
               compact: true,
-              onApprove: () =>
-                  _decide(opened, () => widget.onApprove(opened)),
+              onApprove: () => _decide(opened, () => widget.onApprove(opened)),
               onReject: () => _decide(opened, () => widget.onReject(opened)),
             ),
           );
@@ -944,7 +937,8 @@ class _DelegateSubscriptionRequestsWebState
 
   Widget _sortRow() {
     final cs = Theme.of(context).colorScheme;
-    final embedded = context.findAncestorWidgetOfExactType<IndexedStack>() != null;
+    final embedded =
+        context.findAncestorWidgetOfExactType<IndexedStack>() != null;
     final showBack = !embedded && Navigator.canPop(context);
     return Row(
       children: [
@@ -1012,8 +1006,7 @@ class _DelegateSubscriptionRequestsWebState
       child: Row(
         children: [
           Expanded(child: Text(label)),
-          if (selected)
-            Icon(Icons.check_rounded, color: cs.primary, size: 18),
+          if (selected) Icon(Icons.check_rounded, color: cs.primary, size: 18),
         ],
       ),
     );
@@ -1076,23 +1069,21 @@ class _DelegateSubscriptionRequestsWebState
             const SizedBox(height: 12),
             Text(
               'تعذر تحميل الطلبات',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: cs.error,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: cs.error),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.error,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: cs.error),
             ),
             const SizedBox(height: 16),
             FilledButton.tonal(
-              onPressed: widget.requestsOverride == null
-                  ? _retryStream
-                  : () {},
+              onPressed: widget.requestsOverride == null ? _retryStream : () {},
               child: const Text('إعادة المحاولة'),
             ),
           ],
@@ -1219,9 +1210,7 @@ class _RequestRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(HrRadius.card),
-              border: focused
-                  ? Border.all(color: cs.primary, width: 2)
-                  : null,
+              border: focused ? Border.all(color: cs.primary, width: 2) : null,
             ),
             child: Row(
               children: [
@@ -1290,44 +1279,49 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final (Color bg, Color fg, IconData icon, String label, double fill) =
-        switch (request.status) {
-          SubscriptionRequestStatus.pending => (
-            cs.tertiaryContainer,
-            cs.onTertiaryContainer,
-            Symbols.schedule_rounded,
-            'قيد المراجعة',
-            0.0,
-          ),
-          SubscriptionRequestStatus.approved => (
-            cs.primaryContainer,
-            cs.onPrimaryContainer,
-            Symbols.check_circle_rounded,
-            'معتمد',
-            1.0,
-          ),
-          SubscriptionRequestStatus.rejected => (
-            cs.surfaceContainerHighest,
-            cs.onSurfaceVariant,
-            Icons.block_rounded,
-            'مرفوض',
-            0.0,
-          ),
-          SubscriptionRequestStatus.cancelled => (
-            cs.surfaceContainerHighest,
-            cs.onSurfaceVariant,
-            Icons.block_rounded,
-            'ملغى',
-            0.0,
-          ),
-          SubscriptionRequestStatus.expired => (
-            cs.surfaceContainerHighest,
-            cs.onSurfaceVariant,
-            Symbols.schedule_rounded,
-            'منتهي',
-            0.0,
-          ),
-        };
+    final (
+      Color bg,
+      Color fg,
+      IconData icon,
+      String label,
+      double fill,
+    ) = switch (request.status) {
+      SubscriptionRequestStatus.pending => (
+        cs.tertiaryContainer,
+        cs.onTertiaryContainer,
+        Symbols.schedule_rounded,
+        'قيد المراجعة',
+        0.0,
+      ),
+      SubscriptionRequestStatus.approved => (
+        cs.primaryContainer,
+        cs.onPrimaryContainer,
+        Symbols.check_circle_rounded,
+        'معتمد',
+        1.0,
+      ),
+      SubscriptionRequestStatus.rejected => (
+        cs.surfaceContainerHighest,
+        cs.onSurfaceVariant,
+        Icons.block_rounded,
+        'مرفوض',
+        0.0,
+      ),
+      SubscriptionRequestStatus.cancelled => (
+        cs.surfaceContainerHighest,
+        cs.onSurfaceVariant,
+        Icons.block_rounded,
+        'ملغى',
+        0.0,
+      ),
+      SubscriptionRequestStatus.expired => (
+        cs.surfaceContainerHighest,
+        cs.onSurfaceVariant,
+        Symbols.schedule_rounded,
+        'منتهي',
+        0.0,
+      ),
+    };
     final outlined = request.status == SubscriptionRequestStatus.cancelled;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1475,10 +1469,7 @@ class _DetailContent extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    request.fullName,
-                    style: theme.textTheme.headlineSmall,
-                  ),
+                  Text(request.fullName, style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 8),
                   _StatusChip(request: request),
                   const SizedBox(height: 8),
@@ -1577,9 +1568,9 @@ class _DetailContent extends StatelessWidget {
   Widget _sectionTitle(BuildContext context, String text) {
     return Text(
       text,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 
@@ -1628,15 +1619,19 @@ class _DetailContent extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           'طلب إضافة سلسلة للمندوب. الاشتراك الحالي يغطي السلاسل بدون رسوم إضافية.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
         ),
       ],
     );
   }
 
-  Widget _chainChip(BuildContext context, String label, {required bool target}) {
+  Widget _chainChip(
+    BuildContext context,
+    String label, {
+    required bool target,
+  }) {
     final cs = Theme.of(context).colorScheme;
     final bg = target ? cs.secondaryContainer : cs.surfaceContainerHigh;
     final fg = target ? cs.onSecondaryContainer : cs.onSurface;
@@ -1751,7 +1746,8 @@ class _DetailContent extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final shown = value.trim().isEmpty ? '—' : value.trim();
-    final compact = MediaQuery.sizeOf(context).width < kSubscriptionTwoPaneMinWidth;
+    final compact =
+        MediaQuery.sizeOf(context).width < kSubscriptionTwoPaneMinWidth;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1872,10 +1868,9 @@ class _DetailContent extends StatelessWidget {
   }) {
     final cs = Theme.of(context).colorScheme;
     final fg = cs.onSecondaryContainer;
-    final text = Theme.of(context).textTheme.labelLarge?.copyWith(
-      color: fg,
-      fontWeight: FontWeight.w700,
-    );
+    final text = Theme.of(
+      context,
+    ).textTheme.labelLarge?.copyWith(color: fg, fontWeight: FontWeight.w700);
     return FilledButton(
       style: ButtonStyle(
         animationDuration: Duration.zero,
@@ -1904,11 +1899,19 @@ class _DetailContent extends StatelessWidget {
 
   Future<void> _openId(BuildContext context, String front, String back) async {
     if (front.isNotEmpty && back.isEmpty) {
-      _showImage(context, 'بطاقة الرقم القومي (الوجه) - ${request.fullName}', front);
+      _showImage(
+        context,
+        'بطاقة الرقم القومي (الوجه) - ${request.fullName}',
+        front,
+      );
       return;
     }
     if (back.isNotEmpty && front.isEmpty) {
-      _showImage(context, 'بطاقة الرقم القومي (الظهر) - ${request.fullName}', back);
+      _showImage(
+        context,
+        'بطاقة الرقم القومي (الظهر) - ${request.fullName}',
+        back,
+      );
       return;
     }
     final side = await showDialog<String>(
@@ -1929,9 +1932,17 @@ class _DetailContent extends StatelessWidget {
     );
     if (!context.mounted || side == null) return;
     if (side == 'front') {
-      _showImage(context, 'بطاقة الرقم القومي (الوجه) - ${request.fullName}', front);
+      _showImage(
+        context,
+        'بطاقة الرقم القومي (الوجه) - ${request.fullName}',
+        front,
+      );
     } else {
-      _showImage(context, 'بطاقة الرقم القومي (الظهر) - ${request.fullName}', back);
+      _showImage(
+        context,
+        'بطاقة الرقم القومي (الظهر) - ${request.fullName}',
+        back,
+      );
     }
   }
 
@@ -1953,7 +1964,9 @@ class _DetailContent extends StatelessWidget {
         showDragHandle: false,
         backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(HrRadius.pill)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(HrRadius.pill),
+          ),
         ),
         builder: (ctx) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
@@ -1969,7 +1982,9 @@ class _DetailContent extends StatelessWidget {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HrRadius.pill)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HrRadius.pill),
+        ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -2041,9 +2056,7 @@ class _ImageSheetState extends State<_ImageSheet> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(HrRadius.card),
-            child: InteractiveViewer(
-              child: _photo(cs),
-            ),
+            child: InteractiveViewer(child: _photo(cs)),
           ),
         ),
       ],
@@ -2091,10 +2104,7 @@ class _ImageSheetState extends State<_ImageSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'فشل تحميل الصورة',
-                style: TextStyle(color: cs.error),
-              ),
+              Text('فشل تحميل الصورة', style: TextStyle(color: cs.error)),
               const SizedBox(height: 8),
               FilledButton.tonal(
                 onPressed: _retry,
@@ -2176,7 +2186,9 @@ class _DecisionBar extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
     final size = compact ? const Size(48, 56) : const Size(120, 48);
-    final label = theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700);
+    final label = theme.textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
     // animationDuration zero: the fill and the label read the same scheme.
     // The default 200ms material animation was leaving «اعتماد» on the
     // previous onPrimary (dark #381E72 on light purple) and «رفض» on the
@@ -2197,7 +2209,9 @@ class _DecisionBar extends StatelessWidget {
           return cs.onPrimary;
         }),
         minimumSize: WidgetStatePropertyAll(size),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 20)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 20),
+        ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: WidgetStatePropertyAll(label),
       ),
@@ -2232,7 +2246,9 @@ class _DecisionBar extends StatelessWidget {
           return null;
         }),
         minimumSize: WidgetStatePropertyAll(size),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 20)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 20),
+        ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         textStyle: WidgetStatePropertyAll(label),
       ),
@@ -2253,8 +2269,7 @@ class _DecisionBar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(
               children: [
-                if (showApprove)
-                  Expanded(child: approve),
+                if (showApprove) Expanded(child: approve),
                 if (showApprove && showReject) const SizedBox(width: 12),
                 if (showReject) Expanded(child: reject),
               ],
@@ -2299,10 +2314,9 @@ class _OutcomeCard extends StatelessWidget {
     final approved = request.status == SubscriptionRequestStatus.approved;
     final bg = approved ? cs.primaryContainer : cs.surfaceContainerHighest;
     final fg = approved ? cs.onPrimaryContainer : cs.onSurface;
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: fg,
-      fontWeight: FontWeight.w600,
-    );
+    final style = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(color: fg, fontWeight: FontWeight.w600);
     final at = parts.at;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2325,7 +2339,9 @@ class _OutcomeCard extends StatelessWidget {
               TextSpan(
                 style: style,
                 children: [
-                  TextSpan(text: at == null ? parts.before : '${parts.before} '),
+                  TextSpan(
+                    text: at == null ? parts.before : '${parts.before} ',
+                  ),
                   if (at != null)
                     WidgetSpan(
                       alignment: PlaceholderAlignment.baseline,
@@ -2373,7 +2389,10 @@ class _CopyButtonState extends State<_CopyButton> {
             ? IconButton(
                 tooltip: 'نسخ',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
+                ),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: widget.text));
                   if (!context.mounted) return;

@@ -41,7 +41,10 @@ Future<String?> resumePendingPhoneChange({
   required Future<String> Function() confirm,
   Duration retryDelay = const Duration(seconds: 2),
 }) async {
-  if (!phoneChangeNeedsResume(authPhone: authPhone, profilePhone: profilePhone)) {
+  if (!phoneChangeNeedsResume(
+    authPhone: authPhone,
+    profilePhone: profilePhone,
+  )) {
     return null;
   }
   try {

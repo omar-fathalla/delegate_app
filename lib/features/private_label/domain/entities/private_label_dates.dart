@@ -29,10 +29,12 @@ abstract final class PrivateLabelDates {
     );
   }
 
-  static int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
+  static int daysInMonth(int year, int month) =>
+      DateTime(year, month + 1, 0).day;
 
   static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   /// Deterministic day document ID: one doc per delegate per day (no duplicates).
-  static String dayDocId(String delegateUid, String dayKey) => '${delegateUid}_$dayKey';
+  static String dayDocId(String delegateUid, String dayKey) =>
+      '${delegateUid}_$dayKey';
 }

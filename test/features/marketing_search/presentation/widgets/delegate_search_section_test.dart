@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/marketing_search/presentation/widgets/delegate_search_section.dart';
 
 void main() {
-  testWidgets('DelegateSearchSection renders correctly and triggers onSearch', (tester) async {
+  testWidgets('DelegateSearchSection renders correctly and triggers onSearch', (
+    tester,
+  ) async {
     final nameController = TextEditingController();
     final phoneController = TextEditingController();
     bool searchTriggered = false;

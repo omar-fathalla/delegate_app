@@ -98,11 +98,7 @@ class AddDelegateSectionCard extends StatelessWidget {
 
 /// «3 مختارة» pill (no chain cap; «3/N» only when [max] is passed).
 class AddDelegateChainCounter extends StatelessWidget {
-  const AddDelegateChainCounter({
-    super.key,
-    required this.count,
-    this.max,
-  });
+  const AddDelegateChainCounter({super.key, required this.count, this.max});
 
   final int count;
   final int? max;
@@ -180,7 +176,8 @@ class _AddDelegateChainGridState extends State<AddDelegateChainGrid> {
     final selectedUids = widget.selectedUids;
     final availableIds = chains.map((c) => c.uid).toSet();
     final allSelected =
-        availableIds.isNotEmpty && availableIds.difference(selectedUids).isEmpty;
+        availableIds.isNotEmpty &&
+        availableIds.difference(selectedUids).isEmpty;
     final result = partitionSelectedChains(
       all: chains,
       selectedUids: selectedUids,
@@ -196,7 +193,8 @@ class _AddDelegateChainGridState extends State<AddDelegateChainGrid> {
     return AddDelegateSectionCard(
       icon: Symbols.storefront_rounded,
       title: l10n?.chainPickerTitle ?? 'المنظمة / السلسلة التجارية المستهدفة',
-      subtitle: l10n?.chainPickerOneSubscriptionNote ??
+      subtitle:
+          l10n?.chainPickerOneSubscriptionNote ??
           'طلب واحد، موافقة واحدة، واشتراك واحد. لا تُحتسب رسوم لكل سلسلة.',
       trailing: AddDelegateChainCounter(
         count: result.kept.length,
@@ -213,10 +211,13 @@ class _AddDelegateChainGridState extends State<AddDelegateChainGrid> {
                   controller: _search,
                   hintText: 'ابحث باسم السلسلة',
                   elevation: const WidgetStatePropertyAll(0),
-                  backgroundColor:
-                      WidgetStatePropertyAll(cs.surfaceContainerHigh),
-                  constraints:
-                      const BoxConstraints(minHeight: 48, maxHeight: 48),
+                  backgroundColor: WidgetStatePropertyAll(
+                    cs.surfaceContainerHigh,
+                  ),
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    maxHeight: 48,
+                  ),
                   padding: const WidgetStatePropertyAll(
                     EdgeInsets.symmetric(horizontal: 16),
                   ),
@@ -228,8 +229,9 @@ class _AddDelegateChainGridState extends State<AddDelegateChainGrid> {
                   trailing: [
                     if (_query.isNotEmpty)
                       IconButton(
-                        tooltip: MaterialLocalizations.of(context)
-                            .deleteButtonTooltip,
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).deleteButtonTooltip,
                         icon: const Icon(Symbols.close_rounded, size: 20),
                         onPressed: () {
                           _search.clear();
@@ -255,7 +257,10 @@ class _AddDelegateChainGridState extends State<AddDelegateChainGrid> {
                 onChanged: chains.isEmpty
                     ? null
                     : (_) => widget.onChanged(
-                        toggleSelectAll(all: chains, selectedUids: selectedUids),
+                        toggleSelectAll(
+                          all: chains,
+                          selectedUids: selectedUids,
+                        ),
                       ),
               ),
             ],
@@ -321,10 +326,8 @@ class _AddDelegateChainGridState extends State<AddDelegateChainGrid> {
     final selected = widget.selectedUids.contains(chain.uid);
     final duplicate = widget.duplicateUids.contains(chain.uid);
     final max = widget.maxSelection;
-    final atCap = !selected &&
-        max != null &&
-        result.kept.length >= max &&
-        !duplicate;
+    final atCap =
+        !selected && max != null && result.kept.length >= max && !duplicate;
     return _CheckRow(
       key: AddDelegateChainGrid.optionKey(chain.uid),
       label: chain.name,
@@ -496,7 +499,10 @@ class AddDelegateImageSlot extends StatelessWidget {
                     minimumSize: const Size(48, 48),
                   ),
                   onPressed: onPick,
-                  icon: const Icon(Symbols.add_photo_alternate_rounded, size: 18),
+                  icon: const Icon(
+                    Symbols.add_photo_alternate_rounded,
+                    size: 18,
+                  ),
                   label: Text(AppLocalizations.of(context)!.editDlgChoose),
                 ),
             ],

@@ -28,7 +28,10 @@ void main() {
     final box = t.getRect(letter);
     // Arabic initials are lifted by a share of the letter size (20 * 0.85).
     const lift = 20 * 0.85 * AppAvatar.arabicLift;
-    expect(box.center.dy, moreOrLessEquals(avatar.center.dy - lift, epsilon: 1));
+    expect(
+      box.center.dy,
+      moreOrLessEquals(avatar.center.dy - lift, epsilon: 1),
+    );
     expect((box.center.dx - avatar.center.dx).abs(), lessThan(1.0));
 
     final style = t.widget<Text>(letter).style!;

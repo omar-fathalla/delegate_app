@@ -11,7 +11,9 @@ class DeleteAllNotificationsForUser
   DeleteAllNotificationsForUser(this.repository);
 
   @override
-  Future<Either<Failure, void>> call(DeleteAllNotificationsForUserParams params) {
+  Future<Either<Failure, void>> call(
+    DeleteAllNotificationsForUserParams params,
+  ) {
     return repository.deleteAllNotificationsForUser(
       notificationIds: params.notificationIds,
       userUid: params.userUid,

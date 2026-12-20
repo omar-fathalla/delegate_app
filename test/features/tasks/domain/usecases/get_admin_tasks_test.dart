@@ -39,8 +39,15 @@ void main() {
 
   test('should get admin tasks from the repository', () async {
     // Arrange
-    when(() => mockTaskRepository.getAdminTasks(any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-        .thenAnswer((_) async => Right(tTasks));
+    when(
+      () => mockTaskRepository.getAdminTasks(
+        any(),
+        any(),
+        status: any(named: 'status'),
+        limit: any(named: 'limit'),
+        lastDoc: any(named: 'lastDoc'),
+      ),
+    ).thenAnswer((_) async => Right(tTasks));
 
     // Act
     final result = await usecase('org1', 'comp1');

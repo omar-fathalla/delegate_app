@@ -44,7 +44,9 @@ class DelegateTrackingSessionModel extends DelegateTrackingSession {
   }
 
   factory DelegateTrackingSessionModel.fromJson(
-      Map<String, dynamic> json, String docId) {
+    Map<String, dynamic> json,
+    String docId,
+  ) {
     DateTime parseDate(dynamic val, DateTime fallback) {
       if (val is Timestamp) return val.toDate();
       if (val is String) return DateTime.tryParse(val) ?? fallback;
@@ -96,34 +98,35 @@ class DelegateTrackingSessionModel extends DelegateTrackingSession {
     final bool? isMoving = isMovingVal is bool
         ? isMovingVal
         : (isMovingVal is String
-            ? (isMovingVal.toLowerCase() == 'true' || isMovingVal == '1')
-            : null);
+              ? (isMovingVal.toLowerCase() == 'true' || isMovingVal == '1')
+              : null);
 
-    final avatarUrlVal = (json['avatarUrl'] ??
-            json['photoURL'] ??
-            json['photoUrl'] ??
-            json['profileImageUrl'] ??
-            json['personalPhotoURL'] ??
-            json['personalPhotoUrl'] ??
-            json['imageUrl'])
-        ?.toString()
-        .trim();
+    final avatarUrlVal =
+        (json['avatarUrl'] ??
+                json['photoURL'] ??
+                json['photoUrl'] ??
+                json['profileImageUrl'] ??
+                json['personalPhotoURL'] ??
+                json['personalPhotoUrl'] ??
+                json['imageUrl'])
+            ?.toString()
+            .trim();
     final avatarUrl = (avatarUrlVal != null && avatarUrlVal.isNotEmpty)
         ? avatarUrlVal
         : null;
 
     return DelegateTrackingSessionModel(
       delegateId: json['delegateId']?.toString() ?? docId,
-      delegateName: json['delegateName']?.toString() ??
+      delegateName:
+          json['delegateName']?.toString() ??
           json['name']?.toString() ??
           'مندوب غير محدد',
-      delegatePhone: json['delegatePhone']?.toString() ??
-          json['phone']?.toString() ??
-          '',
-      companyId: json['companyId']?.toString() ??
-          json['companyUID']?.toString() ??
-          '',
-      organizationId: json['organizationId']?.toString() ??
+      delegatePhone:
+          json['delegatePhone']?.toString() ?? json['phone']?.toString() ?? '',
+      companyId:
+          json['companyId']?.toString() ?? json['companyUID']?.toString() ?? '',
+      organizationId:
+          json['organizationId']?.toString() ??
           json['organizationUID']?.toString() ??
           '',
       branchId: json['branchId']?.toString() ?? '',
@@ -154,8 +157,8 @@ class DelegateTrackingSessionModel extends DelegateTrackingSession {
       avatarUrl: avatarUrl,
       // TAS-48: server-only fields (the rules deny them to clients).
       verifiedStatus: json['verifiedStatus']?.toString(),
-      verifiedDistanceMeters:
-          (json['verifiedDistanceMeters'] as num?)?.toDouble(),
+      verifiedDistanceMeters: (json['verifiedDistanceMeters'] as num?)
+          ?.toDouble(),
       verifiedBranchRadius: (json['verifiedBranchRadius'] as num?)?.toDouble(),
       statusMismatch: json['statusMismatch'] == true,
       scopeMismatch: json['scopeMismatch'] == true,
@@ -206,8 +209,7 @@ class DelegateTrackingSessionModel extends DelegateTrackingSession {
         'lastBreachAt': Timestamp.fromDate(lastBreachAt!),
       if (firstExitedAt != null)
         'firstExitedAt': Timestamp.fromDate(firstExitedAt!),
-      if (checkInTime != null)
-        'checkInTime': Timestamp.fromDate(checkInTime!),
+      if (checkInTime != null) 'checkInTime': Timestamp.fromDate(checkInTime!),
       if (checkOutTime != null)
         'checkOutTime': Timestamp.fromDate(checkOutTime!),
       'isOnline': isOnline,

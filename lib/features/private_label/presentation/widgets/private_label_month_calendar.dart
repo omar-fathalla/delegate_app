@@ -72,7 +72,9 @@ class PrivateLabelMonthCalendar extends StatelessWidget {
                 child: Text(
                   PrivateLabelLabels.monthTitle(year, month),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               IconButton(
@@ -88,17 +90,19 @@ class PrivateLabelMonthCalendar extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: PrivateLabelLabels.weekdaysShort
-                .map((w) => Expanded(
-                      child: Center(
-                        child: Text(
-                          w,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.bold,
-                          ),
+                .map(
+                  (w) => Expanded(
+                    child: Center(
+                      child: Text(
+                        w,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ))
+                    ),
+                  ),
+                )
                 .toList(),
           ),
           const SizedBox(height: 6),
@@ -206,10 +210,7 @@ class _DayCell extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: border,
-                width: selected ? 2 : 1.4,
-              ),
+              border: Border.all(color: border, width: selected ? 2 : 1.4),
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -251,7 +252,10 @@ class _Legend extends StatelessWidget {
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
         const SizedBox(width: 4),
         Text(

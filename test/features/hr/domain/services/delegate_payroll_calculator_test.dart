@@ -30,17 +30,16 @@ DelegatePayrollItem _compute({
   DateTime? month,
   DateTime? now,
   CompanyPayrollConfig config = _config,
-}) =>
-    DelegatePayrollCalculator.compute(
-      delegate: d,
-      config: config,
-      wallet: wallet,
-      attendance: attendance ?? octoberAttendance(d.uid),
-      leaves: leaves ?? octoberLeaves(d.uid),
-      penalties: penalties ?? octoberPenalties(d.uid),
-      month: month ?? _october,
-      now: now ?? _now,
-    );
+}) => DelegatePayrollCalculator.compute(
+  delegate: d,
+  config: config,
+  wallet: wallet,
+  attendance: attendance ?? octoberAttendance(d.uid),
+  leaves: leaves ?? octoberLeaves(d.uid),
+  penalties: penalties ?? octoberPenalties(d.uid),
+  month: month ?? _october,
+  now: now ?? _now,
+);
 
 void main() {
   setUp(() => MissingCheckOutRule.debugSet(null));
@@ -48,12 +47,43 @@ void main() {
 
   group('hand-checked nets (October 2026: 26 working days)', () {
     test('elapsed working days skip Fridays and cap at the config', () {
-      expect(DelegatePayrollCalculator.elapsedWorkingDays(month: _october, now: _now, config: _config), 26);
+      expect(
+        DelegatePayrollCalculator.elapsedWorkingDays(
+          month: _october,
+          now: _now,
+          config: _config,
+        ),
+        26,
+      );
       // Current month: 1..2 Nov 2026 (Sunday, Monday) = 2 days.
-      expect(DelegatePayrollCalculator.elapsedWorkingDays(month: DateTime(2026, 11), now: _now, config: _config), 2);
-      expect(DelegatePayrollCalculator.elapsedWorkingDays(month: DateTime(2026, 12), now: _now, config: _config), 0);
-      const short = CompanyPayrollConfig(companyUID: kFakePayrollCompany, defaultMonthlyWorkingDays: 22);
-      expect(DelegatePayrollCalculator.elapsedWorkingDays(month: _october, now: _now, config: short), 22);
+      expect(
+        DelegatePayrollCalculator.elapsedWorkingDays(
+          month: DateTime(2026, 11),
+          now: _now,
+          config: _config,
+        ),
+        2,
+      );
+      expect(
+        DelegatePayrollCalculator.elapsedWorkingDays(
+          month: DateTime(2026, 12),
+          now: _now,
+          config: _config,
+        ),
+        0,
+      );
+      const short = CompanyPayrollConfig(
+        companyUID: kFakePayrollCompany,
+        defaultMonthlyWorkingDays: 22,
+      );
+      expect(
+        DelegatePayrollCalculator.elapsedWorkingDays(
+          month: _october,
+          now: _now,
+          config: short,
+        ),
+        22,
+      );
     });
 
     test('monthly mode: payable days × daily rate − penalties', () {
@@ -68,7 +98,11 @@ void main() {
       expect(item.unpaidLeaveDays, 2);
       expect(item.absentDays, 20);
       expect(item.totalWorkMinutes, 480 + 360 + 480);
-      expect(item.penaltiesDeductions, 80, reason: 'ISSUED 50 + legacy approved 30');
+      expect(
+        item.penaltiesDeductions,
+        80,
+        reason: 'ISSUED 50 + legacy approved 30',
+      );
       expect(item.appliedPenalties, hasLength(2));
       expect(item.netSalary, 320);
     });
@@ -76,7 +110,11 @@ void main() {
     test('monthlyAllocation wins over baseSalary', () {
       final item = _compute(
         d: fakePayrollDelegate(),
-        wallet: {'monthlyAllocation': 5200, 'baseSalary': 2600, 'dailyShiftHours': 8},
+        wallet: {
+          'monthlyAllocation': 5200,
+          'baseSalary': 2600,
+          'dailyShiftHours': 8,
+        },
       );
       expect(item.baseSalary, 5200);
       expect(item.netSalary, 4 * 200 - 80);
@@ -92,7 +130,10 @@ void main() {
     test('hourly mode: hours × rate + paid leave − penalties', () {
       final item = _compute(
         d: fakePayrollDelegate(uid: 'fake-d2'),
-        wallet: {'payrollCalculationMode': 'hourly_rate', 'customHourlyRate': 20},
+        wallet: {
+          'payrollCalculationMode': 'hourly_rate',
+          'customHourlyRate': 20,
+        },
       );
       // Shift 9h: 8h + 6h + 9h (10h capped) = 23h × 20 = 460; 1 leave day 9h × 20 = 180.
       expect(item.totalWorkMinutes, 1380);
@@ -118,7 +159,11 @@ void main() {
         attendance: [
           checkIn(d.uid, DateTime(2026, 10, 10, 8)), // before the rule: 8h paid
           checkIn(d.uid, DateTime(2026, 10, 20, 8)), // after: 0h, waits for HR
-          checkIn(d.uid, DateTime(2026, 10, 21, 8), extra: {'isManuallyAdjusted': true}),
+          checkIn(
+            d.uid,
+            DateTime(2026, 10, 21, 8),
+            extra: {'isManuallyAdjusted': true},
+          ),
           checkOut(d.uid, DateTime(2026, 10, 21, 12)), // HR fixed it: 4h
         ],
         leaves: const [],
@@ -130,7 +175,10 @@ void main() {
     });
 
     test('penalty month filter uses the deductible statuses', () {
-      final list = DelegatePayrollCalculator.deductiblePenalties(octoberPenalties('x'), _october);
+      final list = DelegatePayrollCalculator.deductiblePenalties(
+        octoberPenalties('x'),
+        _october,
+      );
       expect(list.map((p) => p['fineAmount']), [50, 30]);
     });
 
@@ -152,18 +200,30 @@ void main() {
         'fineAmount': 90,
         'createdAt': Timestamp.fromDate(DateTime(2026, 10, 6)),
       };
-      final oct = DelegatePayrollCalculator.deductiblePenalties([upheld, movedOut, disputed], _october);
+      final oct = DelegatePayrollCalculator.deductiblePenalties([
+        upheld,
+        movedOut,
+        disputed,
+      ], _october);
       expect(oct.map((p) => p['fineAmount']), [70]);
-      final nov = DelegatePayrollCalculator.deductiblePenalties([upheld, movedOut, disputed], DateTime(2026, 11));
+      final nov = DelegatePayrollCalculator.deductiblePenalties([
+        upheld,
+        movedOut,
+        disputed,
+      ], DateTime(2026, 11));
       expect(nov.map((p) => p['fineAmount']), [40]);
     });
   });
 
   group('TAS-574: sessions of one day are paired, forgotten ones drop out', () {
     const wallet = {'baseSalary': 2600, 'dailyShiftHours': 9};
-    Map<String, dynamic> inLog(String id, DateTime at, [Map<String, dynamic> extra = const {}]) =>
-        {...checkIn('fake-d1', at, extra: extra), '_id': id};
-    Map<String, dynamic> outLog(String id, DateTime at, {String? relatedTo}) => {
+    Map<String, dynamic> inLog(
+      String id,
+      DateTime at, [
+      Map<String, dynamic> extra = const {},
+    ]) => {...checkIn('fake-d1', at, extra: extra), '_id': id};
+    Map<String, dynamic> outLog(String id, DateTime at, {String? relatedTo}) =>
+        {
           ...checkOut('fake-d1', at),
           '_id': id,
           'relatedCheckInId': ?relatedTo,
@@ -171,27 +231,35 @@ void main() {
         };
     // The ticket: two forgotten sessions, HR fixed the second one only.
     List<Map<String, dynamic>> oneFixedOneForgotten(int day) => [
-          inLog('a$day', DateTime(2026, 10, day, 10, 57), {'missingCheckOut': true}),
-          inLog('b$day', DateTime(2026, 10, day, 12, 57), {
-            'isManuallyAdjusted': true,
-            'checkOutTime': ts(2026, 10, day, 17),
-          }),
-          outLog('o$day', DateTime(2026, 10, day, 17), relatedTo: 'b$day'),
-        ];
+      inLog('a$day', DateTime(2026, 10, day, 10, 57), {
+        'missingCheckOut': true,
+      }),
+      inLog('b$day', DateTime(2026, 10, day, 12, 57), {
+        'isManuallyAdjusted': true,
+        'checkOutTime': ts(2026, 10, day, 17),
+      }),
+      outLog('o$day', DateTime(2026, 10, day, 17), relatedTo: 'b$day'),
+    ];
     DelegatePayrollItem run(List<Map<String, dynamic>> attendance) => _compute(
-          d: fakePayrollDelegate(),
-          wallet: wallet,
-          attendance: attendance,
-          leaves: const [],
-          penalties: const [],
-        );
+      d: fakePayrollDelegate(),
+      wallet: wallet,
+      attendance: attendance,
+      leaves: const [],
+      penalties: const [],
+    );
 
     test('(a) one fixed + one forgotten: only the fixed session is paid', () {
       MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
       final item = run(oneFixedOneForgotten(28));
       expect(item.attendedDays, 1);
-      expect(item.totalWorkMinutes, 4 * 60 + 3); // 12:57 → 17:00, not 10:57 → 17:00
-      expect(item.forgottenSessionDays, 1); // the forgotten one still waits for HR
+      expect(
+        item.totalWorkMinutes,
+        4 * 60 + 3,
+      ); // 12:57 → 17:00, not 10:57 → 17:00
+      expect(
+        item.forgottenSessionDays,
+        1,
+      ); // the forgotten one still waits for HR
     });
 
     test('(b) two normal sessions keep the old span (gap paid, shift cap)', () {
@@ -245,9 +313,13 @@ void main() {
     test('(f) overlapping fixed sessions are not paid twice', () {
       MissingCheckOutRule.debugSet(DateTime(2026, 10, 15));
       final item = run([
-        inLog('a', DateTime(2026, 10, 20, 10, 57), {'isManuallyAdjusted': true}),
+        inLog('a', DateTime(2026, 10, 20, 10, 57), {
+          'isManuallyAdjusted': true,
+        }),
         outLog('x', DateTime(2026, 10, 20, 17), relatedTo: 'a'),
-        inLog('b', DateTime(2026, 10, 20, 12, 57), {'isManuallyAdjusted': true}),
+        inLog('b', DateTime(2026, 10, 20, 12, 57), {
+          'isManuallyAdjusted': true,
+        }),
         outLog('y', DateTime(2026, 10, 20, 17), relatedTo: 'b'),
       ]);
       expect(item.totalWorkMinutes, 6 * 60 + 3);
@@ -257,9 +329,18 @@ void main() {
   group('golden: same numbers as the old HR loop', () {
     final scenarios = <String, Map<String, dynamic>>{
       'monthly + base': {'baseSalary': 2600, 'dailyShiftHours': 8},
-      'monthly + allocation': {'monthlyAllocation': 4100, 'dailyShiftHours': 7.5},
-      'hourly + custom rate': {'payrollCalculationMode': 'hourly_rate', 'customHourlyRate': 22.5},
-      'hourly, derived rate': {'payrollCalculationMode': 'hourly_rate', 'baseSalary': 3900},
+      'monthly + allocation': {
+        'monthlyAllocation': 4100,
+        'dailyShiftHours': 7.5,
+      },
+      'hourly + custom rate': {
+        'payrollCalculationMode': 'hourly_rate',
+        'customHourlyRate': 22.5,
+      },
+      'hourly, derived rate': {
+        'payrollCalculationMode': 'hourly_rate',
+        'baseSalary': 3900,
+      },
       'no wallet': <String, dynamic>{},
     };
     final months = [DateTime(2026, 9), _october, DateTime(2026, 11)];
@@ -268,51 +349,59 @@ void main() {
     for (final s in scenarios.entries) {
       for (final month in months) {
         for (final rule in rules) {
-          test('${s.key} · ${DateFormat('yyyy-MM').format(month)} · rule ${rule ?? 'off'}', () {
-            MissingCheckOutRule.debugSet(rule);
-            final d = fakePayrollDelegate();
-            final attendance = [
-              ...octoberAttendance(d.uid),
-              checkIn(d.uid, DateTime(2026, 10, 8, 8)), // forgotten
-              checkIn(d.uid, DateTime(2026, 11, 1, 8)),
-              checkOut(d.uid, DateTime(2026, 11, 1, 13, 30)),
-            ];
-            final leaves = octoberLeaves(d.uid).where((l) => l['status'] == 'approved').toList();
-            final penalties = octoberPenalties(d.uid);
+          test(
+            '${s.key} · ${DateFormat('yyyy-MM').format(month)} · rule ${rule ?? 'off'}',
+            () {
+              MissingCheckOutRule.debugSet(rule);
+              final d = fakePayrollDelegate();
+              final attendance = [
+                ...octoberAttendance(d.uid),
+                checkIn(d.uid, DateTime(2026, 10, 8, 8)), // forgotten
+                checkIn(d.uid, DateTime(2026, 11, 1, 8)),
+                checkOut(d.uid, DateTime(2026, 11, 1, 13, 30)),
+              ];
+              final leaves = octoberLeaves(
+                d.uid,
+              ).where((l) => l['status'] == 'approved').toList();
+              final penalties = octoberPenalties(d.uid);
 
-            final legacy = _legacyHrPayroll(
-              d: d,
-              config: _config,
-              wallet: s.value,
-              attendance: attendance,
-              approvedLeaves: leaves,
-              penalties: penalties,
-              selectedMonth: month,
-              now: _now,
-            );
-            final item = _compute(
-              d: d,
-              wallet: s.value,
-              attendance: attendance,
-              leaves: leaves,
-              penalties: penalties,
-              month: month,
-            );
-            expect(item.attendedDays, legacy.attendedDays);
-            expect(item.approvedLeaveDays, legacy.approvedLeaveDays);
-            expect(item.unpaidLeaveDays, legacy.unpaidLeaveDays);
-            expect(item.absentDays, legacy.absentDays);
-            expect(item.elapsedWorkingDays, legacy.elapsedWorkingDays);
-            expect(item.totalWorkMinutes, legacy.totalWorkMinutes);
-            expect(item.baseSalary, legacy.baseSalary);
-            expect(item.dailyShiftHours, legacy.dailyShiftHours);
-            expect(item.customHourlyRate, legacy.customHourlyRate);
-            expect(item.calculationMode, legacy.calculationMode);
-            expect(item.penaltiesDeductions, legacy.penaltiesDeductions);
-            expect(item.netSalary, legacy.netSalary);
-            expect(item.grossEarned, legacy.grossEarned);
-            expect(item.absenceDeductionAmount, legacy.absenceDeductionAmount);
-          });
+              final legacy = _legacyHrPayroll(
+                d: d,
+                config: _config,
+                wallet: s.value,
+                attendance: attendance,
+                approvedLeaves: leaves,
+                penalties: penalties,
+                selectedMonth: month,
+                now: _now,
+              );
+              final item = _compute(
+                d: d,
+                wallet: s.value,
+                attendance: attendance,
+                leaves: leaves,
+                penalties: penalties,
+                month: month,
+              );
+              expect(item.attendedDays, legacy.attendedDays);
+              expect(item.approvedLeaveDays, legacy.approvedLeaveDays);
+              expect(item.unpaidLeaveDays, legacy.unpaidLeaveDays);
+              expect(item.absentDays, legacy.absentDays);
+              expect(item.elapsedWorkingDays, legacy.elapsedWorkingDays);
+              expect(item.totalWorkMinutes, legacy.totalWorkMinutes);
+              expect(item.baseSalary, legacy.baseSalary);
+              expect(item.dailyShiftHours, legacy.dailyShiftHours);
+              expect(item.customHourlyRate, legacy.customHourlyRate);
+              expect(item.calculationMode, legacy.calculationMode);
+              expect(item.penaltiesDeductions, legacy.penaltiesDeductions);
+              expect(item.netSalary, legacy.netSalary);
+              expect(item.grossEarned, legacy.grossEarned);
+              expect(
+                item.absenceDeductionAmount,
+                legacy.absenceDeductionAmount,
+              );
+            },
+          );
         }
       }
     }
@@ -332,7 +421,14 @@ DelegatePayrollItem _legacyHrPayroll({
   required DateTime selectedMonth,
   required DateTime now,
 }) {
-  final monthStart = DateTime(selectedMonth.year, selectedMonth.month, 1, 0, 0, 0);
+  final monthStart = DateTime(
+    selectedMonth.year,
+    selectedMonth.month,
+    1,
+    0,
+    0,
+    0,
+  );
   final nextMonth = DateTime(selectedMonth.year, selectedMonth.month + 1, 1);
   final monthEnd = nextMonth.subtract(const Duration(seconds: 1));
 
@@ -356,7 +452,9 @@ DelegatePayrollItem _legacyHrPayroll({
     final days = (data['daysCount'] as num?)?.toInt() ?? 1;
     final sTs = data['startDate'];
     final sDate = sTs is Timestamp ? sTs.toDate() : null;
-    final inMonth = sDate == null || !(sDate.isBefore(monthStart) || sDate.isAfter(monthEnd));
+    final inMonth =
+        sDate == null ||
+        !(sDate.isBefore(monthStart) || sDate.isAfter(monthEnd));
     final category = PayrollDayRules.categorize(data);
     if (category == PayrollLeaveCategory.notALeaveDay) continue;
     if (category == PayrollLeaveCategory.annual) {
@@ -377,15 +475,20 @@ DelegatePayrollItem _legacyHrPayroll({
     if (ts is Timestamp) {
       final date = ts.toDate();
       if (date.isBefore(monthStart) || date.isAfter(monthEnd)) continue;
-      daysMap.putIfAbsent(DateFormat('yyyy-MM-dd').format(date), () => []).add(data);
+      daysMap
+          .putIfAbsent(DateFormat('yyyy-MM-dd').format(date), () => [])
+          .add(data);
     }
   }
 
-  final isCurrentMonth = selectedMonth.year == now.year && selectedMonth.month == now.month;
+  final isCurrentMonth =
+      selectedMonth.year == now.year && selectedMonth.month == now.month;
   final isFutureMonth = selectedMonth.isAfter(DateTime(now.year, now.month));
   int elapsedWorkingDays = 0;
   if (!isFutureMonth) {
-    final int lastDayToEvaluate = isCurrentMonth ? now.day : nextMonth.subtract(const Duration(days: 1)).day;
+    final int lastDayToEvaluate = isCurrentMonth
+        ? now.day
+        : nextMonth.subtract(const Duration(days: 1)).day;
     for (int day = 1; day <= lastDayToEvaluate; day++) {
       final dt = DateTime(selectedMonth.year, selectedMonth.month, day);
       if (dt.weekday != DateTime.friday) elapsedWorkingDays++;
@@ -397,7 +500,9 @@ DelegatePayrollItem _legacyHrPayroll({
 
   int attendedDaysCount = 0;
   int totalMins = 0;
-  final delegateShiftHours = (wallet['dailyShiftHours'] as num?)?.toDouble() ?? config.defaultDailyShiftHours;
+  final delegateShiftHours =
+      (wallet['dailyShiftHours'] as num?)?.toDouble() ??
+      config.defaultDailyShiftHours;
   for (final logs in daysMap.values) {
     DateTime? inTime;
     DateTime? outTime;
@@ -433,15 +538,27 @@ DelegatePayrollItem _legacyHrPayroll({
     usedEarlierThisYear: annualEarlier,
     requestedThisMonth: annualThisMonth,
   );
-  final unpaidLeaveDays = unpaid.clamp(0, (elapsedWorkingDays - attendedDaysCount - leaveDays).clamp(0, elapsedWorkingDays));
-  final absent = (elapsedWorkingDays - attendedDaysCount - leaveDays - unpaidLeaveDays).clamp(0, elapsedWorkingDays);
+  final unpaidLeaveDays = unpaid.clamp(
+    0,
+    (elapsedWorkingDays - attendedDaysCount - leaveDays).clamp(
+      0,
+      elapsedWorkingDays,
+    ),
+  );
+  final absent =
+      (elapsedWorkingDays - attendedDaysCount - leaveDays - unpaidLeaveDays)
+          .clamp(0, elapsedWorkingDays);
 
   final alloc = (wallet['monthlyAllocation'] as num?)?.toDouble() ?? 0.0;
   final base = (wallet['baseSalary'] as num?)?.toDouble() ?? 0.0;
-  final delegateBaseSalary = alloc > 0 ? alloc : (base > 0 ? base : config.defaultMonthlyBaseSalary);
+  final delegateBaseSalary = alloc > 0
+      ? alloc
+      : (base > 0 ? base : config.defaultMonthlyBaseSalary);
   final customRate = (wallet['customHourlyRate'] as num?)?.toDouble();
   final modeCode = wallet['payrollCalculationMode']?.toString();
-  final delegateMode = modeCode != null ? PayrollCalculationModeExt.fromCode(modeCode) : config.calculationMode;
+  final delegateMode = modeCode != null
+      ? PayrollCalculationModeExt.fromCode(modeCode)
+      : config.calculationMode;
 
   double totalPenalties = 0.0;
   for (final p in delegatePenalties) {

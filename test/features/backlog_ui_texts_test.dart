@@ -140,20 +140,28 @@ void main() {
           999,
         );
 
-    test('a rule row with a block title shows the block, first and repeated',
-        () {
-      final official = officialViolationsSchedule.firstWhere(
-        (v) => v.action1.contains('block'),
-      );
-      final row = fromRuleOf(official);
-      expect(prescribedActionFor(row, repeated: false), isNull,
-          reason: 'the rule row alone only knows the fine');
-      expect(scheduleActionFor(row, repeated: false), official.action1.trim());
-      expect(
-        scheduleActionFor(row, repeated: true),
-        prescribedActionFor(official, repeated: true),
-      );
-    });
+    test(
+      'a rule row with a block title shows the block, first and repeated',
+      () {
+        final official = officialViolationsSchedule.firstWhere(
+          (v) => v.action1.contains('block'),
+        );
+        final row = fromRuleOf(official);
+        expect(
+          prescribedActionFor(row, repeated: false),
+          isNull,
+          reason: 'the rule row alone only knows the fine',
+        );
+        expect(
+          scheduleActionFor(row, repeated: false),
+          official.action1.trim(),
+        );
+        expect(
+          scheduleActionFor(row, repeated: true),
+          prescribedActionFor(official, repeated: true),
+        );
+      },
+    );
 
     test('form and details agree for every schedule row', () {
       for (final official in officialViolationsSchedule) {
@@ -162,9 +170,11 @@ void main() {
             officialViolationForTitle(official.title)!,
             repeated: repeated,
           );
-          expect(scheduleActionFor(fromRuleOf(official), repeated: repeated),
-              details,
-              reason: '${official.id} repeated=$repeated');
+          expect(
+            scheduleActionFor(fromRuleOf(official), repeated: repeated),
+            details,
+            reason: '${official.id} repeated=$repeated',
+          );
         }
       }
     });

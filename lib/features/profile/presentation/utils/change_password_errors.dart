@@ -23,15 +23,24 @@ typedef ChangePasswordError = ({String text, ChangePasswordErrorField field});
 /// The message for [error], or null for an unknown one (the caller shows a
 /// problem number then, which also goes to Crashlytics). Known person-side
 /// errors (wrong password, too many tries, no network) never do.
-ChangePasswordError? changePasswordErrorFor(Object error, AppLocalizations l10n) {
+ChangePasswordError? changePasswordErrorFor(
+  Object error,
+  AppLocalizations l10n,
+) {
   if (error is ChangePasswordException) {
     return switch (error.failure) {
-      ChangePasswordFailure.wrongCurrent =>
-        (text: l10n.changePasswordWrongCurrent, field: ChangePasswordErrorField.current),
-      ChangePasswordFailure.noEmail =>
-        (text: l10n.changePasswordNoEmail, field: ChangePasswordErrorField.general),
-      ChangePasswordFailure.mfaUnsupported =>
-        (text: l10n.changePasswordMfaUnsupported, field: ChangePasswordErrorField.general),
+      ChangePasswordFailure.wrongCurrent => (
+        text: l10n.changePasswordWrongCurrent,
+        field: ChangePasswordErrorField.current,
+      ),
+      ChangePasswordFailure.noEmail => (
+        text: l10n.changePasswordNoEmail,
+        field: ChangePasswordErrorField.general,
+      ),
+      ChangePasswordFailure.mfaUnsupported => (
+        text: l10n.changePasswordMfaUnsupported,
+        field: ChangePasswordErrorField.general,
+      ),
     };
   }
   if (error is FirebaseAuthException) {
@@ -43,16 +52,28 @@ ChangePasswordError? changePasswordErrorFor(Object error, AppLocalizations l10n)
       case 'user-mismatch':
       case 'user-not-found':
       case 'INVALID_LOGIN_CREDENTIALS':
-        return (text: l10n.changePasswordWrongCurrent, field: ChangePasswordErrorField.current);
+        return (
+          text: l10n.changePasswordWrongCurrent,
+          field: ChangePasswordErrorField.current,
+        );
       case 'weak-password':
         return (text: l10n.passwordMin6, field: ChangePasswordErrorField.next);
       case 'too-many-requests':
-        return (text: l10n.changePasswordTooMany, field: ChangePasswordErrorField.general);
+        return (
+          text: l10n.changePasswordTooMany,
+          field: ChangePasswordErrorField.general,
+        );
       case 'network-request-failed':
-        return (text: l10n.staffContactNoConnection, field: ChangePasswordErrorField.general);
+        return (
+          text: l10n.staffContactNoConnection,
+          field: ChangePasswordErrorField.general,
+        );
       case 'requires-recent-login':
       case 'user-token-expired':
-        return (text: l10n.changePasswordSignInAgain, field: ChangePasswordErrorField.general);
+        return (
+          text: l10n.changePasswordSignInAgain,
+          field: ChangePasswordErrorField.general,
+        );
     }
   }
   return null;

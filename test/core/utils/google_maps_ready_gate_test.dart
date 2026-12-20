@@ -20,21 +20,22 @@ void main() {
   });
 
   Future<void> pumpGate(WidgetTester tester) => tester.pumpWidget(
-        const MaterialApp(
-          locale: Locale('ar'),
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: GoogleMapsReadyGate(
-              timeout: Duration(seconds: 1),
-              child: Text('MAP'),
-            ),
-          ),
+    const MaterialApp(
+      locale: Locale('ar'),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: GoogleMapsReadyGate(
+          timeout: Duration(seconds: 1),
+          child: Text('MAP'),
         ),
-      );
+      ),
+    ),
+  );
 
-  testWidgets('builds child immediately when available (mobile)',
-      (tester) async {
+  testWidgets('builds child immediately when available (mobile)', (
+    tester,
+  ) async {
     available = true;
     await pumpGate(tester);
     expect(find.text('MAP'), findsOneWidget);
@@ -49,8 +50,9 @@ void main() {
     expect(find.text('MAP'), findsOneWidget);
   });
 
-  testWidgets('timeout shows unavailable + retry, never builds map',
-      (tester) async {
+  testWidgets('timeout shows unavailable + retry, never builds map', (
+    tester,
+  ) async {
     await pumpGate(tester);
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pump();

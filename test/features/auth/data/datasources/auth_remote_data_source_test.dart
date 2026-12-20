@@ -814,9 +814,14 @@ void main() {
         .doc('comp1')
         .collection('delegates')
         .doc(id)
-        .set({'firstName': 'مندوب', 'phoneNumber': '01000000000', 'status': 'active'});
+        .set({
+          'firstName': 'مندوب',
+          'phoneNumber': '01000000000',
+          'status': 'active',
+        });
 
-    AuthRemoteDataSourceImpl signedInAs(Map<String, dynamic> claims) => AuthRemoteDataSourceImpl(
+    AuthRemoteDataSourceImpl signedInAs(Map<String, dynamic> claims) =>
+        AuthRemoteDataSourceImpl(
           firestore: fakeFirestore,
           firebaseAuth: MockFirebaseAuth(
             signedIn: true,
@@ -837,26 +842,38 @@ void main() {
       expect(read.allowedIds, {'d1', 'd2'});
     });
 
-    test('claim list dropped for size (TAS-674): ids from delegate_memberships', () async {
-      await seed('org1', 'd1');
-      await fakeFirestore.collection('delegate_memberships').doc('d1').set({
-        'delegateIds': ['d1', 'd2', 'd3'],
-      });
-      final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
-          .refreshDelegateProfiles('01000000000');
-      expect(read.allowedIds, {'d1', 'd2', 'd3'});
-    });
+    test(
+      'claim list dropped for size (TAS-674): ids from delegate_memberships',
+      () async {
+        await seed('org1', 'd1');
+        await fakeFirestore.collection('delegate_memberships').doc('d1').set({
+          'delegateIds': ['d1', 'd2', 'd3'],
+        });
+        final read = await signedInAs({
+          'role': 'delegate',
+          'delegateId': 'd1',
+        }).refreshDelegateProfiles('01000000000');
+        expect(read.allowedIds, {'d1', 'd2', 'd3'});
+      },
+    );
 
-    test('no list anywhere: only the primary id is allowed, nothing invented', () async {
-      await seed('org1', 'd1');
-      final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
-          .refreshDelegateProfiles('01000000000');
-      expect(read.allowedIds, {'d1'});
-    });
+    test(
+      'no list anywhere: only the primary id is allowed, nothing invented',
+      () async {
+        await seed('org1', 'd1');
+        final read = await signedInAs({
+          'role': 'delegate',
+          'delegateId': 'd1',
+        }).refreshDelegateProfiles('01000000000');
+        expect(read.allowedIds, {'d1'});
+      },
+    );
 
     test('nothing read: no allow list asked for', () async {
-      final read = await signedInAs({'role': 'delegate', 'delegateId': 'd1'})
-          .refreshDelegateProfiles('01000000000');
+      final read = await signedInAs({
+        'role': 'delegate',
+        'delegateId': 'd1',
+      }).refreshDelegateProfiles('01000000000');
       expect(read.delegates, isEmpty);
       expect(read.allowedIds, isNull);
     });
@@ -865,7 +882,10 @@ void main() {
   // TAS-998: an account with no name must not become «Admin» when it is a
   // marketing role; its screens show the role name instead.
   group('staff name fallback (TAS-998)', () {
-    Future<Delegate> fromCallable(String role, {String displayName = ''}) async {
+    Future<Delegate> fromCallable(
+      String role, {
+      String displayName = '',
+    }) async {
       final source = AuthRemoteDataSourceImpl(
         firestore: fakeFirestore,
         firebaseAuth: mockFirebaseAuth,
@@ -926,15 +946,18 @@ void main() {
       });
     }
 
-    test('firstName + lastName are joined when display names are empty', () async {
-      final staff = await fromUsersDoc({
-        'role': 'marketing',
-        'firstName': ' Sara ',
-        'lastName': 'Ali',
-      });
-      expect(staff.fullName, 'Sara Ali');
-      expect(staff.firstName, 'Sara Ali');
-    });
+    test(
+      'firstName + lastName are joined when display names are empty',
+      () async {
+        final staff = await fromUsersDoc({
+          'role': 'marketing',
+          'firstName': ' Sara ',
+          'lastName': 'Ali',
+        });
+        expect(staff.fullName, 'Sara Ali');
+        expect(staff.firstName, 'Sara Ali');
+      },
+    );
 
     test('displayName wins over firstName + lastName', () async {
       final staff = await fromUsersDoc({

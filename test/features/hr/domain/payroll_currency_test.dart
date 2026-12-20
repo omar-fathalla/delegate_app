@@ -18,7 +18,9 @@ void main() {
   });
 
   test('config reads currency, and toMap never writes it', () {
-    final cfg = CompanyPayrollConfigModel.fromMap(const {'currency': 'AED'}, 'co');
+    final cfg = CompanyPayrollConfigModel.fromMap(const {
+      'currency': 'AED',
+    }, 'co');
     expect(cfg.currency, PayrollCurrency.aed);
     expect(cfg.toMap().containsKey('currency'), isFalse);
   });

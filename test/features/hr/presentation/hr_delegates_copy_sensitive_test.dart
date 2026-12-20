@@ -229,8 +229,7 @@ void main() {
     expect(find.text(_phone), findsOneWidget);
     expect(
       find.byWidgetPredicate(
-        (w) =>
-            w is SelectableText && (w.data == _nid || w.data == _phone),
+        (w) => w is SelectableText && (w.data == _nid || w.data == _phone),
       ),
       findsNothing,
     );

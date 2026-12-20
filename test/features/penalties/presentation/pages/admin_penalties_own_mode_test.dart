@@ -91,7 +91,10 @@ void main() {
     );
     whenListen(bloc, const Stream<PenaltyState>.empty(), initialState: loaded);
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: BlocProvider<PenaltyBloc>.value(

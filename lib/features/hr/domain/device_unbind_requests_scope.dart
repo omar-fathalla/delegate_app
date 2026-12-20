@@ -28,7 +28,8 @@ class DeviceUnbindRequestsScope {
   static String orgKey(String organizationUID) => 'org:$organizationUID';
   static String companyKey(String companyUID) => 'co:$companyUID';
 
-  factory DeviceUnbindRequestsScope.of(Delegate user) => DeviceUnbindRequestsScope.forRole(
+  factory DeviceUnbindRequestsScope.of(Delegate user) =>
+      DeviceUnbindRequestsScope.forRole(
         role: user.role,
         organizationUID: user.organizationUID,
         companyUID: user.companyUID,
@@ -43,9 +44,12 @@ class DeviceUnbindRequestsScope {
       return const DeviceUnbindRequestsScope._(null, isGlobal: true);
     }
     if (role == UserRole.organizationAdmin) {
-      if (organizationUID.isEmpty) return const DeviceUnbindRequestsScope._(null);
+      if (organizationUID.isEmpty)
+        return const DeviceUnbindRequestsScope._(null);
       return DeviceUnbindRequestsScope._(
-        companyUID.isNotEmpty ? companyKey(companyUID) : orgKey(organizationUID),
+        companyUID.isNotEmpty
+            ? companyKey(companyUID)
+            : orgKey(organizationUID),
       );
     }
     if (companyUID.isNotEmpty) {
@@ -55,7 +59,8 @@ class DeviceUnbindRequestsScope {
   }
 
   /// Company staff (a badge with only a company id): `co:<company>`.
-  factory DeviceUnbindRequestsScope.company(String companyUID) => companyUID.isEmpty
+  factory DeviceUnbindRequestsScope.company(String companyUID) =>
+      companyUID.isEmpty
       ? const DeviceUnbindRequestsScope._(null)
       : DeviceUnbindRequestsScope._(companyKey(companyUID));
 
@@ -86,9 +91,13 @@ Query<Map<String, dynamic>> companyPendingBadgeQuery(
   final col = db.collection(collection);
   if (collection == deviceUnbindRequestsCollection) {
     return DeviceUnbindRequestsScope.company(companyUID).pending(col) ??
-        col.where('companyUID', isEqualTo: companyUID).where('status', isEqualTo: 'pending');
+        col
+            .where('companyUID', isEqualTo: companyUID)
+            .where('status', isEqualTo: 'pending');
   }
-  return col.where('companyUID', isEqualTo: companyUID).where('status', isEqualTo: 'pending');
+  return col
+      .where('companyUID', isEqualTo: companyUID)
+      .where('status', isEqualTo: 'pending');
 }
 
 const String deviceUnbindRequestsCollection = 'device_unbind_requests';

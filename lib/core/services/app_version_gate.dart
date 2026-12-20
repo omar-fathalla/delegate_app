@@ -53,8 +53,7 @@ abstract final class AppVersionGate {
 
   /// Completes when the current [refresh] finishes (or at once when none
   /// was started). Never fails.
-  static Future<void> get ready =>
-      _refreshing?.future ?? Future<void>.value();
+  static Future<void> get ready => _refreshing?.future ?? Future<void>.value();
 
   /// Fetches Remote Config, compares it with the running version and
   /// publishes the decision on [decision]. Never throws.
@@ -107,10 +106,12 @@ abstract final class AppVersionGate {
     final minVersion = (isIos ? values.minVersionIos : values.minVersionAndroid)
         .trim();
     if (minVersion.isEmpty) return AppVersionGateDecision.allowed;
-    if (parseVersion(minVersion) == null || parseVersion(currentVersion) == null) {
+    if (parseVersion(minVersion) == null ||
+        parseVersion(currentVersion) == null) {
       return AppVersionGateDecision.allowed;
     }
-    final storeUrl = (isIos ? values.storeUrlIos : values.storeUrlAndroid).trim();
+    final storeUrl = (isIos ? values.storeUrlIos : values.storeUrlAndroid)
+        .trim();
     return AppVersionGateDecision(
       updateRequired: compareVersions(currentVersion, minVersion) < 0,
       currentVersion: currentVersion,
@@ -241,9 +242,9 @@ final class FirebaseAppVersionGateSource implements AppVersionGateSource {
 
   @override
   AppVersionGateValues read() => AppVersionGateValues(
-        minVersionAndroid: _remote.getString(AppVersionGate.minVersionAndroidKey),
-        minVersionIos: _remote.getString(AppVersionGate.minVersionIosKey),
-        storeUrlAndroid: _remote.getString(AppVersionGate.storeUrlAndroidKey),
-        storeUrlIos: _remote.getString(AppVersionGate.storeUrlIosKey),
-      );
+    minVersionAndroid: _remote.getString(AppVersionGate.minVersionAndroidKey),
+    minVersionIos: _remote.getString(AppVersionGate.minVersionIosKey),
+    storeUrlAndroid: _remote.getString(AppVersionGate.storeUrlAndroidKey),
+    storeUrlIos: _remote.getString(AppVersionGate.storeUrlIosKey),
+  );
 }
