@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -613,10 +614,17 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       body: _isLoadingOrgs
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+              // TAS-960: the submit button ends the page, with no FAB or
+              // navigation bar under it; a snackbar that stays (TAS-593)
+              // would cover it without the clearance.
+              child: SnackBarClearance(
+                builder: (context, clearance) => SingleChildScrollView(
+                key: const ValueKey('add_delegate_mobile_scroll'),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  16,
+                  12,
+                  16,
+                  12 + clearance,
                 ),
                 child: Form(
                   key: _formKey,
@@ -678,6 +686,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                     ],
                   ),
                 ),
+              ),
               ),
             ),
     );
@@ -1366,9 +1375,16 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
             ),
             SizedBox(
               width: summaryWidth,
-              child: SingleChildScrollView(
+              // TAS-960: the summary ends with the submit button.
+              child: SnackBarClearance(
+                builder: (context, clearance) => SingleChildScrollView(
                 key: const ValueKey('add_delegate_summary_scroll'),
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 24, 32),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  12,
+                  20,
+                  24,
+                  32 + clearance,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1377,6 +1393,7 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                     _buildSummaryPanel(colorScheme),
                   ],
                 ),
+              ),
               ),
             ),
           ],
