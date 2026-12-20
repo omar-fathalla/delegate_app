@@ -9,6 +9,7 @@ import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Tabular figures so times and counts do not shift while they update.
@@ -662,7 +663,9 @@ class HrHomeFeatureCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    l10n.hrShellExclusiveFreeUntil,
+                    l10n.hrShellExclusiveFreeUntil(
+                      SubscriptionCycleHelper.freePromotionLastDayShort(),
+                    ),
                     style: TextStyle(
                       fontSize: HrFont.labelMedium,
                       fontWeight: FontWeight.w700,
@@ -687,7 +690,9 @@ class HrHomeFeatureCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             isFreePromotion
-                ? l10n.hrShellExclusiveBodyFree
+                ? l10n.hrShellExclusiveBodyFree(
+                    SubscriptionCycleHelper.freePromotionLastDayShort(),
+                  )
                 : l10n.hrShellExclusiveBody,
             style: TextStyle(
               fontSize: HrFont.body,

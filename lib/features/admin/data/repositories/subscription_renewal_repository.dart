@@ -326,9 +326,10 @@ class SubscriptionRenewalRepository {
     final isAdvancePeriod = period != current;
     if (!isAdvancePeriod &&
         SubscriptionCycleHelper.isFreePromotionActive(now, companyUID)) {
-      return const Left(
+      // TAS-939: the last free day from config/subscriptions.
+      return Left(
         ServerFailure(
-          'لا حاجة للتجديد خلال فترة العرض المجاني (حتى 31/12/2026).',
+          'لا حاجة للتجديد خلال فترة العرض المجاني (حتى ${SubscriptionCycleHelper.freePromotionLastDayFull}).',
         ),
       );
     }
