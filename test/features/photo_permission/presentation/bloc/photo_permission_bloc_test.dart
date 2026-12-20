@@ -171,8 +171,7 @@ void main() {
         // screens show their own translated photoReqSent.
         PermissionActionSuccess(
           permission: tPermission,
-          message: '',
-          requested: true,
+          result: PhotoPermissionActionResult.requested,
         ),
       ],
     );
@@ -284,7 +283,9 @@ void main() {
       ),
       expect: () => [
         PhotoPermissionLoading(),
-        const PhotoPermissionActionSuccess(message: 'تم حذف إذن التصوير بنجاح.'),
+        const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.permissionDeleted,
+        ),
       ],
     );
 
@@ -326,7 +327,9 @@ void main() {
       ),
       expect: () => [
         PhotoPermissionLoading(),
-        const PhotoPermissionActionSuccess(message: 'تم تعديل تاريخ صلاحية إذن التصوير بنجاح'),
+        const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.datesUpdated,
+        ),
       ],
     );
 
@@ -581,7 +584,7 @@ void main() {
         PhotoPermissionsLoaded(permissions: [tPermission]),
         PhotoPermissionLoading(),
         const PhotoPermissionActionSuccess(
-          message: 'تم تعديل الفروع بنجاح',
+          result: PhotoPermissionActionResult.branchesUpdated,
         ),
       ],
     );
