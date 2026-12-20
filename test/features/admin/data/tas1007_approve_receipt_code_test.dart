@@ -4,6 +4,7 @@
 // writes the real delegate uid. Fake data only.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/utils/receipt_code.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/features/admin/data/repositories/delegate_subscription_repository_impl.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
@@ -77,6 +78,17 @@ Future<FakeFirebaseFirestore> _seed({
   await db.doc('organizations/$_org').set({'name': 'O'});
   await db.doc('organizations/$_org/companies/$_co').set({'name': 'C', 'organizationUID': _org});
   await db.doc('delegate_requests/$_rid').set(_reqMap(existingDelegateUid: existingDelegateUid, requestType: requestType));
+  // TAS-1022: an add_organization approval needs the delegate's live, paid
+  // copy in the same company (another chain), as in production.
+  if (existingDelegateUid != null && (requestType ?? 'add_organization') == 'add_organization') {
+    await db.doc('organizations/seed-fake-tas1007-org2/companies/$_co/delegates/$existingDelegateUid').set({
+      'uid': existingDelegateUid,
+      'status': 'active',
+      'companyUID': _co,
+      'organizationUID': 'seed-fake-tas1007-org2',
+      'subscription': {'periodCode': SubscriptionCycleHelper.getCycleCode(), 'paymentStatus': 'paid', 'amountDue': 150},
+    });
+  }
   if (receiptEntry != null) {
     await db.doc('used_receipt_codes/$_code').set(receiptEntry);
   }
