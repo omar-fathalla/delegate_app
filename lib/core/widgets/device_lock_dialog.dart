@@ -459,7 +459,7 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
               else if (_isChecking)
                 const SizedBox(
                   height: 48,
-                  child: Center(child: LoadingIndicator(size: 32)),
+                  child: Center(child: TashilLoadingIndicator(size: 32)),
                 )
               else
                 SizedBox(width: double.infinity, child: _unbindButton()),

@@ -14,7 +14,7 @@ Widget _app(Widget child, {bool reduceMotion = false}) => MaterialApp(
 ShapeBorder _shape(WidgetTester t) {
   final boxes = t.widgetList<DecoratedBox>(
     find.descendant(
-      of: find.byType(LoadingIndicator),
+      of: find.byType(TashilLoadingIndicator),
       matching: find.byType(DecoratedBox),
     ),
   );
@@ -24,26 +24,26 @@ ShapeBorder _shape(WidgetTester t) {
 void main() {
   testWidgets('nothing under 200ms, then the loading indicator', (t) async {
     await t.pumpWidget(_app(const DelayedLoadingIndicator()));
-    expect(find.byType(LoadingIndicator), findsNothing);
+    expect(find.byType(TashilLoadingIndicator), findsNothing);
     await t.pump(const Duration(milliseconds: 150));
-    expect(find.byType(LoadingIndicator), findsNothing);
+    expect(find.byType(TashilLoadingIndicator), findsNothing);
     await t.pump(const Duration(milliseconds: 100));
-    expect(find.byType(LoadingIndicator), findsOneWidget);
+    expect(find.byType(TashilLoadingIndicator), findsOneWidget);
     expect(find.bySemanticsLabel('جاري التحميل'), findsOneWidget);
   });
 
   testWidgets('morphs between Material shapes over time', (t) async {
-    await t.pumpWidget(_app(const LoadingIndicator()));
+    await t.pumpWidget(_app(const TashilLoadingIndicator()));
     await t.pump(const Duration(milliseconds: 100));
     final a = _shape(t);
     await t.pump(const Duration(milliseconds: 700));
     final b = _shape(t);
     expect(a, isNot(equals(b)));
-    expect(t.getSize(find.byType(LoadingIndicator)), const Size(48, 48));
+    expect(t.getSize(find.byType(TashilLoadingIndicator)), const Size(48, 48));
   });
 
   testWidgets('reduced motion: no morphing', (t) async {
-    await t.pumpWidget(_app(const LoadingIndicator(), reduceMotion: true));
+    await t.pumpWidget(_app(const TashilLoadingIndicator(), reduceMotion: true));
     await t.pump(const Duration(milliseconds: 100));
     final a = _shape(t);
     await t.pump(const Duration(milliseconds: 1400));
@@ -51,12 +51,12 @@ void main() {
   });
 
   testWidgets('contained sits on a primaryContainer circle', (t) async {
-    await t.pumpWidget(_app(const LoadingIndicator(contained: true)));
+    await t.pumpWidget(_app(const TashilLoadingIndicator(contained: true)));
     final theme = TashilTheme.light().colorScheme;
     final outer = t
         .widgetList<DecoratedBox>(
           find.descendant(
-            of: find.byType(LoadingIndicator),
+            of: find.byType(TashilLoadingIndicator),
             matching: find.byType(DecoratedBox),
           ),
         )

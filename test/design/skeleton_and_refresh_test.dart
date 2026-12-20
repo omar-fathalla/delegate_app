@@ -60,18 +60,18 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(LoadingIndicator), findsNothing);
+    expect(find.byType(TashilLoadingIndicator), findsNothing);
     await t.fling(find.text('0'), const Offset(0, 400), 1000);
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.byType(LoadingIndicator), findsOneWidget);
+    expect(find.byType(TashilLoadingIndicator), findsOneWidget);
     expect(
-      t.widget<LoadingIndicator>(find.byType(LoadingIndicator)).contained,
+      t.widget<TashilLoadingIndicator>(find.byType(TashilLoadingIndicator)).contained,
       isTrue,
     );
     await t.pumpAndSettle();
     expect(refreshed, 1);
-    expect(find.byType(LoadingIndicator), findsNothing);
+    expect(find.byType(TashilLoadingIndicator), findsNothing);
   });
 }

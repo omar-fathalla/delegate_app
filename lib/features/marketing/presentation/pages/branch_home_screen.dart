@@ -618,7 +618,7 @@ class _BranchHomeViewState extends State<_BranchHomeView>
           curr is AllBranchesAttendanceError,
       builder: (context, state) {
         if (!_prefsLoaded) {
-          return const Center(child: LoadingIndicator());
+          return const Center(child: TashilLoadingIndicator());
         }
 
         Widget body;
@@ -2779,7 +2779,7 @@ class _BranchPickerBottomSheetState extends State<BranchPickerBottomSheet> {
           const Divider(height: 1),
           Expanded(
             child: _loading
-                ? const Center(child: LoadingIndicator())
+                ? const Center(child: TashilLoadingIndicator())
                 : _clientDead || _loadFailed
                 ? Center(
                     child: Column(
@@ -3740,7 +3740,7 @@ class BranchPhotoPreviewDialog extends StatelessWidget {
   static Widget loadingPlaceholder() => const Center(
     child: Padding(
       padding: EdgeInsets.all(TashilSpacing.xxl),
-      child: LoadingIndicator(contained: true),
+      child: TashilLoadingIndicator(contained: true),
     ),
   );
 
