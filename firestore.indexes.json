@@ -1,6 +1,21 @@
 {
   "indexes": [
     {
+      "collectionGroup": "employee_consents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ],
+      "density": "SPARSE_ALL"
+    },
+    {
       "collectionGroup": "app_updates",
       "queryScope": "COLLECTION",
       "fields": [
