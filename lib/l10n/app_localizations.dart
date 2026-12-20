@@ -993,6 +993,90 @@ abstract class AppLocalizations {
   /// **'Search city or region...'**
   String get searchCityOrRegion;
 
+  /// Add branch: banner when the organizations list fails to load
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load organizations. Please try again.'**
+  String get addBranchOrgsLoadFailed;
+
+  /// Add branch: organization picker title and field placeholder
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the branch\'s organization'**
+  String get addBranchSelectOrgTitle;
+
+  /// Add branch: organization picker search hint
+  ///
+  /// In en, this message translates to:
+  /// **'Search organizations...'**
+  String get addBranchSearchOrgHint;
+
+  /// Add branch: organizations are loading
+  ///
+  /// In en, this message translates to:
+  /// **'Loading organizations...'**
+  String get addBranchLoadingOrgs;
+
+  /// Add branch: organization search has no results
+  ///
+  /// In en, this message translates to:
+  /// **'No organizations match your search'**
+  String get addBranchNoMatchingOrgs;
+
+  /// Add branch: save pressed without an organization
+  ///
+  /// In en, this message translates to:
+  /// **'Please select an organization first'**
+  String get addBranchSelectOrgFirst;
+
+  /// Add branch: organization field validation
+  ///
+  /// In en, this message translates to:
+  /// **'Please select an organization'**
+  String get addBranchSelectOrgRequired;
+
+  /// Add branch: map search found nothing
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find location: {query}'**
+  String addBranchLocationNotFound(String query);
+
+  /// Add branch: geofence radius slider label
+  ///
+  /// In en, this message translates to:
+  /// **'Geofence Radius: {radius}m'**
+  String addBranchGeofenceRadius(int radius);
+
+  /// Add branch: map section title
+  ///
+  /// In en, this message translates to:
+  /// **'Select Location on Map'**
+  String get addBranchSelectLocationOnMap;
+
+  /// Add branch: open the map full screen
+  ///
+  /// In en, this message translates to:
+  /// **'Fullscreen'**
+  String get addBranchFullscreen;
+
+  /// Add branch: map zoom in tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get addBranchZoomIn;
+
+  /// Add branch: map zoom out tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get addBranchZoomOut;
+
+  /// Add branch: map center on pin tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Center on pin'**
+  String get addBranchCenterPin;
+
   /// Label for the branches tab in the admin dashboard navigation.
   ///
   /// In en, this message translates to:

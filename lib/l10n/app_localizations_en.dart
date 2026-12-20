@@ -510,6 +510,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchCityOrRegion => 'Search city or region...';
 
   @override
+  String get addBranchOrgsLoadFailed =>
+      'Failed to load organizations. Please try again.';
+
+  @override
+  String get addBranchSelectOrgTitle => 'Choose the branch\'s organization';
+
+  @override
+  String get addBranchSearchOrgHint => 'Search organizations...';
+
+  @override
+  String get addBranchLoadingOrgs => 'Loading organizations...';
+
+  @override
+  String get addBranchNoMatchingOrgs => 'No organizations match your search';
+
+  @override
+  String get addBranchSelectOrgFirst => 'Please select an organization first';
+
+  @override
+  String get addBranchSelectOrgRequired => 'Please select an organization';
+
+  @override
+  String addBranchLocationNotFound(String query) {
+    return 'Couldn\'t find location: $query';
+  }
+
+  @override
+  String addBranchGeofenceRadius(int radius) {
+    return 'Geofence Radius: ${radius}m';
+  }
+
+  @override
+  String get addBranchSelectLocationOnMap => 'Select Location on Map';
+
+  @override
+  String get addBranchFullscreen => 'Fullscreen';
+
+  @override
+  String get addBranchZoomIn => 'Zoom in';
+
+  @override
+  String get addBranchZoomOut => 'Zoom out';
+
+  @override
+  String get addBranchCenterPin => 'Center on pin';
+
+  @override
   String get branches => 'Branches';
 
   @override

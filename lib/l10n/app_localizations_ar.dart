@@ -509,6 +509,53 @@ class AppLocalizationsAr extends AppLocalizations {
   String get searchCityOrRegion => 'ابحث عن مدينة أو منطقة...';
 
   @override
+  String get addBranchOrgsLoadFailed =>
+      'فشل في تحميل المنظمات. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get addBranchSelectOrgTitle => 'اختر المنظمة التابع لها الفرع';
+
+  @override
+  String get addBranchSearchOrgHint => 'ابحث عن منظمة...';
+
+  @override
+  String get addBranchLoadingOrgs => 'جاري تحميل المنظمات...';
+
+  @override
+  String get addBranchNoMatchingOrgs => 'لا توجد منظمات مطابقة للبحث';
+
+  @override
+  String get addBranchSelectOrgFirst => 'يرجى اختيار المنظمة أولاً';
+
+  @override
+  String get addBranchSelectOrgRequired => 'يرجى اختيار المنظمة';
+
+  @override
+  String addBranchLocationNotFound(String query) {
+    return 'تعذر العثور على موقع: $query';
+  }
+
+  @override
+  String addBranchGeofenceRadius(int radius) {
+    return 'نطاق السياج الجغرافي: $radius متر';
+  }
+
+  @override
+  String get addBranchSelectLocationOnMap => 'اختر الموقع على الخريطة';
+
+  @override
+  String get addBranchFullscreen => 'شاشة كاملة';
+
+  @override
+  String get addBranchZoomIn => 'تكبير';
+
+  @override
+  String get addBranchZoomOut => 'تصغير';
+
+  @override
+  String get addBranchCenterPin => 'توسيط الدبوس';
+
+  @override
   String get branches => 'الفروع';
 
   @override
