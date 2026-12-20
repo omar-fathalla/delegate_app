@@ -40,9 +40,12 @@ const _rid = 'seed-fake-tas1007-r1';
 const _co = 'seed-fake-tas1007-co';
 const _org = 'seed-fake-tas1007-org';
 
-Map<String, dynamic> _reqMap({String? existingDelegateUid}) => {
+// TAS-1022: existingDelegateUid binds the approval only on add_organization
+// (like the server's boundDelegateId), so a request carrying one is that type
+// unless [requestType] says otherwise.
+Map<String, dynamic> _reqMap({String? existingDelegateUid, String? requestType}) => {
       'status': 'pending',
-      'requestType': 'new_delegate',
+      'requestType': requestType ?? (existingDelegateUid != null ? 'add_organization' : 'new_delegate'),
       'supervisorUid': 'seed-fake-tas1007-sup',
       'supervisorName': 'Sup',
       'companyUID': _co,
@@ -67,12 +70,13 @@ Map<String, dynamic> _reqMap({String? existingDelegateUid}) => {
 Future<FakeFirebaseFirestore> _seed({
   Map<String, dynamic>? receiptEntry,
   String? existingDelegateUid,
+  String? requestType,
   FakeFirebaseFirestore? into,
 }) async {
   final db = into ?? FakeFirebaseFirestore();
   await db.doc('organizations/$_org').set({'name': 'O'});
   await db.doc('organizations/$_org/companies/$_co').set({'name': 'C', 'organizationUID': _org});
-  await db.doc('delegate_requests/$_rid').set(_reqMap(existingDelegateUid: existingDelegateUid));
+  await db.doc('delegate_requests/$_rid').set(_reqMap(existingDelegateUid: existingDelegateUid, requestType: requestType));
   if (receiptEntry != null) {
     await db.doc('used_receipt_codes/$_code').set(receiptEntry);
   }
@@ -82,11 +86,13 @@ Future<FakeFirebaseFirestore> _seed({
 Future<Map<String, dynamic>?> _approve(
   FakeFirebaseFirestore db, {
   String? existingDelegateUid,
+  String? requestType,
   void Function(dynamic result)? onResult,
 }) async {
   final repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage());
   final result = await repo.approveSubscriptionRequest(
-    request: DelegateSubscriptionRequest.fromMap(_reqMap(existingDelegateUid: existingDelegateUid), _rid),
+    request: DelegateSubscriptionRequest.fromMap(
+        _reqMap(existingDelegateUid: existingDelegateUid, requestType: requestType), _rid),
     reviewerUid: 'seed-fake-tas1007-admin',
     reviewerName: 'Admin',
   );
@@ -156,7 +162,26 @@ void main() {
     expect(entry['delegateUID'], _rid);
   });
 
-  test('a request with existingDelegateUid writes that delegate as delegateUID', () async {
+  test('TAS-1022: a new_delegate request with existingDelegateUid writes the request id as delegateUID', () async {
+    const existing = 'seed-fake-tas1007-delegate';
+    final db = await _seed(
+      existingDelegateUid: existing,
+      requestType: 'new_delegate',
+      receiptEntry: {
+        'receiptCode': _code,
+        'requestId': _rid,
+        'companyUID': _co,
+        'organizationUID': _org,
+        'status': 'reserved',
+      },
+    );
+    final entry = await _approve(db,
+        existingDelegateUid: existing, requestType: 'new_delegate', onResult: (r) => expect(r.isRight(), isTrue));
+    expect(entry!['status'], 'approved');
+    expect(entry['delegateUID'], _rid);
+  });
+
+  test('an add_organization request with existingDelegateUid writes that delegate as delegateUID', () async {
     const existing = 'seed-fake-tas1007-delegate';
     final db = await _seed(
       existingDelegateUid: existing,
