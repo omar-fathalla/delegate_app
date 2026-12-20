@@ -47,6 +47,11 @@ String localizedTotpError(AppLocalizations l10n, Failure? failure) {
         return l10n.totpRecentLogin;
       case mfaUnsupportedCode:
         return l10n.mfaUnsupported;
+      case totpUnverifiedEmailCode:
+        return l10n.totpEmailUnverified;
+      case 'verification_email_failed':
+      case 'verification_email_throttled':
+        return l10n.totpVerificationEmailFailed;
       case 'mfa_failed':
         return l10n.totpGenericError;
     }

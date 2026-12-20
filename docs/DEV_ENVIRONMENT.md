@@ -54,6 +54,44 @@ full referrer list and every API target in one call. For the Browser key that
 means re-passing all its Firebase API targets
 (`gcloud services api-keys describe <KEY_ID> --project tashil-dev` first).
 
+### Local web on tashil-dev: use port 8787 (TAS-926, 2026-12-20)
+Google API key referrers do **not** support a wildcard port: `localhost:*` and
+`http://localhost:*/*` match nothing (checked with curl: `http://localhost:5555/`
+→ 403 `ACCESS_DENIED`). The Browser key now also lists the exact entries
+`http://localhost:8787/*`, `http://127.0.0.1:8787/*`,
+`https://tashil-dev.web.app/*` and `https://tashil-dev.firebaseapp.com/*`.
+So run the local web build on port **8787**:
+```bash
+flutter build web --dart-define=ENV=dev && (cd build/web && python3 -m http.server 8787)
+```
+A 403 `Permission denied on the service` / `ACCESS_DENIED` on
+`identitytoolkit` or `firebaseinstallations` means the key's application
+restriction refused the request (wrong referrer, bundle id or package). A
+blocked API would say `API_KEY_SERVICE_BLOCKED` instead. After any change wait
+1-2 minutes, then check with a fake email: 400 `INVALID_LOGIN_CREDENTIALS`
+means the request got through.
+
+Patch the key with the REST API and the **full** restrictions object, so the
+API targets are not dropped:
+```bash
+gcloud services api-keys describe <KEY_ID> --project tashil-dev --format=json > key-before.json
+# edit restrictions.browserKeyRestrictions.allowedReferrers in a copy, then:
+jq '{restrictions: .restrictions}' key-after.json > patch.json
+curl -X PATCH "https://apikeys.googleapis.com/v2/projects/tashil-dev/locations/global/keys/<KEY_ID>?updateMask=restrictions" \
+  -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: tashil-dev" \
+  -H "Content-Type: application/json" -d @patch.json
+```
+
+### iOS key and the reCAPTCHA page (TAS-1018)
+The "iOS key (auto created by Firebase)" is limited to the bundle id
+`com.tashil.delegate.dev` (prod: `com.tashil.delegate`). Firebase phone auth's
+reCAPTCHA fallback page (`tashil-dev.firebaseapp.com/__/auth/handler`) calls
+Identity Toolkit with that key from a web page, so it gets 403
+`ACCESS_DENIED`. A key takes one kind of application restriction only, so a
+referrer cannot be added next to the bundle id. User decision (2026-12-14):
+keep the bundle restriction; test phone OTP on a real iPhone (silent push,
+TAS-1015). On the iOS simulator OTP sending fails with this 403 by design.
+
 ### zsh note
 In zsh, flags stored in a string variable are not word-split. Use an array:
 ```zsh

@@ -14,6 +14,13 @@ import 'package:flutter/widgets.dart';
 /// [minFiltersWidth] on the single line; give them a horizontal scroll view
 /// so they can shrink. [lead] and [trailing] keep their natural width (up to
 /// the full toolbar width), so wrap them if they can get wider than that.
+///
+/// With [filtersFill] the filters (e.g. one dropdown) always fill the room
+/// they get, and their own intrinsic width is never asked for (a
+/// `LayoutBuilder` inside them cannot answer it): they stay next to [lead]
+/// while that leaves at least [minFiltersWidth], and take a full line of
+/// their own when not (TAS-970, TAS-1013). An empty [trailing]
+/// (`SizedBox.shrink()`) takes no spacing and no line.
 class HrToolbarLine extends MultiChildRenderObjectWidget {
   HrToolbarLine({
     super.key,
@@ -23,11 +30,13 @@ class HrToolbarLine extends MultiChildRenderObjectWidget {
     this.spacing = TashilSpacing.md,
     this.runSpacing = TashilSpacing.sm,
     this.minFiltersWidth = 160,
+    this.filtersFill = false,
   }) : super(children: [lead, filters, trailing]);
 
   final double spacing;
   final double runSpacing;
   final double minFiltersWidth;
+  final bool filtersFill;
 
   @override
   RenderHrToolbarLine createRenderObject(BuildContext context) =>
@@ -36,6 +45,7 @@ class HrToolbarLine extends MultiChildRenderObjectWidget {
         spacing: spacing,
         runSpacing: runSpacing,
         minFiltersWidth: minFiltersWidth,
+        filtersFill: filtersFill,
       );
 
   @override
@@ -47,7 +57,8 @@ class HrToolbarLine extends MultiChildRenderObjectWidget {
       ..textDirection = Directionality.of(context)
       ..spacing = spacing
       ..runSpacing = runSpacing
-      ..minFiltersWidth = minFiltersWidth;
+      ..minFiltersWidth = minFiltersWidth
+      ..filtersFill = filtersFill;
   }
 }
 
@@ -62,10 +73,19 @@ class RenderHrToolbarLine extends RenderBox
     required double spacing,
     required double runSpacing,
     required double minFiltersWidth,
+    bool filtersFill = false,
   }) : _textDirection = textDirection,
        _spacing = spacing,
        _runSpacing = runSpacing,
-       _minFiltersWidth = minFiltersWidth;
+       _minFiltersWidth = minFiltersWidth,
+       _filtersFill = filtersFill;
+
+  bool _filtersFill;
+  set filtersFill(bool value) {
+    if (value == _filtersFill) return;
+    _filtersFill = value;
+    markNeedsLayout();
+  }
 
   TextDirection _textDirection;
   set textDirection(TextDirection value) {
@@ -168,11 +188,17 @@ class RenderHrToolbarLine extends RenderBox
     final loose = BoxConstraints(maxWidth: maxWidth);
     final leadSize = sizeOf(lead, loose);
     final trailingSize = sizeOf(trailing, loose);
-    final minFilters = math.min(
-      filters.getMaxIntrinsicWidth(double.infinity),
-      _minFiltersWidth,
-    );
-    final fixed = leadSize.width + trailingSize.width + 2 * _spacing;
+    final minFilters = _filtersFill
+        ? _minFiltersWidth
+        : math.min(
+            filters.getMaxIntrinsicWidth(double.infinity),
+            _minFiltersWidth,
+          );
+    final noTrailing = trailingSize.isEmpty;
+    final fixed =
+        leadSize.width +
+        _spacing +
+        (noTrailing ? 0 : trailingSize.width + _spacing);
     final lines = fixed + minFilters <= maxWidth
         ? 1
         : leadSize.width + _spacing + minFilters <= maxWidth
@@ -184,9 +210,12 @@ class RenderHrToolbarLine extends RenderBox
       2 => maxWidth - leadSize.width - _spacing,
       _ => maxWidth,
     };
+    final room = math.max(0.0, filtersRoom);
     final filtersSize = sizeOf(
       filters,
-      BoxConstraints(maxWidth: math.max(0.0, filtersRoom)),
+      _filtersFill
+          ? BoxConstraints.tightFor(width: room)
+          : BoxConstraints(maxWidth: room),
     );
 
     final rtl = _textDirection == TextDirection.rtl;
@@ -221,14 +250,16 @@ class RenderHrToolbarLine extends RenderBox
           mid(line, filtersSize.height),
         );
         trailingAt = Offset(end(trailingSize.width), line + _runSpacing);
-        height = line + _runSpacing + trailingSize.height;
+        height = noTrailing ? line : line + _runSpacing + trailingSize.height;
       default:
         leadAt = Offset(start(leadSize.width, 0), 0);
         final filtersY = leadSize.height + _runSpacing;
         filtersAt = Offset(start(filtersSize.width, 0), filtersY);
         final trailingY = filtersY + filtersSize.height + _runSpacing;
         trailingAt = Offset(end(trailingSize.width), trailingY);
-        height = trailingY + trailingSize.height;
+        height = noTrailing
+            ? filtersY + filtersSize.height
+            : trailingY + trailingSize.height;
     }
     return _Plan(
       lines: lines,

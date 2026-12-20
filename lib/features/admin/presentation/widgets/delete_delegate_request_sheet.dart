@@ -67,6 +67,10 @@ class _DeleteDelegateRequestSheetState
   final TextEditingController _reasonController = TextEditingController();
   bool _isSubmitting = false;
 
+  /// A refusal shown inside the sheet, above the buttons (TAS-1053). A
+  /// SnackBar would land on the page Scaffold behind the modal barrier.
+  String? _error;
+
   @override
   void dispose() {
     _reasonController.dispose();
@@ -74,7 +78,10 @@ class _DeleteDelegateRequestSheetState
   }
 
   Future<void> _submitRequest() async {
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
     final repo = sl<DelegateSubscriptionRepository>();
 
     final result = await repo.submitDeleteDelegateRequest(
@@ -89,9 +96,7 @@ class _DeleteDelegateRequestSheetState
     setState(() => _isSubmitting = false);
 
     result.fold(
-      (failure) {
-        AppSnackBar.showError(context, failure.message);
-      },
+      (failure) => setState(() => _error = failure.message),
       (requestId) {
         final sent = AppLocalizations.of(context)!.delDlgSent;
         Navigator.of(context).pop(true);
@@ -231,6 +236,13 @@ class _DeleteDelegateRequestSheetState
             maxLines: 3,
             enabled: !_isSubmitting,
           ),
+
+          if (_error != null)
+            Text(
+              _error!,
+              key: const Key('delete_request_error'),
+              style: textTheme.bodyMedium?.copyWith(color: colorScheme.error),
+            ),
 
           // Cancel (text) and send (the one filled button), at the end.
           Row(
