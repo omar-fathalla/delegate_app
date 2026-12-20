@@ -27,19 +27,23 @@ void main() {
   );
 
   test('should call updateFeedbackStatus on repository', () async {
-    when(() => mockRepository.updateFeedbackStatus(
-      feedbackId: any(named: 'feedbackId'),
-      status: any(named: 'status'),
-      adminResponse: any(named: 'adminResponse'),
-    )).thenAnswer((_) async => const Right(null));
+    when(
+      () => mockRepository.updateFeedbackStatus(
+        feedbackId: any(named: 'feedbackId'),
+        status: any(named: 'status'),
+        adminResponse: any(named: 'adminResponse'),
+      ),
+    ).thenAnswer((_) async => const Right(null));
 
     final result = await usecase(tParams);
 
     expect(result, const Right(null));
-    verify(() => mockRepository.updateFeedbackStatus(
-      feedbackId: tParams.feedbackId,
-      status: tParams.status,
-      adminResponse: tParams.adminResponse,
-    )).called(1);
+    verify(
+      () => mockRepository.updateFeedbackStatus(
+        feedbackId: tParams.feedbackId,
+        status: tParams.status,
+        adminResponse: tParams.adminResponse,
+      ),
+    ).called(1);
   });
 }

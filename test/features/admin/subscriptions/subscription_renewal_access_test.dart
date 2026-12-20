@@ -4,16 +4,25 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('canCreateSubscriptionRenewal', () {
-    test('supervisors and company admins (UserRole.admin) may create renewals', () {
-      expect(
-        canCreateSubscriptionRenewal(role: UserRole.admin, companyUID: 'co_dev_test'),
-        isTrue,
-      );
-    });
+    test(
+      'supervisors and company admins (UserRole.admin) may create renewals',
+      () {
+        expect(
+          canCreateSubscriptionRenewal(
+            role: UserRole.admin,
+            companyUID: 'co_dev_test',
+          ),
+          isTrue,
+        );
+      },
+    );
 
     test('HR may create renewals for their company', () {
       expect(
-        canCreateSubscriptionRenewal(role: UserRole.hr, companyUID: 'co_dev_test'),
+        canCreateSubscriptionRenewal(
+          role: UserRole.hr,
+          companyUID: 'co_dev_test',
+        ),
         isTrue,
       );
     });
@@ -27,11 +36,17 @@ void main() {
         isTrue,
       );
       expect(
-        canCreateSubscriptionRenewal(role: UserRole.organizationAdmin, companyUID: ''),
+        canCreateSubscriptionRenewal(
+          role: UserRole.organizationAdmin,
+          companyUID: '',
+        ),
         isFalse,
       );
       expect(
-        canCreateSubscriptionRenewal(role: UserRole.organizationAdmin, companyUID: '  '),
+        canCreateSubscriptionRenewal(
+          role: UserRole.organizationAdmin,
+          companyUID: '  ',
+        ),
         isFalse,
       );
     });

@@ -8,7 +8,9 @@ void main() {
   });
 
   test('every other status still opens the edit screen', () {
-    for (final s in PenaltyStatus.values.where((s) => s != PenaltyStatus.disputed)) {
+    for (final s in PenaltyStatus.values.where(
+      (s) => s != PenaltyStatus.disputed,
+    )) {
       expect(canEditPenalty(s), isTrue, reason: s.name);
     }
   });

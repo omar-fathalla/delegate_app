@@ -9,37 +9,37 @@ import 'package:delegate_app/features/tasks/domain/task_assignee_label.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Delegate _user(UserRole role, {String org = 'org-a'}) => Delegate(
-      uid: 'u1',
-      firstName: 'أحمد',
-      middleName: '',
-      lastName: 'علي',
-      fullName: 'أحمد علي',
-      nationalityID: '29001011234567',
-      motherName: '',
-      city: '',
-      phoneNumber: '01000000000',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      birthDate: DateTime(1990, 1, 1),
-      organizationUID: org,
-      organizationName: 'سلسلة',
-      companyUID: '',
-      companyName: '',
-      status: DelegateStatus.active,
-      delegatePublicId: 'D-1',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2024, 1, 1),
-      createdBy: 'seed',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: role,
-    );
+  uid: 'u1',
+  firstName: 'أحمد',
+  middleName: '',
+  lastName: 'علي',
+  fullName: 'أحمد علي',
+  nationalityID: '29001011234567',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000000',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1990, 1, 1),
+  organizationUID: org,
+  organizationName: 'سلسلة',
+  companyUID: '',
+  companyName: '',
+  status: DelegateStatus.active,
+  delegatePublicId: 'D-1',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2024, 1, 1),
+  createdBy: 'seed',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
 
 void main() {
   group('TAS-267 org scope', () {
@@ -68,7 +68,10 @@ void main() {
     test('branch org match uses organizationUID or organizationId', () {
       expect(branchBelongsToOrg({'organizationUID': 'org-a'}, 'org-a'), isTrue);
       expect(branchBelongsToOrg({'organizationId': 'org-a'}, 'org-a'), isTrue);
-      expect(branchBelongsToOrg({'organizationUID': 'org-b'}, 'org-a'), isFalse);
+      expect(
+        branchBelongsToOrg({'organizationUID': 'org-b'}, 'org-a'),
+        isFalse,
+      );
       expect(branchBelongsToOrg(const {}, 'org-a'), isFalse);
     });
   });
@@ -98,7 +101,10 @@ void main() {
         'قطاع تسويق العروض',
       );
       expect(
-        taskAssigneeLabel(assignedTo: 'all_branch_marketing', assignedToName: ''),
+        taskAssigneeLabel(
+          assignedTo: 'all_branch_marketing',
+          assignedToName: '',
+        ),
         'قطاع تسويق الفروع',
       );
     });

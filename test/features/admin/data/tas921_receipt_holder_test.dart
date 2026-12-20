@@ -100,28 +100,27 @@ void main() {
     });
 
     test('keeps a code another request holds', () async {
-      expect(
-        await _rejectAndCheckEntry(holder: 'seed-fake-tas921-r2'),
-        isTrue,
-      );
+      expect(await _rejectAndCheckEntry(holder: 'seed-fake-tas921-r2'), isTrue);
     });
   });
 
-  test('an entry with any status is used (the rules refuse a takeover)',
-      () async {
-    final db = FakeFirebaseFirestore();
-    await db.collection('used_receipt_codes').doc('22222').set({
-      'requestId': 'seed-fake-tas921-old',
-      'status': 'rejected',
-    });
-    final repo = DelegateSubscriptionRepositoryImpl(
-      firestore: db,
-      storage: _MockStorage(),
-    );
-    final r = await repo.isReceiptCodeUsed(
-      '22222',
-      companyUID: 'seed-fake-tas921-co',
-    );
-    expect(r.getOrElse(() => false), isTrue);
-  });
+  test(
+    'an entry with any status is used (the rules refuse a takeover)',
+    () async {
+      final db = FakeFirebaseFirestore();
+      await db.collection('used_receipt_codes').doc('22222').set({
+        'requestId': 'seed-fake-tas921-old',
+        'status': 'rejected',
+      });
+      final repo = DelegateSubscriptionRepositoryImpl(
+        firestore: db,
+        storage: _MockStorage(),
+      );
+      final r = await repo.isReceiptCodeUsed(
+        '22222',
+        companyUID: 'seed-fake-tas921-co',
+      );
+      expect(r.getOrElse(() => false), isTrue);
+    },
+  );
 }

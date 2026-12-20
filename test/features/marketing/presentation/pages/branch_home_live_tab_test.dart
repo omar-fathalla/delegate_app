@@ -72,7 +72,7 @@ DelegateModel _createDelegate({
 
 Widget _buildTestApp(Widget child) {
   return MaterialApp(
-      theme: AppTheme.lightTheme(),
+    theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
       AppLocalizations.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -178,8 +178,8 @@ void main() {
 
       final user = _createDelegate(role: UserRole.marketing);
       Widget screen(bool active) => _buildTestApp(
-            BranchHomeScreen(marketingUser: user, isActive: active),
-          );
+        BranchHomeScreen(marketingUser: user, isActive: active),
+      );
 
       await tester.pumpWidget(screen(true));
       await tester.pump();
@@ -202,8 +202,8 @@ void main() {
       final events = verify(() => bloc.add(captureAny())).captured;
       expect(
         events.whereType<LoadAllFavoriteBranchesAttendance>().where(
-              (e) => e.forceRefresh,
-            ),
+          (e) => e.forceRefresh,
+        ),
         isNotEmpty,
         reason: 'showing the tab catches up with one forced reload',
       );

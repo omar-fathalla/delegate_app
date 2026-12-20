@@ -92,7 +92,10 @@ class HrAddChainsSheet extends StatefulWidget {
         if (!fullScreen) {
           return HrSideSheetTransition(animation: anim, child: child);
         }
-        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutCubic,
+        );
         return SlideTransition(
           position: Tween<Offset>(
             begin: const Offset(0, 0.05),
@@ -154,20 +157,22 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       _checkingPending = true;
       _loadError = null;
     });
-    final pendingFuture = (HrAddChainsSheet.debugPending?.call() ??
-            fetchPendingCompanyChainUids(
-              firestore: _firestore,
-              companyUID: widget.companyUID,
-            ))
-        .then<Set<String>?>((v) => v)
-        .catchError((Object _) => null);
+    final pendingFuture =
+        (HrAddChainsSheet.debugPending?.call() ??
+                fetchPendingCompanyChainUids(
+                  firestore: _firestore,
+                  companyUID: widget.companyUID,
+                ))
+            .then<Set<String>?>((v) => v)
+            .catchError((Object _) => null);
     try {
-      final chains = await (HrAddChainsSheet.debugCatalog?.call() ??
-          CompanyChainCatalog.fetch(
-            firestore: _firestore,
-            companyUID: widget.companyUID,
-            forceRefresh: force,
-          ));
+      final chains =
+          await (HrAddChainsSheet.debugCatalog?.call() ??
+              CompanyChainCatalog.fetch(
+                firestore: _firestore,
+                companyUID: widget.companyUID,
+                forceRefresh: force,
+              ));
       if (!mounted) return;
       // Show the chains right away; the pending check fills in after.
       setState(() {
@@ -194,26 +199,27 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
   }
 
   List<CompanyChainOption> get _joined => [
-        for (final c in _chains)
-          if (c.joined) c,
-      ];
+    for (final c in _chains)
+      if (c.joined) c,
+  ];
 
   List<CompanyChainOption> get _others => [
-        for (final c in _chains)
-          if (!c.joined) c,
-      ];
+    for (final c in _chains)
+      if (!c.joined) c,
+  ];
 
   bool _matches(CompanyChainOption c) {
     final q = _search.text.trim().toLowerCase();
     return q.isEmpty || c.name.toLowerCase().contains(q);
   }
 
-  bool _selectable(CompanyChainOption c) => !c.joined && !_pending.contains(c.uid);
+  bool _selectable(CompanyChainOption c) =>
+      !c.joined && !_pending.contains(c.uid);
 
   List<CompanyChainOption> get _selectedChains => [
-        for (final c in _chains)
-          if (_selected.contains(c.uid) && _selectable(c)) c,
-      ];
+    for (final c in _chains)
+      if (_selected.contains(c.uid) && _selectable(c)) c,
+  ];
 
   Future<void> _submit() async {
     final picked = _selectedChains;
@@ -314,7 +320,11 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               color: cs.primaryContainer,
               borderRadius: BorderRadius.circular(HrRadius.card),
             ),
-            child: Icon(Symbols.add_business_rounded, color: cs.onPrimaryContainer, size: 22),
+            child: Icon(
+              Symbols.add_business_rounded,
+              color: cs.onPrimaryContainer,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -324,11 +334,18 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
                 Text(
                   _l10n.hrTabsAddCompanyChains,
                   key: HrAddChainsSheet.titleKey,
-                  style: TextStyle(fontSize: HrFont.titleLarge, fontWeight: FontWeight.w700, color: cs.onSurface),
+                  style: TextStyle(
+                    fontSize: HrFont.titleLarge,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
                 ),
                 Text(
                   _l10n.hrTabsChainJoinRequest,
-                  style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: HrFont.labelMedium,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -362,15 +379,25 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.companyName.trim().isEmpty ? _l10n.companyLabel : widget.companyName.trim(),
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: HrFont.titleMedium),
+                  widget.companyName.trim().isEmpty
+                      ? _l10n.companyLabel
+                      : widget.companyName.trim(),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: HrFont.titleMedium,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  joined == null ? _l10n.hrTabsLoadingChains : _l10n.hrTabsRegisteredInChains(joined),
-                  style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
+                  joined == null
+                      ? _l10n.hrTabsLoadingChains
+                      : _l10n.hrTabsRegisteredInChains(joined),
+                  style: TextStyle(
+                    fontSize: HrFont.labelMedium,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -413,14 +440,22 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
               children: [
                 Text(
                   '$title ($count)',
-                  style: TextStyle(fontSize: HrFont.body, fontWeight: FontWeight.w700, color: cs.onSurface),
+                  style: TextStyle(
+                    fontSize: HrFont.body,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
                 ),
                 if (subtitle != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       subtitle,
-                      style: TextStyle(fontSize: HrFont.labelMedium, height: 1.4, color: cs.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: HrFont.labelMedium,
+                        height: 1.4,
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ),
               ],
@@ -434,16 +469,18 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
 
   /// Evenly sized tiles, 2 per row in the sheet, 1 on very narrow screens.
   Widget _grid(List<Widget> tiles) {
-    return LayoutBuilder(builder: (context, c) {
-      const gap = 8.0;
-      final cols = c.maxWidth >= 340 ? 2 : 1;
-      final w = (c.maxWidth - gap * (cols - 1)) / cols;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [for (final t in tiles) SizedBox(width: w, child: t)],
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = 8.0;
+        final cols = c.maxWidth >= 340 ? 2 : 1;
+        final w = (c.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [for (final t in tiles) SizedBox(width: w, child: t)],
+        );
+      },
+    );
   }
 
   Widget _tile(
@@ -463,7 +500,9 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
         side: BorderSide(
-          color: selected ? cs.primary : cs.outlineVariant.withValues(alpha: 0.6),
+          color: selected
+              ? cs.primary
+              : cs.outlineVariant.withValues(alpha: 0.6),
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -471,9 +510,11 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       child: InkWell(
         onTap: enabled && !_submitting
             ? () => setState(() {
-                  selected ? _selected.remove(chain.uid) : _selected.add(chain.uid);
-                  _submitError = null;
-                })
+                selected
+                    ? _selected.remove(chain.uid)
+                    : _selected.add(chain.uid);
+                _submitError = null;
+              })
             : null,
         child: SizedBox(
           height: 52,
@@ -484,16 +525,22 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
                 if (stateIcon != null)
                   SizedBox(
                     width: 40,
-                    child: Icon(stateIcon, size: 20, color: cs.onSurfaceVariant),
+                    child: Icon(
+                      stateIcon,
+                      size: 20,
+                      color: cs.onSurfaceVariant,
+                    ),
                   )
                 else
                   Checkbox(
                     value: selected,
                     onChanged: enabled && !_submitting
                         ? (v) => setState(() {
-                              v == true ? _selected.add(chain.uid) : _selected.remove(chain.uid);
-                              _submitError = null;
-                            })
+                            v == true
+                                ? _selected.add(chain.uid)
+                                : _selected.remove(chain.uid);
+                            _submitError = null;
+                          })
                         : null,
                   ),
                 Expanded(
@@ -507,14 +554,19 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: HrFont.body,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                           color: enabled ? fg : cs.onSurfaceVariant,
                         ),
                       ),
                       if (stateLabel != null)
                         Text(
                           stateLabel,
-                          style: TextStyle(fontSize: HrFont.labelSmall, color: cs.onSurfaceVariant),
+                          style: TextStyle(
+                            fontSize: HrFont.labelSmall,
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                     ],
                   ),
@@ -533,7 +585,8 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
     final others = _others.where(_matches).toList();
     final visibleSelectable = others.where(_selectable).toList();
     final count = _selectedChains.length;
-    final allVisibleSelected = visibleSelectable.isNotEmpty &&
+    final allVisibleSelected =
+        visibleSelectable.isNotEmpty &&
         visibleSelectable.every((c) => _selected.contains(c.uid));
     return [
       _sectionHeader(
@@ -545,8 +598,13 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
       ),
       if (joined.isEmpty)
         Text(
-          _joined.isEmpty ? _l10n.hrTabsNoJoinedChains : _l10n.hrTabsNoResultsDot,
-          style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
+          _joined.isEmpty
+              ? _l10n.hrTabsNoJoinedChains
+              : _l10n.hrTabsNoResultsDot,
+          style: TextStyle(
+            fontSize: HrFont.labelMedium,
+            color: cs.onSurfaceVariant,
+          ),
         )
       else
         _grid([
@@ -576,7 +634,11 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
           ),
           child: Text(
             _l10n.hrTabsSelectedCount(count),
-            style: TextStyle(fontSize: HrFont.labelMedium, fontWeight: FontWeight.w700, color: cs.onSecondaryContainer),
+            style: TextStyle(
+              fontSize: HrFont.labelMedium,
+              fontWeight: FontWeight.w700,
+              color: cs.onSecondaryContainer,
+            ),
           ),
         ),
       ),
@@ -589,25 +651,43 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
             onPressed: _submitting || visibleSelectable.isEmpty
                 ? null
                 : () => setState(() {
-                      if (allVisibleSelected) {
-                        _selected.removeAll(visibleSelectable.map((c) => c.uid));
-                      } else {
-                        _selected.addAll(visibleSelectable.map((c) => c.uid));
-                      }
-                      _submitError = null;
-                    }),
+                    if (allVisibleSelected) {
+                      _selected.removeAll(visibleSelectable.map((c) => c.uid));
+                    } else {
+                      _selected.addAll(visibleSelectable.map((c) => c.uid));
+                    }
+                    _submitError = null;
+                  }),
             icon: Icon(
-              allVisibleSelected ? Symbols.deselect_rounded : Symbols.select_all_rounded,
+              allVisibleSelected
+                  ? Symbols.deselect_rounded
+                  : Symbols.select_all_rounded,
               size: 18,
             ),
-            label: Text(allVisibleSelected ? _l10n.hrTabsDeselectAll : _l10n.chainPickerSelectAll),
+            label: Text(
+              allVisibleSelected
+                  ? _l10n.hrTabsDeselectAll
+                  : _l10n.chainPickerSelectAll,
+            ),
           ),
         ),
       const SizedBox(height: 4),
       if (_others.isEmpty)
-        Text(_l10n.hrTabsAllChainsJoined, style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant))
+        Text(
+          _l10n.hrTabsAllChainsJoined,
+          style: TextStyle(
+            fontSize: HrFont.labelMedium,
+            color: cs.onSurfaceVariant,
+          ),
+        )
       else if (others.isEmpty)
-        Text(_l10n.hrTabsNoChainsMatchSearch, style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant))
+        Text(
+          _l10n.hrTabsNoChainsMatchSearch,
+          style: TextStyle(
+            fontSize: HrFont.labelMedium,
+            color: cs.onSurfaceVariant,
+          ),
+        )
       else
         _grid([
           for (final c in others)
@@ -630,25 +710,27 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
         ]),
       if (_pendingUnavailable) ...[
         const SizedBox(height: 12),
-        _note(cs, Symbols.info_rounded,
-            _l10n.hrTabsPendingCheckFailed),
+        _note(cs, Symbols.info_rounded, _l10n.hrTabsPendingCheckFailed),
       ],
       if (_submitError != null) ...[
         const SizedBox(height: 12),
-        Text(_submitError!, style: TextStyle(fontSize: HrFont.labelMedium, color: cs.error)),
+        Text(
+          _submitError!,
+          style: TextStyle(fontSize: HrFont.labelMedium, color: cs.error),
+        ),
       ],
     ];
   }
 
   Widget _buildSkeleton(ColorScheme cs) {
     Widget bar(double w, double h) => Container(
-          width: w,
-          height: h,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(HrRadius.chip),
-          ),
-        );
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(HrRadius.chip),
+      ),
+    );
     return Column(
       key: HrAddChainsSheet.skeletonKey,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,7 +759,14 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
           Icon(icon, size: 18, color: cs.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text, style: TextStyle(fontSize: HrFont.labelMedium, height: 1.5, color: cs.onSurfaceVariant)),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: HrFont.labelMedium,
+                height: 1.5,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
           ),
         ],
       ),
@@ -704,12 +793,19 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
 
   Widget _buildFooter(ColorScheme cs) {
     final count = _selectedChains.length;
-    final canSubmit = !_loading && !_checkingPending && _loadError == null && count > 0 && !_submitting;
+    final canSubmit =
+        !_loading &&
+        !_checkingPending &&
+        _loadError == null &&
+        count > 0 &&
+        !_submitting;
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
-        border: Border(top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6))),
+        border: Border(
+          top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -718,12 +814,20 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Symbols.verified_user_rounded, size: 16, color: cs.onSurfaceVariant),
+              Icon(
+                Symbols.verified_user_rounded,
+                size: 16,
+                color: cs.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   _l10n.hrTabsChainApprovalNote,
-                  style: TextStyle(fontSize: HrFont.labelMedium, height: 1.5, color: cs.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: HrFont.labelMedium,
+                    height: 1.5,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -737,18 +841,28 @@ class _HrAddChainsSheetState extends State<HrAddChainsSheet> {
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                   onPressed: canSubmit ? _submit : null,
                   icon: _submitting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Icon(Symbols.send_rounded, size: 20),
                   label: Text(
-                    _submitting ? _l10n.hrTabsSendingRequest : _l10n.hrTabsSendJoinRequest(count),
+                    _submitting
+                        ? _l10n.hrTabsSendingRequest
+                        : _l10n.hrTabsSendJoinRequest(count),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(88, 48)),
-                onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(88, 48),
+                ),
+                onPressed: _submitting
+                    ? null
+                    : () => Navigator.of(context).pop(),
                 child: Text(_l10n.cancel),
               ),
             ],

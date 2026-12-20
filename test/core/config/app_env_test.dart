@@ -7,11 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('ENV defaults to dev, so a build without the define never hits prod (TAS-78)', () {
-    expect(AppEnv.name, 'dev');
-    expect(AppEnv.isDev, isTrue);
-    expect(AppEnv.expectedProjectId, 'tashil-dev');
-  });
+  test(
+    'ENV defaults to dev, so a build without the define never hits prod (TAS-78)',
+    () {
+      expect(AppEnv.name, 'dev');
+      expect(AppEnv.isDev, isTrue);
+      expect(AppEnv.expectedProjectId, 'tashil-dev');
+    },
+  );
 
   test('GIT_SHA is a compile-time fromEnvironment string', () {
     expect(AppEnv.gitSha, isA<String>());

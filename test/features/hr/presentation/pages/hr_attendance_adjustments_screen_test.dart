@@ -74,7 +74,12 @@ void main() {
       );
 
       expect(record.durationDiffMinutes, equals(510));
-      expect(record.formattedDurationDiff(lookupAppLocalizations(const Locale('ar'))), equals('+8 س و30 د'));
+      expect(
+        record.formattedDurationDiff(
+          lookupAppLocalizations(const Locale('ar')),
+        ),
+        equals('+8 س و30 د'),
+      );
       expect(record.wasCheckInModified, isFalse);
       expect(record.wasCheckOutModified, isTrue);
       expect(record.isNewCheckOutCreated, isTrue);
@@ -109,7 +114,12 @@ void main() {
       );
 
       expect(record.durationDiffMinutes, equals(-45));
-      expect(record.formattedDurationDiff(lookupAppLocalizations(const Locale('ar'))), equals('-45 دقيقة'));
+      expect(
+        record.formattedDurationDiff(
+          lookupAppLocalizations(const Locale('ar')),
+        ),
+        equals('-45 دقيقة'),
+      );
       expect(record.wasCheckInModified, isTrue);
       expect(record.wasCheckOutModified, isFalse);
     });
@@ -143,7 +153,12 @@ void main() {
       );
 
       expect(record.durationDiffMinutes, equals(0));
-      expect(record.formattedDurationDiff(lookupAppLocalizations(const Locale('ar'))), equals('بدون تغيير'));
+      expect(
+        record.formattedDurationDiff(
+          lookupAppLocalizations(const Locale('ar')),
+        ),
+        equals('بدون تغيير'),
+      );
     });
   });
 
@@ -168,7 +183,10 @@ void main() {
       expect(session.isManuallyAdjusted, isTrue);
       expect(session.lastAdjustedBy, equals('أحمد محمود (HR)'));
       expect(session.lastAdjustedAt, equals(adjustedAt));
-      expect(session.adjustmentReason, equals('نسيان تسجيل الانصراف من قِبل المندوب'));
+      expect(
+        session.adjustmentReason,
+        equals('نسيان تسجيل الانصراف من قِبل المندوب'),
+      );
       expect(session.checkOutDocId, equals('checkout_doc_99'));
       expect(session.duration, equals(const Duration(hours: 8, minutes: 30)));
     });

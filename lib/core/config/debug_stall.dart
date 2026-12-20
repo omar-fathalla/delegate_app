@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 /// DEV-only switch to hang auto-login on web (`?debugStall=1`), so the splash
 /// stall screen can be tested in a browser. Always false outside ENV=dev.
 bool get debugStallActive =>
-    AppEnv.isDev && debugStallActiveFor(env: AppEnv.name, isWeb: kIsWeb, uri: Uri.base);
+    AppEnv.isDev &&
+    debugStallActiveFor(env: AppEnv.name, isWeb: kIsWeb, uri: Uri.base);
 
 /// Pure rule behind [debugStallActive]; exposed for tests.
 bool debugStallActiveFor({

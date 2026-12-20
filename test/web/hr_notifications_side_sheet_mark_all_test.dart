@@ -36,7 +36,8 @@ class _MockMarkAll extends Mock implements MarkAllNotificationsRead {}
 
 class _FakeGetParams extends Fake implements GetNotificationsParams {}
 
-class _FakeMarkAllParams extends Fake implements MarkAllNotificationsReadParams {}
+class _FakeMarkAllParams extends Fake
+    implements MarkAllNotificationsReadParams {}
 
 const _failed = 'تعذّر تعليم الإشعارات كمقروءة. حاول مرة أخرى.';
 
@@ -109,7 +110,10 @@ void main() {
   ];
   final markAllButton = find.byKey(const ValueKey('hr_notifications_mark_all'));
 
-  Future<_MockMarkAll> open(WidgetTester t, Either<Failure, void> result) async {
+  Future<_MockMarkAll> open(
+    WidgetTester t,
+    Either<Failure, void> result,
+  ) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -117,19 +121,20 @@ void main() {
     when(() => markAll(any())).thenAnswer((_) async => result);
     final getAll = _MockGetAll();
     when(() => getAll(any())).thenAnswer((_) async => Right(list));
-    final bloc = NotificationBloc(
-      getNotifications: getAll,
-      getUnreadCount: _MockUnread(),
-      markNotificationRead: _MockMarkRead(),
-      markAllNotificationsRead: markAll,
-      deleteNotificationForUser: _MockDelete(),
-      deleteAllNotificationsForUser: _MockDeleteAll(),
-    )..add(
-        const LoadNotifications(
-          delegateUid: 'seed-fake-hr',
-          organizationId: 'org',
-        ),
-      );
+    final bloc =
+        NotificationBloc(
+          getNotifications: getAll,
+          getUnreadCount: _MockUnread(),
+          markNotificationRead: _MockMarkRead(),
+          markAllNotificationsRead: markAll,
+          deleteNotificationForUser: _MockDelete(),
+          deleteAllNotificationsForUser: _MockDeleteAll(),
+        )..add(
+          const LoadNotifications(
+            delegateUid: 'seed-fake-hr',
+            organizationId: 'org',
+          ),
+        );
     addTearDown(bloc.close);
 
     await t.pumpWidget(
@@ -165,8 +170,9 @@ void main() {
     await t.tap(markAllButton);
     await t.pumpAndSettle();
 
-    final params = verify(() => markAll(captureAny())).captured.single
-        as MarkAllNotificationsReadParams;
+    final params =
+        verify(() => markAll(captureAny())).captured.single
+            as MarkAllNotificationsReadParams;
     expect(params.notificationIds, unorderedEquals(['own', 'shared']));
     expect(markAllButton, findsNothing);
     expect(find.text(_failed), findsNothing);

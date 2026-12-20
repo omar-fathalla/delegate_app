@@ -12,7 +12,10 @@ void main() {
   group('branch query helpers', () {
     test('terms include the Arabic spelling variants', () {
       final terms = branchQueryTerms(['فرع أكتوبر', ' ', 'المعادى']);
-      expect(terms, containsAll(['فرع أكتوبر', 'فرع اكتوبر', 'المعادى', 'المعادي']));
+      expect(
+        terms,
+        containsAll(['فرع أكتوبر', 'فرع اكتوبر', 'المعادى', 'المعادي']),
+      );
       expect(terms.contains(''), isFalse);
     });
 
@@ -33,14 +36,18 @@ void main() {
     late MarketingRemoteDataSourceImpl ds;
     final today = DateTime.now();
 
-    Future<void> addLog(String id, String branch, {DateTime? at, String org = 'o1'}) =>
-        db.collection(kAttendanceCollection).doc(id).set({
-          'organizationId': org,
-          'branchName': branch,
-          'type': 'check_in',
-          'delegateId': 'd-$id',
-          'timestamp': Timestamp.fromDate(at ?? today),
-        });
+    Future<void> addLog(
+      String id,
+      String branch, {
+      DateTime? at,
+      String org = 'o1',
+    }) => db.collection(kAttendanceCollection).doc(id).set({
+      'organizationId': org,
+      'branchName': branch,
+      'type': 'check_in',
+      'delegateId': 'd-$id',
+      'timestamp': Timestamp.fromDate(at ?? today),
+    });
 
     setUp(() async {
       db = FakeFirebaseFirestore();
@@ -51,7 +58,10 @@ void main() {
     test('no branches means no listener', () async {
       final events = <void>[];
       final sub = ds
-          .watchTodayAttendanceChanges(branchNames: const [], organizationId: 'o1')
+          .watchTodayAttendanceChanges(
+            branchNames: const [],
+            organizationId: 'o1',
+          )
           .listen(events.add);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(events, isEmpty);
@@ -61,10 +71,18 @@ void main() {
     test('skips the initial snapshot and emits on a new check-in', () async {
       var count = 0;
       final sub = ds
-          .watchTodayAttendanceChanges(branchNames: const ['Branch A'], organizationId: 'o1', date: today)
+          .watchTodayAttendanceChanges(
+            branchNames: const ['Branch A'],
+            organizationId: 'o1',
+            date: today,
+          )
           .listen((_) => count++);
       await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(count, 0, reason: 'the first snapshot is what the screen already loaded');
+      expect(
+        count,
+        0,
+        reason: 'the first snapshot is what the screen already loaded',
+      );
 
       await addLog('new', 'Branch A');
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -75,13 +93,21 @@ void main() {
     test('ignores other branches, other orgs and other days', () async {
       var count = 0;
       final sub = ds
-          .watchTodayAttendanceChanges(branchNames: const ['Branch A'], organizationId: 'o1', date: today)
+          .watchTodayAttendanceChanges(
+            branchNames: const ['Branch A'],
+            organizationId: 'o1',
+            date: today,
+          )
           .listen((_) => count++);
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       await addLog('other-branch', 'Branch B');
       await addLog('other-org', 'Branch A', org: 'o2');
-      await addLog('yesterday', 'Branch A', at: today.subtract(const Duration(days: 1)));
+      await addLog(
+        'yesterday',
+        'Branch A',
+        at: today.subtract(const Duration(days: 1)),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(count, 0);
       await sub.cancel();
@@ -90,7 +116,11 @@ void main() {
     test('cancel stops further events', () async {
       var count = 0;
       final sub = ds
-          .watchTodayAttendanceChanges(branchNames: const ['Branch A'], organizationId: 'o1', date: today)
+          .watchTodayAttendanceChanges(
+            branchNames: const ['Branch A'],
+            organizationId: 'o1',
+            date: today,
+          )
           .listen((_) => count++);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await sub.cancel();

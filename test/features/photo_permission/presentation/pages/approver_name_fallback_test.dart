@@ -8,11 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// permission: the card says «Chain administration», never the raw uid.
 void main() {
   Widget host(Locale locale, String approvedBy) => MaterialApp(
-        locale: locale,
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: ApproverNameText(approvedBy: approvedBy)),
-      );
+    locale: locale,
+    localizationsDelegates: appLocalizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(body: ApproverNameText(approvedBy: approvedBy)),
+  );
 
   const uid = 'seed-fake-tas728-orgadmin';
 

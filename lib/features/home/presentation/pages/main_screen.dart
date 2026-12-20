@@ -54,6 +54,7 @@ import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// TAS-787 / TAS-1009: the shell's sender for what was saved offline. It
 /// listens to the queue's [AttendanceOfflineQueue.changes], so a check-in or
 /// check-out saved on a weak network (no network event) is retried while
@@ -93,7 +94,6 @@ Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
   }
   return null;
 }
-
 
 class MainScreen extends StatefulWidget {
   final Delegate delegate;
@@ -279,7 +279,9 @@ class _MainScreenState extends State<MainScreen> {
   List<Delegate> _filterDelegatesForContext(List<Delegate> delegates) {
     if (widget.delegate.role == UserRole.delegate) {
       // In mobile delegate workspace, only show field delegate/promoter chains
-      final fieldProfiles = delegates.where((d) => d.role == UserRole.delegate).toList();
+      final fieldProfiles = delegates
+          .where((d) => d.role == UserRole.delegate)
+          .toList();
       return fieldProfiles.isNotEmpty ? fieldProfiles : delegates;
     }
     return delegates;
@@ -291,7 +293,8 @@ class _MainScreenState extends State<MainScreen> {
     final result = await repo.getCachedAllDelegates();
     result.fold((_) {}, (delegates) {
       cached = delegates;
-      if (mounted) setState(() => _allDelegates = _filterDelegatesForContext(delegates));
+      if (mounted)
+        setState(() => _allDelegates = _filterDelegatesForContext(delegates));
     });
 
     // Stale-While-Revalidate: fetch latest delegates from remote to sync new chains/organizations
@@ -300,7 +303,9 @@ class _MainScreenState extends State<MainScreen> {
       // staff lookup returned nothing for delegates, so new chains never
       // showed up until a re-login.
       if (widget.delegate.role == UserRole.delegate) {
-        final remote = await repo.refreshDelegateProfiles(widget.delegate.phoneNumber);
+        final remote = await repo.refreshDelegateProfiles(
+          widget.delegate.phoneNumber,
+        );
         remote.fold((_) {}, (read) {
           // TAS-681: a server read that failed falls back to the phone's
           // Firestore cache, which may hold one chain only; writing that over
@@ -315,7 +320,9 @@ class _MainScreenState extends State<MainScreen> {
           _adoptLatest(merged, read.delegates);
         });
       } else {
-        final remote = await repo.getDelegatesByPhone(widget.delegate.phoneNumber);
+        final remote = await repo.getDelegatesByPhone(
+          widget.delegate.phoneNumber,
+        );
         remote.fold((_) {}, (latest) => _adoptLatest(latest, latest));
       }
     }
@@ -325,7 +332,8 @@ class _MainScreenState extends State<MainScreen> {
     if (list.isEmpty) return;
     // TAS-946: only while this person's session runs (a late write after
     // logout saves nothing), and on the device only for «تذكرني».
-    di.sl<AuthLocalDataSource>()
+    di
+        .sl<AuthLocalDataSource>()
         .refreshCachedAllDelegatesData(list.whereType<DelegateModel>().toList())
         .ignore();
     _adoptFreshNames(freshCopies);
@@ -360,76 +368,68 @@ class _MainScreenState extends State<MainScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     void onMenu(String value) {
-          if (value == 'profile') {
-            context.push('/user-profile', extra: delegate);
-          } else if (value == 'penalties') {
-            AnalyticsService.logEvent(AnalyticsEvents.penaltyViewed); // TAS-683
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => BlocProvider(
-                  create: (_) => di.sl<PenaltyBloc>()
+      if (value == 'profile') {
+        context.push('/user-profile', extra: delegate);
+      } else if (value == 'penalties') {
+        AnalyticsService.logEvent(AnalyticsEvents.penaltyViewed); // TAS-683
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => BlocProvider(
+              create: (_) =>
+                  di.sl<PenaltyBloc>()
                     ..add(LoadDelegatePenaltiesEvent(delegate)),
-                  child: CompanyPenaltiesSettingsPage(
-                    delegate: delegate,
-                    showAppBar: true,
-                  ),
-                ),
+              child: CompanyPenaltiesSettingsPage(
+                delegate: delegate,
+                showAppBar: true,
               ),
-            );
-          } else if (value == 'penalty_rules_catalog') {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PenaltyRulesCatalogPage(
-                  currentDelegate: delegate,
-                ),
-              ),
-            );
-          } else if (value == 'delegate_subscriptions') {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => DelegateSubscriptionRequestsPage(
-                  currentAdmin: delegate,
-                ),
-              ),
-            );
-          } else if (value == 'manage_organizations') {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const ManageOrganizationsPage(),
-              ),
-            );
-          } else if (value == 'org_switch') {
-            _showOrgSwitcher(context, colorScheme);
-          } else if (value == 'tasks') {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => BlocProvider(
-                  create: (context) => di.sl<DelegateTasksBloc>(),
-                  child: DelegateTasksScreen(delegate: delegate),
-                ),
-              ),
-            );
-          } else if (value == 'leaves_and_requests') {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => DelegateLeavesAndRequestsScreen(
-                  delegate: delegate,
-                ),
-              ),
-            );
-          } else if (value == 'logout') {
-            _showLogoutDialog(context);
-          } else if (value == 'settings') {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => SettingsScreen(
-                  delegate: delegate,
-                  showAppBar: true,
-                ),
-              ),
-            );
-          }
-        }
+            ),
+          ),
+        );
+      } else if (value == 'penalty_rules_catalog') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PenaltyRulesCatalogPage(currentDelegate: delegate),
+          ),
+        );
+      } else if (value == 'delegate_subscriptions') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) =>
+                DelegateSubscriptionRequestsPage(currentAdmin: delegate),
+          ),
+        );
+      } else if (value == 'manage_organizations') {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const ManageOrganizationsPage()),
+        );
+      } else if (value == 'org_switch') {
+        _showOrgSwitcher(context, colorScheme);
+      } else if (value == 'tasks') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => BlocProvider(
+              create: (context) => di.sl<DelegateTasksBloc>(),
+              child: DelegateTasksScreen(delegate: delegate),
+            ),
+          ),
+        );
+      } else if (value == 'leaves_and_requests') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => DelegateLeavesAndRequestsScreen(delegate: delegate),
+          ),
+        );
+      } else if (value == 'logout') {
+        _showLogoutDialog(context);
+      } else if (value == 'settings') {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) =>
+                SettingsScreen(delegate: delegate, showAppBar: true),
+          ),
+        );
+      }
+    }
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -444,34 +444,34 @@ class _MainScreenState extends State<MainScreen> {
         menuItems: const [],
       ),
       drawer: _buildDrawer(context, delegate, l10n, onMenu),
-          body: _bar.listener(
-            child: Column(
-              children: [
-                OfflineBanner(onRetry: () => setState(() {})),
-                // TAS-850: GPS paused without consent, and the live
-                // tracking status while a shift is tracked.
-                const GpsConsentPausedCard(),
-                const LiveTrackingStatusBanner(),
-                Expanded(child: _buildBody(delegate)),
-              ],
-            ),
-          ),
-          // TAS-350 (C-17): M3 navigation bar that hides while the content
-          // scrolls down and comes back on scroll up (never with a screen
-          // reader on).
-          // Keyed by tab, so the Scaffold runs its FAB switch transition.
-          floatingActionButton: ShellFabOutlet(
-            key: ValueKey('shellFab$_currentIndex'),
-            slot: _fabSlots[_currentIndex],
-          ),
-          floatingActionButtonLocation: _fabLocations[_currentIndex],
-          bottomNavigationBar: HidingNavigationBar(
-            visible: _bar,
-            destinations: _tabs(l10n),
-            selectedIndex: _currentIndex,
-            onDestinationSelected: _selectTab,
-          ),
-        );
+      body: _bar.listener(
+        child: Column(
+          children: [
+            OfflineBanner(onRetry: () => setState(() {})),
+            // TAS-850: GPS paused without consent, and the live
+            // tracking status while a shift is tracked.
+            const GpsConsentPausedCard(),
+            const LiveTrackingStatusBanner(),
+            Expanded(child: _buildBody(delegate)),
+          ],
+        ),
+      ),
+      // TAS-350 (C-17): M3 navigation bar that hides while the content
+      // scrolls down and comes back on scroll up (never with a screen
+      // reader on).
+      // Keyed by tab, so the Scaffold runs its FAB switch transition.
+      floatingActionButton: ShellFabOutlet(
+        key: ValueKey('shellFab$_currentIndex'),
+        slot: _fabSlots[_currentIndex],
+      ),
+      floatingActionButtonLocation: _fabLocations[_currentIndex],
+      bottomNavigationBar: HidingNavigationBar(
+        visible: _bar,
+        destinations: _tabs(l10n),
+        selectedIndex: _currentIndex,
+        onDestinationSelected: _selectTab,
+      ),
+    );
   }
 
   /// Lazy-builds tabs: only creates a tab widget when it's first visited,
@@ -502,7 +502,8 @@ class _MainScreenState extends State<MainScreen> {
               onAutoSwitchChain: _autoSwitchPaused ? null : _autoSwitchToChain,
               // TAS-681: «غيّر السلسلة» next to the outside-the-zone status.
               onSwitchChain: _allDelegates.length > 1
-                  ? () => _showOrgSwitcher(context, Theme.of(context).colorScheme)
+                  ? () =>
+                        _showOrgSwitcher(context, Theme.of(context).colorScheme)
                   : null,
             ),
           )
@@ -571,12 +572,11 @@ class _MainScreenState extends State<MainScreen> {
       ..showMaterialBanner(
         MaterialBanner(
           leading: const Icon(Symbols.swap_horiz_rounded),
-          content: Text(l10n.autoSwitchedToChainBranch(branchLabel, chainLabel)),
+          content: Text(
+            l10n.autoSwitchedToChainBranch(branchLabel, chainLabel),
+          ),
           actions: [
-            TextButton(
-              onPressed: hideBanner,
-              child: Text(l10n.okAction),
-            ),
+            TextButton(onPressed: hideBanner, child: Text(l10n.okAction)),
             TextButton(
               onPressed: () async {
                 hideBanner();
@@ -619,29 +619,30 @@ class _MainScreenState extends State<MainScreen> {
               const SizedBox(width: 12),
               Text(
                 l10n.switchOrganization,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: colorScheme.onSurface,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
               ),
             ],
           ),
           children: _allDelegates.map((delegate) {
-            final isCurrentOrg = delegate.uid == currentDelegate.uid &&
+            final isCurrentOrg =
+                delegate.uid == currentDelegate.uid &&
                 delegate.organizationUID == currentDelegate.organizationUID &&
                 delegate.companyUID == currentDelegate.companyUID;
 
             final subtitleText = delegate.companyName.trim().isNotEmpty
                 ? delegate.companyName.trim()
                 : (delegate.role == UserRole.marketing ||
-                        delegate.role == UserRole.marketingPromotion
-                    ? AppLocalizations.of(context)!.orgMarketing
-                    : (delegate.role == UserRole.admin ||
-                            delegate.role == UserRole.superAdmin ||
-                            delegate.role == UserRole.organizationAdmin
-                        ? AppLocalizations.of(context)!.orgAdminPanel
-                        : (delegate.role == UserRole.accountant
-                            ? AppLocalizations.of(context)!.orgAccounting
-                            : '')));
+                          delegate.role == UserRole.marketingPromotion
+                      ? AppLocalizations.of(context)!.orgMarketing
+                      : (delegate.role == UserRole.admin ||
+                                delegate.role == UserRole.superAdmin ||
+                                delegate.role == UserRole.organizationAdmin
+                            ? AppLocalizations.of(context)!.orgAdminPanel
+                            : (delegate.role == UserRole.accountant
+                                  ? AppLocalizations.of(context)!.orgAccounting
+                                  : '')));
 
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -679,12 +680,18 @@ class _MainScreenState extends State<MainScreen> {
                         )
                       : null,
                   trailing: isCurrentOrg
-                      ? Icon(Symbols.check_circle_rounded, color: colorScheme.primary)
+                      ? Icon(
+                          Symbols.check_circle_rounded,
+                          color: colorScheme.primary,
+                        )
                       : null,
                   onTap: () {
                     Navigator.pop(dialogContext);
                     if (isCurrentOrg) {
-                      showTashilSnackBar(context, AppLocalizations.of(context)!.alreadyInOrg);
+                      showTashilSnackBar(
+                        context,
+                        AppLocalizations.of(context)!.alreadyInOrg,
+                      );
                     } else {
                       _switchToOrganization(delegate);
                     }
@@ -744,26 +751,54 @@ class _MainScreenState extends State<MainScreen> {
   ) {
     final role = delegate.role;
     final entries = <(String, IconData, IconData, String)>[
-      ('profile', Icons.person_outline_rounded, Icons.person_rounded,
-          l10n.profile),
+      (
+        'profile',
+        Icons.person_outline_rounded,
+        Icons.person_rounded,
+        l10n.profile,
+      ),
       ('tasks', Icons.task_alt_outlined, Icons.task_alt_rounded, l10n.tasks),
-      ('penalty_rules_catalog', Icons.menu_book_outlined,
-          Icons.menu_book_rounded, l10n.violationsPolicy),
-      ('penalties', Icons.gavel_outlined, Icons.gavel_rounded,
-          l10n.myViolations),
+      (
+        'penalty_rules_catalog',
+        Icons.menu_book_outlined,
+        Icons.menu_book_rounded,
+        l10n.violationsPolicy,
+      ),
+      (
+        'penalties',
+        Icons.gavel_outlined,
+        Icons.gavel_rounded,
+        l10n.myViolations,
+      ),
       if (role == UserRole.superAdmin)
-        ('manage_organizations', Icons.corporate_fare_outlined,
-            Icons.corporate_fare_rounded, l10n.manageOrganizationsChains),
+        (
+          'manage_organizations',
+          Icons.corporate_fare_outlined,
+          Icons.corporate_fare_rounded,
+          l10n.manageOrganizationsChains,
+        ),
       if (role == UserRole.superAdmin ||
           role == UserRole.technicalSupport ||
           role == UserRole.organizationAdmin)
-        ('delegate_subscriptions', Icons.how_to_reg_outlined,
-            Icons.how_to_reg_rounded, l10n.delegateSubscriptionsMenu),
+        (
+          'delegate_subscriptions',
+          Icons.how_to_reg_outlined,
+          Icons.how_to_reg_rounded,
+          l10n.delegateSubscriptionsMenu,
+        ),
       if (_allDelegates.length > 1)
-        ('org_switch', Icons.swap_horiz_rounded, Icons.swap_horiz_rounded,
-            l10n.switchOrganization),
-      ('settings', Icons.settings_outlined, Icons.settings_rounded,
-          l10n.settings),
+        (
+          'org_switch',
+          Icons.swap_horiz_rounded,
+          Icons.swap_horiz_rounded,
+          l10n.switchOrganization,
+        ),
+      (
+        'settings',
+        Icons.settings_outlined,
+        Icons.settings_rounded,
+        l10n.settings,
+      ),
       ('logout', Icons.logout_rounded, Icons.logout_rounded, l10n.logout),
     ];
     final tabs = _tabs(l10n);

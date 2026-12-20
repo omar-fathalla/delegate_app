@@ -83,12 +83,16 @@ void main() {
 
     test('tzdb guard: embedded DB still matches published 2026 spring/fall', () {
       // If this fails, tzdb drifted — update pin/docs; do not auto-fix expects.
-      final spring = CairoClock.toCairo(DateTime.parse('2026-04-23T22:00:00.000Z'));
+      final spring = CairoClock.toCairo(
+        DateTime.parse('2026-04-23T22:00:00.000Z'),
+      );
       expect(spring.year, 2026);
       expect(spring.month, 4);
       expect(spring.day, 24);
       expect(spring.timeZoneOffset, const Duration(hours: 3));
-      final fall = CairoClock.toCairo(DateTime.parse('2026-10-29T21:00:00.000Z'));
+      final fall = CairoClock.toCairo(
+        DateTime.parse('2026-10-29T21:00:00.000Z'),
+      );
       expect(fall.day, 29);
       expect(fall.timeZoneOffset, const Duration(hours: 2));
     });
@@ -106,12 +110,18 @@ void main() {
 
       final earlyCairoNext = DateTime.utc(2026, 11, 6, 23, 0);
       expect(
-        LiveTrackingActiveFilter.isSameCairoCalendarDay(lateUtc, earlyCairoNext),
+        LiveTrackingActiveFilter.isSameCairoCalendarDay(
+          lateUtc,
+          earlyCairoNext,
+        ),
         isTrue,
       );
       final stillNov6Cairo = DateTime.utc(2026, 11, 6, 20, 0);
       expect(
-        LiveTrackingActiveFilter.isSameCairoCalendarDay(lateUtc, stillNov6Cairo),
+        LiveTrackingActiveFilter.isSameCairoCalendarDay(
+          lateUtc,
+          stillNov6Cairo,
+        ),
         isFalse,
       );
     });
@@ -138,7 +148,9 @@ void main() {
     });
 
     test('summer midnight include/exclude', () {
-      final checkIn = DateTime.parse('2026-07-15T20:30:00.000Z'); // Cairo day 15
+      final checkIn = DateTime.parse(
+        '2026-07-15T20:30:00.000Z',
+      ); // Cairo day 15
       expect(
         LiveTrackingActiveFilter.isCurrentlyCheckedIn(
           _session(
@@ -264,21 +276,22 @@ void main() {
     });
 
     test(
-        'excludes sessions with checkOutTime after checkInTime even if status not checked_out',
-        () {
-      expect(
-        LiveTrackingActiveFilter.isCurrentlyCheckedIn(
-          _session(
-            id: 'stale',
-            status: TrackingStatus.insideZone,
-            checkInTime: DateTime.utc(2026, 11, 6, 8),
-            checkOutTime: DateTime.utc(2026, 11, 6, 18),
+      'excludes sessions with checkOutTime after checkInTime even if status not checked_out',
+      () {
+        expect(
+          LiveTrackingActiveFilter.isCurrentlyCheckedIn(
+            _session(
+              id: 'stale',
+              status: TrackingStatus.insideZone,
+              checkInTime: DateTime.utc(2026, 11, 6, 8),
+              checkOutTime: DateTime.utc(2026, 11, 6, 18),
+            ),
+            now: nowCairoEvening,
           ),
-          now: nowCairoEvening,
-        ),
-        isFalse,
-      );
-    });
+          isFalse,
+        );
+      },
+    );
 
     test('excludes yesterday check-ins (Cairo day)', () {
       expect(

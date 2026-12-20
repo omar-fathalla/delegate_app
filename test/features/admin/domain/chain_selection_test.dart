@@ -24,7 +24,10 @@ void main() {
     expect(result.canSubmit, isTrue);
     expect(result.kept, [_c]);
     expect(result.skipped, [_a, _b]);
-    expect(result.warningAr, 'المندوب مسجل بالفعل في: كارفور، سبينيس. سيتم تسجيله في: هايبر وان.');
+    expect(
+      result.warningAr,
+      'المندوب مسجل بالفعل في: كارفور، سبينيس. سيتم تسجيله في: هايبر وان.',
+    );
   });
 
   test('all selected chains duplicate: cannot submit', () {
@@ -37,11 +40,17 @@ void main() {
     expect(result.warningAr, contains('كل السلاسل المختارة'));
   });
 
-  test('legacy request with only organizationUID resolves to a one-item list', () {
-    expect(resolveOrganizationUIDs(organizationUID: 'o1'), ['o1']);
-    expect(
-      resolveOrganizationUIDs(organizationUID: 'o1', organizationUIDs: ['o2', 'o3', 'o2']),
-      ['o1', 'o2', 'o3'],
-    );
-  });
+  test(
+    'legacy request with only organizationUID resolves to a one-item list',
+    () {
+      expect(resolveOrganizationUIDs(organizationUID: 'o1'), ['o1']);
+      expect(
+        resolveOrganizationUIDs(
+          organizationUID: 'o1',
+          organizationUIDs: ['o2', 'o3', 'o2'],
+        ),
+        ['o1', 'o2', 'o3'],
+      );
+    },
+  );
 }

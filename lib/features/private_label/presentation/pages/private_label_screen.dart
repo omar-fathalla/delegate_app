@@ -41,7 +41,8 @@ class PrivateLabelScreen extends StatelessWidget {
       stream: sl<PrivateLabelPermissionsRemoteDataSource>()
           .streamUserPermissions(delegate.uid),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -61,12 +62,14 @@ class PrivateLabelScreen extends StatelessWidget {
   Widget _buildContent(BuildContext context) {
     return BlocProvider<PrivateLabelBloc>(
       create: (_) => sl<PrivateLabelBloc>()
-        ..add(PrivateLabelStarted(
-          organizationUID: delegate.organizationUID,
-          companyUID: delegate.companyUID,
-          delegateUid: delegate.uid,
-          delegateName: delegate.fullName,
-        )),
+        ..add(
+          PrivateLabelStarted(
+            organizationUID: delegate.organizationUID,
+            companyUID: delegate.companyUID,
+            delegateUid: delegate.uid,
+            delegateName: delegate.fullName,
+          ),
+        ),
       child: _PrivateLabelView(delegate: delegate),
     );
   }
@@ -105,7 +108,9 @@ class _PrivateLabelView extends StatelessWidget {
     final active = prefs.getActiveBranch(delegate.uid);
     final lastBranch = state.pendingDrafts.isNotEmpty
         ? state.pendingDrafts.last.branchName
-        : (state.selectedDateAudits.isNotEmpty ? state.selectedDateAudits.first.branchName : null);
+        : (state.selectedDateAudits.isNotEmpty
+              ? state.selectedDateAudits.first.branchName
+              : null);
 
     final recent = <String>{
       ...state.pendingDrafts.reversed.map((d) => d.productName),
@@ -125,7 +130,9 @@ class _PrivateLabelView extends StatelessWidget {
         initialProductPath: productPath,
         initialPricePath: pricePath,
         branches: branches,
-        initialBranch: lastBranch ?? (active != null && branches.contains(active) ? active : null),
+        initialBranch:
+            lastBranch ??
+            (active != null && branches.contains(active) ? active : null),
         products: catalogProducts,
         recentProductNames: recent,
         organizationUID: delegate.organizationUID,
@@ -142,7 +149,10 @@ class _PrivateLabelView extends StatelessWidget {
     final bloc = context.read<PrivateLabelBloc>();
     final kpi = bloc.state.kpi;
     if (kpi != null && kpi.remainingRestDays <= 0) {
-      AppSnackBar.showError(context, 'رصيد الإجازات للشهر ده خلص (${kpi.restAllowance} أيام).');
+      AppSnackBar.showError(
+        context,
+        'رصيد الإجازات للشهر ده خلص (${kpi.restAllowance} أيام).',
+      );
       return;
     }
     final ok = await confirmPrivateLabelRestDay(
@@ -170,7 +180,8 @@ class _PrivateLabelView extends StatelessWidget {
   void _showAudit(BuildContext context, PrivateLabelAudit audit) {
     showPrivateLabelSheet<void>(
       context: context,
-      builder: (ctx, layout) => _AuditDetailsSheet(layout: layout, audit: audit),
+      builder: (ctx, layout) =>
+          _AuditDetailsSheet(layout: layout, audit: audit),
     );
   }
 
@@ -181,7 +192,8 @@ class _PrivateLabelView extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return BlocListener<PrivateLabelBloc, PrivateLabelState>(
-      listenWhen: (p, c) => c.feedback != null && p.feedback?.id != c.feedback?.id,
+      listenWhen: (p, c) =>
+          c.feedback != null && p.feedback?.id != c.feedback?.id,
       listener: (context, state) {
         final f = state.feedback!;
         switch (f.type) {
@@ -201,20 +213,33 @@ class _PrivateLabelView extends StatelessWidget {
           actions: [
             BlocBuilder<PrivateLabelBloc, PrivateLabelState>(
               buildWhen: (p, c) =>
-                  p.pendingDrafts.length != c.pendingDrafts.length || p.isSyncing != c.isSyncing,
+                  p.pendingDrafts.length != c.pendingDrafts.length ||
+                  p.isSyncing != c.isSyncing,
               builder: (context, state) {
                 final count = state.pendingDrafts.length;
                 return IconButton(
-                  tooltip: count == 0 ? 'كل التوثيقات مترفوعة' : 'رفع $count توثيق محفوظ على الجهاز',
+                  tooltip: count == 0
+                      ? 'كل التوثيقات مترفوعة'
+                      : 'رفع $count توثيق محفوظ على الجهاز',
                   onPressed: state.isSyncing || count == 0
                       ? null
-                      : () => context.read<PrivateLabelBloc>().add(const PrivateLabelSyncRequested(manual: true)),
+                      : () => context.read<PrivateLabelBloc>().add(
+                          const PrivateLabelSyncRequested(manual: true),
+                        ),
                   icon: state.isSyncing
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : Badge(
                           isLabelVisible: count > 0,
                           label: Text('$count'),
-                          child: Icon(count > 0 ? Icons.cloud_upload_rounded : Icons.cloud_done_rounded),
+                          child: Icon(
+                            count > 0
+                                ? Icons.cloud_upload_rounded
+                                : Icons.cloud_done_rounded,
+                          ),
                         ),
                 );
               },
@@ -228,7 +253,8 @@ class _PrivateLabelView extends StatelessWidget {
                 final bloc = context.read<PrivateLabelBloc>();
                 await Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => PrivateLabelCatalogScreen(delegate: delegate),
+                    builder: (_) =>
+                        PrivateLabelCatalogScreen(delegate: delegate),
                   ),
                 );
                 if (context.mounted) {
@@ -239,21 +265,29 @@ class _PrivateLabelView extends StatelessWidget {
             IconButton(
               tooltip: 'تحديث',
               icon: const Icon(Icons.refresh_rounded),
-              onPressed: () => context.read<PrivateLabelBloc>().add(const PrivateLabelRefreshRequested()),
+              onPressed: () => context.read<PrivateLabelBloc>().add(
+                const PrivateLabelRefreshRequested(),
+              ),
             ),
             const SizedBox(width: 4),
           ],
         ),
         floatingActionButton: BlocBuilder<PrivateLabelBloc, PrivateLabelState>(
-          buildWhen: (p, c) => p.isSubmitting != c.isSubmitting || p.status != c.status,
+          buildWhen: (p, c) =>
+              p.isSubmitting != c.isSubmitting || p.status != c.status,
           builder: (context, state) => FloatingActionButton.extended(
             heroTag: 'pl_quick_flow_fab',
-            onPressed: state.isSubmitting ? null : () => _startQuickFlow(context),
+            onPressed: state.isSubmitting
+                ? null
+                : () => _startQuickFlow(context),
             icon: state.isSubmitting
                 ? SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2.4, color: cs.onPrimaryContainer),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: cs.onPrimaryContainer,
+                    ),
                   )
                 : const Icon(Icons.add_a_photo_rounded),
             label: const Text('فحص منتج جديد'),
@@ -261,16 +295,22 @@ class _PrivateLabelView extends StatelessWidget {
         ),
         body: BlocBuilder<PrivateLabelBloc, PrivateLabelState>(
           builder: (context, state) {
-            if (state.kpi == null && state.status == PrivateLabelStatus.failure) {
+            if (state.kpi == null &&
+                state.status == PrivateLabelStatus.failure) {
               return _ErrorView(
                 message: state.errorMessage ?? 'حصل خطأ أثناء التحميل',
-                onRetry: () => context.read<PrivateLabelBloc>().add(const PrivateLabelRefreshRequested()),
+                onRetry: () => context.read<PrivateLabelBloc>().add(
+                  const PrivateLabelRefreshRequested(),
+                ),
               );
             }
             return RefreshIndicator(
               onRefresh: () async {
-                final bloc = context.read<PrivateLabelBloc>()..add(const PrivateLabelRefreshRequested());
-                await bloc.stream.firstWhere((s) => !s.isRefreshing).timeout(
+                final bloc = context.read<PrivateLabelBloc>()
+                  ..add(const PrivateLabelRefreshRequested());
+                await bloc.stream
+                    .firstWhere((s) => !s.isRefreshing)
+                    .timeout(
                       const Duration(seconds: 20),
                       onTimeout: () => bloc.state,
                     );
@@ -291,9 +331,15 @@ class _PrivateLabelView extends StatelessWidget {
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(flex: 5, child: _kpiCard(context, state)),
+                                  Expanded(
+                                    flex: 5,
+                                    child: _kpiCard(context, state),
+                                  ),
                                   const SizedBox(width: 16),
-                                  Expanded(flex: 6, child: _calendar(context, state)),
+                                  Expanded(
+                                    flex: 6,
+                                    child: _calendar(context, state),
+                                  ),
                                 ],
                               )
                             else ...[
@@ -304,7 +350,9 @@ class _PrivateLabelView extends StatelessWidget {
                             const SizedBox(height: 20),
                             _SelectedDaySection(
                               state: state,
-                              todayKey: context.read<PrivateLabelBloc>().todayKey,
+                              todayKey: context
+                                  .read<PrivateLabelBloc>()
+                                  .todayKey,
                               onAuditTap: (a) => _showAudit(context, a),
                               onRegisterRest: (d) => _registerRest(context, d),
                               onCancelRest: (d) => _cancelRest(context, d),
@@ -326,8 +374,11 @@ class _PrivateLabelView extends StatelessWidget {
   Widget _kpiCard(BuildContext context, PrivateLabelState state) {
     final today = context.read<PrivateLabelBloc>().todayKey;
     final kpi = state.kpi;
-    final isCurrentMonth = kpi != null && kpi.todayStatus != PrivateLabelTodayStatus.outsideMonth;
-    final isReadOnlyCatalog = !PrivateLabelCatalogScreen.canEditCatalog(delegate);
+    final isCurrentMonth =
+        kpi != null && kpi.todayStatus != PrivateLabelTodayStatus.outsideMonth;
+    final isReadOnlyCatalog = !PrivateLabelCatalogScreen.canEditCatalog(
+      delegate,
+    );
     return PrivateLabelKpiCard(
       kpi: kpi,
       isLoading: kpi == null,
@@ -347,8 +398,12 @@ class _PrivateLabelView extends StatelessWidget {
       catalogButtonLabel: isReadOnlyCatalog
           ? 'الكتالوج'
           : 'الكتالوج (منتجات البرايفت ليبل)',
-      onRegisterRestToday: isCurrentMonth && !state.isUpdatingRest ? () => _registerRest(context, today) : null,
-      onCancelRestToday: isCurrentMonth && !state.isUpdatingRest ? () => _cancelRest(context, today) : null,
+      onRegisterRestToday: isCurrentMonth && !state.isUpdatingRest
+          ? () => _registerRest(context, today)
+          : null,
+      onCancelRestToday: isCurrentMonth && !state.isUpdatingRest
+          ? () => _cancelRest(context, today)
+          : null,
     );
   }
 
@@ -372,7 +427,9 @@ class _PrivateLabelView extends StatelessWidget {
       onNextMonth: canGoNext
           ? () {
               final next = DateTime(state.year, state.month + 1);
-              bloc.add(PrivateLabelMonthChanged(year: next.year, month: next.month));
+              bloc.add(
+                PrivateLabelMonthChanged(year: next.year, month: next.month),
+              );
             }
           : null,
     );
@@ -406,7 +463,8 @@ class _SelectedDaySection extends StatelessWidget {
     final audits = state.selectedDateAudits;
     final isFutureOrToday = date.compareTo(todayKey) >= 0;
     final isRest = day?.isRest ?? false;
-    final hasWork = drafts.isNotEmpty || audits.isNotEmpty || (day?.auditsCount ?? 0) > 0;
+    final hasWork =
+        drafts.isNotEmpty || audits.isNotEmpty || (day?.auditsCount ?? 0) > 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -417,16 +475,26 @@ class _SelectedDaySection extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                date == todayKey ? 'توثيقات اليوم • ${PrivateLabelLabels.dayTitle(date)}' : PrivateLabelLabels.dayTitle(date),
-                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: cs.onSurface),
+                date == todayKey
+                    ? 'توثيقات اليوم • ${PrivateLabelLabels.dayTitle(date)}'
+                    : PrivateLabelLabels.dayTitle(date),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: cs.onSurface,
+                ),
               ),
             ),
             if (isRest)
-              PrivateLabelStatusPill(icon: Icons.beach_access_rounded, label: 'إجازة', color: cs.secondary)
+              PrivateLabelStatusPill(
+                icon: Icons.beach_access_rounded,
+                label: 'إجازة',
+                color: cs.secondary,
+              )
             else if (hasWork)
               PrivateLabelStatusPill(
                 icon: Icons.check_circle_rounded,
-                label: '${(day?.auditsCount ?? 0) + (day == null ? drafts.length : 0)} توثيق',
+                label:
+                    '${(day?.auditsCount ?? 0) + (day == null ? drafts.length : 0)} توثيق',
                 color: cs.primary,
               ),
           ],
@@ -438,8 +506,18 @@ class _SelectedDaySection extends StatelessWidget {
           switchInCurve: AppMotionCurves.standardDecelerate,
           switchOutCurve: AppMotionCurves.standardAccelerate,
           child: KeyedSubtree(
-            key: ValueKey('$date-${audits.length}-${drafts.length}-${state.isLoadingAudits}-$isRest'),
-            child: _content(context, date, drafts, audits, isRest, hasWork, isFutureOrToday),
+            key: ValueKey(
+              '$date-${audits.length}-${drafts.length}-${state.isLoadingAudits}-$isRest',
+            ),
+            child: _content(
+              context,
+              date,
+              drafts,
+              audits,
+              isRest,
+              hasWork,
+              isFutureOrToday,
+            ),
           ),
         ),
       ],
@@ -471,7 +549,9 @@ class _SelectedDaySection extends StatelessWidget {
         subtitle: 'بيتحسب مكتمل 100% في نسبة الشهر.',
         action: isFutureOrToday
             ? OutlinedButton.icon(
-                onPressed: state.isUpdatingRest ? null : () => onCancelRest(date),
+                onPressed: state.isUpdatingRest
+                    ? null
+                    : () => onCancelRest(date),
                 icon: const Icon(Icons.event_busy_rounded),
                 label: const Text('إلغاء الإجازة'),
               )
@@ -485,13 +565,19 @@ class _SelectedDaySection extends StatelessWidget {
         icon: isFuture ? Icons.event_rounded : Icons.photo_camera_back_rounded,
         title: isFuture
             ? 'يوم لسه مجاش'
-            : (date == todayKey ? 'لسه مرفعتش صور النهارده ⏳' : 'مفيش توثيق في اليوم ده'),
+            : (date == todayKey
+                  ? 'لسه مرفعتش صور النهارده ⏳'
+                  : 'مفيش توثيق في اليوم ده'),
         subtitle: isFuture
             ? 'تقدر تسجله إجازة من دلوقتي لو هتاخده.'
-            : (date == todayKey ? 'اضغط «فحص منتج جديد» وصوّر المنتج وبطاقة السعر.' : 'اليوم ده محسوب فائت.'),
+            : (date == todayKey
+                  ? 'اضغط «فحص منتج جديد» وصوّر المنتج وبطاقة السعر.'
+                  : 'اليوم ده محسوب فائت.'),
         action: isFutureOrToday
             ? OutlinedButton.icon(
-                onPressed: state.isUpdatingRest ? null : () => onRegisterRest(date),
+                onPressed: state.isUpdatingRest
+                    ? null
+                    : () => onRegisterRest(date),
                 icon: const Icon(Icons.beach_access_rounded),
                 label: const Text('تسجيل كإجازة'),
               )
@@ -512,7 +598,9 @@ class _SelectedDaySection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'تم التوثيق محلياً — ${drafts.length} توثيق هيترفع تلقائياً أول ما النت يرجع.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurface),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: cs.onSurface),
                   ),
                 ),
               ],
@@ -539,7 +627,12 @@ class _EmptyState extends StatelessWidget {
   final String subtitle;
   final Widget? action;
 
-  const _EmptyState({required this.icon, required this.title, required this.subtitle, this.action});
+  const _EmptyState({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -559,13 +652,18 @@ class _EmptyState extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold, color: cs.onSurface),
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: cs.onSurface,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
           ),
           if (action != null) ...[const SizedBox(height: 14), action!],
         ],
@@ -620,29 +718,38 @@ class _AuditDetailsSheet extends StatelessWidget {
     final statusColor = PrivateLabelLabels.reviewColor(audit.reviewStatus, cs);
 
     Widget row(IconData icon, String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              Icon(icon, size: 18, color: cs.onSurfaceVariant),
-              const SizedBox(width: 10),
-              Text(label, style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              const Spacer(),
-              Flexible(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface),
-                ),
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: cs.onSurfaceVariant),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
           ),
-        );
+          const Spacer(),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return PrivateLabelSheetFrame(
       layout: layout,
       icon: Icons.sell_rounded,
       title: audit.productName,
-      subtitle: '${audit.branchName} • ${PrivateLabelLabels.time(audit.capturedAt)}',
+      subtitle:
+          '${audit.branchName} • ${PrivateLabelLabels.time(audit.capturedAt)}',
       headerTrailing: PrivateLabelStatusPill(
         icon: PrivateLabelLabels.reviewIcon(audit.reviewStatus),
         label: PrivateLabelLabels.review(audit.reviewStatus),
@@ -659,13 +766,30 @@ class _AuditDetailsSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
-          PrivateLabelPhotoPair(productPhoto: audit.productPhotoUrl, pricePhoto: audit.pricePhotoUrl, height: 200),
+          PrivateLabelPhotoPair(
+            productPhoto: audit.productPhotoUrl,
+            pricePhoto: audit.pricePhotoUrl,
+            height: 200,
+          ),
           const SizedBox(height: 12),
-          row(Icons.payments_rounded, 'سعر الرف', PrivateLabelLabels.price(audit.shelfPrice)),
+          row(
+            Icons.payments_rounded,
+            'سعر الرف',
+            PrivateLabelLabels.price(audit.shelfPrice),
+          ),
           if (audit.referencePrice != null)
-            row(Icons.verified_rounded, 'السعر المعتمد', PrivateLabelLabels.price(audit.referencePrice!)),
-          row(PrivateLabelLabels.stockIcon(audit.stockStatus), 'حالة المنتج', PrivateLabelLabels.stock(audit.stockStatus)),
-          if (audit.notes != null && audit.notes!.isNotEmpty) row(Icons.sticky_note_2_rounded, 'ملاحظاتك', audit.notes!),
+            row(
+              Icons.verified_rounded,
+              'السعر المعتمد',
+              PrivateLabelLabels.price(audit.referencePrice!),
+            ),
+          row(
+            PrivateLabelLabels.stockIcon(audit.stockStatus),
+            'حالة المنتج',
+            PrivateLabelLabels.stock(audit.stockStatus),
+          ),
+          if (audit.notes != null && audit.notes!.isNotEmpty)
+            row(Icons.sticky_note_2_rounded, 'ملاحظاتك', audit.notes!),
           if (audit.reviewStatus != PrivateLabelReviewStatus.pending) ...[
             const SizedBox(height: 10),
             PrivateLabelAccentContainer(
@@ -676,11 +800,20 @@ class _AuditDetailsSheet extends StatelessWidget {
                   Text(
                     'قرار المراجعة: ${PrivateLabelLabels.review(audit.reviewStatus)}'
                     '${audit.reviewedByName != null ? ' • ${audit.reviewedByName}' : ''}',
-                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold, color: cs.onSurface),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface,
+                    ),
                   ),
-                  if (audit.reviewNotes != null && audit.reviewNotes!.isNotEmpty) ...[
+                  if (audit.reviewNotes != null &&
+                      audit.reviewNotes!.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(audit.reviewNotes!, style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface)),
+                    Text(
+                      audit.reviewNotes!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurface,
+                      ),
+                    ),
                   ],
                 ],
               ),

@@ -21,9 +21,9 @@ class FcmDeviceTokenStore {
     required FirebaseFirestore firestore,
     required Future<String> Function() deviceId,
     required String platform,
-  })  : _firestore = firestore,
-        _deviceId = deviceId,
-        _platform = platform;
+  }) : _firestore = firestore,
+       _deviceId = deviceId,
+       _platform = platform;
 
   final FirebaseFirestore _firestore;
   final Future<String> Function() _deviceId;
@@ -48,20 +48,24 @@ class FcmDeviceTokenStore {
     if (uid.isEmpty || token.isEmpty) return;
     _lastSavedToken = token;
     final legacy = _guard('save legacy token', () {
-      return _legacyRef(uid).set({
-        'token': token,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'platform': _platform,
-      }).timeout(writeTimeout);
+      return _legacyRef(uid)
+          .set({
+            'token': token,
+            'updatedAt': FieldValue.serverTimestamp(),
+            'platform': _platform,
+          })
+          .timeout(writeTimeout);
     });
     final device = _guard('save device token', () async {
       final id = await _deviceId();
       if (id.isEmpty) return;
-      await _deviceRef(uid, id).set({
-        'token': token,
-        'platform': _platform,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }).timeout(writeTimeout);
+      await _deviceRef(uid, id)
+          .set({
+            'token': token,
+            'platform': _platform,
+            'updatedAt': FieldValue.serverTimestamp(),
+          })
+          .timeout(writeTimeout);
     });
     await Future.wait([legacy, device]);
   }
@@ -99,7 +103,8 @@ class FcmDeviceTokenStore {
     _lastSavedToken = null;
     // Unknown own token: keep the old behaviour (delete the legacy doc) so a
     // logged-out install does not keep receiving this user's pushes.
-    final deleteLegacy = !legacyKnown ||
+    final deleteLegacy =
+        !legacyKnown ||
         mine == null ||
         (legacyToken != null && legacyToken == mine);
 

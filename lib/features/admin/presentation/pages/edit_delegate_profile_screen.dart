@@ -39,7 +39,8 @@ class EditDelegateProfileScreen extends StatefulWidget {
 
 class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _picker = EditDelegateProfileScreen.debugPickerOverride ?? ImagePicker();
+  final _picker =
+      EditDelegateProfileScreen.debugPickerOverride ?? ImagePicker();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
 
@@ -258,172 +259,178 @@ class _EditDelegateProfileScreenState extends State<EditDelegateProfileScreen> {
           // cover it without the clearance.
           child: SnackBarClearance(
             builder: (context, clearance) => ListView(
-            key: const Key('edit_delegate_list'),
-            padding: EdgeInsetsDirectional.fromSTEB(16, 16, 16, 32 + clearance),
-            children: [
-              Text(
-                _fullName.isNotEmpty ? _fullName : l10n.editDlgFallbackName,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              key: const Key('edit_delegate_list'),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                16,
+                16,
+                16,
+                32 + clearance,
               ),
-              const SizedBox(height: 16),
-              // TAS-640: kit fields (C-08) that still run in `validate()`.
-              TashilTextFormField(
-                key: const Key('edit_delegate_name_field'),
-                controller: _nameController,
-                label: l10n.fullName,
-                textInputAction: TextInputAction.next,
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? l10n.editDlgNameRequired
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TashilTextFormField(
-                key: const Key('edit_delegate_phone_field'),
-                controller: _phoneController,
-                label: l10n.editDlgPhoneLabel,
-                supportingText: l10n.editDlgPhoneHelper,
-                keyboardType: TextInputType.phone,
-                textDirection: TextDirection.ltr,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (v) {
-                  final t = v?.trim() ?? '';
-                  if (t.isEmpty) return l10n.editDlgPhoneRequired;
-                  if (t.length < 10) return l10n.editDlgPhoneIncomplete;
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              _ImageRow(
-                title: l10n.editDlgPersonalPhoto,
-                subtitle: l10n.editDlgPersonalPhotoHint,
-                icon: Icons.person_rounded,
-                bytes: _personalPhotoBytes,
-                existingUrl: _photoUrl,
-                onPick: () => _pick(
-                  assign: (f, b) {
-                    _personalPhoto = f;
-                    _personalPhotoBytes = b;
-                  },
-                ),
-                onRemove: () => setState(() {
-                  _personalPhoto = null;
-                  _personalPhotoBytes = null;
-                }),
-              ),
-              const SizedBox(height: 12),
-              _ImageRow(
-                title: l10n.editDlgIdFront,
-                subtitle: l10n.editDlgIdFrontHint,
-                icon: Icons.badge_outlined,
-                bytes: _idFrontBytes,
-                existingUrl: _frontUrl,
-                onPick: () => _pick(
-                  assign: (f, b) {
-                    _idFront = f;
-                    _idFrontBytes = b;
-                  },
-                ),
-                onRemove: () => setState(() {
-                  _idFront = null;
-                  _idFrontBytes = null;
-                }),
-              ),
-              const SizedBox(height: 12),
-              _ImageRow(
-                title: l10n.editDlgIdBack,
-                subtitle: l10n.editDlgIdBackHint,
-                icon: Icons.flip_rounded,
-                bytes: _idBackBytes,
-                existingUrl: _backUrl,
-                onPick: () => _pick(
-                  assign: (f, b) {
-                    _idBack = f;
-                    _idBackBytes = b;
-                  },
-                ),
-                onRemove: () => setState(() {
-                  _idBack = null;
-                  _idBackBytes = null;
-                }),
-              ),
-              const SizedBox(height: 20),
-              Card(
-                elevation: 0,
-                color: colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.45,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+              children: [
+                Text(
+                  _fullName.isNotEmpty ? _fullName : l10n.editDlgFallbackName,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.editDlgIdNumber,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _nationalId.isEmpty
-                            ? l10n.editDlgNotAvailable
-                            : _nationalId,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.editDlgIdLockedNote,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: _saving ? null : _openNationalIdSheet,
-                        icon: const Icon(
-                          Icons.assignment_turned_in_outlined,
-                          size: 18,
-                        ),
-                        label: Text(l10n.editDlgRequestIdChange),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 16),
+                // TAS-640: kit fields (C-08) that still run in `validate()`.
+                TashilTextFormField(
+                  key: const Key('edit_delegate_name_field'),
+                  controller: _nameController,
+                  label: l10n.fullName,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? l10n.editDlgNameRequired
+                      : null,
                 ),
-              ),
-              const SizedBox(height: 24),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: FilledButton.icon(
-                  onPressed: _saving ? null : _save,
-                  icon: _saving
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save_rounded),
-                  label: Text(_saving ? l10n.editDlgSaving : l10n.saveChanges),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+                const SizedBox(height: 12),
+                TashilTextFormField(
+                  key: const Key('edit_delegate_phone_field'),
+                  controller: _phoneController,
+                  label: l10n.editDlgPhoneLabel,
+                  supportingText: l10n.editDlgPhoneHelper,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  validator: (v) {
+                    final t = v?.trim() ?? '';
+                    if (t.isEmpty) return l10n.editDlgPhoneRequired;
+                    if (t.length < 10) return l10n.editDlgPhoneIncomplete;
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                _ImageRow(
+                  title: l10n.editDlgPersonalPhoto,
+                  subtitle: l10n.editDlgPersonalPhotoHint,
+                  icon: Icons.person_rounded,
+                  bytes: _personalPhotoBytes,
+                  existingUrl: _photoUrl,
+                  onPick: () => _pick(
+                    assign: (f, b) {
+                      _personalPhoto = f;
+                      _personalPhotoBytes = b;
+                    },
+                  ),
+                  onRemove: () => setState(() {
+                    _personalPhoto = null;
+                    _personalPhotoBytes = null;
+                  }),
+                ),
+                const SizedBox(height: 12),
+                _ImageRow(
+                  title: l10n.editDlgIdFront,
+                  subtitle: l10n.editDlgIdFrontHint,
+                  icon: Icons.badge_outlined,
+                  bytes: _idFrontBytes,
+                  existingUrl: _frontUrl,
+                  onPick: () => _pick(
+                    assign: (f, b) {
+                      _idFront = f;
+                      _idFrontBytes = b;
+                    },
+                  ),
+                  onRemove: () => setState(() {
+                    _idFront = null;
+                    _idFrontBytes = null;
+                  }),
+                ),
+                const SizedBox(height: 12),
+                _ImageRow(
+                  title: l10n.editDlgIdBack,
+                  subtitle: l10n.editDlgIdBackHint,
+                  icon: Icons.flip_rounded,
+                  bytes: _idBackBytes,
+                  existingUrl: _backUrl,
+                  onPick: () => _pick(
+                    assign: (f, b) {
+                      _idBack = f;
+                      _idBackBytes = b;
+                    },
+                  ),
+                  onRemove: () => setState(() {
+                    _idBack = null;
+                    _idBackBytes = null;
+                  }),
+                ),
+                const SizedBox(height: 20),
+                Card(
+                  elevation: 0,
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.45,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(alpha: 0.5),
                     ),
-                    minimumSize: const Size(0, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.editDlgIdNumber,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _nationalId.isEmpty
+                              ? l10n.editDlgNotAvailable
+                              : _nationalId,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.editDlgIdLockedNote,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _openNationalIdSheet,
+                          icon: const Icon(
+                            Icons.assignment_turned_in_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l10n.editDlgRequestIdChange),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(height: 24),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_rounded),
+                    label: Text(
+                      _saving ? l10n.editDlgSaving : l10n.saveChanges,
+                    ),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      minimumSize: const Size(0, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

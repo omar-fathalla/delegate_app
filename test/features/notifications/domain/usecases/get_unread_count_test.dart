@@ -3,7 +3,8 @@ import 'package:delegate_app/features/notifications/domain/usecases/get_unread_c
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockNotificationRepository extends Mock implements NotificationRepository {}
+class MockNotificationRepository extends Mock
+    implements NotificationRepository {}
 
 void main() {
   late GetUnreadCount usecase;
@@ -16,8 +17,9 @@ void main() {
 
   test('should get unread count stream from the repository', () {
     // Arrange
-    when(() => mockRepository.getUnreadCount(any(), any()))
-        .thenAnswer((_) => Stream.value(3));
+    when(
+      () => mockRepository.getUnreadCount(any(), any()),
+    ).thenAnswer((_) => Stream.value(3));
 
     // Act
     final result = usecase(

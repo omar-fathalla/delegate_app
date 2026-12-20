@@ -16,37 +16,37 @@ import 'package:material_ui/material_ui.dart';
 /// ☰ at the start (right in RTL) opens a modal navigation rail, the bell
 /// stays at the end, no photo, the name with «مشرف الشركة» under it.
 Delegate _person(UserRole role) => Delegate(
-      uid: 'seed-fake-supervisor-x',
-      firstName: 'مشرف',
-      middleName: '',
-      lastName: 'تجريبي',
-      fullName: 'مشرف تجريبي',
-      nationalityID: '',
-      motherName: '',
-      city: '',
-      phoneNumber: '01000000005',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      paymentAmount: 0,
-      birthDate: DateTime(1990),
-      organizationUID: 'org',
-      organizationName: 'Fake Org',
-      companyUID: 'co',
-      companyName: 'Fake Co',
-      status: DelegateStatus.active,
-      delegatePublicId: '',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026),
-      createdBy: 'seed',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      version: 1,
-      documents: const [],
-      role: role,
-    );
+  uid: 'seed-fake-supervisor-x',
+  firstName: 'مشرف',
+  middleName: '',
+  lastName: 'تجريبي',
+  fullName: 'مشرف تجريبي',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000005',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  paymentAmount: 0,
+  birthDate: DateTime(1990),
+  organizationUID: 'org',
+  organizationName: 'Fake Org',
+  companyUID: 'co',
+  companyName: 'Fake Co',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'seed',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
 
 void main() {
   final l10n = AppLocalizationsAr();
@@ -108,10 +108,10 @@ void main() {
 
     test('pending counts: badge only when above 0', () {
       SupervisorMenuEntry unbind(int n) => companySupervisorMenuEntries(
-            delegate: supervisor,
-            l10n: l10n,
-            pendingUnbinds: n,
-          ).firstWhere((e) => e.value == 'device_unbind_requests');
+        delegate: supervisor,
+        l10n: l10n,
+        pendingUnbinds: n,
+      ).firstWhere((e) => e.value == 'device_unbind_requests');
       expect(unbind(0).badge, isNull);
       expect(unbind(3).badge, 3);
       expect(companySupervisorTabs(l10n, pendingLeaves: 2).last.badge, 2);

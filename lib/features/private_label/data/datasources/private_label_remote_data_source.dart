@@ -87,7 +87,9 @@ abstract class PrivateLabelRemoteDataSource {
     String? notes,
   });
 
-  Future<PrivateLabelProductModel> saveProduct(PrivateLabelProductModel product);
+  Future<PrivateLabelProductModel> saveProduct(
+    PrivateLabelProductModel product,
+  );
 
   Future<List<String>> getBranches(String organizationUID);
 }
@@ -101,7 +103,10 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   final FirebaseFirestore firestore;
   final FirebaseStorage storage;
 
-  PrivateLabelRemoteDataSourceImpl({required this.firestore, required this.storage});
+  PrivateLabelRemoteDataSourceImpl({
+    required this.firestore,
+    required this.storage,
+  });
 
   String _resolveOrg(String org) =>
       org.trim().isNotEmpty ? org.trim() : defaultOrganizationUID;
@@ -158,15 +163,18 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   }) async {
     _requireOrg(organizationUID);
     try {
-      final snap = await _days(organizationUID)
-          .where('month', isEqualTo: monthKey)
-          .get()
-          .timeout(_timeout);
+      final snap = await _days(
+        organizationUID,
+      ).where('month', isEqualTo: monthKey).get().timeout(_timeout);
       return snap.docs
           .map((d) => PrivateLabelDayModel.fromJson(d.data(), d.id))
-          .where((d) =>
-              d.month == monthKey &&
-              (companyUID == null || companyUID.isEmpty || d.companyUID == companyUID))
+          .where(
+            (d) =>
+                d.month == monthKey &&
+                (companyUID == null ||
+                    companyUID.isEmpty ||
+                    d.companyUID == companyUID),
+          )
           .toList();
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في تحميل أيام الشهر للشركة.');
@@ -201,9 +209,9 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   }) async {
     final bytes = await XFile(localPath).readAsBytes();
     final ref = storage.ref().child(
-          'organizations/${draft.organizationUID}/private_label/'
-          '${draft.auditMonth}/${draft.id}_$kind.jpg',
-        );
+      'organizations/${draft.organizationUID}/private_label/'
+      '${draft.auditMonth}/${draft.id}_$kind.jpg',
+    );
     await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
     return (path: ref.fullPath, legacyUrl: await LegacyStorageUrls.urlFor(ref));
   }
@@ -212,9 +220,9 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   Future<void> syncAudit(PrivateLabelAuditDraft draft) async {
     _requireOrg(draft.organizationUID);
     final auditRef = _audits(draft.organizationUID).doc(draft.id);
-    final dayRef = _days(draft.organizationUID).doc(
-      PrivateLabelDates.dayDocId(draft.delegateUid, draft.auditDate),
-    );
+    final dayRef = _days(
+      draft.organizationUID,
+    ).doc(PrivateLabelDates.dayDocId(draft.delegateUid, draft.auditDate));
 
     try {
       final existing = await auditRef.get().timeout(_timeout);
@@ -231,50 +239,52 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
         kind: 'price',
       );
 
-      await firestore.runTransaction((tx) async {
-        final auditSnap = await tx.get(auditRef);
-        if (auditSnap.exists) return;
-        final daySnap = await tx.get(dayRef);
+      await firestore
+          .runTransaction((tx) async {
+            final auditSnap = await tx.get(auditRef);
+            if (auditSnap.exists) return;
+            final daySnap = await tx.get(dayRef);
 
-        tx.set(
-          auditRef,
-          PrivateLabelAuditModel.firestoreFromDraft(
-            draft,
-            productPhotoPath: productPhoto.path,
-            pricePhotoPath: pricePhoto.path,
-            productPhotoUrl: productPhoto.legacyUrl,
-            pricePhotoUrl: pricePhoto.legacyUrl,
-          ),
-        );
+            tx.set(
+              auditRef,
+              PrivateLabelAuditModel.firestoreFromDraft(
+                draft,
+                productPhotoPath: productPhoto.path,
+                pricePhotoPath: pricePhoto.path,
+                productPhotoUrl: productPhoto.legacyUrl,
+                pricePhotoUrl: pricePhoto.legacyUrl,
+              ),
+            );
 
-        if (daySnap.exists) {
-          // Uploading on a registered rest day converts it back into a worked
-          // day, which automatically returns the rest day to the allowance.
-          tx.update(dayRef, {
-            'type': PrivateLabelDayType.worked.name,
-            'auditsCount': FieldValue.increment(1),
-            'branchNames': FieldValue.arrayUnion([draft.branchName]),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        } else {
-          tx.set(dayRef, {
-            ...PrivateLabelDayModel(
-              id: dayRef.id,
-              organizationUID: draft.organizationUID,
-              companyUID: draft.companyUID,
-              delegateUid: draft.delegateUid,
-              delegateName: draft.delegateName,
-              date: draft.auditDate,
-              month: draft.auditMonth,
-              type: PrivateLabelDayType.worked,
-              auditsCount: 1,
-              branchNames: [draft.branchName],
-            ).toJson(),
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
-      }).timeout(_timeout);
+            if (daySnap.exists) {
+              // Uploading on a registered rest day converts it back into a worked
+              // day, which automatically returns the rest day to the allowance.
+              tx.update(dayRef, {
+                'type': PrivateLabelDayType.worked.name,
+                'auditsCount': FieldValue.increment(1),
+                'branchNames': FieldValue.arrayUnion([draft.branchName]),
+                'updatedAt': FieldValue.serverTimestamp(),
+              });
+            } else {
+              tx.set(dayRef, {
+                ...PrivateLabelDayModel(
+                  id: dayRef.id,
+                  organizationUID: draft.organizationUID,
+                  companyUID: draft.companyUID,
+                  delegateUid: draft.delegateUid,
+                  delegateName: draft.delegateName,
+                  date: draft.auditDate,
+                  month: draft.auditMonth,
+                  type: PrivateLabelDayType.worked,
+                  auditsCount: 1,
+                  branchNames: [draft.branchName],
+                ).toJson(),
+                'createdAt': FieldValue.serverTimestamp(),
+                'updatedAt': FieldValue.serverTimestamp(),
+              });
+            }
+          })
+          .timeout(_timeout);
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في رفع التوثيق.');
     } on TimeoutException {
@@ -342,43 +352,52 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
     _requireOrg(organizationUID);
     final auditRef = _audits(organizationUID).doc(auditId);
     try {
-      final updated = await firestore.runTransaction((tx) async {
-        final snap = await tx.get(auditRef);
-        if (!snap.exists) {
-          throw const ServerFailure('التوثيق ده مش موجود أو اتمسح.');
-        }
-        final current = PrivateLabelAuditModel.fromJson(snap.data()!, snap.id);
-        final dayRef = _days(organizationUID).doc(
-          PrivateLabelDates.dayDocId(current.delegateUid, current.auditDate),
-        );
-        final daySnap = await tx.get(dayRef);
+      final updated = await firestore
+          .runTransaction((tx) async {
+            final snap = await tx.get(auditRef);
+            if (!snap.exists) {
+              throw const ServerFailure('التوثيق ده مش موجود أو اتمسح.');
+            }
+            final current = PrivateLabelAuditModel.fromJson(
+              snap.data()!,
+              snap.id,
+            );
+            final dayRef = _days(organizationUID).doc(
+              PrivateLabelDates.dayDocId(
+                current.delegateUid,
+                current.auditDate,
+              ),
+            );
+            final daySnap = await tx.get(dayRef);
 
-        final wasRejected = current.reviewStatus == PrivateLabelReviewStatus.rejected;
-        final isRejected = status == PrivateLabelReviewStatus.rejected;
+            final wasRejected =
+                current.reviewStatus == PrivateLabelReviewStatus.rejected;
+            final isRejected = status == PrivateLabelReviewStatus.rejected;
 
-        tx.update(auditRef, {
-          'reviewStatus': status.name,
-          'reviewedBy': reviewerUid,
-          'reviewedByName': reviewerName,
-          'reviewNotes': notes?.trim(),
-          'reviewedAt': FieldValue.serverTimestamp(),
-        });
+            tx.update(auditRef, {
+              'reviewStatus': status.name,
+              'reviewedBy': reviewerUid,
+              'reviewedByName': reviewerName,
+              'reviewNotes': notes?.trim(),
+              'reviewedAt': FieldValue.serverTimestamp(),
+            });
 
-        if (daySnap.exists && wasRejected != isRejected) {
-          tx.update(dayRef, {
-            'rejectedCount': FieldValue.increment(isRejected ? 1 : -1),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
+            if (daySnap.exists && wasRejected != isRejected) {
+              tx.update(dayRef, {
+                'rejectedCount': FieldValue.increment(isRejected ? 1 : -1),
+                'updatedAt': FieldValue.serverTimestamp(),
+              });
+            }
 
-        return current.copyWith(
-          reviewStatus: status,
-          reviewedBy: reviewerUid,
-          reviewedByName: reviewerName,
-          reviewNotes: notes?.trim(),
-          reviewedAt: DateTime.now(),
-        );
-      }).timeout(_timeout);
+            return current.copyWith(
+              reviewStatus: status,
+              reviewedBy: reviewerUid,
+              reviewedByName: reviewerName,
+              reviewNotes: notes?.trim(),
+              reviewedAt: DateTime.now(),
+            );
+          })
+          .timeout(_timeout);
 
       return PrivateLabelAuditModel(
         id: updated.id,
@@ -425,27 +444,32 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
       final auditRef = _audits(organizationUID).doc(auditId);
       final dayRef = _days(organizationUID).doc('${delegateUid}_$date');
 
-      await firestore.runTransaction((tx) async {
-        final auditSnap = await tx.get(auditRef);
-        if (!auditSnap.exists) return;
-        final isRejected = auditSnap.data()?['reviewStatus'] == PrivateLabelReviewStatus.rejected.name;
+      await firestore
+          .runTransaction((tx) async {
+            final auditSnap = await tx.get(auditRef);
+            if (!auditSnap.exists) return;
+            final isRejected =
+                auditSnap.data()?['reviewStatus'] ==
+                PrivateLabelReviewStatus.rejected.name;
 
-        tx.delete(auditRef);
+            tx.delete(auditRef);
 
-        final daySnap = await tx.get(dayRef);
-        if (daySnap.exists) {
-          final count = (daySnap.data()?['auditsCount'] as num?)?.toInt() ?? 1;
-          if (count <= 1) {
-            tx.delete(dayRef);
-          } else {
-            tx.update(dayRef, {
-              'auditsCount': FieldValue.increment(-1),
-              if (isRejected) 'rejectedCount': FieldValue.increment(-1),
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
-          }
-        }
-      }).timeout(_timeout);
+            final daySnap = await tx.get(dayRef);
+            if (daySnap.exists) {
+              final count =
+                  (daySnap.data()?['auditsCount'] as num?)?.toInt() ?? 1;
+              if (count <= 1) {
+                tx.delete(dayRef);
+              } else {
+                tx.update(dayRef, {
+                  'auditsCount': FieldValue.increment(-1),
+                  if (isRejected) 'rejectedCount': FieldValue.increment(-1),
+                  'updatedAt': FieldValue.serverTimestamp(),
+                });
+              }
+            }
+          })
+          .timeout(_timeout);
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في حذف التوثيق.');
     } on TimeoutException {
@@ -468,20 +492,24 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
     _requireOrg(organizationUID);
     try {
       final ref = _audits(organizationUID).doc(auditId);
-      final hasMismatch = referencePrice != null &&
-          (shelfPrice - referencePrice).abs() > PrivateLabelAudit.priceTolerance;
+      final hasMismatch =
+          referencePrice != null &&
+          (shelfPrice - referencePrice).abs() >
+              PrivateLabelAudit.priceTolerance;
 
-      await ref.update({
-        'productName': productName.trim(),
-        'productId': productId,
-        'referencePrice': referencePrice,
-        'shelfPrice': shelfPrice,
-        'priceMismatch': hasMismatch,
-        'stockStatus': stockStatus.name,
-        'barcode': barcode,
-        'notes': notes?.trim(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }).timeout(_timeout);
+      await ref
+          .update({
+            'productName': productName.trim(),
+            'productId': productId,
+            'referencePrice': referencePrice,
+            'shelfPrice': shelfPrice,
+            'priceMismatch': hasMismatch,
+            'stockStatus': stockStatus.name,
+            'barcode': barcode,
+            'notes': notes?.trim(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          })
+          .timeout(_timeout);
 
       final snap = await ref.get().timeout(_timeout);
       return PrivateLabelAuditModel.fromJson(snap.data()!, snap.id);
@@ -505,7 +533,9 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   }) async {
     _requireOrg(organizationUID);
     final monthKey = PrivateLabelDates.monthKeyOfDay(date);
-    final dayRef = _days(organizationUID).doc(PrivateLabelDates.dayDocId(delegateUid, date));
+    final dayRef = _days(
+      organizationUID,
+    ).doc(PrivateLabelDates.dayDocId(delegateUid, date));
 
     try {
       final monthDays = await getMonthDays(
@@ -513,9 +543,13 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
         delegateUid: delegateUid,
         monthKey: monthKey,
       );
-      final usedRest = monthDays.where((d) => d.isRest && d.date != date).length;
+      final usedRest = monthDays
+          .where((d) => d.isRest && d.date != date)
+          .length;
       if (usedRest >= restAllowance) {
-        throw ServerFailure('خلّصت رصيد الإجازات للشهر ده ($restAllowance أيام).');
+        throw ServerFailure(
+          'خلّصت رصيد الإجازات للشهر ده ($restAllowance أيام).',
+        );
       }
 
       final model = PrivateLabelDayModel(
@@ -529,21 +563,28 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
         type: PrivateLabelDayType.rest,
       );
 
-      await firestore.runTransaction((tx) async {
-        final snap = await tx.get(dayRef);
-        if (snap.exists) {
-          final existing = PrivateLabelDayModel.fromJson(snap.data()!, snap.id);
-          if (existing.isRest) return;
-          if (existing.auditsCount > 0) {
-            throw const ServerFailure('اليوم ده فيه توثيق بالفعل، فمينفعش يتسجل إجازة.');
-          }
-        }
-        tx.set(dayRef, {
-          ...model.toJson(),
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }).timeout(_timeout);
+      await firestore
+          .runTransaction((tx) async {
+            final snap = await tx.get(dayRef);
+            if (snap.exists) {
+              final existing = PrivateLabelDayModel.fromJson(
+                snap.data()!,
+                snap.id,
+              );
+              if (existing.isRest) return;
+              if (existing.auditsCount > 0) {
+                throw const ServerFailure(
+                  'اليوم ده فيه توثيق بالفعل، فمينفعش يتسجل إجازة.',
+                );
+              }
+            }
+            tx.set(dayRef, {
+              ...model.toJson(),
+              'createdAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            });
+          })
+          .timeout(_timeout);
 
       return model;
     } on FirebaseException catch (e) {
@@ -560,17 +601,24 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
     required String date,
   }) async {
     _requireOrg(organizationUID);
-    final dayRef = _days(organizationUID).doc(PrivateLabelDates.dayDocId(delegateUid, date));
+    final dayRef = _days(
+      organizationUID,
+    ).doc(PrivateLabelDates.dayDocId(delegateUid, date));
     try {
-      await firestore.runTransaction((tx) async {
-        final snap = await tx.get(dayRef);
-        if (!snap.exists) return;
-        final existing = PrivateLabelDayModel.fromJson(snap.data()!, snap.id);
-        if (!existing.isRest || existing.auditsCount > 0) {
-          throw const ServerFailure('اليوم ده مش مسجل كإجازة.');
-        }
-        tx.delete(dayRef);
-      }).timeout(_timeout);
+      await firestore
+          .runTransaction((tx) async {
+            final snap = await tx.get(dayRef);
+            if (!snap.exists) return;
+            final existing = PrivateLabelDayModel.fromJson(
+              snap.data()!,
+              snap.id,
+            );
+            if (!existing.isRest || existing.auditsCount > 0) {
+              throw const ServerFailure('اليوم ده مش مسجل كإجازة.');
+            }
+            tx.delete(dayRef);
+          })
+          .timeout(_timeout);
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في إلغاء الإجازة.');
     } on TimeoutException {
@@ -581,7 +629,9 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   // ─────────────────────────── Catalog & branches ───────────────────────────
 
   @override
-  Future<List<PrivateLabelProductModel>> getProducts(String organizationUID) async {
+  Future<List<PrivateLabelProductModel>> getProducts(
+    String organizationUID,
+  ) async {
     _requireOrg(organizationUID);
     try {
       final snap = await _products(organizationUID).get().timeout(_timeout);
@@ -621,26 +671,33 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
     final defaults = PrivateLabelProduct.defaultCatalog(effectiveOrg);
     for (final seed in defaults) {
       final seedLower = seed.name.trim().toLowerCase();
-      final matchIdx = list.indexWhere((p) =>
-          p.id == seed.id ||
-          (seed.barcode != null && p.barcode == seed.barcode) ||
-          p.name.trim().toLowerCase() == seedLower);
+      final matchIdx = list.indexWhere(
+        (p) =>
+            p.id == seed.id ||
+            (seed.barcode != null && p.barcode == seed.barcode) ||
+            p.name.trim().toLowerCase() == seedLower,
+      );
 
       if (matchIdx == -1) {
         final model = PrivateLabelProductModel.fromEntity(seed);
         try {
-          await _products(effectiveOrg).doc(seed.id).set({
-            ...model.toJson(),
-            'createdAt': FieldValue.serverTimestamp(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true)).timeout(const Duration(seconds: 8));
+          await _products(effectiveOrg)
+              .doc(seed.id)
+              .set({
+                ...model.toJson(),
+                'createdAt': FieldValue.serverTimestamp(),
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true))
+              .timeout(const Duration(seconds: 8));
         } catch (_) {}
         list.add(model);
       } else {
         final existing = list[matchIdx];
         final raw = rawDocs[existing.id] ?? const <String, dynamic>{};
         final storedImage =
-            (raw['imagePath'] ?? raw['imageUrl'] ?? raw['photoUrl'] ?? '').toString().trim();
+            (raw['imagePath'] ?? raw['imageUrl'] ?? raw['photoUrl'] ?? '')
+                .toString()
+                .trim();
         final storedCategory = (raw['category'] ?? '').toString().trim();
         final storedBarcode = (raw['barcode'] ?? '').toString().trim();
         final hasStoredPrice = raw['referencePrice'] != null;
@@ -656,18 +713,23 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
               imageUrl: needsImage ? seed.imageUrl : existing.imageUrl,
               category: needsCategory ? seed.category : existing.category,
               barcode: needsBarcode ? seed.barcode : existing.barcode,
-              referencePrice: needsPrice ? seed.referencePrice : existing.referencePrice,
+              referencePrice: needsPrice
+                  ? seed.referencePrice
+                  : existing.referencePrice,
             ),
           );
           list[matchIdx] = updated;
           try {
-            await _products(effectiveOrg).doc(existing.id).set({
-              if (needsImage) 'imageUrl': seed.imageUrl,
-              if (needsCategory) 'category': seed.category,
-              if (needsBarcode) 'barcode': seed.barcode,
-              if (needsPrice) 'referencePrice': seed.referencePrice,
-              'updatedAt': FieldValue.serverTimestamp(),
-            }, SetOptions(merge: true)).timeout(const Duration(seconds: 8));
+            await _products(effectiveOrg)
+                .doc(existing.id)
+                .set({
+                  if (needsImage) 'imageUrl': seed.imageUrl,
+                  if (needsCategory) 'category': seed.category,
+                  if (needsBarcode) 'barcode': seed.barcode,
+                  if (needsPrice) 'referencePrice': seed.referencePrice,
+                  'updatedAt': FieldValue.serverTimestamp(),
+                }, SetOptions(merge: true))
+                .timeout(const Duration(seconds: 8));
           } catch (_) {}
         }
       }
@@ -675,7 +737,9 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   }
 
   @override
-  Future<PrivateLabelProductModel> saveProduct(PrivateLabelProductModel product) async {
+  Future<PrivateLabelProductModel> saveProduct(
+    PrivateLabelProductModel product,
+  ) async {
     _requireOrg(product.organizationUID);
     try {
       final ref = product.id.isEmpty
@@ -693,9 +757,12 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
         try {
           final bytes = await XFile(finalImageUrl).readAsBytes();
           final storageRef = storage.ref().child(
-                'organizations/${product.organizationUID}/private_label_products/${ref.id}.jpg',
-              );
-          await storageRef.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+            'organizations/${product.organizationUID}/private_label_products/${ref.id}.jpg',
+          );
+          await storageRef.putData(
+            bytes,
+            SettableMetadata(contentType: 'image/jpeg'),
+          );
           // TAS-42: keep the object path; the URL only for old app versions.
           finalImageUrl = storageRef.fullPath;
           uploaded = true;
@@ -710,15 +777,18 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
       );
 
       final pathStored = StorageMediaRef.isStoragePath(toSave.imageUrl);
-      await ref.set({
-        ...toSave.toJson(),
-        // TAS-42: a new upload replaces the old URL (merge keeps fields); an
-        // unchanged stored path keeps whatever URL the doc already has.
-        if (uploaded) 'imageUrl': legacyImageUrl ?? FieldValue.delete(),
-        if (!pathStored && toSave.imageUrl != null) 'imagePath': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-        if (product.id.isEmpty) 'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true)).timeout(_timeout);
+      await ref
+          .set({
+            ...toSave.toJson(),
+            // TAS-42: a new upload replaces the old URL (merge keeps fields); an
+            // unchanged stored path keeps whatever URL the doc already has.
+            if (uploaded) 'imageUrl': legacyImageUrl ?? FieldValue.delete(),
+            if (!pathStored && toSave.imageUrl != null)
+              'imagePath': FieldValue.delete(),
+            'updatedAt': FieldValue.serverTimestamp(),
+            if (product.id.isEmpty) 'createdAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true))
+          .timeout(_timeout);
       return toSave;
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في حفظ المنتج.');
@@ -730,19 +800,27 @@ class PrivateLabelRemoteDataSourceImpl implements PrivateLabelRemoteDataSource {
   @override
   Future<List<String>> getBranches(String organizationUID) async {
     try {
-      final snap = await firestore.collection('branches').get().timeout(_timeout);
+      final snap = await firestore
+          .collection('branches')
+          .get()
+          .timeout(_timeout);
       final all = <String>{};
       final scoped = <String>{};
       for (final doc in snap.docs) {
         final data = doc.data();
-        final name = ((data['branchName'] ?? data['name'] ?? data['title']) ?? '')
-            .toString()
-            .trim();
+        final name =
+            ((data['branchName'] ?? data['name'] ?? data['title']) ?? '')
+                .toString()
+                .trim();
         if (name.isEmpty) continue;
         all.add(name);
-        final org = (data['organizationUID'] ?? data['organizationId'] ?? data['orgId'] ?? '')
-            .toString()
-            .trim();
+        final org =
+            (data['organizationUID'] ??
+                    data['organizationId'] ??
+                    data['orgId'] ??
+                    '')
+                .toString()
+                .trim();
         if (org.isNotEmpty && org == organizationUID) scoped.add(name);
       }
       final result = (scoped.isNotEmpty ? scoped : all).toList()..sort();

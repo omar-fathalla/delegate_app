@@ -33,10 +33,12 @@ class AttendanceSession {
   bool get flagged => MissingCheckOutRule.flaggedIn([checkIn, checkOut]);
 
   /// HR set this session's times by hand.
-  bool get manuallyAdjusted => MissingCheckOutRule.adjustedIn([checkIn, checkOut]);
+  bool get manuallyAdjusted =>
+      MissingCheckOutRule.adjustedIn([checkIn, checkOut]);
 
   /// TAS-362: a forgotten session that HR has not fixed yet (counts zero).
-  bool isUnpaid(DateTime now, {DateTime? ruleFrom}) => MissingCheckOutRule.isUnpaid(
+  bool isUnpaid(DateTime now, {DateTime? ruleFrom}) =>
+      MissingCheckOutRule.isUnpaid(
         checkIn: checkInTime,
         checkOut: checkOutTime,
         flagged: flagged,
@@ -59,7 +61,9 @@ class AttendanceSession {
 ///    an unlinked check-in of 00:30 the same day.
 /// The check-out time falls back to `checkOutTime` stamped on the check-in.
 /// Each check-out is used once. Sessions come back sorted by check-in time.
-List<AttendanceSession> pairAttendanceSessions(Iterable<Map<String, dynamic>> logs) {
+List<AttendanceSession> pairAttendanceSessions(
+  Iterable<Map<String, dynamic>> logs,
+) {
   final checkIns = <(Map<String, dynamic>, DateTime)>[];
   final checkOuts = <(Map<String, dynamic>, DateTime)>[];
   for (final log in logs) {
@@ -80,7 +84,10 @@ List<AttendanceSession> pairAttendanceSessions(Iterable<Map<String, dynamic>> lo
     for (var i = 0; i < checkOuts.length; i++) {
       if (used.contains(i)) continue;
       final out = checkOuts[i].$1;
-      if (inId != null && inId.isNotEmpty && out['relatedCheckInId']?.toString() == inId) return i;
+      if (inId != null &&
+          inId.isNotEmpty &&
+          out['relatedCheckInId']?.toString() == inId)
+        return i;
     }
     if (outId != null && outId.isNotEmpty) {
       for (var i = 0; i < checkOuts.length; i++) {
@@ -96,7 +103,10 @@ List<AttendanceSession> pairAttendanceSessions(Iterable<Map<String, dynamic>> lo
   final matched = <int, int>{};
   for (var j = 0; j < checkIns.length; j++) {
     final data = checkIns[j].$1;
-    final i = findLinked(data[kAttendanceDocIdKey]?.toString(), data['checkOutDocId']?.toString());
+    final i = findLinked(
+      data[kAttendanceDocIdKey]?.toString(),
+      data['checkOutDocId']?.toString(),
+    );
     if (i != null) {
       used.add(i);
       matched[j] = i;
@@ -104,17 +114,20 @@ List<AttendanceSession> pairAttendanceSessions(Iterable<Map<String, dynamic>> lo
   }
   final linkedOutIds = {
     for (final o in checkOuts)
-      if ((o.$1['relatedCheckInId']?.toString() ?? '').isNotEmpty) o.$1['relatedCheckInId'].toString(),
+      if ((o.$1['relatedCheckInId']?.toString() ?? '').isNotEmpty)
+        o.$1['relatedCheckInId'].toString(),
   };
 
-  bool unlinked(int i) => (checkOuts[i].$1['relatedCheckInId']?.toString() ?? '').isEmpty;
+  bool unlinked(int i) =>
+      (checkOuts[i].$1['relatedCheckInId']?.toString() ?? '').isEmpty;
 
   // A check-in that has a stamped time or a known link never steals an
   // unlinked check-out.
   bool canFallBack(int j) {
     final data = checkIns[j].$1;
     final inId = data[kAttendanceDocIdKey]?.toString();
-    return data['checkOutTime'] is! Timestamp && !(inId != null && linkedOutIds.contains(inId));
+    return data['checkOutTime'] is! Timestamp &&
+        !(inId != null && linkedOutIds.contains(inId));
   }
 
   // Step 3: the same calendar day, for every check-in first.
@@ -124,7 +137,10 @@ List<AttendanceSession> pairAttendanceSessions(Iterable<Map<String, dynamic>> lo
     for (var i = 0; i < checkOuts.length; i++) {
       if (used.contains(i) || !unlinked(i)) continue;
       final t = checkOuts[i].$2;
-      if (t.year == inTime.year && t.month == inTime.month && t.day == inTime.day && t.isAfter(inTime)) {
+      if (t.year == inTime.year &&
+          t.month == inTime.month &&
+          t.day == inTime.day &&
+          t.isAfter(inTime)) {
         matched[j] = i;
         used.add(i);
         break;
@@ -157,12 +173,15 @@ List<AttendanceSession> pairAttendanceSessions(Iterable<Map<String, dynamic>> lo
     final stamped = data['checkOutTime'];
     final outIndex = matched[j];
     final out = outIndex == null ? null : checkOuts[outIndex];
-    sessions.add(AttendanceSession(
-      checkIn: data,
-      checkInTime: inTime,
-      checkOut: out?.$1,
-      checkOutTime: out?.$2 ?? (stamped is Timestamp ? stamped.toDate() : null),
-    ));
+    sessions.add(
+      AttendanceSession(
+        checkIn: data,
+        checkInTime: inTime,
+        checkOut: out?.$1,
+        checkOutTime:
+            out?.$2 ?? (stamped is Timestamp ? stamped.toDate() : null),
+      ),
+    );
   }
   return sessions;
 }

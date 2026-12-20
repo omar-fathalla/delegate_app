@@ -38,9 +38,9 @@ class GetHistoryParams extends Equatable {
 
   @override
   List<Object?> get props => [
-        userId,
-        organizationId,
-        nationalityID,
-        phoneNumber,
-      ];
+    userId,
+    organizationId,
+    nationalityID,
+    phoneNumber,
+  ];
 }

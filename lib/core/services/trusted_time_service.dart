@@ -153,14 +153,16 @@ class TrustedTimeService {
       }
 
       final startTime = DateTime.now();
-      
+
       // Perform a lightweight server timestamp probe
       final docRef = firestore.collection('_system_metadata').doc('time_probe');
-      await docRef.set({
-        'probe': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true)).timeout(const Duration(seconds: 5));
+      await docRef
+          .set({'probe': FieldValue.serverTimestamp()}, SetOptions(merge: true))
+          .timeout(const Duration(seconds: 5));
 
-      final snapshot = await docRef.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 5));
+      final snapshot = await docRef
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 5));
       final endTime = DateTime.now();
       // TAS-556: the boot clock at the same moment as endTime, kept with the
       // server time it belongs to (no await between reading and storing).
@@ -172,7 +174,8 @@ class TrustedTimeService {
         if (serverTs != null) {
           // Half of the round-trip latency
           final latency = Duration(
-            milliseconds: (endTime.difference(startTime).inMilliseconds / 2).round(),
+            milliseconds: (endTime.difference(startTime).inMilliseconds / 2)
+                .round(),
           );
           final calibratedServerTime = serverTs.toDate().add(latency);
 

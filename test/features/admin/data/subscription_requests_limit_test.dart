@@ -16,7 +16,10 @@ void main() {
 
   setUp(() async {
     db = FakeFirebaseFirestore();
-    repo = DelegateSubscriptionRepositoryImpl(firestore: db, storage: _MockStorage());
+    repo = DelegateSubscriptionRepositoryImpl(
+      firestore: db,
+      storage: _MockStorage(),
+    );
     Future<void> add(String id, String status, String company) =>
         db.doc('delegate_requests/$id').set({
           'requestType': 'new_delegate',
@@ -42,24 +45,38 @@ void main() {
         .first;
     expect(list, hasLength(3));
     expect(list.every((r) => r.companyUID == 'co-a'), isTrue);
-    expect(list.every((r) => r.status == SubscriptionRequestStatus.pending), isTrue);
+    expect(
+      list.every((r) => r.status == SubscriptionRequestStatus.pending),
+      isTrue,
+    );
   });
 
-  test('no limit returns every matching request (list screens unchanged)', () async {
-    final pending = await repo
-        .getSubscriptionRequestsStream(
-          statusFilter: SubscriptionRequestStatus.pending,
-          companyUID: 'co-a',
-        )
-        .first;
-    expect(pending, hasLength(5));
-    final all = await repo.getSubscriptionRequestsStream(companyUID: 'co-a').first;
-    expect(all, hasLength(6));
-  });
+  test(
+    'no limit returns every matching request (list screens unchanged)',
+    () async {
+      final pending = await repo
+          .getSubscriptionRequestsStream(
+            statusFilter: SubscriptionRequestStatus.pending,
+            companyUID: 'co-a',
+          )
+          .first;
+      expect(pending, hasLength(5));
+      final all = await repo
+          .getSubscriptionRequestsStream(companyUID: 'co-a')
+          .first;
+      expect(all, hasLength(6));
+    },
+  );
 
   test('badge label shows the exact count below the cap and "cap+" at it', () {
     expect(pendingRequestsBadgeLabel(7), '7');
-    expect(pendingRequestsBadgeLabel(pendingRequestsBadgeCap - 1), '${pendingRequestsBadgeCap - 1}');
-    expect(pendingRequestsBadgeLabel(pendingRequestsBadgeCap), '$pendingRequestsBadgeCap+');
+    expect(
+      pendingRequestsBadgeLabel(pendingRequestsBadgeCap - 1),
+      '${pendingRequestsBadgeCap - 1}',
+    );
+    expect(
+      pendingRequestsBadgeLabel(pendingRequestsBadgeCap),
+      '$pendingRequestsBadgeCap+',
+    );
   });
 }

@@ -44,8 +44,8 @@ class PrivateLabelReviewBloc
     required this.updateAudit,
     required this.getBranches,
     DateTime Function()? clock,
-  })  : clock = clock ?? DateTime.now,
-        super(const PrivateLabelReviewState()) {
+  }) : clock = clock ?? DateTime.now,
+       super(const PrivateLabelReviewState()) {
     on<PrivateLabelReviewStarted>(_onStarted);
     on<PrivateLabelReviewDateChanged>(_onDateChanged);
     on<PrivateLabelReviewFilterChanged>(
@@ -61,8 +61,14 @@ class PrivateLabelReviewBloc
     on<PrivateLabelReviewMarketerSelected>(_onMarketerSelected);
   }
 
-  PrivateLabelReviewFeedback _feedback(String message, {bool isError = false}) =>
-      PrivateLabelReviewFeedback(id: ++_feedbackSeq, message: message, isError: isError);
+  PrivateLabelReviewFeedback _feedback(
+    String message, {
+    bool isError = false,
+  }) => PrivateLabelReviewFeedback(
+    id: ++_feedbackSeq,
+    message: message,
+    isError: isError,
+  );
 
   Future<void> _onStarted(
     PrivateLabelReviewStarted event,
@@ -81,10 +87,7 @@ class PrivateLabelReviewBloc
     PrivateLabelReviewDateChanged event,
     Emitter<PrivateLabelReviewState> emit,
   ) async {
-    emit(state.copyWith(
-      date: event.date,
-      clearDate: event.date == null,
-    ));
+    emit(state.copyWith(date: event.date, clearDate: event.date == null));
     await _loadAudits(emit);
   }
 
@@ -92,30 +95,36 @@ class PrivateLabelReviewBloc
     PrivateLabelReviewBranchSelected event,
     Emitter<PrivateLabelReviewState> emit,
   ) {
-    emit(state.copyWith(
-      selectedBranch: event.branch,
-      clearSelectedBranch: event.branch == null,
-    ));
+    emit(
+      state.copyWith(
+        selectedBranch: event.branch,
+        clearSelectedBranch: event.branch == null,
+      ),
+    );
   }
 
   void _onProductSelected(
     PrivateLabelReviewProductSelected event,
     Emitter<PrivateLabelReviewState> emit,
   ) {
-    emit(state.copyWith(
-      selectedProduct: event.productName,
-      clearSelectedProduct: event.productName == null,
-    ));
+    emit(
+      state.copyWith(
+        selectedProduct: event.productName,
+        clearSelectedProduct: event.productName == null,
+      ),
+    );
   }
 
   void _onMarketerSelected(
     PrivateLabelReviewMarketerSelected event,
     Emitter<PrivateLabelReviewState> emit,
   ) {
-    emit(state.copyWith(
-      selectedMarketer: event.marketerName,
-      clearSelectedMarketer: event.marketerName == null,
-    ));
+    emit(
+      state.copyWith(
+        selectedMarketer: event.marketerName,
+        clearSelectedMarketer: event.marketerName == null,
+      ),
+    );
   }
 
   Future<void> _loadAudits(Emitter<PrivateLabelReviewState> emit) async {
@@ -124,11 +133,13 @@ class PrivateLabelReviewBloc
     emit(state.copyWith(status: PrivateLabelReviewStatusView.loading));
 
     final results = await Future.wait([
-      getAudits(GetPrivateLabelAuditsParams(
-        organizationUID: _org,
-        date: date,
-        companyUID: _company,
-      )),
+      getAudits(
+        GetPrivateLabelAuditsParams(
+          organizationUID: _org,
+          date: date,
+          companyUID: _company,
+        ),
+      ),
       getBranches(_org),
       getProducts(_org),
     ]);
@@ -137,25 +148,30 @@ class PrivateLabelReviewBloc
 
     final auditsRes = results[0] as Either<Failure, List<PrivateLabelAudit>>;
     final branchesRes = results[1] as Either<Failure, List<String>>;
-    final productsRes = results[2] as Either<Failure, List<PrivateLabelProduct>>;
+    final productsRes =
+        results[2] as Either<Failure, List<PrivateLabelProduct>>;
 
     final branches = branchesRes.fold((_) => state.branches, (b) => b);
     final products = productsRes.fold((_) => state.products, (p) => p);
 
     auditsRes.fold(
-      (failure) => emit(state.copyWith(
-        status: PrivateLabelReviewStatusView.failure,
-        products: products,
-        errorMessage: failure.message,
-      )),
-      (audits) {
-        emit(state.copyWith(
-          status: PrivateLabelReviewStatusView.ready,
-          audits: audits,
-          branches: branches,
+      (failure) => emit(
+        state.copyWith(
+          status: PrivateLabelReviewStatusView.failure,
           products: products,
-          clearError: true,
-        ));
+          errorMessage: failure.message,
+        ),
+      ),
+      (audits) {
+        emit(
+          state.copyWith(
+            status: PrivateLabelReviewStatusView.ready,
+            audits: audits,
+            branches: branches,
+            products: products,
+            clearError: true,
+          ),
+        );
       },
     );
   }
@@ -165,24 +181,32 @@ class PrivateLabelReviewBloc
     Emitter<PrivateLabelReviewState> emit,
   ) async {
     emit(state.copyWith(savingAuditId: event.auditId));
-    final result = await reviewAudit(ReviewAuditParams(
-      organizationUID: _org,
-      auditId: event.auditId,
-      status: event.status,
-      reviewerUid: _reviewerUid,
-      reviewerName: _reviewerName,
-      notes: event.notes,
-    ));
+    final result = await reviewAudit(
+      ReviewAuditParams(
+        organizationUID: _org,
+        auditId: event.auditId,
+        status: event.status,
+        reviewerUid: _reviewerUid,
+        reviewerName: _reviewerName,
+        notes: event.notes,
+      ),
+    );
     result.fold(
-      (failure) => emit(state.copyWith(
-        clearSaving: true,
-        feedback: _feedback(failure.message, isError: true),
-      )),
-      (updated) => emit(state.copyWith(
-        clearSaving: true,
-        audits: state.audits.map((a) => a.id == updated.id ? updated : a).toList(),
-        feedback: _feedback(_decisionMessage(event.status)),
-      )),
+      (failure) => emit(
+        state.copyWith(
+          clearSaving: true,
+          feedback: _feedback(failure.message, isError: true),
+        ),
+      ),
+      (updated) => emit(
+        state.copyWith(
+          clearSaving: true,
+          audits: state.audits
+              .map((a) => a.id == updated.id ? updated : a)
+              .toList(),
+          feedback: _feedback(_decisionMessage(event.status)),
+        ),
+      ),
     );
   }
 
@@ -206,20 +230,24 @@ class PrivateLabelReviewBloc
     emit(state.copyWith(isSavingProduct: true));
     final result = await saveProduct(event.product);
     result.fold(
-      (failure) => emit(state.copyWith(
-        isSavingProduct: false,
-        feedback: _feedback(failure.message, isError: true),
-      )),
+      (failure) => emit(
+        state.copyWith(
+          isSavingProduct: false,
+          feedback: _feedback(failure.message, isError: true),
+        ),
+      ),
       (saved) {
         final products = [
           ...state.products.where((p) => p.id != saved.id),
           saved,
         ]..sort((a, b) => a.name.compareTo(b.name));
-        emit(state.copyWith(
-          isSavingProduct: false,
-          products: products,
-          feedback: _feedback('تم حفظ المنتج في الكتالوج'),
-        ));
+        emit(
+          state.copyWith(
+            isSavingProduct: false,
+            products: products,
+            feedback: _feedback('تم حفظ المنتج في الكتالوج'),
+          ),
+        );
       },
     );
   }
@@ -231,24 +259,32 @@ class PrivateLabelReviewBloc
     final audit = event.audit;
     final org = audit.organizationUID.isNotEmpty ? audit.organizationUID : _org;
     emit(state.copyWith(savingAuditId: audit.id));
-    final result = await deleteAudit(DeleteAuditParams(
-      organizationUID: org,
-      auditId: audit.id,
-      delegateUid: audit.delegateUid,
-      date: audit.auditDate,
-    ));
+    final result = await deleteAudit(
+      DeleteAuditParams(
+        organizationUID: org,
+        auditId: audit.id,
+        delegateUid: audit.delegateUid,
+        date: audit.auditDate,
+      ),
+    );
     result.fold(
-      (failure) => emit(state.copyWith(
-        clearSaving: true,
-        feedback: _feedback(failure.message, isError: true),
-      )),
-      (_) {
-        final updatedList = state.audits.where((a) => a.id != audit.id).toList();
-        emit(state.copyWith(
+      (failure) => emit(
+        state.copyWith(
           clearSaving: true,
-          audits: updatedList,
-          feedback: _feedback('تم حذف التوثيق بنجاح'),
-        ));
+          feedback: _feedback(failure.message, isError: true),
+        ),
+      ),
+      (_) {
+        final updatedList = state.audits
+            .where((a) => a.id != audit.id)
+            .toList();
+        emit(
+          state.copyWith(
+            clearSaving: true,
+            audits: updatedList,
+            feedback: _feedback('تم حذف التوثيق بنجاح'),
+          ),
+        );
       },
     );
   }
@@ -260,30 +296,37 @@ class PrivateLabelReviewBloc
     final audit = event.audit;
     final org = audit.organizationUID.isNotEmpty ? audit.organizationUID : _org;
     emit(state.copyWith(savingAuditId: audit.id));
-    final result = await updateAudit(UpdateAuditParams(
-      organizationUID: org,
-      auditId: audit.id,
-      productName: audit.productName,
-      productId: audit.productId,
-      referencePrice: audit.referencePrice,
-      shelfPrice: audit.shelfPrice,
-      stockStatus: audit.stockStatus,
-      barcode: audit.barcode,
-      notes: audit.notes,
-    ));
+    final result = await updateAudit(
+      UpdateAuditParams(
+        organizationUID: org,
+        auditId: audit.id,
+        productName: audit.productName,
+        productId: audit.productId,
+        referencePrice: audit.referencePrice,
+        shelfPrice: audit.shelfPrice,
+        stockStatus: audit.stockStatus,
+        barcode: audit.barcode,
+        notes: audit.notes,
+      ),
+    );
     result.fold(
-      (failure) => emit(state.copyWith(
-        clearSaving: true,
-        feedback: _feedback(failure.message, isError: true),
-      )),
-      (updated) {
-        final updatedList =
-            state.audits.map((a) => a.id == updated.id ? updated : a).toList();
-        emit(state.copyWith(
+      (failure) => emit(
+        state.copyWith(
           clearSaving: true,
-          audits: updatedList,
-          feedback: _feedback('تم تعديل بيانات التوثيق بنجاح'),
-        ));
+          feedback: _feedback(failure.message, isError: true),
+        ),
+      ),
+      (updated) {
+        final updatedList = state.audits
+            .map((a) => a.id == updated.id ? updated : a)
+            .toList();
+        emit(
+          state.copyWith(
+            clearSaving: true,
+            audits: updatedList,
+            feedback: _feedback('تم تعديل بيانات التوثيق بنجاح'),
+          ),
+        );
       },
     );
   }

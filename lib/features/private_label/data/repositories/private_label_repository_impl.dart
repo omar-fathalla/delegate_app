@@ -42,12 +42,14 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
         PrivateLabelDates.monthKey(year, month),
       );
       if (cached == null) return const Right(null);
-      return Right(PrivateLabelMonthData(
-        year: year,
-        month: month,
-        days: cached.days,
-        restAllowance: cached.restAllowance,
-      ));
+      return Right(
+        PrivateLabelMonthData(
+          year: year,
+          month: month,
+          days: cached.days,
+          restAllowance: cached.restAllowance,
+        ),
+      );
     } catch (_) {
       return const Left(CacheFailure('تعذر قراءة البيانات المحفوظة.'));
     }
@@ -67,7 +69,9 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
         delegateUid: delegateUid,
         monthKey: monthKey,
       );
-      final allowance = await remoteDataSource.getRestAllowance(organizationUID);
+      final allowance = await remoteDataSource.getRestAllowance(
+        organizationUID,
+      );
 
       await localDataSource.cacheMonth(
         organizationUID,
@@ -77,12 +81,14 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
         allowance,
       );
 
-      return Right(PrivateLabelMonthData(
-        year: year,
-        month: month,
-        days: days,
-        restAllowance: allowance,
-      ));
+      return Right(
+        PrivateLabelMonthData(
+          year: year,
+          month: month,
+          days: days,
+          restAllowance: allowance,
+        ),
+      );
     } catch (e) {
       return Left(_toFailure(e, 'فشل في تحميل بيانات الشهر.'));
     }
@@ -109,7 +115,9 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
   @override
   Future<Either<Failure, int>> getRestAllowance(String organizationUID) async {
     try {
-      final allowance = await remoteDataSource.getRestAllowance(organizationUID);
+      final allowance = await remoteDataSource.getRestAllowance(
+        organizationUID,
+      );
       return Right(allowance);
     } catch (e) {
       return Left(_toFailure(e, 'فشل في تحميل رصيد الإجازات.'));
@@ -130,10 +138,15 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
         draft.priceImagePath,
         '${draft.id}_price.jpg',
       );
-      saved = draft.copyWith(productImagePath: productPath, priceImagePath: pricePath);
+      saved = draft.copyWith(
+        productImagePath: productPath,
+        priceImagePath: pricePath,
+      );
       await localDataSource.addPendingDraft(saved);
     } catch (_) {
-      return const Left(CacheFailure('تعذر حفظ التوثيق على الموبايل. حاول تاني.'));
+      return const Left(
+        CacheFailure('تعذر حفظ التوثيق على الموبايل. حاول تاني.'),
+      );
     }
 
     // Offline-first: the audit is safe locally; uploading is best-effort.
@@ -199,10 +212,13 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
     required int restAllowance,
   }) async {
     // A day with locally queued audits is a worked day, not a rest day.
-    final hasPendingThatDay =
-        localDataSource.getPendingDrafts(delegateUid).any((d) => d.auditDate == date);
+    final hasPendingThatDay = localDataSource
+        .getPendingDrafts(delegateUid)
+        .any((d) => d.auditDate == date);
     if (hasPendingThatDay) {
-      return const Left(ServerFailure('اليوم ده فيه توثيق محفوظ، فمينفعش يتسجل إجازة.'));
+      return const Left(
+        ServerFailure('اليوم ده فيه توثيق محفوظ، فمينفعش يتسجل إجازة.'),
+      );
     }
     try {
       final day = await remoteDataSource.registerRestDay(
@@ -307,11 +323,12 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
         PrivateLabelProductModel.fromEntity(product),
       );
       final cached = localDataSource.getCachedProducts(product.organizationUID);
-      final updatedCache = [
-        ...cached.where((p) => p.id != saved.id),
-        saved,
-      ]..sort((a, b) => a.name.compareTo(b.name));
-      await localDataSource.cacheProducts(product.organizationUID, updatedCache);
+      final updatedCache = [...cached.where((p) => p.id != saved.id), saved]
+        ..sort((a, b) => a.name.compareTo(b.name));
+      await localDataSource.cacheProducts(
+        product.organizationUID,
+        updatedCache,
+      );
       return Right(saved);
     } catch (e) {
       return Left(_toFailure(e, 'فشل في حفظ المنتج.'));
@@ -369,7 +386,9 @@ class PrivateLabelRepositoryImpl implements PrivateLabelRepository {
   }
 
   @override
-  Future<Either<Failure, List<String>>> getBranches(String organizationUID) async {
+  Future<Either<Failure, List<String>>> getBranches(
+    String organizationUID,
+  ) async {
     try {
       final branches = await remoteDataSource.getBranches(organizationUID);
       await localDataSource.cacheBranches(organizationUID, branches);

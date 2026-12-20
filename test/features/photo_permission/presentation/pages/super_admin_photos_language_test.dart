@@ -268,7 +268,6 @@ void main() {
     });
   }
 
-
   testWidgets('Arabic: every card expanded fits at 360dp', (t) async {
     await pump(t, const Locale('ar'), tall: true);
     await t.tap(find.text('إجمالي الأذونات'));

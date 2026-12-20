@@ -33,13 +33,14 @@ void main() {
     createdAt: tDate,
     updatedAt: tDate,
   );
-  
+
   final tPenaltiesList = [tPenaltyEntity];
 
   test('should get all penalties from the repository', () async {
     // Arrange
-    when(() => mockPenaltyRepository.getAllPenalties())
-        .thenAnswer((_) async => Right(tPenaltiesList));
+    when(
+      () => mockPenaltyRepository.getAllPenalties(),
+    ).thenAnswer((_) async => Right(tPenaltiesList));
 
     // Act
     final result = await usecase();

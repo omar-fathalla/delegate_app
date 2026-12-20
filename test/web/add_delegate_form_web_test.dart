@@ -149,8 +149,10 @@ Future<void> _pump(
 
 Future<void> _fill(WidgetTester t) async {
   // TAS-640: the personal fields are kit fields (TashilTextFormField).
-  Finder field(String key) =>
-      find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField));
+  Finder field(String key) => find.descendant(
+    of: find.byKey(Key(key)),
+    matching: find.byType(TextField),
+  );
   await t.enterText(field('add_delegate_first_name_field'), 'أحمد');
   await t.enterText(field('add_delegate_second_name_field'), 'محمود');
   await t.enterText(field('add_delegate_third_name_field'), 'السيد');
@@ -571,7 +573,10 @@ void main() {
       final theme = AppTheme.lightTheme(const Color(0xFF6750A4));
       await t.pumpWidget(
         MediaQuery(
-          data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale)),
+          data: MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(scale),
+          ),
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: theme.copyWith(
@@ -639,9 +644,7 @@ void main() {
       expectLabelsWhole(t);
     });
 
-    testWidgets('web form column x2.0: names stacked, labels whole', (
-      t,
-    ) async {
+    testWidgets('web form column x2.0: names stacked, labels whole', (t) async {
       await pumpScaled(t, const Size(1440, 3000), 2.0, web: true);
       expect(t.takeException(), isNull);
       expect(topOf(t, nameKeys[1]), greaterThan(topOf(t, nameKeys[0])));

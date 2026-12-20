@@ -6,7 +6,8 @@ import 'package:delegate_app/core/storage/storage_media.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:delegate_app/features/profile/domain/entities/delegate.dart' show UserRole;
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart'
+    show UserRole;
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -136,7 +137,8 @@ abstract class PhotoPermissionRemoteDataSource {
 typedef PhotoPermissionRequestCall =
     Future<Object?> Function(Map<String, dynamic> request);
 
-class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSource {
+class PhotoPermissionRemoteDataSourceImpl
+    implements PhotoPermissionRemoteDataSource {
   final FirebaseFirestore firestore;
   final FirebaseStorage storage;
 
@@ -292,12 +294,12 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
           .limit(100)
           .snapshots()
           .map((snapshot) {
-        final docs = snapshot.docs
-            .map((doc) => PhotoPermissionModel.fromFirestore(doc))
-            .toList();
-        docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
-      });
+            final docs = snapshot.docs
+                .map((doc) => PhotoPermissionModel.fromFirestore(doc))
+                .toList();
+            docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            return docs;
+          });
     } else if (companyUID.isEmpty) {
       return firestore
           .collectionGroup('photo_permissions')
@@ -307,12 +309,12 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             Error.throwWithStackTrace(e, st);
           })
           .map((snapshot) {
-        final docs = snapshot.docs
-            .map((doc) => PhotoPermissionModel.fromFirestore(doc))
-            .toList();
-        docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
-      });
+            final docs = snapshot.docs
+                .map((doc) => PhotoPermissionModel.fromFirestore(doc))
+                .toList();
+            docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            return docs;
+          });
     } else {
       // Company is the tenant: list every chain of this company. The nested
       // path historically exceeded the 1000-expression list budget.
@@ -324,12 +326,12 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             Error.throwWithStackTrace(e, st);
           })
           .map((snapshot) {
-        final docs = snapshot.docs
-            .map((doc) => PhotoPermissionModel.fromFirestore(doc))
-            .toList();
-        docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return docs;
-      });
+            final docs = snapshot.docs
+                .map((doc) => PhotoPermissionModel.fromFirestore(doc))
+                .toList();
+            docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            return docs;
+          });
     }
   }
 
@@ -383,7 +385,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
         final docs = snapshot.docs
             .map((doc) => PhotoPermissionModel.fromFirestore(doc))
             .toList();
-        
+
         docs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
         // TAS-878: tell the bloc when this is a local-cache answer.
         return PhotoPermissionList(
@@ -402,7 +404,7 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
   }) async {
     try {
       Query query = firestore.collectionGroup('photo_permissions');
-          
+
       if (organizationUID.isNotEmpty) {
         query = query.where('organizationUID', isEqualTo: organizationUID);
       }
@@ -520,21 +522,23 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       // photo_<uid>_<token> with no `_` in the token; a uuid has `-` only).
       final fileName = capturedPhotoFileName(delegateUID, photoId);
       final ref = storage.ref().child(
-          'organizations/$organizationUID/companies/$companyUID/permissions/$permissionId/$fileName');
+        'organizations/$organizationUID/companies/$companyUID/permissions/$permissionId/$fileName',
+      );
 
       // TAS-554 review: an earlier try (timed out, or the background sync)
       // may have uploaded this object already. Uploading it again gives it a
       // new download token, which breaks the legacy photoUrl that try wrote
       // in the doc (and the doc cannot be updated). So upload only once.
-      if (!await capturedPhotoObjectUploaded(ref, delegateUID, metadataCap: metadataCap)) {
+      if (!await capturedPhotoObjectUploaded(
+        ref,
+        delegateUID,
+        metadataCap: metadataCap,
+      )) {
         final task = ref.putFile(
           imageFile,
           SettableMetadata(
             contentType: 'image/jpeg',
-            customMetadata: {
-              'userId': delegateUID,
-              'delegateUid': delegateUID,
-            },
+            customMetadata: {'userId': delegateUID, 'delegateUid': delegateUID},
           ),
         );
         // TAS-629: a task the SDK cancels (weak network) may never complete
@@ -586,12 +590,14 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
       // easy to change and the photo is proof of a visit). The device time
       // is kept beside it for reference only.
       try {
-        await docRef.set(capturedPhotoWriteData(
-          model,
-          legacyUrl: legacyUrl,
-          timeTrusted: timeTrusted,
-          watermarkFailed: watermarkFailed,
-        ));
+        await docRef.set(
+          capturedPhotoWriteData(
+            model,
+            legacyUrl: legacyUrl,
+            timeTrusted: timeTrusted,
+            watermarkFailed: watermarkFailed,
+          ),
+        );
       } on FirebaseException catch (e) {
         // TAS-554: a second write on the same id is an update, which the
         // rules refuse. If an earlier try (timed out, or a sync running at
@@ -696,12 +702,16 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
           companyUID: companyUID,
           organizationUID: organizationUID ?? '',
         );
-        if (branchName != null && branchName.trim().isNotEmpty && branchName != 'all') {
+        if (branchName != null &&
+            branchName.trim().isNotEmpty &&
+            branchName != 'all') {
           query = query.where('branchName', isEqualTo: branchName.trim());
         }
         final effectiveLimit = (limit != null && limit > 0)
             ? limit
-            : (companyUID.isEmpty && (organizationUID ?? '').isEmpty ? 200 : null);
+            : (companyUID.isEmpty && (organizationUID ?? '').isEmpty
+                  ? 200
+                  : null);
         if (effectiveLimit != null) {
           query = query.limit(effectiveLimit);
         }
@@ -734,7 +744,10 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
               .where(
                 (photo) =>
                     (companyUID.isEmpty || photo.companyUID == companyUID) &&
-                    (branchName == null || branchName.isEmpty || branchName == 'all' || photo.branchName.trim() == branchName.trim()),
+                    (branchName == null ||
+                        branchName.isEmpty ||
+                        branchName == 'all' ||
+                        photo.branchName.trim() == branchName.trim()),
               )
               .toList();
           docs.sort((a, b) => b.capturedAt.compareTo(a.capturedAt));
@@ -906,7 +919,9 @@ class PhotoPermissionRemoteDataSourceImpl implements PhotoPermissionRemoteDataSo
             await StorageMediaRef.refFor(storage, imageUrl)?.delete();
           }
         } catch (e) {
-          debugPrint('Error deleting photo image from storage during permission deletion: $e');
+          debugPrint(
+            'Error deleting photo image from storage during permission deletion: $e',
+          );
         }
         await doc.reference.delete();
       }
@@ -1095,8 +1110,11 @@ Future<void> awaitUploadWithCap({
   Duration cap = kPhotoPutMaxDuration,
 }) async {
   final done = Completer<void>();
-  FirebaseException canceled(String why) =>
-      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  FirebaseException canceled(String why) => FirebaseException(
+    plugin: 'firebase_storage',
+    code: 'canceled',
+    message: why,
+  );
   final sub = states.listen(
     (state) {
       if (state == TaskState.canceled && !done.isCompleted) {
@@ -1135,7 +1153,8 @@ const Duration kPhotoMetadataCap = Duration(seconds: 30);
 /// Workmanager sync), written before the put by both. The other side leaves
 /// the row alone until then. Longer than the slowest try (metadata read +
 /// put + doc).
-final Duration kPhotoOnlineClaim = kPhotoPutMaxDuration + const Duration(minutes: 3);
+final Duration kPhotoOnlineClaim =
+    kPhotoPutMaxDuration + const Duration(minutes: 3);
 
 /// TAS-554 review: true when this photo's object is already in Storage and
 /// was uploaded by [delegateUID] (an earlier try of the same photo);
@@ -1149,8 +1168,11 @@ Future<bool> capturedPhotoObjectUploaded(
   String delegateUID, {
   Duration metadataCap = kPhotoMetadataCap,
 }) async {
-  FirebaseException canceled(String why) =>
-      FirebaseException(plugin: 'firebase_storage', code: 'canceled', message: why);
+  FirebaseException canceled(String why) => FirebaseException(
+    plugin: 'firebase_storage',
+    code: 'canceled',
+    message: why,
+  );
   final FullMetadata meta;
   try {
     meta = await ref.getMetadata().timeout(metadataCap);
@@ -1164,7 +1186,8 @@ Future<bool> capturedPhotoObjectUploaded(
     debugPrint('capturedPhotoObjectUploaded: metadata read failed (${e.code})');
     throw canceled('metadata read failed');
   }
-  final owner = meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
+  final owner =
+      meta.customMetadata?['delegateUid'] ?? meta.customMetadata?['userId'];
   return owner == delegateUID && (meta.size ?? 0) > 0;
 }
 

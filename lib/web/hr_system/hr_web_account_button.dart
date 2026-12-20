@@ -221,7 +221,9 @@ class HrWebAccountButton extends StatelessWidget {
                                     ),
                                     decoration: BoxDecoration(
                                       color: cs.secondaryContainer,
-                                      borderRadius: BorderRadius.circular(HrRadius.chip),
+                                      borderRadius: BorderRadius.circular(
+                                        HrRadius.chip,
+                                      ),
                                     ),
                                     child: Text(
                                       role,

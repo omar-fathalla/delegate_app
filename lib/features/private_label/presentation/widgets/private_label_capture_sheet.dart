@@ -11,6 +11,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Camera helper tuned for shelf photos (compressed, back camera).
 abstract final class PrivateLabelCamera {
   static final ImagePicker _picker = ImagePicker();
@@ -77,18 +78,22 @@ class PrivateLabelCaptureSheet extends StatefulWidget {
   });
 
   @override
-  State<PrivateLabelCaptureSheet> createState() => _PrivateLabelCaptureSheetState();
+  State<PrivateLabelCaptureSheet> createState() =>
+      _PrivateLabelCaptureSheetState();
 }
 
 class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
   late String _productPath = widget.initialProductPath;
   late String _pricePath = widget.initialPricePath ?? '';
-  late String _branch = widget.initialBranch ?? (widget.branches.length == 1 ? widget.branches.first : '');
-  late final List<PrivateLabelProduct> _catalogProducts = (widget.products.isNotEmpty
-          ? widget.products
-          : PrivateLabelProduct.defaultCatalog(widget.organizationUID))
-      .where((p) => p.isActive)
-      .toList();
+  late String _branch =
+      widget.initialBranch ??
+      (widget.branches.length == 1 ? widget.branches.first : '');
+  late final List<PrivateLabelProduct> _catalogProducts =
+      (widget.products.isNotEmpty
+              ? widget.products
+              : PrivateLabelProduct.defaultCatalog(widget.organizationUID))
+          .where((p) => p.isActive)
+          .toList();
   final _priceCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _branchCtrl = TextEditingController();
@@ -118,7 +123,8 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
     });
   }
 
-  String get _effectiveBranch => widget.branches.isEmpty ? _branchCtrl.text.trim() : _branch;
+  String get _effectiveBranch =>
+      widget.branches.isEmpty ? _branchCtrl.text.trim() : _branch;
 
   double? get _price => parsePrivateLabelPrice(_priceCtrl.text);
 
@@ -182,7 +188,14 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
     Navigator.of(context).pop(draft);
   }
 
-  InputDecoration _decoration(ColorScheme cs, {required String label, IconData? icon, Widget? suffix, String? suffixText, String? hint}) {
+  InputDecoration _decoration(
+    ColorScheme cs, {
+    required String label,
+    IconData? icon,
+    Widget? suffix,
+    String? suffixText,
+    String? hint,
+  }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
@@ -209,10 +222,15 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
     final cs = theme.colorScheme;
     final ref = _selectedProduct?.referencePrice;
     final price = _price;
-    final mismatch = ref != null && price != null && (price - ref).abs() > PrivateLabelAudit.priceTolerance;
+    final mismatch =
+        ref != null &&
+        price != null &&
+        (price - ref).abs() > PrivateLabelAudit.priceTolerance;
 
     final recentProducts = widget.recentProductNames
-        .map((name) => _catalogProducts.where((p) => p.name == name).firstOrNull)
+        .map(
+          (name) => _catalogProducts.where((p) => p.name == name).firstOrNull,
+        )
         .whereType<PrivateLabelProduct>()
         .toList();
 
@@ -258,7 +276,11 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
             TextField(
               controller: _branchCtrl,
               textInputAction: TextInputAction.next,
-              decoration: _decoration(cs, label: 'اسم الفرع', icon: Icons.store_rounded),
+              decoration: _decoration(
+                cs,
+                label: 'اسم الفرع',
+                icon: Icons.store_rounded,
+              ),
             )
           else
             _BranchMenu(
@@ -286,7 +308,9 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
                   tooltip: 'مسح الباركود',
                   onPressed: _scanBarcode,
                   style: IconButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                   icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
                 ),
@@ -300,12 +324,16 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
               runSpacing: 6,
               children: recentProducts
                   .take(6)
-                  .map((p) => ActionChip(
-                        avatar: const Icon(Icons.history_rounded, size: 16),
-                        label: Text(p.name),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        onPressed: () => _selectProduct(p),
-                      ))
+                  .map(
+                    (p) => ActionChip(
+                      avatar: const Icon(Icons.history_rounded, size: 16),
+                      label: Text(p.name),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      onPressed: () => _selectProduct(p),
+                    ),
+                  )
                   .toList(),
             ),
           ],
@@ -319,7 +347,9 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
             const SizedBox(height: 6),
             Text(
               'الباركود: $_barcode',
-              style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
             ),
           ],
           const SizedBox(height: 16),
@@ -343,7 +373,9 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
               child: Row(
                 children: [
                   Icon(
-                    mismatch ? Icons.price_change_rounded : Icons.verified_rounded,
+                    mismatch
+                        ? Icons.price_change_rounded
+                        : Icons.verified_rounded,
                     size: 18,
                     color: mismatch ? cs.tertiary : cs.primary,
                   ),
@@ -353,7 +385,9 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
                       mismatch
                           ? 'السعر الرسمي ${PrivateLabelLabels.price(ref)} — فيه فرق ${PrivateLabelLabels.price((price - ref).abs())}، هيتعلّم للمراجعة.'
                           : 'السعر الرسمي ${PrivateLabelLabels.price(ref)}',
-                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurface,
+                      ),
                     ),
                   ),
                 ],
@@ -368,18 +402,24 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
             selectedValue: _stock,
             onSelected: (s) => setState(() => _stock = s),
             items: PrivateLabelStockStatus.values
-                .map((s) => TashilConnectedButtonItem<PrivateLabelStockStatus>(
-                      value: s,
-                      label: PrivateLabelLabels.stock(s),
-                      icon: PrivateLabelLabels.stockIcon(s),
-                    ))
+                .map(
+                  (s) => TashilConnectedButtonItem<PrivateLabelStockStatus>(
+                    value: s,
+                    label: PrivateLabelLabels.stock(s),
+                    icon: PrivateLabelLabels.stockIcon(s),
+                  ),
+                )
                 .toList(),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _notesCtrl,
             maxLines: 2,
-            decoration: _decoration(cs, label: 'ملاحظات (اختياري)', icon: Icons.notes_rounded),
+            decoration: _decoration(
+              cs,
+              label: 'ملاحظات (اختياري)',
+              icon: Icons.notes_rounded,
+            ),
           ),
         ],
       ),
@@ -387,12 +427,12 @@ class _PrivateLabelCaptureSheetState extends State<PrivateLabelCaptureSheet> {
   }
 
   Widget _sectionLabel(ThemeData theme, String text) => Text(
-        text,
-        style: theme.textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.bold,
-          color: theme.colorScheme.onSurface,
-        ),
-      );
+    text,
+    style: theme.textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: theme.colorScheme.onSurface,
+    ),
+  );
 }
 
 class _CaptureSlot extends StatelessWidget {
@@ -433,7 +473,10 @@ class _CaptureSlot extends StatelessWidget {
                           bottom: 8,
                           end: 8,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: cs.surface.withValues(alpha: 0.9),
                               borderRadius: BorderRadius.circular(12),
@@ -441,9 +484,18 @@ class _CaptureSlot extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.cameraswitch_rounded, size: 14, color: cs.primary),
+                                Icon(
+                                  Icons.cameraswitch_rounded,
+                                  size: 14,
+                                  color: cs.primary,
+                                ),
                                 const SizedBox(width: 4),
-                                Text('إعادة', style: theme.textTheme.labelSmall?.copyWith(color: cs.primary)),
+                                Text(
+                                  'إعادة',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: cs.primary,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -453,9 +505,18 @@ class _CaptureSlot extends StatelessWidget {
                   : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add_a_photo_rounded, color: cs.primary, size: 30),
+                        Icon(
+                          Icons.add_a_photo_rounded,
+                          color: cs.primary,
+                          size: 30,
+                        ),
                         const SizedBox(height: 6),
-                        Text('اضغط للتصوير', style: theme.textTheme.labelMedium?.copyWith(color: cs.primary)),
+                        Text(
+                          'اضغط للتصوير',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: cs.primary,
+                          ),
+                        ),
                       ],
                     ),
             ),
@@ -474,7 +535,9 @@ class _CaptureSlot extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -512,29 +575,34 @@ class _BranchMenu extends StatelessWidget {
       ),
       onSelected: onSelected,
       itemBuilder: (context) => branches
-          .map((b) => PopupMenuItem<String>(
-                value: b,
-                height: 40,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.store_rounded,
-                      size: 18,
-                      color: b == selected ? cs.primary : cs.onSurface,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        b,
-                        style: TextStyle(
-                          fontWeight: b == selected ? FontWeight.bold : FontWeight.normal,
-                        ),
+          .map(
+            (b) => PopupMenuItem<String>(
+              value: b,
+              height: 40,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.store_rounded,
+                    size: 18,
+                    color: b == selected ? cs.primary : cs.onSurface,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      b,
+                      style: TextStyle(
+                        fontWeight: b == selected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                     ),
-                    if (b == selected) Icon(Icons.check_rounded, size: 18, color: cs.primary),
-                  ],
-                ),
-              ))
+                  ),
+                  if (b == selected)
+                    Icon(Icons.check_rounded, size: 18, color: cs.primary),
+                ],
+              ),
+            ),
+          )
           .toList(),
       child: Container(
         height: 44,
@@ -587,7 +655,8 @@ class PrivateLabelProductDropdownMenu extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final selected = selectedProduct;
-    final hasImage = selected?.imageUrl != null && selected!.imageUrl!.trim().isNotEmpty;
+    final hasImage =
+        selected?.imageUrl != null && selected!.imageUrl!.trim().isNotEmpty;
 
     return PopupMenuButton<PrivateLabelProduct>(
       tooltip: 'اختيار المنتج من الكتالوج',
@@ -601,8 +670,11 @@ class PrivateLabelProductDropdownMenu extends StatelessWidget {
       ),
       onSelected: onSelected,
       itemBuilder: (context) => products.map((p) {
-        final isSelected = selected != null && (p.id == selected.id || p.name == selected.name);
-        final itemHasImage = p.imageUrl != null && p.imageUrl!.trim().isNotEmpty;
+        final isSelected =
+            selected != null &&
+            (p.id == selected.id || p.name == selected.name);
+        final itemHasImage =
+            p.imageUrl != null && p.imageUrl!.trim().isNotEmpty;
         return PopupMenuItem<PrivateLabelProduct>(
           value: p,
           height: 54,
@@ -614,7 +686,9 @@ class PrivateLabelProductDropdownMenu extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: itemHasImage
@@ -636,7 +710,9 @@ class PrivateLabelProductDropdownMenu extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w600,
                         fontSize: 13,
                         color: isSelected ? cs.primary : cs.onSurface,
                       ),
@@ -646,7 +722,8 @@ class PrivateLabelProductDropdownMenu extends StatelessWidget {
                       [
                         if (p.referencePrice != null)
                           'السعر الرسمي: ${PrivateLabelLabels.price(p.referencePrice!)}',
-                        if (p.barcode != null && p.barcode!.isNotEmpty) p.barcode!,
+                        if (p.barcode != null && p.barcode!.isNotEmpty)
+                          p.barcode!,
                       ].join(' • '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -672,7 +749,9 @@ class PrivateLabelProductDropdownMenu extends StatelessWidget {
           color: cs.surfaceContainerLow,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected != null ? cs.primary.withValues(alpha: 0.6) : cs.outlineVariant,
+            color: selected != null
+                ? cs.primary.withValues(alpha: 0.6)
+                : cs.outlineVariant,
           ),
         ),
         child: Row(
@@ -683,7 +762,9 @@ class PrivateLabelProductDropdownMenu extends StatelessWidget {
                 height: 28,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: PrivateLabelImage(path: selected.imageUrl!),
@@ -731,16 +812,14 @@ class _SelectedProductSummaryCard extends StatelessWidget {
   final PrivateLabelProduct product;
   final String? barcode;
 
-  const _SelectedProductSummaryCard({
-    required this.product,
-    this.barcode,
-  });
+  const _SelectedProductSummaryCard({required this.product, this.barcode});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final hasImage = product.imageUrl != null && product.imageUrl!.trim().isNotEmpty;
+    final hasImage =
+        product.imageUrl != null && product.imageUrl!.trim().isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -757,7 +836,9 @@ class _SelectedProductSummaryCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: cs.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.5),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: hasImage

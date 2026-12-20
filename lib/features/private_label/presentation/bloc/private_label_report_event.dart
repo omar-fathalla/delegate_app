@@ -30,7 +30,8 @@ final class PrivateLabelReportMonthChanged extends PrivateLabelReportEvent {
   List<Object?> get props => [monthKey];
 }
 
-final class PrivateLabelReportBranchFilterChanged extends PrivateLabelReportEvent {
+final class PrivateLabelReportBranchFilterChanged
+    extends PrivateLabelReportEvent {
   final String? branch;
 
   const PrivateLabelReportBranchFilterChanged(this.branch);
@@ -39,7 +40,8 @@ final class PrivateLabelReportBranchFilterChanged extends PrivateLabelReportEven
   List<Object?> get props => [branch];
 }
 
-final class PrivateLabelReportSearchQueryChanged extends PrivateLabelReportEvent {
+final class PrivateLabelReportSearchQueryChanged
+    extends PrivateLabelReportEvent {
   final String query;
 
   const PrivateLabelReportSearchQueryChanged(this.query);

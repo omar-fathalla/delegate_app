@@ -79,21 +79,21 @@ class PrivateLabelAuditDraft extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        organizationUID,
-        companyUID,
-        delegateUid,
-        delegateName,
-        branchName,
-        productId,
-        productName,
-        barcode,
-        referencePrice,
-        shelfPrice,
-        stockStatus,
-        notes,
-        productImagePath,
-        priceImagePath,
-        capturedAt,
-      ];
+    id,
+    organizationUID,
+    companyUID,
+    delegateUid,
+    delegateName,
+    branchName,
+    productId,
+    productName,
+    barcode,
+    referencePrice,
+    shelfPrice,
+    stockStatus,
+    notes,
+    productImagePath,
+    priceImagePath,
+    capturedAt,
+  ];
 }

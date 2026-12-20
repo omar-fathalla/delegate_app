@@ -16,6 +16,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import 'delegate_tracking_card.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// A branch pin and geofence drawn on the live map even when no delegate
 /// is checked in there.
 @immutable
@@ -86,8 +87,7 @@ bool shouldFitTrackingMapToNewData({
   required bool didFitToData,
   required bool hasSelectedDelegate,
   required List<LatLng> validPoints,
-}) =>
-    !didFitToData && !hasSelectedDelegate && validPoints.isNotEmpty;
+}) => !didFitToData && !hasSelectedDelegate && validPoints.isNotEmpty;
 
 class TrackingLiveMapView extends StatefulWidget {
   final List<DelegateTrackingSession> sessions;
@@ -187,7 +187,8 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
   void didUpdateWidget(covariant TrackingLiveMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialSelectedDelegateId != null &&
-        widget.initialSelectedDelegateId != oldWidget.initialSelectedDelegateId) {
+        widget.initialSelectedDelegateId !=
+            oldWidget.initialSelectedDelegateId) {
       for (final s in widget.sessions) {
         if (s.delegateId == widget.initialSelectedDelegateId) {
           _selectSession(s);
@@ -217,8 +218,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       return;
     }
     int attempts = 0;
-    _mapsAvailabilityTimer =
-        Timer.periodic(const Duration(milliseconds: 400), (timer) {
+    _mapsAvailabilityTimer = Timer.periodic(const Duration(milliseconds: 400), (
+      timer,
+    ) {
       attempts++;
       if (isGoogleMapsAvailable) {
         timer.cancel();
@@ -375,24 +377,26 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     _breadcrumbsSubscription = _trackingService
         .streamBreadcrumbs(delegateId: session.delegateId, limit: 150)
         .listen(
-      (crumbs) {
-        if (mounted && _selectedSession?.delegateId == session.delegateId) {
-          setState(() {
-            _activeBreadcrumbs = crumbs;
-            _isLoadingTrail = false;
-          });
-          if (crumbs.isNotEmpty) {
-            _fitTrailBounds(crumbs);
-          }
-        }
-      },
-      onError: (e) {
-        debugPrint('Error streaming breadcrumbs for ${session.delegateName}: $e');
-        if (mounted) {
-          setState(() => _isLoadingTrail = false);
-        }
-      },
-    );
+          (crumbs) {
+            if (mounted && _selectedSession?.delegateId == session.delegateId) {
+              setState(() {
+                _activeBreadcrumbs = crumbs;
+                _isLoadingTrail = false;
+              });
+              if (crumbs.isNotEmpty) {
+                _fitTrailBounds(crumbs);
+              }
+            }
+          },
+          onError: (e) {
+            debugPrint(
+              'Error streaming breadcrumbs for ${session.delegateName}: $e',
+            );
+            if (mounted) {
+              setState(() => _isLoadingTrail = false);
+            }
+          },
+        );
   }
 
   void _focusOnDelegate(DelegateTrackingSession session) {
@@ -402,10 +406,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     if (lat != 0 && lng != 0 && _mapController != null) {
       _mapController!.animateCamera(
         CameraUpdate.newCameraPosition(
-          CameraPosition(
-            target: LatLng(lat, lng),
-            zoom: 16.5,
-          ),
+          CameraPosition(target: LatLng(lat, lng), zoom: 16.5),
         ),
       );
     }
@@ -415,7 +416,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     if (!mounted || _mapController == null) return;
 
     final session = _selectedSession;
-    final validCrumbs = crumbs.where((c) => c.latitude != 0 && c.longitude != 0).toList();
+    final validCrumbs = crumbs
+        .where((c) => c.latitude != 0 && c.longitude != 0)
+        .toList();
 
     if (validCrumbs.isEmpty) {
       if (session != null) {
@@ -476,9 +479,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       southwest: LatLng(minLat - 0.001, minLng - 0.001),
       northeast: LatLng(maxLat + 0.001, maxLng + 0.001),
     );
-    _mapController!.animateCamera(
-      CameraUpdate.newLatLngBounds(bounds, 60),
-    );
+    _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 60));
   }
 
   double _calculateTrailTotalDistance(List<TrackingBreadcrumb> crumbs) {
@@ -560,7 +561,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
@@ -583,7 +587,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.timeline_rounded, size: 12, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.timeline_rounded,
+                        size: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 3),
                       Text(
                         _l10n.ltPointsCount(pointsCount),
@@ -594,7 +602,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Icons.straighten_rounded, size: 12, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.straighten_rounded,
+                        size: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 3),
                       Text(
                         _l10n.ltDistanceKm(distanceKmStr),
@@ -606,7 +618,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                       ),
                       if (speed != null && speed > 0) ...[
                         const SizedBox(width: 6),
-                        Icon(Icons.speed_rounded, size: 12, color: colorScheme.primary),
+                        Icon(
+                          Icons.speed_rounded,
+                          size: 12,
+                          color: colorScheme.primary,
+                        ),
                         const SizedBox(width: 3),
                         Text(
                           _l10n.ltSpeedKmh(speed.toStringAsFixed(1)),
@@ -620,11 +636,15 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                       if (battery != null) ...[
                         const SizedBox(width: 6),
                         Icon(
-                          battery > 20 ? Icons.battery_charging_full_rounded : Icons.battery_alert_rounded,
+                          battery > 20
+                              ? Icons.battery_charging_full_rounded
+                              : Icons.battery_alert_rounded,
                           size: 12,
                           color: battery > 50
                               ? const Color(0xFF2E7D32)
-                              : (battery > 20 ? const Color(0xFFEF6C00) : const Color(0xFFD32F2F)),
+                              : (battery > 20
+                                    ? const Color(0xFFEF6C00)
+                                    : const Color(0xFFD32F2F)),
                         ),
                         const SizedBox(width: 3),
                         Text(
@@ -711,7 +731,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     } else if (diff.inMinutes < 60) {
       return _l10n.ltMinutesAgo(diff.inMinutes);
     } else {
-      final hour = time.hour > 12 ? time.hour - 12 : (time.hour == 0 ? 12 : time.hour);
+      final hour = time.hour > 12
+          ? time.hour - 12
+          : (time.hour == 0 ? 12 : time.hour);
       final minute = time.minute.toString().padLeft(2, '0');
       final period = time.hour >= 12 ? _l10n.ltTimePm : _l10n.ltTimeAm;
       return '$hour:$minute $period';
@@ -758,14 +780,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
         textDirection: TextDirection.rtl,
         children: [
           // لوحة قائمة المناديب الجانبية الحية
-          SizedBox(
-            width: 360,
-            child: _buildDelegatesSidePanel(context),
-          ),
+          SizedBox(width: 360, child: _buildDelegatesSidePanel(context)),
           // مساحة الخريطة التفاعلية الحية
-          Expanded(
-            child: _buildMapContent(context),
-          ),
+          Expanded(child: _buildMapContent(context)),
         ],
       );
     }
@@ -816,14 +833,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     );
   }
 
-  Widget _buildMapContent(
-    BuildContext context, {
-    Widget? mobileSheetButton,
-  }) {
+  Widget _buildMapContent(BuildContext context, {Widget? mobileSheetButton}) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-
 
     // مزامنة المندوب المختار مع البيانات الحية المحدثة
     DelegateTrackingSession? activeSession = _selectedSession;
@@ -838,7 +851,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     }
 
     // 1. حساب المركز الافتراضي: أول نقطة صالحة، والقاهرة لو مفيش بيانات خالص
-    final firstPoints = trackingMapValidPoints(widget.sessions, widget.branches);
+    final firstPoints = trackingMapValidPoints(
+      widget.sessions,
+      widget.branches,
+    );
     final LatLng initialCenter = firstPoints.isNotEmpty
         ? firstPoints.first
         : const LatLng(30.0444, 31.2357); // Cairo fallback
@@ -902,7 +918,8 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
         Marker(
           markerId: MarkerId('branch_${s.branchName}'),
           position: LatLng(s.latitude, s.longitude),
-          icon: _branchMarker ??
+          icon:
+              _branchMarker ??
               BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
           infoWindow: InfoWindow(
             title: _l10n.ltMarkerBranch(
@@ -943,19 +960,21 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       // 🟠 نقطة برتقالية: تحرك خارج نطاق الفرع
       // ⚪ نقطة رمادية: غير متصل أو لم يسجل حضور
       if (s.isOutside) {
-        markerIcon = _orangeMarker ??
+        markerIcon =
+            _orangeMarker ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
         final excess = (s.currentDistanceMeters - s.geofenceRadius).toInt();
         statusSnippet = _l10n.ltMarkerOutside(excess);
       } else if (s.isOffline) {
-        markerIcon = _greyMarker ??
+        markerIcon =
+            _greyMarker ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueYellow);
         statusSnippet = _l10n.ltMarkerOffline;
       } else {
-        markerIcon = _greenMarker ??
+        markerIcon =
+            _greenMarker ??
             BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
-        statusSnippet =
-            _l10n.ltMarkerInside(s.currentDistanceMeters.toInt());
+        statusSnippet = _l10n.ltMarkerInside(s.currentDistanceMeters.toInt());
       }
 
       markers.add(
@@ -963,10 +982,7 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
           markerId: MarkerId('delegate_${s.delegateId}'),
           position: LatLng(lat, lng),
           icon: markerIcon,
-          infoWindow: InfoWindow(
-            title: s.delegateName,
-            snippet: statusSnippet,
-          ),
+          infoWindow: InfoWindow(title: s.delegateName, snippet: statusSnippet),
           onTap: () {
             _selectSession(s);
           },
@@ -1074,7 +1090,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
             top: 12,
             left: 12,
             right: 12,
-            child: _buildRouteTrailHeader(colorScheme, textTheme, activeSession),
+            child: _buildRouteTrailHeader(
+              colorScheme,
+              textTheme,
+              activeSession,
+            ),
           ),
 
         // بطاقة المندوب المختار الحية أسفل الخريطة
@@ -1170,7 +1190,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     );
   }
 
-  Widget _buildDelegatesSidePanel(BuildContext context, {bool isSheet = false}) {
+  Widget _buildDelegatesSidePanel(
+    BuildContext context, {
+    bool isSheet = false,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
@@ -1270,7 +1293,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                     : null,
                 isDense: true,
                 filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                fillColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 10,
@@ -1335,7 +1360,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                           Icon(
                             Icons.person_search_rounded,
                             size: 40,
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.5,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -1360,18 +1387,24 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                     ),
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     itemCount: filtered.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final s = filtered[index];
-                      final isSelected = _selectedSession?.delegateId == s.delegateId;
+                      final isSelected =
+                          _selectedSession?.delegateId == s.delegateId;
 
                       Color statusColor;
                       String statusText;
                       if (s.isOutside) {
                         statusColor = const Color(0xFFC65102);
-                        final excess = (s.currentDistanceMeters - s.geofenceRadius).toInt();
+                        final excess =
+                            (s.currentDistanceMeters - s.geofenceRadius)
+                                .toInt();
                         statusText = _l10n.ltOutsideZoneMeters(excess);
                       } else if (s.isOffline) {
                         statusColor = const Color(0xFF757575);
@@ -1385,8 +1418,12 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
 
                       return Material(
                         color: isSelected
-                            ? colorScheme.primaryContainer.withValues(alpha: 0.35)
-                            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                            ? colorScheme.primaryContainer.withValues(
+                                alpha: 0.35,
+                              )
+                            : colorScheme.surfaceContainerHighest.withValues(
+                                alpha: 0.3,
+                              ),
                         borderRadius: BorderRadius.circular(12),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(12),
@@ -1406,7 +1443,9 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                       imageUrl: s.avatarUrl,
                                       fallbackText: s.delegateName,
                                       radius: 20,
-                                      backgroundColor: statusColor.withValues(alpha: 0.15),
+                                      backgroundColor: statusColor.withValues(
+                                        alpha: 0.15,
+                                      ),
                                       foregroundColor: statusColor,
                                     ),
                                     PositionedDirectional(
@@ -1430,27 +1469,32 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           Expanded(
                                             child: Text(
                                               s.delegateName,
-                                              style: textTheme.bodyMedium?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: colorScheme.onSurface,
-                                              ),
+                                              style: textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                    color:
+                                                        colorScheme.onSurface,
+                                                  ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
                                           Text(
                                             _formatTime(s.lastUpdated),
-                                            style: textTheme.labelSmall?.copyWith(
-                                              color: colorScheme.onSurfaceVariant,
-                                              fontSize: 10,
-                                            ),
+                                            style: textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: colorScheme
+                                                      .onSurfaceVariant,
+                                                  fontSize: 10,
+                                                ),
                                           ),
                                         ],
                                       ),
@@ -1466,10 +1510,12 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                           Expanded(
                                             child: BranchNameLabel(
                                               branchName: s.branchName,
-                                              style: textTheme.bodySmall?.copyWith(
-                                                color: colorScheme.onSurfaceVariant,
-                                                fontSize: 12,
-                                              ),
+                                              style: textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
+                                                    fontSize: 12,
+                                                  ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -1483,8 +1529,12 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: statusColor.withValues(alpha: 0.12),
-                                          borderRadius: BorderRadius.circular(6),
+                                          color: statusColor.withValues(
+                                            alpha: 0.12,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                         ),
                                         child: Text(
                                           statusText,
@@ -1501,16 +1551,25 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                 const SizedBox(width: 4),
                                 if (s.delegatePhone.trim().isNotEmpty) ...[
                                   IconButton(
-                                    icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
+                                    icon: const Icon(
+                                      Icons.phone_in_talk_rounded,
+                                      size: 18,
+                                    ),
                                     color: const Color(0xFF2E7D32),
-                                    tooltip: _l10n.ltCallDelegate(s.delegatePhone),
+                                    tooltip: _l10n.ltCallDelegate(
+                                      s.delegatePhone,
+                                    ),
                                     visualDensity: VisualDensity.compact,
                                     style: IconButton.styleFrom(
                                       padding: EdgeInsets.zero,
                                       minimumSize: const Size(32, 32),
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
-                                    onPressed: () => _callDelegatePhone(context, s.delegatePhone),
+                                    onPressed: () => _callDelegatePhone(
+                                      context,
+                                      s.delegatePhone,
+                                    ),
                                   ),
                                   const SizedBox(width: 2),
                                 ],
@@ -1520,14 +1579,16 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                                     size: 18,
                                     color: isSelected
                                         ? colorScheme.primary
-                                        : colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                                        : colorScheme.onSurfaceVariant
+                                              .withValues(alpha: 0.5),
                                   ),
                                   tooltip: _l10n.ltLocateOnMap,
                                   visualDensity: VisualDensity.compact,
                                   style: IconButton.styleFrom(
                                     padding: EdgeInsets.zero,
                                     minimumSize: const Size(32, 32),
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   onPressed: () {
                                     if (isSheet) Navigator.pop(context);
@@ -1654,7 +1715,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.info_outline_rounded, size: 13, color: colorScheme.primary),
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 13,
+                        color: colorScheme.primary,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         _l10n.ltColorGuide,
@@ -1665,15 +1730,28 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Icon(Icons.expand_less_rounded, size: 14, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.expand_less_rounded,
+                        size: 14,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  _buildLegendItem(_l10n.ltFilterInside, const Color(0xFF2E7D32)),
+                  _buildLegendItem(
+                    _l10n.ltFilterInside,
+                    const Color(0xFF2E7D32),
+                  ),
                   const SizedBox(height: 4),
-                  _buildLegendItem(_l10n.ltFilterOutside, const Color(0xFFC65102)),
+                  _buildLegendItem(
+                    _l10n.ltFilterOutside,
+                    const Color(0xFFC65102),
+                  ),
                   const SizedBox(height: 4),
-                  _buildLegendItem(_l10n.ltStatusOffline, const Color(0xFF757575)),
+                  _buildLegendItem(
+                    _l10n.ltStatusOffline,
+                    const Color(0xFF757575),
+                  ),
                 ],
               )
             : Row(
@@ -1715,7 +1793,11 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(Icons.expand_more_rounded, size: 14, color: colorScheme.onSurfaceVariant),
+                  Icon(
+                    Icons.expand_more_rounded,
+                    size: 14,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ],
               ),
       ),
@@ -1755,7 +1837,10 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
     }
 
     // 2. تجميع الإحداثيات الصالحة للمناديب والفروع
-    final validPoints = trackingMapValidPoints(widget.sessions, widget.branches);
+    final validPoints = trackingMapValidPoints(
+      widget.sessions,
+      widget.branches,
+    );
 
     if (validPoints.isEmpty) return;
     _didFitToData = true;
@@ -1825,8 +1910,6 @@ class _TrackingLiveMapViewState extends State<TrackingLiveMapView> {
       northeast: LatLng(maxLat + 0.005, maxLng + 0.005),
     );
 
-    _mapController!.animateCamera(
-      CameraUpdate.newLatLngBounds(bounds, 50),
-    );
+    _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 50));
   }
 }

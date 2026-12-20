@@ -85,37 +85,48 @@ void main() {
   group('addDelegateBlockMessage (TAS-700)', () {
     test('a new person is not blocked', () {
       expect(
-        addDelegateBlockMessage(const DuplicateChainLookup(duplicateOrgUids: {})),
+        addDelegateBlockMessage(
+          const DuplicateChainLookup(duplicateOrgUids: {}),
+        ),
         isNull,
       );
     });
 
-    test('a pending request in the company blocks with the pending message', () {
-      expect(
-        addDelegateBlockMessage(const DuplicateChainLookup(
-          duplicateOrgUids: {'o1'},
-          pendingOrgUids: {'o1'},
-          existingDelegateUid: 'd1',
-        )),
-        kDelegateRequestPendingMessage,
-      );
-    });
+    test(
+      'a pending request in the company blocks with the pending message',
+      () {
+        expect(
+          addDelegateBlockMessage(
+            const DuplicateChainLookup(
+              duplicateOrgUids: {'o1'},
+              pendingOrgUids: {'o1'},
+              existingDelegateUid: 'd1',
+            ),
+          ),
+          kDelegateRequestPendingMessage,
+        );
+      },
+    );
 
     test('a delegate already in the company blocks, no add_organization', () {
       expect(
-        addDelegateBlockMessage(const DuplicateChainLookup(
-          duplicateOrgUids: {'o1'},
-          delegateOrgUids: {'o1'},
-          existingDelegateUid: 'd1',
-        )),
+        addDelegateBlockMessage(
+          const DuplicateChainLookup(
+            duplicateOrgUids: {'o1'},
+            delegateOrgUids: {'o1'},
+            existingDelegateUid: 'd1',
+          ),
+        ),
         kDelegateAlreadyInCompanyMessage,
       );
       // Known identity on another chain only (the old partial-duplicate path).
       expect(
-        addDelegateBlockMessage(const DuplicateChainLookup(
-          duplicateOrgUids: {},
-          existingDelegateUid: 'd1',
-        )),
+        addDelegateBlockMessage(
+          const DuplicateChainLookup(
+            duplicateOrgUids: {},
+            existingDelegateUid: 'd1',
+          ),
+        ),
         kDelegateAlreadyInCompanyMessage,
       );
     });
@@ -126,33 +137,34 @@ void main() {
       FakeFirebaseFirestore db, {
       String nid = '29901010071700',
       String phone = '01500071700',
-    }) =>
-        lookupDuplicateChains(
-          firestore: db,
-          companyUID: 'c1',
-          nationalId: nid,
-          phoneNumber: phone,
-          organizationUIDs: ['o1'],
-        );
+    }) => lookupDuplicateChains(
+      firestore: db,
+      companyUID: 'c1',
+      nationalId: nid,
+      phoneNumber: phone,
+      organizationUIDs: ['o1'],
+    );
 
-    test('a pending request on another chain blocks with the pending message',
-        () async {
-      final db = FakeFirebaseFirestore();
-      await db.doc('delegate_requests/r-o2').set({
-        'status': 'pending',
-        'requestType': 'new_delegate',
-        'companyUID': 'c1',
-        'nationalId': '29901010071700',
-        'organizationUID': 'o2',
-        'organizationUIDs': ['o2'],
-      });
-      final r = await lookup(db);
-      expect(r.hasPendingRequestInCompany, isTrue);
-      // The per-chain sets keep their meaning: o2 is not a selected chain.
-      expect(r.pendingOrgUids, isEmpty);
-      expect(r.duplicateOrgUids, isEmpty);
-      expect(addDelegateBlockMessage(r), kDelegateRequestPendingMessage);
-    });
+    test(
+      'a pending request on another chain blocks with the pending message',
+      () async {
+        final db = FakeFirebaseFirestore();
+        await db.doc('delegate_requests/r-o2').set({
+          'status': 'pending',
+          'requestType': 'new_delegate',
+          'companyUID': 'c1',
+          'nationalId': '29901010071700',
+          'organizationUID': 'o2',
+          'organizationUIDs': ['o2'],
+        });
+        final r = await lookup(db);
+        expect(r.hasPendingRequestInCompany, isTrue);
+        // The per-chain sets keep their meaning: o2 is not a selected chain.
+        expect(r.pendingOrgUids, isEmpty);
+        expect(r.duplicateOrgUids, isEmpty);
+        expect(addDelegateBlockMessage(r), kDelegateRequestPendingMessage);
+      },
+    );
 
     test('an old pending request with no chain blocks too', () async {
       final db = FakeFirebaseFirestore();
@@ -176,40 +188,49 @@ void main() {
         'nationalId': '29901010071700',
         'organizationUID': 'o3',
       });
-      expect(addDelegateBlockMessage(await lookup(db)),
-          kDelegateRequestPendingMessage);
+      expect(
+        addDelegateBlockMessage(await lookup(db)),
+        kDelegateRequestPendingMessage,
+      );
     });
 
-    test('a pending delete_delegate request does not block (TAS-750)',
-        () async {
-      final db = FakeFirebaseFirestore();
-      await db.doc('delegate_requests/r-del').set({
-        'status': 'pending',
-        'requestType': 'delete_delegate',
-        'companyUID': 'c1',
-        'nationalId': '29901010071700',
-        'organizationUID': 'o3',
-      });
-      final r = await lookup(db);
-      expect(r.hasPendingRequestInCompany, isFalse);
-      expect(addDelegateBlockMessage(r), isNull);
-    });
+    test(
+      'a pending delete_delegate request does not block (TAS-750)',
+      () async {
+        final db = FakeFirebaseFirestore();
+        await db.doc('delegate_requests/r-del').set({
+          'status': 'pending',
+          'requestType': 'delete_delegate',
+          'companyUID': 'c1',
+          'nationalId': '29901010071700',
+          'organizationUID': 'o3',
+        });
+        final r = await lookup(db);
+        expect(r.hasPendingRequestInCompany, isFalse);
+        expect(addDelegateBlockMessage(r), isNull);
+      },
+    );
 
-    test('TAS-780: only an exact delete_delegate is skipped, like the server', () async {
-      final db = FakeFirebaseFirestore();
-      await db.doc('delegate_requests/r-odd').set({
-        'status': 'pending',
-        'requestType': ' Delete_Delegate',
-        'companyUID': 'c1',
-        'nationalId': '29901010071700',
-        'organizationUID': 'o3',
-      });
-      // requestHoldsIdentity on the server reads it as another type, so it holds the ID.
-      expect(addDelegateBlockMessage(await lookup(db)), kDelegateRequestPendingMessage);
-    });
+    test(
+      'TAS-780: only an exact delete_delegate is skipped, like the server',
+      () async {
+        final db = FakeFirebaseFirestore();
+        await db.doc('delegate_requests/r-odd').set({
+          'status': 'pending',
+          'requestType': ' Delete_Delegate',
+          'companyUID': 'c1',
+          'nationalId': '29901010071700',
+          'organizationUID': 'o3',
+        });
+        // requestHoldsIdentity on the server reads it as another type, so it holds the ID.
+        expect(
+          addDelegateBlockMessage(await lookup(db)),
+          kDelegateRequestPendingMessage,
+        );
+      },
+    );
 
-    test('a request of a deleted delegate does not block (TAS-750)',
-        () async {
+    test('a request of a deleted delegate does not block (TAS-750)', () async {
       final db = FakeFirebaseFirestore();
       await db.doc('delegate_requests/r-paid').set({
         'status': 'pending',
@@ -239,20 +260,22 @@ void main() {
       expect(addDelegateBlockMessage(r), isNull);
     });
 
-    test('approved or rejected requests on another chain do not block',
-        () async {
-      final db = FakeFirebaseFirestore();
-      for (final st in ['approved', 'rejected']) {
-        await db.doc('delegate_requests/r-$st').set({
-          'status': st,
-          'companyUID': 'c1',
-          'nationalId': '29901010071700',
-          'organizationUID': 'o2',
-        });
-      }
-      final r = await lookup(db);
-      expect(r.hasPendingRequestInCompany, isFalse);
-      expect(addDelegateBlockMessage(r), isNull);
-    });
+    test(
+      'approved or rejected requests on another chain do not block',
+      () async {
+        final db = FakeFirebaseFirestore();
+        for (final st in ['approved', 'rejected']) {
+          await db.doc('delegate_requests/r-$st').set({
+            'status': st,
+            'companyUID': 'c1',
+            'nationalId': '29901010071700',
+            'organizationUID': 'o2',
+          });
+        }
+        final r = await lookup(db);
+        expect(r.hasPendingRequestInCompany, isFalse);
+        expect(addDelegateBlockMessage(r), isNull);
+      },
+    );
   });
 }

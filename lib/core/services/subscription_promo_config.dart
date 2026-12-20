@@ -8,7 +8,8 @@ import 'package:flutter/foundation.dart';
 /// Functions remain authoritative for quotes and suspension; the app only mirrors
 /// the same document the clients may already read.
 class SubscriptionPromoConfig {
-  SubscriptionPromoConfig({FirebaseFirestore? firestore}) : _firestore = firestore;
+  SubscriptionPromoConfig({FirebaseFirestore? firestore})
+    : _firestore = firestore;
 
   final FirebaseFirestore? _firestore;
 

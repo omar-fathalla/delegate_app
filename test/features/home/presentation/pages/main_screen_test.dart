@@ -40,7 +40,9 @@ void main() {
     );
   });
 
-  testWidgets('MainScreen should initialize successfully', (WidgetTester tester) async {
+  testWidgets('MainScreen should initialize successfully', (
+    WidgetTester tester,
+  ) async {
     // We only test constructor to avoid full DI container setup for UI tests
     final widget = MainScreen(delegate: tDelegate);
     expect(widget.delegate, equals(tDelegate));
@@ -88,8 +90,7 @@ void main() {
     });
 
     test('nothing when the names are the same', () {
-      expect(freshProfileFor(tDelegate, [copy(tDelegate)]),
-          isNull);
+      expect(freshProfileFor(tDelegate, [copy(tDelegate)]), isNull);
     });
 
     test('ignores copies in another organization', () {

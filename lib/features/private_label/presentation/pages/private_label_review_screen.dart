@@ -35,7 +35,8 @@ class PrivateLabelReviewScreen extends StatelessWidget {
       stream: sl<PrivateLabelPermissionsRemoteDataSource>()
           .streamUserPermissions(delegate.uid),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -55,12 +56,14 @@ class PrivateLabelReviewScreen extends StatelessWidget {
   Widget _buildContent(BuildContext context) {
     return BlocProvider<PrivateLabelReviewBloc>(
       create: (_) => sl<PrivateLabelReviewBloc>()
-        ..add(PrivateLabelReviewStarted(
-          organizationUID: delegate.organizationUID,
-          companyUID: delegate.companyUID,
-          reviewerUid: delegate.uid,
-          reviewerName: delegate.fullName,
-        )),
+        ..add(
+          PrivateLabelReviewStarted(
+            organizationUID: delegate.organizationUID,
+            companyUID: delegate.companyUID,
+            reviewerUid: delegate.uid,
+            reviewerName: delegate.fullName,
+          ),
+        ),
       child: _ReviewView(delegate: delegate),
     );
   }
@@ -71,7 +74,11 @@ class _ReviewView extends StatelessWidget {
 
   const _ReviewView({required this.delegate});
 
-  Future<void> _handleEdit(BuildContext context, PrivateLabelAudit audit, List<PrivateLabelProduct> products) async {
+  Future<void> _handleEdit(
+    BuildContext context,
+    PrivateLabelAudit audit,
+    List<PrivateLabelProduct> products,
+  ) async {
     final bloc = context.read<PrivateLabelReviewBloc>();
     final updated = await showPrivateLabelAuditEditSheet(
       context: context,
@@ -83,7 +90,10 @@ class _ReviewView extends StatelessWidget {
     }
   }
 
-  Future<void> _handleDelete(BuildContext context, PrivateLabelAudit audit) async {
+  Future<void> _handleDelete(
+    BuildContext context,
+    PrivateLabelAudit audit,
+  ) async {
     final bloc = context.read<PrivateLabelReviewBloc>();
     final confirmed = await confirmPrivateLabelAuditDeletion(
       context: context,
@@ -94,7 +104,11 @@ class _ReviewView extends StatelessWidget {
     }
   }
 
-  Future<void> _openAudit(BuildContext context, PrivateLabelAudit audit, List<PrivateLabelProduct> products) async {
+  Future<void> _openAudit(
+    BuildContext context,
+    PrivateLabelAudit audit,
+    List<PrivateLabelProduct> products,
+  ) async {
     final bloc = context.read<PrivateLabelReviewBloc>();
     final decision = await showPrivateLabelReviewSheet(
       context: context,
@@ -104,18 +118,25 @@ class _ReviewView extends StatelessWidget {
       onDelete: () => bloc.add(PrivateLabelReviewAuditDeleted(audit)),
     );
     if (decision == null) return;
-    bloc.add(PrivateLabelReviewDecisionSubmitted(
-      auditId: audit.id,
-      status: decision.status,
-      notes: decision.notes,
-    ));
+    bloc.add(
+      PrivateLabelReviewDecisionSubmitted(
+        auditId: audit.id,
+        status: decision.status,
+        notes: decision.notes,
+      ),
+    );
   }
 
-  Future<void> _showDateFilterSheet(BuildContext context, String? currentDate) async {
+  Future<void> _showDateFilterSheet(
+    BuildContext context,
+    String? currentDate,
+  ) async {
     final bloc = context.read<PrivateLabelReviewBloc>();
     final now = DateTime.now();
     final todayKey = PrivateLabelDates.dayKey(now);
-    final yesterdayKey = PrivateLabelDates.dayKey(now.subtract(const Duration(days: 1)));
+    final yesterdayKey = PrivateLabelDates.dayKey(
+      now.subtract(const Duration(days: 1)),
+    );
 
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width > 768;
@@ -136,8 +157,8 @@ class _ReviewView extends StatelessWidget {
                 Text(
                   'فلترة التوثيقات بالتاريخ',
                   style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
@@ -148,10 +169,14 @@ class _ReviewView extends StatelessWidget {
               Icons.all_inclusive_rounded,
               color: currentDate == null ? cs.primary : cs.onSurfaceVariant,
             ),
-            title: const Text('جميع التواريخ (قائمة الانتظار الكاملة)',
-                style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'جميع التواريخ (قائمة الانتظار الكاملة)',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text('عرض كافة التوثيقات دون التقيد بيوم محدد'),
-            trailing: currentDate == null ? Icon(Icons.check_rounded, color: cs.primary) : null,
+            trailing: currentDate == null
+                ? Icon(Icons.check_rounded, color: cs.primary)
+                : null,
             onTap: () {
               Navigator.of(ctx).pop();
               bloc.add(const PrivateLabelReviewDateChanged(null));
@@ -164,7 +189,9 @@ class _ReviewView extends StatelessWidget {
             ),
             title: const Text('توثيقات اليوم (النهارده)'),
             subtitle: Text(todayKey),
-            trailing: currentDate == todayKey ? Icon(Icons.check_rounded, color: cs.primary) : null,
+            trailing: currentDate == todayKey
+                ? Icon(Icons.check_rounded, color: cs.primary)
+                : null,
             onTap: () {
               Navigator.of(ctx).pop();
               bloc.add(PrivateLabelReviewDateChanged(todayKey));
@@ -173,11 +200,15 @@ class _ReviewView extends StatelessWidget {
           ListTile(
             leading: Icon(
               Icons.history_rounded,
-              color: currentDate == yesterdayKey ? cs.primary : cs.onSurfaceVariant,
+              color: currentDate == yesterdayKey
+                  ? cs.primary
+                  : cs.onSurfaceVariant,
             ),
             title: const Text('توثيقات أمس'),
             subtitle: Text(yesterdayKey),
-            trailing: currentDate == yesterdayKey ? Icon(Icons.check_rounded, color: cs.primary) : null,
+            trailing: currentDate == yesterdayKey
+                ? Icon(Icons.check_rounded, color: cs.primary)
+                : null,
             onTap: () {
               Navigator.of(ctx).pop();
               bloc.add(PrivateLabelReviewDateChanged(yesterdayKey));
@@ -189,7 +220,9 @@ class _ReviewView extends StatelessWidget {
             trailing: const Icon(Icons.chevron_left_rounded),
             onTap: () async {
               Navigator.of(ctx).pop();
-              final initial = currentDate != null ? PrivateLabelDates.parseDayKey(currentDate) : now;
+              final initial = currentDate != null
+                  ? PrivateLabelDates.parseDayKey(currentDate)
+                  : now;
               final picked = await showDatePicker(
                 context: context,
                 initialDate: initial,
@@ -197,7 +230,11 @@ class _ReviewView extends StatelessWidget {
                 lastDate: now,
               );
               if (picked != null) {
-                bloc.add(PrivateLabelReviewDateChanged(PrivateLabelDates.dayKey(picked)));
+                bloc.add(
+                  PrivateLabelReviewDateChanged(
+                    PrivateLabelDates.dayKey(picked),
+                  ),
+                );
               }
             },
           ),
@@ -210,7 +247,9 @@ class _ReviewView extends StatelessWidget {
       await showDialog(
         context: context,
         builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Padding(
@@ -230,7 +269,9 @@ class _ReviewView extends StatelessWidget {
         ),
         builder: (ctx) => SafeArea(
           child: Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            ),
             child: buildSheetContent(ctx),
           ),
         ),
@@ -243,10 +284,13 @@ class _ReviewView extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
 
     return BlocListener<PrivateLabelReviewBloc, PrivateLabelReviewState>(
-      listenWhen: (p, c) => c.feedback != null && p.feedback?.id != c.feedback?.id,
+      listenWhen: (p, c) =>
+          c.feedback != null && p.feedback?.id != c.feedback?.id,
       listener: (context, state) {
         final f = state.feedback!;
-        f.isError ? AppSnackBar.showError(context, f.message) : AppSnackBar.showSuccess(context, f.message);
+        f.isError
+            ? AppSnackBar.showError(context, f.message)
+            : AppSnackBar.showSuccess(context, f.message);
       },
       child: Scaffold(
         backgroundColor: cs.surface,
@@ -265,9 +309,9 @@ class _ReviewView extends StatelessWidget {
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.normal,
-                        ),
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.normal,
+                    ),
                   ),
                 ],
               );
@@ -303,7 +347,8 @@ class _ReviewView extends StatelessWidget {
                 final bloc = context.read<PrivateLabelReviewBloc>();
                 await Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => PrivateLabelCatalogScreen(delegate: delegate),
+                    builder: (_) =>
+                        PrivateLabelCatalogScreen(delegate: delegate),
                   ),
                 );
                 if (context.mounted) {
@@ -314,8 +359,9 @@ class _ReviewView extends StatelessWidget {
             IconButton(
               tooltip: 'تحديث',
               icon: const Icon(Icons.refresh_rounded),
-              onPressed: () =>
-                  context.read<PrivateLabelReviewBloc>().add(const PrivateLabelReviewRefreshRequested()),
+              onPressed: () => context.read<PrivateLabelReviewBloc>().add(
+                const PrivateLabelReviewRefreshRequested(),
+              ),
             ),
             const SizedBox(width: 4),
           ],
@@ -327,8 +373,13 @@ class _ReviewView extends StatelessWidget {
                 final bloc = context.read<PrivateLabelReviewBloc>()
                   ..add(const PrivateLabelReviewRefreshRequested());
                 await bloc.stream
-                    .firstWhere((s) => s.status != PrivateLabelReviewStatusView.loading)
-                    .timeout(const Duration(seconds: 20), onTimeout: () => bloc.state);
+                    .firstWhere(
+                      (s) => s.status != PrivateLabelReviewStatusView.loading,
+                    )
+                    .timeout(
+                      const Duration(seconds: 20),
+                      onTimeout: () => bloc.state,
+                    );
               },
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -365,18 +416,30 @@ class _ReviewView extends StatelessWidget {
   }
 
   static Widget _centered(Widget child) => Center(
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: child),
-      );
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1100),
+      child: child,
+    ),
+  );
 
-  List<Widget> _body(BuildContext context, PrivateLabelReviewState state, bool desktop) {
+  List<Widget> _body(
+    BuildContext context,
+    PrivateLabelReviewState state,
+    bool desktop,
+  ) {
     final cs = Theme.of(context).colorScheme;
 
-    if (state.status == PrivateLabelReviewStatusView.loading && state.audits.isEmpty) {
+    if (state.status == PrivateLabelReviewStatusView.loading &&
+        state.audits.isEmpty) {
       return const [
-        SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator())),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
       ];
     }
-    if (state.status == PrivateLabelReviewStatusView.failure && state.audits.isEmpty) {
+    if (state.status == PrivateLabelReviewStatusView.failure &&
+        state.audits.isEmpty) {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
@@ -397,7 +460,9 @@ class _ReviewView extends StatelessWidget {
 
       final String emptyTitle;
       if (isAll) {
-        emptyTitle = hasDate ? 'لا توجد توثيقات مرفوعة في هذا اليوم' : 'لا توجد أي توثيقات مرفوعة حالياً';
+        emptyTitle = hasDate
+            ? 'لا توجد توثيقات مرفوعة في هذا اليوم'
+            : 'لا توجد أي توثيقات مرفوعة حالياً';
       } else if (isPending) {
         emptyTitle = 'تمت مراجعة جميع التوثيقات بنجاح';
       } else if (state.filter == PrivateLabelReviewFilter.priceIssues) {
@@ -410,7 +475,9 @@ class _ReviewView extends StatelessWidget {
         SliverFillRemaining(
           hasScrollBody: false,
           child: _Empty(
-            icon: isPending ? Icons.check_circle_outline_rounded : (isAll ? Icons.inbox_rounded : Icons.task_alt_rounded),
+            icon: isPending
+                ? Icons.check_circle_outline_rounded
+                : (isAll ? Icons.inbox_rounded : Icons.task_alt_rounded),
             iconColor: isPending ? cs.primary : cs.onSurfaceVariant,
             title: emptyTitle,
           ),
@@ -562,7 +629,9 @@ class _StatusFilterDropdown extends StatelessWidget {
                     child: Text(
                       _labelFor(f),
                       style: TextStyle(
-                        fontWeight: current == f ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: current == f
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                         color: current == f ? cs.primary : cs.onSurface,
                       ),
                     ),
@@ -590,11 +659,7 @@ class _StatusFilterDropdown extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                _iconFor(current),
-                size: 18,
-                color: cs.primary,
-              ),
+              Icon(_iconFor(current), size: 18, color: cs.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -678,7 +743,8 @@ class _BranchFilterButton extends StatelessWidget {
       child: PopupMenuButton<String?>(
         tooltip: 'فلترة بفروع فتح الله',
         offset: const Offset(0, 48),
-        onSelected: (branch) => bloc.add(PrivateLabelReviewBranchSelected(branch)),
+        onSelected: (branch) =>
+            bloc.add(PrivateLabelReviewBranchSelected(branch)),
         itemBuilder: (context) => [
           PopupMenuItem<String?>(
             value: null,
@@ -687,9 +753,13 @@ class _BranchFilterButton extends StatelessWidget {
                 Icon(Icons.storefront_rounded, size: 18, color: cs.primary),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text('كل الفروع', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'كل الفروع',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
-                if (selected == null) Icon(Icons.check_rounded, size: 18, color: cs.primary),
+                if (selected == null)
+                  Icon(Icons.check_rounded, size: 18, color: cs.primary),
               ],
             ),
           ),
@@ -699,13 +769,19 @@ class _BranchFilterButton extends StatelessWidget {
               value: b,
               child: Row(
                 children: [
-                  Icon(Icons.storefront_outlined, size: 18, color: cs.onSurfaceVariant),
+                  Icon(
+                    Icons.storefront_outlined,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       b,
                       style: TextStyle(
-                        fontWeight: selected == b ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: selected == b
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -723,10 +799,14 @@ class _BranchFilterButton extends StatelessWidget {
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: selected != null ? cs.primary.withValues(alpha: 0.08) : cs.surfaceContainerLow,
+            color: selected != null
+                ? cs.primary.withValues(alpha: 0.08)
+                : cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected != null ? cs.primary.withValues(alpha: 0.6) : cs.outlineVariant,
+              color: selected != null
+                  ? cs.primary.withValues(alpha: 0.6)
+                  : cs.outlineVariant,
             ),
           ),
           child: Row(
@@ -774,15 +854,18 @@ class _ProductFilterButton extends StatelessWidget {
     final bloc = context.read<PrivateLabelReviewBloc>();
     final availableProducts = state.allAvailableProducts.isNotEmpty
         ? state.allAvailableProducts
-        : PrivateLabelProduct.defaultCatalog('fathalla').map((p) => p.name).toList();
+        : PrivateLabelProduct.defaultCatalog(
+            'fathalla',
+          ).map((p) => p.name).toList();
     final selected = state.selectedProduct;
     final selectedCatalogProduct = selected == null
         ? null
         : (state.productForName(selected) ??
-            PrivateLabelProduct.defaultCatalog('fathalla')
-                .where((p) => p.name == selected)
-                .firstOrNull);
-    final hasThumb = selectedCatalogProduct?.imageUrl != null &&
+              PrivateLabelProduct.defaultCatalog(
+                'fathalla',
+              ).where((p) => p.name == selected).firstOrNull);
+    final hasThumb =
+        selectedCatalogProduct?.imageUrl != null &&
         selectedCatalogProduct!.imageUrl!.trim().isNotEmpty;
 
     return Theme(
@@ -799,7 +882,8 @@ class _ProductFilterButton extends StatelessWidget {
       child: PopupMenuButton<String?>(
         tooltip: 'فلترة بمنتجات الكتالوج',
         offset: const Offset(0, 48),
-        onSelected: (productName) => bloc.add(PrivateLabelReviewProductSelected(productName)),
+        onSelected: (productName) =>
+            bloc.add(PrivateLabelReviewProductSelected(productName)),
         itemBuilder: (context) => [
           PopupMenuItem<String?>(
             value: null,
@@ -808,9 +892,15 @@ class _ProductFilterButton extends StatelessWidget {
                 Icon(Icons.inventory_2_rounded, size: 18, color: cs.primary),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text('كل المنتجات', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'كل المنتجات',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
-                _CountBadge(count: state.countForProduct(null), isActive: selected == null),
+                _CountBadge(
+                  count: state.countForProduct(null),
+                  isActive: selected == null,
+                ),
                 if (selected == null) ...[
                   const SizedBox(width: 8),
                   Icon(Icons.check_rounded, size: 18, color: cs.primary),
@@ -826,10 +916,14 @@ class _ProductFilterButton extends StatelessWidget {
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: selected != null ? cs.primary.withValues(alpha: 0.08) : cs.surfaceContainerLow,
+            color: selected != null
+                ? cs.primary.withValues(alpha: 0.08)
+                : cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected != null ? cs.primary.withValues(alpha: 0.6) : cs.outlineVariant,
+              color: selected != null
+                  ? cs.primary.withValues(alpha: 0.6)
+                  : cs.outlineVariant,
             ),
           ),
           child: Row(
@@ -840,10 +934,14 @@ class _ProductFilterButton extends StatelessWidget {
                   height: 22,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.5),
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: PrivateLabelImage(path: selectedCatalogProduct.imageUrl!),
+                  child: PrivateLabelImage(
+                    path: selectedCatalogProduct.imageUrl!,
+                  ),
                 )
               else
                 Icon(
@@ -881,12 +979,14 @@ class _ProductFilterButton extends StatelessWidget {
     String pName,
     bool isSelected,
   ) {
-    final catalogProd = state.productForName(pName) ??
-        PrivateLabelProduct.defaultCatalog('fathalla')
-            .where((p) => p.name == pName)
-            .firstOrNull;
+    final catalogProd =
+        state.productForName(pName) ??
+        PrivateLabelProduct.defaultCatalog(
+          'fathalla',
+        ).where((p) => p.name == pName).firstOrNull;
     final itemHasImage =
-        catalogProd?.imageUrl != null && catalogProd!.imageUrl!.trim().isNotEmpty;
+        catalogProd?.imageUrl != null &&
+        catalogProd!.imageUrl!.trim().isNotEmpty;
     return PopupMenuItem<String?>(
       value: pName,
       child: Row(
@@ -897,13 +997,19 @@ class _ProductFilterButton extends StatelessWidget {
               height: 24,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.5),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: PrivateLabelImage(path: catalogProd.imageUrl!),
             )
           else
-            Icon(Icons.inventory_2_outlined, size: 18, color: cs.onSurfaceVariant),
+            Icon(
+              Icons.inventory_2_outlined,
+              size: 18,
+              color: cs.onSurfaceVariant,
+            ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -956,7 +1062,8 @@ class _MarketerFilterButton extends StatelessWidget {
       child: PopupMenuButton<String?>(
         tooltip: 'فلترة بالمسوّق',
         offset: const Offset(0, 48),
-        onSelected: (marketer) => bloc.add(PrivateLabelReviewMarketerSelected(marketer)),
+        onSelected: (marketer) =>
+            bloc.add(PrivateLabelReviewMarketerSelected(marketer)),
         itemBuilder: (context) => [
           PopupMenuItem<String?>(
             value: null,
@@ -965,9 +1072,13 @@ class _MarketerFilterButton extends StatelessWidget {
                 Icon(Icons.groups_rounded, size: 18, color: cs.primary),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text('كل المسوّقين', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'كل المسوّقين',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
-                if (selected == null) Icon(Icons.check_rounded, size: 18, color: cs.primary),
+                if (selected == null)
+                  Icon(Icons.check_rounded, size: 18, color: cs.primary),
               ],
             ),
           ),
@@ -977,13 +1088,19 @@ class _MarketerFilterButton extends StatelessWidget {
               value: m,
               child: Row(
                 children: [
-                  Icon(Icons.person_outline_rounded, size: 18, color: cs.onSurfaceVariant),
+                  Icon(
+                    Icons.person_outline_rounded,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       m,
                       style: TextStyle(
-                        fontWeight: selected == m ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: selected == m
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1001,10 +1118,14 @@ class _MarketerFilterButton extends StatelessWidget {
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: selected != null ? cs.primary.withValues(alpha: 0.08) : cs.surfaceContainerLow,
+            color: selected != null
+                ? cs.primary.withValues(alpha: 0.08)
+                : cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected != null ? cs.primary.withValues(alpha: 0.6) : cs.outlineVariant,
+              color: selected != null
+                  ? cs.primary.withValues(alpha: 0.6)
+                  : cs.outlineVariant,
             ),
           ),
           child: Row(
@@ -1051,14 +1172,21 @@ class _SummaryStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final bloc = context.read<PrivateLabelReviewBloc>();
-    final branches = state.filteredAudits.map((a) => a.branchName).toSet().length;
-    final marketers = state.filteredAudits.map((a) => a.delegateUid).toSet().length;
+    final branches = state.filteredAudits
+        .map((a) => a.branchName)
+        .toSet()
+        .length;
+    final marketers = state.filteredAudits
+        .map((a) => a.delegateUid)
+        .toSet()
+        .length;
     final issues = state.countFor(PrivateLabelReviewFilter.priceIssues);
 
     return AnimatedSwitcher(
       duration: AppMotionDurations.medium1,
       reverseDuration: AppMotionDurations.short3,
-      child: state.audits.isEmpty &&
+      child:
+          state.audits.isEmpty &&
               state.selectedBranch == null &&
               state.selectedProduct == null &&
               state.selectedMarketer == null
@@ -1071,20 +1199,36 @@ class _SummaryStrip extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _Metric(icon: Icons.storefront_rounded, label: '$branches فرع', color: cs.primary),
-                _Metric(icon: Icons.groups_rounded, label: '$marketers مسوّق', color: cs.primary),
+                _Metric(
+                  icon: Icons.storefront_rounded,
+                  label: '$branches فرع',
+                  color: cs.primary,
+                ),
+                _Metric(
+                  icon: Icons.groups_rounded,
+                  label: '$marketers مسوّق',
+                  color: cs.primary,
+                ),
                 _Metric(
                   icon: Icons.photo_library_rounded,
                   label: '${state.filteredAudits.length} توثيق',
                   color: cs.primary,
                 ),
                 if (issues > 0)
-                  _Metric(icon: Icons.price_change_rounded, label: '$issues مخالفة سعر', color: cs.tertiary),
+                  _Metric(
+                    icon: Icons.price_change_rounded,
+                    label: '$issues مخالفة سعر',
+                    color: cs.tertiary,
+                  ),
 
                 // Active date chip
                 if (state.date != null)
                   InputChip(
-                    avatar: Icon(Icons.calendar_month_rounded, size: 16, color: cs.primary),
+                    avatar: Icon(
+                      Icons.calendar_month_rounded,
+                      size: 16,
+                      color: cs.primary,
+                    ),
                     label: Text(
                       state.date == PrivateLabelDates.dayKey(DateTime.now())
                           ? 'تاريخ: النهارده'
@@ -1092,34 +1236,51 @@ class _SummaryStrip extends StatelessWidget {
                     ),
                     deleteIcon: const Icon(Icons.close_rounded, size: 16),
                     tooltip: 'إلغاء فلترة التاريخ وعرض كل التواريخ',
-                    onDeleted: () => bloc.add(const PrivateLabelReviewDateChanged(null)),
+                    onDeleted: () =>
+                        bloc.add(const PrivateLabelReviewDateChanged(null)),
                   ),
 
                 // Active branch filter chip
                 if (state.selectedBranch != null)
                   InputChip(
-                    avatar: Icon(Icons.storefront_rounded, size: 16, color: cs.primary),
+                    avatar: Icon(
+                      Icons.storefront_rounded,
+                      size: 16,
+                      color: cs.primary,
+                    ),
                     label: Text('فرع: ${state.selectedBranch}'),
                     deleteIcon: const Icon(Icons.close_rounded, size: 16),
-                    onDeleted: () => bloc.add(const PrivateLabelReviewBranchSelected(null)),
+                    onDeleted: () =>
+                        bloc.add(const PrivateLabelReviewBranchSelected(null)),
                   ),
 
                 // Active product filter chip
                 if (state.selectedProduct != null)
                   InputChip(
-                    avatar: Icon(Icons.inventory_2_rounded, size: 16, color: cs.primary),
+                    avatar: Icon(
+                      Icons.inventory_2_rounded,
+                      size: 16,
+                      color: cs.primary,
+                    ),
                     label: Text('منتج: ${state.selectedProduct}'),
                     deleteIcon: const Icon(Icons.close_rounded, size: 16),
-                    onDeleted: () => bloc.add(const PrivateLabelReviewProductSelected(null)),
+                    onDeleted: () =>
+                        bloc.add(const PrivateLabelReviewProductSelected(null)),
                   ),
 
                 // Active marketer filter chip
                 if (state.selectedMarketer != null)
                   InputChip(
-                    avatar: Icon(Icons.person_rounded, size: 16, color: cs.primary),
+                    avatar: Icon(
+                      Icons.person_rounded,
+                      size: 16,
+                      color: cs.primary,
+                    ),
                     label: Text('مسوّق: ${state.selectedMarketer}'),
                     deleteIcon: const Icon(Icons.close_rounded, size: 16),
-                    onDeleted: () => bloc.add(const PrivateLabelReviewMarketerSelected(null)),
+                    onDeleted: () => bloc.add(
+                      const PrivateLabelReviewMarketerSelected(null),
+                    ),
                   ),
               ],
             ),
@@ -1151,10 +1312,10 @@ class _Metric extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: cs.onSurface,
+            ),
           ),
         ],
       ),
@@ -1187,7 +1348,9 @@ class _BranchGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final pending = audits.where((a) => a.reviewStatus == PrivateLabelReviewStatus.pending).length;
+    final pending = audits
+        .where((a) => a.reviewStatus == PrivateLabelReviewStatus.pending)
+        .length;
 
     final tiles = [
       for (final a in audits)
@@ -1213,15 +1376,19 @@ class _BranchGroup extends StatelessWidget {
               Expanded(
                 child: Text(
                   branch,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.bold, color: cs.onSurface),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: cs.onSurface,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               Text(
                 '${audits.length} توثيق${pending > 0 ? ' • $pending بانتظار المراجعة' : ''}',
-                style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1233,7 +1400,9 @@ class _BranchGroup extends StatelessWidget {
               return Wrap(
                 spacing: 12,
                 runSpacing: 10,
-                children: [for (final t in tiles) SizedBox(width: itemWidth, child: t)],
+                children: [
+                  for (final t in tiles) SizedBox(width: itemWidth, child: t),
+                ],
               );
             },
           )
@@ -1249,7 +1418,11 @@ class _Empty extends StatelessWidget {
   final Color iconColor;
   final String title;
 
-  const _Empty({required this.icon, required this.iconColor, required this.title});
+  const _Empty({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1265,7 +1438,9 @@ class _Empty extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

@@ -21,13 +21,18 @@ class ConnectivityStatus {
     if (_started) return;
     _started = true;
     try {
-      SharedPreferences.getInstance().then((p) {
-        final ms = p.getInt(_prefsKey);
-        if (ms != null && lastOnlineAt.value == null) {
-          lastOnlineAt.value = DateTime.fromMillisecondsSinceEpoch(ms);
-        }
-      }).catchError((_) {});
-      _sub = Connectivity().onConnectivityChanged.listen(_apply, onError: (_) {});
+      SharedPreferences.getInstance()
+          .then((p) {
+            final ms = p.getInt(_prefsKey);
+            if (ms != null && lastOnlineAt.value == null) {
+              lastOnlineAt.value = DateTime.fromMillisecondsSinceEpoch(ms);
+            }
+          })
+          .catchError((_) {});
+      _sub = Connectivity().onConnectivityChanged.listen(
+        _apply,
+        onError: (_) {},
+      );
       recheck();
     } catch (_) {
       // Plugin unavailable (tests): stay "online".

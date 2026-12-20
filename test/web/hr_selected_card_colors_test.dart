@@ -100,25 +100,26 @@ void main() {
   });
 
   group('attendance tab KPI cards', () {
-    testWidgets('web: selected card is primaryContainer, not the status color', (
-      t,
-    ) async {
-      final cs = await _pumpTab(t, web: true);
+    testWidgets(
+      'web: selected card is primaryContainer, not the status color',
+      (t) async {
+        final cs = await _pumpTab(t, web: true);
 
-      expect(_cardOf(t, 'إجمالي').color, cs.primaryContainer);
-      expect(_cardOf(t, 'لم يحضر').color, isNot(cs.primaryContainer));
+        expect(_cardOf(t, 'إجمالي').color, cs.primaryContainer);
+        expect(_cardOf(t, 'لم يحضر').color, isNot(cs.primaryContainer));
 
-      await t.tap(find.text('لم يحضر').first);
-      await t.pump(const Duration(milliseconds: 400));
-      final absent = _cardOf(t, 'لم يحضر');
-      expect(absent.color, cs.primaryContainer);
-      expect((absent.border! as Border).top.color, cs.primary);
-      expect(_cardOf(t, 'إجمالي').color, isNot(cs.primaryContainer));
+        await t.tap(find.text('لم يحضر').first);
+        await t.pump(const Duration(milliseconds: 400));
+        final absent = _cardOf(t, 'لم يحضر');
+        expect(absent.color, cs.primaryContainer);
+        expect((absent.border! as Border).top.color, cs.primary);
+        expect(_cardOf(t, 'إجمالي').color, isNot(cs.primaryContainer));
 
-      final title = t.widget<Text>(find.text('لم يحضر').first);
-      expect(title.style?.color, cs.onPrimaryContainer);
-      expect(t.takeException(), isNull);
-    });
+        final title = t.widget<Text>(find.text('لم يحضر').first);
+        expect(title.style?.color, cs.onPrimaryContainer);
+        expect(t.takeException(), isNull);
+      },
+    );
 
     // TAS-602 review: no text below 12 on HR web (TAS-141/163).
     testWidgets('web: no text below 12 at 1280', (t) async {
@@ -161,7 +162,10 @@ void main() {
     ).readAsStringSync();
     final start = source.indexOf('Widget _buildFilterButtonGroup(');
     expect(start, isNonNegative);
-    final body = source.substring(start, source.indexOf('Widget _buildRequestCard(', start));
+    final body = source.substring(
+      start,
+      source.indexOf('Widget _buildRequestCard(', start),
+    );
     expect(body, contains('ButtonGroup<String>('));
     expect(body, contains('ButtonGroupVariant.connected'));
     expect(body, isNot(contains('HrSelectedCardColors')));

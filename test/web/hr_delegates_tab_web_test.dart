@@ -465,7 +465,10 @@ void main() {
       find.byKey(const Key('hr_delegate_add_chains_fake-d0')),
       findsNothing,
     );
-    expect(find.byKey(const Key('hr_delegate_actions_fake-d0')), findsOneWidget);
+    expect(
+      find.byKey(const Key('hr_delegate_actions_fake-d0')),
+      findsOneWidget,
+    );
     // «إضافة سلسلة» moved to the home chains card (TAS-117).
     expect(find.byKey(const Key('hr_add_company_chains')), findsNothing);
     expect(
@@ -629,7 +632,10 @@ void main() {
     expect(t.getSize(card).height, lessThan(140));
     // The weekly chip shows its full label inside the card.
     final leave = find.byKey(const Key('hr_delegate_leave_fake-d0'));
-    final label = find.descendant(of: leave, matching: find.text('أسبوعية فقط'));
+    final label = find.descendant(
+      of: leave,
+      matching: find.text('أسبوعية فقط'),
+    );
     expect(label, findsOneWidget);
     final para = t.renderObject<RenderParagraph>(label);
     expect(para.didExceedMaxLines, isFalse);
@@ -852,9 +858,7 @@ void main() {
 
   // TAS-881: known chain names in the panel follow the app language;
   // unknown names stay as they are.
-  testWidgets('approval panel: chain names follow the app language', (
-    t,
-  ) async {
+  testWidgets('approval panel: chain names follow the app language', (t) async {
     t.view.physicalSize = const Size(700, 600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);

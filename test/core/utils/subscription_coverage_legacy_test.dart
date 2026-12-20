@@ -44,7 +44,10 @@ void main() {
     });
 
     test('free_promotion spelling is covered during the promotion', () {
-      expect(covered(legacy(paymentMethod: 'free_promotion'), at: promoNow), isTrue);
+      expect(
+        covered(legacy(paymentMethod: 'free_promotion'), at: promoNow),
+        isTrue,
+      );
     });
 
     test('freePromotion without isPaid is still covered (waived)', () {
@@ -57,35 +60,102 @@ void main() {
     });
 
     test('branchReceipt / companyDeduction with isPaid are covered', () {
-      expect(covered(legacy(paymentMethod: 'branchReceipt'), at: promoNow), isTrue);
-      expect(covered(legacy(paymentMethod: 'companyDeduction'), at: promoNow), isTrue);
+      expect(
+        covered(legacy(paymentMethod: 'branchReceipt'), at: promoNow),
+        isTrue,
+      );
+      expect(
+        covered(legacy(paymentMethod: 'companyDeduction'), at: promoNow),
+        isTrue,
+      );
       SubscriptionCycleHelper.applyConfig(freePromotionLastDay: '2026-11-01');
-      expect(covered(legacy(paymentMethod: 'branchReceipt'), at: promoNow), isTrue);
+      expect(
+        covered(legacy(paymentMethod: 'branchReceipt'), at: promoNow),
+        isTrue,
+      );
     });
 
     test('legacy unpaid (isPaid false / missing) is not covered', () {
-      expect(covered(legacy(paymentMethod: 'branchReceipt', isPaid: false), at: promoNow), isFalse);
-      expect(covered(legacy(paymentMethod: 'branchReceipt', isPaid: null), at: promoNow), isFalse);
-      expect(covered(legacy(paymentMethod: 'branchReceipt', isPaid: 'true'), at: promoNow), isFalse);
+      expect(
+        covered(
+          legacy(paymentMethod: 'branchReceipt', isPaid: false),
+          at: promoNow,
+        ),
+        isFalse,
+      );
+      expect(
+        covered(
+          legacy(paymentMethod: 'branchReceipt', isPaid: null),
+          at: promoNow,
+        ),
+        isFalse,
+      );
+      expect(
+        covered(
+          legacy(paymentMethod: 'branchReceipt', isPaid: 'true'),
+          at: promoNow,
+        ),
+        isFalse,
+      );
     });
 
     test('wrong cycle is not covered', () {
-      expect(covered(legacy(cycle: '2026_H1', endDate: null), at: promoNow), isFalse);
-      expect(covered(legacy(cycle: '2027_H1', paymentMethod: 'branchReceipt', endDate: null), at: promoNow), isFalse);
-      expect(covered(legacy(paymentMethod: 'branchReceipt'), at: paidNow), isFalse);
+      expect(
+        covered(legacy(cycle: '2026_H1', endDate: null), at: promoNow),
+        isFalse,
+      );
+      expect(
+        covered(
+          legacy(
+            cycle: '2027_H1',
+            paymentMethod: 'branchReceipt',
+            endDate: null,
+          ),
+          at: promoNow,
+        ),
+        isFalse,
+      );
+      expect(
+        covered(legacy(paymentMethod: 'branchReceipt'), at: paidNow),
+        isFalse,
+      );
     });
 
     test('expired endDate is not covered', () {
-      final m = legacy(paymentMethod: 'branchReceipt', endDate: '2026-11-17T23:59:59.000');
+      final m = legacy(
+        paymentMethod: 'branchReceipt',
+        endDate: '2026-11-17T23:59:59.000',
+      );
       expect(covered(m, at: promoNow), isFalse);
       // Zoned and DateTime forms.
-      expect(covered(legacy(paymentMethod: 'branchReceipt', endDate: '2026-11-17T21:59:59Z'), at: promoNow), isFalse);
-      expect(covered(legacy(paymentMethod: 'branchReceipt', endDate: DateTime.utc(2026, 11, 17)), at: promoNow), isFalse);
+      expect(
+        covered(
+          legacy(
+            paymentMethod: 'branchReceipt',
+            endDate: '2026-11-17T21:59:59Z',
+          ),
+          at: promoNow,
+        ),
+        isFalse,
+      );
+      expect(
+        covered(
+          legacy(
+            paymentMethod: 'branchReceipt',
+            endDate: DateTime.utc(2026, 11, 17),
+          ),
+          at: promoNow,
+        ),
+        isFalse,
+      );
     });
 
     test('endDate later today (Cairo) is still covered', () {
       // 18 Nov 23:59:59 Cairo vs 12:00 Cairo now.
-      expect(covered(legacy(endDate: '2026-11-18T23:59:59.000'), at: promoNow), isTrue);
+      expect(
+        covered(legacy(endDate: '2026-11-18T23:59:59.000'), at: promoNow),
+        isTrue,
+      );
     });
 
     test('31 Dec 23:59 Cairo covered, 1 Jan 2027 00:01 Cairo not', () {
@@ -106,18 +176,39 @@ void main() {
 
     test('status active only is not covered', () {
       expect(covered({'status': 'active'}, at: promoNow), isFalse);
-      expect(covered({'status': 'active', 'cycle': '2026_H2'}, at: promoNow), isFalse);
+      expect(
+        covered({'status': 'active', 'cycle': '2026_H2'}, at: promoNow),
+        isFalse,
+      );
     });
   });
 
   group('new shape (unchanged)', () {
     test('paid in current period is covered', () {
-      expect(covered({'paymentStatus': 'paid', 'periodCode': '2027_H1'}, at: paidNow), isTrue);
+      expect(
+        covered({
+          'paymentStatus': 'paid',
+          'periodCode': '2027_H1',
+        }, at: paidNow),
+        isTrue,
+      );
     });
 
     test('paid in another period is not covered', () {
-      expect(covered({'paymentStatus': 'paid', 'periodCode': '2026_H2'}, at: paidNow), isFalse);
-      expect(covered({'paymentStatus': 'paid', 'periodCode': '2027_H2'}, at: paidNow), isFalse);
+      expect(
+        covered({
+          'paymentStatus': 'paid',
+          'periodCode': '2026_H2',
+        }, at: paidNow),
+        isFalse,
+      );
+      expect(
+        covered({
+          'paymentStatus': 'paid',
+          'periodCode': '2027_H2',
+        }, at: paidNow),
+        isFalse,
+      );
     });
 
     test('waived covered only during the promotion', () {
@@ -128,8 +219,21 @@ void main() {
     });
 
     test('pending / failed are not covered, legacy fields ignored', () {
-      expect(covered({'paymentStatus': 'pending', 'periodCode': '2027_H1', 'isPaid': true}, at: paidNow), isFalse);
-      expect(covered({'paymentStatus': 'failed', 'periodCode': '2027_H1'}, at: paidNow), isFalse);
+      expect(
+        covered({
+          'paymentStatus': 'pending',
+          'periodCode': '2027_H1',
+          'isPaid': true,
+        }, at: paidNow),
+        isFalse,
+      );
+      expect(
+        covered({
+          'paymentStatus': 'failed',
+          'periodCode': '2027_H1',
+        }, at: paidNow),
+        isFalse,
+      );
     });
 
     test('missing period is not covered', () {
@@ -139,12 +243,41 @@ void main() {
 
   group('nextSubscription', () {
     test('legacy next map for the current period counts', () {
-      expect(covered(null, at: paidNow, next: legacy(cycle: '2027_H1', paymentMethod: 'branchReceipt', endDate: '2027-06-30T23:59:59.000')), isTrue);
+      expect(
+        covered(
+          null,
+          at: paidNow,
+          next: legacy(
+            cycle: '2027_H1',
+            paymentMethod: 'branchReceipt',
+            endDate: '2027-06-30T23:59:59.000',
+          ),
+        ),
+        isTrue,
+      );
     });
 
     test('next map for a future period does not count as current', () {
-      expect(covered(legacy(paymentMethod: 'branchReceipt', isPaid: false), at: promoNow, next: legacy(cycle: '2027_H1', paymentMethod: 'branchReceipt', endDate: null)), isFalse);
-      expect(covered(null, at: promoNow, next: {'paymentStatus': 'paid', 'periodCode': '2027_H1'}), isFalse);
+      expect(
+        covered(
+          legacy(paymentMethod: 'branchReceipt', isPaid: false),
+          at: promoNow,
+          next: legacy(
+            cycle: '2027_H1',
+            paymentMethod: 'branchReceipt',
+            endDate: null,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        covered(
+          null,
+          at: promoNow,
+          next: {'paymentStatus': 'paid', 'periodCode': '2027_H1'},
+        ),
+        isFalse,
+      );
     });
   });
 }

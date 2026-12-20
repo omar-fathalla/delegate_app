@@ -1402,10 +1402,22 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                 previous is! PhotoPermissionError),
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
-            showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
+            showTashilSnackBar(
+              context,
+              photoPermissionActionText(
+                AppLocalizations.of(context)!,
+                state.result,
+              ),
+            );
             _loadData();
           } else if (state is PhotoPermissionActionSuccess) {
-            showTashilSnackBar(context, photoPermissionActionText(AppLocalizations.of(context)!, state.result));
+            showTashilSnackBar(
+              context,
+              photoPermissionActionText(
+                AppLocalizations.of(context)!,
+                state.result,
+              ),
+            );
             _loadData();
           } else if (state is PhotoPermissionError ||
               state is PhotoPermissionActionFailure) {

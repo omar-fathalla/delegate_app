@@ -56,16 +56,21 @@ void main() {
     expect(BranchDisplayCache.instance.displayName('Nasr City'), 'Nasr City');
   });
 
-  test('display cache and a screen loading branches read the list once',
-      () async {
-    await BranchDisplayCache.instance.ensureLoaded();
-    // What the HR attendance tab / detail screen / audit log now call.
-    final docs = await BranchesSessionCache.load(fs);
-    expect(fs.branchCollectionCalls, 1);
-    // Same full list as a plain collection read (no narrowing of data).
-    final plain = await fs.collection('branches').get();
-    expect(docs.map((d) => d.id).toSet(), plain.docs.map((d) => d.id).toSet());
-  });
+  test(
+    'display cache and a screen loading branches read the list once',
+    () async {
+      await BranchDisplayCache.instance.ensureLoaded();
+      // What the HR attendance tab / detail screen / audit log now call.
+      final docs = await BranchesSessionCache.load(fs);
+      expect(fs.branchCollectionCalls, 1);
+      // Same full list as a plain collection read (no narrowing of data).
+      final plain = await fs.collection('branches').get();
+      expect(
+        docs.map((d) => d.id).toSet(),
+        plain.docs.map((d) => d.id).toSet(),
+      );
+    },
+  );
 
   test('registerDocs registers every branch like registerSnapshot', () async {
     final snap = await fs.collection('branches').get();
@@ -75,9 +80,6 @@ void main() {
       BranchDisplayCache.instance.infoFor('maadi')?.organizationUID,
       'org1',
     );
-    expect(
-      BranchDisplayCache.instance.infoFor('b2')?.organizationUID,
-      'org2',
-    );
+    expect(BranchDisplayCache.instance.infoFor('b2')?.organizationUID, 'org2');
   });
 }

@@ -7,7 +7,8 @@ abstract final class CloudCallableNames {
 
   /// TAS-711: the super admin approves a «يخصم من الشركة» request (bills
   /// the company) and records a collection («تم التحصيل»).
-  static const approveCompanyDeductionRequest = 'approveCompanyDeductionRequest';
+  static const approveCompanyDeductionRequest =
+      'approveCompanyDeductionRequest';
   static const settleCompanyBalance = 'settleCompanyBalance';
 
   /// TAS-727: {freeChainOnly}: is the company only in free chains (its new

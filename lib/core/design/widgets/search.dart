@@ -132,8 +132,9 @@ class _TashilSearchState extends State<TashilSearch> {
           builder: (context, _) => _controller.text.isEmpty
               ? const SizedBox.shrink()
               : IconButton(
-                  tooltip: MaterialLocalizations.of(context)
-                      .deleteButtonTooltip,
+                  tooltip: MaterialLocalizations.of(
+                    context,
+                  ).deleteButtonTooltip,
                   icon: const Icon(Icons.close),
                   onPressed: _controller.clear,
                 ),

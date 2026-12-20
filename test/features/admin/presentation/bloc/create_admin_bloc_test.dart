@@ -7,7 +7,9 @@ import 'package:delegate_app/features/admin/domain/usecases/get_organizations.da
 import 'package:delegate_app/features/admin/domain/usecases/get_companies_for_org.dart';
 
 class MockCreateAdmin extends Mock implements CreateAdmin {}
+
 class MockGetOrganizations extends Mock implements GetOrganizations {}
+
 class MockGetCompaniesForOrg extends Mock implements GetCompaniesForOrg {}
 
 void main() {
@@ -35,23 +37,27 @@ void main() {
     expect(bloc.state, isA<CreateAdminInitial>());
   });
 
-  test('should emit [CreateAdminCompaniesLoading, CreateAdminCompaniesLoaded] when LoadCompaniesForOrgRequested is added', () async {
-    final tCompanies = [
-      {'uid': 'comp_1', 'name': 'شركة أ'},
-      {'uid': 'comp_2', 'name': 'شركة ب'},
-    ];
+  test(
+    'should emit [CreateAdminCompaniesLoading, CreateAdminCompaniesLoaded] when LoadCompaniesForOrgRequested is added',
+    () async {
+      final tCompanies = [
+        {'uid': 'comp_1', 'name': 'شركة أ'},
+        {'uid': 'comp_2', 'name': 'شركة ب'},
+      ];
 
-    when(() => mockGetCompaniesForOrg.call(any()))
-        .thenAnswer((_) async => Right(tCompanies));
+      when(
+        () => mockGetCompaniesForOrg.call(any()),
+      ).thenAnswer((_) async => Right(tCompanies));
 
-    expectLater(
-      bloc.stream,
-      emitsInOrder([
-        isA<CreateAdminCompaniesLoading>(),
-        CreateAdminCompaniesLoaded(companies: tCompanies),
-      ]),
-    );
+      expectLater(
+        bloc.stream,
+        emitsInOrder([
+          isA<CreateAdminCompaniesLoading>(),
+          CreateAdminCompaniesLoaded(companies: tCompanies),
+        ]),
+      );
 
-    bloc.add(const LoadCompaniesForOrgRequested(organizationUID: 'org_123'));
-  });
+      bloc.add(const LoadCompaniesForOrgRequested(organizationUID: 'org_123'));
+    },
+  );
 }

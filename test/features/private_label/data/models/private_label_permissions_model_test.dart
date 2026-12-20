@@ -39,29 +39,32 @@ void main() {
       expect(model.updatedAt, isNotNull);
     });
 
-    test('fromMap handles alternative legacy keys (displayName, name, phone, canAccessReport, canAccessAudit)', () {
-      final map = {
-        'displayName': 'Alternative Name',
-        'phone': '01200000000',
-        'role': 'marketing_promotion',
-        'organizationId': 'org_alt',
-        'companyId': 'comp_alt',
-        'canAccessReport': true,
-        'canAccessAudit': true,
-      };
+    test(
+      'fromMap handles alternative legacy keys (displayName, name, phone, canAccessReport, canAccessAudit)',
+      () {
+        final map = {
+          'displayName': 'Alternative Name',
+          'phone': '01200000000',
+          'role': 'marketing_promotion',
+          'organizationId': 'org_alt',
+          'companyId': 'comp_alt',
+          'canAccessReport': true,
+          'canAccessAudit': true,
+        };
 
-      final model = PrivateLabelPermissionsModel.fromMap('user_legacy', map);
+        final model = PrivateLabelPermissionsModel.fromMap('user_legacy', map);
 
-      expect(model.userId, 'user_legacy');
-      expect(model.userName, 'Alternative Name');
-      expect(model.phoneNumber, '01200000000');
-      expect(model.userRole, 'marketing_promotion');
-      expect(model.organizationUID, 'org_alt');
-      expect(model.companyUID, 'comp_alt');
-      expect(model.canCapture, isFalse);
-      expect(model.canViewReports, isTrue);
-      expect(model.canReviewAudit, isTrue);
-    });
+        expect(model.userId, 'user_legacy');
+        expect(model.userName, 'Alternative Name');
+        expect(model.phoneNumber, '01200000000');
+        expect(model.userRole, 'marketing_promotion');
+        expect(model.organizationUID, 'org_alt');
+        expect(model.companyUID, 'comp_alt');
+        expect(model.canCapture, isFalse);
+        expect(model.canViewReports, isTrue);
+        expect(model.canReviewAudit, isTrue);
+      },
+    );
 
     test('toMap converts model into valid map payload', () {
       const model = PrivateLabelPermissionsModel(

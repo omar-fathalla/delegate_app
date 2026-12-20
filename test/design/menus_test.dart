@@ -146,7 +146,10 @@ void main() {
           icon: Icons.more_vert,
           tooltip: 'خيارات',
           menuChildren: [
-            MenuOption(label: 'تعديل البيانات', onPressed: () => chosen = 'edit'),
+            MenuOption(
+              label: 'تعديل البيانات',
+              onPressed: () => chosen = 'edit',
+            ),
             MenuOption(label: 'حذف', onPressed: () => chosen = 'delete'),
           ],
         ),
@@ -169,8 +172,11 @@ void main() {
     await t.tap(find.text('تعديل البيانات'));
     await t.pumpAndSettle();
     expect(chosen, 'edit');
-    expect(find.bySemanticsLabel('حذف'), findsNothing,
-        reason: 'closed menu leaves the semantics tree');
+    expect(
+      find.bySemanticsLabel('حذف'),
+      findsNothing,
+      reason: 'closed menu leaves the semantics tree',
+    );
     handle.dispose();
   });
 }

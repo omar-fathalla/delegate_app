@@ -29,7 +29,8 @@ class ChainMultiSelect extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final availableIds = chains.map((c) => c.uid).toSet();
     final allSelected =
-        availableIds.isNotEmpty && availableIds.difference(selectedUids).isEmpty;
+        availableIds.isNotEmpty &&
+        availableIds.difference(selectedUids).isEmpty;
     final result = partitionSelectedChains(
       all: chains,
       selectedUids: selectedUids,
@@ -42,7 +43,9 @@ class ChainMultiSelect extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -51,12 +54,20 @@ class ChainMultiSelect extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.corporate_fare_rounded, size: 18, color: colorScheme.primary),
+                Icon(
+                  Icons.corporate_fare_rounded,
+                  size: 18,
+                  color: colorScheme.primary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    l10n?.chainPickerTitle ?? 'المنظمة / السلسلة التجارية المستهدفة',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    l10n?.chainPickerTitle ??
+                        'المنظمة / السلسلة التجارية المستهدفة',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
                   ),
                 ),
               ],
@@ -65,7 +76,10 @@ class ChainMultiSelect extends StatelessWidget {
             Text(
               l10n?.chainPickerOneSubscriptionNote ??
                   'طلب واحد، موافقة واحدة، واشتراك واحد. لا تُحتسب رسوم لكل سلسلة.',
-              style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 12,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 8),
             CheckboxListTile(
@@ -75,20 +89,28 @@ class ChainMultiSelect extends StatelessWidget {
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(
                 l10n?.chainPickerSelectAll ?? 'اختيار الكل',
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13.5,
+                ),
               ),
               value: allSelected,
               tristate: false,
               onChanged: chains.isEmpty
                   ? null
-                  : (_) => onChanged(toggleSelectAll(all: chains, selectedUids: selectedUids)),
+                  : (_) => onChanged(
+                      toggleSelectAll(all: chains, selectedUids: selectedUids),
+                    ),
             ),
             const Divider(height: 8),
             ...chains.map((chain) {
               final selected = selectedUids.contains(chain.uid);
               final max = maxSelection;
-              final atCap = !selected && max != null && result.kept.length >= max
-                  && !duplicateUids.contains(chain.uid);
+              final atCap =
+                  !selected &&
+                  max != null &&
+                  result.kept.length >= max &&
+                  !duplicateUids.contains(chain.uid);
               return CheckboxListTile(
                 key: optionKey(chain.uid),
                 contentPadding: EdgeInsets.zero,
@@ -114,7 +136,11 @@ class ChainMultiSelect extends StatelessWidget {
               Text(
                 key: warningKey,
                 warning,
-                style: TextStyle(fontSize: 12.5, color: colorScheme.error, height: 1.4),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: colorScheme.error,
+                  height: 1.4,
+                ),
               ),
             ],
           ],

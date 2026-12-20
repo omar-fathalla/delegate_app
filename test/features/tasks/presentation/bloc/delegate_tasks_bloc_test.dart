@@ -14,8 +14,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockGetDelegateTasks extends Mock implements GetDelegateTasks {}
+
 class MockUpdateTaskStatus extends Mock implements UpdateTaskStatus {}
+
 class MockUpdateTask extends Mock implements UpdateTask {}
+
 class FakeTaskEntity extends Fake implements TaskEntity {}
 
 void main() {
@@ -65,26 +68,59 @@ void main() {
   blocTest<DelegateTasksBloc, DelegateTasksState>(
     'should emit [DelegateTasksLoading, DelegateTasksLoaded] when LoadDelegateTasksRequested is added and successful',
     build: () {
-      when(() => mockGetDelegateTasks(any(), any(), any(), any(), status: any(named: 'status'), limit: any(named: 'limit'), lastDoc: any(named: 'lastDoc')))
-          .thenAnswer((_) async => Right(tTasks));
+      when(
+        () => mockGetDelegateTasks(
+          any(),
+          any(),
+          any(),
+          any(),
+          status: any(named: 'status'),
+          limit: any(named: 'limit'),
+          lastDoc: any(named: 'lastDoc'),
+        ),
+      ).thenAnswer((_) async => Right(tTasks));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadDelegateTasksRequested(organizationId: 'org1', delegateId: 'del1', companyId: 'comp1', delegateRoleName: 'marketing')),
+    act: (bloc) => bloc.add(
+      const LoadDelegateTasksRequested(
+        organizationId: 'org1',
+        delegateId: 'del1',
+        companyId: 'comp1',
+        delegateRoleName: 'marketing',
+      ),
+    ),
     expect: () => [
       const DelegateTasksLoading(statusFilter: null),
-      DelegateTasksLoaded(tasks: tTasks, statusFilter: null, lastDoc: tTasks.last.uid, hasReachedMax: true),
+      DelegateTasksLoaded(
+        tasks: tTasks,
+        statusFilter: null,
+        lastDoc: tTasks.last.uid,
+        hasReachedMax: true,
+      ),
     ],
   );
 
   blocTest<DelegateTasksBloc, DelegateTasksState>(
     'should update task status and modify state if Loaded',
     build: () {
-      when(() => mockUpdateTaskStatus(any(), any(), any(), notes: any(named: 'notes')))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => mockUpdateTaskStatus(
+          any(),
+          any(),
+          any(),
+          notes: any(named: 'notes'),
+        ),
+      ).thenAnswer((_) async => const Right(null));
       return bloc;
     },
     // Using TaskStatusUpdateSuccess causes it to not update tasks locally, so we expect TaskStatusUpdateSuccess
-    act: (bloc) => bloc.add(const UpdateTaskStatusRequested(organizationId: 'org1', taskId: 'task123', newStatus: TaskStatus.completed)),
+    act: (bloc) => bloc.add(
+      const UpdateTaskStatusRequested(
+        organizationId: 'org1',
+        taskId: 'task123',
+        newStatus: TaskStatus.completed,
+      ),
+    ),
     expect: () => [
       isA<TaskStatusUpdateSuccess>()
           .having((s) => s.newStatus, 'newStatus', TaskStatus.completed)
@@ -95,17 +131,28 @@ void main() {
   blocTest<DelegateTasksBloc, DelegateTasksState>(
     'should update task and modify state if Loaded',
     build: () {
-      when(() => mockUpdateTask(any(), any()))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => mockUpdateTask(any(), any()),
+      ).thenAnswer((_) async => const Right(null));
       return bloc;
     },
-    seed: () => DelegateTasksLoaded(tasks: tTasks, statusFilter: null, lastDoc: tTasks.last.uid, hasReachedMax: true),
-    act: (bloc) => bloc.add(UpdateTaskRequestedDelegate(organizationId: 'org1', task: tTaskEntity.copyWith(title: 'Updated Title'))),
+    seed: () => DelegateTasksLoaded(
+      tasks: tTasks,
+      statusFilter: null,
+      lastDoc: tTasks.last.uid,
+      hasReachedMax: true,
+    ),
+    act: (bloc) => bloc.add(
+      UpdateTaskRequestedDelegate(
+        organizationId: 'org1',
+        task: tTaskEntity.copyWith(title: 'Updated Title'),
+      ),
+    ),
     expect: () => [
       DelegateTasksLoaded(
-        tasks: [tTaskEntity.copyWith(title: 'Updated Title')], 
-        statusFilter: null, 
-        lastDoc: tTasks.last.uid, 
+        tasks: [tTaskEntity.copyWith(title: 'Updated Title')],
+        statusFilter: null,
+        lastDoc: tTasks.last.uid,
         hasReachedMax: true,
       ),
     ],
@@ -116,14 +163,30 @@ void main() {
   blocTest<DelegateTasksBloc, DelegateTasksState>(
     'status update: network failure -> DelegateTasksError with problem',
     build: () {
-      when(() => mockUpdateTaskStatus(any(), any(), any(), notes: any(named: 'notes')))
-          .thenAnswer((_) async => const Left(DelegateProblemFailure(
-                'التحديث ماتسجلش. اتأكد من النت وجرّب تاني',
-                DelegateMessage.taskUpdateFailed,
-              )));
+      when(
+        () => mockUpdateTaskStatus(
+          any(),
+          any(),
+          any(),
+          notes: any(named: 'notes'),
+        ),
+      ).thenAnswer(
+        (_) async => const Left(
+          DelegateProblemFailure(
+            'التحديث ماتسجلش. اتأكد من النت وجرّب تاني',
+            DelegateMessage.taskUpdateFailed,
+          ),
+        ),
+      );
       return bloc;
     },
-    act: (bloc) => bloc.add(const UpdateTaskStatusRequested(organizationId: 'org1', taskId: 'task123', newStatus: TaskStatus.completed)),
+    act: (bloc) => bloc.add(
+      const UpdateTaskStatusRequested(
+        organizationId: 'org1',
+        taskId: 'task123',
+        newStatus: TaskStatus.completed,
+      ),
+    ),
     verify: (bloc) {
       final s = bloc.state as DelegateTasksError;
       expect(s.problem?.problem, DelegateMessage.taskUpdateFailed);
@@ -133,11 +196,25 @@ void main() {
   blocTest<DelegateTasksBloc, DelegateTasksState>(
     'status update: other failure -> no problem, Arabic text kept',
     build: () {
-      when(() => mockUpdateTaskStatus(any(), any(), any(), notes: any(named: 'notes')))
-          .thenAnswer((_) async => const Left(ServerFailure('حصلت مشكلة. … الرقم ABC234')));
+      when(
+        () => mockUpdateTaskStatus(
+          any(),
+          any(),
+          any(),
+          notes: any(named: 'notes'),
+        ),
+      ).thenAnswer(
+        (_) async => const Left(ServerFailure('حصلت مشكلة. … الرقم ABC234')),
+      );
       return bloc;
     },
-    act: (bloc) => bloc.add(const UpdateTaskStatusRequested(organizationId: 'org1', taskId: 'task123', newStatus: TaskStatus.completed)),
+    act: (bloc) => bloc.add(
+      const UpdateTaskStatusRequested(
+        organizationId: 'org1',
+        taskId: 'task123',
+        newStatus: TaskStatus.completed,
+      ),
+    ),
     verify: (bloc) {
       final s = bloc.state as DelegateTasksError;
       expect(s.problem, isNull);

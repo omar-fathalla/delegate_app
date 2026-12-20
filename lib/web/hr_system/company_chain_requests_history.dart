@@ -23,16 +23,21 @@ CompanyChainRequestFilter? companyChainRequestFilterOf(String status) =>
 /// Status chip: pending = warning, accepted = success, rejected = danger.
 ({String label, HrStatusTone tone}) companyChainRequestStatusChip(
   String status,
-) =>
-    switch (companyChainRequestFilterOf(status)) {
-      CompanyChainRequestFilter.pending =>
-        (label: 'قيد المراجعة', tone: HrStatusTone.warning),
-      CompanyChainRequestFilter.approved =>
-        (label: 'مقبول', tone: HrStatusTone.success),
-      CompanyChainRequestFilter.rejected =>
-        (label: 'مرفوض', tone: HrStatusTone.danger),
-      null => (label: 'غير معروف', tone: HrStatusTone.neutral),
-    };
+) => switch (companyChainRequestFilterOf(status)) {
+  CompanyChainRequestFilter.pending => (
+    label: 'قيد المراجعة',
+    tone: HrStatusTone.warning,
+  ),
+  CompanyChainRequestFilter.approved => (
+    label: 'مقبول',
+    tone: HrStatusTone.success,
+  ),
+  CompanyChainRequestFilter.rejected => (
+    label: 'مرفوض',
+    tone: HrStatusTone.danger,
+  ),
+  null => (label: 'غير معروف', tone: HrStatusTone.neutral),
+};
 
 /// «رد الإدارة» cell text. A rejection shows the reviewer's reason so HR
 /// knows why.
@@ -147,8 +152,8 @@ class _CompanyChainRequestsHistoryState
     final shown = _filter == null
         ? all
         : all
-            .where((r) => companyChainRequestFilterOf(r.status) == _filter)
-            .toList();
+              .where((r) => companyChainRequestFilterOf(r.status) == _filter)
+              .toList();
 
     final Widget content;
     if (all.isEmpty) {
@@ -156,7 +161,8 @@ class _CompanyChainRequestsHistoryState
         key: CompanyChainRequestsHistory.emptyKey,
         icon: Symbols.add_business_rounded,
         title: 'لا توجد طلبات سلاسل',
-        message: 'ستظهر هنا طلبات ضم السلاسل التي ترسلها الشركة ورد الإدارة عليها.',
+        message:
+            'ستظهر هنا طلبات ضم السلاسل التي ترسلها الشركة ورد الإدارة عليها.',
       );
     } else if (shown.isEmpty) {
       content = HrEmptyState(

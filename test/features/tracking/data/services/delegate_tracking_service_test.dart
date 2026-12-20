@@ -46,41 +46,59 @@ void main() {
         mockUser: MockUser(uid: 'auth_del_1'),
       ),
     );
-    await db.collection('delegate_tracking').doc('del_1').set(session().toJson());
+    await db
+        .collection('delegate_tracking')
+        .doc('del_1')
+        .set(session().toJson());
   });
 
   // TAS-713: the phone only raises the flag; the server sends the alert and
   // the audit log (onDelegateTrackingWritten).
-  test('mock location raises the flag, sends no alert and writes no audit log', () async {
-    await service.updateLocationAndCheckGeofence(
-      delegateId: 'del_1',
-      currentLat: 30.0,
-      currentLng: 31.0,
-      isMocked: true,
-    );
+  test(
+    'mock location raises the flag, sends no alert and writes no audit log',
+    () async {
+      await service.updateLocationAndCheckGeofence(
+        delegateId: 'del_1',
+        currentLat: 30.0,
+        currentLng: 31.0,
+        isMocked: true,
+      );
 
-    final tracking = (await db.collection('delegate_tracking').doc('del_1').get()).data()!;
-    expect(tracking['isMockLocationDetected'], isTrue);
-    expect(tracking['mockDetectedAt'], isNotNull);
-    expect(tracking.containsKey('mockNotifiedAt'), isFalse, reason: 'server-only field');
-    expect((await db.collection('notifications').get()).docs, isEmpty);
-    expect((await db.collection('security_audit_logs').get()).docs, isEmpty);
-  });
+      final tracking =
+          (await db.collection('delegate_tracking').doc('del_1').get()).data()!;
+      expect(tracking['isMockLocationDetected'], isTrue);
+      expect(tracking['mockDetectedAt'], isNotNull);
+      expect(
+        tracking.containsKey('mockNotifiedAt'),
+        isFalse,
+        reason: 'server-only field',
+      );
+      expect((await db.collection('notifications').get()).docs, isEmpty);
+      expect((await db.collection('security_audit_logs').get()).docs, isEmpty);
+    },
+  );
 
-  test('a session without a company raises the flag and does not throw', () async {
-    final noCompany = session().toJson()..['companyId'] = '';
-    await db.collection('delegate_tracking').doc('del_1').set(noCompany);
+  test(
+    'a session without a company raises the flag and does not throw',
+    () async {
+      final noCompany = session().toJson()..['companyId'] = '';
+      await db.collection('delegate_tracking').doc('del_1').set(noCompany);
 
-    await service.updateLocationAndCheckGeofence(
-      delegateId: 'del_1',
-      currentLat: 30.0,
-      currentLng: 31.0,
-      isMocked: true,
-    );
+      await service.updateLocationAndCheckGeofence(
+        delegateId: 'del_1',
+        currentLat: 30.0,
+        currentLng: 31.0,
+        isMocked: true,
+      );
 
-    expect((await db.collection('notifications').get()).docs, isEmpty);
-    expect((await db.collection('delegate_tracking').doc('del_1').get()).data()!['isMockLocationDetected'], isTrue);
-  });
+      expect((await db.collection('notifications').get()).docs, isEmpty);
+      expect(
+        (await db.collection('delegate_tracking').doc('del_1').get())
+            .data()!['isMockLocationDetected'],
+        isTrue,
+      );
+    },
+  );
   // TAS-714: a point read before a check-out and written after it must not
   // turn the status back or alert the supervisor.
   group('TAS-714: status transaction', () {
@@ -157,12 +175,19 @@ void main() {
       expect(n['organizationUID'], 'org_1');
     });
 
-    test('falls back to the session delegate id when nobody is signed in', () async {
-      service = DelegateTrackingService(firestore: db, auth: MockFirebaseAuth(signedIn: false));
-      await point();
-      final n = (await db.collection('notifications').get()).docs.single.data();
-      expect(n['createdBy'], 'del_1');
-    });
+    test(
+      'falls back to the session delegate id when nobody is signed in',
+      () async {
+        service = DelegateTrackingService(
+          firestore: db,
+          auth: MockFirebaseAuth(signedIn: false),
+        );
+        await point();
+        final n = (await db.collection('notifications').get()).docs.single
+            .data();
+        expect(n['createdBy'], 'del_1');
+      },
+    );
 
     test(
       'a check-out between the first read and the transaction wins',
@@ -203,20 +228,17 @@ void main() {
       expect(await crumbs(), 1);
     });
 
-    test(
-      'a closed shift with tracking turned off keeps no crumb',
-      () async {
-        service.debugBeforeStatusTransaction = () => doc().update({
-          'currentStatus': 'checked_out',
-          'checkOutTime': Timestamp.fromDate(checkOut),
-          'isTrackingEnabled': false,
-        });
-        await point();
-        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
-        expect(await count('notifications'), 0);
-        expect(await crumbs(), 0);
-      },
-    );
+    test('a closed shift with tracking turned off keeps no crumb', () async {
+      service.debugBeforeStatusTransaction = () => doc().update({
+        'currentStatus': 'checked_out',
+        'checkOutTime': Timestamp.fromDate(checkOut),
+        'isTrackingEnabled': false,
+      });
+      await point();
+      expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+      expect(await count('notifications'), 0);
+      expect(await crumbs(), 0);
+    });
 
     // TAS-716: the supervisor's button asks the phone; it writes nothing
     // for the delegate.
@@ -250,19 +272,21 @@ void main() {
         expect(await count('notifications'), 0);
       });
 
-      test('a delegate without a tracking doc: noTrackingDoc, nothing created',
-          () async {
-        final result = await service.requestDelegatePing(
-          delegateId: 'del_none',
-          requestedBy: 'sup_1',
-        );
-        expect(result, PingRequestResult.noTrackingDoc);
-        expect(
-          (await db.collection('delegate_tracking').doc('del_none').get())
-              .exists,
-          isFalse,
-        );
-      });
+      test(
+        'a delegate without a tracking doc: noTrackingDoc, nothing created',
+        () async {
+          final result = await service.requestDelegatePing(
+            delegateId: 'del_none',
+            requestedBy: 'sup_1',
+          );
+          expect(result, PingRequestResult.noTrackingDoc);
+          expect(
+            (await db.collection('delegate_tracking').doc('del_none').get())
+                .exists,
+            isFalse,
+          );
+        },
+      );
 
       test('each failure reads as its own result', () {
         FirebaseException code(String c) =>
@@ -308,8 +332,7 @@ void main() {
         expect(await answer, isTrue);
       });
 
-      test('a lastUpdated from before the request is not an answer',
-          () async {
+      test('a lastUpdated from before the request is not an answer', () async {
         await service.requestDelegatePing(
           delegateId: 'del_1',
           requestedBy: 'sup_1',
@@ -345,28 +368,25 @@ void main() {
       });
     });
 
-    test(
-      'an offline shift after an older check-out writes no status on the '
-      'older shift\'s doc (TAS-773)',
-      () async {
-        // The doc still holds the earlier shift until the offline check-in
-        // reaches the server. Its branch is not this shift's, so the point
-        // is a breadcrumb only (it used to write `inside` against it).
-        final earlier = checkIn.subtract(const Duration(hours: 9));
-        await doc().update({
-          'currentStatus': 'checked_out',
-          'checkInTime': Timestamp.fromDate(earlier),
-          'checkOutTime': Timestamp.fromDate(
-            earlier.add(const Duration(hours: 8)),
-          ),
-          'firstExitedAt': FieldValue.delete(),
-          'lastBreachAt': FieldValue.delete(),
-        });
-        await point();
-        expect((await doc().get()).data()!['currentStatus'], 'checked_out');
-        expect(await count('notifications'), 0);
-        expect(await crumbs(), 1);
-      },
-    );
+    test('an offline shift after an older check-out writes no status on the '
+        'older shift\'s doc (TAS-773)', () async {
+      // The doc still holds the earlier shift until the offline check-in
+      // reaches the server. Its branch is not this shift's, so the point
+      // is a breadcrumb only (it used to write `inside` against it).
+      final earlier = checkIn.subtract(const Duration(hours: 9));
+      await doc().update({
+        'currentStatus': 'checked_out',
+        'checkInTime': Timestamp.fromDate(earlier),
+        'checkOutTime': Timestamp.fromDate(
+          earlier.add(const Duration(hours: 8)),
+        ),
+        'firstExitedAt': FieldValue.delete(),
+        'lastBreachAt': FieldValue.delete(),
+      });
+      await point();
+      expect((await doc().get()).data()!['currentStatus'], 'checked_out');
+      expect(await count('notifications'), 0);
+      expect(await crumbs(), 1);
+    });
   });
 }

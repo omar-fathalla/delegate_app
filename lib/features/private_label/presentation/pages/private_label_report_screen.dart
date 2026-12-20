@@ -17,8 +17,18 @@ String _formatMonthLabel(String monthKey) {
   final year = parts[0];
   final m = int.tryParse(parts[1]) ?? 1;
   const months = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
   ];
   final name = (m >= 1 && m <= 12) ? months[m - 1] : parts[1];
   return '$name $year';
@@ -40,7 +50,8 @@ class PrivateLabelReportScreen extends StatelessWidget {
       stream: sl<PrivateLabelPermissionsRemoteDataSource>()
           .streamUserPermissions(delegate.uid),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
@@ -60,10 +71,12 @@ class PrivateLabelReportScreen extends StatelessWidget {
   Widget _buildContent(BuildContext context) {
     return BlocProvider<PrivateLabelReportBloc>(
       create: (_) => sl<PrivateLabelReportBloc>()
-        ..add(PrivateLabelReportStarted(
-          organizationUID: delegate.organizationUID,
-          companyUID: delegate.companyUID,
-        )),
+        ..add(
+          PrivateLabelReportStarted(
+            organizationUID: delegate.organizationUID,
+            companyUID: delegate.companyUID,
+          ),
+        ),
       child: _ReportView(delegate: delegate),
     );
   }
@@ -75,8 +88,11 @@ class _ReportView extends StatelessWidget {
   const _ReportView({required this.delegate});
 
   static Widget _centered(Widget child) => Center(
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: child),
-      );
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1100),
+      child: child,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +101,8 @@ class _ReportView extends StatelessWidget {
 
     return BlocBuilder<PrivateLabelReportBloc, PrivateLabelReportState>(
       builder: (context, state) {
-        final isBranches = state.viewMode == PrivateLabelReportViewMode.branches;
+        final isBranches =
+            state.viewMode == PrivateLabelReportViewMode.branches;
         final monthTitle = _formatMonthLabel(state.monthKey);
 
         return Scaffold(
@@ -127,9 +144,9 @@ class _ReportView extends StatelessWidget {
               IconButton(
                 tooltip: 'تحديث التقرير',
                 icon: const Icon(Icons.refresh_rounded),
-                onPressed: () => context
-                    .read<PrivateLabelReportBloc>()
-                    .add(const PrivateLabelReportRefreshRequested()),
+                onPressed: () => context.read<PrivateLabelReportBloc>().add(
+                  const PrivateLabelReportRefreshRequested(),
+                ),
               ),
               const SizedBox(width: 4),
             ],
@@ -139,8 +156,13 @@ class _ReportView extends StatelessWidget {
               final bloc = context.read<PrivateLabelReportBloc>()
                 ..add(const PrivateLabelReportRefreshRequested());
               await bloc.stream
-                  .firstWhere((s) => s.status != PrivateLabelReportStatus.loading)
-                  .timeout(const Duration(seconds: 20), onTimeout: () => bloc.state);
+                  .firstWhere(
+                    (s) => s.status != PrivateLabelReportStatus.loading,
+                  )
+                  .timeout(
+                    const Duration(seconds: 20),
+                    onTimeout: () => bloc.state,
+                  );
             },
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -177,14 +199,21 @@ class _ReportView extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildReportBody(BuildContext context, PrivateLabelReportState state, bool desktop) {
+  List<Widget> _buildReportBody(
+    BuildContext context,
+    PrivateLabelReportState state,
+    bool desktop,
+  ) {
     final cs = Theme.of(context).colorScheme;
 
     if (state.status == PrivateLabelReportStatus.loading &&
         state.branchReports.isEmpty &&
         state.marketerReports.isEmpty) {
       return const [
-        SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator())),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
       ];
     }
 
@@ -235,7 +264,9 @@ class _ReportView extends StatelessWidget {
                             child: _BranchCard(
                               branch: branches[i],
                               rank: i + 1,
-                              isHighestSort: state.sortMode == PrivateLabelReportSortMode.highestScore,
+                              isHighestSort:
+                                  state.sortMode ==
+                                  PrivateLabelReportSortMode.highestScore,
                             ),
                           ),
                       ],
@@ -259,7 +290,9 @@ class _ReportView extends StatelessWidget {
                   _BranchCard(
                     branch: branches[index],
                     rank: index + 1,
-                    isHighestSort: state.sortMode == PrivateLabelReportSortMode.highestScore,
+                    isHighestSort:
+                        state.sortMode ==
+                        PrivateLabelReportSortMode.highestScore,
                   ),
                 ),
               ),
@@ -302,7 +335,9 @@ class _ReportView extends StatelessWidget {
                             child: _MarketerCard(
                               marketer: marketers[i],
                               rank: i + 1,
-                              isHighestSort: state.sortMode == PrivateLabelReportSortMode.highestScore,
+                              isHighestSort:
+                                  state.sortMode ==
+                                  PrivateLabelReportSortMode.highestScore,
                             ),
                           ),
                       ],
@@ -326,7 +361,9 @@ class _ReportView extends StatelessWidget {
                   _MarketerCard(
                     marketer: marketers[index],
                     rank: index + 1,
-                    isHighestSort: state.sortMode == PrivateLabelReportSortMode.highestScore,
+                    isHighestSort:
+                        state.sortMode ==
+                        PrivateLabelReportSortMode.highestScore,
                   ),
                 ),
               ),
@@ -376,7 +413,10 @@ class _ViewModeToggle extends StatelessWidget {
 
 // ─────────────────────────── Month Picker Modal ───────────────────────────
 
-Future<void> _showMonthPickerSheet(BuildContext context, String currentMonthKey) async {
+Future<void> _showMonthPickerSheet(
+  BuildContext context,
+  String currentMonthKey,
+) async {
   final bloc = context.read<PrivateLabelReportBloc>();
   final media = MediaQuery.of(context);
   final isMobile = media.size.width <= 768;
@@ -447,8 +487,18 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
   }
 
   static const _arabicMonths = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
   ];
 
   @override
@@ -477,7 +527,11 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.calendar_month_rounded, size: 22, color: cs.primary),
+                    Icon(
+                      Icons.calendar_month_rounded,
+                      size: 22,
+                      color: cs.primary,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       'اختر شهر التقرير',
@@ -522,7 +576,10 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                 children: [
                   IconButton(
                     tooltip: 'السنة السابقة',
-                    icon: const Icon(Icons.chevron_right_rounded, textDirection: TextDirection.ltr),
+                    icon: const Icon(
+                      Icons.chevron_right_rounded,
+                      textDirection: TextDirection.ltr,
+                    ),
                     onPressed: _selectedYear > (now.year - 3)
                         ? () => setState(() => _selectedYear--)
                         : null,
@@ -536,7 +593,10 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                   ),
                   IconButton(
                     tooltip: 'السنة التالية',
-                    icon: const Icon(Icons.chevron_left_rounded, textDirection: TextDirection.ltr),
+                    icon: const Icon(
+                      Icons.chevron_left_rounded,
+                      textDirection: TextDirection.ltr,
+                    ),
                     onPressed: _selectedYear < now.year
                         ? () => setState(() => _selectedYear++)
                         : null,
@@ -563,21 +623,24 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
               itemBuilder: (context, index) {
                 final monthNum = index + 1;
                 final isSelected = (_selectedMonth == monthNum);
-                final isFuture = (_selectedYear > now.year) ||
+                final isFuture =
+                    (_selectedYear > now.year) ||
                     (_selectedYear == now.year && monthNum > now.month);
 
                 return Material(
                   color: isSelected
                       ? cs.primary
-                      : (isFuture ? cs.surfaceContainerLowest : cs.surfaceContainerLow),
+                      : (isFuture
+                            ? cs.surfaceContainerLowest
+                            : cs.surfaceContainerLow),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                     side: BorderSide(
                       color: isSelected
                           ? cs.primary
                           : (isFuture
-                              ? cs.outlineVariant.withValues(alpha: 0.2)
-                              : cs.outlineVariant.withValues(alpha: 0.6)),
+                                ? cs.outlineVariant.withValues(alpha: 0.2)
+                                : cs.outlineVariant.withValues(alpha: 0.6)),
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -592,18 +655,26 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           if (isSelected) ...[
-                            Icon(Icons.check_rounded, size: 16, color: cs.onPrimary),
+                            Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: cs.onPrimary,
+                            ),
                             const SizedBox(width: 4),
                           ],
                           Text(
                             _arabicMonths[index],
                             style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w600,
                               color: isSelected
                                   ? cs.onPrimary
                                   : (isFuture
-                                      ? cs.onSurfaceVariant.withValues(alpha: 0.35)
-                                      : cs.onSurface),
+                                        ? cs.onSurfaceVariant.withValues(
+                                            alpha: 0.35,
+                                          )
+                                        : cs.onSurface),
                             ),
                           ),
                         ],
@@ -624,7 +695,10 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
               decoration: BoxDecoration(
                 color: cs.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6), width: 1.2),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.6),
+                  width: 1.2,
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: Row(
@@ -637,26 +711,39 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.close_rounded, size: 18, color: cs.onSurfaceVariant),
+                            Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: cs.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 6),
-                            Text('إلغاء',
-                                style: TextStyle(
-                                    color: cs.onSurfaceVariant, fontWeight: FontWeight.bold)),
+                            Text(
+                              'إلغاء',
+                              style: TextStyle(
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ),
                   ),
                   Container(
-                      width: 1.2, height: 28, color: cs.outlineVariant.withValues(alpha: 0.6)),
+                    width: 1.2,
+                    height: 28,
+                    color: cs.outlineVariant.withValues(alpha: 0.6),
+                  ),
                   Expanded(
                     flex: 3,
                     child: Material(
                       color: cs.primary,
                       child: InkWell(
                         onTap: () {
-                          final newKey =
-                              PrivateLabelDates.monthKey(_selectedYear, _selectedMonth);
+                          final newKey = PrivateLabelDates.monthKey(
+                            _selectedYear,
+                            _selectedMonth,
+                          );
                           widget.onMonthSelected(newKey);
                           Navigator.of(context).pop();
                         },
@@ -664,11 +751,19 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.check_rounded, size: 18, color: cs.onPrimary),
+                              Icon(
+                                Icons.check_rounded,
+                                size: 18,
+                                color: cs.onPrimary,
+                              ),
                               const SizedBox(width: 6),
-                              Text('تطبيق الشهر',
-                                  style: TextStyle(
-                                      color: cs.onPrimary, fontWeight: FontWeight.bold)),
+                              Text(
+                                'تطبيق الشهر',
+                                style: TextStyle(
+                                  color: cs.onPrimary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -687,7 +782,10 @@ class _MonthPickerSheetState extends State<_MonthPickerSheet> {
 
 // ─────────────────────────── Excel Export ───────────────────────────
 
-Future<void> _exportToExcel(BuildContext context, PrivateLabelReportState state) async {
+Future<void> _exportToExcel(
+  BuildContext context,
+  PrivateLabelReportState state,
+) async {
   final isBranches = state.viewMode == PrivateLabelReportViewMode.branches;
   final buffer = StringBuffer();
   buffer.write('\uFEFF'); // UTF-8 BOM for Microsoft Excel Arabic support
@@ -704,29 +802,33 @@ Future<void> _exportToExcel(BuildContext context, PrivateLabelReportState state)
       AppSnackBar.showError(context, 'لا توجد بيانات فروع لتصديرها');
       return;
     }
-    buffer.writeln([
-      'الترتيب',
-      'اسم الفرع',
-      'نسبة الإنجاز الشهري',
-      'إجمالي التوثيقات',
-      'التوثيقات المرفوضة',
-      'عدد المسوقين',
-      'أسماء المسوقين',
-      'الشهر',
-    ].map(escape).join(','));
+    buffer.writeln(
+      [
+        'الترتيب',
+        'اسم الفرع',
+        'نسبة الإنجاز الشهري',
+        'إجمالي التوثيقات',
+        'التوثيقات المرفوضة',
+        'عدد المسوقين',
+        'أسماء المسوقين',
+        'الشهر',
+      ].map(escape).join(','),
+    );
 
     for (int i = 0; i < list.length; i++) {
       final b = list[i];
-      buffer.writeln([
-        '#${i + 1}',
-        b.branchName,
-        '${b.achievementScore.toStringAsFixed(1)}%',
-        b.totalAudits,
-        b.totalRejected,
-        b.marketerNames.length,
-        b.marketerNames.join(' - '),
-        state.monthKey,
-      ].map(escape).join(','));
+      buffer.writeln(
+        [
+          '#${i + 1}',
+          b.branchName,
+          '${b.achievementScore.toStringAsFixed(1)}%',
+          b.totalAudits,
+          b.totalRejected,
+          b.marketerNames.length,
+          b.marketerNames.join(' - '),
+          state.monthKey,
+        ].map(escape).join(','),
+      );
     }
   } else {
     final list = state.filteredMarketerReports;
@@ -734,35 +836,39 @@ Future<void> _exportToExcel(BuildContext context, PrivateLabelReportState state)
       AppSnackBar.showError(context, 'لا توجد بيانات مسوقين لتصديرها');
       return;
     }
-    buffer.writeln([
-      'الترتيب',
-      'اسم المسوق',
-      'نسبة الإنجاز الشهري',
-      'الأيام المكتملة',
-      'أيام الشهر',
-      'أيام الإجازة المعتمدة',
-      'الأيام غير الموثقة',
-      'إجمالي التوثيقات',
-      'التوثيقات المرفوضة',
-      'الفروع المغطاة',
-      'الشهر',
-    ].map(escape).join(','));
+    buffer.writeln(
+      [
+        'الترتيب',
+        'اسم المسوق',
+        'نسبة الإنجاز الشهري',
+        'الأيام المكتملة',
+        'أيام الشهر',
+        'أيام الإجازة المعتمدة',
+        'الأيام غير الموثقة',
+        'إجمالي التوثيقات',
+        'التوثيقات المرفوضة',
+        'الفروع المغطاة',
+        'الشهر',
+      ].map(escape).join(','),
+    );
 
     for (int i = 0; i < list.length; i++) {
       final m = list[i];
-      buffer.writeln([
-        '#${i + 1}',
-        m.delegateName,
-        '${m.scorePercentage.toStringAsFixed(1)}%',
-        m.kpi.completedDays,
-        m.kpi.daysInMonth,
-        m.kpi.countedRestDays,
-        m.kpi.missedDays,
-        m.totalAudits,
-        m.totalRejected,
-        m.branchNames.join(' - '),
-        state.monthKey,
-      ].map(escape).join(','));
+      buffer.writeln(
+        [
+          '#${i + 1}',
+          m.delegateName,
+          '${m.scorePercentage.toStringAsFixed(1)}%',
+          m.kpi.completedDays,
+          m.kpi.daysInMonth,
+          m.kpi.countedRestDays,
+          m.kpi.missedDays,
+          m.totalAudits,
+          m.totalRejected,
+          m.branchNames.join(' - '),
+          state.monthKey,
+        ].map(escape).join(','),
+      );
     }
   }
 
@@ -953,16 +1059,24 @@ class _Toolbar extends StatelessWidget {
             fontWeight: FontWeight.normal,
             color: cs.onSurfaceVariant.withValues(alpha: 0.65),
           ),
-          prefixIcon: Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: cs.onSurfaceVariant,
+          ),
           suffixIcon: state.searchQuery.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
-                  onPressed: () => bloc.add(const PrivateLabelReportSearchQueryChanged('')),
+                  onPressed: () =>
+                      bloc.add(const PrivateLabelReportSearchQueryChanged('')),
                 )
               : null,
           filled: true,
           fillColor: cs.surfaceContainerLow,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 10,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide(color: cs.outlineVariant),
@@ -1049,9 +1163,13 @@ class _BranchReportDropdown extends StatelessWidget {
                 Icon(Icons.storefront_rounded, size: 18, color: cs.primary),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text('جميع الفروع', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'جميع الفروع',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
-                if (!isSelected) Icon(Icons.check_rounded, size: 18, color: cs.primary),
+                if (!isSelected)
+                  Icon(Icons.check_rounded, size: 18, color: cs.primary),
               ],
             ),
           ),
@@ -1061,13 +1179,19 @@ class _BranchReportDropdown extends StatelessWidget {
               value: b,
               child: Row(
                 children: [
-                  Icon(Icons.storefront_outlined, size: 18, color: cs.onSurfaceVariant),
+                  Icon(
+                    Icons.storefront_outlined,
+                    size: 18,
+                    color: cs.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       b,
                       style: TextStyle(
-                        fontWeight: selected == b ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: selected == b
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1088,7 +1212,9 @@ class _BranchReportDropdown extends StatelessWidget {
             color: cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected ? cs.primary.withValues(alpha: 0.5) : cs.outlineVariant,
+              color: isSelected
+                  ? cs.primary.withValues(alpha: 0.5)
+                  : cs.outlineVariant,
             ),
           ),
           child: Row(
@@ -1189,7 +1315,9 @@ class _SortReportDropdown extends StatelessWidget {
                     child: Text(
                       _label(mode),
                       style: TextStyle(
-                        fontWeight: state.sortMode == mode ? FontWeight.bold : FontWeight.normal,
+                        fontWeight: state.sortMode == mode
+                            ? FontWeight.bold
+                            : FontWeight.normal,
                       ),
                     ),
                   ),
@@ -1224,7 +1352,11 @@ class _SortReportDropdown extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(Icons.expand_more_rounded, size: 18, color: cs.onSurfaceVariant),
+              Icon(
+                Icons.expand_more_rounded,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -1284,7 +1416,9 @@ class _BranchCard extends StatelessWidget {
             // Start border line following card curvature cleanly
             Container(
               width: 3.5,
-              color: hasScore ? scoreColor : cs.outlineVariant.withValues(alpha: 0.6),
+              color: hasScore
+                  ? scoreColor
+                  : cs.outlineVariant.withValues(alpha: 0.6),
             ),
             Expanded(
               child: Padding(
@@ -1297,11 +1431,16 @@ class _BranchCard extends StatelessWidget {
                       children: [
                         // Rank pill
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
                           decoration: BoxDecoration(
                             color: rankColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: rankColor.withValues(alpha: 0.35)),
+                            border: Border.all(
+                              color: rankColor.withValues(alpha: 0.35),
+                            ),
                           ),
                           child: Text(
                             '#$rank',
@@ -1326,7 +1465,10 @@ class _BranchCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: hasScore
                                 ? scoreColor.withValues(alpha: 0.1)
@@ -1342,16 +1484,22 @@ class _BranchCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                hasScore ? Icons.trending_up_rounded : Icons.hourglass_empty_rounded,
+                                hasScore
+                                    ? Icons.trending_up_rounded
+                                    : Icons.hourglass_empty_rounded,
                                 size: 13,
-                                color: hasScore ? scoreColor : cs.onSurfaceVariant,
+                                color: hasScore
+                                    ? scoreColor
+                                    : cs.onSurfaceVariant,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 '${score.toStringAsFixed(0)}% محقق',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: hasScore ? scoreColor : cs.onSurfaceVariant,
+                                  color: hasScore
+                                      ? scoreColor
+                                      : cs.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -1382,7 +1530,11 @@ class _BranchCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.photo_library_outlined, size: 14, color: cs.onSurfaceVariant),
+                            Icon(
+                              Icons.photo_library_outlined,
+                              size: 14,
+                              color: cs.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 5),
                             Text(
                               '${branch.totalAudits} توثيق شهري',
@@ -1396,7 +1548,11 @@ class _BranchCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.groups_outlined, size: 14, color: cs.onSurfaceVariant),
+                            Icon(
+                              Icons.groups_outlined,
+                              size: 14,
+                              color: cs.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 5),
                             Text(
                               '${branch.marketerNames.length} مسوقين',
@@ -1419,16 +1575,29 @@ class _BranchCard extends StatelessWidget {
                         children: [
                           for (final name in branch.marketerNames)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
+                              ),
                               decoration: BoxDecoration(
-                                color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                                color: cs.surfaceContainerHighest.withValues(
+                                  alpha: 0.6,
+                                ),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4)),
+                                border: Border.all(
+                                  color: cs.outlineVariant.withValues(
+                                    alpha: 0.4,
+                                  ),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.person_outline_rounded, size: 11, color: cs.primary),
+                                  Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 11,
+                                    color: cs.primary,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     name,
@@ -1505,7 +1674,9 @@ class _MarketerCard extends StatelessWidget {
             // Start border line following card curvature cleanly
             Container(
               width: 3.5,
-              color: hasScore ? scoreColor : cs.outlineVariant.withValues(alpha: 0.6),
+              color: hasScore
+                  ? scoreColor
+                  : cs.outlineVariant.withValues(alpha: 0.6),
             ),
             Expanded(
               child: Padding(
@@ -1518,11 +1689,16 @@ class _MarketerCard extends StatelessWidget {
                       children: [
                         // Rank pill
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
                           decoration: BoxDecoration(
                             color: rankColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: rankColor.withValues(alpha: 0.35)),
+                            border: Border.all(
+                              color: rankColor.withValues(alpha: 0.35),
+                            ),
                           ),
                           child: Text(
                             '#$rank',
@@ -1547,7 +1723,10 @@ class _MarketerCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: hasScore
                                 ? scoreColor.withValues(alpha: 0.1)
@@ -1563,16 +1742,22 @@ class _MarketerCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                hasScore ? Icons.trending_up_rounded : Icons.hourglass_empty_rounded,
+                                hasScore
+                                    ? Icons.trending_up_rounded
+                                    : Icons.hourglass_empty_rounded,
                                 size: 13,
-                                color: hasScore ? scoreColor : cs.onSurfaceVariant,
+                                color: hasScore
+                                    ? scoreColor
+                                    : cs.onSurfaceVariant,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 '${score.toStringAsFixed(0)}% إنجاز',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: hasScore ? scoreColor : cs.onSurfaceVariant,
+                                  color: hasScore
+                                      ? scoreColor
+                                      : cs.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -1603,7 +1788,11 @@ class _MarketerCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.event_available_rounded, size: 14, color: cs.onSurfaceVariant),
+                            Icon(
+                              Icons.event_available_rounded,
+                              size: 14,
+                              color: cs.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 5),
                             Text(
                               '${marketer.kpi.completedDays} من ${marketer.kpi.daysInMonth} يوم شهرياً',
@@ -1617,7 +1806,11 @@ class _MarketerCard extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.photo_library_outlined, size: 14, color: cs.onSurfaceVariant),
+                            Icon(
+                              Icons.photo_library_outlined,
+                              size: 14,
+                              color: cs.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 5),
                             Text(
                               '${marketer.totalAudits} توثيق',
@@ -1640,16 +1833,29 @@ class _MarketerCard extends StatelessWidget {
                         children: [
                           for (final branch in marketer.branchNames)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
+                              ),
                               decoration: BoxDecoration(
-                                color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                                color: cs.surfaceContainerHighest.withValues(
+                                  alpha: 0.6,
+                                ),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4)),
+                                border: Border.all(
+                                  color: cs.outlineVariant.withValues(
+                                    alpha: 0.4,
+                                  ),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.storefront_outlined, size: 11, color: cs.secondary),
+                                  Icon(
+                                    Icons.storefront_outlined,
+                                    size: 11,
+                                    color: cs.secondary,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     branch,
@@ -1680,7 +1886,11 @@ class _Empty extends StatelessWidget {
   final Color iconColor;
   final String title;
 
-  const _Empty({required this.icon, required this.iconColor, required this.title});
+  const _Empty({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1696,7 +1906,9 @@ class _Empty extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

@@ -20,7 +20,10 @@ void main() {
     );
     expect(mirrored, isTrue);
     expect((await db.doc(delegatePath).get()).data()!['annualLeaveQuota'], 21);
-    expect((await db.doc('users/d1').get()).data()!['isAnnualLeaveEnabled'], true);
+    expect(
+      (await db.doc('users/d1').get()).data()!['isAnnualLeaveEnabled'],
+      true,
+    );
   });
 
   test('never creates a users doc that does not exist', () async {
@@ -37,17 +40,20 @@ void main() {
     expect((await db.doc('users/d1').get()).exists, isFalse);
   });
 
-  test('a missing delegate doc is an error (update never creates a stub)', () async {
-    final db = FakeFirebaseFirestore();
-    await expectLater(
-      saveDelegateLeaveSettings(
-        firestore: db,
-        organizationUID: 'org_a',
-        companyUID: 'co_1',
-        delegateUid: 'missing',
-        payload: payload,
-      ),
-      throwsA(anything),
-    );
-  });
+  test(
+    'a missing delegate doc is an error (update never creates a stub)',
+    () async {
+      final db = FakeFirebaseFirestore();
+      await expectLater(
+        saveDelegateLeaveSettings(
+          firestore: db,
+          organizationUID: 'org_a',
+          companyUID: 'co_1',
+          delegateUid: 'missing',
+          payload: payload,
+        ),
+        throwsA(anything),
+      );
+    },
+  );
 }

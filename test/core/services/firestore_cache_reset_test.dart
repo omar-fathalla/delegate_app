@@ -20,15 +20,14 @@ void main() {
     Future<void> Function()? wait,
     bool isWeb = false,
     Duration timeout = const Duration(milliseconds: 50),
-  }) =>
-      FirestoreCacheReset(
-        prefs: prefs,
-        isWeb: isWeb,
-        pendingWritesTimeout: timeout,
-        waitForPendingWrites: wait ?? () async => calls.add('wait'),
-        terminate: () async => calls.add('terminate'),
-        clearPersistence: () async => calls.add('clear'),
-      );
+  }) => FirestoreCacheReset(
+    prefs: prefs,
+    isWeb: isWeb,
+    pendingWritesTimeout: timeout,
+    waitForPendingWrites: wait ?? () async => calls.add('wait'),
+    terminate: () async => calls.add('terminate'),
+    clearPersistence: () async => calls.add('clear'),
+  );
 
   test('nothing happens without a logout mark', () async {
     expect(await reset().runIfPending(), isFalse);
@@ -48,7 +47,11 @@ void main() {
     final never = Completer<void>();
     final done = await reset(wait: () => never.future).runIfPending();
     expect(done, isFalse);
-    expect(calls, isEmpty, reason: 'no terminate/clear while writes are pending');
+    expect(
+      calls,
+      isEmpty,
+      reason: 'no terminate/clear while writes are pending',
+    );
     expect(reset().isPending, isTrue);
   });
 
@@ -68,7 +71,10 @@ void main() {
   test('concurrent callers share one run', () async {
     await reset().markPending();
     final gate = Completer<void>();
-    final r = reset(wait: () => gate.future, timeout: const Duration(seconds: 2));
+    final r = reset(
+      wait: () => gate.future,
+      timeout: const Duration(seconds: 2),
+    );
     final a = r.runIfPending();
     final b = r.runIfPending();
     gate.complete();

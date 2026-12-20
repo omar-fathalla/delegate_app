@@ -44,15 +44,16 @@ class PushNotificationService {
     required FirebaseMessaging messaging,
     FlutterLocalNotificationsPlugin? localNotifications,
     FcmDeviceTokenStore? deviceTokens,
-  })  : _messaging = messaging,
-        _localNotifications =
-            localNotifications ?? FlutterLocalNotificationsPlugin(),
-        _tokens = deviceTokens ??
-            FcmDeviceTokenStore(
-              firestore: firestore,
-              deviceId: FcmInstallId.load,
-              platform: kIsWeb ? 'web' : (Platform.isIOS ? 'ios' : 'android'),
-            );
+  }) : _messaging = messaging,
+       _localNotifications =
+           localNotifications ?? FlutterLocalNotificationsPlugin(),
+       _tokens =
+           deviceTokens ??
+           FcmDeviceTokenStore(
+             firestore: firestore,
+             deviceId: FcmInstallId.load,
+             platform: kIsWeb ? 'web' : (Platform.isIOS ? 'ios' : 'android'),
+           );
 
   /// Initializes FCM: requests permissions, saves token, subscribes to topics,
   /// and sets up foreground/tap handlers.
@@ -102,16 +103,12 @@ class PushNotificationService {
 
     // 4. Request permission (firebase_messaging 16.7+: read settings first).
     try {
-      final settings = await _messaging
-          .getNotificationSettings()
-          .timeout(const Duration(seconds: 3));
+      final settings = await _messaging.getNotificationSettings().timeout(
+        const Duration(seconds: 3),
+      );
       if (settings.authorizationStatus == AuthorizationStatus.notDetermined) {
         await _messaging
-            .requestPermission(
-              alert: true,
-              badge: true,
-              sound: true,
-            )
+            .requestPermission(alert: true, badge: true, sound: true)
             .timeout(const Duration(seconds: 4));
       }
     } catch (e) {
@@ -120,9 +117,9 @@ class PushNotificationService {
 
     // 5. Get and save FCM token safely with timeout
     try {
-      final token = await _messaging
-          .getToken()
-          .timeout(const Duration(seconds: 4));
+      final token = await _messaging.getToken().timeout(
+        const Duration(seconds: 4),
+      );
       if (token != null) {
         await _saveToken(delegateUid, token);
       }
@@ -215,9 +212,10 @@ class PushNotificationService {
     );
 
     // Create Android notification channel
-    final androidPlugin =
-        _localNotifications.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await androidPlugin?.createNotificationChannel(taskNotificationChannel);
   }
 
@@ -262,7 +260,8 @@ class PushNotificationService {
   /// type and FCM message id only (no uid, no data: TAS-83). A Crashlytics
   /// breadcrumb, so it is kept in release builds too.
   static void _logTap(String source, String? type, String? messageId) {
-    final line = 'push_tap source=$source type=${type ?? '-'} '
+    final line =
+        'push_tap source=$source type=${type ?? '-'} '
         'id=${messageId ?? '-'}';
     debugPrint(line);
     CrashlyticsService.log(line).ignore();

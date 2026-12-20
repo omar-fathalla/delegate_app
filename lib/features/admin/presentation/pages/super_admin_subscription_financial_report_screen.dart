@@ -159,7 +159,10 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           indicatorWeight: 3,
           labelColor: colorScheme.primary,
           unselectedLabelColor: colorScheme.onSurfaceVariant,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
           tabs: const [
             Tab(
               icon: Icon(Icons.apartment_rounded, size: 20),
@@ -174,17 +177,19 @@ class _SuperAdminSubscriptionFinancialReportScreenState
       ),
       body: StreamBuilder<List<DelegateSubscriptionRequest>>(
         stream: repo.getSubscriptionRequestsStream(
-          companyUID: (widget.adminDelegate.role == UserRole.superAdmin ||
+          companyUID:
+              (widget.adminDelegate.role == UserRole.superAdmin ||
                   widget.adminDelegate.role == UserRole.technicalSupport ||
                   widget.adminDelegate.role == UserRole.organizationAdmin)
               ? null
               : (widget.adminDelegate.companyUID.isNotEmpty
-                  ? widget.adminDelegate.companyUID
-                  : null),
-          organizationUID: widget.adminDelegate.role == UserRole.organizationAdmin
+                    ? widget.adminDelegate.companyUID
+                    : null),
+          organizationUID:
+              widget.adminDelegate.role == UserRole.organizationAdmin
               ? (widget.adminDelegate.organizationUID.isNotEmpty
-                  ? widget.adminDelegate.organizationUID
-                  : null)
+                    ? widget.adminDelegate.organizationUID
+                    : null)
               : null,
         ),
         builder: (context, snapshot) {
@@ -223,7 +228,8 @@ class _SuperAdminSubscriptionFinancialReportScreenState
         availableCycles.add(req.subscriptionCycle);
       }
     }
-    final sortedCycles = availableCycles.toList()..sort((a, b) => b.compareTo(a));
+    final sortedCycles = availableCycles.toList()
+      ..sort((a, b) => b.compareTo(a));
 
     // 2. Filter requests by Cycle, Status, and Search Query
     final filtered = allRequests.where((req) {
@@ -236,7 +242,8 @@ class _SuperAdminSubscriptionFinancialReportScreenState
         return false;
       }
       // Payment Method filter
-      if (_paymentMethodFilter != null && req.paymentMethod != _paymentMethodFilter) {
+      if (_paymentMethodFilter != null &&
+          req.paymentMethod != _paymentMethodFilter) {
         return false;
       }
       // Search filter
@@ -247,7 +254,11 @@ class _SuperAdminSubscriptionFinancialReportScreenState
         final phoneMatch = req.phoneNumber.contains(query);
         final nationalIdMatch = req.nationalId.contains(query);
         final codeMatch = (req.receiptCode ?? '').contains(query);
-        if (!nameMatch && !companyMatch && !phoneMatch && !nationalIdMatch && !codeMatch) {
+        if (!nameMatch &&
+            !companyMatch &&
+            !phoneMatch &&
+            !nationalIdMatch &&
+            !codeMatch) {
           return false;
         }
       }
@@ -296,57 +307,59 @@ class _SuperAdminSubscriptionFinancialReportScreenState
       }
     }
 
-    final List<CompanyFinancialAudit> companyAudits = companyGroups.entries.map((entry) {
-      final reqs = entry.value;
-      final first = reqs.first;
-      double sum = 0;
-      int dedCount = 0;
-      double dedAmount = 0;
-      int instaCount = 0;
-      double instaPayAmt = 0;
-      int branchCount = 0;
-      double branchAmt = 0;
+    final List<CompanyFinancialAudit> companyAudits =
+        companyGroups.entries.map((entry) {
+          final reqs = entry.value;
+          final first = reqs.first;
+          double sum = 0;
+          int dedCount = 0;
+          double dedAmount = 0;
+          int instaCount = 0;
+          double instaPayAmt = 0;
+          int branchCount = 0;
+          double branchAmt = 0;
 
-      for (final r in reqs) {
-        sum += r.fee;
-        switch (r.paymentMethod) {
-          case SubscriptionPaymentMethod.companyDeduction:
-            dedCount++;
-            dedAmount += r.fee;
-            break;
-          case SubscriptionPaymentMethod.instaPay:
-            instaCount++;
-            instaPayAmt += r.fee;
-            break;
-          case SubscriptionPaymentMethod.branchReceipt:
-            branchCount++;
-            branchAmt += r.fee;
-            break;
-          case SubscriptionPaymentMethod.freePromotion:
-          case SubscriptionPaymentMethod.paymob:
-          case SubscriptionPaymentMethod.notRequired:
-          case SubscriptionPaymentMethod.freeChain:
-            break;
-        }
-      }
+          for (final r in reqs) {
+            sum += r.fee;
+            switch (r.paymentMethod) {
+              case SubscriptionPaymentMethod.companyDeduction:
+                dedCount++;
+                dedAmount += r.fee;
+                break;
+              case SubscriptionPaymentMethod.instaPay:
+                instaCount++;
+                instaPayAmt += r.fee;
+                break;
+              case SubscriptionPaymentMethod.branchReceipt:
+                branchCount++;
+                branchAmt += r.fee;
+                break;
+              case SubscriptionPaymentMethod.freePromotion:
+              case SubscriptionPaymentMethod.paymob:
+              case SubscriptionPaymentMethod.notRequired:
+              case SubscriptionPaymentMethod.freeChain:
+                break;
+            }
+          }
 
-      return CompanyFinancialAudit(
-        companyUID: first.companyUID,
-        companyName: first.companyName,
-        organizationUID: first.organizationUID,
-        organizationName: first.organizationName,
-        totalDelegates: reqs.length,
-        totalAmount: sum,
-        companyDeductionCount: dedCount,
-        companyDeductionAmount: dedAmount,
-        instaPayCount: instaCount,
-        instaPayAmount: instaPayAmt,
-        branchReceiptCount: branchCount,
-        branchReceiptAmount: branchAmt,
-        requests: reqs,
-      );
-    }).toList()
-      ..sort((a, b) => b.totalAmount.compareTo(a.totalAmount)); // Highest revenue first
+          return CompanyFinancialAudit(
+            companyUID: first.companyUID,
+            companyName: first.companyName,
+            organizationUID: first.organizationUID,
+            organizationName: first.organizationName,
+            totalDelegates: reqs.length,
+            totalAmount: sum,
+            companyDeductionCount: dedCount,
+            companyDeductionAmount: dedAmount,
+            instaPayCount: instaCount,
+            instaPayAmount: instaPayAmt,
+            branchReceiptCount: branchCount,
+            branchReceiptAmount: branchAmt,
+            requests: reqs,
+          );
+        }).toList()..sort(
+          (a, b) => b.totalAmount.compareTo(a.totalAmount),
+        ); // Highest revenue first
 
     // Store in state variables for export functions
     _lastFilteredRequests = filtered;
@@ -437,10 +450,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                       },
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 8,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               filled: true,
-              fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.35,
+              ),
             ),
             onChanged: (val) => setState(() => _searchQuery = val.trim()),
           ),
@@ -458,7 +478,9 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                   decoration: BoxDecoration(
                     color: _selectedCycle != null
                         ? colorScheme.primaryContainer.withValues(alpha: 0.35)
-                        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                        : colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.4,
+                          ),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _selectedCycle != null
@@ -472,7 +494,10 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                       isExpanded: true,
                       borderRadius: BorderRadius.circular(14),
                       dropdownColor: colorScheme.surfaceContainerHigh,
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -483,26 +508,42 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                           value: null,
                           child: Row(
                             children: [
-                              Icon(Icons.public_rounded, size: 16, color: colorScheme.primary),
+                              Icon(
+                                Icons.public_rounded,
+                                size: 16,
+                                color: colorScheme.primary,
+                              ),
                               const SizedBox(width: 6),
                               const Expanded(
-                                child: Text('جميع الدورات', overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  'جميع الدورات',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        ...sortedCycles.map((c) => DropdownMenuItem<String?>(
-                              value: c,
-                              child: Row(
-                                children: [
-                                  Icon(Icons.event_note_rounded, size: 16, color: colorScheme.primary),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text('دورة $c', overflow: TextOverflow.ellipsis),
+                        ...sortedCycles.map(
+                          (c) => DropdownMenuItem<String?>(
+                            value: c,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.event_note_rounded,
+                                  size: 16,
+                                  color: colorScheme.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'دورة $c',
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ],
-                              ),
-                            )),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                       onChanged: (val) => setState(() => _selectedCycle = val),
                     ),
@@ -520,7 +561,9 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                   decoration: BoxDecoration(
                     color: _statusFilter != null
                         ? colorScheme.primaryContainer.withValues(alpha: 0.35)
-                        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                        : colorScheme.surfaceContainerHighest.withValues(
+                            alpha: 0.4,
+                          ),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _statusFilter != null
@@ -534,7 +577,10 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                       isExpanded: true,
                       borderRadius: BorderRadius.circular(14),
                       dropdownColor: colorScheme.surfaceContainerHigh,
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -545,10 +591,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                           value: SubscriptionRequestStatus.approved,
                           child: Row(
                             children: [
-                              Icon(Icons.verified_rounded, size: 16, color: colorScheme.primary),
+                              Icon(
+                                Icons.verified_rounded,
+                                size: 16,
+                                color: colorScheme.primary,
+                              ),
                               const SizedBox(width: 6),
                               const Expanded(
-                                child: Text('المعتمدة (المحصلة)', overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  'المعتمدة (المحصلة)',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                           ),
@@ -557,10 +610,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                           value: SubscriptionRequestStatus.pending,
                           child: Row(
                             children: [
-                              Icon(Icons.hourglass_top_rounded, size: 16, color: colorScheme.secondary),
+                              Icon(
+                                Icons.hourglass_top_rounded,
+                                size: 16,
+                                color: colorScheme.secondary,
+                              ),
                               const SizedBox(width: 6),
                               const Expanded(
-                                child: Text('قيد الانتظار', overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  'قيد الانتظار',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                           ),
@@ -569,10 +629,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                           value: null,
                           child: Row(
                             children: [
-                              Icon(Icons.tune_rounded, size: 16, color: colorScheme.onSurfaceVariant),
+                              Icon(
+                                Icons.tune_rounded,
+                                size: 16,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 6),
                               const Expanded(
-                                child: Text('جميع الحالات (الكل)', overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  'جميع الحالات (الكل)',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ],
                           ),
@@ -621,7 +688,9 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                 ],
               ),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colorScheme.primary.withValues(alpha: 0.2)),
+              border: Border.all(
+                color: colorScheme.primary.withValues(alpha: 0.2),
+              ),
             ),
             child: Row(
               children: [
@@ -631,7 +700,11 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                     color: colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 24),
+                  child: const Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -642,7 +715,9 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                         'إجمالي المحصل / المطلوب',
                         style: TextStyle(
                           fontSize: 12,
-                          color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
+                          color: colorScheme.onPrimaryContainer.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                       Text(
@@ -660,7 +735,10 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: colorScheme.surface,
                         borderRadius: BorderRadius.circular(8),
@@ -677,7 +755,10 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                     const SizedBox(height: 4),
                     Text(
                       '$totalCompanies شركة',
-                      style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -698,13 +779,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                   icon: Icons.account_balance_rounded,
                   accentColor: colorScheme.primary,
                   bgColor: colorScheme.primaryContainer.withValues(alpha: 0.35),
-                  isSelected: _paymentMethodFilter == SubscriptionPaymentMethod.companyDeduction,
+                  isSelected:
+                      _paymentMethodFilter ==
+                      SubscriptionPaymentMethod.companyDeduction,
                   onTap: () {
                     setState(() {
-                      if (_paymentMethodFilter == SubscriptionPaymentMethod.companyDeduction) {
+                      if (_paymentMethodFilter ==
+                          SubscriptionPaymentMethod.companyDeduction) {
                         _paymentMethodFilter = null;
                       } else {
-                        _paymentMethodFilter = SubscriptionPaymentMethod.companyDeduction;
+                        _paymentMethodFilter =
+                            SubscriptionPaymentMethod.companyDeduction;
                       }
                     });
                   },
@@ -720,14 +805,20 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                   count: instaPayCount,
                   icon: Icons.flash_on_rounded,
                   accentColor: colorScheme.secondary,
-                  bgColor: colorScheme.secondaryContainer.withValues(alpha: 0.35),
-                  isSelected: _paymentMethodFilter == SubscriptionPaymentMethod.instaPay,
+                  bgColor: colorScheme.secondaryContainer.withValues(
+                    alpha: 0.35,
+                  ),
+                  isSelected:
+                      _paymentMethodFilter ==
+                      SubscriptionPaymentMethod.instaPay,
                   onTap: () {
                     setState(() {
-                      if (_paymentMethodFilter == SubscriptionPaymentMethod.instaPay) {
+                      if (_paymentMethodFilter ==
+                          SubscriptionPaymentMethod.instaPay) {
                         _paymentMethodFilter = null;
                       } else {
-                        _paymentMethodFilter = SubscriptionPaymentMethod.instaPay;
+                        _paymentMethodFilter =
+                            SubscriptionPaymentMethod.instaPay;
                       }
                     });
                   },
@@ -743,14 +834,20 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                   count: branchReceiptCount,
                   icon: Icons.receipt_long_rounded,
                   accentColor: colorScheme.tertiary,
-                  bgColor: colorScheme.tertiaryContainer.withValues(alpha: 0.35),
-                  isSelected: _paymentMethodFilter == SubscriptionPaymentMethod.branchReceipt,
+                  bgColor: colorScheme.tertiaryContainer.withValues(
+                    alpha: 0.35,
+                  ),
+                  isSelected:
+                      _paymentMethodFilter ==
+                      SubscriptionPaymentMethod.branchReceipt,
                   onTap: () {
                     setState(() {
-                      if (_paymentMethodFilter == SubscriptionPaymentMethod.branchReceipt) {
+                      if (_paymentMethodFilter ==
+                          SubscriptionPaymentMethod.branchReceipt) {
                         _paymentMethodFilter = null;
                       } else {
-                        _paymentMethodFilter = SubscriptionPaymentMethod.branchReceipt;
+                        _paymentMethodFilter =
+                            SubscriptionPaymentMethod.branchReceipt;
                       }
                     });
                   },
@@ -783,7 +880,9 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           color: isSelected ? bgColor : bgColor.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? accentColor : accentColor.withValues(alpha: 0.2),
+            color: isSelected
+                ? accentColor
+                : accentColor.withValues(alpha: 0.2),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -861,11 +960,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.search_off_rounded, size: 56, color: colorScheme.outline),
+              Icon(
+                Icons.search_off_rounded,
+                size: 56,
+                color: colorScheme.outline,
+              ),
               const SizedBox(height: 12),
               Text(
                 'لا توجد بيانات مالية مطابقة للفلاتر المحددة',
-                style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.outline),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.outline,
+                ),
               ),
             ],
           ),
@@ -894,7 +999,9 @@ class _SuperAdminSubscriptionFinancialReportScreenState
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -918,20 +1025,29 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             if (audit.organizationName.isNotEmpty)
               Text(
                 audit.organizationName,
-                style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             const SizedBox(height: 4),
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     '${audit.totalDelegates} مندوب',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -957,23 +1073,30 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             children: [
               if (audit.companyDeductionCount > 0)
                 _buildMiniBadge(
-                  label: 'خصم شركة: ${currencyFormatter.format(audit.companyDeductionAmount)} (${audit.companyDeductionCount})',
+                  label:
+                      'خصم شركة: ${currencyFormatter.format(audit.companyDeductionAmount)} (${audit.companyDeductionCount})',
                   color: colorScheme.primary,
                   bgColor: colorScheme.primaryContainer.withValues(alpha: 0.35),
                   icon: Icons.account_balance_rounded,
                 ),
               if (audit.instaPayCount > 0)
                 _buildMiniBadge(
-                  label: 'انستاباي: ${currencyFormatter.format(audit.instaPayAmount)} (${audit.instaPayCount})',
+                  label:
+                      'انستاباي: ${currencyFormatter.format(audit.instaPayAmount)} (${audit.instaPayCount})',
                   color: colorScheme.secondary,
-                  bgColor: colorScheme.secondaryContainer.withValues(alpha: 0.35),
+                  bgColor: colorScheme.secondaryContainer.withValues(
+                    alpha: 0.35,
+                  ),
                   icon: Icons.flash_on_rounded,
                 ),
               if (audit.branchReceiptCount > 0)
                 _buildMiniBadge(
-                  label: 'إيصال إلكتروني: ${currencyFormatter.format(audit.branchReceiptAmount)} (${audit.branchReceiptCount})',
+                  label:
+                      'إيصال إلكتروني: ${currencyFormatter.format(audit.branchReceiptAmount)} (${audit.branchReceiptCount})',
                   color: colorScheme.tertiary,
-                  bgColor: colorScheme.tertiaryContainer.withValues(alpha: 0.35),
+                  bgColor: colorScheme.tertiaryContainer.withValues(
+                    alpha: 0.35,
+                  ),
                   icon: Icons.receipt_long_rounded,
                 ),
             ],
@@ -986,16 +1109,25 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             children: [
               Row(
                 children: [
-                  Icon(Icons.people_outline_rounded, size: 15, color: colorScheme.primary),
+                  Icon(
+                    Icons.people_outline_rounded,
+                    size: 15,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     'المناديب المسجلين (${audit.requests.length}):',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              ...audit.requests.map((req) => _buildDelegateItem(theme, colorScheme, req)),
+              ...audit.requests.map(
+                (req) => _buildDelegateItem(theme, colorScheme, req),
+              ),
             ],
           ),
         ],
@@ -1023,7 +1155,11 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -1114,11 +1250,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.receipt_long_outlined, size: 56, color: colorScheme.outline),
+              Icon(
+                Icons.receipt_long_outlined,
+                size: 56,
+                color: colorScheme.outline,
+              ),
               const SizedBox(height: 12),
               Text(
                 'لا توجد عمليات مسجلة مطابقة للفلاتر',
-                style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.outline),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.outline,
+                ),
               ),
             ],
           ),
@@ -1146,7 +1288,9 @@ class _SuperAdminSubscriptionFinancialReportScreenState
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+        side: BorderSide(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1162,12 +1306,18 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                     children: [
                       Text(
                         req.fullName,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${req.companyName} • ${req.organizationName}',
-                        style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -1231,19 +1381,31 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             if (req.receiptCode != null && req.receiptCode!.isNotEmpty) ...[
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.tertiaryContainer.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: colorScheme.tertiary.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.confirmation_number_rounded, size: 16, color: colorScheme.tertiary),
+                    Icon(
+                      Icons.confirmation_number_rounded,
+                      size: 16,
+                      color: colorScheme.tertiary,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'كود الإيصال الخماسي: ',
-                      style: TextStyle(fontSize: 11, color: colorScheme.onTertiaryContainer),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.onTertiaryContainer,
+                      ),
                     ),
                     Text(
                       req.receiptCode!,
@@ -1263,10 +1425,15 @@ class _SuperAdminSubscriptionFinancialReportScreenState
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.image_search_rounded, size: 16),
-                label: const Text('معاينة صورة الإيصال الإلكتروني', style: TextStyle(fontSize: 12)),
+                label: const Text(
+                  'معاينة صورة الإيصال الإلكتروني',
+                  style: TextStyle(fontSize: 12),
+                ),
                 style: OutlinedButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 onPressed: () => _showReceiptImageDialog(context, req),
               ),
@@ -1286,17 +1453,16 @@ class _SuperAdminSubscriptionFinancialReportScreenState
     );
   }
 
-  Widget _buildInfoItem({
-    required String label,
-    String? value,
-    Widget? child,
-  }) {
+  Widget _buildInfoItem({required String label, String? value, Widget? child}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.outline),
+          style: TextStyle(
+            fontSize: 10,
+            color: Theme.of(context).colorScheme.outline,
+          ),
         ),
         const SizedBox(height: 2),
         child ??
@@ -1308,51 +1474,54 @@ class _SuperAdminSubscriptionFinancialReportScreenState
     );
   }
 
-  Widget _buildPaymentMethodBadge(SubscriptionPaymentMethod method, {bool isMini = false}) {
+  Widget _buildPaymentMethodBadge(
+    SubscriptionPaymentMethod method, {
+    bool isMini = false,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
     final (label, icon, color, bg) = switch (method) {
       SubscriptionPaymentMethod.companyDeduction => (
-          'خصم شركة',
-          Icons.account_balance_rounded,
-          colorScheme.primary,
-          colorScheme.primaryContainer.withValues(alpha: 0.4),
-        ),
+        'خصم شركة',
+        Icons.account_balance_rounded,
+        colorScheme.primary,
+        colorScheme.primaryContainer.withValues(alpha: 0.4),
+      ),
       SubscriptionPaymentMethod.instaPay => (
-          'انستاباي',
-          Icons.flash_on_rounded,
-          colorScheme.secondary,
-          colorScheme.secondaryContainer.withValues(alpha: 0.4),
-        ),
+        'انستاباي',
+        Icons.flash_on_rounded,
+        colorScheme.secondary,
+        colorScheme.secondaryContainer.withValues(alpha: 0.4),
+      ),
       SubscriptionPaymentMethod.branchReceipt => (
-          'إيصال إلكتروني',
-          Icons.receipt_long_rounded,
-          colorScheme.tertiary,
-          colorScheme.tertiaryContainer.withValues(alpha: 0.4),
-        ),
+        'إيصال إلكتروني',
+        Icons.receipt_long_rounded,
+        colorScheme.tertiary,
+        colorScheme.tertiaryContainer.withValues(alpha: 0.4),
+      ),
       SubscriptionPaymentMethod.freePromotion => (
-          'مجاني (سجل 2026)',
-          Icons.card_giftcard_rounded,
-          const Color(0xFF16A34A),
-          const Color(0xFFDCFCE7),
-        ),
+        'مجاني (سجل 2026)',
+        Icons.card_giftcard_rounded,
+        const Color(0xFF16A34A),
+        const Color(0xFFDCFCE7),
+      ),
       SubscriptionPaymentMethod.paymob => (
-          'Paymob',
-          Icons.credit_card_rounded,
-          colorScheme.primary,
-          colorScheme.primaryContainer.withValues(alpha: 0.4),
-        ),
+        'Paymob',
+        Icons.credit_card_rounded,
+        colorScheme.primary,
+        colorScheme.primaryContainer.withValues(alpha: 0.4),
+      ),
       SubscriptionPaymentMethod.notRequired => (
-          'بدون رسوم',
-          Icons.link_rounded,
-          colorScheme.onSurfaceVariant,
-          colorScheme.surfaceContainerHigh,
-        ),
+        'بدون رسوم',
+        Icons.link_rounded,
+        colorScheme.onSurfaceVariant,
+        colorScheme.surfaceContainerHigh,
+      ),
       SubscriptionPaymentMethod.freeChain => (
-          'مجاني (سلسلة)',
-          Icons.store_rounded,
-          colorScheme.onSurfaceVariant,
-          colorScheme.surfaceContainerHigh,
-        ),
+        'مجاني (سلسلة)',
+        Icons.store_rounded,
+        colorScheme.onSurfaceVariant,
+        colorScheme.surfaceContainerHigh,
+      ),
     };
 
     return Container(
@@ -1395,35 +1564,35 @@ class _SuperAdminSubscriptionFinancialReportScreenState
     final colorScheme = Theme.of(context).colorScheme;
     final (label, icon, color, bg) = switch (status) {
       SubscriptionRequestStatus.approved => (
-          'معتمد',
-          Icons.check_circle_rounded,
-          colorScheme.primary,
-          colorScheme.primaryContainer.withValues(alpha: 0.4),
-        ),
+        'معتمد',
+        Icons.check_circle_rounded,
+        colorScheme.primary,
+        colorScheme.primaryContainer.withValues(alpha: 0.4),
+      ),
       SubscriptionRequestStatus.pending => (
-          'معلق',
-          Icons.hourglass_top_rounded,
-          colorScheme.secondary,
-          colorScheme.secondaryContainer.withValues(alpha: 0.4),
-        ),
+        'معلق',
+        Icons.hourglass_top_rounded,
+        colorScheme.secondary,
+        colorScheme.secondaryContainer.withValues(alpha: 0.4),
+      ),
       SubscriptionRequestStatus.rejected => (
-          'مرفوض',
-          Icons.cancel_rounded,
-          colorScheme.error,
-          colorScheme.errorContainer.withValues(alpha: 0.4),
-        ),
+        'مرفوض',
+        Icons.cancel_rounded,
+        colorScheme.error,
+        colorScheme.errorContainer.withValues(alpha: 0.4),
+      ),
       SubscriptionRequestStatus.cancelled => (
-          'ملغى',
-          Icons.block_rounded,
-          Colors.grey.shade700,
-          Colors.grey.withValues(alpha: 0.14),
-        ),
+        'ملغى',
+        Icons.block_rounded,
+        Colors.grey.shade700,
+        Colors.grey.withValues(alpha: 0.14),
+      ),
       SubscriptionRequestStatus.expired => (
-          'منتهٍ',
-          Icons.timer_off_rounded,
-          Colors.orange.shade800,
-          Colors.orange.withValues(alpha: 0.14),
-        ),
+        'منتهٍ',
+        Icons.timer_off_rounded,
+        Colors.orange.shade800,
+        Colors.orange.withValues(alpha: 0.14),
+      ),
     };
 
     return Container(
@@ -1440,7 +1609,11 @@ class _SuperAdminSubscriptionFinancialReportScreenState
           const SizedBox(width: 3),
           Text(
             label,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -1448,10 +1621,15 @@ class _SuperAdminSubscriptionFinancialReportScreenState
   }
 
   // ================= RECEIPT IMAGE DIALOG =================
-  void _showReceiptImageDialog(BuildContext context, DelegateSubscriptionRequest req) {
+  void _showReceiptImageDialog(
+    BuildContext context,
+    DelegateSubscriptionRequest req,
+  ) {
     if (req.receiptImageDisplay.isEmpty) return;
     // TAS-331: a stored Storage path opens through the Storage rules.
-    StorageMediaResolver.instance.tryResolve(req.receiptImageDisplay).then((url) {
+    StorageMediaResolver.instance.tryResolve(req.receiptImageDisplay).then((
+      url,
+    ) {
       if (!context.mounted) return;
       _showResolvedReceiptDialog(context, req, url ?? req.receiptImageDisplay);
     });
@@ -1462,7 +1640,6 @@ class _SuperAdminSubscriptionFinancialReportScreenState
     DelegateSubscriptionRequest req,
     String receiptUrl,
   ) {
-
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
@@ -1475,7 +1652,10 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             AppBar(
               title: Text(
                 'إيصال: ${req.fullName}',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               centerTitle: true,
               automaticallyImplyLeading: false,
@@ -1488,8 +1668,13 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             ),
             if (req.receiptCode != null && req.receiptCode!.isNotEmpty)
               Container(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 6,
+                  horizontal: 12,
+                ),
                 child: Text(
                   'كود الإيصال الخماسي: ${req.receiptCode}',
                   textAlign: TextAlign.center,
@@ -1514,9 +1699,7 @@ class _SuperAdminSubscriptionFinancialReportScreenState
                 ),
                 errorWidget: (context, url, error) => const Padding(
                   padding: EdgeInsets.all(32.0),
-                  child: Center(
-                    child: Text('فشل تحميل صورة الإيصال'),
-                  ),
+                  child: Center(child: Text('فشل تحميل صورة الإيصال')),
                 ),
               ),
             ),
@@ -1545,14 +1728,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
       final buffer = StringBuffer();
       buffer.write('\uFEFF'); // UTF-8 BOM
 
-      buffer.writeln('م,اسم الشركة,اسم المنظمة,اسم المندوب,رقم الهاتف,الرقم القومي,الدورة,المبلغ (ج.م),طريقة الدفع,كود الإيصال,حالة الطلب,المشرف,تاريخ الطلب');
+      buffer.writeln(
+        'م,اسم الشركة,اسم المنظمة,اسم المندوب,رقم الهاتف,الرقم القومي,الدورة,المبلغ (ج.م),طريقة الدفع,كود الإيصال,حالة الطلب,المشرف,تاريخ الطلب',
+      );
 
       int index = 1;
       for (final req in _lastFilteredRequests) {
         final paymentText = switch (req.paymentMethod) {
           SubscriptionPaymentMethod.companyDeduction => 'خصم من حساب الشركة',
           SubscriptionPaymentMethod.instaPay => 'تحويل انستاباي',
-          SubscriptionPaymentMethod.branchReceipt => 'إيصال إلكتروني من تسويق الفرع',
+          SubscriptionPaymentMethod.branchReceipt =>
+            'إيصال إلكتروني من تسويق الفرع',
           SubscriptionPaymentMethod.freePromotion => 'مجاني (سجل 2026)',
           SubscriptionPaymentMethod.paymob => 'دفع إلكتروني Paymob',
           SubscriptionPaymentMethod.notRequired => 'بدون رسوم',
@@ -1588,14 +1774,17 @@ class _SuperAdminSubscriptionFinancialReportScreenState
       // 2. Write to temp file
       final dir = await getTemporaryDirectory();
       final cycleSuffix = _selectedCycle ?? 'all_cycles';
-      final file = File('${dir.path}/financial_subscription_report_$cycleSuffix.csv');
+      final file = File(
+        '${dir.path}/financial_subscription_report_$cycleSuffix.csv',
+      );
       await file.writeAsString(buffer.toString());
 
       if (mounted) {
         // ignore: deprecated_member_use
         await Share.shareXFiles(
           [XFile(file.path)],
-          text: 'التقرير المالي لاشتراكات المناديب (${_selectedCycle ?? "جميع الدورات"})',
+          text:
+              'التقرير المالي لاشتراكات المناديب (${_selectedCycle ?? "جميع الدورات"})',
         );
       }
     } catch (e) {
@@ -1611,32 +1800,48 @@ class _SuperAdminSubscriptionFinancialReportScreenState
       return;
     }
 
-    final cycleText = _selectedCycle != null ? 'دورة $_selectedCycle' : 'جميع الدورات';
+    final cycleText = _selectedCycle != null
+        ? 'دورة $_selectedCycle'
+        : 'جميع الدورات';
     final statusText = _statusFilter != null
-        ? (_statusFilter == SubscriptionRequestStatus.approved ? 'المعتمدة فقط' : 'قيد الانتظار')
+        ? (_statusFilter == SubscriptionRequestStatus.approved
+              ? 'المعتمدة فقط'
+              : 'قيد الانتظار')
         : 'جميع الحالات';
 
     final textBuffer = StringBuffer();
     textBuffer.writeln('📊 *تقرير الجرد المالي لاشتراكات المناديب*');
     textBuffer.writeln('🗓️ الفترة: $cycleText ($statusText)');
-    textBuffer.writeln('💰 إجمالي المبالغ: ${currencyFormatter.format(_lastTotalRevenue)}');
+    textBuffer.writeln(
+      '💰 إجمالي المبالغ: ${currencyFormatter.format(_lastTotalRevenue)}',
+    );
     textBuffer.writeln('👥 إجمالي المناديب: $_lastTotalDelegates مندوب');
     textBuffer.writeln('🏢 إجمالي الشركات: ${_lastCompanyAudits.length} شركة');
     textBuffer.writeln('----------------------------------');
     textBuffer.writeln('💳 *تفصيل طرق الدفع:*');
-    textBuffer.writeln('• خصم من حساب الشركة: ${currencyFormatter.format(_lastCompanyDeductionAmount)} ($_lastCompanyDeductionCount مندوب)');
-    textBuffer.writeln('• تحويل انستاباي: ${currencyFormatter.format(_lastInstaPayAmount)} ($_lastInstaPayCount مندوب)');
-    textBuffer.writeln('• إيصال إلكتروني: ${currencyFormatter.format(_lastBranchReceiptAmount)} ($_lastBranchReceiptCount مندوب)');
+    textBuffer.writeln(
+      '• خصم من حساب الشركة: ${currencyFormatter.format(_lastCompanyDeductionAmount)} ($_lastCompanyDeductionCount مندوب)',
+    );
+    textBuffer.writeln(
+      '• تحويل انستاباي: ${currencyFormatter.format(_lastInstaPayAmount)} ($_lastInstaPayCount مندوب)',
+    );
+    textBuffer.writeln(
+      '• إيصال إلكتروني: ${currencyFormatter.format(_lastBranchReceiptAmount)} ($_lastBranchReceiptCount مندوب)',
+    );
     textBuffer.writeln('----------------------------------');
     textBuffer.writeln('📋 *جرد الشركات الأعلى تحصيلاً:*');
 
     int rank = 1;
     for (final c in _lastCompanyAudits.take(10)) {
-      textBuffer.writeln('$rank. ${c.companyName}: ${c.totalDelegates} مندوب - ${currencyFormatter.format(c.totalAmount)}');
+      textBuffer.writeln(
+        '$rank. ${c.companyName}: ${c.totalDelegates} مندوب - ${currencyFormatter.format(c.totalAmount)}',
+      );
       rank++;
     }
     if (_lastCompanyAudits.length > 10) {
-      textBuffer.writeln('... بالإضافة إلى ${_lastCompanyAudits.length - 10} شركة أخرى');
+      textBuffer.writeln(
+        '... بالإضافة إلى ${_lastCompanyAudits.length - 10} شركة أخرى',
+      );
     }
 
     textBuffer.writeln('----------------------------------');

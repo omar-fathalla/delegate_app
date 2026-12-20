@@ -252,7 +252,13 @@ void main() {
       await pump(tester, ['A'], status: 'approved');
       expect(find.text('Approved branches (1)'), findsOneWidget);
     });
-    for (final s in ['pending', 'Pending', 'rejected', ' rejected ', 'cancelled']) {
+    for (final s in [
+      'pending',
+      'Pending',
+      'rejected',
+      ' rejected ',
+      'cancelled',
+    ]) {
       testWidgets(s, (tester) async {
         await pump(tester, ['A', 'B'], status: s);
         expect(find.text('Requested branches (2)'), findsOneWidget);

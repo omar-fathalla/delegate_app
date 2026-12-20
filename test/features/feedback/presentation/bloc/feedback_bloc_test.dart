@@ -10,7 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockSubmitFeedbackUseCase extends Mock implements SubmitFeedbackUseCase {}
-class MockGetUserFeedbacksUseCase extends Mock implements GetUserFeedbacksUseCase {}
+
+class MockGetUserFeedbacksUseCase extends Mock
+    implements GetUserFeedbacksUseCase {}
 
 void main() {
   late FeedbackBloc bloc;
@@ -18,13 +20,15 @@ void main() {
   late MockGetUserFeedbacksUseCase mockGetUserFeedbacksUseCase;
 
   setUpAll(() {
-    registerFallbackValue(SubmitFeedbackParams(
-      userId: 'user_123',
-      userName: 'Test User',
-      userEmail: 'test@example.com',
-      type: FeedbackType.featureRequest,
-      content: 'content',
-    ));
+    registerFallbackValue(
+      SubmitFeedbackParams(
+        userId: 'user_123',
+        userName: 'Test User',
+        userEmail: 'test@example.com',
+        type: FeedbackType.featureRequest,
+        content: 'content',
+      ),
+    );
   });
 
   setUp(() {
@@ -47,48 +51,61 @@ void main() {
   });
 
   group('SubmitFeedbackEvent', () {
-    test('should emit [FeedbackSubmitting, FeedbackSubmitted] on success', () async {
-      when(() => mockSubmitFeedbackUseCase(any())).thenAnswer((_) async => const Right(null));
+    test(
+      'should emit [FeedbackSubmitting, FeedbackSubmitted] on success',
+      () async {
+        when(
+          () => mockSubmitFeedbackUseCase(any()),
+        ).thenAnswer((_) async => const Right(null));
 
-      final expected = [
-        FeedbackSubmitting(),
-        FeedbackSubmitted(),
-      ];
+        final expected = [FeedbackSubmitting(), FeedbackSubmitted()];
 
-      expectLater(bloc.stream, emitsInOrder(expected));
+        expectLater(bloc.stream, emitsInOrder(expected));
 
-      bloc.add(const SubmitFeedbackEvent(
-        userId: 'user_123',
-        userName: 'Test User',
-        userEmail: 'test@example.com',
-        type: FeedbackType.featureRequest,
-        content: 'content',
-      ));
-    });
+        bloc.add(
+          const SubmitFeedbackEvent(
+            userId: 'user_123',
+            userName: 'Test User',
+            userEmail: 'test@example.com',
+            type: FeedbackType.featureRequest,
+            content: 'content',
+          ),
+        );
+      },
+    );
 
-    test('should emit [FeedbackSubmitting, FeedbackError] on failure', () async {
-      when(() => mockSubmitFeedbackUseCase(any())).thenAnswer((_) async => const Left(ServerFailure('Error')));
+    test(
+      'should emit [FeedbackSubmitting, FeedbackError] on failure',
+      () async {
+        when(
+          () => mockSubmitFeedbackUseCase(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('Error')));
 
-      final expected = [
-        FeedbackSubmitting(),
-        const FeedbackError(message: 'Error'),
-      ];
+        final expected = [
+          FeedbackSubmitting(),
+          const FeedbackError(message: 'Error'),
+        ];
 
-      expectLater(bloc.stream, emitsInOrder(expected));
+        expectLater(bloc.stream, emitsInOrder(expected));
 
-      bloc.add(const SubmitFeedbackEvent(
-        userId: 'user_123',
-        userName: 'Test User',
-        userEmail: 'test@example.com',
-        type: FeedbackType.featureRequest,
-        content: 'content',
-      ));
-    });
+        bloc.add(
+          const SubmitFeedbackEvent(
+            userId: 'user_123',
+            userName: 'Test User',
+            userEmail: 'test@example.com',
+            type: FeedbackType.featureRequest,
+            content: 'content',
+          ),
+        );
+      },
+    );
   });
 
   group('LoadUserFeedbacksEvent', () {
     test('should emit [FeedbackLoading, FeedbacksLoaded] on success', () async {
-      when(() => mockGetUserFeedbacksUseCase(any())).thenAnswer((_) async => Right(tFeedbackList));
+      when(
+        () => mockGetUserFeedbacksUseCase(any()),
+      ).thenAnswer((_) async => Right(tFeedbackList));
 
       final expected = [
         FeedbackLoading(),
@@ -101,7 +118,9 @@ void main() {
     });
 
     test('should emit [FeedbackLoading, FeedbackError] on failure', () async {
-      when(() => mockGetUserFeedbacksUseCase(any())).thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockGetUserFeedbacksUseCase(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
 
       final expected = [
         FeedbackLoading(),

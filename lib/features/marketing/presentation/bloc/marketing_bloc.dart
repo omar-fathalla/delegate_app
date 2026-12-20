@@ -219,14 +219,15 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
         branchName: event.branchName,
         organizationId: event.organizationId,
       );
-      emit(TodayAttendanceLoaded(
-        records: records,
-        branchName: event.branchName,
-      ));
+      emit(
+        TodayAttendanceLoaded(records: records, branchName: event.branchName),
+      );
     } catch (e) {
-      emit(TodayAttendanceError(
-        message: 'فشل في جلب بيانات الحضور: ${e.toString()}',
-      ));
+      emit(
+        TodayAttendanceError(
+          message: 'فشل في جلب بيانات الحضور: ${e.toString()}',
+        ),
+      );
     }
   }
 
@@ -236,10 +237,12 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
   ) async {
     final favorites = branchPreferenceService.getFavoriteBranches(event.userId);
     final active = branchPreferenceService.getActiveBranch(event.userId);
-    emit(BranchPreferencesLoaded(
-      favoriteBranches: favorites,
-      activeBranch: active,
-    ));
+    emit(
+      BranchPreferencesLoaded(
+        favoriteBranches: favorites,
+        activeBranch: active,
+      ),
+    );
   }
 
   Future<void> _onAddFavoriteBranch(
@@ -252,10 +255,12 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
     );
     final favorites = branchPreferenceService.getFavoriteBranches(event.userId);
     final active = branchPreferenceService.getActiveBranch(event.userId);
-    emit(BranchPreferencesLoaded(
-      favoriteBranches: favorites,
-      activeBranch: active,
-    ));
+    emit(
+      BranchPreferencesLoaded(
+        favoriteBranches: favorites,
+        activeBranch: active,
+      ),
+    );
   }
 
   Future<void> _onRemoveFavoriteBranch(
@@ -268,10 +273,12 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
     );
     final favorites = branchPreferenceService.getFavoriteBranches(event.userId);
     final active = branchPreferenceService.getActiveBranch(event.userId);
-    emit(BranchPreferencesLoaded(
-      favoriteBranches: favorites,
-      activeBranch: active,
-    ));
+    emit(
+      BranchPreferencesLoaded(
+        favoriteBranches: favorites,
+        activeBranch: active,
+      ),
+    );
   }
 
   Future<void> _onSetActiveBranch(
@@ -283,15 +290,18 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
       event.branchName,
     );
     final favorites = branchPreferenceService.getFavoriteBranches(event.userId);
-    emit(BranchPreferencesLoaded(
-      favoriteBranches: favorites,
-      activeBranch: event.branchName,
-    ));
+    emit(
+      BranchPreferencesLoaded(
+        favoriteBranches: favorites,
+        activeBranch: event.branchName,
+      ),
+    );
   }
 
   // ─── Per-Branch Attendance Cache (Cache-First / Incremental) ────────────────
   // Key: [attendanceCacheKey].
-  static final Map<String, List<Map<String, dynamic>>> _perBranchAttendanceCache = {};
+  static final Map<String, List<Map<String, dynamic>>>
+  _perBranchAttendanceCache = {};
 
   /// TAS-570: the company scope is part of the key, so a company-bound
   /// account never paints another user's (chain-wide or other company) data
@@ -317,6 +327,7 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
     _perBranchAttendanceCache.clear();
     DelegateProfileCache.clearSession();
   }
+
   static void resetColdFlagForTest() {
     _coldClearedThisProcess = false;
   }
@@ -347,11 +358,13 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
       );
     }
     if (event.favoriteBranches.isEmpty) {
-      emit(const AllBranchesAttendanceLoaded(
-        data: {},
-        favoriteBranches: [],
-        loadingBranches: {},
-      ));
+      emit(
+        const AllBranchesAttendanceLoaded(
+          data: {},
+          favoriteBranches: [],
+          loadingBranches: {},
+        ),
+      );
       return;
     }
 
@@ -391,11 +404,13 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
     // If we have some data ready right now (e.g. cached branches):
     if (branchData.isNotEmpty) {
       // 0ms instant render of cached branches!
-      emit(AllBranchesAttendanceLoaded(
-        data: Map.from(branchData),
-        favoriteBranches: event.favoriteBranches,
-        loadingBranches: Set.from(branchesToFetch),
-      ));
+      emit(
+        AllBranchesAttendanceLoaded(
+          data: Map.from(branchData),
+          favoriteBranches: event.favoriteBranches,
+          loadingBranches: Set.from(branchesToFetch),
+        ),
+      );
     } else {
       // No data cached at all for any branch -> show initial loading skeletons
       emit(AllBranchesAttendanceLoading());
@@ -426,12 +441,14 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
             branchData.putIfAbsent(b, () => []);
           }
           if (!isClosed) {
-            emit(AllBranchesAttendanceLoaded(
-              data: Map.from(branchData),
-              favoriteBranches: event.favoriteBranches,
-              loadingBranches: const {},
-              isEnriching: true,
-            ));
+            emit(
+              AllBranchesAttendanceLoaded(
+                data: Map.from(branchData),
+                favoriteBranches: event.favoriteBranches,
+                loadingBranches: const {},
+                isEnriching: true,
+              ),
+            );
           }
         },
       );
@@ -445,12 +462,14 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
         // One warm re-fetch in-process after cold (profile cache now warm).
         Future<void>.delayed(const Duration(milliseconds: 800), () {
           if (isClosed) return;
-          add(LoadAllFavoriteBranchesAttendance(
-            favoriteBranches: event.favoriteBranches,
-            organizationId: event.organizationId,
-            date: date,
-            forceRefresh: true,
-          ));
+          add(
+            LoadAllFavoriteBranchesAttendance(
+              favoriteBranches: event.favoriteBranches,
+              organizationId: event.organizationId,
+              date: date,
+              forceRefresh: true,
+            ),
+          );
         });
       }
 
@@ -466,25 +485,31 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
         branchData.putIfAbsent(b, () => []);
       }
 
-      emit(AllBranchesAttendanceLoaded(
-        data: Map.from(branchData),
-        favoriteBranches: event.favoriteBranches,
-        loadingBranches: const {},
-        isEnriching: false,
-      ));
-    } catch (e) {
-      // If we already showed cached data, keep it! Do not break the UI with error screen.
-      if (branchData.isNotEmpty) {
-        emit(AllBranchesAttendanceLoaded(
+      emit(
+        AllBranchesAttendanceLoaded(
           data: Map.from(branchData),
           favoriteBranches: event.favoriteBranches,
           loadingBranches: const {},
           isEnriching: false,
-        ));
+        ),
+      );
+    } catch (e) {
+      // If we already showed cached data, keep it! Do not break the UI with error screen.
+      if (branchData.isNotEmpty) {
+        emit(
+          AllBranchesAttendanceLoaded(
+            data: Map.from(branchData),
+            favoriteBranches: event.favoriteBranches,
+            loadingBranches: const {},
+            isEnriching: false,
+          ),
+        );
       } else {
-        emit(AllBranchesAttendanceError(
-          message: 'فشل في جلب بيانات الفروع: ${e.toString()}',
-        ));
+        emit(
+          AllBranchesAttendanceError(
+            message: 'فشل في جلب بيانات الفروع: ${e.toString()}',
+          ),
+        );
       }
     } finally {
       if (RealTestMetrics.enabled) {
@@ -493,4 +518,3 @@ class MarketingBloc extends Bloc<MarketingEvent, MarketingState> {
     }
   }
 }
-

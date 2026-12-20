@@ -153,12 +153,13 @@ void main() {
     expect(content, contains('الفرع:,"جميع الفروع المتابعة"'));
     expect(fileName, startsWith('كشف_حضور_'));
     expect(shareText, startsWith('كشف حضور '));
-    expect(find.text(en.mktExportSuccess('\u2068$fileName\u2069')), findsOneWidget);
+    expect(
+      find.text(en.mktExportSuccess('\u2068$fileName\u2069')),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('English: export error message', (
-    tester,
-  ) async {
+  testWidgets('English: export error message', (tester) async {
     FileDownloadHelper.debugDownloadStringOverride =
         ({required content, required fileName, shareText}) async {
           throw StateError('disk full');

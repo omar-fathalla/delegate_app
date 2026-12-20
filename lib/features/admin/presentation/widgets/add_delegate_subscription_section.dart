@@ -443,14 +443,15 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         l10n.adfFreeOfferBadge(_promoLastDayLong(context)),
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? TashilSemanticColors.of(context).success
-                              : TashilSemanticColors.of(
-                                  context,
-                                ).onSuccessContainer,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? TashilSemanticColors.of(context).success
+                                  : TashilSemanticColors.of(
+                                      context,
+                                    ).onSuccessContainer,
+                            ),
                       ),
                     ),
                   ],

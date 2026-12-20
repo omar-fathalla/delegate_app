@@ -19,18 +19,21 @@ void main() {
       expect(prefs.getBool(LocaleProvider.localeExplicitKey), isNull);
     });
 
-    test('migrates forced English default to Arabic when never explicit', () async {
-      SharedPreferences.setMockInitialValues({
-        LocaleProvider.localeKey: 'en',
-        LocaleProvider.defaultEnAppliedKey: true,
-      });
-      final prefs = await SharedPreferences.getInstance();
-      final provider = LocaleProvider(prefs);
+    test(
+      'migrates forced English default to Arabic when never explicit',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          LocaleProvider.localeKey: 'en',
+          LocaleProvider.defaultEnAppliedKey: true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final provider = LocaleProvider(prefs);
 
-      expect(provider.locale, const Locale('ar'));
-      expect(prefs.getString(LocaleProvider.localeKey), 'ar');
-      expect(prefs.getBool(LocaleProvider.defaultArAppliedKey), isTrue);
-    });
+        expect(provider.locale, const Locale('ar'));
+        expect(prefs.getString(LocaleProvider.localeKey), 'ar');
+        expect(prefs.getBool(LocaleProvider.defaultArAppliedKey), isTrue);
+      },
+    );
 
     test('keeps explicit English choice', () async {
       SharedPreferences.setMockInitialValues({

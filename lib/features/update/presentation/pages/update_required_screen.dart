@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Blocking "update required" page (TAS-66). Shown instead of the splash
 /// when [AppVersionGate] decides the running build is below the minimum.
 /// It cannot be popped; the only way forward is the store.
@@ -100,10 +101,14 @@ class UpdateRequiredScreen extends StatelessWidget {
                                 minimumSize: const Size(220, 48),
                               ),
                               onPressed: () async {
-                                final ok =
-                                    await openUrl(Uri.parse(current.storeUrl));
+                                final ok = await openUrl(
+                                  Uri.parse(current.storeUrl),
+                                );
                                 if (!ok && context.mounted) {
-                                  showTashilSnackBar(context, l10n.updateRequiredOpenFailed);
+                                  showTashilSnackBar(
+                                    context,
+                                    l10n.updateRequiredOpenFailed,
+                                  );
                                 }
                               },
                               icon: const Icon(Icons.open_in_new_rounded),

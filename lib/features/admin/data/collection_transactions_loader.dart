@@ -12,18 +12,22 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 Future<List<Map<String, dynamic>>> loadAllCollectionTransactions(
   FirebaseFirestore firestore,
 ) async {
-  final monthsSnapshot = await firestore.collection('monthly_collections').get();
-  final perMonth = await Future.wait(monthsSnapshot.docs.map((mDoc) async {
-    final txSnapshot = await mDoc.reference.collection('transactions').get();
-    return txSnapshot.docs.map((doc) {
-      final d = doc.data();
-      return <String, dynamic>{
-        'id': doc.id,
-        'periodKey': d['periodKey'] ?? mDoc.id,
-        ...d,
-      };
-    }).toList();
-  }));
+  final monthsSnapshot = await firestore
+      .collection('monthly_collections')
+      .get();
+  final perMonth = await Future.wait(
+    monthsSnapshot.docs.map((mDoc) async {
+      final txSnapshot = await mDoc.reference.collection('transactions').get();
+      return txSnapshot.docs.map((doc) {
+        final d = doc.data();
+        return <String, dynamic>{
+          'id': doc.id,
+          'periodKey': d['periodKey'] ?? mDoc.id,
+          ...d,
+        };
+      }).toList();
+    }),
+  );
 
   final all = <Map<String, dynamic>>[for (final list in perMonth) ...list];
   all.sort((a, b) {

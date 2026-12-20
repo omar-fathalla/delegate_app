@@ -97,9 +97,9 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
         builder: (c, child) => MediaQuery(
-          data: MediaQuery.of(c).copyWith(
-            textScaler: TextScaler.linear(textScale),
-          ),
+          data: MediaQuery.of(
+            c,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: NotificationsPage(delegate: delegate),
@@ -119,7 +119,10 @@ void main() {
       expect(title, findsOneWidget);
       final p = t.renderObject<RenderParagraph>(title);
       expect(p.didExceedMaxLines, isFalse);
-      expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(800) - 0.5));
+      expect(
+        p.size.width,
+        greaterThanOrEqualTo(p.getMaxIntrinsicWidth(800) - 0.5),
+      );
     });
   }
 
@@ -135,9 +138,6 @@ void main() {
 
   testWidgets('no unread: no «mark all read» button', (t) async {
     await pump(t, unreadCount: 0);
-    expect(
-      find.byKey(const Key('notifications_mark_all_read')),
-      findsNothing,
-    );
+    expect(find.byKey(const Key('notifications_mark_all_read')), findsNothing);
   });
 }

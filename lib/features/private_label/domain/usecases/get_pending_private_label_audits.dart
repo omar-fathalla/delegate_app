@@ -11,7 +11,9 @@ class GetPendingPrivateLabelAudits
   GetPendingPrivateLabelAudits(this.repository);
 
   @override
-  Future<Either<Failure, List<PrivateLabelAuditDraft>>> call(String delegateUid) {
+  Future<Either<Failure, List<PrivateLabelAuditDraft>>> call(
+    String delegateUid,
+  ) {
     return repository.getPendingAudits(delegateUid);
   }
 }
