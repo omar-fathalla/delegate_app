@@ -20,6 +20,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminMenuSessionControl => 'إدارة جلسات المناديب والخروج الإجباري';
 
   @override
+  String get adminSessionControlTitle => 'إدارة الجلسات والخروج الإجباري';
+
+  @override
+  String get adminSessionControlSubtitle =>
+      'تحكم إداري مباشر لإجبار المناديب على إعادة التحقق';
+
+  @override
   String get adminMenuManageDelegates => 'المناديب — تعديل وإيقاف';
 
   @override

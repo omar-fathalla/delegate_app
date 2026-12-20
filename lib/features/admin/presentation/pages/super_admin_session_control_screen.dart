@@ -15,9 +15,13 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 class SuperAdminSessionControlScreen extends StatefulWidget {
   final Delegate adminDelegate;
 
+  /// Tests pass a fake Firestore (TAS-1011); the app uses the default one.
+  final FirebaseFirestore? firestore;
+
   const SuperAdminSessionControlScreen({
     super.key,
     required this.adminDelegate,
+    this.firestore,
   });
 
   @override
@@ -29,7 +33,8 @@ class _SuperAdminSessionControlScreenState
     extends State<SuperAdminSessionControlScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  late final FirebaseFirestore _firestore =
+      widget.firestore ?? FirebaseFirestore.instance;
 
   // ─── Pagination & Individual Search State (قاعدة الـ 20) ───
   static const int _pageSize = 20;
@@ -790,7 +795,7 @@ class _SuperAdminSessionControlScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'إدارة الجلسات والخروج الإجباري',
+              AppLocalizations.of(context)!.adminSessionControlTitle,
               style: GoogleFonts.cairo(
                 fontWeight: FontWeight.bold,
                 fontSize: 14.5,
@@ -800,7 +805,7 @@ class _SuperAdminSessionControlScreenState
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              'تحكم إداري مباشر لإجبار المناديب على إعادة التحقق',
+              AppLocalizations.of(context)!.adminSessionControlSubtitle,
               style: TextStyle(
                 fontSize: 11,
                 color: colorScheme.onSurfaceVariant,
