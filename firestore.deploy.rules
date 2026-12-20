@@ -1946,6 +1946,7 @@ let d = request.resource.data;
 let co = dataHasString(d, 'companyUID') ? d.companyUID
 : (dataHasString(d, 'companyId') ? d.companyId : '');
 return isDelegate()
+&& d.get('type', '') != 'mock_location_alert'
 && dataHasString(d, 'createdBy')
 && isSelfId(d.createdBy)
 && co != ''
@@ -2513,11 +2514,7 @@ allow update: if (signedIn()
 : (subscriptionPaymentUntouched() ? requestStaffUpdateOk(requestId) : false))
 : false)
 : false;
-allow delete: if isSuperAdmin()
-|| (isOrgAdmin()
-&& (resource.data.get('organizationUID', '') == callerOrg()
-|| resource.data.get('organizationId', '') == callerOrg())
-&& !isBaseChainOrg(callerOrg()));
+allow delete: if false;
 match /paymob_checkout_attempts/{attemptId} {
 allow read, write: if false;
 }

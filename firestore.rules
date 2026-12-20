@@ -3091,7 +3091,12 @@ service cloud.firestore {
         let d = request.resource.data;
         let co = dataHasString(d, 'companyUID') ? d.companyUID
           : (dataHasString(d, 'companyId') ? d.companyId : '');
+        // TAS-885: mock_location_alert comes from onDelegateTrackingWritten
+        // only (TAS-713, live on prod since 2026-12-14). Older apps still
+        // send it from the phone inside try/catch, so the refusal does not
+        // crash them and the supervisor still gets the server's alert.
         return isDelegate()
+          && d.get('type', '') != 'mock_location_alert'
           && dataHasString(d, 'createdBy')
           && isSelfId(d.createdBy)
           && co != ''
@@ -4025,11 +4030,13 @@ service cloud.firestore {
               : (subscriptionPaymentUntouched() ? requestStaffUpdateOk(requestId) : false))
           : false)
         : false;
-      allow delete: if isSuperAdmin()
-        || (isOrgAdmin()
-          && (resource.data.get('organizationUID', '') == callerOrg()
-            || resource.data.get('organizationId', '') == callerOrg())
-          && !isBaseChainOrg(callerOrg()));
+      // TAS-915: no client deletes a request. Since TAS-860 the app leaves
+      // delegate_requests to onDelegateLinkDeleted (live on prod since
+      // 2026-12-14; it closes them by id and by identity), and the web never
+      // deletes them. Older store versions still try in the profile delete
+      // step 3, inside try/catch, so the refusal is swallowed and the rest of
+      // the delete runs. Clean-ups go through Admin SDK scripts.
+      allow delete: if false;
 
       match /paymob_checkout_attempts/{attemptId} {
         allow read, write: if false;
