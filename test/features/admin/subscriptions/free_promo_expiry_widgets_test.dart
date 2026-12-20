@@ -229,7 +229,7 @@ void main() {
       expect(find.text(en.hrShellExclusiveBadge), findsOneWidget);
       expect(find.text(en.hrShellExclusiveTitle), findsOneWidget);
       expect(
-        find.text(isFree ? en.hrShellExclusiveBodyFree : en.hrShellExclusiveBody),
+        find.text(isFree ? en.hrShellExclusiveBodyFree('31/12') : en.hrShellExclusiveBody),
         findsOneWidget,
       );
       final texts = tester
