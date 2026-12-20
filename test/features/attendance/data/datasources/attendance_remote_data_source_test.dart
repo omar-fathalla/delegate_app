@@ -107,6 +107,8 @@ void main() {
           companyId: 'company1',
           organizationId: 'org1',
           deviceInfo: 'device1',
+          // TAS-361: the server path needs the branch id.
+          branchId: 'b1',
           branchName: 'branchA',
         );
         if (type == 'check_out') {
