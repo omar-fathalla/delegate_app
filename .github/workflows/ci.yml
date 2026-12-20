@@ -70,9 +70,40 @@ jobs:
             -f description="$base_sha run $RUN_ID" >/dev/null
           echo "tested base: $base_sha (run $RUN_ID)"
 
+  # TAS-1072: which jobs this change needs (scripts/ci/ci_changes.sh, the
+  # mapping merge_guard.sh and local_ci.sh --changed use). A job the change
+  # does not need is skipped; merge_guard.sh counts a skipped job as green
+  # only when this job succeeded, so a failure here blocks the merge (fails
+  # closed). Pushes to dev run every job. The guards always run.
+  changes:
+    name: Changes
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.pick.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pick the jobs for the changed files
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            jobs="$(bash scripts/ci/ci_changes.sh "origin/$BASE_REF")"
+          else
+            jobs="$(bash scripts/ci/ci_changes.sh --all)"
+          fi
+          echo "jobs:$jobs"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
   analyze:
     name: Analyze
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && contains(needs.changes.outputs.jobs, ' analyze ')
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -102,7 +133,8 @@ jobs:
 
   test:
     name: Test
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && contains(needs.changes.outputs.jobs, ' test ')
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
@@ -151,7 +183,8 @@ jobs:
 
   p0-scripts:
     name: P0 scripts (emulators)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && contains(needs.changes.outputs.jobs, ' p0-scripts ')
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
@@ -190,7 +223,8 @@ jobs:
 
   build-web:
     name: Build web (release)
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && contains(needs.changes.outputs.jobs, ' build-web ')
     # One heavy delegate_app build at a time on the Mac (TAS-172): heavy builds
     # run only on the runner labelled slot-3, so they wait in GitHub's normal
     # job queue one behind the other. The old repo-wide concurrency group
@@ -250,6 +284,9 @@ jobs:
         run: bash scripts/patrol_check_integration_targets.sh
       - name: Patrol -t per target + ran-targets guard (TAS-394)
         run: bash test/scripts/patrol_targets.test.sh
+      # TAS-1072: path -> job mapping and merge_guard.sh self-test.
+      - name: CI tooling self-test
+        run: bash test/scripts/ci_tooling_test.sh
 
   android-dev-config-check:
     name: Android dev config (static)
@@ -269,7 +306,8 @@ jobs:
 
   functions:
     name: Functions lint & test
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && contains(needs.changes.outputs.jobs, ' functions ')
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
@@ -307,7 +345,8 @@ jobs:
 
   rules-shard:
     name: Rules & e2e shard ${{ matrix.shard }}
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && contains(needs.changes.outputs.jobs, ' rules ')
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
     # TAS-1044: the repo is public, so this runs on GitHub-hosted runners with
     # a 40 min cap. 139 suites one after another (each boots the emulators,
@@ -359,11 +398,11 @@ jobs:
 
   rules:
     # TAS-1044: the check-run name merge_guard.sh and branch rules look for.
-    # Green only when every shard passed; skipped when the shards were skipped
-    # (draft PR).
+    # Green only when every shard passed; skipped with the shards (draft PR,
+    # or a change that does not need the rules, TAS-1072).
     name: Firestore rules & delegate login e2e (emulators)
-    needs: rules-shard
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    needs: [changes, rules-shard]
+    if: always() && needs.changes.result == 'success' && contains(needs.changes.outputs.jobs, ' rules ') && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","delegate-app"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:

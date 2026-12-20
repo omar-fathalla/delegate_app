@@ -99,6 +99,20 @@ fv_got "$fv_c" >/dev/null && fail "a commit without .fvmrc must stop with an err
 grep -q 'flutter-3\.[0-9]' scripts/local_ci.sh && fail "scripts/local_ci.sh hard-codes a Flutter version again"
 rm -rf "$fv_repo"
 
+# TAS-1072: only ci.yml changes what CI runs; another workflow is guards only.
+[[ "$(printf '.github/workflows/deploy-ios.yml\n' | ci_jobs_for_paths)" == "ios-guards android-guards" ]] \
+  || fail "deploy-ios.yml should need the guards only (got $(printf '.github/workflows/deploy-ios.yml\n' | ci_jobs_for_paths))"
+[[ "$(printf '.github/dependabot.yml\n' | ci_jobs_for_paths)" == "ios-guards android-guards" ]] || fail ".github/ files other than ci.yml should need the guards only"
+[[ "$(printf '.github/workflows/ci.yml\n' | ci_jobs_for_paths)" == "$CI_JOBS_GITHUB" ]] || fail "ci.yml should need every job"
+# ...and ci.yml skips by the same mapping: every job but the guards waits for
+# the "Changes" job and checks its own id in its output.
+for j in analyze test p0-scripts build-web functions rules-shard; do
+  id="$j"; [[ "$j" == rules-shard ]] && id=rules
+  awk -v j="  $j:" '$0==j{f=1;next} f&&/^  [a-z]/{exit} f' .github/workflows/ci.yml \
+    | grep -q "contains(needs.changes.outputs.jobs, ' $id ')" || fail "ci.yml job $j does not skip by the Changes job"
+done
+grep -q "^    name: Changes$" .github/workflows/ci.yml || fail "ci.yml has no Changes job (merge_guard.sh looks for it)"
+
 # TAS-988 / TAS-965: merge_guard refuses a PR while its base gained changes
 # that need the same CI jobs and the head does not have them. A fake `gh` on PATH answers from env vars and logs
 # a merge call instead of merging.
@@ -172,6 +186,9 @@ mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard refused a f
 # a Dart PR does not (TAS-1064: Dart counts by area, and ci.yml is none).
 mg_run 'functions/src/a.ts\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a functions PR behind a ci.yml change"
 mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' || fail "merge_guard refused a Dart PR behind a ci.yml-only change"
+# TAS-1072: a PR that changes another workflow only is never held back.
+mg_run '.github/workflows/deploy-ios.yml\n' '' fail || fail "merge_guard compared a deploy-ios.yml-only PR"
+mg_run 'functions/src/a.ts\n' '1\n.github/workflows/deploy-ios.yml\n' || fail "merge_guard refused a functions PR behind a deploy-ios.yml change"
 # TAS-1064: Dart by area. Two features apart -> merged; the same feature, or
 # shared code on either side -> refused; l10n only against l10n or shared.
 mg_run 'lib/features/hr/a.dart\n' '1\nlib/features/wallet/b.dart\n' || fail "merge_guard refused a Dart PR behind another feature"
