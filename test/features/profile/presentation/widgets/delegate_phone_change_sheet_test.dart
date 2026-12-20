@@ -73,6 +73,9 @@ Future<void> _openAndFill(WidgetTester tester, {String phone = '01000000002'}) a
   await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
 }
 
+String _codeText(WidgetTester tester) =>
+    tester.widget<TextField>(find.byKey(const Key('phone_change_code'))).controller!.text;
+
 bool _primaryEnabled(WidgetTester tester) =>
     tester.widget<InkWell>(find.byKey(const Key('phone_change_primary'))).onTap != null;
 
@@ -466,6 +469,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000003');
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
+    // TAS-1025: the code typed for A is gone (enterText below would hide it).
+    expect(_codeText(tester), isEmpty);
     await tester.enterText(find.byKey(const Key('phone_change_code')), '222222');
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
@@ -697,6 +702,64 @@ void main() {
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.textContaining('اخرج وادخل تاني بالرقم الجديد'), findsOneWidget);
+  });
+
+  // TAS-1025: after `expired` the sheet goes back to the form; the code step
+  // for the next number starts with an empty code field.
+  testWidgets('expired, then a new number: the code field is empty',
+      (tester) async {
+    var confirms = 0;
+    final api = DelegatePhoneChangeApi(call: (name, data) async {
+      if (name == 'requestDelegatePhoneChange') {
+        return {'e164': '+20${(data as Map)['newPhone'].toString().substring(1)}'};
+      }
+      confirms++;
+      if (confirms == 1) throw const PhoneChangeException(PhoneChangeFailure.expired);
+      return {'phoneNumber': '01000000003'};
+    });
+    final otp = _FakeOtp();
+    Object? result;
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (r) => result = r,
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '111111');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000003');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(otp.sentTo, '+201000000003');
+    expect(_codeText(tester), isEmpty);
+
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '222222');
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    expect(otp.confirmed, '222222');
+    expect(result, '01000000003');
+  });
+
+  // TAS-1025 (Grok note 2): a resent SMS carries a new code too.
+  testWidgets('a resend clears the typed code', (tester) async {
+    final api = DelegatePhoneChangeApi(call: (name, data) async => {'e164': '+201000000002'});
+    final otp = _FakeOtp();
+    await tester.pumpWidget(_host(
+      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+      (_) {},
+    ));
+    await _openAndFill(tester);
+    await tester.tap(find.byKey(const Key('phone_change_primary')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_change_code')), '111111');
+    await tester.tap(find.text('إعادة إرسال الكود'));
+    await tester.pumpAndSettle();
+    expect(otp.sends, [false, true]);
+    expect(_codeText(tester), isEmpty);
   });
 }
 

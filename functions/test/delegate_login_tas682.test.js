@@ -232,3 +232,21 @@ test("nationalIdRateLimitDocId normalizes the national ID and never equals the p
   assert.match(logic.nationalIdRateLimitDocId(NID), /^[0-9a-f]{64}$/);
   assert.ok(!logic.nationalIdRateLimitDocId(NID).includes(NID));
 });
+
+// TAS-833: status refusals count on the national ID lock only when the typed
+// phone is on no profile with that national ID.
+test("TAS-833: isNationalIdOnlyAttempt", () => {
+  // Owner on the right phone (deleted / suspended / ghost on this phone).
+  assert.equal(logic.isNationalIdOnlyAttempt([cand({status: "deleted"})]), false);
+  // Suspended copy on another phone, active one on the login phone: owner.
+  assert.equal(logic.isNationalIdOnlyAttempt([
+    cand({id: "a"}),
+    cand({id: "s", status: "suspended", phoneMatchesLogin: false}),
+  ]), false);
+  // National ID found only on other phones: a probe.
+  assert.equal(logic.isNationalIdOnlyAttempt([cand({status: "deleted", phoneMatchesLogin: false})]), true);
+  assert.equal(logic.isNationalIdOnlyAttempt([
+    cand({id: "s", status: "suspended", phoneMatchesLogin: false}),
+    cand({id: "x", nationalIdMatches: false, phoneMatchesLogin: true}),
+  ]), true);
+});

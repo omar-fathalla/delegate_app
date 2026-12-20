@@ -171,8 +171,8 @@ void main() {
           lessThanOrEqualTo(2));
     });
 
-    test('synced, then the phone sleeps 2 h: nowWithTrust counts it, now '
-        'still uses the stopwatch', () async {
+    test('synced, then the phone sleeps 2 h: nowWithTrust and now count it '
+        '(TAS-1042)', () async {
       final clock = _Clock(5 * hour);
       final s = TrustedTimeService(
         firestore: FakeFirebaseFirestore(),
@@ -192,7 +192,25 @@ void main() {
       expect(t.at.isUtc, isTrue);
       expect(t.at.millisecondsSinceEpoch, pair.baseServerMs + 2 * hour);
 
-      // `now` is not changed by TAS-556: server time + the stopwatch.
+      // TAS-1042: `now` counts the sleep too, and stays local time.
+      final now = s.now;
+      expect(now.isUtc, isFalse);
+      expect(now.millisecondsSinceEpoch, pair.baseServerMs + 2 * hour);
+    });
+
+    test('TAS-1042: no boot clock or a reboot: now falls back to the '
+        'stopwatch', () async {
+      final clock = _Clock(5 * hour);
+      final s = TrustedTimeService(
+        firestore: FakeFirebaseFirestore(),
+        anchorStore: TrustedTimeAnchorStore(prefs),
+        bootClock: clock,
+        autoSync: false,
+      );
+      addTearDown(s.dispose);
+      await s.syncServerTime();
+      final pair = s.syncPairForTest;
+      clock.ms = 1 * hour; // rebooted: the boot clock went back
       final now = s.now.millisecondsSinceEpoch;
       expect((now - pair.baseServerMs).abs(), lessThan(2000));
     });

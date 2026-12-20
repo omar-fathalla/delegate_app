@@ -25,6 +25,7 @@ import 'package:delegate_app/features/admin/domain/entities/chain_selection.dart
 import 'package:delegate_app/features/admin/presentation/widgets/add_delegate_subscription_section.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/features/admin/presentation/utils/storage_intent_failure_text.dart';
+import 'package:delegate_app/features/admin/presentation/utils/add_delegate_block_text.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
@@ -51,6 +52,11 @@ class AddDelegateFormScreen extends StatefulWidget {
   @visibleForTesting
   final Future<bool> Function()? debugFreeChainOnlyLoader;
 
+  /// Tests only: replaces the Firestore duplicate check on send (TAS-963).
+  /// May throw [DuplicateChainLookupException] like the real lookup.
+  @visibleForTesting
+  final Future<DuplicateChainLookup> Function()? debugDuplicateLookup;
+
   /// True when the page is opened inside the web HR shell with
   /// [pushHrInnerPage] (TAS-140). The shell already shows the side
   /// navigation, the top bar and a breadcrumb, so the page draws only its
@@ -62,6 +68,7 @@ class AddDelegateFormScreen extends StatefulWidget {
     required this.supervisor,
     this.debugOrganizationsLoader,
     this.debugFreeChainOnlyLoader,
+    this.debugDuplicateLookup,
     this.inShell = false,
   });
 
@@ -260,25 +267,37 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
 
     late final DuplicateChainLookup lookup;
     try {
-      lookup = await lookupDuplicateChains(
-        firestore: FirebaseFirestore.instance,
-        companyUID: widget.supervisor.companyUID,
-        nationalId: _nationalIdController.text.trim(),
-        phoneNumber: _phoneController.text.trim(),
-        organizationUIDs: _selectedOrgUIDs,
-      );
+      final debugLookup = widget.debugDuplicateLookup;
+      lookup = debugLookup != null
+          ? await debugLookup()
+          : await lookupDuplicateChains(
+              firestore: FirebaseFirestore.instance,
+              companyUID: widget.supervisor.companyUID,
+              nationalId: _nationalIdController.text.trim(),
+              phoneNumber: _phoneController.text.trim(),
+              organizationUIDs: _selectedOrgUIDs,
+            );
     } on DuplicateChainLookupException catch (e) {
-      AppSnackBar.showError(context, e.message);
+      if (!mounted) return;
+      // TAS-963: the reason, in the app language (retry only for a failed
+      // query; identity conflicts ask to review the ID and phone).
+      AppSnackBar.showError(
+        context,
+        duplicateLookupFailureText(AppLocalizations.of(context)!, e.reason),
+      );
       return;
     }
     if (!mounted) return;
     // TAS-700: never a per-delegate «ربط بسلسلة إضافية» request (retired in
     // TAS-254, refused by the rules). A pending request or a delegate already
-    // in the company stops here with a clear message.
-    final blocked = addDelegateBlockMessage(lookup);
+    // in the company stops here with a clear message (TAS-963: app language).
+    final blocked = addDelegateBlockReason(lookup);
     if (blocked != null) {
       setState(() => _duplicateOrgUIDs = lookup.duplicateOrgUids);
-      AppSnackBar.showError(context, blocked);
+      AppSnackBar.showError(
+        context,
+        addDelegateBlockText(AppLocalizations.of(context)!, blocked),
+      );
       return;
     }
     final duplicates = lookup.duplicateOrgUids;
@@ -290,13 +309,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     if (mounted) {
       setState(() => _duplicateOrgUIDs = duplicates);
     }
-    if (selection.warningAr != null && mounted) {
-      if (!selection.canSubmit) {
-        AppSnackBar.showError(context, selection.warningAr!);
-        return;
-      }
-      AppSnackBar.showInfo(context, selection.warningAr!);
-    }
+    // TAS-963: no duplicate-chain warning here. Any duplicate chain comes
+    // from a delegate doc or a pending request, which stopped above, and no
+    // `max` is passed, so `selection.warningAr` is always null at this point.
     if (!selection.canSubmit) {
       AppSnackBar.showError(context, AppLocalizations.of(context)!.adfAlreadyInCompany);
       return;
