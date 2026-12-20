@@ -30,7 +30,7 @@ Pass `-e` variables explicitly (some Maestro versions ignore shell export alone)
 
 ## Maestro CLI version (TAS-1060)
 
-The flows are checked on Maestro CLI **2.13.0** (`MAESTRO_EXPECTED_VERSION` in `run-dev-user-journeys.sh`). Another installed version prints a `WARNING` line in the log and the run goes on. When a journey fails after a Maestro upgrade, check that line first. Moving the Mac to a new Maestro: run all journeys on an emulator before and after, then bump the version in the same PR.
+The flows are checked on Maestro CLI **2.13.0** (`MAESTRO_EXPECTED_VERSION` in `run-dev-user-journeys.sh`; the single-journey runners `run-delegate-geo-checkin.sh` and `run-pr215-supervisor-identity-persist.sh` do not check it). Another installed version prints a `WARNING` line in the log and the run goes on. When a journey fails after a Maestro upgrade, check that line first. Moving the Mac to a new Maestro: run all journeys on an emulator before and after, then bump the version in the same PR.
 
 ## Exploring a new journey with `maestro mcp` (TAS-1060)
 
@@ -43,6 +43,7 @@ maestro mcp --no-viewer --working-dir maestro
 
 - **dev only:** the `com.tashil.delegate.dev` build (`--flavor dev`, `ENV=dev`) and the fake accounts of `TEST-ACCOUNTS.md`. Never a prod build, a prod account or `practice-firebase-72df1`.
 - Secrets come from the env files the runner already uses; never paste them into the MCP chat or the YAML.
+- A new flow file starts with `appId: com.tashil.delegate.dev` before `---` (checked by `scripts/maestro_check_flow_headers.sh`), takes phones and secrets only through `${...}` env variables, and no MCP debug output or log is committed.
 - The MCP is for exploring only. What it finds is saved as a normal YAML flow in `maestro/flows/` (with subflows from `maestro/subflows/`), reviewed like any other flow, and run by `run-dev-user-journeys.sh`. No journey depends on the MCP at run time.
 - Use a free emulator with its lock (skill `devices`); the M31 stays for what an emulator cannot do.
 
