@@ -144,8 +144,11 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                     ),
                   ),
                 ),
+                // TAS-937: the pinned chip shrinks (ellipsis) instead of
+                // pushing the row past the edge on a narrow phone.
                 if (_pinnedDepartments.isNotEmpty)
-                  Container(
+                  Flexible(
+                    child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: colorScheme.tertiaryContainer.withValues(alpha: 0.5),
@@ -157,16 +160,20 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                       children: [
                         Icon(Icons.push_pin_rounded, size: 12, color: colorScheme.tertiary),
                         const SizedBox(width: 4),
-                        Text(
-                          AppLocalizations.of(context)!.marketingPinnedDepartments(_pinnedDepartments.length),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: colorScheme.onTertiaryContainer,
+                        Flexible(
+                          child: Text(
+                            AppLocalizations.of(context)!.marketingPinnedDepartments(_pinnedDepartments.length),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onTertiaryContainer,
+                            ),
                           ),
                         ),
                       ],
                     ),
+                  ),
                   ),
               ],
             ),
@@ -696,11 +703,13 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                 size: 22,
               ),
               const SizedBox(width: 8),
-              Text(
-                isArabic ? 'إرشادات تشغيلية للمسؤول' : 'Operational Best Practices',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+              // TAS-937: the title wraps on a narrow phone.
+              Expanded(
+                child: Text(
+                  isArabic ? 'إرشادات تشغيلية للمسؤول' : 'Operational Best Practices',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
