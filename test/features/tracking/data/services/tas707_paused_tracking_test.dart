@@ -54,6 +54,19 @@ void main() {
     WebRuntimePolicy.debugReset();
   });
 
+  /// TAS-1071: the start is a chain of awaits (the switch read, the
+  /// permission check, since TAS-1049 the app language for the notification,
+  /// then the stream and the first ping). One [pumpEventQueue] gives it a
+  /// fixed 20 event-loop turns, and the chain does not always fit: the test
+  /// failed once on CI with no stream yet (Expected 1, Actual 0). A check
+  /// that something DID happen waits for it instead, up to 100 queue pumps
+  /// (2000 turns); a check that nothing happened still pumps once.
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; i < 100 && !done(); i++) {
+      await pumpEventQueue();
+    }
+  }
+
   DelegateTrackingEngine engine() => DelegateTrackingEngine(
     trackingService: DelegateTrackingService(firestore: db),
     firestore: db,
@@ -86,7 +99,7 @@ void main() {
     await setSwitch(null);
     final e = engine();
     unawaited(e.startTrackingSession(delegateId: 'd1'));
-    await pumpEventQueue();
+    await until(() => geo.currentPositionCalls >= 1);
     expect(geo.streams, 1);
     expect(geo.currentPositionCalls, 1);
     e.stopTrackingSession();
@@ -146,7 +159,7 @@ void main() {
       trackingService: DelegateTrackingService(firestore: db),
     );
     unawaited(e.startTrackingSession(delegateId: 'd1'));
-    await pumpEventQueue();
+    await until(() => geo.streams >= 1);
     expect(geo.streams, 1);
     e.stopTrackingSession();
   });
@@ -156,17 +169,17 @@ void main() {
     await setSwitch(true);
     final e = engine();
     unawaited(e.startTrackingSession(delegateId: 'd1'));
-    await pumpEventQueue();
+    await until(() => geo.currentPositionCalls >= 1);
     expect(e.hasPositionStream, isTrue);
 
     await toggle(false);
-    await pumpEventQueue();
+    await until(() => !e.hasPositionStream);
     expect(e.hasPositionStream, isFalse);
     expect(e.isTracking, isTrue);
 
     e.debugAppLifecycleState = AppLifecycleState.resumed;
     await toggle(true);
-    await pumpEventQueue();
+    await until(() => geo.currentPositionCalls >= 2);
     expect(e.hasPositionStream, isTrue);
     expect(geo.streams, 2);
     expect(geo.currentPositionCalls, 2);
@@ -187,7 +200,7 @@ void main() {
 
     e.debugAppLifecycleState = AppLifecycleState.resumed;
     e.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    await pumpEventQueue();
+    await until(() => geo.streams >= 1);
     expect(geo.streams, 1);
     expect(e.streamWaitsForResume, isFalse);
     e.stopTrackingSession();

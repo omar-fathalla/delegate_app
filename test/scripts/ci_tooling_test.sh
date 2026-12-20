@@ -113,6 +113,30 @@ for j in analyze test p0-scripts build-web functions rules-shard; do
 done
 grep -q "^    name: Changes$" .github/workflows/ci.yml || fail "ci.yml has no Changes job (merge_guard.sh looks for it)"
 
+# TAS-1084: dart format check on the changed Dart files only (needs dart;
+# skipped where it is missing, e.g. the GitHub guards runner).
+if command -v dart >/dev/null 2>&1; then
+  df="$(mktemp -d)"
+  (
+    cd "$df" && git init -q && git config user.email t@t && git config user.name t
+    mkdir -p lib/l10n && printf 'void   old( ){}\n' > lib/old.dart
+    git add -A && git commit -qm base && git branch -q base
+    printf 'void ok() {}\n' > lib/ok.dart
+    printf 'void   gen( ){}\n' > lib/x.g.dart
+    printf 'void   l( ){}\n' > lib/l10n/app_localizations_ar.dart
+    git add -A && git commit -qm formatted
+    bash "$ROOT/scripts/ci/dart_format_changed.sh" base >/dev/null 2>&1 \
+      || { echo "dart_format_changed refused formatted files, generated files or an old unformatted file"; exit 1; }
+    printf 'void   bad( ){}\n' > lib/bad.dart && git add -A && git commit -qm bad
+    bash "$ROOT/scripts/ci/dart_format_changed.sh" base >/dev/null 2>&1 \
+      && { echo "dart_format_changed passed an unformatted changed file"; exit 1; }
+    bash "$ROOT/scripts/ci/dart_format_changed.sh" nosuchbase >/dev/null 2>&1 \
+      && { echo "dart_format_changed passed with a base it cannot diff"; exit 1; }
+    exit 0
+  ) || fail "dart_format_changed.sh (see above)"
+  rm -rf "$df"
+fi
+
 # TAS-988 / TAS-965: merge_guard refuses a PR while its base gained changes
 # that need the same CI jobs and the head does not have them. A fake `gh` on PATH answers from env vars and logs
 # a merge call instead of merging.
