@@ -137,28 +137,38 @@ void main() {
       expect(w.labelStyle, isNull, reason: label);
       expect(w.checkmarkColor, isNull, reason: label);
     }
-    expect(chipWidget(t, all).selected, isTrue);
+    // The screen opens on the active permissions.
+    expect(chipWidget(t, active).selected, isTrue);
+    expect(chipWidget(t, all).selected, isFalse);
   });
 
   testWidgets('picking a status filter shows only those permissions', (
     t,
   ) async {
     await pump(t);
-    expect(find.text('Fake Active Co'), findsWidgets);
-    expect(find.text('Fake Expired Co'), findsWidgets);
-
-    await t.tap(chip(active));
-    await t.pumpAndSettle();
-    expect(chipWidget(t, active).selected, isTrue);
-    expect(chipWidget(t, all).selected, isFalse);
+    // Default: active only.
     expect(find.text('Fake Active Co'), findsWidgets);
     expect(find.text('Fake Expired Co'), findsNothing);
     expect(find.text('Fake Rejected Co'), findsNothing);
 
+    await t.tap(chip(all));
+    await t.pumpAndSettle();
+    expect(chipWidget(t, all).selected, isTrue);
+    expect(chipWidget(t, active).selected, isFalse);
+    expect(find.text('Fake Active Co'), findsWidgets);
+    expect(find.text('Fake Expired Co'), findsWidgets);
+    expect(find.text('Fake Pending Co'), findsWidgets);
+
+    await t.tap(chip(pending));
+    await t.pumpAndSettle();
+    expect(chipWidget(t, pending).selected, isTrue);
+    expect(find.text('Fake Pending Co'), findsWidgets);
+    expect(find.text('Fake Active Co'), findsNothing);
+
     await t.tap(chip(expired));
     await t.pumpAndSettle();
     expect(chipWidget(t, expired).selected, isTrue);
-    expect(chipWidget(t, active).selected, isFalse);
+    expect(chipWidget(t, pending).selected, isFalse);
     expect(find.text('Fake Expired Co'), findsWidgets);
     expect(find.text('Fake Rejected Co'), findsWidgets);
     expect(find.text('Fake Active Co'), findsNothing);

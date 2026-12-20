@@ -2505,10 +2505,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   ),
                                 ),
                                 icon: const Icon(Icons.close_rounded, size: 16),
+                                // TAS-956: no textTheme style here, so the label
+                                // takes the button's foreground (onSuccess /
+                                // error) instead of onSurface.
                                 label: Text(
                                   AppLocalizations.of(context)!.rejectAction,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(fontWeight: FontWeight.bold),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -2544,10 +2545,11 @@ class _MarketingPermissionsScreenState extends State<MarketingPermissionsScreen>
                                   ),
                                 ),
                                 icon: const Icon(Icons.check_rounded, size: 16),
+                                // TAS-956: no textTheme style here, so the label
+                                // takes the button's foreground (onSuccess /
+                                // error) instead of onSurface.
                                 label: Text(
                                   AppLocalizations.of(context)!.approveAction,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ],
