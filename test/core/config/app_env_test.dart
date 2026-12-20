@@ -163,4 +163,34 @@ void main() {
       expect(() => AppEnv.verifyFlavor(appFlavor), returnsNormally);
     });
   });
+
+  group('TAS-1067 store-screenshot mode', () {
+    test('developer UI only on dev outside store-screenshot mode', () {
+      expect(AppEnv.showDevUiFor(isDev: true, storeScreenshots: false), isTrue);
+      expect(AppEnv.showDevUiFor(isDev: true, storeScreenshots: true), isFalse);
+      expect(
+        AppEnv.showDevUiFor(isDev: false, storeScreenshots: false),
+        isFalse,
+      );
+      expect(
+        AppEnv.showDevUiFor(isDev: false, storeScreenshots: true),
+        isFalse,
+      );
+    });
+
+    test('the compile-time flag feeds showDevUi', () {
+      // Run once plain and once with --dart-define=STORE_SCREENSHOTS=true.
+      expect(
+        AppEnv.showDevUi,
+        AppEnv.showDevUiFor(
+          isDev: AppEnv.isDev,
+          storeScreenshots: AppEnv.storeScreenshots,
+        ),
+      );
+      expect(
+        AppEnv.storeScreenshots,
+        const bool.fromEnvironment('STORE_SCREENSHOTS'),
+      );
+    });
+  });
 }
