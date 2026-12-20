@@ -11,8 +11,9 @@
 # also counts, but only when the "Changes" job succeeded on that SHA: then the
 # skip means "this PR does not touch that job's files" (scripts/ci/ci_changes.sh).
 # Any other state blocks.
-# A PR that touches RULES_FILES is also refused while its base changed one of
-# them since the PR head (TAS-988): update the branch and wait for CI.
+# A PR is also refused while its base gained, since the PR head, changes that
+# need one of the same CI jobs (TAS-965, was rules files only in TAS-988):
+# merge the base into the branch and wait for CI.
 set -euo pipefail
 GH_REPO="omar-fathalla/delegate_app"
 PR="${1:?usage: merge_guard.sh <pr> [--merge]}"
@@ -66,28 +67,37 @@ if (( blocked )); then
 fi
 echo "merge_guard: all required jobs green"
 
-# TAS-988: a PR that changes the rules (or how they are built and budgeted)
-# is refused while its base gained rules changes its head does not have: the
-# token budget (test/rules/deploy-rules-budget.json) was checked without them
-# (#1032 + #1033 broke dev that way). Only when both sides touched the rules,
-# so other PRs need no update. The compare is head...base (everything the
-# base gained since the head last merged it), not "since the CI run": a PR
-# whose GitHub CI already saw the change may be refused too. That is on the
-# safe side, and right for local-ci/<job> statuses, which test the head
-# alone. Fails closed: a failed or truncated GitHub answer refuses.
-RULES_FILES="firestore.rules firestore.deploy.rules scripts/build_firestore_rules.js test/rules/deploy-rules-budget.json"
-touches_rules() {
-  local f r
-  while IFS= read -r f; do
-    for r in $RULES_FILES; do [[ "$f" == "$r" ]] && return 0; done
+# TAS-965 (generalizes TAS-988): the CI result above was made on the PR head,
+# so on the base as the head last merged it. Refuse while the base gained
+# changes, since that head, that need one of the same CI jobs as the PR
+# itself: then the two were never tested together (#1002 + #1014 both passed
+# on an older dev and together broke the dev compile; #1032 + #1033 broke the
+# rules token budget the same way). Jobs come from ci_jobs_for_paths
+# (scripts/ci/jobs.sh), the mapping CI itself uses, so pubspec.yaml, .arb,
+# analysis_options.yaml, rules and functions all count. The always-on guards
+# (ios-guards, android-guards) are left out of the match, so a docs-only
+# change on either side never asks for an update, and neither does, say, a
+# functions-only PR behind a Dart-only dev change. The compare is head...base
+# (everything the base gained since the head last merged it). Fails closed: a
+# failed or truncated GitHub answer refuses.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=jobs.sh
+source "$HERE/jobs.sh"
+ALWAYS_ON_JOBS=" ios-guards android-guards "
+matched_jobs() { # <jobs a> <jobs b>: jobs in both, guards left out
+  local j out=""
+  for j in $1; do
+    case "$ALWAYS_ON_JOBS" in *" $j "*) continue ;; esac
+    case " $2 " in *" $j "*) out="$out $j" ;; esac
   done
-  return 1
+  echo "${out# }"
 }
 if ! pr_files="$(gh api "repos/${GH_REPO}/pulls/${PR}/files?per_page=100" --paginate -q '.[].filename')"; then
   echo "merge_guard: NOT mergeable (could not list the files of PR #$PR)" >&2
   exit 1
 fi
-if touches_rules <<<"$pr_files"; then
+pr_jobs="$(printf '%s\n' "$pr_files" | ci_jobs_for_paths)"
+if [[ -n "$(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")" ]]; then
   if ! base_new="$(gh api "repos/${GH_REPO}/compare/${sha}...${base}" \
       -q '"\(.files | length)", (.files[].filename)')"; then
     echo "merge_guard: NOT mergeable (could not compare PR #$PR with $base)" >&2
@@ -98,11 +108,13 @@ if touches_rules <<<"$pr_files"; then
     echo "merge_guard: NOT mergeable ($base changed too many files since PR #$PR; update the branch and wait for CI)" >&2
     exit 1
   fi
-  if tail -n +2 <<<"$base_new" | touches_rules; then
-    echo "merge_guard: NOT mergeable (PR #$PR touches the rules and $base changed them since its head: update the branch and wait for CI)" >&2
+  base_jobs="$(tail -n +2 <<<"$base_new" | ci_jobs_for_paths)"
+  stale="$(matched_jobs "$pr_jobs" "$base_jobs")"
+  if [[ -n "$stale" ]]; then
+    echo "merge_guard: NOT mergeable ($base changed files since the head of PR #$PR that need the same CI jobs: $stale). Merge $base into the branch, push, and wait for CI." >&2
     exit 1
   fi
-  echo "  rules            $base has no newer rules changes"
+  echo "  up to date       $base has no newer changes for: $(matched_jobs "$pr_jobs" "$CI_JOBS_GITHUB")"
 fi
 
 if (( MERGE )); then
