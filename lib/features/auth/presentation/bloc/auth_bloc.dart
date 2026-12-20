@@ -115,6 +115,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// in DI). Null skips the save (older tests).
   final Future<void> Function(Delegate delegate)? refreshCachedDelegate;
 
+  /// TAS-946: on every [AuthUnauthenticated], drops the in-memory chain list
+  /// and a saved one no remembered user owns
+  /// (`AuthLocalDataSource.forgetUnsavedAllDelegates` in DI). Null skips it
+  /// (older tests).
+  final void Function()? forgetUnsavedAllDelegates;
+
   /// TAS-1040: the live status listener (test seam).
   final DelegateStatusWatch watchDelegate;
 
@@ -144,6 +150,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.hasAuthUser,
     this.authTokenRevoked,
     this.refreshCachedDelegate,
+    this.forgetUnsavedAllDelegates,
     Future<SessionVerificationResult> Function(Delegate delegate)?
         sessionCheck,
     Future<DeviceVerificationResult> Function(Delegate delegate)? deviceCheck,
@@ -387,6 +394,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       CurrentSession.set(next.delegate);
     } else if (next is AuthUnauthenticated) {
       CurrentSession.clear();
+      // TAS-946: also cleans a list an older build saved without «تذكرني»
+      // (auto-login found no saved user, so no logout ran).
+      try {
+        forgetUnsavedAllDelegates?.call();
+      } catch (_) {}
     }
   }
 
