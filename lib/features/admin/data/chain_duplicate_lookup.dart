@@ -47,25 +47,64 @@ const String kDelegateRequestPendingMessage =
 const String kDelegateAlreadyInCompanyMessage =
     'المندوب مسجّل في الشركة بالفعل، ويُربط تلقائياً بكل سلاسل الشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
 
-/// TAS-700: the message that stops «إضافة مندوب» for [lookup], or null when
-/// the person is new to the company. A pending request wins over an existing
-/// delegate (the reviewer acts on the old request first).
-String? addDelegateBlockMessage(DuplicateChainLookup lookup) {
+/// TAS-963: why «إضافة مندوب» stops for a person already known to the
+/// company. The text is made in the presentation layer
+/// (`addDelegateBlockText`), so it follows the app language.
+enum AddDelegateBlockReason { pendingRequest, alreadyInCompany }
+
+/// TAS-700 / TAS-963: the reason that stops «إضافة مندوب» for [lookup], or
+/// null when the person is new to the company. A pending request wins over
+/// an existing delegate (the reviewer acts on the old request first).
+AddDelegateBlockReason? addDelegateBlockReason(DuplicateChainLookup lookup) {
   if (lookup.pendingOrgUids.isNotEmpty || lookup.hasPendingRequestInCompany) {
-    return kDelegateRequestPendingMessage;
+    return AddDelegateBlockReason.pendingRequest;
   }
   if (lookup.delegateOrgUids.isNotEmpty ||
       (lookup.existingDelegateUid ?? '').trim().isNotEmpty) {
-    return kDelegateAlreadyInCompanyMessage;
+    return AddDelegateBlockReason.alreadyInCompany;
   }
   return null;
 }
 
+/// TAS-700: the Arabic message for [addDelegateBlockReason]. Screens use
+/// `addDelegateBlockText` (app language); this stays for logs and tests.
+String? addDelegateBlockMessage(DuplicateChainLookup lookup) {
+  return switch (addDelegateBlockReason(lookup)) {
+    AddDelegateBlockReason.pendingRequest => kDelegateRequestPendingMessage,
+    AddDelegateBlockReason.alreadyInCompany => kDelegateAlreadyInCompanyMessage,
+    null => null,
+  };
+}
+
+/// TAS-963: why the duplicate check failed. Only [lookupFailed] is worth a
+/// retry; the other three are identity conflicts the supervisor must review
+/// (national ID and phone) or report to support.
+enum DuplicateLookupFailure {
+  lookupFailed,
+  multipleIdentities,
+  phoneWithoutNationalId,
+  phoneNationalIdMismatch,
+}
+
 class DuplicateChainLookupException implements Exception {
   const DuplicateChainLookupException([
-    this.message = 'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
+    this.reason = DuplicateLookupFailure.lookupFailed,
   ]);
-  final String message;
+  final DuplicateLookupFailure reason;
+
+  /// The old Arabic text for [reason] (logs, `toString`, tests). Screens
+  /// show `duplicateLookupFailureText` instead (app language).
+  String get message => switch (reason) {
+    DuplicateLookupFailure.lookupFailed =>
+      'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
+    DuplicateLookupFailure.multipleIdentities =>
+      'تم العثور على أكثر من هوية لنفس المندوب في هذه الشركة. تواصل مع الدعم الفني.',
+    DuplicateLookupFailure.phoneWithoutNationalId =>
+      'رقم الهاتف مسجّل لمندوب دون رقم قومي مؤكد. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+    DuplicateLookupFailure.phoneNationalIdMismatch =>
+      'رقم الهاتف مسجّل لمندوب برقم قومي مختلف. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+  };
+
   @override
   String toString() => message;
 }
@@ -123,7 +162,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
     existingOrg ??= orgId;
     if (seenUids.length > 1) {
       throw const DuplicateChainLookupException(
-        'تم العثور على أكثر من هوية لنفس المندوب في هذه الشركة. تواصل مع الدعم الفني.',
+        DuplicateLookupFailure.multipleIdentities,
       );
     }
   }
@@ -140,12 +179,12 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
     final existingNid = _nationalIdOf(data);
     if (existingNid.isEmpty) {
       throw const DuplicateChainLookupException(
-        'رقم الهاتف مسجّل لمندوب دون رقم قومي مؤكد. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+        DuplicateLookupFailure.phoneWithoutNationalId,
       );
     }
     if (existingNid != nid) {
       throw const DuplicateChainLookupException(
-        'رقم الهاتف مسجّل لمندوب برقم قومي مختلف. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+        DuplicateLookupFailure.phoneNationalIdMismatch,
       );
     }
   }
@@ -165,9 +204,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
       try {
         return await col.where(field, isEqualTo: value).limit(2).get();
       } catch (e) {
-        throw DuplicateChainLookupException(
-          'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
-        );
+        throw const DuplicateChainLookupException();
       }
     }
 
@@ -206,9 +243,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
           .limit(20)
           .get();
     } catch (_) {
-      throw const DuplicateChainLookupException(
-        'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
-      );
+      throw const DuplicateChainLookupException();
     }
     // TAS-750: a request whose delegate was deleted (marked by the server,
     // TAS-743) and a delete_delegate request never hold the national ID.
