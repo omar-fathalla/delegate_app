@@ -5635,12 +5635,6 @@ abstract class AppLocalizations {
   /// **'Refresh fines data'**
   String get refreshFinesData;
 
-  /// No description provided for @finesDataRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Fines data refreshed'**
-  String get finesDataRefreshed;
-
   /// No description provided for @pinnedDefaultGroup.
   ///
   /// In en, this message translates to:
@@ -13044,12 +13038,6 @@ abstract class AppLocalizations {
   /// **'Refresh penalties'**
   String get penRefreshPenalties;
 
-  /// No description provided for @penPenaltiesRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Penalties refreshed'**
-  String get penPenaltiesRefreshed;
-
   /// No description provided for @penTypeAllItems.
   ///
   /// In en, this message translates to:
@@ -14435,12 +14423,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close route'**
   String get ltCloseRoute;
-
-  /// TAS-730 live tracking / photo permissions
-  ///
-  /// In en, this message translates to:
-  /// **'Live tracking data refreshed'**
-  String get ltLiveDataRefreshed;
 
   /// TAS-730 live tracking / photo permissions
   ///
