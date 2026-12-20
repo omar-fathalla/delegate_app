@@ -318,7 +318,7 @@ void main() {
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PhotoPermissionActionSuccess] when deleting photo permission succeeds',
+      'deleting a photo permission succeeds: only the action success (TAS-1065)',
       build: () {
         when(
           () => mockDeletePhotoPermission(any()),
@@ -332,8 +332,8 @@ void main() {
           permissionId: 'perm123',
         ),
       ),
+      // TAS-1065: no PhotoPermissionLoading: the list stays on screen.
       expect: () => [
-        PhotoPermissionLoading(),
         const PhotoPermissionActionSuccess(
           result: PhotoPermissionActionResult.permissionDeleted,
         ),
@@ -341,7 +341,7 @@ void main() {
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PhotoPermissionError] when deleting photo permission fails',
+      'deleting a photo permission fails: only an action failure that names it (TAS-1065)',
       build: () {
         when(() => mockDeletePhotoPermission(any())).thenAnswer(
           (_) async => const Left(ServerFailure('Failed to delete')),
@@ -356,8 +356,10 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
-        const PhotoPermissionError(message: 'Failed to delete'),
+        const PhotoPermissionActionFailure(
+          message: 'Failed to delete',
+          action: PhotoPermissionActionResult.permissionDeleted,
+        ),
       ],
     );
 
