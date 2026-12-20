@@ -45,29 +45,6 @@ class ChainSelectionResult {
   List<String> get keptUids => kept.map((c) => c.uid).toList();
   List<String> get keptNames => kept.map((c) => c.name).toList();
   List<String> get skippedUids => skipped.map((c) => c.uid).toList();
-
-  /// Arabic warning. Null when there is nothing to warn about.
-  String? get warningAr {
-    if (skipped.isEmpty && droppedOverMax.isEmpty) return null;
-    final parts = <String>[];
-    if (skipped.isNotEmpty) {
-      final skippedNames = skipped.map((c) => c.name).join('، ');
-      if (kept.isEmpty) {
-        parts.add(
-          'المندوب مسجل بالفعل في كل السلاسل المختارة: $skippedNames. لن يتم إرسال الطلب.',
-        );
-      } else {
-        final keptNames = kept.map((c) => c.name).join('، ');
-        parts.add(
-          'المندوب مسجل بالفعل في: $skippedNames. سيتم تسجيله في: $keptNames.',
-        );
-      }
-    }
-    if (droppedOverMax.isNotEmpty) {
-      parts.add('لم تُضف: ${droppedOverMax.map((c) => c.name).join('، ')}.');
-    }
-    return parts.join(' ');
-  }
 }
 
 /// Keeps selection order and skips [duplicateUids]. [max] is optional and
