@@ -8,7 +8,18 @@ import {
   isDeletedDelegateStatus,
   planDeletedLinkCleanup,
 } from "./delegate_identity";
-import {delegateAuthUids} from "./delegate_login_logic";
+import {DELEGATE_MEMBERSHIPS_COLLECTION, delegateAuthUids} from "./delegate_login_logic";
+import {forceLogoutFields, writeEachIgnoringMissing} from "./force_logout_logic";
+import {
+  LinkDocView,
+  MEMBERSHIP_CHANGED_CODE,
+  MEMBERSHIP_CHANGED_REASON,
+  isLiveLink,
+  membershipCandidatePaths,
+  readMembershipLists,
+  rebuildMembership,
+  sameMembership,
+} from "./delegate_membership_refresh_logic";
 import {identityMatchSkipReason, planRequestOnDelegateDeleted} from "./check_delegate_duplicate_logic";
 import {requestIdentityQueries, requestIdentityTerms} from "./check_delegate_duplicate_query";
 import {autoApproveReasonText} from "./paymob_auto_approve_logic";
@@ -49,6 +60,16 @@ export const onDelegateLinkDeleted = functions.firestore
       functions.logger.info("onDelegateLinkDeleted", {
         path: snap.ref.path, reason: plan.reason, remainingLiveLinks,
       });
+      // TAS-938: in every case (still_linked, no_links_left, staff_account),
+      // rebuild the delegate_memberships docs that list this id. On its own:
+      // a failure here never stops the cleanups below.
+      try {
+        await refreshDelegateMemberships(db, delegateId, snap.ref.path);
+      } catch (error) {
+        functions.logger.error("onDelegateLinkDeleted memberships failed", {
+          path: snap.ref.path, message: String(error),
+        });
+      }
       if (plan.reason !== "no_links_left") return null;
 
       // TAS-541: the delegate may have signed in with the legacy uid (doc id)
@@ -341,4 +362,89 @@ async function countRemainingLiveLinks(
     (await db.getAll(...refs)).forEach(consider);
   }
   return live.size;
+}
+
+const MEMBERSHIP_SENTINELS = {
+  serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  deleteField: () => admin.firestore.FieldValue.delete(),
+};
+
+function updatedAtMs(v: unknown): number {
+  const t = v as {toMillis?: () => number} | null | undefined;
+  return t && typeof t.toMillis === "function" ? t.toMillis() : 0;
+}
+
+/**
+ * TAS-938: every delegate_memberships doc that lists [delegateId] (the
+ * primary's own doc and any old primary's doc) is rebuilt from the link docs
+ * that are still live: found by `uid` (collection group) and by path for
+ * every stored chain x company x id (copies with no `uid`). No live link
+ * left -> the doc is deleted. The write is in a transaction that skips the
+ * doc when delegateLoginV2 rewrote it meanwhile (updatedAt moved), so a
+ * newer sign-in is never overwritten. When the lists changed and the
+ * primary still has a live doc, the primary is asked to sign in again
+ * (requireReLogin, TAS-807), so its stored claims are rebuilt too (Grok
+ * note 3, option 2: link deletes are rare).
+ */
+async function refreshDelegateMemberships(
+  db: admin.firestore.Firestore,
+  delegateId: string,
+  deletedPath: string,
+): Promise<void> {
+  const found = await db.collection(DELEGATE_MEMBERSHIPS_COLLECTION)
+    .where("delegateIds", "array-contains", delegateId).limit(20).get();
+  for (const m of found.docs) {
+    const stored = readMembershipLists(m.data());
+    const docs: LinkDocView[] = [];
+    const seen = new Set<string>();
+    const add = (d: admin.firestore.DocumentSnapshot) => {
+      if (!d.exists || seen.has(d.ref.path)) return;
+      seen.add(d.ref.path);
+      docs.push({path: d.ref.path, id: d.id, data: d.data()});
+    };
+    for (const id of stored.delegateIds) {
+      const byUid = await db.collectionGroup("delegates").where("uid", "==", id).limit(50).get();
+      byUid.docs.forEach(add);
+    }
+    const paths = membershipCandidatePaths(stored);
+    for (let i = 0; i < paths.length; i += 100) {
+      const refs = paths.slice(i, i + 100).map((p) => db.doc(p));
+      if (refs.length > 0) (await db.getAll(...refs)).forEach(add);
+    }
+    const next = rebuildMembership(stored, docs, deletedPath);
+    const readAt = updatedAtMs(m.get("updatedAt"));
+    const outcome = await db.runTransaction(async (tx) => {
+      const again = await tx.get(m.ref);
+      if (!again.exists) return "gone";
+      if (updatedAtMs(again.get("updatedAt")) !== readAt) return "newer_login";
+      if (next === null) {
+        tx.delete(m.ref);
+        return "deleted";
+      }
+      if (sameMembership(next, stored)) return "unchanged";
+      tx.set(m.ref, {
+        ...next,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        source: "onDelegateLinkDeleted",
+      });
+      return "rebuilt";
+    });
+    functions.logger.info("onDelegateLinkDeleted membership", {
+      path: deletedPath, membership: m.id, outcome,
+      before: stored.delegateIds.length, after: next ? next.delegateIds.length : 0,
+    });
+    if (outcome !== "rebuilt") continue;
+    const primaryLive = docs
+      .filter((d) => d.id === m.id && isLiveLink(d, new Set([m.id]), deletedPath))
+      .map((d) => d.path);
+    if (primaryLive.length === 0) continue;
+    const fields = forceLogoutFields(
+      {reason: MEMBERSHIP_CHANGED_REASON, by: "system:onDelegateLinkDeleted", code: MEMBERSHIP_CHANGED_CODE},
+      MEMBERSHIP_SENTINELS,
+    );
+    const result = await writeEachIgnoringMissing(primaryLive, (path) => db.doc(path).update(fields));
+    if (result.failed.length > 0) {
+      functions.logger.error("onDelegateLinkDeleted re-login mark failed", {membership: m.id, failed: result.failed});
+    }
+  }
 }
