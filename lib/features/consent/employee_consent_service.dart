@@ -139,6 +139,9 @@ class EmployeeConsentService {
 
   static String cacheKey(String uid) => 'employee_consent.$uid';
 
+  /// An unsent record kept after logout (no state, payload only).
+  static String pendingKey(String uid) => 'employee_consent_pending.$uid';
+
   /// The uid whose state is loaded, or null.
   String? get uid => _uid;
   ConsentRecord? get record => _record;
@@ -154,6 +157,17 @@ class EmployeeConsentService {
       _set(null);
     }
     final prefs = await _prefs();
+    final orphan = prefs.getString(pendingKey(uid));
+    if (orphan != null) {
+      try {
+        await _remoteOrDefault.add(
+          (jsonDecode(orphan) as Map).cast<String, Object?>(),
+        );
+        await prefs.remove(pendingKey(uid));
+      } catch (e) {
+        debugPrint('[EmployeeConsent] kept record still unsent: $e');
+      }
+    }
     final raw = prefs.getString(cacheKey(uid));
     Map<String, Object?>? cached;
     if (raw != null) {
@@ -238,6 +252,20 @@ class EmployeeConsentService {
     if (id == null || id.isEmpty) return;
     try {
       final prefs = await _prefs();
+      // An unsent decision (e.g. an offline withdrawal) must still reach the
+      // server: try now, else keep only its payload for the next load().
+      final raw = prefs.getString(cacheKey(id));
+      if (raw != null) {
+        final cached = (jsonDecode(raw) as Map).cast<String, Object?>();
+        final payload = cached['payload'];
+        if (cached['pending'] == true && payload is Map) {
+          try {
+            await _remoteOrDefault.add(payload.cast<String, Object?>());
+          } catch (_) {
+            await prefs.setString(pendingKey(id), jsonEncode(payload));
+          }
+        }
+      }
       await prefs.remove(cacheKey(id));
     } catch (_) {}
   }

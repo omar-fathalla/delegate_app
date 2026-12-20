@@ -191,4 +191,39 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(EmployeeConsentService.cacheKey('uidA')), isNull);
   });
+
+  test(
+    'logout keeps an unsent offline withdrawal and sends it later',
+    () async {
+      remote.failWrites = true;
+      await svc.save(
+        const ConsentRecord(
+          event: ConsentEvent.withdraw,
+          version: kEmployeeConsentVersion,
+          readPolicy: true,
+          locationDuringWork: false,
+          storageAbroad: false,
+        ),
+        uid: 'uidA',
+        language: 'ar',
+        deviceId: 'x',
+      );
+      await svc.clear();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(EmployeeConsentService.cacheKey('uidA')), isNull);
+      expect(
+        prefs.getString(EmployeeConsentService.pendingKey('uidA')),
+        isNotNull,
+      );
+
+      remote.failWrites = false;
+      remote.latestByUid['uidA'] = _accept; // the server's older record
+      await svc.load('uidA');
+      expect(remote.added.single['event'], 'withdraw');
+      expect(
+        prefs.getString(EmployeeConsentService.pendingKey('uidA')),
+        isNull,
+      );
+    },
+  );
 }
