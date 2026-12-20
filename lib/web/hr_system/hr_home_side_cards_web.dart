@@ -779,7 +779,10 @@ class HrHomeDutiesCard extends StatelessWidget {
               child: ListTileTheme.merge(
                 horizontalTitleGap: 10,
                 child: ExpansionTile(
-                  key: ValueKey('hr_home_duty_$i'),
+                  // Role + index (TAS-966): when the role changes, the
+                  // duty list changes too, so an open tile must not carry
+                  // its expanded state over to a different duty.
+                  key: ValueKey('hr_home_duty_${delegate.role.name}_$i'),
                   shape: tileShape,
                   collapsedShape: tileShape,
                   minTileHeight: 56,
@@ -802,28 +805,29 @@ class HrHomeDutiesCard extends StatelessWidget {
                   ),
                   iconColor: cs.primary,
                   collapsedIconColor: cs.onSurfaceVariant,
+                  // Card icon circle: primary + onPrimary (TAS-384, TAS-966).
                   leading: Container(
+                    key: ValueKey(
+                      'hr_home_duty_icon_${delegate.role.name}_$i',
+                    ),
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: cs.secondaryContainer,
+                      color: cs.primary,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       duties[i].icon,
                       size: 20,
-                      color: cs.onSecondaryContainer,
+                      color: cs.onPrimary,
                     ),
                   ),
                   title: _DutyLine(_cleanTitle(duties[i].title)),
                   children: [
                     Text(
                       duties[i].desc,
-                      style: TextStyle(
-                        fontSize: HrFont.body,
-                        height: 1.55,
-                        color: cs.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: cs.onSurfaceVariant, height: 1.55),
                     ),
                   ],
                 ),
