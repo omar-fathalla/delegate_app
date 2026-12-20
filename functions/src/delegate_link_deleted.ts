@@ -4,14 +4,13 @@ import * as functions from "firebase-functions/v1";
 import {
   DELEGATE_NATIONAL_ID_FIELDS,
   DELEGATE_PHONE_FIELDS,
-  hasDelegateIdentity,
-  isDeletedDelegateStatus,
+  isLiveDelegateCopy,
   planDeletedLinkCleanup,
 } from "./delegate_identity";
 import {delegateAuthUids} from "./delegate_login_logic";
 import {identityMatchSkipReason, planRequestOnDelegateDeleted} from "./check_delegate_duplicate_logic";
 import {requestIdentityQueries, requestIdentityTerms} from "./check_delegate_duplicate_query";
-import {autoApproveReasonText} from "./paymob_auto_approve_logic";
+import {buildDeletedRequestUpdate} from "./deleted_request_update";
 import {identityLookups, sameIdCopyPaths} from "./delegate_link_lookup_logic";
 
 const DEVICE_BINDINGS = "deviceBindings";
@@ -255,31 +254,15 @@ async function closeDeletedDelegateRequests(
     const action = planRequestOnDelegateDeleted(data);
     if (action === "skip") continue;
     const marker = {delegateDeletedAt: now, delegateDeletedPath: deletedPath};
+    batch.update(doc.ref, buildDeletedRequestUpdate(action, data, marker, {
+      now, remove: admin.firestore.FieldValue.delete(),
+    }));
     if (action === "cancel") {
-      batch.update(doc.ref, {
-        ...marker,
-        status: "cancelled",
-        statusReason: "delegate_deleted",
-        cancelledReason: "delegate_deleted",
-        updatedAt: now,
-      });
       counts.cancel++;
-    } else if (String(data.status || "") === "approved") {
-      batch.update(doc.ref, marker);
-      counts.mark++;
     } else {
-      // TAS-749: a paid open request leaves the auto-approval queue and
-      // waits for staff (refund); approvals refuse it (checkRequestState).
-      batch.update(doc.ref, {
-        ...marker,
-        needsReview: true,
-        autoApproveBlocked: "delegate_deleted",
-        autoApproveBlockedText: autoApproveReasonText("delegate_deleted"),
-        autoApproveQueue: admin.firestore.FieldValue.delete(),
-        updatedAt: now,
-      });
       counts.mark++;
-      counts.paidKept.push(doc.id);
+      // TAS-749: a paid open request waits for staff (refund).
+      if (String(data.status || "") !== "approved") counts.paidKept.push(doc.id);
     }
     pending++;
     if (pending >= REQUEST_BATCH_SIZE) await flush();
@@ -313,7 +296,7 @@ async function countRemainingLiveLinks(
   const live = new Set<string>();
   const consider = (doc: admin.firestore.DocumentSnapshot) => {
     if (!doc.exists || doc.id !== delegateId || doc.ref.path === deletedPath) return;
-    if (!hasDelegateIdentity(doc.data()) || isDeletedDelegateStatus(doc.get("status"))) return;
+    if (!isLiveDelegateCopy(doc.data())) return;
     live.add(doc.ref.path);
   };
   const byUid = await db.collectionGroup("delegates").where("uid", "==", delegateId).get();

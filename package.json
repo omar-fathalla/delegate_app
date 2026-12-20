@@ -88,6 +88,7 @@
     "test:rules:tas784": "bash scripts/emulators_exec.sh --only firestore --project demo-tas784 \"node --test test/rules/tas784-keeper-repair.test.js\"",
     "test:scripts:tas540": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas540 \"node --test --test-concurrency=1 functions/test/backfill_delegate_uid.test.js\"",
     "test:scripts:tas596": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas596 \"node --test --test-concurrency=1 functions/scripts/tas596-quarantine.emulator.test.js\"",
+    "test:scripts:tas914": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore,auth --project demo-tas914 \"node --test --test-concurrency=1 functions/scripts/tas914-close-orphan-requests.emulator.test.js\"",
     "test:rules:tas596": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas596-rules \"node --test test/rules/tas596-quarantine-closed.test.js\"",
     "test:rules:tas674": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas674 \"node --test test/rules/tas674-unclaimed-multichain-delegate.test.js\"",
     "test:rules:tas679": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas679 \"node --test test/rules/tas679-leave-attachments-chain-path.test.js\"",
