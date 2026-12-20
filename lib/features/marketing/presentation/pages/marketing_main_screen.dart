@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
@@ -208,12 +209,12 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
         child: Row(
           children: [
             Icon(icon, size: 20, color: color),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  fontSize: 13.5,
+                // TAS-958: menu text role from the theme, not fontSize.
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                   color: color,
                 ),

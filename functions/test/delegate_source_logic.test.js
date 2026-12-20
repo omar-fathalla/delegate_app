@@ -114,10 +114,20 @@ test("rule 3: web create request, statusReason, or version => web / high", () =>
   const byReason = L.inferPersonSource({
     uid,
     appRequestById: null,
-    chainDocs: [chain({approvedRequestId: "", statusReason: "billing_cycle_reset"})],
+    chainDocs: [chain({approvedRequestId: "", statusReason: "suspend"})],
     webCreates: [],
   });
   assert.equal(byReason.rule, 3);
+
+  // TAS-519 (test و): billing_cycle_reset is not web evidence (the web reset wrote it on app delegates too).
+  const byReset = L.inferPersonSource({
+    uid,
+    appRequestById: null,
+    chainDocs: [chain({approvedRequestId: "", registeredVia: "", statusReason: "billing_cycle_reset"})],
+    webCreates: [],
+  });
+  assert.notEqual(byReset.rule, 3);
+  assert.equal(L.hasWebSignals([{statusReason: "billing_cycle_reset"}], [], uid), false);
 
   const byVersion = L.inferPersonSource({
     uid,
