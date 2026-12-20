@@ -248,8 +248,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       (permission) => emit(
         PermissionActionSuccess(
           permission: permission,
-          message: '',
-          requested: true,
+          result: PhotoPermissionActionResult.requested,
         ),
       ),
     );
@@ -563,7 +562,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         emit(
           PermissionActionSuccess(
             permission: permission,
-            message: approvePermissionMessage(
+            result: approvePermissionResult(
               status: event.status,
               isSupervisorEnabled: permission.isSupervisorEnabled,
             ),
@@ -593,9 +592,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         emit(
           PermissionActionSuccess(
             permission: permission,
-            message: event.isEnabled
-                ? 'تم تفعيل إذن التصوير بنجاح للمناديب.'
-                : 'تم إيقاف/تجميد إذن التصوير مؤقتاً.',
+            result: event.isEnabled
+                ? PhotoPermissionActionResult.enabled
+                : PhotoPermissionActionResult.paused,
           ),
         );
       },
@@ -920,7 +919,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     );
     result.fold(
       (failure) => emit(PhotoPermissionError(message: failure.message)),
-      (_) => emit(const PhotoPermissionActionSuccess(message: 'تم حذف الصورة بنجاح')),
+      (_) => emit(const PhotoPermissionActionSuccess(
+        result: PhotoPermissionActionResult.photoDeleted,
+      )),
     );
   }
 
@@ -940,7 +941,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       (failure) => emit(PhotoPermissionError(message: failure.message)),
       (_) {
         _removeCachedPermission(event.companyUID, event.permissionId);
-        emit(const PhotoPermissionActionSuccess(message: 'تم حذف إذن التصوير بنجاح.'));
+        emit(const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.permissionDeleted,
+        ));
       },
     );
   }
@@ -968,7 +971,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           branchIds: event.branchIds,
           branchNames: event.branchNames,
         );
-        emit(const PhotoPermissionActionSuccess(message: 'تم تعديل الفروع بنجاح'));
+        emit(const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.branchesUpdated,
+        ));
       },
     );
   }
@@ -996,21 +1001,24 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           startDate: event.startDate,
           endDate: event.endDate,
         );
-        emit(const PhotoPermissionActionSuccess(message: 'تم تعديل تاريخ صلاحية إذن التصوير بنجاح'));
+        emit(const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.datesUpdated,
+        ));
       },
     );
   }
 }
 
 
-/// TAS-270: the approval message must not claim the permission is active
-/// while the supervisor still has it switched off.
-String approvePermissionMessage({
+/// TAS-270: the approval result must not claim the permission is active
+/// while the supervisor still has it switched off. TAS-990: a kind, the
+/// screens translate it.
+PhotoPermissionActionResult approvePermissionResult({
   required String status,
   required bool isSupervisorEnabled,
 }) {
-  if (status != 'approved') return 'تم رفض طلب إذن التصوير.';
+  if (status != 'approved') return PhotoPermissionActionResult.rejected;
   return isSupervisorEnabled
-      ? 'تمت الموافقة على إذن التصوير وتفعيله بنجاح.'
-      : 'تمت الموافقة على إذن التصوير، وفي انتظار تفعيله من المشرف.';
+      ? PhotoPermissionActionResult.approvedActive
+      : PhotoPermissionActionResult.approvedWaitingSupervisor;
 }
