@@ -995,8 +995,10 @@ service cloud.firestore {
           // that person (adversarial S2). The old chain only refused that on
           // the 1000-expression budget (TAS-291).
           || (!(r in ['', 'delegate'])
-            && ((u.get('phoneNumber', '') != '' && d.get('phoneNumber', '') == u.get('phoneNumber', ''))
-              || (u.get('email', '') != '' && d.get('email', '') == u.get('email', ''))));
+            && ((u.get('phoneNumber', '') is string && u.get('phoneNumber', '') != ''
+                && d.get('phoneNumber', '') == u.get('phoneNumber', ''))
+              || (u.get('email', '') is string && u.get('email', '') != ''
+                && d.get('email', '') == u.get('email', ''))));
       }
 
       function companyStaffWriterRoleList() {
@@ -1141,6 +1143,11 @@ service cloud.firestore {
         (isCompanyScopedStaff() && companyScoped())
       );
 
+      function ownUserByField(key) {
+        let v = userDoc().get(key, '');
+        return v is string && v != '' && resource.data.get(key, '') == v;
+      }
+
       // Phone/email lookups after sign-in, and the admin directory for
       // global staff. Unauthenticated list is denied (staffPhoneLookup).
       allow list: if signedIn() && (staffToken()
@@ -1149,12 +1156,11 @@ service cloud.firestore {
         isGlobalStaff() ||
         (isOrgScopedStaff() && orgScoped()) ||
         (isCompanyScopedStaff() && companyScoped()) ||
-        (userExists()
-          && userDoc().keys().hasAll(['phoneNumber'])
-          && resource.data.phoneNumber == userDoc().phoneNumber) ||
-        (userExists()
-          && userDoc().keys().hasAll(['email'])
-          && resource.data.email == userDoc().email)
+        // TAS-968: own record by a real phone / email only. An empty or null
+        // value on the caller's users doc listed every users doc with the
+        // same '' / null, any company.
+        (userExists() && ownUserByField('phoneNumber')) ||
+        (userExists() && ownUserByField('email'))
       ));
 
       // New staff accounts come from the createStaffUser function (Admin SDK).
@@ -3004,24 +3010,57 @@ service cloud.firestore {
           ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
           : resource.data.get('delegateUid', '') in roleBroadcastTargets()
             ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-            : staffToken() && isOrgScopedStaff() && !orgScoped()
-              ? canReadNotificationOtherChain()
+            : staffToken()
+              ? canReadNotificationStaff(userRole())
               : canReadNotificationGeneral());
       }
 
-      // TAS-853: an org admin or marketing token on a doc of another chain.
-      // Once 'all'/'delegates' and the role broadcasts are decided above,
-      // canReadNotificationGeneral grants it only its own phone number, so
-      // decide that here: another chain's doc is refused by this condition,
-      // not by the 1000-expression budget. Its own chain's docs still go
-      // through canReadNotificationGeneral, unchanged. Only a real phone on
-      // the users doc matches: an empty or null one would match a doc with
-      // no phoneNumber, '' or null.
-      function canReadNotificationOtherChain() {
+      // TAS-968 / TAS-969: a staff token is routed by its role, read once
+      // (r): global staff read everything (as canReadNotificationGeneral's
+      // first branch), org-scoped staff and company staff outside their
+      // company go to the small helpers below, the rest to the general one.
+      function canReadNotificationStaff(r) {
+        return r in staffRoleListGlobal()
+          || (r in orgAdminRoleList().concat(marketingRoles())
+            ? canReadNotificationOrgStaff()
+            : (r in staffRoleListCompany() && !companyScoped())
+              ? canReadNotificationOtherCompany()
+              : canReadNotificationGeneral());
+      }
+
+      // TAS-853 / TAS-969: an org admin or marketing staff token on a doc
+      // that is not its own (canReadOwnNotification, a separate allow) and
+      // not a broadcast ('all'/'delegates' and the role broadcasts are
+      // decided above). Any chain, its own included: it reads only a doc
+      // sent to its own phone number. Before, a doc of its own chain went to
+      // canReadNotificationGeneral's orgScoped() branch and was refused by
+      // the 1000-expression budget, not by a rule; no client needs that read
+      // (user decision via TAS-969: a chain admin or marketing does not read
+      // another admin's or a delegate's personal notification). Only a real
+      // phone on the users doc matches: an empty or null one would match a
+      // doc with no phoneNumber, '' or null.
+      function canReadNotificationOrgStaff() {
+        return !isPrivilegedStaffAlert() && userExists() && notifSentToCallerPhone();
+      }
+
+      // TAS-968: a company-scoped staff token (HR, company admin,
+      // accountant, branches marketing) on a doc outside its company. Of
+      // canReadNotificationGeneral only its company's supervisor / company
+      // broadcast ids and its own real phone can grant that; decided here so
+      // the rest is refused by this condition, not by the 1000-expression
+      // budget (an empty phone matched '' docs of any company before).
+      function canReadNotificationOtherCompany() {
+        let co = callerCompany();
+        return !isPrivilegedStaffAlert() && (
+          (co != '' && resource.data.get('delegateUid', '') in ['company_' + co, 'supervisor_' + co])
+          || (userExists() && notifSentToCallerPhone()));
+      }
+
+      // TAS-968: the caller's real phone on its users doc equals the doc's
+      // phoneNumber. Its own function so the let runs only when reached.
+      function notifSentToCallerPhone() {
         let p = userDoc().get('phoneNumber', '');
-        return !isPrivilegedStaffAlert() && userExists()
-          && p is string && p != ''
-          && resource.data.get('phoneNumber', '') == p;
+        return p is string && p != '' && resource.data.get('phoneNumber', '') == p;
       }
 
       // TAS-339: repeated helpers are bound once with let (lazy, same values),
@@ -3045,8 +3084,11 @@ service cloud.firestore {
           || (cs && resource.data.delegateUid == 'supervisor_' + co)
           || (cs && resource.data.delegateUid == 'all_company_supervisors' && csc)
           || (cs && csc)
-          || (isOrgScopedStaff() && orgScoped())
-          || (userExists() && userDoc().keys().hasAll(['phoneNumber']) && resource.data.phoneNumber == userDoc().phoneNumber)
+          // TAS-969: org-scoped staff tokens are decided by
+          // canReadNotificationOrgStaff; no orgScoped() branch here.
+          // TAS-968: only a real phone matches ('' or null on the users doc
+          // matched any doc with phoneNumber '' or null, any company).
+          || (userExists() && notifSentToCallerPhone())
           || (r in superAdminRoleList() && resource.data.delegateUid in ['super-admin', 'super_admin', 'superAdmin', 'role_super_admin'])
           || (r in techRoleList() && resource.data.delegateUid in ['technicalSupport', 'technical-support', 'technical_support', 'role_technical_support'])
           || (r in orgAdminRoleList() && resource.data.delegateUid in ['organizationAdmin', 'organization-admin', 'organization_admin'])
