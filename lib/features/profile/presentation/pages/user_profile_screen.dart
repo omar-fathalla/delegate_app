@@ -38,6 +38,8 @@ import 'package:delegate_app/injection_container.dart' as di;
 import '../../../../l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_applied.dart';
+import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_resume.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 
 /// TAS-1024: the shell passes the delegate it was opened with (route extra),
@@ -115,6 +117,52 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
     _delegate = profileDelegateFor(widget.delegate, session);
     _loadUserData();
+    // TAS-967: only on the delegate's own profile.
+    if (session != null && (widget.delegate == null || widget.delegate!.uid == session.uid)) {
+      _resumePhoneChange();
+    }
+  }
+
+  /// TAS-967: finishes a phone change whose confirm failed after the new
+  /// number reached Auth. Silent: the server decides, errors are ignored.
+  Future<void> _resumePhoneChange() async {
+    final user = _auth.currentUser;
+    final current = _delegate;
+    if (user == null || current is! DelegateModel) return;
+    try {
+      await user.reload();
+    } catch (_) {}
+    final phone = await resumePendingPhoneChange(
+      authPhone: _auth.currentUser?.phoneNumber,
+      profilePhone: current.phoneNumber,
+      confirm: () async {
+        final done = await DelegatePhoneChangeApi().confirmChange(renewSession: true);
+        final token = done.sessionToken;
+        try {
+          if (token != null) {
+            await _auth.signInWithCustomToken(token);
+            await DelegateIdentity.refresh(_auth);
+          } else {
+            await _auth.currentUser?.getIdToken(true);
+          }
+        } catch (e) {
+          debugPrint('phone change resume renew failed: $e');
+        }
+        return done.phoneNumber;
+      },
+    );
+    if (phone == null || !mounted) return;
+    try {
+      final updated = await applyChangedPhone(di.sl<AuthLocalDataSource>(), current, phone);
+      _delegate = updated;
+      if (mounted) context.read<AuthBloc>().add(AuthDelegateUpdated(updated));
+    } catch (e) {
+      debugPrint('phone change resume cache update failed: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _firestoreUserData = {...?_firestoreUserData, 'phoneNumber': phone};
+    });
   }
 
   Future<void> _changeDelegatePhone(BuildContext context) async {

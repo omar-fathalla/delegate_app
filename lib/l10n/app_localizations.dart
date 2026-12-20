@@ -5635,12 +5635,6 @@ abstract class AppLocalizations {
   /// **'Refresh fines data'**
   String get refreshFinesData;
 
-  /// No description provided for @finesDataRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Fines data refreshed'**
-  String get finesDataRefreshed;
-
   /// No description provided for @pinnedDefaultGroup.
   ///
   /// In en, this message translates to:
@@ -13044,12 +13038,6 @@ abstract class AppLocalizations {
   /// **'Refresh penalties'**
   String get penRefreshPenalties;
 
-  /// No description provided for @penPenaltiesRefreshed.
-  ///
-  /// In en, this message translates to:
-  /// **'Penalties refreshed'**
-  String get penPenaltiesRefreshed;
-
   /// No description provided for @penTypeAllItems.
   ///
   /// In en, this message translates to:
@@ -14435,12 +14423,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close route'**
   String get ltCloseRoute;
-
-  /// TAS-730 live tracking / photo permissions
-  ///
-  /// In en, this message translates to:
-  /// **'Live tracking data refreshed'**
-  String get ltLiveDataRefreshed;
 
   /// TAS-730 live tracking / photo permissions
   ///
@@ -17885,6 +17867,36 @@ abstract class AppLocalizations {
   /// **'Couldn\'t verify the code right now. Check your internet connection and try again.'**
   String get totpGenericError;
 
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your account\'s email before turning on two-step verification. Send the verification link, open it from your inbox, then tap “I\'ve verified it”.'**
+  String get totpEmailUnverified;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Send verification link'**
+  String get totpSendVerificationEmail;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a verification link to your email. Open it, then tap “I\'ve verified it”.'**
+  String get totpVerificationEmailSent;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ve verified it'**
+  String get totpEmailVerifiedRetry;
+
+  /// TAS-1054 two-step verification: account email not verified
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the verification link. Try again in a little while.'**
+  String get totpVerificationEmailFailed;
+
   /// TAS-746 OTP / two-step verification screens
   ///
   /// In en, this message translates to:
@@ -18533,6 +18545,12 @@ abstract class AppLocalizations {
   /// **'The file isn\'t in storage. Upload it again, then try again.'**
   String get docReplaceErrFileMissing;
 
+  /// TAS-913 document replace: Storage check failed (temporary), details.reason storage_check_failed
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check the document file right now. Try again.'**
+  String get docReplaceErrStorageCheckFailed;
+
   /// TAS-902 document replace/review refusal (details.reason)
   ///
   /// In en, this message translates to:
@@ -18664,6 +18682,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This delegate is already registered in the company.'**
   String get adfAlreadyInCompany;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate already has a request under review. A new request can\'t be sent until it is reviewed.'**
+  String get adfBlockPendingRequest;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This delegate is already registered in the company and is linked automatically to every company chain. To add a new chain, use «Add chains to the company».'**
+  String get adfBlockAlreadyInCompany;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the registered delegates. Try again.'**
+  String get adfLookupFailed;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'More than one identity was found for the same delegate in this company. Contact technical support.'**
+  String get adfLookupMultipleIdentities;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This phone number belongs to a delegate without a confirmed national ID. This request can\'t be linked to that identity. Check the national ID and phone number.'**
+  String get adfLookupPhoneWithoutNationalId;
+
+  /// TAS-963 add delegate duplicate check
+  ///
+  /// In en, this message translates to:
+  /// **'This phone number belongs to a delegate with a different national ID. This request can\'t be linked to that identity. Check the national ID and phone number.'**
+  String get adfLookupPhoneNationalIdMismatch;
 
   /// TAS-925 add delegate form
   ///

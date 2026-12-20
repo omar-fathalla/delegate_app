@@ -12,6 +12,7 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/widgets/empty_state.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/widgets/keyed_stream_builder.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
@@ -65,6 +66,26 @@ class DelegateTrackingScreen extends StatefulWidget {
 
   @override
   State<DelegateTrackingScreen> createState() => _DelegateTrackingScreenState();
+}
+
+/// TAS-837: runs [clear] and shows the result on [messenger], which the
+/// caller reads before the await, so the message still shows when the
+/// screen's State was replaced while [clear] ran.
+@visibleForTesting
+Future<void> clearMockFlagAndReport({
+  required ScaffoldMessengerState messenger,
+  required Future<void> Function() clear,
+  required String successText,
+  required String failureText,
+}) async {
+  var ok = true;
+  try {
+    await clear();
+  } catch (_) {
+    ok = false;
+  }
+  if (!messenger.mounted) return;
+  showTashilSnackBarOn(messenger, ok ? successText : failureText);
 }
 
 class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
@@ -371,8 +392,12 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
       callerOrganizationUID: widget.adminDelegate.organizationUID,
     );
     final l10n = _l10n;
-    try {
-      await _trackingService.clearMockLocationFlag(
+    // TAS-837: the messenger is kept before the await. Right after a fresh
+    // login the screen can be rebuilt (new State) while the write runs, so
+    // `mounted` was false and the success message never showed.
+    await clearMockFlagAndReport(
+      messenger: ScaffoldMessenger.of(context),
+      clear: () => _trackingService.clearMockLocationFlag(
         delegateId: session.delegateId,
         supervisorId: widget.adminDelegate.uid,
         supervisorName: widget.adminDelegate.fullName.isNotEmpty
@@ -380,18 +405,10 @@ class _DelegateTrackingScreenState extends State<DelegateTrackingScreen> {
             : widget.adminDelegate.firstName,
         scopeCompanyUID: scope.companyUID,
         scopeOrganizationUID: scope.organizationUID,
-      );
-      if (mounted) {
-        AppSnackBar.showSuccess(
-          context,
-          l10n.ltMockFlagCleared(session.delegateName),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        AppSnackBar.showError(context, l10n.ltMockFlagClearFailed);
-      }
-    }
+      ),
+      successText: l10n.ltMockFlagCleared(session.delegateName),
+      failureText: l10n.ltMockFlagClearFailed,
+    );
   }
 
   Future<void> _handleBulkToggle(
