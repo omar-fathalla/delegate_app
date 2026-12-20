@@ -29,6 +29,8 @@ import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/auth/domain/delegate_chain_merge.dart';
 import 'package:delegate_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
 import 'package:delegate_app/features/auth/domain/usecases/refresh_cached_delegate.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/delegate_tasks_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/bloc/delegate_tasks_bloc.dart';
@@ -298,7 +300,11 @@ class _MainScreenState extends State<MainScreen> {
 
   void _adoptLatest(List<Delegate> list, List<Delegate> freshCopies) {
     if (list.isEmpty) return;
-    di.sl<AuthRepository>().cacheAllDelegates(list);
+    // TAS-946: only while this person's session runs (a late write after
+    // logout saves nothing), and on the device only for «تذكرني».
+    di.sl<AuthLocalDataSource>()
+        .refreshCachedAllDelegatesData(list.whereType<DelegateModel>().toList())
+        .ignore();
     _adoptFreshNames(freshCopies);
     if (mounted) {
       setState(() => _allDelegates = _filterDelegatesForContext(list));
