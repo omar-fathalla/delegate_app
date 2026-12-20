@@ -96,6 +96,10 @@ job_p0-scripts() {
     npm ci
     bash ../scripts/emulators_exec.sh --only auth,firestore --project demo-p0-scripts \
       "node --test scripts/p0-scripts.emulator.test.js"
+    # TAS-914: the orphan delegate_requests script (needs functions/lib).
+    npm run build
+    bash ../scripts/emulators_exec.sh --only firestore,auth --project demo-tas914 \
+      "node --test --test-concurrency=1 scripts/tas914-close-orphan-requests.emulator.test.js"
   )
 }
 

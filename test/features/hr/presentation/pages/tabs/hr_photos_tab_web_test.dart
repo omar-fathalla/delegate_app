@@ -274,15 +274,14 @@ void main() {
       (800.0, 1.5),
       (1024.0, 1.0),
       (1024.0, 2.0),
+      (360.0, 1.0),
       (360.0, 1.3),
       (360.0, 2.0),
+      (500.0, 2.0),
     ]) {
       for (final locale in const [Locale('ar'), Locale('en')]) {
-        // The photos view on a narrow phone with large text is TAS-970.
-        for (final view in [
-          if (width >= 768) HrPhotosView.photos,
-          HrPhotosView.permissions,
-        ]) {
+        // TAS-970: the photos view on a narrow phone with large text too.
+        for (final view in HrPhotosView.values) {
           testWidgets('app header fits: ${width.toInt()}px x$scale '
               '${locale.languageCode} ${view.name}', (tester) async {
             await pumpPage(
@@ -303,6 +302,51 @@ void main() {
             expect(tester.takeException(), isNull);
           });
         }
+      }
+    }
+
+    // TAS-970 / TAS-1013: on a phone or a narrow tablet (content below
+    // 768dp) with large text the branch filter is never squeezed: it keeps
+    // at least 160dp next to the buttons or takes its own full line, and
+    // its label shows.
+    for (final (width, scale) in const [
+      (360.0, 1.3),
+      (360.0, 2.0),
+      (500.0, 2.0),
+      (700.0, 2.0),
+    ]) {
+      for (final locale in const [Locale('ar'), Locale('en')]) {
+        testWidgets('branch filter keeps its room: ${width.toInt()}px x$scale '
+            '${locale.languageCode}', (tester) async {
+          await pumpPage(
+            tester,
+            web: false,
+            size: Size(width, 900),
+            locale: locale,
+            textScale: scale,
+          );
+          states.add(const CapturedPhotosLoaded(photos: []));
+          await tester.pump();
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+
+          final l10n = lookupAppLocalizations(locale);
+          final filter = find.byTooltip(l10n.hrTabsFilterByBranch);
+          expect(filter, findsOneWidget);
+          final box = tester.getRect(filter);
+          expect(box.width, greaterThanOrEqualTo(160));
+          final line = tester.getRect(
+            find.byKey(const ValueKey('hr_photos_app_branch_line')),
+          );
+          expect(box.left, greaterThanOrEqualTo(line.left - 0.5));
+          expect(box.right, lessThanOrEqualTo(line.right + 0.5));
+          final label = find.descendant(
+            of: filter,
+            matching: find.text(l10n.hrTabsAllBranches),
+          );
+          expect(label, findsOneWidget);
+          expect(tester.getSize(label).width, greaterThan(0));
+        });
       }
     }
 

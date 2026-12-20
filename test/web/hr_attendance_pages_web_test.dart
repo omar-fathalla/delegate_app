@@ -549,6 +549,24 @@ void main() {
         _expectWholeText(t, offline);
         _expectWholeText(t, outside);
         _expectWholeText(t, 'QR للمراجعة');
+        // TAS-695 (Grok note 3 on TAS-678): every session card shows its
+        // whole yyyy/MM/dd date inside the screen, not just «no exception».
+        final dates = find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              RegExp(r'^\d{4}/\d{2}/\d{2}$').hasMatch(w.data ?? ''),
+        );
+        expect(dates, findsWidgets);
+        final screen = Offset.zero & t.view.physicalSize;
+        for (final e in dates.evaluate()) {
+          final f = find.byWidget(e.widget);
+          final p = t.renderObject<RenderParagraph>(f);
+          expect(p.didExceedMaxLines, isFalse);
+          expect(p.size.width, lessThanOrEqualTo(p.constraints.maxWidth));
+          final r = t.getRect(f);
+          expect(r.left, greaterThanOrEqualTo(screen.left));
+          expect(r.right, lessThanOrEqualTo(screen.right));
+        }
         expect(t.takeException(), isNull);
       });
     }

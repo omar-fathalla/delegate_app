@@ -252,6 +252,12 @@ void main() {
         'الملف غير موجود في التخزين. أعد الرفع ثم حاول مرة أخرى.',
         (l) => l.docReplaceErrFileMissing,
       ),
+      // TAS-913: Storage could not be checked -> "try again", no number.
+      'storage_check_failed': (
+        'unavailable',
+        'تعذر التحقق من ملف المستند. حاول مرة أخرى.',
+        (l) => l.docReplaceErrStorageCheckFailed,
+      ),
       'sign_in_required': (
         'unauthenticated',
         'يجب تسجيل الدخول أولاً.',

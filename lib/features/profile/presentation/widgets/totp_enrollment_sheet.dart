@@ -79,7 +79,7 @@ Future<void> showTotpEnrollmentSheet(
   );
 }
 
-enum _Step { loading, enrolled, setup, failed, done }
+enum _Step { loading, enrolled, emailUnverified, setup, failed, done }
 
 /// Body of the enrollment sheet: already-enrolled state, or QR + secret +
 /// code confirmation.
@@ -102,6 +102,11 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
   TotpEnrollmentStart? _start;
   Failure? _failure;
 
+  // TAS-1054: state of the «send verification link» action.
+  bool _sending = false;
+  bool _linkSent = false;
+  Failure? _sendFailure;
+
   @override
   void initState() {
     super.initState();
@@ -118,6 +123,12 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
         if (mounted) setState(() => _step = _Step.enrolled);
         return;
       }
+      // TAS-1054: Firebase refuses TOTP while the email is unverified, so
+      // check first instead of failing with the generic error.
+      if (!await widget.client.isEmailVerified()) {
+        if (mounted) setState(() => _step = _Step.emailUnverified);
+        return;
+      }
       final start = await widget.client.start();
       if (!mounted) return;
       setState(() {
@@ -126,6 +137,10 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
       });
     } on Failure catch (failure) {
       if (!mounted) return;
+      if (failure is AuthFailure && failure.code == totpUnverifiedEmailCode) {
+        setState(() => _step = _Step.emailUnverified);
+        return;
+      }
       setState(() {
         _step = _Step.failed;
         _failure = failure;
@@ -136,6 +151,29 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
         _step = _Step.failed;
         _failure = null;
       });
+    }
+  }
+
+  Future<void> _sendVerification() async {
+    setState(() {
+      _sending = true;
+      _sendFailure = null;
+    });
+    try {
+      await widget.client.sendEmailVerification();
+      if (!mounted) return;
+      setState(() => _linkSent = true);
+    } on Failure catch (failure) {
+      if (mounted) setState(() => _sendFailure = failure);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () =>
+              _sendFailure = const AuthFailure('', 'verification_email_failed'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -185,6 +223,49 @@ class _TotpEnrollmentPanelState extends State<TotpEnrollmentPanel> {
           ),
           const SizedBox(height: 20),
           _closeButton(colorScheme, l10n),
+        ]);
+      case _Step.emailUnverified:
+        final sendFailure = _sendFailure;
+        children.addAll([
+          Text(
+            l10n.totpEmailUnverified,
+            key: const ValueKey('totp_email_unverified'),
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurface),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            key: const ValueKey('totp_send_verification'),
+            onPressed: _sending ? null : _sendVerification,
+            icon: const Icon(Icons.mark_email_read_rounded),
+            label: Text(l10n.totpSendVerificationEmail),
+          ),
+          if (_linkSent && sendFailure == null) ...[
+            const SizedBox(height: 12),
+            Text(
+              l10n.totpVerificationEmailSent,
+              key: const ValueKey('totp_verification_sent'),
+              textAlign: TextAlign.center,
+              style: textStyle,
+            ),
+          ],
+          if (sendFailure != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              localizedTotpError(l10n, sendFailure),
+              key: const ValueKey('totp_verification_error'),
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(color: colorScheme.error),
+            ),
+          ],
+          const SizedBox(height: 20),
+          _connectedButtons(
+            colorScheme,
+            leftLabel: l10n.totpEnrollClose,
+            onLeft: widget.onClose,
+            rightLabel: l10n.totpEmailVerifiedRetry,
+            onRight: _load,
+          ),
         ]);
       case _Step.failed:
         children.addAll([
