@@ -75,6 +75,8 @@ job_analyze() {
   flutter pub get --enforce-lockfile
   # Fails only on errors; warnings/infos are reported but don't fail the job.
   flutter analyze --no-fatal-warnings --no-fatal-infos
+  # TAS-1084: same as ci.yml, the changed Dart files must be formatted.
+  bash scripts/ci/dart_format_changed.sh "${CI_FORMAT_BASE:-origin/dev}"
 }
 
 job_test() {
