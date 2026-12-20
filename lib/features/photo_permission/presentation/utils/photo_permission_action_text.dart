@@ -20,3 +20,15 @@ String photoPermissionActionText(
   PhotoPermissionActionResult.branchesUpdated => l10n.ppActionBranchesUpdated,
   PhotoPermissionActionResult.datesUpdated => l10n.ppActionDatesUpdated,
 };
+
+/// TAS-1065: the snackbar text for a failed action, in the app language.
+/// [PhotoPermissionActionFailure.action] picks a translated line; without
+/// one the failure's own message is kept.
+String photoPermissionActionFailureText(
+  AppLocalizations l10n,
+  PhotoPermissionActionFailure state,
+) => switch (state.action) {
+  PhotoPermissionActionResult.permissionDeleted =>
+    l10n.ppActionPermissionDeleteFailed,
+  _ => state.message,
+};

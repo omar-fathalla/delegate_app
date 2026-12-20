@@ -840,7 +840,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
             color: colorScheme.tertiary,
             size: 20,
           ),
-          title: SubscriptionRenewalScreen.title,
+          title: l10n.hrShellRenewalTitle,
         ),
       if (canCreateSubscriptionRenewal(
         role: widget.delegate.role,
@@ -853,7 +853,7 @@ class _HRMainScreenState extends State<HRMainScreen> {
             color: colorScheme.tertiary,
             size: 20,
           ),
-          title: CompanyPaymentHistoryPage.title,
+          title: l10n.supervisorPaymentHistoryTitle,
         ),
       const PopupMenuDivider(),
       // Rule: Settings MUST ALWAYS BE THE LAST ITEM in the menu
@@ -1006,7 +1006,9 @@ class _HRMainScreenState extends State<HRMainScreen> {
                         NavigationDestination(
                           icon: const Icon(Icons.how_to_reg_outlined),
                           selectedIcon: const Icon(Icons.how_to_reg_rounded),
-                          label: l10n.attendance,
+                          // TAS-1075: a short label that fits a 72dp
+                          // destination at the bar's largest text size.
+                          label: l10n.hrShellNavAttendance,
                         ),
                       NavigationDestination(
                         icon: const Icon(Icons.badge_outlined),

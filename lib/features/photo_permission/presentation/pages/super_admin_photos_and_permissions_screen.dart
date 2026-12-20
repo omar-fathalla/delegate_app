@@ -263,6 +263,12 @@ class _SuperAdminPhotosAndPermissionsScreenState
               } else if (state is PhotoPermissionActionSuccess) {
                 showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
                 _loadPermissionsData();
+              } else if (state is PhotoPermissionActionFailure) {
+                // TAS-1065: a snackbar, the list stays.
+                showTashilSnackBar(
+                  context,
+                  photoPermissionActionFailureText(_l10n, state),
+                );
               } else if (state is PhotoPermissionError) {
                 showTashilSnackBar(context, state.message);
               }
@@ -463,6 +469,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
   Widget _buildPermissionsView(ColorScheme colorScheme, ThemeData theme) {
     return BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
       bloc: _permissionsBloc,
+      // TAS-1065: an action's result is a snackbar over the list.
+      buildWhen: (_, state) =>
+          state is! PhotoPermissionActionFailure &&
+          state is! PhotoPermissionActionSuccess,
       builder: (context, state) {
         if (state is PhotoPermissionLoading) {
           return const Center(child: CircularProgressIndicator());
@@ -3550,6 +3560,10 @@ class _SuperAdminPhotosAndPermissionsScreenState
   Widget _buildBillingReportView(ColorScheme colorScheme, ThemeData theme) {
     return BlocBuilder<PhotoPermissionBloc, PhotoPermissionState>(
       bloc: _permissionsBloc,
+      // TAS-1065: an action's result is a snackbar over the list.
+      buildWhen: (_, state) =>
+          state is! PhotoPermissionActionFailure &&
+          state is! PhotoPermissionActionSuccess,
       builder: (context, state) {
         if (state is PhotoPermissionLoading) {
           return const Center(child: CircularProgressIndicator());

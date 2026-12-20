@@ -116,12 +116,19 @@ class PhotoPermissionError extends PhotoPermissionState {
 }
 
 /// Mutation failure that must not replace an already-loaded list.
+/// An action on an item failed: a snackbar, never a load failure, so the
+/// screen keeps its list (TAS-1065).
 class PhotoPermissionActionFailure extends PhotoPermissionState {
   final String message;
-  const PhotoPermissionActionFailure({required this.message});
+
+  /// The action that failed, so screens show their own translated line
+  /// (TAS-1065). Null keeps [message].
+  final PhotoPermissionActionResult? action;
+
+  const PhotoPermissionActionFailure({required this.message, this.action});
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [message, action];
 }
 
 class PhotoDeleteSuccess extends PhotoPermissionState {}

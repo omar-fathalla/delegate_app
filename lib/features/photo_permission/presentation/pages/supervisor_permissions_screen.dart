@@ -140,8 +140,11 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
       body: BlocConsumer<PhotoPermissionBloc, PhotoPermissionState>(
         // TAS-932: a refused duplicate request is a snackbar plus a reload,
         // not a load failure: keep the list instead of the error view.
+        // TAS-1065: an action's result is a snackbar over the list.
         buildWhen: (_, state) =>
-            !(state is PhotoPermissionError && state.alreadyExists),
+            !(state is PhotoPermissionError && state.alreadyExists) &&
+            state is! PhotoPermissionActionFailure &&
+            state is! PhotoPermissionActionSuccess,
         listener: (context, state) {
           if (state is PermissionActionSuccess) {
             showTashilSnackBar(
@@ -152,6 +155,11 @@ class _SupervisorPermissionsScreenState extends State<SupervisorPermissionsScree
           } else if (state is PhotoPermissionActionSuccess) {
             showTashilSnackBar(context, photoPermissionActionText(_l10n, state.result));
             _loadData();
+          } else if (state is PhotoPermissionActionFailure) {
+            showTashilSnackBar(
+              context,
+              photoPermissionActionFailureText(_l10n, state),
+            );
           } else if (state is PhotoPermissionError) {
             showTashilSnackBar(
               context,

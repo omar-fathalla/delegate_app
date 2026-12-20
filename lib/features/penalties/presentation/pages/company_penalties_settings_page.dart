@@ -1382,12 +1382,14 @@ class _CompanyPenaltiesSettingsPageState
                                               ),
                                         ),
                                         const SizedBox(height: 4),
+                                        // TAS-1063: the label above already
+                                        // says «Companies»: the value is the
+                                        // number alone, like the violations
+                                        // count beside it (no «1 companies»,
+                                        // no word cut at 360dp).
                                         Text(
-                                          AppLocalizations.of(
-                                            context,
-                                          )!.companiesN(
-                                            groupedByCompany.keys.length,
-                                          ),
+                                          '${groupedByCompany.keys.length}',
+                                          maxLines: 1,
                                           style: theme.textTheme.titleLarge
                                               ?.copyWith(
                                                 fontWeight: FontWeight.bold,

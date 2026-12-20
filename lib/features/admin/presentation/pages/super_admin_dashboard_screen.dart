@@ -334,7 +334,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'فشل تحميل الإحصائيات: $e';
+          _errorMessage = AppLocalizations.of(context)!.sadStatsLoadFailed('$e');
           _isLoading = false;
         });
       }
@@ -379,7 +379,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               FilledButton.icon(
                 onPressed: _loadStats,
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('إعادة المحاولة'),
+                label: Text(AppLocalizations.of(context)!.retry),
               ),
             ],
           ),
@@ -418,7 +418,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'أهلاً بك، ${widget.delegate.firstName}',
+                        AppLocalizations.of(context)!.sadWelcome(widget.delegate.firstName),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -460,7 +460,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'إحصائيات إيصالات الدفع الإلكتروني والنظام لحظة بلحظة مع التحديث المباشر.',
+                  AppLocalizations.of(context)!.sadReceiptsIntro,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -479,7 +479,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   Icon(Icons.receipt_long_rounded, color: colorScheme.primary, size: 22),
                   const SizedBox(width: 8),
                   Text(
-                    'إحصائيات إيصالات الدفع',
+                    AppLocalizations.of(context)!.sadReceiptsStatsTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -506,7 +506,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      '$_totalDelegatesCount مندوب',
+                      AppLocalizations.of(context)!.sadDelegatesCount(_totalDelegatesCount),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -530,9 +530,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             childAspectRatio: statAspectRatio,
             children: [
               _buildStatCard(
-                title: 'مرفوعة بالصورة',
+                title: AppLocalizations.of(context)!.sadUploadedWithPhoto,
                 value: _electronicWithImageCount.toString(),
-                subtitle: 'إيصال دفع إلكتروني مخزن',
+                subtitle: AppLocalizations.of(context)!.sadUploadedWithPhotoSub,
                 icon: Icons.photo_library_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -543,9 +543,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildStatCard(
-                title: 'ملفات فارغة / معلقة',
+                title: AppLocalizations.of(context)!.sadEmptyPending,
                 value: _electronicEmptyCount.toString(),
-                subtitle: 'بدون صورة أو لم يتم الرفع',
+                subtitle: AppLocalizations.of(context)!.sadEmptyPendingSub,
                 icon: Icons.hourglass_empty_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -556,9 +556,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildStatCard(
-                title: 'إيصالات معتمدة',
+                title: AppLocalizations.of(context)!.sadApprovedReceipts,
                 value: _electronicApprovedCount.toString(),
-                subtitle: 'تمت مراجعتها واعتمادها',
+                subtitle: AppLocalizations.of(context)!.sadApprovedReceiptsSub,
                 icon: Icons.verified_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -569,9 +569,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildStatCard(
-                title: 'خصم من الشركة',
+                title: AppLocalizations.of(context)!.sadCompanyDeduction,
                 value: _deductedFromCompanyCount.toString(),
-                subtitle: 'مندوب بنظام الخصم',
+                subtitle: AppLocalizations.of(context)!.sadCompanyDeductionSub,
                 icon: Icons.account_balance_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -591,7 +591,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               Icon(Icons.bolt_rounded, color: colorScheme.primary, size: 22),
               const SizedBox(width: 8),
               Text(
-                'إجراءات سريعة',
+                AppLocalizations.of(context)!.sadQuickActions,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -610,7 +610,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             childAspectRatio: actionAspectRatio,
             children: [
               _buildActionButton(
-                label: 'طلبات اشتراك المناديب',
+                label: AppLocalizations.of(context)!.sadDelegateSubscriptionRequests,
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {
@@ -631,7 +631,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 onTap: () => context.push('/admin/company-search'),
               ),
               _buildActionButton(
-                label: 'تقرير الإيصالات',
+                label: AppLocalizations.of(context)!.sadReceiptsReport,
                 icon: Icons.receipt_long_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -642,7 +642,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'التقرير المالي للاشتراكات',
+                label: AppLocalizations.of(context)!.sadSubscriptionsFinancialReport,
                 icon: Icons.payments_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -665,7 +665,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'الصور وأذونات التصوير',
+                label: AppLocalizations.of(context)!.sadPhotosAndPermissions,
                 icon: Icons.photo_library_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -676,19 +676,19 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إضافة فرع',
+                label: AppLocalizations.of(context)!.sadAddBranch,
                 icon: Icons.add_location_alt_rounded,
                 onTap: widget.onNavigateToAddBranch,
               ),
               _buildActionButton(
-                label: 'إنشاء أدمن جديد',
+                label: AppLocalizations.of(context)!.sadCreateAdmin,
                 icon: Icons.admin_panel_settings_rounded,
                 onTap: widget.onNavigateToCreateAdmin,
               ),
               // TAS-50: only a super-admin edits the shared catalog.
               if (widget.delegate.role == UserRole.superAdmin)
                 _buildActionButton(
-                  label: 'إعدادات الغرامات',
+                  label: AppLocalizations.of(context)!.sadFinesSettings,
                   icon: Icons.gavel_rounded,
                   onTap: () {
                     Navigator.of(context).push(
@@ -701,7 +701,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   },
                 ),
               _buildActionButton(
-                label: 'إدارة المحافظ والمستحقات',
+                label: AppLocalizations.of(context)!.sadWalletsAndDues,
                 icon: Icons.account_balance_wallet_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -714,7 +714,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إدارة المديرين والدعم الفني',
+                label: AppLocalizations.of(context)!.sadManagersAndSupport,
                 icon: Icons.manage_accounts_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -725,7 +725,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'صلاحيات Private Label',
+                label: AppLocalizations.of(context)!.sadPrivateLabelPermissions,
                 icon: Icons.sell_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -774,7 +774,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'أهلاً بك، ${widget.delegate.firstName}',
+                        AppLocalizations.of(context)!.sadWelcome(widget.delegate.firstName),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.onSurface,
@@ -816,7 +816,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'لوحة متابعة المقترحات والشكاوى وبلاغات مشاكل الفروع والمستخدمين.',
+                  AppLocalizations.of(context)!.sadFeedbackIntro,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -832,7 +832,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               Icon(Icons.mark_chat_unread_rounded, color: colorScheme.primary, size: 22),
               const SizedBox(width: 8),
               Text(
-                'إحصائيات إدارة المقترحات والشكاوى',
+                AppLocalizations.of(context)!.sadFeedbackStatsTitle,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -851,30 +851,30 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             childAspectRatio: MediaQuery.of(context).size.width < 360 ? 1.0 : (MediaQuery.of(context).size.width < 400 ? 1.15 : 1.25),
             children: [
               _buildStatCard(
-                title: 'إجمالي المقترحات',
+                title: AppLocalizations.of(context)!.sadTotalSuggestions,
                 value: _totalFeedbacksCount.toString(),
-                subtitle: 'مقترح وشكوى مبعوثة',
+                subtitle: AppLocalizations.of(context)!.sadTotalSuggestionsSub,
                 icon: Icons.feedback_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildStatCard(
-                title: 'قيد المراجعة',
+                title: AppLocalizations.of(context)!.sadUnderReview,
                 value: _pendingFeedbacksCount.toString(),
-                subtitle: 'في انتظار رد الدعم الفني',
+                subtitle: AppLocalizations.of(context)!.sadUnderReviewSub,
                 icon: Icons.pending_actions_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildStatCard(
-                title: 'قيد المعالجة',
+                title: AppLocalizations.of(context)!.sadInProgress,
                 value: _inProgressFeedbacksCount.toString(),
-                subtitle: 'جاري العمل عليها',
+                subtitle: AppLocalizations.of(context)!.sadInProgressSub,
                 icon: Icons.work_history_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildStatCard(
-                title: 'تم الحل والمكالمة',
+                title: AppLocalizations.of(context)!.sadResolved,
                 value: _resolvedFeedbacksCount.toString(),
-                subtitle: 'مقترح وشكوى مكتملة',
+                subtitle: AppLocalizations.of(context)!.sadResolvedSub,
                 icon: Icons.check_circle_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
@@ -888,7 +888,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               Icon(Icons.bolt_rounded, color: colorScheme.primary, size: 22),
               const SizedBox(width: 8),
               Text(
-                'إجراءات سريعة',
+                AppLocalizations.of(context)!.sadQuickActions,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -907,7 +907,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             childAspectRatio: MediaQuery.of(context).size.width < 360 ? 1.9 : (MediaQuery.of(context).size.width < 400 ? 2.1 : 2.35),
             children: [
               _buildActionButton(
-                label: 'طلبات اشتراك المناديب',
+                label: AppLocalizations.of(context)!.sadDelegateSubscriptionRequests,
                 icon: Icons.how_to_reg_rounded,
                 badgeCount: _pendingDelegateRequestsCount,
                 onTap: () {
@@ -921,7 +921,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إدارة جلسات المناديب',
+                label: AppLocalizations.of(context)!.sadDelegateSessions,
                 icon: Icons.sync_lock_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -934,12 +934,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إدارة المقترحات',
+                label: AppLocalizations.of(context)!.sadManageSuggestions,
                 icon: Icons.feedback_rounded,
                 onTap: () => _openAdminFeedbacks(context),
               ),
               _buildActionButton(
-                label: 'كشف التزييف والأجهزة',
+                label: AppLocalizations.of(context)!.sadFakeDetection,
                 icon: Icons.security_rounded,
                 onTap: widget.onNavigateToAntiFraud ?? () {
                   Navigator.of(context).push(
@@ -953,7 +953,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'بث الإشعارات السحابية',
+                label: AppLocalizations.of(context)!.sadBroadcastNotifications,
                 icon: Icons.campaign_rounded,
                 onTap: widget.onNavigateToSendNotification ?? () {
                   Navigator.of(context).push(
@@ -964,12 +964,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إنشاء أدمن جديد',
+                label: AppLocalizations.of(context)!.sadCreateAdmin,
                 icon: Icons.admin_panel_settings_rounded,
                 onTap: widget.onNavigateToCreateAdmin,
               ),
               _buildActionButton(
-                label: 'إدارة التسويق',
+                label: AppLocalizations.of(context)!.sadMarketingManagement,
                 icon: Icons.campaign_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -980,12 +980,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 },
               ),
               _buildActionButton(
-                label: 'إضافة فرع',
+                label: AppLocalizations.of(context)!.sadAddBranch,
                 icon: Icons.add_location_alt_rounded,
                 onTap: widget.onNavigateToAddBranch,
               ),
               _buildActionButton(
-                label: 'سجل الغرامات والمخالفات',
+                label: AppLocalizations.of(context)!.sadFinesLog,
                 icon: Icons.receipt_long_rounded,
                 onTap: () {
                   Navigator.of(context).push(
@@ -1001,7 +1001,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               // TAS-50: only a super-admin edits the shared catalog.
               if (widget.delegate.role == UserRole.superAdmin)
                 _buildActionButton(
-                  label: 'إعدادات الغرامات',
+                  label: AppLocalizations.of(context)!.sadFinesSettings,
                   icon: Icons.gavel_rounded,
                   onTap: () {
                     Navigator.of(context).push(
@@ -1026,7 +1026,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                   Icon(Icons.history_rounded, color: colorScheme.primary, size: 24),
                   const SizedBox(width: 8),
                   Text(
-                    'أحدث المقترحات والشكاوى الواردة',
+                    AppLocalizations.of(context)!.sadLatestFeedback,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -1035,7 +1035,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               ),
               TextButton(
                 onPressed: () => _openAdminFeedbacks(context),
-                child: const Text('عرض الكل'),
+                child: Text(AppLocalizations.of(context)!.sadViewAll),
               ),
             ],
           ),
@@ -1050,7 +1050,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 padding: const EdgeInsets.all(24.0),
                 child: Center(
                   child: Text(
-                    'لا توجد مقترحات أو شكاوى مسجلة حتى الآن',
+                    AppLocalizations.of(context)!.sadNoFeedback,
                     style: TextStyle(color: colorScheme.onSurfaceVariant),
                   ),
                 ),
