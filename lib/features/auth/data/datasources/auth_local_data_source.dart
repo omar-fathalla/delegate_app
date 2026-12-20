@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/profile/data/models/delegate_model.dart';
+import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String cachedDelegateKey = 'cachedDelegate';
@@ -28,10 +29,25 @@ abstract class AuthLocalDataSource {
   DelegateModel? getCachedDelegateData();
 
   /// حفظ بيانات جميع المنظمات للمندوب الحالي
+  ///
+  /// TAS-946: the list (phone, national ID, mother's name, birth date of
+  /// every chain copy) is kept in memory for this run, and written to the
+  /// device only when «تذكرني» saved the same person (`cachedDelegate`).
+  /// Otherwise an old saved list is removed.
   Future<void> cacheAllDelegatesData(List<DelegateModel> delegates);
 
-  /// استرجاع بيانات جميع المنظمات
+  /// TAS-946: an update of the list after sign-in (fresh chains from the
+  /// server). Does nothing when no session is running or the list is not
+  /// the signed-in person, so a late write after logout brings nothing back.
+  Future<void> refreshCachedAllDelegatesData(List<DelegateModel> delegates);
+
+  /// استرجاع بيانات جميع المنظمات (TAS-946: the in-memory list first, then
+  /// the saved one).
   List<DelegateModel> getCachedAllDelegatesData();
+
+  /// TAS-946: signed out. Drops the in-memory list, and the saved one when
+  /// no user is remembered (a list left by an older build without «تذكرني»).
+  void forgetUnsavedAllDelegates();
 
   /// مسح بيانات المندوب المحفوظة
   Future<void> clearCachedData();
@@ -41,6 +57,9 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   final SharedPreferences sharedPreferences;
 
   AuthLocalDataSourceImpl({required this.sharedPreferences});
+
+  /// TAS-946: the signed-in person's chain copies for this run of the app.
+  List<DelegateModel>? _allDelegates;
 
   @override
   Future<void> cacheDelegateData(DelegateModel delegate) async {
@@ -52,6 +71,12 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       await sharedPreferences.setString(cachedDelegateKey, jsonString);
     } catch (e) {
       throw const CacheFailure('فشل في حفظ البيانات محلياً');
+    }
+    // TAS-946: «تذكرني» saves the user here (login, MFA, chain picked), so
+    // the list that sign-in kept in memory is saved with it.
+    final all = _allDelegates;
+    if (all != null && _containsPerson(all, delegate)) {
+      await _writeAllDelegates(all);
     }
   }
 
@@ -87,6 +112,36 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   Future<void> cacheAllDelegatesData(List<DelegateModel> delegates) async {
+    _allDelegates = List.unmodifiable(delegates);
+    final saved = getCachedDelegateData();
+    if (saved != null && _containsPerson(delegates, saved)) {
+      await _writeAllDelegates(delegates);
+    } else {
+      await sharedPreferences.remove(cachedAllDelegatesKey);
+    }
+  }
+
+  @override
+  Future<void> refreshCachedAllDelegatesData(
+    List<DelegateModel> delegates,
+  ) async {
+    final current = CurrentSession.delegate;
+    if (current == null || !_containsPerson(delegates, current)) return;
+    await cacheAllDelegatesData(delegates);
+  }
+
+  @override
+  void forgetUnsavedAllDelegates() {
+    _allDelegates = null;
+    if (sharedPreferences.getString(cachedDelegateKey) == null) {
+      sharedPreferences.remove(cachedAllDelegatesKey).ignore();
+    }
+  }
+
+  static bool _containsPerson(List<DelegateModel> list, Delegate person) =>
+      list.any((d) => isSameSignedInPerson(person, d));
+
+  Future<void> _writeAllDelegates(List<DelegateModel> delegates) async {
     try {
       final jsonList = delegates.map((d) => d.toLocalJson()).toList();
       final jsonString = json.encode(jsonList);
@@ -98,6 +153,8 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   List<DelegateModel> getCachedAllDelegatesData() {
+    final inMemory = _allDelegates;
+    if (inMemory != null) return List.of(inMemory);
     try {
       final jsonString = sharedPreferences.getString(cachedAllDelegatesKey);
       if (jsonString == null) return [];
@@ -118,6 +175,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
   @override
   Future<void> clearCachedData() async {
     CurrentSession.clear();
+    _allDelegates = null;
     // 1. مسح المفاتيح الأساسية لبيانات المندوب والمنظمات
     await sharedPreferences.remove(cachedDelegateKey);
     await sharedPreferences.remove(cachedAllDelegatesKey);
