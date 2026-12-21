@@ -58,7 +58,13 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
     String? userId,
   ]) async {
     final history = await getLastAttendanceHistory(organizationId, userId);
-    history.add(attendanceToCache);
+    // TAS-983: by id, so the same record cached twice is not shown twice.
+    final index = history.indexWhere((e) => e.id == attendanceToCache.id);
+    if (index != -1 && attendanceToCache.id.isNotEmpty) {
+      history[index] = attendanceToCache;
+    } else {
+      history.add(attendanceToCache);
+    }
     final jsonList = history.map((e) => json.encode(e.toJson())).toList();
     await sharedPreferences.setStringList(
       _getKey(organizationId, userId),

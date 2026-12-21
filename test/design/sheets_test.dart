@@ -1,12 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:delegate_app/core/design/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/sheets.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 Future<void> _app(
   WidgetTester t,
   Widget Function(BuildContext) b, {
   double width = 360,
+  double textScale = 1,
+  TextDirection direction = TextDirection.rtl,
 }) async {
   t.view.physicalSize = Size(width, 800);
   t.view.devicePixelRatio = 1;
@@ -14,8 +18,14 @@ Future<void> _app(
   await t.pumpWidget(
     MaterialApp(
       theme: TashilTheme.light(),
+      builder: (c, child) => MediaQuery(
+        data: MediaQuery.of(
+          c,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: direction,
         child: Scaffold(body: Builder(builder: b)),
       ),
     ),
@@ -215,4 +225,61 @@ void main() {
     );
     expect(find.byType(SheetFrame), findsOneWidget);
   });
+
+  // TAS-987: the branch picker's long title wraps on 360dp and must not be
+  // cut under the first branch; the last branch stays on screen.
+  for (final (locale, dir) in [
+    ('ar', TextDirection.rtl),
+    ('en', TextDirection.ltr),
+  ]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('long title wraps, not cut ($locale, x$scale)', (t) async {
+        final title = lookupAppLocalizations(Locale(locale)).attPickBranchTitle;
+        await _app(
+          t,
+          (c) => TextButton(
+            onPressed: () => showActionSheet<int>(
+              context: c,
+              title: title,
+              groups: const [
+                [
+                  SheetAction(
+                    label: 'branch-a',
+                    value: 1,
+                    supportingText: '44 m',
+                  ),
+                  SheetAction(
+                    label: 'branch-b',
+                    value: 2,
+                    supportingText: '6 m',
+                  ),
+                ],
+              ],
+            ),
+            child: const Text('open'),
+          ),
+          textScale: scale,
+          direction: dir,
+        );
+        await t.tap(find.text('open'));
+        await t.pumpAndSettle();
+        final titleFinder = find.text(title);
+        final para = t.renderObject<RenderParagraph>(titleFinder);
+        expect(para.didExceedMaxLines, isFalse);
+        // The title gets its full natural height (not squeezed into one line).
+        final natural = para.getMinIntrinsicHeight(para.size.width);
+        expect(para.size.height, greaterThanOrEqualTo(natural - 0.5));
+        // Wraps to more than one line at least at the large text size.
+        if (scale > 1) {
+          expect(t.getSize(titleFinder).height, greaterThan(40));
+        }
+        final titleBottom = t.getBottomLeft(titleFinder).dy;
+        final firstTop = t.getTopLeft(find.byType(ListTile).first).dy;
+        expect(titleBottom, lessThanOrEqualTo(firstTop + 0.5));
+        final lastBottom = t.getBottomLeft(find.byType(ListTile).last).dy;
+        expect(lastBottom, lessThanOrEqualTo(800));
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
 }
