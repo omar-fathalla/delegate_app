@@ -6,6 +6,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:delegate_app/features/hr/presentation/pages/tabs/hr_attendance_tab.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 class AdminDesktopAttendanceWeb extends StatelessWidget {
   final Delegate hrDelegate;
@@ -49,10 +50,29 @@ class AttendanceDesktopTableWeb extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     if (data.isLoading) return const Center(child: CircularProgressIndicator());
     if (data.errorMessage != null) {
+      // TAS-996: same way out as the mobile error screen. «تحديث» only reloads
+      // the day, so a delegates / full-load error needs onReload; no button
+      // when there is no onReload (onRefresh would not clear the error).
+      final onReload = data.onReload;
       return Center(
-        child: Text(
-          data.errorMessage!,
-          style: tt.bodyLarge?.copyWith(color: cs.error),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Symbols.error_rounded, size: 48, color: cs.error),
+            const SizedBox(height: 12),
+            Text(
+              data.errorMessage!,
+              textAlign: TextAlign.center,
+              style: tt.bodyLarge?.copyWith(color: cs.error),
+            ),
+            if (onReload != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                onPressed: onReload,
+                child: Text(AppLocalizations.of(context)!.retry),
+              ),
+            ],
+          ],
         ),
       );
     }

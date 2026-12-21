@@ -77,9 +77,9 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final companies in const [1, 12]) {
-    // 2.0 is left out: the penalty card header below it overflows at
-    // 200% (older, its own sub-issue; TAS-874 covers up to 1.3).
-    for (final scale in const [1.0, 1.3]) {
+    // 2.0 is back since TAS-1085: the penalty card header below it no
+    // longer overflows at 200% (the amount goes to its own line).
+    for (final scale in const [1.0, 1.3, 2.0]) {
       testWidgets('360dp English x$scale, $companies companies', (
         tester,
       ) async {
