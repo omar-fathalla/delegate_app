@@ -1893,8 +1893,20 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 : resource.data.get('delegateUid', '') in roleBroadcastTargets()
 ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
 : staffToken()
-? canReadNotificationStaff(userRole())
+? (isCompanyBroadcastTarget()
+? canReadCompanyBroadcastStaff(userRole())
+: canReadNotificationStaff(userRole()))
 : canReadNotificationGeneral());
+}
+function isCompanyBroadcastTarget() {
+let t = resource.data.get('delegateUid', '');
+return t is string && t.matches('company_.+');
+}
+function canReadCompanyBroadcastStaff(r) {
+let co = callerCompany();
+return r in staffRoleListGlobal()
+|| (r in staffRoleListCompany() && co != ''
+&& resource.data.delegateUid == 'company_' + co);
 }
 function canReadNotificationStaff(r) {
 return r in staffRoleListGlobal()
