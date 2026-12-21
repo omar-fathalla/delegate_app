@@ -6,7 +6,7 @@ import 'loading_indicator.dart';
 
 /// **Pull to refresh** (playground «السحب للتحديث», loading-indicator
 /// guidelines; TAS-387, user decision 2026-11-27): the official
-/// [RefreshIndicator.noSpinner] with a contained [LoadingIndicator] that
+/// [RefreshIndicator.noSpinner] with a contained [TashilLoadingIndicator] that
 /// scales in on top of the list while it refreshes. The child must be
 /// scrollable with `AlwaysScrollableScrollPhysics`.
 class PullToRefresh extends StatefulWidget {
@@ -59,7 +59,7 @@ class _PullToRefreshState extends State<PullToRefresh> {
                 ),
                 curve: TashilMotion.fast.curve,
                 child: showing
-                    ? const LoadingIndicator(contained: true)
+                    ? const TashilLoadingIndicator(contained: true)
                     : const SizedBox.square(dimension: 48),
               ),
             ),

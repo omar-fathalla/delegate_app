@@ -105,9 +105,9 @@ class PhotoCacheManager {
   }) async {
     try {
       // 1. Check & request gallery access permission
-      bool hasAccess = await Gal.hasAccess();
+      bool hasAccess = await Gal.hasPermission();
       if (!hasAccess) {
-        hasAccess = await Gal.requestAccess();
+        hasAccess = await Gal.requestPermission();
       }
 
       if (!hasAccess) {

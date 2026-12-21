@@ -177,9 +177,9 @@ class _BranchDetailsViewState extends State<_BranchDetailsView> {
     setState(() => _isDownloading = true);
 
     try {
-      bool hasAccess = await Gal.hasAccess();
+      bool hasAccess = await Gal.hasPermission();
       if (!hasAccess) {
-        hasAccess = await Gal.requestAccess();
+        hasAccess = await Gal.requestPermission();
       }
 
       if (!hasAccess) {

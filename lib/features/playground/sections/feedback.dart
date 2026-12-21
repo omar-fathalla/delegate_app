@@ -200,10 +200,10 @@ class FeedbackSection extends StatelessWidget {
             'مؤشر تقدم. ما تبدلش من ده لده في نص العملية.',
         children: [
           Demo([
-            LoadingIndicator(size: 24),
-            LoadingIndicator(),
-            LoadingIndicator(contained: true),
-            LoadingIndicator(size: 96),
+            TashilLoadingIndicator(size: 24),
+            TashilLoadingIndicator(),
+            TashilLoadingIndicator(contained: true),
+            TashilLoadingIndicator(size: 96),
           ]),
           SizedBox(height: TashilSpacing.md),
           _LoadDemo(),

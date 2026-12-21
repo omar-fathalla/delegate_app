@@ -31,7 +31,7 @@ class M3DirIcon extends StatelessWidget {
 
 // ───────────────────────── Loading ─────────────────────────
 
-/// M3 Expressive LoadingIndicator (no Flutter API yet): 38dp shape inside a
+/// M3 Expressive TashilLoadingIndicator (no Flutter API yet): 38dp shape inside a
 /// 48dp container, morphing between rounded polygons every 650ms with a
 /// 0.6/200 spring while rotating. Reduced motion → static circular indicator.
 class M3LoadingIndicator extends StatefulWidget {
