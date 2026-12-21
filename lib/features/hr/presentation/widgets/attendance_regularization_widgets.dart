@@ -362,7 +362,12 @@ class _RegularizationFormDialogState extends State<RegularizationFormDialog> {
           ),
           const SizedBox(height: TashilSpacing.md),
           DropdownMenu<String>(
-            key: ValueKey('reg_session_${regularizationDayKey(_day)}'),
+            // Rebuilt when the sessions load or the choice changes: the menu
+            // reads initialSelection only once.
+            key: ValueKey(
+              'reg_session_${regularizationDayKey(_day)}_'
+              '${sessions.length}_${_session?.id ?? ''}',
+            ),
             expandedInsets: EdgeInsets.zero,
             label: Text(l10n.regSession),
             leadingIcon: const Icon(Icons.schedule_rounded),

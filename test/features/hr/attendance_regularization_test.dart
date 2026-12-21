@@ -174,6 +174,26 @@ void main() {
       },
     );
 
+    test('HR list: every pending one plus the newest, no duplicates', () async {
+      final pending = StreamController<List<AttendanceRegularizationRequest>>();
+      final recent = StreamController<List<AttendanceRegularizationRequest>>();
+      final out = <List<String>>[];
+      final sub = mergeRegularizationStreams(
+        pending.stream,
+        recent.stream,
+      ).listen((l) => out.add(l.map((r) => r.id).toList()));
+      pending.add([_req('old-pending', RegularizationStatus.pending)]);
+      await pumpEventQueue();
+      expect(out, isEmpty, reason: 'waits for both');
+      recent.add([
+        _req('a', RegularizationStatus.approved),
+        _req('old-pending', RegularizationStatus.pending),
+      ]);
+      await pumpEventQueue();
+      expect(out.single, ['old-pending', 'a']);
+      await sub.cancel();
+    });
+
     test('pending first, then newest', () {
       final list = sortRegularizations([
         _req('old', RegularizationStatus.approved),
@@ -243,6 +263,14 @@ void main() {
         await t.pumpAndSettle();
         final l10n = lookupAppLocalizations(const Locale('ar'));
         expect(find.byKey(const Key('reg_recorded')), findsOneWidget);
+        // The menu shows the loaded session, not «no attendance» (review).
+        final menu = t.widget<TextField>(
+          find.descendant(
+            of: find.byType(DropdownMenu<String>),
+            matching: find.byType(TextField),
+          ),
+        );
+        expect(menu.controller!.text, contains(l10n.regNoCheckOut));
         expect(find.textContaining(l10n.regNoCheckOut), findsWidgets);
 
         await t.tap(find.text(l10n.regSend));

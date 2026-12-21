@@ -123,6 +123,45 @@ List<AttendanceRegularizationRequest> sortRegularizations(
   return list;
 }
 
+/// The union of two live lists by request id (the newer copy wins), sorted.
+/// Emits once both have emitted; an error on either is passed on.
+Stream<List<AttendanceRegularizationRequest>> mergeRegularizationStreams(
+  Stream<List<AttendanceRegularizationRequest>> a,
+  Stream<List<AttendanceRegularizationRequest>> b,
+) {
+  late StreamController<List<AttendanceRegularizationRequest>> c;
+  StreamSubscription<List<AttendanceRegularizationRequest>>? sa;
+  StreamSubscription<List<AttendanceRegularizationRequest>>? sb;
+  List<AttendanceRegularizationRequest>? la;
+  List<AttendanceRegularizationRequest>? lb;
+  void emit() {
+    if (la == null || lb == null) return;
+    final byId = <String, AttendanceRegularizationRequest>{
+      for (final r in lb!) r.id: r,
+      for (final r in la!) r.id: r,
+    };
+    c.add(sortRegularizations(byId.values));
+  }
+
+  c = StreamController(
+    onListen: () {
+      sa = a.listen((v) {
+        la = v;
+        emit();
+      }, onError: c.addError);
+      sb = b.listen((v) {
+        lb = v;
+        emit();
+      }, onError: c.addError);
+    },
+    onCancel: () async {
+      await sa?.cancel();
+      await sb?.cancel();
+    },
+  );
+  return c.stream;
+}
+
 /// One of the delegate's own sessions on a day, for the form's session menu.
 class RegularizationSession {
   const RegularizationSession({
@@ -250,15 +289,30 @@ class FirebaseAttendanceRegularizationApi
   @override
   Stream<List<AttendanceRegularizationRequest>> watchCompany(
     String companyUID,
-  ) => _safe(
-    () => _db
-        .collection(kAttendanceRegularizationCollection)
-        .where('companyUID', isEqualTo: companyUID)
-        .orderBy('createdAt', descending: true)
-        .limit(100)
-        .snapshots()
-        .map((s) => _map(s, (r) => r.companyUID == companyUID)),
-  );
+  ) {
+    // Every pending request (they must stay reachable however old), plus
+    // the 100 newest of any status for the history filters.
+    final col = _db.collection(kAttendanceRegularizationCollection);
+    bool keep(AttendanceRegularizationRequest r) => r.companyUID == companyUID;
+    return mergeRegularizationStreams(
+      _safe(
+        () => col
+            .where('companyUID', isEqualTo: companyUID)
+            .where('status', isEqualTo: 'pending')
+            .orderBy('createdAt', descending: true)
+            .snapshots()
+            .map((s) => _map(s, keep)),
+      ),
+      _safe(
+        () => col
+            .where('companyUID', isEqualTo: companyUID)
+            .orderBy('createdAt', descending: true)
+            .limit(100)
+            .snapshots()
+            .map((s) => _map(s, keep)),
+      ),
+    );
+  }
 
   static Stream<T> _safe<T>(Stream<T> Function() open) {
     try {
