@@ -6988,19 +6988,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get hrShellLoginPortalBadge => 'HR Portal';
-
-  @override
-  String get hrShellLoginAppSubtitle => 'Delegate & Operations App';
-
-  @override
-  String get hrShellSelectOrganization => 'Select organization';
-
-  @override
-  String get hrShellMultipleOrganizations =>
-      'You are registered in more than one organization. Choose one to continue.';
-
-  @override
   String get hrShellTimeAm => 'AM';
 
   @override

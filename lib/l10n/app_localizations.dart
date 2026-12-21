@@ -11976,30 +11976,6 @@ abstract class AppLocalizations {
   /// **'Close {title}'**
   String hrShellCloseNamed(String title);
 
-  /// No description provided for @hrShellLoginPortalBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'HR Portal'**
-  String get hrShellLoginPortalBadge;
-
-  /// No description provided for @hrShellLoginAppSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Delegate & Operations App'**
-  String get hrShellLoginAppSubtitle;
-
-  /// No description provided for @hrShellSelectOrganization.
-  ///
-  /// In en, this message translates to:
-  /// **'Select organization'**
-  String get hrShellSelectOrganization;
-
-  /// No description provided for @hrShellMultipleOrganizations.
-  ///
-  /// In en, this message translates to:
-  /// **'You are registered in more than one organization. Choose one to continue.'**
-  String get hrShellMultipleOrganizations;
-
   /// No description provided for @hrShellTimeAm.
   ///
   /// In en, this message translates to:

@@ -411,7 +411,7 @@ class _MyAppState extends State<MyApp> {
                   if (state is AuthUnauthenticated && state.fromLogout) {
                     final path =
                         appRouter.routeInformationProvider.value.uri.path;
-                    if (path != '/login' && path != '/hr/login') {
+                    if (path != '/login') {
                       appRouter.go('/login');
                     }
                     // TAS-449: a hold that landed while the app was open.
@@ -446,7 +446,7 @@ class _MyAppState extends State<MyApp> {
                   }
                   final path =
                       appRouter.routeInformationProvider.value.uri.path;
-                  if (path != '/login' && path != '/hr/login') {
+                  if (path != '/login') {
                     appRouter.go('/login');
                   }
                   final message = state.message!;

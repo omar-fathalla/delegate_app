@@ -53,7 +53,7 @@ enum AdminShellKind {
   companySupervisor,
 }
 
-/// Who may open `/hr/home` and `/hr/delegate-attendance`.
+/// Who may open `/hr/home`.
 ///
 /// Mobile sends only [UserRole.hr] here ([homePathForRole]). Company
 /// supervisors are [UserRole.admin] for every stored spelling (`supervisor`,
