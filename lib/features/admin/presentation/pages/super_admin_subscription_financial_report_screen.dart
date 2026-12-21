@@ -8,9 +8,12 @@ import 'package:share_plus/share_plus.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
+import 'package:delegate_app/features/admin/data/repositories/needs_review_repository.dart';
 import 'package:delegate_app/features/admin/domain/entities/delegate_subscription_request.dart';
 import 'package:delegate_app/features/admin/domain/repositories/delegate_subscription_repository.dart';
+import 'package:delegate_app/features/admin/presentation/widgets/needs_review_tab.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/injection_container.dart';
 
 /// Aggregation model for company-level financial audit
@@ -57,7 +60,11 @@ class SuperAdminSubscriptionFinancialReportScreen extends StatefulWidget {
   const SuperAdminSubscriptionFinancialReportScreen({
     super.key,
     required this.adminDelegate,
+    this.needsReviewRepository,
   });
+
+  /// TAS-984: the «محتاج مراجعة» callables (a fake in widget tests).
+  final NeedsReviewRepository? needsReviewRepository;
 
   @override
   State<SuperAdminSubscriptionFinancialReportScreen> createState() =>
@@ -84,14 +91,29 @@ class _SuperAdminSubscriptionFinancialReportScreenState
 
   final dateFormatter = DateFormat('yyyy/MM/dd HH:mm');
 
+  /// TAS-984: the «محتاج مراجعة» tab is the super admin's only (user
+  /// decision 14 Dec 2026); the accountant keeps the two report tabs.
+  bool get _showsNeedsReview =>
+      widget.adminDelegate.role == UserRole.superAdmin;
+  NeedsReviewController? _needsReview;
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(
+      length: _showsNeedsReview ? 3 : 2,
+      vsync: this,
+    );
+    if (_showsNeedsReview) {
+      _needsReview = NeedsReviewController(
+        widget.needsReviewRepository ?? NeedsReviewRepository(),
+      )..load();
+    }
   }
 
   @override
   void dispose() {
+    _needsReview?.dispose();
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -163,15 +185,28 @@ class _SuperAdminSubscriptionFinancialReportScreenState
             fontWeight: FontWeight.bold,
             fontSize: 13,
           ),
-          tabs: const [
-            Tab(
+          tabs: [
+            const Tab(
               icon: Icon(Icons.apartment_rounded, size: 20),
               text: 'جرد الشركات',
             ),
-            Tab(
+            const Tab(
               icon: Icon(Icons.receipt_long_rounded, size: 20),
               text: 'سجل العمليات التفصيلي',
             ),
+            if (_needsReview != null)
+              Tab(
+                key: const ValueKey('needs-review-tab'),
+                icon: ListenableBuilder(
+                  listenable: _needsReview!,
+                  builder: (context, _) => Badge(
+                    isLabelVisible: _needsReview!.items.isNotEmpty,
+                    label: Text('${_needsReview!.items.length}'),
+                    child: const Icon(Icons.rule_rounded, size: 20),
+                  ),
+                ),
+                text: AppLocalizations.of(context)!.needsReviewTab,
+              ),
           ],
         ),
       ),
@@ -405,6 +440,10 @@ class _SuperAdminSubscriptionFinancialReportScreenState
 
               // Tab 2: Detailed Transactions Log
               _buildTransactionsTab(theme, colorScheme, filtered),
+
+              // Tab 3 (TAS-984, super admin only): paid requests to decide.
+              if (_needsReview != null)
+                NeedsReviewTab(controller: _needsReview!),
             ],
           ),
         ),
