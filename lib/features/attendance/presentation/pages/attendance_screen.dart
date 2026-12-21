@@ -144,6 +144,8 @@ String attendanceLocationUnavailableMessage(
     case LocationFailureKind.noFix:
     case LocationFailureKind.weakSignal:
       return locationFailureMessage(l10n, fetchFailure);
+    case LocationFailureKind.consentMissing:
+      return l10n.employeeConsentGpsPaused;
     case LocationFailureKind.error:
     case null:
       return l10n.attLocationUnknown;
@@ -171,6 +173,15 @@ class AttendanceScreen extends StatefulWidget {
   /// and stops; the app keeps the shared engine.
   final AttendanceTracking tracking;
 
+  /// Reads the chain's branches. Tests pass one on a fake Firestore
+  /// (TAS-1082); the app uses the default instance.
+  final ChainBranchesLoader? branchesLoader;
+
+  /// Widget tests skip the automatic zone check; a test of the zone card
+  /// turns it on (TAS-1082).
+  @visibleForTesting
+  static bool debugRunZoneCheckInTests = false;
+
   const AttendanceScreen({
     super.key,
     required this.delegate,
@@ -179,6 +190,7 @@ class AttendanceScreen extends StatefulWidget {
     this.onAutoSwitchChain,
     this.onSwitchChain,
     this.tracking = const SharedAttendanceTracking(),
+    this.branchesLoader,
   });
 
   @override
@@ -646,7 +658,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     // If Geofence mode is expected, load organization settings and branches
     if (!widget.viewOnly &&
         !kIsWeb &&
-        !Platform.environment.containsKey('FLUTTER_TEST')) {
+        (!Platform.environment.containsKey('FLUTTER_TEST') ||
+            AttendanceScreen.debugRunZoneCheckInTests)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _fetchOrganizationSettings().then((_) {
@@ -1236,6 +1249,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final attendedDays = _allAttendedDaysCount;
     final absentDays = _calculateAbsentDays();
     final isBusy = _isCheckingLocation || _isLoadingBranches;
+    final consentMissing =
+        !isBusy && _lastLocationFailure == LocationFailureKind.consentMissing;
 
     // Semantic status for geofence section
     final Color statusColor;
@@ -1258,6 +1273,16 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       headerIcon = Symbols.radar_rounded;
       statusTitle = AppLocalizations.of(context)!.attCheckingZone;
       statusSubtitle = AppLocalizations.of(context)!.attVerifyingCoords;
+    } else if (consentMissing) {
+      // TAS-1082: no GPS consent, so no position was read: «outside the
+      // zone» would be a guess. Same colours as the paused banner above.
+      statusColor = colorScheme.secondary;
+      onStatusColor = colorScheme.onSecondary;
+      statusContainer = colorScheme.secondaryContainer;
+      onStatusContainer = colorScheme.onSecondaryContainer;
+      headerIcon = Symbols.location_off_rounded;
+      statusTitle = l10n.employeeConsentLimitedTitle;
+      statusSubtitle = l10n.employeeConsentGpsPaused;
     } else if (_isInsideGeofence) {
       statusColor = semantic?.success ?? colorScheme.primary;
       onStatusColor = semantic?.onSuccess ?? colorScheme.onPrimary;
@@ -1637,29 +1662,45 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                     ),
                     const SizedBox(height: TashilSpacing.sm),
                     // TAS-387: an action, so a full-width tonal button.
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        key: const Key('attendance_recheck_button'),
-                        onPressed: isBusy
-                            ? null
-                            : () => _detectNearestBranch(
-                                showSnackBar: true,
-                                silent: false,
-                              ),
-                        icon: isBusy
-                            ? const SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                    // TAS-1082: without GPS consent the action is the
+                    // consent screen (a check opens it when not silent).
+                    if (consentMissing)
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          key: const Key('attendance_consent_button'),
+                          onPressed: () => _detectNearestBranch(
+                            showSnackBar: true,
+                            silent: false,
+                          ),
+                          icon: const Icon(Symbols.verified_user_rounded),
+                          label: Text(l10n.employeeConsentReview),
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          key: const Key('attendance_recheck_button'),
+                          onPressed: isBusy
+                              ? null
+                              : () => _detectNearestBranch(
+                                  showSnackBar: true,
+                                  silent: false,
                                 ),
-                              )
-                            : const Icon(Symbols.refresh_rounded),
-                        label: Text(
-                          AppLocalizations.of(context)!.recheckLocation,
+                          icon: isBusy
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Symbols.refresh_rounded),
+                          label: Text(
+                            AppLocalizations.of(context)!.recheckLocation,
+                          ),
                         ),
                       ),
-                    ),
                     // TAS-681: outside every branch of the open chain, a
                     // delegate in several chains can pick another one.
                     // Not while a check runs, not when location failed (the
@@ -2242,7 +2283,10 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       final orgId = widget.delegate.organizationUID;
       // Both places (nested + root), merged and kept to this chain:
       // shared with the home «chains and branches» sheet (TAS-416).
-      var branchesList = (await ChainBranchesLoader().load(orgId)).branches;
+      var branchesList =
+          (await (widget.branchesLoader ?? ChainBranchesLoader()).load(
+            orgId,
+          )).branches;
       // TAS-363: keep the coordinates for a check-in without network, and
       // fall back to them when nothing could be read.
       final branchCache = sl.isRegistered<OfflineBranchCache>()
@@ -3126,13 +3170,21 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     // TAS-850: no GPS read before the delegate's GPS consent. Automatic
     // (silent) reads stop here quietly (no screen, no permission prompt);
     // a tap on check-in / check-out / QR opens the consent screen.
+    // TAS-1082: the zone card then says consent is missing, not «outside
+    // the zone / could not find you».
     if (!EmployeeConsentGate.allowsTracking()) {
-      if (silent || !context.mounted) return null;
+      if (silent || !context.mounted) {
+        _lastLocationFailure = LocationFailureKind.consentMissing;
+        return null;
+      }
       final granted = await EmployeeConsentFlow.requestGps(
         context,
         delegate: widget.delegate,
       );
-      if (!granted || !context.mounted) return null;
+      if (!granted || !context.mounted) {
+        _lastLocationFailure = LocationFailureKind.consentMissing;
+        return null;
+      }
     }
     bool serviceEnabled;
     LocationPermission permission;

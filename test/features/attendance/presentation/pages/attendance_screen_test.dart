@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:delegate_app/l10n/app_localizations_ar.dart';
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:dartz/dartz.dart';
@@ -934,6 +938,7 @@ void main() {
       required String chainName,
       required bool viewOnly,
       Locale locale = const Locale('en'),
+      ChainBranchesLoader? branchesLoader,
     }) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
@@ -947,6 +952,7 @@ void main() {
             delegate: _viewedDelegate(organizationName: chainName),
             viewOnly: viewOnly,
             tracking: FakeAttendanceTracking(),
+            branchesLoader: branchesLoader,
           ),
         ),
       );
@@ -1025,6 +1031,46 @@ void main() {
         find.byKey(const Key('attendance_recheck_button')),
         findsOneWidget,
       );
+    });
+
+    // TAS-1082: before GPS consent no position is read, so the card says
+    // consent is missing and offers the consent screen, never «outside».
+    testWidgets('no GPS consent: consent state, not «outside» (TAS-1082)', (
+      tester,
+    ) async {
+      EmployeeConsentGate.debugAllowTracking = false;
+      AttendanceScreen.debugRunZoneCheckInTests = true;
+      addTearDown(() {
+        EmployeeConsentGate.debugAllowTracking = true;
+        AttendanceScreen.debugRunZoneCheckInTests = false;
+      });
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      // One branch with coordinates, so the tab runs its silent zone check.
+      final db = FakeFirebaseFirestore();
+      await db.doc('branches/b1').set({
+        'branchName': 'Fake Branch Alpha',
+        'latitude': 30.05,
+        'longitude': 31.3,
+        'organizationUID': 'org1',
+      });
+      await pumpAs(
+        tester,
+        chainName: geofenceChain,
+        viewOnly: false,
+        locale: const Locale('ar'),
+        branchesLoader: ChainBranchesLoader(db),
+      );
+
+      final ar = AppLocalizationsAr();
+      expect(find.text(ar.employeeConsentLimitedTitle), findsOneWidget);
+      expect(find.text(ar.employeeConsentGpsPaused), findsWidgets);
+      expect(find.text('أنت خارج نطاق العمل'), findsNothing);
+      expect(find.text(ar.attLocationUnknown), findsNothing);
+      expect(
+        find.byKey(const Key('attendance_consent_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
     });
 
     testWidgets('viewOnly + QR chain + empty log: no «scan the QR» hint', (
