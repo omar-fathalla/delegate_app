@@ -2077,15 +2077,20 @@ ownsDelegateId(tokenId) || isGlobalStaff()
 );
 allow create, update, delete: if signedIn() && ownsDelegateId(tokenId);
 match /devices/{deviceId} {
+function okTarget(d, k, max) {
+return !(k in d) || (d[k] is string && d[k].size() > 0 && d[k].size() <= max);
+}
+function okDevice(d) {
+return d.keys().hasOnly(['token', 'fid', 'platform', 'updatedAt'])
+&& (('token' in d) != ('fid' in d))
+&& okTarget(d, 'token', 4096)
+&& okTarget(d, 'fid', 256)
+&& (!('platform' in d) || d.platform in ['android', 'ios']);
+}
 allow read, delete: if signedIn() && ownsDelegateId(tokenId);
 allow create, update: if signedIn()
 && deviceId.size() <= 128
-&& request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
-&& request.resource.data.token is string
-&& request.resource.data.token.size() > 0
-&& request.resource.data.token.size() <= 4096
-&& (!('platform' in request.resource.data)
-|| request.resource.data.platform in ['android', 'ios'])
+&& okDevice(request.resource.data)
 && ownsDelegateId(tokenId);
 }
 }

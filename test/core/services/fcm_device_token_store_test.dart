@@ -1,7 +1,9 @@
-// TAS-258: per-device FCM tokens. The legacy fcm_tokens/{uid} doc is still
-// written as before; each install also writes fcm_tokens/{uid}/devices/{id}.
-// Logout removes only this install's doc, and the legacy doc only when it
-// still holds this install's token.
+// TAS-258 / TAS-1090: one FCM doc per app install. The app saves its
+// Firebase Installation ID (FID) in fcm_tokens/{uid}/devices/{id}; the legacy
+// fcm_tokens/{uid} doc is written only by old app versions now. Upgrading an
+// install removes its old token from the legacy doc (no double push). Logout
+// removes only this install's doc, and the legacy doc only when it holds this
+// install's old token or this install's state is unknown.
 import 'package:delegate_app/core/services/fcm_device_token_store.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,73 +22,73 @@ void main() {
 
   setUp(() => db = FakeFirebaseFirestore());
 
-  test('save writes the legacy doc and this device doc', () async {
-    await store('dev-a').save('u1', 'tok-a');
-    final legacy = await read('fcm_tokens/u1');
-    expect(legacy?['token'], 'tok-a');
-    expect(legacy?['platform'], 'android');
-    expect(legacy?.containsKey('updatedAt'), isTrue);
+  test('save writes only this device doc, with the FID', () async {
+    await store('dev-a').save('u1', 'fid-a');
     final device = await read('fcm_tokens/u1/devices/dev-a');
-    expect(device?['token'], 'tok-a');
+    expect(device?['fid'], 'fid-a');
     expect(device?['platform'], 'android');
-    expect(device?.keys.toSet(), {'token', 'platform', 'updatedAt'});
+    expect(device?.keys.toSet(), {'fid', 'platform', 'updatedAt'});
+    expect(await read('fcm_tokens/u1'), isNull);
   });
 
-  test('token refresh updates the same device doc', () async {
+  test('a new FID updates the same device doc', () async {
     final a = store('dev-a');
-    await a.save('u1', 'tok-a');
-    await a.save('u1', 'tok-a2');
+    await a.save('u1', 'fid-a');
+    await a.save('u1', 'fid-a2');
     final devices = await db.collection('fcm_tokens/u1/devices').get();
     expect(devices.docs.map((d) => d.id), ['dev-a']);
-    expect(devices.docs.single.data()['token'], 'tok-a2');
-    expect((await read('fcm_tokens/u1'))?['token'], 'tok-a2');
+    expect(devices.docs.single.data()['fid'], 'fid-a2');
   });
 
   test('two devices keep two device docs', () async {
-    await store('dev-a').save('u1', 'tok-a');
-    await store('dev-b', platform: 'ios').save('u1', 'tok-b');
+    await store('dev-a').save('u1', 'fid-a');
+    await store('dev-b', platform: 'ios').save('u1', 'fid-b');
     final devices = await db.collection('fcm_tokens/u1/devices').get();
     expect(devices.docs.map((d) => d.id).toSet(), {'dev-a', 'dev-b'});
-    // Legacy keeps the last writer, exactly as before.
-    expect((await read('fcm_tokens/u1'))?['token'], 'tok-b');
+    expect((await read('fcm_tokens/u1/devices/dev-b'))?['platform'], 'ios');
   });
 
-  test(
-    'logout on the older device keeps the other device and legacy',
-    () async {
-      final a = store('dev-a');
-      await a.save('u1', 'tok-a');
-      await store('dev-b').save('u1', 'tok-b');
+  test('upgrade: the old token is replaced and removed from legacy', () async {
+    // What the old app version left on this install.
+    await db.doc('fcm_tokens/u1/devices/dev-a').set({
+      'token': 'tok-a',
+      'platform': 'android',
+    });
+    await db.doc('fcm_tokens/u1').set({'token': 'tok-a'});
 
-      await a.clear('u1');
+    await store('dev-a').save('u1', 'fid-a');
 
-      expect(await read('fcm_tokens/u1/devices/dev-a'), isNull);
-      expect((await read('fcm_tokens/u1/devices/dev-b'))?['token'], 'tok-b');
-      expect((await read('fcm_tokens/u1'))?['token'], 'tok-b');
-    },
-  );
+    final device = await read('fcm_tokens/u1/devices/dev-a');
+    expect(device?.containsKey('token'), isFalse);
+    expect(device?['fid'], 'fid-a');
+    expect(await read('fcm_tokens/u1'), isNull);
+  });
 
-  test(
-    'logout on the device that wrote legacy deletes both its docs',
-    () async {
-      await store('dev-a').save('u1', 'tok-a');
-      final b = store('dev-b');
-      await b.save('u1', 'tok-b');
+  test('upgrade keeps a legacy token written by another device', () async {
+    await db.doc('fcm_tokens/u1/devices/dev-a').set({'token': 'tok-a'});
+    await db.doc('fcm_tokens/u1').set({'token': 'tok-other-phone'});
 
-      await b.clear('u1');
+    await store('dev-a').save('u1', 'fid-a');
 
-      expect(await read('fcm_tokens/u1/devices/dev-b'), isNull);
-      expect(await read('fcm_tokens/u1'), isNull);
-      expect((await read('fcm_tokens/u1/devices/dev-a'))?['token'], 'tok-a');
-    },
-  );
+    expect((await read('fcm_tokens/u1'))?['token'], 'tok-other-phone');
+  });
+
+  test('logout deletes only this device doc', () async {
+    final a = store('dev-a');
+    await a.save('u1', 'fid-a');
+    await store('dev-b').save('u1', 'fid-b');
+
+    await a.clear('u1');
+
+    expect(await read('fcm_tokens/u1/devices/dev-a'), isNull);
+    expect((await read('fcm_tokens/u1/devices/dev-b'))?['fid'], 'fid-b');
+  });
 
   test(
     'legacy written by an old app version on another device is kept',
     () async {
       final a = store('dev-a');
-      await a.save('u1', 'tok-a');
-      // Old app version elsewhere: legacy only.
+      await a.save('u1', 'fid-a');
       await db.doc('fcm_tokens/u1').set({'token': 'tok-old-app'});
 
       await a.clear('u1');
@@ -96,18 +98,33 @@ void main() {
     },
   );
 
-  test('device doc missing: falls back to the token saved in memory', () async {
+  test('device doc gone but FID saved this session: legacy is kept', () async {
     final a = store('dev-a');
-    await a.save('u1', 'tok-a');
+    await a.save('u1', 'fid-a');
     await db.doc('fcm_tokens/u1/devices/dev-a').delete();
+    await db.doc('fcm_tokens/u1').set({'token': 'tok-old-app'});
 
     await a.clear('u1');
 
-    expect(await read('fcm_tokens/u1'), isNull);
+    expect((await read('fcm_tokens/u1'))?['token'], 'tok-old-app');
   });
 
   test(
-    'own token unknown: legacy is deleted as before (no stale pushes)',
+    'device doc still holds this install token: legacy match goes',
+    () async {
+      // Old-format doc (the save on upgrade never ran, e.g. offline).
+      await db.doc('fcm_tokens/u1/devices/dev-a').set({'token': 'tok-a'});
+      await db.doc('fcm_tokens/u1').set({'token': 'tok-a'});
+
+      await store('dev-a').clear('u1');
+
+      expect(await read('fcm_tokens/u1/devices/dev-a'), isNull);
+      expect(await read('fcm_tokens/u1'), isNull);
+    },
+  );
+
+  test(
+    'own state unknown: legacy is deleted as before (no stale pushes)',
     () async {
       await db.doc('fcm_tokens/u1').set({'token': 'tok-x'});
       await store('dev-a').clear('u1');
@@ -115,9 +132,9 @@ void main() {
     },
   );
 
-  test('empty uid or token writes nothing', () async {
+  test('empty uid or FID writes nothing', () async {
     final a = store('dev-a');
-    await a.save('', 'tok');
+    await a.save('', 'fid');
     await a.save('u1', '');
     await a.clear('');
     expect((await db.collection('fcm_tokens').get()).docs, isEmpty);

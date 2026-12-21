@@ -230,8 +230,8 @@ void main() {
     );
     await service.initialize('delegate-1');
     await service.clearToken('delegate-1');
-    verifyNever(() => messaging.getToken());
+    verifyNever(() => messaging.register());
     verifyNever(() => messaging.requestPermission());
-    verifyNever(() => messaging.deleteToken());
+    verifyNever(() => messaging.unregister());
   });
 }
