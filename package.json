@@ -149,6 +149,8 @@
     "test:rules:tas447-readers": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas447 \"node --test functions/test/storage_folder_readers.emulator.test.js\"",
     "test:rules:tas424-penalty": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas424 \"node --test functions/test/supervisor_penalty.emulator.test.js\"",
     "test:rules:tas365-penalty-rules": "bash scripts/emulators_exec.sh --only firestore --project demo-tas365-rules \"node --test test/rules/tas365-penalty-dispute.test.js\"",
+    "test:rules:tas1104": "bash scripts/emulators_exec.sh --only firestore --project demo-tas1104 \"node --test test/rules/tas1104-attendance-regularization.test.js\"",
+    "test:rules:tas1104-callables": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas1104 \"node --test functions/test/attendance_regularization.emulator.test.js\"",
     "test:rules:tas395-manual-attendance": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas395 \"node --test functions/test/hr_manual_attendance.emulator.test.js\"",
     "test:rules:tas366-payroll": "bash scripts/emulators_exec.sh --only firestore --project demo-tas366-payroll \"node --test test/rules/tas366-payroll-config-read.test.js\"",
     "test:rules:tas680": "bash scripts/emulators_exec.sh --only firestore --project demo-tas680 \"node --test test/rules/tas680-org-admin-suspend.test.js\"",

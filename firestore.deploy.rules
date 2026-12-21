@@ -1739,14 +1739,24 @@ allow update: if canUpdateAttendance();
 allow delete: if false;
 }
 match /attendance_adjustment_logs/{logId} {
+function serverOnly(d) {
+return d.get('type', '') in ['manual_entry', 'regularization'];
+}
 allow read: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()));
-allow create: if signedIn() && request.resource.data.get('type', '') != 'manual_entry'
+allow create: if signedIn() && !serverOnly(request.resource.data)
 && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
-allow update: if resource.data.get('type', '') != 'manual_entry'
-&& request.resource.data.get('type', '') != 'manual_entry'
+allow update: if !serverOnly(resource.data) && !serverOnly(request.resource.data)
 && (isGlobalStaff() || (isHR() && companyScoped()));
-allow delete: if resource.data.get('type', '') != 'manual_entry'
+allow delete: if !serverOnly(resource.data)
 && (isGlobalStaff() || (isHR() && companyScoped()));
+}
+match /attendance_regularization_requests/{requestId} {
+allow read: if signedIn() && (ownsDelegateId(resource.data.delegateUID) || isGlobalStaff()
+|| (isCompanyScopedStaff() && companyScoped()));
+allow write: if false;
+}
+match /attendance_regularization_locks/{lockId} {
+allow read, write: if false;
 }
 match /branches/{branchId} {
 allow read: if knownIdentity();
