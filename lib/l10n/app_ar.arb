@@ -6199,5 +6199,10 @@
   "regViewAttachment": "عرض المرفق",
   "regAttachmentFailed": "تعذّر فتح المرفق",
   "regLoadFailed": "تعذّر تحميل طلبات تعديل الحضور",
-  "regNewRequest": "طلب تعديل حضور"
+  "regNewRequest": "طلب تعديل حضور",
+  "regTabDelegate": "تعديل الحضور",
+  "regTabLeaves": "الإجازات والأعذار",
+  "regTabHrRequests": "طلبات التعديل",
+  "regTabHrLog": "سجل التعديلات",
+  "regEmptyDelegate": "لا توجد طلبات تعديل حضور بعد"
 }

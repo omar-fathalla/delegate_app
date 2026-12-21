@@ -21592,6 +21592,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Correct attendance'**
   String get regNewRequest;
+
+  /// TAS-1104: attendance correction request (regTabDelegate).
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance corrections'**
+  String get regTabDelegate;
+
+  /// TAS-1104: attendance correction request (regTabLeaves).
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves and excuses'**
+  String get regTabLeaves;
+
+  /// TAS-1104: attendance correction request (regTabHrRequests).
+  ///
+  /// In en, this message translates to:
+  /// **'Correction requests'**
+  String get regTabHrRequests;
+
+  /// TAS-1104: attendance correction request (regTabHrLog).
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments log'**
+  String get regTabHrLog;
+
+  /// TAS-1104: attendance correction request (regEmptyDelegate).
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance correction requests yet'**
+  String get regEmptyDelegate;
 }
 
 class _AppLocalizationsDelegate

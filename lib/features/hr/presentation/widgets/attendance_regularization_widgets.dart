@@ -583,10 +583,15 @@ class DelegateRegularizationSection extends StatefulWidget {
     super.key,
     required this.delegate,
     this.api,
+    this.showHeader = true,
   });
 
   final Delegate delegate;
   final AttendanceRegularizationApi? api;
+
+  /// The title and «new request» row; off inside the «تعديل الحضور» tab,
+  /// where the screen's FAB opens the form.
+  final bool showHeader;
 
   @override
   State<DelegateRegularizationSection> createState() =>
@@ -656,18 +661,33 @@ class _DelegateRegularizationSectionState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(child: Text(l10n.regSection, style: text.titleSmall)),
-                FilledButton.tonalIcon(
-                  key: const Key('reg_new'),
-                  onPressed: _new,
-                  icon: const Icon(Icons.edit_calendar_rounded),
-                  label: Text(l10n.regNewRequest),
+            if (widget.showHeader)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(l10n.regSection, style: text.titleSmall),
+                  ),
+                  FilledButton.tonalIcon(
+                    key: const Key('reg_new'),
+                    onPressed: _new,
+                    icon: const Icon(Icons.edit_calendar_rounded),
+                    label: Text(l10n.regNewRequest),
+                  ),
+                ],
+              ),
+            if (widget.showHeader) const SizedBox(height: TashilSpacing.sm),
+            if (!widget.showHeader && snap.hasData && items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(TashilSpacing.xl),
+                child: Text(
+                  l10n.regEmptyDelegate,
+                  key: const Key('reg_empty'),
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: TashilSpacing.sm),
+              ),
             for (final r in items)
               RegularizationRequestCard(request: r, onCancel: () => _cancel(r)),
           ],
@@ -684,3 +704,104 @@ Stream<int> pendingRegularizationCount(
 }) => (api ?? FirebaseAttendanceRegularizationApi())
     .watchOwn(d.companyUID, d.uid)
     .map((l) => l.where((r) => r.isPending).length);
+
+/// Two tabs (mockup TAS-1104): attendance corrections first, the screen's
+/// existing content second. It opens on the existing content and moves to
+/// the corrections tab once, when the first count says some are pending
+/// and the person has not picked a tab yet. The count also shows as a
+/// badge on the corrections tab.
+class RegularizationTabs extends StatefulWidget {
+  const RegularizationTabs({
+    super.key,
+    required this.correctionsLabel,
+    required this.otherLabel,
+    required this.corrections,
+    required this.other,
+    required this.pendingCount,
+    this.onIndexChanged,
+  });
+
+  final String correctionsLabel;
+  final String otherLabel;
+  final Widget corrections;
+  final Widget other;
+  final Stream<int> pendingCount;
+  final ValueChanged<int>? onIndexChanged;
+
+  @override
+  State<RegularizationTabs> createState() => _RegularizationTabsState();
+}
+
+class _RegularizationTabsState extends State<RegularizationTabs>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(
+    length: 2,
+    vsync: this,
+    initialIndex: 1,
+  );
+  StreamSubscription<int>? _sub;
+  int _pending = 0;
+  bool _picked = false;
+  bool _first = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs.addListener(() {
+      if (_tabs.indexIsChanging) _picked = true;
+      if (!_tabs.indexIsChanging) widget.onIndexChanged?.call(_tabs.index);
+    });
+    _sub = widget.pendingCount.listen((n) {
+      if (!mounted) return;
+      setState(() => _pending = n);
+      if (_first && !_picked && n > 0) _tabs.animateTo(0);
+      _first = false;
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        TabBar(
+          key: const Key('reg_tabs'),
+          controller: _tabs,
+          tabs: [
+            Tab(
+              key: const Key('reg_tab_corrections'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      widget.correctionsLabel,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (_pending > 0) ...[
+                    const SizedBox(width: TashilSpacing.sm),
+                    Badge(label: Text(Bidi.ltr('$_pending'))),
+                  ],
+                ],
+              ),
+            ),
+            Tab(key: const Key('reg_tab_other'), text: widget.otherLabel),
+          ],
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [widget.corrections, widget.other],
+          ),
+        ),
+      ],
+    );
+  }
+}

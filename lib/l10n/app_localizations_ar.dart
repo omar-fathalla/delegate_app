@@ -12798,4 +12798,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get regNewRequest => 'طلب تعديل حضور';
+
+  @override
+  String get regTabDelegate => 'تعديل الحضور';
+
+  @override
+  String get regTabLeaves => 'الإجازات والأعذار';
+
+  @override
+  String get regTabHrRequests => 'طلبات التعديل';
+
+  @override
+  String get regTabHrLog => 'سجل التعديلات';
+
+  @override
+  String get regEmptyDelegate => 'لا توجد طلبات تعديل حضور بعد';
 }

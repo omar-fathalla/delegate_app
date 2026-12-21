@@ -20,7 +20,12 @@ class HrRegularizationPanel extends StatefulWidget {
     required this.hrDelegate,
     this.api,
     this.canReviewOverride,
+    this.showHeader = true,
   });
+
+  /// The title and count row; off inside the «طلبات التعديل» tab, whose
+  /// label already says it.
+  final bool showHeader;
 
   final Delegate hrDelegate;
   final AttendanceRegularizationApi? api;
@@ -146,16 +151,17 @@ class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
           key: const Key('hr_regularization_panel'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Text(l10n.regSection, style: text.titleMedium),
-                if (pending > 0) ...[
-                  const SizedBox(width: TashilSpacing.sm),
-                  Badge(label: Text('$pending')),
+            if (widget.showHeader)
+              Row(
+                children: [
+                  Text(l10n.regSection, style: text.titleMedium),
+                  if (pending > 0) ...[
+                    const SizedBox(width: TashilSpacing.sm),
+                    Badge(label: Text('$pending')),
+                  ],
                 ],
-              ],
-            ),
-            const SizedBox(height: TashilSpacing.sm),
+              ),
+            if (widget.showHeader) const SizedBox(height: TashilSpacing.sm),
             Wrap(
               spacing: TashilSpacing.sm,
               runSpacing: TashilSpacing.sm,

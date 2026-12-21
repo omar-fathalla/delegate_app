@@ -12907,4 +12907,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get regNewRequest => 'Correct attendance';
+
+  @override
+  String get regTabDelegate => 'Attendance corrections';
+
+  @override
+  String get regTabLeaves => 'Leaves and excuses';
+
+  @override
+  String get regTabHrRequests => 'Correction requests';
+
+  @override
+  String get regTabHrLog => 'Adjustments log';
+
+  @override
+  String get regEmptyDelegate => 'No attendance correction requests yet';
 }

@@ -453,4 +453,42 @@ void main() {
       expect(find.text('Attendance corrections'), findsOneWidget);
     });
   });
+
+  group('tabs (mockup)', () {
+    Widget tabs(Stream<int> pending, List<int> seen) => _app(
+      SizedBox(
+        height: 600,
+        child: RegularizationTabs(
+          correctionsLabel: 'تعديل الحضور',
+          otherLabel: 'الإجازات والأعذار',
+          corrections: const Text('corrections-body'),
+          other: const Text('other-body'),
+          pendingCount: pending,
+          onIndexChanged: seen.add,
+        ),
+      ),
+    );
+
+    testWidgets('opens on the existing content when nothing is pending', (
+      t,
+    ) async {
+      final seen = <int>[];
+      await t.pumpWidget(tabs(Stream.value(0), seen));
+      await t.pumpAndSettle();
+      expect(find.text('other-body'), findsOneWidget);
+      expect(find.byType(Badge), findsNothing);
+      await t.tap(find.text('تعديل الحضور'));
+      await t.pumpAndSettle();
+      expect(find.text('corrections-body'), findsOneWidget);
+      expect(seen.last, 0);
+    });
+
+    testWidgets('moves to corrections once when some are pending', (t) async {
+      final seen = <int>[];
+      await t.pumpWidget(tabs(Stream.value(2), seen));
+      await t.pumpAndSettle();
+      expect(find.text('corrections-body'), findsOneWidget);
+      expect(find.byType(Badge), findsOneWidget);
+    });
+  });
 }

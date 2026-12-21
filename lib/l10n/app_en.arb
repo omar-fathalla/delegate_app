@@ -11758,5 +11758,15 @@
   "regLoadFailed": "Could not load attendance correction requests",
   "@regLoadFailed": {"description": "TAS-1104: attendance correction request (regLoadFailed)."},
   "regNewRequest": "Correct attendance",
-  "@regNewRequest": {"description": "TAS-1104: attendance correction request (regNewRequest)."}
+  "@regNewRequest": {"description": "TAS-1104: attendance correction request (regNewRequest)."},
+  "regTabDelegate": "Attendance corrections",
+  "@regTabDelegate": {"description": "TAS-1104: attendance correction request (regTabDelegate)."},
+  "regTabLeaves": "Leaves and excuses",
+  "@regTabLeaves": {"description": "TAS-1104: attendance correction request (regTabLeaves)."},
+  "regTabHrRequests": "Correction requests",
+  "@regTabHrRequests": {"description": "TAS-1104: attendance correction request (regTabHrRequests)."},
+  "regTabHrLog": "Adjustments log",
+  "@regTabHrLog": {"description": "TAS-1104: attendance correction request (regTabHrLog)."},
+  "regEmptyDelegate": "No attendance correction requests yet",
+  "@regEmptyDelegate": {"description": "TAS-1104: attendance correction request (regEmptyDelegate)."}
 }

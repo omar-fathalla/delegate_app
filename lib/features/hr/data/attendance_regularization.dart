@@ -292,11 +292,12 @@ class FirebaseAttendanceRegularizationApi
   ) {
     // Every pending request (they must stay reachable however old), plus
     // the 100 newest of any status for the history filters.
-    final col = _db.collection(kAttendanceRegularizationCollection);
+    CollectionReference<Map<String, dynamic>> col() =>
+        _db.collection(kAttendanceRegularizationCollection);
     bool keep(AttendanceRegularizationRequest r) => r.companyUID == companyUID;
     return mergeRegularizationStreams(
       _safe(
-        () => col
+        () => col()
             .where('companyUID', isEqualTo: companyUID)
             .where('status', isEqualTo: 'pending')
             .orderBy('createdAt', descending: true)
@@ -304,7 +305,7 @@ class FirebaseAttendanceRegularizationApi
             .map((s) => _map(s, keep)),
       ),
       _safe(
-        () => col
+        () => col()
             .where('companyUID', isEqualTo: companyUID)
             .orderBy('createdAt', descending: true)
             .limit(100)
