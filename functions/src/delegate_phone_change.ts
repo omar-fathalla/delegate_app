@@ -342,10 +342,10 @@ export const confirmDelegatePhoneChange = functions
     // TAS-1036: behind a flag, before the return (the app signs in with the
     // session token after it, so the new session is not revoked).
     const revokes = await applyPhoneChangeRevokes({
-      revokeRefreshTokens: (u) => admin.auth().revokeRefreshTokens(u),
+      revokeRefreshTokens: (u) => getAuth().revokeRefreshTokens(u),
       storedClaims: async (u) => {
         try {
-          return ((await admin.auth().getUser(u)).customClaims || {}) as Record<string, unknown>;
+          return ((await getAuth().getUser(u)).customClaims || {}) as Record<string, unknown>;
         } catch (error) {
           if (authCode(error) === "auth/user-not-found") return null;
           throw error;
@@ -400,7 +400,7 @@ async function updateSiblingClaims(uid: string, ids: string[], newPhone: string)
 
 async function readRevokeOnPhoneChange(): Promise<boolean> {
   try {
-    const snap = await admin.firestore().doc(OTP_ENFORCEMENT_DOC).get();
+    const snap = await getFirestore().doc(OTP_ENFORCEMENT_DOC).get();
     return parseRevokeOnPhoneChange(snap.exists ? snap.data() : null);
   } catch (error) {
     // Off when the flag cannot be read: nobody is signed out by surprise.
