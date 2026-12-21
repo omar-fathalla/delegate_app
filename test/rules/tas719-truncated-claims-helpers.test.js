@@ -164,8 +164,10 @@ describe("TAS-719: delegate whose claim lists were dropped (non-primary chain)",
   });
 
   describe("own-id helpers (ownsDelegateId / delegateOwns)", () => {
-    test("attendance: check-in in o5/c5 with the second-chain id", () =>
-      assertSucceeds(setDoc(doc(fs("TRUNC"), "attendance_logs/in-dA5"), checkIn("dA5"))));
+    // TAS-757: nobody writes their own attendance from a client any more
+    // (delegateCheckIn / delegateCheckOut only), whatever id it names.
+    test("attendance: a direct check-in in o5/c5, even with the second-chain id, is a rule deny (TAS-757)", () =>
+      assertDeniedByRule(setDoc(doc(fs("TRUNC"), "attendance_logs/in-dA5"), checkIn("dA5"))));
     test("attendance: a check-in as the colleague is a rule deny", () =>
       assertDeniedByRule(setDoc(doc(fs("TRUNC"), "attendance_logs/in-dB"), checkIn("dB"))));
     test("leave: create with the second-chain id", () =>
