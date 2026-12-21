@@ -5,7 +5,7 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let fn;
 let db;
@@ -64,7 +64,7 @@ async function missingAdmins(orgs, sup = "sup") {
 test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   fn = require("../../functions/lib/index.js");
-  db = admin.firestore();
+  db = getFirestore();
   await db.doc("users/sup").set({role: "supervisor", organizationUID: "o1", companyUID: "c1"});
   // The users doc says tech support, but the token has no claim.
   await db.doc("users/noclaim").set({role: "technical_support"});

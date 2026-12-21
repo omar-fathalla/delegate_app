@@ -1,4 +1,5 @@
-import * as admin from "firebase-admin";
+import {getAuth} from "firebase-admin/auth";
+import {DocumentSnapshot, FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import {DELEGATE_OTP_SESSIONS} from "./delegate_otp_session_logic";
 import * as functions from "firebase-functions/v1";
 import {
@@ -51,7 +52,7 @@ export const onDelegateLinkDeleted = functions.firestore
   .onDelete(async (snap, context) => {
     const delegateId = String(context.params.delegateId || "");
     if (!delegateId) return null;
-    const db = admin.firestore();
+    const db = getFirestore();
     try {
       const remainingLiveLinks = await countRemainingLiveLinks(db, delegateId, snap.ref.path, snap.data() || {});
       const userSnap = await db.collection("users").doc(delegateId).get();
@@ -91,7 +92,7 @@ export const onDelegateLinkDeleted = functions.firestore
           batch.update(doc.ref, {
             status: "cancelled",
             cancelledReason: "delegate_deleted",
-            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
           });
           n++;
         }
@@ -113,19 +114,19 @@ export const onDelegateLinkDeleted = functions.firestore
           // Only undo what delegateLoginV2 set: never touch an auth user
           // whose claims are not delegate claims (staff/admin accounts,
           // including ones with no users/{uid} doc).
-          const user = await admin.auth().getUser(authUid);
+          const user = await getAuth().getUser(authUid);
           if (user.customClaims?.role !== "delegate") {
             functions.logger.info("onDelegateLinkDeleted skip revoke: not a delegate token", {
               path: snap.ref.path,
             });
           } else {
-            await admin.auth().setCustomUserClaims(authUid, null);
-            await admin.auth().revokeRefreshTokens(authUid);
+            await getAuth().setCustomUserClaims(authUid, null);
+            await getAuth().revokeRefreshTokens(authUid);
             // TAS-896: delegateLoginV2 linked the login phone for the OTP
             // step; free it with the claims, and close any OTP session.
             // Best effort: never stop the cleanups after this loop.
             try {
-              if (user.phoneNumber) await admin.auth().updateUser(authUid, {phoneNumber: null});
+              if (user.phoneNumber) await getAuth().updateUser(authUid, {phoneNumber: null});
               await db.collection(DELEGATE_OTP_SESSIONS).doc(authUid).delete();
             } catch (cleanupError) {
               functions.logger.error("onDelegateLinkDeleted otp phone cleanup failed", {
@@ -184,7 +185,7 @@ const LOOKUP_LIMIT = 200;
  * deleted such requests itself (profile screen, step 3).
  */
 async function closeDeletedDelegateRequests(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   input: {
     delegateId: string;
     deletedPath: string;
@@ -226,12 +227,12 @@ async function closeDeletedDelegateRequests(
       path: deletedPath, queries: capped, limit: LOOKUP_LIMIT,
     });
   }
-  const docs = new Map<string, admin.firestore.DocumentSnapshot>();
+  const docs = new Map<string, DocumentSnapshot>();
   if (own.exists) docs.set(own.id, own);
   for (const d of [...byExisting.docs, ...byDelegate.docs]) docs.set(d.id, d);
 
   // Found by identity only: which docs, and was any match a national ID.
-  const identityHits = new Map<string, {doc: admin.firestore.DocumentSnapshot; byNationalId: boolean}>();
+  const identityHits = new Map<string, {doc: DocumentSnapshot; byNationalId: boolean}>();
   byIdentity.forEach((snap, i) => {
     if (!snap) return;
     const byNid = identityQueries[i].term.kind === "nationalId";
@@ -260,7 +261,7 @@ async function closeDeletedDelegateRequests(
     docs.set(id, hit.doc);
   }
 
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   const counts = {cancel: 0, mark: 0, paidKept: [] as string[], batches: 0};
   let batch = db.batch();
   let pending = 0;
@@ -277,7 +278,7 @@ async function closeDeletedDelegateRequests(
     if (action === "skip") continue;
     const marker = {delegateDeletedAt: now, delegateDeletedPath: deletedPath};
     batch.update(doc.ref, buildDeletedRequestUpdate(action, data, marker, {
-      now, remove: admin.firestore.FieldValue.delete(),
+      now, remove: FieldValue.delete(),
     }));
     if (action === "cancel") {
       counts.cancel++;
@@ -310,13 +311,13 @@ async function closeDeletedDelegateRequests(
  * Fail closed: no catch here, any failed read throws and nothing is cleared.
  */
 async function countRemainingLiveLinks(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   delegateId: string,
   deletedPath: string,
   deletedData: Record<string, unknown>,
 ): Promise<number> {
   const live = new Set<string>();
-  const consider = (doc: admin.firestore.DocumentSnapshot) => {
+  const consider = (doc: DocumentSnapshot) => {
     if (!doc.exists || doc.id !== delegateId || doc.ref.path === deletedPath) return;
     if (!isLiveDelegateCopy(doc.data())) return;
     live.add(doc.ref.path);
@@ -349,8 +350,8 @@ async function countRemainingLiveLinks(
 }
 
 const MEMBERSHIP_SENTINELS = {
-  serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-  deleteField: () => admin.firestore.FieldValue.delete(),
+  serverTimestamp: () => FieldValue.serverTimestamp(),
+  deleteField: () => FieldValue.delete(),
 };
 
 function updatedAtMs(v: unknown): number {
@@ -372,7 +373,7 @@ function updatedAtMs(v: unknown): number {
  * (Grok note 3, option 2: link deletes are rare; 20 Dec note 1).
  */
 async function refreshDelegateMemberships(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   delegateId: string,
   deletedPath: string,
 ): Promise<void> {
@@ -382,7 +383,7 @@ async function refreshDelegateMemberships(
     const stored = readMembershipLists(m.data());
     const docs: LinkDocView[] = [];
     const seen = new Set<string>();
-    const add = (d: admin.firestore.DocumentSnapshot) => {
+    const add = (d: DocumentSnapshot) => {
       if (!d.exists || seen.has(d.ref.path)) return;
       seen.add(d.ref.path);
       docs.push({path: d.ref.path, id: d.id, data: d.data()});
@@ -424,7 +425,7 @@ async function refreshDelegateMemberships(
       tx.set(m.ref, {
         ...next,
         updatedAt: again.get("updatedAt") ?? null,
-        refreshedAt: admin.firestore.FieldValue.serverTimestamp(),
+        refreshedAt: FieldValue.serverTimestamp(),
         source: "onDelegateLinkDeleted",
       });
       return "rebuilt";

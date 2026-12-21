@@ -8,6 +8,8 @@
  *
  *   npm run test:e2e:tas1081-same-delegate
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -21,10 +23,9 @@ const NID_OTHER2 = "29001010108144"; // same, with no requestType and delegateUi
 
 test("another person's new_delegate request with the delegate's uid still blocks the national ID",
   {skip: !live}, async () => {
-    const admin = require("firebase-admin");
-    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1081"});
+    if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1081"});
     const {findDuplicateDecision} = require("../lib/check_delegate_duplicate_query");
-    const db = admin.firestore();
+    const db = getFirestore();
 
     await db.doc(`organizations/${ORG}/companies/${CO}/delegates/${D1}`).set({
       organizationUID: ORG, companyUID: CO, status: "active", nationalityID: NID_D1, uid: D1,

@@ -11,7 +11,8 @@
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:onDeviceUnbindRequestCreated
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   readScopeKeys,
@@ -21,7 +22,7 @@ import {
 import {DELEGATE_MEMBERSHIPS_COLLECTION} from "./delegate_login_logic";
 import {pickNewestMembership} from "./delegate_membership_refresh_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -38,7 +39,7 @@ async function resolveScopeKeys(data: Record<string, unknown>): Promise<string[]
       // this id and every doc that lists it (updatedAt is the sign-in's own
       // time; a rebuild writes refreshedAt), so an old primary's doc never
       // wins over a later primary's.
-      const col = admin.firestore().collection(DELEGATE_MEMBERSHIPS_COLLECTION);
+      const col = getFirestore().collection(DELEGATE_MEMBERSHIPS_COLLECTION);
       const [own, snap] = await Promise.all([
         col.doc(delegateUid).get(),
         col.where("delegateIds", "array-contains", delegateUid).limit(20).get(),
@@ -81,9 +82,9 @@ export const onDeviceUnbindRequestCreated = functions.firestore
       context.params.requestId as string, data, scopeKeys);
     for (const n of notifications) {
       try {
-        await admin.firestore().collection("notifications").doc(n.id).create({
+        await getFirestore().collection("notifications").doc(n.id).create({
           ...n.doc,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
       } catch (e) {
         // Already sent (a retried event): nothing to do.

@@ -1,4 +1,5 @@
-import * as admin from "firebase-admin";
+import {FieldValue, Firestore} from "firebase-admin/firestore";
+import {getMessaging} from "firebase-admin/messaging";
 import {PushMessaging, sendToUserTokens, tokensForUser} from "./fcm_token_cleanup";
 import {
   PRIVILEGED_ALERT_ROLE_VALUES,
@@ -23,7 +24,7 @@ function formatAmountEgp(amountCents: number, currency: string): string {
 }
 
 async function privilegedRecipientUids(
-  db: admin.firestore.Firestore,
+  db: Firestore,
 ): Promise<string[]> {
   const users = await db.collection("users").where("role", "in", [
     ...PRIVILEGED_ALERT_ROLE_VALUES,
@@ -32,7 +33,7 @@ async function privilegedRecipientUids(
 }
 
 async function sendFcmTokenPush(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   messaging: PaymobMessaging,
   recipientUid: string,
   payload: {
@@ -98,7 +99,7 @@ export function refusedReasonText(reason: string): string {
 }
 
 export async function notifyPaymobSupersededPaymentRefund(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   opts: {
     requestId: string;
     attemptId: string;
@@ -126,7 +127,7 @@ export async function notifyPaymobSupersededPaymentRefund(
     `معاملة Paymob: ${opts.txId}`,
     refused ? `السبب: ${refusedReasonText(reason)}` : `محاولة قديمة: ${opts.attemptId}`,
   ].join(" ");
-  const ts = admin.firestore.FieldValue.serverTimestamp();
+  const ts = FieldValue.serverTimestamp();
   const alertRef = db.collection(ADMIN_ALERTS).doc(opts.txId);
   const alertData = {
     type: PAYMOB_SUPERSEDED_NOTIFICATION_TYPE,
@@ -185,7 +186,7 @@ export async function notifyPaymobSupersededPaymentRefund(
   await batch.commit();
 
   let fcmSent = 0;
-  const messaging = opts.messaging ?? admin.messaging();
+  const messaging = opts.messaging ?? getMessaging();
   for (const recipientUid of recipientIds) {
     try {
       const sent = await sendFcmTokenPush(db, messaging, recipientUid, {

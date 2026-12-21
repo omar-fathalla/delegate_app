@@ -8,15 +8,16 @@
  *
  *   npm run test:rules:tas397-branch-reports-notify
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("notifications per event, once; the branch stays as it was", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas397-notify"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas397-notify"});
   const {notifyReport} = require("../lib/branch_location_report_notify");
-  const db = admin.firestore();
+  const db = getFirestore();
   const users = {
     "tas397-sup": {role: "supervisor", companyUID: "tas397-co", organizationUID: "tas397-org"},
     "tas397-hr": {role: "hr", companyUID: "tas397-co", organizationUID: "tas397-org"},

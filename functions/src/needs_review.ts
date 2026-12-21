@@ -26,9 +26,8 @@
  * Deploy: functions:tashil-mobile-notifications:listNeedsReviewRequests,
  *         functions:tashil-mobile-notifications:resolveNeedsReviewRequest
  */
-import * as admin from "firebase-admin";
+import {DocumentSnapshot, FieldValue, Firestore, getFirestore, QueryDocumentSnapshot} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {approverRoleFromClaims} from "./approve_delegate_documents_logic";
 import {COMPANY_BILLING} from "./company_billing_logic";
 import {PAYMENT_HISTORY} from "./payment_history";
@@ -43,7 +42,7 @@ import {
   resolveMessage,
 } from "./needs_review_logic";
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 type Data = Record<string, unknown>;
 
 const REQUESTS = "delegate_requests";
@@ -70,7 +69,7 @@ function toMillis(v: unknown): number | null {
   return null;
 }
 
-function openOf(docs: admin.firestore.QueryDocumentSnapshot[] | admin.firestore.DocumentSnapshot[]): OpenSuperseded[] {
+function openOf(docs: QueryDocumentSnapshot[] | DocumentSnapshot[]): OpenSuperseded[] {
   return docs.map((d) => ({id: d.id, amountCents: Number(d.get("amountCents")) || 0}));
 }
 
@@ -109,7 +108,7 @@ export async function listNeedsReview(db: Db) {
     db.collection(REQUESTS).where("needsReview", "==", true).limit(LIST_LIMIT).get(),
     db.collection(SUPERSEDED).where("needs_refund", "==", true).limit(LIST_LIMIT).get(),
   ]);
-  const byRequest = new Map<string, admin.firestore.QueryDocumentSnapshot[]>();
+  const byRequest = new Map<string, QueryDocumentSnapshot[]>();
   for (const d of superseded.docs) {
     const rid = str(d.get("requestId"));
     if (!rid) continue;
@@ -238,7 +237,7 @@ export const listNeedsReviewRequests = functions
   .runWith({timeoutSeconds: 60, memory: "256MB" as const})
   .https.onCall(async (_data, ctx) => {
     requireSuperAdmin(ctx, "listNeedsReviewRequests");
-    return listNeedsReview(admin.firestore());
+    return listNeedsReview(getFirestore());
   });
 
 export const resolveNeedsReviewRequest = functions
@@ -251,7 +250,7 @@ export const resolveNeedsReviewRequest = functions
     if (!requestId || requestId.includes("/")) {
       throw new functions.https.HttpsError("invalid-argument", resolveMessage("bad_request_id"), {reason: "bad_request_id"});
     }
-    const db = admin.firestore();
+    const db = getFirestore();
     try {
       const r = await resolveNeedsReviewTx(db, {requestId, action: str(d.action), note: str(d.note).slice(0, 300)},
         {uid, name: await callerName(db, uid)});

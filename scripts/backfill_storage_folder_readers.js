@@ -24,7 +24,8 @@
 
 const path = require("path");
 const fnRoot = path.resolve(__dirname, "../functions");
-const admin = require(path.join(fnRoot, "node_modules/firebase-admin"));
+const {initializeApp} = require(path.join(fnRoot, "node_modules/firebase-admin/lib/app"));
+const {getFirestore} = require(path.join(fnRoot, "node_modules/firebase-admin/lib/firestore"));
 const {syncFolderReaders} = require(path.join(fnRoot, "lib/storage_folder_readers"));
 
 const PROD = "practice-firebase-72df1";
@@ -43,8 +44,8 @@ if (apply && projectId === PROD && process.env.ALLOW_PROD !== "1") {
 }
 
 async function main() {
-  admin.initializeApp({projectId});
-  const db = admin.firestore();
+  initializeApp({projectId});
+  const db = getFirestore();
   const ids = new Set();
   for (const d of (await db.collection("storage_upload_intents").select().get()).docs) ids.add(d.id);
   // Copies without a uid field are found by the trigger's uid query only

@@ -11,7 +11,10 @@
 const {test, before, after} = require("node:test");
 const assert = require("node:assert/strict");
 // Same firebase-admin instance the function uses.
-const admin = require("../../functions/node_modules/firebase-admin");
+// The client SDK below takes the plain names, so the admin calls keep a prefix.
+const {deleteApp: adminDeleteApp, getApps: adminApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getAuth: adminAuth} = require("../../functions/node_modules/firebase-admin/lib/auth");
+const {FieldValue, getFirestore: adminDb, Query: AdminQuery} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 const {initializeApp, deleteApp} = require("firebase/app");
 const {getAuth, connectAuthEmulator, signInWithCustomToken, signInAnonymously, signOut} = require("firebase/auth");
 const {getFirestore, connectFirestoreEmulator, collectionGroup, query, where, getDocs, doc, getDoc, updateDoc} = require("firebase/firestore");
@@ -32,9 +35,9 @@ function egyptianPhoneVariants(p) {
 
 let app; let auth; let db; let fnExports;
 before(async () => {
-  // functions/lib/index.js calls admin.initializeApp() with the emulator env.
+  // functions/lib/index.js calls initializeApp() with the emulator env.
   fnExports = require("../../functions/lib/index.js");
-  const fs = admin.firestore();
+  const fs = adminDb();
   await fs.doc("organizations/o1").set({name: "O1"});
   await fs.doc("organizations/o1/companies/c1").set({name: "C1"});
   await fs.doc("organizations/o1/companies/c1/delegates/e2e-del").set({
@@ -55,7 +58,7 @@ before(async () => {
 after(async () => {
   await signOut(auth).catch(() => {});
   await deleteApp(app);
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(adminApps().map((a) => adminDeleteApp(a)));
 });
 
 async function callLogin(payload, ip = "127.0.0.1") {
@@ -114,24 +117,24 @@ test("TAS-1036: a session token minted, then the uid revoked, still signs in and
   // Real old sessions are older than the revoke; tokensValidAfterTime has
   // second precision, so start the revoke in the next second.
   await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
-  const sessionToken = await admin.auth().createCustomToken(uid);
-  await admin.auth().revokeRefreshTokens(uid);
+  const sessionToken = await adminAuth().createCustomToken(uid);
+  await adminAuth().revokeRefreshTokens(uid);
   // The old session is revoked (Grok note 3). The Auth emulator does not
   // refuse its refresh, so check the revoke the way the server sees it.
-  await assert.rejects(admin.auth().verifyIdToken(oldIdToken, true), (e) => e.code === "auth/id-token-revoked");
+  await assert.rejects(adminAuth().verifyIdToken(oldIdToken, true), (e) => e.code === "auth/id-token-revoked");
   await new Promise((r) => setTimeout(r, 1050 - (Date.now() % 1000)));
   const cred = await signInWithCustomToken(auth, sessionToken);
   const tok = await cred.user.getIdTokenResult(true);
   assert.equal(tok.claims.role, "delegate");
   // The new session is not revoked.
-  await admin.auth().verifyIdToken(tok.token, true);
+  await adminAuth().verifyIdToken(tok.token, true);
   const snap = await getDocs(query(collectionGroup(db, "delegates"), where("phoneNumber", "in", egyptianPhoneVariants(PHONE))));
   assert.equal(snap.size, 1);
   await signOut(auth);
 });
 
 test("TAS-450: a pending delegate gets inactiveReason pending_review; wrong ID gets none", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const phone = "01044443333";
   const nid = "29004443332211";
   await fs.doc("organizations/o7/companies/c7").set({name: "C7"});
@@ -155,7 +158,7 @@ test("TAS-450: a pending delegate gets inactiveReason pending_review; wrong ID g
 });
 
 test("TAS-682: wrong phone / wrong national ID say which field, with no profile data, and the national-ID lock", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const ip = "10.68.2.1"; // own IP window, so the file stays under the 40-call limit
   const phone = "01068206820";
   const nid = "29006826820682";
@@ -199,7 +202,7 @@ test("TAS-682: wrong phone / wrong national ID say which field, with no profile 
 });
 
 test("TAS-833: deleted / suspended answers on another phone count on the national-ID lock", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const ip = "10.83.3.1"; // own IP window
   const nidDel = "29008338330833";
   const nidSus = "29008338330834";
@@ -237,7 +240,7 @@ test("TAS-833: deleted / suspended answers on another phone count on the nationa
 });
 
 test("TAS-457: a delegate on a new device gets the company supervisor's phone", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const phone = "01022221111";
   const nid = "29002221110099";
   await fs.doc("organizations/o8/companies/c8").set({name: "C8"});
@@ -277,7 +280,7 @@ test("wrong national ID is refused by delegateLoginV2", async () => {
 });
 
 test("cross-company suspended profile blocks delegateLoginV2 for entire identity", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const crossPhone = "01077776666";
   const crossNid = "29007776655443";
   await fs.doc("organizations/o1/companies/c2").set({name: "C2"});
@@ -313,7 +316,7 @@ test("cross-company suspended profile blocks delegateLoginV2 for entire identity
 });
 
 test("suspended profile on another phone with same national id blocks login", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const loginPhone = "01055554444";
   const suspendedPhone = "01033332222";
   const sharedNid = "29005554443322";
@@ -348,7 +351,7 @@ test("suspended profile on another phone with same national id blocks login", as
 });
 
 test("subscription_expired on another phone with same national id blocks login", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const loginPhone = "01088887777";
   const expiredPhone = "01066665555";
   const sharedNid = "29008887776655";
@@ -389,7 +392,7 @@ test("subscription_expired on another phone with same national id blocks login",
 // login stops with internal + reason "unavailable" instead of deciding on a
 // partial list, and it does not count as a wrong attempt.
 async function withFailingLookup(field, fn) {
-  const Query = admin.firestore.Query;
+  const Query = AdminQuery;
   const original = Query.prototype.get;
   Query.prototype.get = function patchedGet(...args) {
     const filters = (this._queryOptions && this._queryOptions.filters) || [];
@@ -408,7 +411,7 @@ async function withFailingLookup(field, fn) {
 }
 
 test("TAS-486: a failed national ID lookup refuses login (fail closed), no attempt counted", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const loginPhone = "01066665555";
   const suspendedPhone = "01022221111";
   const sharedNid = "29006665554433";
@@ -453,7 +456,7 @@ test("TAS-486: a failed national ID lookup refuses login (fail closed), no attem
 const {loginUnbindRequestId, stableDelegateAuthUid} = require("../../functions/lib/delegate_login_logic");
 
 async function seed507(id, phone, nid, org) {
-  const fs = admin.firestore();
+  const fs = adminDb();
   await fs.doc(`organizations/${org}/companies/c1/delegates/${id}`).set({
     phoneNumber: phone, nationalityID: nid, organizationUID: org, companyUID: "c1",
     status: "active", fullName: `Delegate ${id}`,
@@ -463,13 +466,13 @@ async function seed507(id, phone, nid, org) {
 }
 
 async function openRequests(delegateUid) {
-  const snap = await admin.firestore().collection("device_unbind_requests")
+  const snap = await adminDb().collection("device_unbind_requests")
     .where("delegateUid", "==", delegateUid).get();
   return snap.docs.filter((d) => ["pending", "approved"].includes(d.data().status));
 }
 
 test("TAS-507: an approved request behind 25 closed ones is found and consumed", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   await seed507("e2e-507a", "01050700001", "29005070000011", "o507a");
   const batch = fs.batch();
   for (let i = 0; i < 25; i++) {
@@ -498,7 +501,7 @@ test("TAS-507: two logins at once from a new phone make one pending request (fix
 });
 
 test("TAS-507: an old random-id pending request for the same phone is found and updated, no new one", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   await seed507("e2e-507c", "01050700003", "29005070000033", "o507c");
   const legacy = fs.collection("device_unbind_requests").doc();
   await legacy.set({id: legacy.id, delegateUid: "e2e-507c", status: "pending", requestedDeviceId: "e2e-507c-B",
@@ -512,7 +515,7 @@ test("TAS-507: an old random-id pending request for the same phone is found and 
 });
 
 test("TAS-507: the request query fails: login still answers, no duplicate, an approved fixed doc still binds", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   await seed507("e2e-507d", "01050700004", "29005070000044", "o507d");
   const payload = {phone: "01050700004", nationalId: "29005070000044", deviceId: "e2e-507d-B", deviceModel: "E2E"};
   const first = await withFailingLookup("delegateUid", () => callLogin(payload));
@@ -529,7 +532,7 @@ test("TAS-507: the request query fails: login still answers, no duplicate, an ap
 });
 
 test("TAS-507: a closed fixed doc keeps its history; the next request is a new doc", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   await seed507("e2e-507e", "01050700005", "29005070000055", "o507e");
   const payload = {phone: "01050700005", nationalId: "29005070000055", deviceId: "e2e-507e-B", deviceModel: "E2E"};
   await callLogin(payload);
@@ -554,7 +557,7 @@ async function seed520(id, phone, nid, org) {
 }
 
 test("TAS-520: a login from B leaves A's pending request alone and gets its own", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const uid = await seed520("e2e-520a", "01052000001", "29005200000011", "o520a");
   const base = {phone: "01052000001", nationalId: "29005200000011", deviceModel: "E2E"};
   await callLogin({...base, deviceId: "e2e-520a-C", deviceModel: "Phone C"});
@@ -568,12 +571,12 @@ test("TAS-520: a login from B leaves A's pending request alone and gets its own"
 });
 
 test("TAS-520: no deviceBindings after an approval: B is refused, the approved device binds", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   const uid = await seed520("e2e-520b", "01052000002", "29005200000022", "o520b");
   const delegateRef = fs.doc("organizations/o520b/companies/c1/delegates/e2e-520b");
   // What approveUnbindRequest leaves for an old delegate: no binding doc, no mirror.
   await fs.collection("deviceBindings").doc(uid).delete();
-  await delegateRef.update({boundDeviceId: admin.firestore.FieldValue.delete()});
+  await delegateRef.update({boundDeviceId: FieldValue.delete()});
   const approved = fs.collection("device_unbind_requests").doc();
   await approved.set({id: approved.id, delegateUid: "e2e-520b", status: "approved",
     requestedDeviceId: "e2e-520b-A2", reason: "طلب تغيير الجهاز من تسجيل الدخول", createdAt: 1});
@@ -589,7 +592,7 @@ test("TAS-520: no deviceBindings after an approval: B is refused, the approved d
 });
 
 test("TAS-520: an admin reset lets any device bind; a plain approved request with no device does not", async () => {
-  const fs = admin.firestore();
+  const fs = adminDb();
   await seed520("e2e-520c", "01052000003", "29005200000033", "o520c");
   const base = {phone: "01052000003", nationalId: "29005200000033", deviceModel: "E2E"};
   const empty = fs.collection("device_unbind_requests").doc();
@@ -610,7 +613,7 @@ test("TAS-520: an admin reset lets any device bind; a plain approved request wit
 // (another device's, an admin reset) and this device's pending ones, read
 // again in the transaction; another device's pending request stays.
 async function withAfterLookup(field, effect, fn) {
-  const Query = admin.firestore.Query;
+  const Query = AdminQuery;
   const original = Query.prototype.get;
   Query.prototype.get = async function patchedGet(...args) {
     const result = await original.apply(this, args);
@@ -626,7 +629,7 @@ async function withAfterLookup(field, effect, fn) {
 }
 
 async function unbindDoc(fields) {
-  const ref = admin.firestore().collection("device_unbind_requests").doc();
+  const ref = adminDb().collection("device_unbind_requests").doc();
   await ref.set({id: ref.id, createdAt: 1, ...fields});
   return ref;
 }
@@ -636,7 +639,7 @@ const statusOf = async (ref) => (await ref.get()).data().status;
 // Every call comes from 127.0.0.1: start each TAS-545 test with a fresh
 // per-IP window (TAS-29, 40 calls), so the suite does not hit the limit.
 async function resetLoginIpWindow() {
-  const snap = await admin.firestore().collection("delegate_login_ip_limits").get();
+  const snap = await adminDb().collection("delegate_login_ip_limits").get();
   await Promise.all(snap.docs.map((d) => d.ref.delete()));
 }
 
@@ -658,11 +661,11 @@ test("TAS-545 (a): B binds with an admin reset; A's old approval is closed and A
   assert.ok(closed.cancelledAt);
   const fromA2 = await callLogin({...base, deviceId: "e2e-545a-A2"});
   assert.equal(fromA2.body.error && fromA2.body.error.reason, "device_mismatch");
-  assert.equal((await admin.firestore().collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-545a-B");
+  assert.equal((await adminDb().collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-545a-B");
   const open = await openRequests("e2e-545a");
   assert.deepEqual(open.map((d) => [d.data().status, d.data().requestedDeviceId]), [["pending", "e2e-545a-A2"]]);
   // (d) the login writes no notification for the cancelled request.
-  const notes = await admin.firestore().collection("notifications").where("delegateUid", "==", "e2e-545a").get();
+  const notes = await adminDb().collection("notifications").where("delegateUid", "==", "e2e-545a").get();
   assert.equal(notes.size, 0);
 });
 
@@ -688,8 +691,8 @@ test("TAS-545: B binds with a reset; B's own pending request closes, C's pending
   const base = {phone: "01054500003", nationalId: "29005450000033", deviceModel: "E2E"};
   await callLogin({...base, deviceId: "e2e-545p-B"});
   await callLogin({...base, deviceId: "e2e-545p-C"});
-  const bFixed = admin.firestore().collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-545p-B"));
-  const cFixed = admin.firestore().collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-545p-C"));
+  const bFixed = adminDb().collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-545p-B"));
+  const cFixed = adminDb().collection("device_unbind_requests").doc(loginUnbindRequestId(uid, "e2e-545p-C"));
   assert.equal(await statusOf(bFixed), "pending");
   const reset = await unbindDoc({delegateUid: "e2e-545p", status: "approved", requestedDeviceId: "",
     reason: "فك الربط من الإدارة"});
@@ -730,7 +733,7 @@ test("TAS-545 (e): a reset cancelled after the query and before the transaction 
     () => callLogin({...base, deviceId: "e2e-545e-C"}));
   assert.equal(fromC.body.error && fromC.body.error.reason, "device_mismatch");
   assert.equal(await statusOf(reset), "cancelled");
-  assert.equal((await admin.firestore().collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-545e-A");
+  assert.equal((await adminDb().collection("deviceBindings").doc(uid).get()).data().deviceId, "e2e-545e-A");
 });
 
 // TAS-807: a forced sign-out reaches every chain of the person; the next
@@ -738,7 +741,7 @@ test("TAS-545 (e): a reset cancelled after the query and before the transaction 
 // exists, and leaves another person's copy alone. Fake data only.
 test("TAS-807: force logout in chain A reaches chain B; the login clears both, never before the token", async () => {
   await resetLoginIpWindow();
-  const fs = admin.firestore();
+  const fs = adminDb();
   const phone = "01080700001";
   const nid = "29008070000011";
   const A = "organizations/o807a/companies/c807a/delegates/e2e-807";
@@ -772,7 +775,7 @@ test("TAS-807: force logout in chain A reaches chain B; the login clears both, n
   assert.equal(audit.docs[0].get("delegatePhone"), undefined);
 
   // A failed token clears nothing.
-  const auth = admin.auth();
+  const auth = adminAuth();
   const mint = auth.createCustomToken;
   auth.createCustomToken = async () => {
     throw Object.assign(new Error("token failed"), {code: "auth/internal-error"});

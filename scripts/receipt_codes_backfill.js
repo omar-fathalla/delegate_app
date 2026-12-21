@@ -14,7 +14,8 @@
 //   always named.
 "use strict";
 const path = require("path");
-const admin = require(path.join(__dirname, "..", "functions", "node_modules", "firebase-admin"));
+const {initializeApp} = require(path.join(__dirname, "..", "functions", "node_modules", "firebase-admin", "lib", "app"));
+const {FieldValue, getFirestore} = require(path.join(__dirname, "..", "functions", "node_modules", "firebase-admin", "lib", "firestore"));
 
 const args = process.argv.slice(2);
 const projectId = args[args.indexOf("--project") + 1];
@@ -48,8 +49,8 @@ function codesOf(d) {
 module.exports = { normalize, codesOf };
 
 async function main() {
-  admin.initializeApp({ projectId });
-  const db = admin.firestore();
+  initializeApp({ projectId });
+  const db = getFirestore();
   const snap = await db.collectionGroup("delegates").get();
 
   // code -> Map(personKey -> one copy of the delegate)
@@ -124,7 +125,7 @@ async function main() {
         organizationUID: t.organizationUID,
         status: pending ? "reserved" : "approved",
         source: "backfill-tas921",
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
       });
       created += 1;
     } catch (e) {

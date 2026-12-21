@@ -30,6 +30,8 @@
  *   node scripts/backfill-delegate-public-id.js --project practice-firebase-72df1 \
  *     --allow-prod-project=practice-firebase-72df1
  */
+const {getApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const {parseArgs: parseCommon, assertTarget, PROD_PROJECTS, writeJsonFileNew} = require("./p0-common");
 
 /** @param {string[]} argv */
@@ -177,10 +179,9 @@ async function apply(db, logic, fns, keys, opts = {}) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: args.project});
-  if (admin.app().options.projectId !== args.project) throw new Error("wrong project");
-  const db = admin.firestore();
+  initializeApp({projectId: args.project});
+  if (getApp().options.projectId !== args.project) throw new Error("wrong project");
+  const db = getFirestore();
   const logic = require("../lib/delegate_public_id_logic");
   const identity = require("../lib/delegate_identity");
   const dry = await dryRun(db, logic, identity, {only: args.only});

@@ -13,11 +13,13 @@
  * TAS-1090: from firebase_messaging 17 the app registers by Firebase
  * Installation ID and saves it as `fid` in its device doc (old app versions
  * keep writing `token`). A target is a token or a FID; each is sent with its
- * own field, and a dead FID is pruned like a dead token. FID sends go through
- * firebase-admin 14 (`fcm_fid_messaging.ts`).
+ * own field, and a dead FID is pruned like a dead token.
+ *
+ * TAS-1097: the codebase is on firebase-admin 14, so tokens and FIDs go
+ * through the same messaging (no side-by-side firebase-admin-14 any more).
  */
-import type * as admin from "firebase-admin";
-import {FidMessaging, fidMessaging} from "./fcm_fid_messaging";
+import type {DocumentReference, Firestore} from "firebase-admin/firestore";
+import type {Messaging, MulticastMessage, TokenMessage} from "firebase-admin/messaging";
 
 const DEAD_TOKEN_CODES = new Set([
   "messaging/registration-token-not-registered",
@@ -44,13 +46,13 @@ export interface UserToken {
   uid: string;
   token: string;
   kind?: TargetKind;
-  refs: admin.firestore.DocumentReference[];
+  refs: DocumentReference[];
 }
 
 const kindOf = (t: {kind?: TargetKind}): TargetKind => t.kind ?? "token";
 const keyOf = (t: {token: string; kind?: TargetKind}) => `${kindOf(t)}:${t.token}`;
 
-function legacyRef(db: admin.firestore.Firestore, uid: string) {
+function legacyRef(db: Firestore, uid: string) {
   return db.collection("fcm_tokens").doc(uid);
 }
 
@@ -64,7 +66,7 @@ function tokenOf(v: unknown): string {
  * doc, the token is listed once with both refs.
  */
 export async function tokensForUser(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   uid: string,
 ): Promise<UserToken[]> {
   if (!uid) return [];
@@ -74,7 +76,7 @@ export async function tokensForUser(
     legacy.get(),
   ]);
   const byToken = new Map<string, UserToken>();
-  const add = (token: string, kind: TargetKind, ref: admin.firestore.DocumentReference) => {
+  const add = (token: string, kind: TargetKind, ref: DocumentReference) => {
     if (!token) return;
     const key = keyOf({token, kind});
     const cur = byToken.get(key);
@@ -92,7 +94,7 @@ export async function tokensForUser(
 
 /** tokensForUser for many users; a token shared by two users is sent once. */
 export async function tokensForUsers(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   uids: string[],
 ): Promise<UserToken[]> {
   const lists = await Promise.all(Array.from(new Set(uids)).map((uid) => tokensForUser(db, uid)));
@@ -112,10 +114,10 @@ export async function tokensForUsers(
  * holds [token] in its [kind] field. Returns true if anything was deleted.
  */
 export async function pruneDeadToken(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   uid: string,
   token: string,
-  refs?: admin.firestore.DocumentReference[],
+  refs?: DocumentReference[],
   kind: TargetKind = "token",
 ): Promise<boolean> {
   if (!uid || !token) return false;
@@ -137,11 +139,11 @@ export async function pruneDeadToken(
  * returns false instead of throwing; any other error is rethrown.
  */
 export async function sendToUserToken(
-  db: admin.firestore.Firestore,
-  messaging: Pick<admin.messaging.Messaging, "send">,
+  db: Firestore,
+  messaging: Pick<Messaging, "send">,
   uid: string,
-  message: admin.messaging.TokenMessage,
-  refs?: admin.firestore.DocumentReference[],
+  message: TokenMessage,
+  refs?: DocumentReference[],
 ): Promise<boolean> {
   try {
     await messaging.send(message);
@@ -159,15 +161,15 @@ export async function sendToUserToken(
  * and the call returns false instead of throwing; any other error is rethrown.
  */
 export async function sendToUserTarget(
-  db: admin.firestore.Firestore,
-  messaging: Pick<PushMessaging, "send" | "fid">,
+  db: Firestore,
+  messaging: Pick<PushMessaging, "send">,
   target: UserToken,
   message: PushPayload,
 ): Promise<boolean> {
   const kind = kindOf(target);
   try {
     if (kind === "fid") {
-      await (messaging.fid ?? fidMessaging()).send({...message, fid: target.token});
+      await messaging.send({...message, fid: target.token});
     } else {
       await messaging.send({...message, token: target.token});
     }
@@ -182,8 +184,8 @@ export async function sendToUserTarget(
 
 /** After sendEachForMulticast: prunes every recipient whose token is dead. */
 export async function pruneDeadFromMulticast(
-  db: admin.firestore.Firestore,
-  recipients: Array<{uid: string; token: string; kind?: TargetKind; refs?: admin.firestore.DocumentReference[]}>,
+  db: Firestore,
+  recipients: Array<{uid: string; token: string; kind?: TargetKind; refs?: DocumentReference[]}>,
   response: {responses: Array<{success: boolean; error?: unknown}>},
 ): Promise<number> {
   let pruned = 0;
@@ -196,26 +198,22 @@ export async function pruneDeadFromMulticast(
   return pruned;
 }
 
-/**
- * firebase-admin 13 messaging for tokens; [fid] (firebase-admin 14) for FIDs,
- * loaded on first use when not given (tests pass a fake).
- */
-export type PushMessaging = Pick<admin.messaging.Messaging, "send" | "sendEachForMulticast"> & {
-  fid?: FidMessaging;
-};
+/** The messaging calls used for pushes (tests pass a fake). */
+export type PushMessaging = Pick<Messaging, "send" | "sendEachForMulticast">;
 
 /** A push without its target (token / FID are added per device). */
-export type PushPayload = Omit<admin.messaging.MulticastMessage, "tokens" | "fids">;
+export type PushPayload = Omit<MulticastMessage, "tokens" | "fids">;
 
 /**
  * Sends [message] (no token) to every target with sendEachForMulticast, in
- * chunks of 500, and prunes dead tokens. Tokens go to firebase-admin 13,
- * FIDs to firebase-admin 14; responses are matched to targets in that order.
+ * chunks of 500, and prunes dead tokens. Each chunk is one call with
+ * `tokens` and `fids`; FCM answers tokens first, then FIDs, and responses are
+ * matched to targets in that order.
  * Returns the number delivered.
  */
 export async function sendMulticastAndPrune(
-  db: admin.firestore.Firestore,
-  messaging: Pick<PushMessaging, "sendEachForMulticast" | "fid">,
+  db: Firestore,
+  messaging: Pick<PushMessaging, "sendEachForMulticast">,
   targets: UserToken[],
   message: PushPayload,
 ): Promise<number> {
@@ -224,16 +222,12 @@ export async function sendMulticastAndPrune(
     const slice = targets.slice(i, i + MULTICAST_LIMIT);
     const tokens = slice.filter((t) => kindOf(t) === "token");
     const fids = slice.filter((t) => kindOf(t) === "fid");
-    const responses: Array<{success: boolean; error?: unknown}> = [];
-    if (tokens.length) {
-      const res = await messaging.sendEachForMulticast({...message, tokens: tokens.map((t) => t.token)});
-      responses.push(...res.responses);
-    }
-    if (fids.length) {
-      const res = await (messaging.fid ?? fidMessaging())
-        .sendEachForMulticast({...message, fids: fids.map((t) => t.token)});
-      responses.push(...res.responses);
-    }
+    const res = await messaging.sendEachForMulticast({
+      ...message,
+      tokens: tokens.map((t) => t.token),
+      ...(fids.length ? {fids: fids.map((t) => t.token)} : {}),
+    });
+    const responses: Array<{success: boolean; error?: unknown}> = res.responses;
     delivered += responses.filter((r) => r.success).length;
     await pruneDeadFromMulticast(db, [...tokens, ...fids], {responses});
   }
@@ -246,7 +240,7 @@ export async function sendMulticastAndPrune(
  * Returns the number of devices reached.
  */
 export async function sendToUserTokens(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   messaging: PushMessaging,
   targets: UserToken[],
   message: PushPayload,

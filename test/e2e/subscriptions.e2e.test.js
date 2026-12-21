@@ -6,12 +6,13 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps, initializeApp} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 const J = require("../../functions/lib/subscription_jobs");
 const L = require("../../functions/lib/subscription_logic");
 
-if (admin.apps.length === 0) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tashil-subs"});
-const db = admin.firestore();
+if (getApps().length === 0) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tashil-subs"});
+const db = getFirestore();
 
 const JAN1_2027 = L.cairoMidnight(2027, 1, 1); // first paid period starts
 const JAN15_2027 = L.cairoMidnight(2027, 1, 15); // last grace day (TAS-558)
@@ -59,7 +60,7 @@ test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   await seed();
 });
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 test("no suspension during the free promotion (2026)", async () => {
   const res = await J.runSubscriptionSuspension(db, new Date(JAN1_2027.getTime() - 1000));

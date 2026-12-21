@@ -18,7 +18,8 @@
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:hrAddManualAttendance
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   buildManualDocs,
@@ -34,7 +35,7 @@ import {
 import {zoneFor} from "./company_zone_logic";
 import {canonicalStaffRole} from "./staff_claims_sync_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 function fail(r: ManualRefusal): never {
   throw new functions.https.HttpsError(r.code, r.message, {reason: r.reason, message: r.message});
@@ -67,7 +68,7 @@ export const hrAddManualAttendance = functions
     }
     const uid = context.auth.uid;
     const nowMs = Date.now();
-    const db = admin.firestore();
+    const db = getFirestore();
     // TAS-786: the day and the times are the company's wall clock (Dubai for
     // an AED company), same rule as the app's CompanyClock.zoneFor.
     const rawCompany = (data && typeof data === "object") ? (data as {companyId?: unknown}).companyId : null;
@@ -121,7 +122,7 @@ export const hrAddManualAttendance = functions
     // this company only: the records payroll and the HR screen count
     // (hr_delegate_attendance_detail_screen fetch by companyId + both keys).
     const ids = delegateIds(input.delegateId, m);
-    const toMs = (v: unknown) => v instanceof admin.firestore.Timestamp ? v.toMillis() : null;
+    const toMs = (v: unknown) => v instanceof Timestamp ? v.toMillis() : null;
 
     try {
       await db.runTransaction(async (tx) => {
@@ -136,7 +137,7 @@ export const hrAddManualAttendance = functions
         if (conflict) fail(conflictRefusal(conflict));
         const docs = buildManualDocs(input, {checkInId: inRef.id, checkOutId: outRef.id, auditId: auditRef.id},
           {uid, name: byName, role: String(caller.role || "HR")}, delegateInfo,
-          (ms) => admin.firestore.Timestamp.fromMillis(ms), admin.firestore.FieldValue.serverTimestamp());
+          (ms) => Timestamp.fromMillis(ms), FieldValue.serverTimestamp());
         tx.create(inRef, docs.checkIn);
         tx.create(outRef, docs.checkOut);
         tx.create(auditRef, docs.audit);

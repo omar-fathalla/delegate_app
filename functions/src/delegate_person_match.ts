@@ -11,7 +11,8 @@
  * Firestore and Auth are parameters (default: the admin app) so the unit tests
  * run the real queries against an in-memory Firestore.
  */
-import * as admin from "firebase-admin";
+import {Auth, getAuth, UserRecord} from "firebase-admin/auth";
+import {FieldPath, Firestore, getFirestore, Query, QueryDocumentSnapshot} from "firebase-admin/firestore";
 import {
   CandidateDecision,
   DelegateCandidate,
@@ -29,8 +30,7 @@ import {
 } from "./delegate_login_logic";
 import {personCopies} from "./force_logout_logic";
 
-type Db = admin.firestore.Firestore;
-type Auth = admin.auth.Auth;
+type Db = Firestore;
 
 export interface PersonMatchDeps {
   db: Db;
@@ -38,7 +38,7 @@ export interface PersonMatchDeps {
 }
 
 function defaultDeps(): PersonMatchDeps {
-  return {db: admin.firestore(), auth: admin.auth()};
+  return {db: getFirestore(), auth: getAuth()};
 }
 
 /** The login (or lookup) a match is for: normalized phone and national ID. */
@@ -156,7 +156,7 @@ export async function matchDelegatePersonDocs(
 export async function findCandidates(
   phone: string,
   nationalId: string,
-  db: Db = admin.firestore(),
+  db: Db = getFirestore(),
 ): Promise<DelegateCandidate[]> {
   const variants = phoneQueryVariants(phone);
   const docs = await queryDelegates(variants, nationalId, db);
@@ -187,20 +187,20 @@ async function queryDelegates(
   variants: string[],
   nationalId: string,
   db: Db,
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
-  const docs = await runDelegateLookups<admin.firestore.QueryDocumentSnapshot>(
+): Promise<QueryDocumentSnapshot[]> {
+  const docs = await runDelegateLookups<QueryDocumentSnapshot>(
     delegateLookupPlan(variants, normalizeNationalId(nationalId)),
     async (field, value, startAfter) => {
-      let query: admin.firestore.Query = db.collectionGroup("delegates")
+      let query: Query = db.collectionGroup("delegates")
         .where(field, "==", value)
-        .orderBy(admin.firestore.FieldPath.documentId())
+        .orderBy(FieldPath.documentId())
         .limit(DELEGATE_LOGIN_LOOKUP_PAGE_SIZE);
       if (startAfter) query = query.startAfter(startAfter);
       return (await query.get()).docs;
     },
     DELEGATE_LOGIN_LOOKUP_PAGE_SIZE,
   );
-  const byPath = new Map<string, admin.firestore.QueryDocumentSnapshot>();
+  const byPath = new Map<string, QueryDocumentSnapshot>();
   for (const doc of docs) byPath.set(doc.ref.path, doc);
   return Array.from(byPath.values());
 }
@@ -215,11 +215,11 @@ export async function collidingIdsFor(
   ids: string[],
   candidates: DelegateCandidate[],
   login: PersonLogin,
-  db: Db = admin.firestore(),
+  db: Db = getFirestore(),
 ): Promise<string[]> {
   if (ids.length === 0) return [];
   // Firestore "in" takes 10 values: query every id, in chunks (fail closed).
-  const docs: admin.firestore.QueryDocumentSnapshot[] = [];
+  const docs: QueryDocumentSnapshot[] = [];
   for (let i = 0; i < ids.length; i += 10) {
     const part = await db.collectionGroup("delegates")
       .where("uid", "in", ids.slice(i, i + 10)).get();
@@ -236,7 +236,7 @@ export async function isStaffAccount(
   uid: string,
   deps: PersonMatchDeps = defaultDeps(),
 ): Promise<boolean> {
-  let record: admin.auth.UserRecord | null = null;
+  let record: UserRecord | null = null;
   try {
     record = await deps.auth.getUser(uid);
   } catch (error) {

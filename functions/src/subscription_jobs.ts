@@ -1,7 +1,7 @@
 import {COMPANY_ADMIN_HR_ROLES, isFreeChainMethod} from "./free_chain_logic";
-import * as admin from "firebase-admin";
+import {getApp, getApps} from "firebase-admin/app";
+import {DocumentData, DocumentReference, DocumentSnapshot, FieldValue, Firestore, QueryDocumentSnapshot, Timestamp, Transaction, UpdateData, WriteBatch} from "firebase-admin/firestore";
 import {autoApprovePaidNewDelegate} from "./paymob_auto_approve";
-import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {
   PaymentStatus,
   Period,
@@ -58,7 +58,7 @@ import {
 } from "./subscription_reminder_logic";
 import {requestTypeOf, requestTypeValue} from "./request_type";
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 type Data = Record<string, unknown>;
 
 const REQUESTS = "delegate_requests";
@@ -88,19 +88,19 @@ function withWriteMeta(update: Data, ts: FirebaseFirestore.FieldValue): Data {
 
 /** Batched writer that commits every BATCH_LIMIT operations. */
 class Batcher {
-  private batch: admin.firestore.WriteBatch;
+  private batch: WriteBatch;
   private count = 0;
   writes = 0;
   constructor(private db: Db) {
     this.batch = db.batch();
   }
-  async update(ref: admin.firestore.DocumentReference, data: Data): Promise<void> {
-    this.batch.update(ref, data as admin.firestore.UpdateData<admin.firestore.DocumentData>);
+  async update(ref: DocumentReference, data: Data): Promise<void> {
+    this.batch.update(ref, data as UpdateData<DocumentData>);
     this.count++;
     this.writes++;
     if (this.count >= BATCH_LIMIT) await this.flush();
   }
-  async set(ref: admin.firestore.DocumentReference, data: Data): Promise<void> {
+  async set(ref: DocumentReference, data: Data): Promise<void> {
     this.batch.set(ref, data);
     this.count++;
     this.writes++;
@@ -144,7 +144,7 @@ export async function coveredDelegateUids(
 }
 
 async function delegateDocsFor(db: Db, uids: string[]) {
-  const docs: admin.firestore.QueryDocumentSnapshot[] = [];
+  const docs: QueryDocumentSnapshot[] = [];
   for (const part of chunks(uids, IN_LIMIT)) {
     const snap = await db.collectionGroup("delegates").where("uid", "in", part).get();
     docs.push(...snap.docs);
@@ -153,7 +153,7 @@ async function delegateDocsFor(db: Db, uids: string[]) {
 }
 
 /** organizations/{org}/companies/{co}/delegates/{uid} -> org, else "". */
-export function chainOfDelegateDoc(ref: admin.firestore.DocumentReference): string {
+export function chainOfDelegateDoc(ref: DocumentReference): string {
   const parts = ref.path.split("/");
   return parts.length === 6 && parts[0] === "organizations" && parts[2] === "companies" ? parts[1] : "";
 }
@@ -482,7 +482,7 @@ export async function computeQuote(
 }
 
 function projectIdOf(): string {
-  const fromApp = admin.apps.length ? str(admin.app().options.projectId) : "";
+  const fromApp = getApps().length ? str(getApp().options.projectId) : "";
   return fromApp || str(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT);
 }
 
@@ -647,7 +647,7 @@ export async function runSubscriptionReminders(db: Db, now: Date): Promise<Remin
 
   const endingWasFree = isPeriodFreePromotion(ending, publicCfg.freePromotionLastDay);
   const payableNow = kind === "grace" || isAdvanceRenewalOpen(now, publicCfg.advance, current);
-  const planned: {ref: admin.firestore.DocumentReference; data: Data}[] = [];
+  const planned: {ref: DocumentReference; data: Data}[] = [];
   const uniqueRecipients = new Set<string>();
   for (const g of groups.values()) {
     if (g.orgConflict) {
@@ -756,7 +756,7 @@ export async function loadCompanySupervisorCandidates(
   const companyIdFieldIngested = new Set<string>();
   const seenDocIds = new Set<string>();
   const uniqueCompanies = [...new Set(companyUIDs.filter(Boolean))];
-  const ingest = (doc: admin.firestore.QueryDocumentSnapshot, viaField: "companyUID" | "companyId") => {
+  const ingest = (doc: QueryDocumentSnapshot, viaField: "companyUID" | "companyId") => {
     if (seenDocIds.has(doc.id)) return;
     seenDocIds.add(doc.id);
     const co = str(doc.get("companyUID") || doc.get("companyId"));
@@ -878,7 +878,7 @@ export function quotedAtOf(data: Data): Date | null {
   return asDate(data.quotedAt) || asDate(data.updatedAt) || asDate(data.createdAt) || asDate(data.createdAtServer);
 }
 
-function coverageBlocks(other: admin.firestore.DocumentSnapshot, now: Date): boolean {
+function coverageBlocks(other: DocumentSnapshot, now: Date): boolean {
   if (!other.exists) return false;
   const paymentStatus = str(other.get("paymentStatus"));
   // A paid request always blocks, even if staff later set status to
@@ -897,14 +897,14 @@ function coverageBlocks(other: admin.firestore.DocumentSnapshot, now: Date): boo
 export type TerminalReason = "staff_rejected" | "expired" | "cancelled";
 
 function applyTerminalUpdate(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   requestId: string,
   data: Data,
   reason: TerminalReason,
 ): void {
   const paymentStatus = reason === "expired" ? "expired" : "failed";
-  const update: admin.firestore.UpdateData<admin.firestore.DocumentData> = {
+  const update: UpdateData<DocumentData> = {
     paymentStatus,
     paymentError: reason,
     updatedAt: FieldValue.serverTimestamp(),
@@ -918,12 +918,12 @@ function applyTerminalUpdate(
 }
 
 export async function readCoverageSnaps(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   periodCode: string,
   uids: string[],
-): Promise<admin.firestore.DocumentSnapshot[]> {
-  const snaps: admin.firestore.DocumentSnapshot[] = [];
+): Promise<DocumentSnapshot[]> {
+  const snaps: DocumentSnapshot[] = [];
   for (const uid of uids) {
     snaps.push(await tx.get(coverageRef(db, periodCode, uid)));
   }
@@ -936,12 +936,12 @@ export async function readCoverageSnaps(
  * claim. All snaps must have been read before any write in this transaction.
  */
 export function releaseCoverageIfOwned(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   requestId: string,
   periodCode: string,
   uids: string[],
-  snaps: admin.firestore.DocumentSnapshot[],
+  snaps: DocumentSnapshot[],
 ): void {
   for (let i = 0; i < uids.length; i++) {
     const uid = uids[i];
@@ -958,7 +958,7 @@ export function releaseCoverageIfOwned(
   }
 }
 
-function canClaimCoverage(snap: admin.firestore.DocumentSnapshot | undefined, requestId: string): boolean {
+function canClaimCoverage(snap: DocumentSnapshot | undefined, requestId: string): boolean {
   if (!snap || !snap.exists) return true;
   const owner = str(snap.get("requestId"));
   if (!owner || owner === requestId) return true;
@@ -1066,15 +1066,15 @@ export async function expireAbandonedRenewals(db: Db, now: Date): Promise<{scann
  * does not block. The same request may be re-quoted (refreshing expiry).
  */
 async function assertNotAlreadyCovered(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   requestId: string,
   periodCode: string,
   uids: string[],
   now: Date,
 ): Promise<void> {
-  const others = new Map<string, admin.firestore.DocumentSnapshot>();
-  const coverageByUid = new Map<string, admin.firestore.DocumentSnapshot>();
+  const others = new Map<string, DocumentSnapshot>();
+  const coverageByUid = new Map<string, DocumentSnapshot>();
   for (const uid of uids) {
     const cov = await tx.get(coverageRef(db, periodCode, uid));
     coverageByUid.set(uid, cov);
@@ -1094,7 +1094,7 @@ async function assertNotAlreadyCovered(
     const release = () => {
       if (!periodCode || !otherUids.length) return;
       const owned: string[] = [];
-      const snaps: admin.firestore.DocumentSnapshot[] = [];
+      const snaps: DocumentSnapshot[] = [];
       for (const uid of otherUids) {
         const snap = coverageByUid.get(uid);
         if (!snap) continue;
@@ -1123,7 +1123,7 @@ async function assertNotAlreadyCovered(
 }
 
 function claimCoverage(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   requestId: string,
   periodCode: string,
@@ -1156,7 +1156,7 @@ function claimCoverage(
  * returned, to run with the caller's writes.
  */
 export async function planCompanyDeductionCoverageTx(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   requestId: string,
   periodCode: string,
@@ -1173,7 +1173,7 @@ export async function planCompanyDeductionCoverageTx(
  * pending request so checkout charges the new amount, not a stale one.
  */
 async function persistRecomputedQuote(
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   db: Db,
   requestId: string,
   data: Data,

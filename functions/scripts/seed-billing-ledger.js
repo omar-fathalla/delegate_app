@@ -22,6 +22,8 @@
  */
 "use strict";
 
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {parseArgs: parseCommonArgs, assertTarget, PROD_PROJECTS} = require("./p0-common");
@@ -157,15 +159,14 @@ async function main(argv = process.argv.slice(2), opts = {}) {
     throw new Error(`Refusing project "${project}"`);
   }
   args.project = project;
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) {
-    admin.initializeApp({
+  if (!getApps().length) {
+    initializeApp({
       projectId: project,
       serviceAccountId: project === "tashil-dev" ?
         "firebase-adminsdk-fbsvc@tashil-dev.iam.gserviceaccount.com" : undefined,
     });
   }
-  const db = opts.db || admin.firestore();
+  const db = opts.db || getFirestore();
   const lib = loadLib();
   const report = args.revert ? await runRevert(db, lib, args) : await runSeed(db, lib, args);
   if (opts.quiet) return report;

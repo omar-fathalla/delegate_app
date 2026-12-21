@@ -22,10 +22,10 @@
  * Deploy: functions:tashil-mobile-notifications:onDelegateDirectDocWrite
  * (tashil-dev first, after scripts/backfill-doc-reupload-locks.js --apply).
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import {onDocumentUpdatedWithAuthContext} from "firebase-functions/v2/firestore";
-import {FieldValue} from "firebase-admin/firestore";
 import {
   DirectDocReviewMode,
   WriterKind,
@@ -49,7 +49,7 @@ import {
 } from "./doc_reupload_request";
 import {PROPOSED_ID_REJECTED} from "./doc_reupload_request_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 type Data = Record<string, unknown>;
 
@@ -192,7 +192,7 @@ export const onDelegateDirectDocWrite = onDocumentUpdatedWithAuthContext(
     const change = event.data;
     if (!change) return;
     try {
-      await handleDirectDocWrite(admin.firestore(), {
+      await handleDirectDocWrite(getFirestore(), {
         orgId: event.params.orgId,
         companyId: event.params.companyId,
         delegateUid: event.params.delegateId,

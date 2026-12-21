@@ -12,9 +12,9 @@
  * Deploy: functions:tashil-mobile-notifications:getCompanySubscriptionTerms,
  *         functions:tashil-mobile-notifications:verifyFreeChainRequest
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {approverRoleFromClaims} from "./approve_delegate_documents_logic";
 import {companyChains, loadFreeChains} from "./company_chain_autolink";
 import {requestOrganizationIds} from "./request_org_company";
@@ -27,9 +27,9 @@ import {
 } from "./free_chain_logic";
 import {requestTypeOf} from "./request_type";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 type Data = Record<string, unknown>;
 
 function str(v: unknown): string {
@@ -72,7 +72,7 @@ export const getCompanySubscriptionTerms = functions
       throw new functions.https.HttpsError("invalid-argument", "الشركة غير محددة.", {reason: "bad_company"});
     }
     const superAdmin = approverRoleFromClaims(ctx.auth.token) === "super_admin";
-    return companySubscriptionTerms(admin.firestore(), ctx.auth.uid, superAdmin, companyUID);
+    return companySubscriptionTerms(getFirestore(), ctx.auth.uid, superAdmin, companyUID);
   });
 
 /** Trigger body: waived when free, else rejected. Idempotent (retries do nothing). */
@@ -131,7 +131,7 @@ export const verifyFreeChainRequest = functions
   .firestore.document("delegate_requests/{requestId}")
   .onCreate(async (_snap, context) => {
     const requestId = String(context.params.requestId || "");
-    const outcome = await verifyFreeChain(admin.firestore(), requestId);
+    const outcome = await verifyFreeChain(getFirestore(), requestId);
     if (outcome !== "skipped") console.log(JSON.stringify({event: "free_chain_request", requestId, outcome}));
     return null;
   });

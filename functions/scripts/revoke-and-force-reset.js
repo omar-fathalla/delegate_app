@@ -10,7 +10,9 @@
  * Allow-list: tashil-dev and demo-* only; prod needs --allow-prod-project=<id>
  * and written approval (not given).
  */
-const admin = require("firebase-admin");
+const {initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {parseArgs, assertTarget, resetPriority} = require("./p0-common");
 
 async function plan(db, superOnly) {
@@ -39,7 +41,7 @@ async function run(db, auth, {apply, superOnly}) {
     if (!user) { c.noAuthUser++; continue; }
     await auth.revokeRefreshTokens(user.uid); c.revoked++;
     await db.collection("users").doc(r.uid).set({requireReLogin: true,
-      forcedResetAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
+      forcedResetAt: FieldValue.serverTimestamp()}, {merge: true});
     if (!user.email) { c.noEmail++; continue; }
     const link = await auth.generatePasswordResetLink(user.email);
     await db.collection("mail").add({to: [user.email], message: {
@@ -54,9 +56,9 @@ async function run(db, auth, {apply, superOnly}) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = assertTarget(args);
-  admin.initializeApp({projectId: project});
+  initializeApp({projectId: project});
   const superOnly = args.rest.includes("--super-only");
-  const c = await run(admin.firestore(), admin.auth(), {apply: args.apply, superOnly});
+  const c = await run(getFirestore(), getAuth(), {apply: args.apply, superOnly});
   console.log(JSON.stringify({mode: args.apply ? "apply" : "dry-run", project, superOnly, ...c}));
 }
 

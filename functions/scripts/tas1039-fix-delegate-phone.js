@@ -25,6 +25,8 @@
  *   node scripts/tas1039-fix-delegate-phone.js --project practice-firebase-72df1 \
  *     --allow-prod-project=practice-firebase-72df1
  */
+const {getApp, initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {parseArgs: parseCommon, assertTarget, PROD_PROJECTS, writeJsonFileNew} = require("./p0-common");
 
 const AUDIT = "delegate_profile_audit_logs";
@@ -159,7 +161,7 @@ function phonePatch(data, phone) {
 
 /**
  * @param {FirebaseFirestore.Firestore} db
- * @param {typeof import("firebase-admin").firestore.FieldValue} FieldValue
+ * @param {typeof import("firebase-admin/firestore").FieldValue} FieldValue
  * @param {{path: string, phone: string, rollback: string}} args
  */
 async function applyFix(db, FieldValue, args) {
@@ -211,10 +213,9 @@ async function applyFix(db, FieldValue, args) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: args.project});
-  if (admin.app().options.projectId !== args.project) throw new Error("wrong project");
-  const db = admin.firestore();
+  initializeApp({projectId: args.project});
+  if (getApp().options.projectId !== args.project) throw new Error("wrong project");
+  const db = getFirestore();
   if (!args.apply) {
     const r = await scanRefused(db);
     console.log(`[dry-run] project=${args.project} delegate copies=${r.total} valid=${r.valid} empty=${r.empty} refused=${r.refused.length}`);
@@ -224,7 +225,7 @@ async function main() {
     if (!args.isProd) for (const x of r.refused) console.log(`  ${x.path}`);
     return;
   }
-  const res = await applyFix(db, admin.firestore.FieldValue, args);
+  const res = await applyFix(db, FieldValue, args);
   console.log(`[apply] project=${args.project} copies updated=${res.paths.length} users updated=${res.userUpdated ? 1 : 0} rollback=${args.rollback}`);
 }
 

@@ -13,7 +13,8 @@
  * source and do not deploy suspendExpiredSubscriptions with this function
  * or with a mode flip.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {applyHoldChange, HoldApplyError} from "./holds_apply";
 import {
@@ -29,7 +30,7 @@ import {loadPaidForPeriod, needsPaidForPeriodRead} from "./billing_reset_paid";
 import {freeChainIds} from "./request_org_company_check";
 import {claimBackedCaller} from "./staff_claims";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 const opts = {timeoutSeconds: 30, memory: "256MB" as const};
 
@@ -45,7 +46,7 @@ async function loadCaller(ctx: functions.https.CallableContext): Promise<HoldsCa
   if (!ctx.auth || ctx.auth.token.firebase?.sign_in_provider === "anonymous") {
     fail("unauthenticated", "sign_in_required");
   }
-  const snap = await admin.firestore().collection("users").doc(ctx.auth.uid).get();
+  const snap = await getFirestore().collection("users").doc(ctx.auth.uid).get();
   if (!snap.exists) fail("permission-denied", "caller_not_staff");
   // TAS-23: role and scope from the token claims, not the users doc.
   const d = claimBackedCaller(snap.data(), ctx.auth.token);
@@ -78,7 +79,7 @@ export const setDelegateHold = functions.region("us-central1").runWith(opts).htt
       let freeChain = false;
       if (hold === HOLD_BILLING_CYCLE_RESET && op === "remove" && orgId !== "") {
         try {
-          freeChain = (await freeChainIds(admin.firestore())).has(orgId);
+          freeChain = (await freeChainIds(getFirestore())).has(orgId);
         } catch (e) {
           functions.logger.warn("setDelegateHold: freeChainOrgUids read failed", {message: String(e)});
         }
@@ -90,7 +91,7 @@ export const setDelegateHold = functions.region("us-central1").runWith(opts).htt
       let paidForPeriod = false;
       if (needsPaidForPeriodRead({hold, op, freeChain, uid, callerRole: caller.role})) {
         paidForPeriod = await loadPaidForPeriod(
-          admin.firestore(), uid, new Date(),
+          getFirestore(), uid, new Date(),
           (msg, meta) => functions.logger.warn(msg, meta),
         );
       }
@@ -106,7 +107,7 @@ export const setDelegateHold = functions.region("us-central1").runWith(opts).htt
         fail(code, decision.reason);
       }
       if (!isHoldKey(hold) || !isHoldOp(op)) fail("invalid-argument", "invalid_hold");
-      const plan = await applyHoldChange(admin.firestore(), {
+      const plan = await applyHoldChange(getFirestore(), {
         orgId, companyId, uid, op, hold,
         actor: caller.uid,
         note: note || undefined,
