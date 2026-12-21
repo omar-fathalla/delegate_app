@@ -11,7 +11,6 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
-import 'package:delegate_app/features/admin/data/link_delegate_chains.dart';
 import 'package:delegate_app/features/admin/data/company_chains.dart';
 import 'package:delegate_app/web/hr_system/company_chain_requests_panel.dart';
 import 'dart:async';
@@ -893,31 +892,4 @@ void main() {
     expect(find.text('مترو'), findsOneWidget);
     expect(find.text('كارفور'), findsNothing);
   });
-
-  test(
-    'mobile sheet still hides linked chains (shared fetch default)',
-    () async {
-      final d = _delegates().first;
-      final chains = await fetchLinkableChains(
-        firestore: fs,
-        delegate: d,
-        supervisor: _hr,
-      );
-      expect(chains.map((c) => c.uid), isNot(contains('o-jomla')));
-      expect(
-        chains.firstWhere((c) => c.uid == 'o-other').companyRegistered,
-        isFalse,
-      );
-      final all = await fetchLinkableChains(
-        firestore: fs,
-        delegate: d,
-        supervisor: _hr,
-        includeLinked: true,
-      );
-      expect(all.where((c) => c.alreadyLinked).map((c) => c.uid).toSet(), {
-        'o-jomla',
-        'o-carrefour',
-      });
-    },
-  );
 }

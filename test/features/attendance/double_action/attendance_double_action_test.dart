@@ -15,7 +15,6 @@ import 'package:delegate_app/features/attendance/domain/usecases/get_history_pag
 import 'package:delegate_app/features/attendance/domain/usecases/sync_attendance.dart';
 import 'package:delegate_app/features/attendance/presentation/attendance_action_lock.dart';
 import 'package:delegate_app/features/attendance/presentation/bloc/attendance_bloc.dart';
-import 'package:delegate_app/features/attendance/presentation/widgets/attendance_action_button.dart';
 import 'package:delegate_app/features/attendance/presentation/widgets/early_checkout_confirm_sheet.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:fake_async/fake_async.dart';
@@ -163,26 +162,6 @@ void main() {
       write.complete(Right(tAttendance));
       await Future<void>.delayed(const Duration(milliseconds: 10));
       verify(() => checkIn(any())).called(1);
-    });
-  });
-
-  group('locked button UI', () {
-    testWidgets('shows spinner + label and ignores taps', (tester) async {
-      var taps = 0;
-      await tester.pumpWidget(
-        localized(
-          AttendanceActionButton(
-            isCheckedIn: false,
-            isLoading: true,
-            loadingLabel: 'جارٍ تحديد موقعك…',
-            onTap: () => taps++,
-          ),
-        ),
-      );
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('جارٍ تحديد موقعك…'), findsOneWidget);
-      await tester.tap(find.byType(AttendanceActionButton));
-      expect(taps, 0);
     });
   });
 

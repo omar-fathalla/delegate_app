@@ -24,7 +24,6 @@ import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_access_gate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/settings/presentation/pages/privacy_policy_screen.dart';
-import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_loader_screen.dart';
 import 'package:delegate_app/features/tasks/presentation/pages/task_details_screen.dart';
@@ -47,7 +46,6 @@ import 'package:delegate_app/features/photo_permission/presentation/pages/delega
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
-import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',
@@ -230,24 +228,6 @@ final appRouter = GoRouter(
         ),
       ),
     GoRoute(
-      path: '/hr/delegate-attendance',
-      pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate
-            ? state.extra as Delegate
-            : null;
-        if (delegate == null) {
-          return AppMotionPage.fadeThrough(
-            state: state,
-            child: const SplashScreen(),
-          );
-        }
-        return AppMotionPage.fadeThrough(
-          state: state,
-          child: hrAttendanceDetailRouteChild(context, delegate),
-        );
-      },
-    ),
-    GoRoute(
       path: '/admin/branch-details',
       pageBuilder: (context, state) {
         final branch = state.extra as BranchModel;
@@ -298,24 +278,6 @@ final appRouter = GoRouter(
         state: state,
         child: const PrivacyPolicyScreen(),
       ),
-    ),
-    GoRoute(
-      path: '/settings',
-      pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate
-            ? state.extra as Delegate
-            : null;
-        if (delegate == null) {
-          return AppMotionPage.sharedAxis(
-            state: state,
-            child: const SplashScreen(),
-          );
-        }
-        return AppMotionPage.sharedAxis(
-          state: state,
-          child: SettingsScreen(delegate: delegate, showAppBar: true),
-        );
-      },
     ),
     GoRoute(
       path: '/notifications',
@@ -477,16 +439,6 @@ final appRouter = GoRouter(
               initialPermission: args.initialPermission,
             ),
           ),
-        );
-      },
-    ),
-    GoRoute(
-      path: '/delegate/leaves-and-requests',
-      pageBuilder: (context, state) {
-        final delegate = state.extra as Delegate;
-        return AppMotionPage.sharedAxis(
-          state: state,
-          child: DelegateLeavesAndRequestsScreen(delegate: delegate),
         );
       },
     ),

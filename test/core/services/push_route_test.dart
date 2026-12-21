@@ -142,6 +142,14 @@ void main() {
       expect(pushTargetFor({'type': 'task', 'taskId': 'null'}), isNull);
     });
 
+    // TAS-1100: the cases of the removed task_push_route_test.dart.
+    test('a task push with no or blank taskId stays put', () {
+      expect(pushTargetFor({'type': 'task'}), isNull);
+      expect(pushTargetFor({'type': 'task', 'taskId': ''}), isNull);
+      expect(pushTargetFor({'type': 'task', 'taskId': '  '}), isNull);
+      expect(pushTargetFor({}), isNull);
+    });
+
     test('unknown type, no permissionId, or no viewer stays put', () {
       final admin = _viewer(UserRole.admin);
       expect(pushTargetFor({'type': 'penalty'}, viewer: admin), isNull);
