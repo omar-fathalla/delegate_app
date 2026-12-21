@@ -254,6 +254,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorNetwork => 'No internet connection.';
 
   @override
+  String get serverUnreachableNetwork =>
+      'No internet connection, or the server is temporarily unavailable. Check your network.';
+
+  @override
+  String get serverUnreachableDeadline =>
+      'The server took longer than usual to respond. Check your network and try again.';
+
+  @override
+  String get serverUnreachableTimeout =>
+      'The connection to the server timed out. Check your internet.';
+
+  @override
   String get errorLocation => 'Could not determine your location.';
 
   @override

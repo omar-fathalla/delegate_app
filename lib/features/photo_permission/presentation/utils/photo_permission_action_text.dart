@@ -1,3 +1,5 @@
+import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/error/server_unreachable_text.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
@@ -22,13 +24,18 @@ String photoPermissionActionText(
 };
 
 /// TAS-1065: the snackbar text for a failed action, in the app language.
-/// [PhotoPermissionActionFailure.action] picks a translated line; without
-/// one the failure's own message is kept.
+/// [PhotoPermissionActionFailure.action] picks a translated line; TAS-978:
+/// a failure that did not reach the server shows the network line; else
+/// the failure's own message is kept.
 String photoPermissionActionFailureText(
   AppLocalizations l10n,
   PhotoPermissionActionFailure state,
-) => switch (state.action) {
-  PhotoPermissionActionResult.permissionDeleted =>
+) => switch ((state.action, state.unreachable)) {
+  (PhotoPermissionActionResult.permissionDeleted, _) =>
     l10n.ppActionPermissionDeleteFailed,
+  (_, final ServerUnreachableReason reason) => serverUnreachableText(
+    l10n,
+    reason,
+  ),
   _ => state.message,
 };

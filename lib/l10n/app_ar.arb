@@ -297,6 +297,18 @@
   "@errorNetwork": {
     "description": "Network error"
   },
+  "serverUnreachableNetwork": "لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.",
+  "@serverUnreachableNetwork": {
+    "description": "TAS-978: Firestore/callable not reached (unavailable, network-request-failed)"
+  },
+  "serverUnreachableDeadline": "استغرق الاتصال بالخادم وقتاً أطول من المعتاد. يرجى التحقق من جودة الشبكة وإعادة المحاولة.",
+  "@serverUnreachableDeadline": {
+    "description": "TAS-978: Firestore/callable deadline-exceeded"
+  },
+  "serverUnreachableTimeout": "انتهت مهلة الاتصال بالخادم. يرجى التحقق من الإنترنت.",
+  "@serverUnreachableTimeout": {
+    "description": "TAS-978: client timeout (throwTimeoutFailure)"
+  },
   "errorLocation": "لم يتم العثور على موقعك.",
   "@errorLocation": {
     "description": "Location error"
