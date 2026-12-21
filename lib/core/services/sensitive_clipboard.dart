@@ -9,7 +9,9 @@ import 'package:flutter/services.dart';
 class SensitiveClipboard {
   const SensitiveClipboard._();
 
-  static const MethodChannel channel = MethodChannel('tashil/sensitive_clipboard');
+  static const MethodChannel channel = MethodChannel(
+    'tashil/sensitive_clipboard',
+  );
 
   static Future<void> copy(String text) async {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

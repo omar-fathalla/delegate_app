@@ -92,8 +92,16 @@ lib/features/marketing_search/
 ### التنقل للصفحة:
 
 ```dart
-context.go('/marketing/search', extra: organizationUID);
+Navigator.of(context).push(
+  MaterialPageRoute(
+    builder: (_) => MarketingSearchScreen(organizationUID: organizationUID),
+  ),
+);
 ```
+
+مفيش route اسمه `/marketing/search` (اتشال في TAS-1000): كان بيفتح البحث
+والبروفايل لأي دور يكتب العنوان في المتصفح.
+
 
 ### من صفحة Marketing الرئيسية:
 الصفحة متاحة في التبويب الثاني (Search) في NavigationBar.

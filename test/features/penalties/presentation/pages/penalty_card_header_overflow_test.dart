@@ -57,32 +57,32 @@ Delegate _delegate() => Delegate(
   role: UserRole.delegate,
 );
 
-PenaltyEntity _penalty({
-  required PenaltyStatus status,
-  bool badges = false,
-}) => PenaltyEntity(
-  penaltyId: 'seed-fake-tas874-p',
-  companyId: 'seed-fake-co',
-  companyName: 'Fake Company Alpha',
-  createdById: 'seed-fake-creator',
-  createdByName: 'Fake Supervisor',
-  title: 'Fake violation TAS-874',
-  category: ViolationCategory.dataMissing,
-  incidentDescription: 'fake',
-  fineAmount: 2000,
-  currency: 'EGP',
-  status: status,
-  evidenceFiles: const [],
-  organizationId: 'seed-fake-org',
-  targetDelegateId: 'seed-fake-tas874-del',
-  targetDelegateName: 'Fake Delegate TAS-874',
-  createdAt: DateTime(2026, 11, 1),
-  updatedAt: DateTime(2026, 11, 1),
-  isRepeated: badges,
-  isConfidential: badges,
-  // Long branch name on the category line (wraps since TAS-874).
-  branchName: badges ? 'Carrefour City Centre Maadi - Ring Road Branch' : null,
-);
+PenaltyEntity _penalty({required PenaltyStatus status, bool badges = false}) =>
+    PenaltyEntity(
+      penaltyId: 'seed-fake-tas874-p',
+      companyId: 'seed-fake-co',
+      companyName: 'Fake Company Alpha',
+      createdById: 'seed-fake-creator',
+      createdByName: 'Fake Supervisor',
+      title: 'Fake violation TAS-874',
+      category: ViolationCategory.dataMissing,
+      incidentDescription: 'fake',
+      fineAmount: 2000,
+      currency: 'EGP',
+      status: status,
+      evidenceFiles: const [],
+      organizationId: 'seed-fake-org',
+      targetDelegateId: 'seed-fake-tas874-del',
+      targetDelegateName: 'Fake Delegate TAS-874',
+      createdAt: DateTime(2026, 11, 1),
+      updatedAt: DateTime(2026, 11, 1),
+      isRepeated: badges,
+      isConfidential: badges,
+      // Long branch name on the category line (wraps since TAS-874).
+      branchName: badges
+          ? 'Carrefour City Centre Maadi - Ring Road Branch'
+          : null,
+    );
 
 Future<void> _pump(
   WidgetTester t,
@@ -171,6 +171,9 @@ void main() {
   const cases = <(String, double, double)>[
     ('360dp', 360, 1),
     ('320dp text x1.3', 320, 1.3),
+    // TAS-1085: chain admin, English, 360dp with 200% text overflowed 88px.
+    ('360dp text x2.0', 360, 2.0),
+    ('360dp text x1.5', 360, 1.5),
   ];
 
   for (final (label, width, scale) in cases) {
@@ -180,22 +183,19 @@ void main() {
     ]) {
       for (final badges in [false, true]) {
         for (final locale in const [Locale('en'), Locale('ar')]) {
-          testWidgets(
-            'TAS-874 ${locale.languageCode} $label ${status.name}'
-            '${badges ? ' + repeated + confidential' : ''}: '
-            'no overflow, amount whole at the end edge',
-            (t) async {
-              await _pump(
-                t,
-                _penalty(status: status, badges: badges),
-                locale: locale,
-                width: width,
-                textScale: scale,
-              );
-              expect(t.takeException(), isNull);
-              _expectAmountAtEndEdge(t, rtl: locale.languageCode == 'ar');
-            },
-          );
+          testWidgets('TAS-874 ${locale.languageCode} $label ${status.name}'
+              '${badges ? ' + repeated + confidential' : ''}: '
+              'no overflow, amount whole at the end edge', (t) async {
+            await _pump(
+              t,
+              _penalty(status: status, badges: badges),
+              locale: locale,
+              width: width,
+              textScale: scale,
+            );
+            expect(t.takeException(), isNull);
+            _expectAmountAtEndEdge(t, rtl: locale.languageCode == 'ar');
+          });
         }
       }
     }

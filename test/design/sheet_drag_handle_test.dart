@@ -29,14 +29,9 @@ void main() {
     'lib/web/hr_system/delegate_subscription_requests_web.dart',
   };
 
-  /// Transparent sheets left as they were, tracked in TAS-961 (each draws
-  /// its own card under the theme handle).
-  const transparentAllowlist = {
-    'lib/features/admin/presentation/widgets/update_national_id_request_sheet.dart',
-    'lib/features/hr/presentation/pages/tabs/hr_photos_tab.dart',
-    'lib/features/tracking/presentation/widgets/tracking_live_map_view.dart',
-    'lib/features/photo_permission/presentation/pages/supervisor_permissions_screen.dart',
-  };
+  /// Transparent sheets left as they were. Empty since TAS-961: every
+  /// sheet takes its colour, shape and handle from the theme.
+  const transparentAllowlist = <String>{};
 
   /// Sheets that turn the theme handle off (they draw their own or need
   /// none). Anything else keeps it (TAS-623 / TAS-355 / TAS-625).

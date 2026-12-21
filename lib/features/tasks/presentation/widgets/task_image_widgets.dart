@@ -13,6 +13,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Rounded thumbnail of a task image. Tapping opens [TaskImageViewer].
 ///
 /// Bytes are loaded through [TaskImageFetcher] (getTaskImage). A stored
@@ -57,8 +58,7 @@ class _TaskImageThumbnailState extends State<TaskImageThumbnail> {
   }
 
   Future<Uint8List> _load({bool retrying = false}) async {
-    final fetcher =
-        widget.fetcher ?? TaskImageFetcher.debugOverride ?? TaskImageFetcher();
+    final fetcher = widget.fetcher ?? TaskImageFetcher.resolve();
     try {
       return await fetcher.load(
         imagePath: widget.imagePath,

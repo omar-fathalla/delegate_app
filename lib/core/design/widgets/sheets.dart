@@ -45,6 +45,10 @@ class SheetAction<T> {
 abstract final class _SheetMetrics {
   static const handle = 48.0;
   static const title = 48.0;
+  static const titlePadding = TashilSpacing.sm;
+
+  /// M3 / Flutter default max width of a bottom sheet.
+  static const maxWidth = 640.0;
   static const item = 56.0;
   static const itemWithSupporting = 72.0;
   static const divider = 17.0;
@@ -61,7 +65,7 @@ Future<T?> showActionSheet<T>({
   final screen = MediaQuery.sizeOf(context).height;
   final content =
       _SheetMetrics.handle +
-      (title == null ? 0 : _SheetMetrics.title) +
+      (title == null ? 0 : _titleHeight(context, title)) +
       [
         for (final g in groups)
           for (final a in g)
@@ -115,6 +119,25 @@ Future<T?> showActionSheet<T>({
       ),
     ),
   );
+}
+
+/// Height of the modal sheet's title as [SheetFrame] lays it out: one line
+/// is [_SheetMetrics.title]; a title that wraps adds its extra lines
+/// (TAS-987), at the system text size.
+double _titleHeight(BuildContext context, String title) {
+  final width =
+      (MediaQuery.sizeOf(context).width < _SheetMetrics.maxWidth
+          ? MediaQuery.sizeOf(context).width
+          : _SheetMetrics.maxWidth) -
+      2 * TashilSpacing.lg;
+  final painter = TextPainter(
+    text: TextSpan(text: title, style: Theme.of(context).textTheme.titleLarge),
+    textDirection: Directionality.maybeOf(context) ?? TextDirection.rtl,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout(maxWidth: width > 0 ? width : 0);
+  final h = painter.height + 2 * _SheetMetrics.titlePadding;
+  painter.dispose();
+  return h > _SheetMetrics.title ? h : _SheetMetrics.title;
 }
 
 class _ModalSheet extends StatefulWidget {
@@ -361,13 +384,23 @@ class _SheetFrameState extends State<SheetFrame> {
                   padding: const EdgeInsets.symmetric(
                     horizontal: TashilSpacing.lg,
                   ),
-                  child: SizedBox(
-                    height: _SheetMetrics.title,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        widget.title!,
-                        style: Theme.of(context).textTheme.titleLarge,
+                  // TAS-987: at least one line high, and a long title wraps
+                  // to its natural height instead of being cut under the
+                  // first item.
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: _SheetMetrics.title,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: _SheetMetrics.titlePadding,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          widget.title!,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                       ),
                     ),
                   ),

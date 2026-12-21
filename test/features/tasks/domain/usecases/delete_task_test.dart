@@ -17,8 +17,9 @@ void main() {
 
   test('should delete task from the repository', () async {
     // Arrange
-    when(() => mockTaskRepository.deleteTask(any(), any()))
-        .thenAnswer((_) async => const Right(null));
+    when(
+      () => mockTaskRepository.deleteTask(any(), any()),
+    ).thenAnswer((_) async => const Right(null));
 
     // Act
     final result = await usecase('org123', 'task123');

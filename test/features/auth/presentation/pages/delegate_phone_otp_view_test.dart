@@ -752,13 +752,15 @@ void main() {
             onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
           },
         ]);
-        await tester.pumpWidget(host(
-          client,
-          // The second listen starts with the resend's new Pinput.
-          smsRetriever: how == 'retriever'
-              ? _ScriptedSmsRetriever(const [null, '777888'])
-              : null,
-        ));
+        await tester.pumpWidget(
+          host(
+            client,
+            // The second listen starts with the resend's new Pinput.
+            smsRetriever: how == 'retriever'
+                ? _ScriptedSmsRetriever(const [null, '777888'])
+                : null,
+          ),
+        );
         await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(seconds: 60));
@@ -819,33 +821,35 @@ void main() {
       expect(client.confirmedIds, ['verification-4']);
     });
 
-    testWidgets('a held code that the user edits is not confirmed at codeSent',
-        (tester) async {
-      final release = Completer<void>();
-      final client = _ScriptedOtpClient([
-        _codeSent,
-        ({required onCodeSent, required onFailed}) async {
-          await release.future;
-          onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
-        },
-      ]);
-      await tester.pumpWidget(host(client));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 60));
-      await tester.tap(find.text(ar.phoneOtpResend));
-      await tester.pump();
+    testWidgets(
+      'a held code that the user edits is not confirmed at codeSent',
+      (tester) async {
+        final release = Completer<void>();
+        final client = _ScriptedOtpClient([
+          _codeSent,
+          ({required onCodeSent, required onFailed}) async {
+            await release.future;
+            onCodeSent(const OtpCodeDispatch(verificationId: 'verification-4'));
+          },
+        ]);
+        await tester.pumpWidget(host(client));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 60));
+        await tester.tap(find.text(ar.phoneOtpResend));
+        await tester.pump();
 
-      await tester.enterText(find.byType(EditableText), '777889');
-      await tester.pump();
-      await tester.enterText(find.byType(EditableText), '77788');
-      await tester.pump();
-      release.complete();
-      await tester.pump();
-      await tester.pump();
-      await tester.pump();
-      expect(client.confirmedIds, isEmpty);
-    });
+        await tester.enterText(find.byType(EditableText), '777889');
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), '77788');
+        await tester.pump();
+        release.complete();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        expect(client.confirmedIds, isEmpty);
+      },
+    );
 
     testWidgets('a code entered during a resend that then fails stays for '
         '«تأكيد» on the old id', (tester) async {

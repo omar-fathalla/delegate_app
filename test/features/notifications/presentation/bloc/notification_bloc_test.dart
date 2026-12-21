@@ -16,18 +16,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockGetNotifications extends Mock implements GetNotifications {}
-class MockGetUnreadCount extends Mock implements GetUnreadCount {}
-class MockMarkNotificationRead extends Mock implements MarkNotificationRead {}
-class MockMarkAllNotificationsRead extends Mock implements MarkAllNotificationsRead {}
-class MockDeleteNotificationForUser extends Mock implements DeleteNotificationForUser {}
-class MockDeleteAllNotificationsForUser extends Mock implements DeleteAllNotificationsForUser {}
 
-class FakeGetNotificationsParams extends Fake implements GetNotificationsParams {}
+class MockGetUnreadCount extends Mock implements GetUnreadCount {}
+
+class MockMarkNotificationRead extends Mock implements MarkNotificationRead {}
+
+class MockMarkAllNotificationsRead extends Mock
+    implements MarkAllNotificationsRead {}
+
+class MockDeleteNotificationForUser extends Mock
+    implements DeleteNotificationForUser {}
+
+class MockDeleteAllNotificationsForUser extends Mock
+    implements DeleteAllNotificationsForUser {}
+
+class FakeGetNotificationsParams extends Fake
+    implements GetNotificationsParams {}
+
 class FakeGetUnreadCountParams extends Fake implements GetUnreadCountParams {}
-class FakeMarkNotificationReadParams extends Fake implements MarkNotificationReadParams {}
-class FakeMarkAllNotificationsReadParams extends Fake implements MarkAllNotificationsReadParams {}
-class FakeDeleteNotificationForUserParams extends Fake implements DeleteNotificationForUserParams {}
-class FakeDeleteAllNotificationsForUserParams extends Fake implements DeleteAllNotificationsForUserParams {}
+
+class FakeMarkNotificationReadParams extends Fake
+    implements MarkNotificationReadParams {}
+
+class FakeMarkAllNotificationsReadParams extends Fake
+    implements MarkAllNotificationsReadParams {}
+
+class FakeDeleteNotificationForUserParams extends Fake
+    implements DeleteNotificationForUserParams {}
+
+class FakeDeleteAllNotificationsForUserParams extends Fake
+    implements DeleteAllNotificationsForUserParams {}
 
 void main() {
   late NotificationBloc bloc;
@@ -76,7 +94,7 @@ void main() {
       type: 'general',
       isRead: false,
       createdAt: DateTime(2023),
-    )
+    ),
   ];
 
   test('initial state should be NotificationInitial', () {
@@ -86,11 +104,14 @@ void main() {
   blocTest<NotificationBloc, NotificationState>(
     'should emit [NotificationLoading, NotificationLoaded] when LoadNotifications is successful',
     build: () {
-      when(() => mockGetNotifications(any()))
-          .thenAnswer((_) async => Right(tNotificationList));
+      when(
+        () => mockGetNotifications(any()),
+      ).thenAnswer((_) async => Right(tNotificationList));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadNotifications(delegateUid: 'del1', organizationId: 'org1')),
+    act: (bloc) => bloc.add(
+      const LoadNotifications(delegateUid: 'del1', organizationId: 'org1'),
+    ),
     expect: () => [
       NotificationLoading(),
       NotificationLoaded(notifications: tNotificationList, unreadCount: 1),
@@ -100,36 +121,42 @@ void main() {
   blocTest<NotificationBloc, NotificationState>(
     'should emit [NotificationLoading, NotificationError] when LoadNotifications fails',
     build: () {
-      when(() => mockGetNotifications(any()))
-          .thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockGetNotifications(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadNotifications(delegateUid: 'del1', organizationId: 'org1')),
-    expect: () => [
-      NotificationLoading(),
-      const NotificationError('Error'),
-    ],
+    act: (bloc) => bloc.add(
+      const LoadNotifications(delegateUid: 'del1', organizationId: 'org1'),
+    ),
+    expect: () => [NotificationLoading(), const NotificationError('Error')],
   );
 
   blocTest<NotificationBloc, NotificationState>(
     'should emit NotificationLoaded with updated count on UnreadCountUpdated',
     build: () => bloc,
     act: (bloc) => bloc.add(const UnreadCountUpdated(5)),
-    expect: () => [
-      const NotificationLoaded(notifications: [], unreadCount: 5),
-    ],
+    expect: () => [const NotificationLoaded(notifications: [], unreadCount: 5)],
   );
 
   blocTest<NotificationBloc, NotificationState>(
     'should call markNotificationRead and reload notifications on MarkAsRead',
     build: () {
-      when(() => mockMarkNotificationRead(any()))
-          .thenAnswer((_) async => const Right(null));
-      when(() => mockGetNotifications(any()))
-          .thenAnswer((_) async => Right(tNotificationList));
+      when(
+        () => mockMarkNotificationRead(any()),
+      ).thenAnswer((_) async => const Right(null));
+      when(
+        () => mockGetNotifications(any()),
+      ).thenAnswer((_) async => Right(tNotificationList));
       return bloc;
     },
-    act: (bloc) => bloc.add(const MarkAsRead(notificationId: 'notif1', delegateUid: 'del1', organizationId: 'org1')),
+    act: (bloc) => bloc.add(
+      const MarkAsRead(
+        notificationId: 'notif1',
+        delegateUid: 'del1',
+        organizationId: 'org1',
+      ),
+    ),
     expect: () => [
       NotificationLoading(),
       NotificationLoaded(notifications: tNotificationList, unreadCount: 1),
@@ -142,16 +169,16 @@ void main() {
 
   group('TAS-825: mark all read', () {
     NotificationEntity n(String id, {bool read = false}) => NotificationEntity(
-          id: id,
-          delegateUid: 'del1',
-          organizationId: 'org1',
-          companyId: 'comp1',
-          title: 'T$id',
-          body: 'B',
-          type: 'general',
-          isRead: read,
-          createdAt: DateTime(2023),
-        );
+      id: id,
+      delegateUid: 'del1',
+      organizationId: 'org1',
+      companyId: 'comp1',
+      title: 'T$id',
+      body: 'B',
+      type: 'general',
+      isRead: read,
+      createdAt: DateTime(2023),
+    );
     final a = n('a');
     final b = n('b');
     final c = n('c', read: true);
@@ -166,17 +193,22 @@ void main() {
     blocTest<NotificationBloc, NotificationState>(
       'optimistic: list read and count 0 at once; the ids reach the use case',
       build: () {
-        when(() => mockMarkAllNotificationsRead(any()))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => mockMarkAllNotificationsRead(any()),
+        ).thenAnswer((_) async => const Right(null));
         return bloc;
       },
       seed: () => seeded,
       act: (bloc) => bloc.add(markAll),
-      expect: () => [NotificationLoaded(notifications: allRead, unreadCount: 0)],
+      expect: () => [
+        NotificationLoaded(notifications: allRead, unreadCount: 0),
+      ],
       verify: (_) {
-        final params = verify(() => mockMarkAllNotificationsRead(captureAny()))
-            .captured
-            .single as MarkAllNotificationsReadParams;
+        final params =
+            verify(
+                  () => mockMarkAllNotificationsRead(captureAny()),
+                ).captured.single
+                as MarkAllNotificationsReadParams;
         expect(params.notificationIds, ['a', 'b']);
         verifyNever(() => mockGetNotifications(any()));
       },
@@ -185,8 +217,9 @@ void main() {
     blocTest<NotificationBloc, NotificationState>(
       'failure: list and count back as they were, failure shown once',
       build: () {
-        when(() => mockMarkAllNotificationsRead(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('permission-denied')));
+        when(() => mockMarkAllNotificationsRead(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('permission-denied')),
+        );
         return bloc;
       },
       seed: () => seeded,
@@ -213,10 +246,10 @@ void main() {
       'only the marked ones go back to unread',
       build: () {
         final gate = Completer<Either<Failure, void>>();
-        when(() => mockMarkAllNotificationsRead(any()))
-            .thenAnswer((_) => gate.future);
-        when(() => mockDeleteNotificationForUser(any()))
-            .thenAnswer((_) async {
+        when(
+          () => mockMarkAllNotificationsRead(any()),
+        ).thenAnswer((_) => gate.future);
+        when(() => mockDeleteNotificationForUser(any())).thenAnswer((_) async {
           gate.complete(const Left(ServerFailure('permission-denied')));
           return const Right(null);
         });
@@ -226,11 +259,13 @@ void main() {
       act: (bloc) async {
         bloc.add(markAll);
         await Future<void>.delayed(Duration.zero);
-        bloc.add(const DeleteNotificationRequested(
-          notificationId: 'b',
-          delegateUid: 'del1',
-          organizationId: 'org1',
-        ));
+        bloc.add(
+          const DeleteNotificationRequested(
+            notificationId: 'b',
+            delegateUid: 'del1',
+            organizationId: 'org1',
+          ),
+        );
         await Future<void>.delayed(const Duration(milliseconds: 10));
       },
       verify: (bloc) {
@@ -245,10 +280,12 @@ void main() {
       'a reload after it counts from the list (cache and remote), '
       'not the old unread count',
       build: () {
-        when(() => mockMarkAllNotificationsRead(any()))
-            .thenAnswer((_) async => const Right(null));
-        when(() => mockGetNotifications(any()))
-            .thenAnswer((_) async => Right(allRead));
+        when(
+          () => mockMarkAllNotificationsRead(any()),
+        ).thenAnswer((_) async => const Right(null));
+        when(
+          () => mockGetNotifications(any()),
+        ).thenAnswer((_) async => Right(allRead));
         final withCache = NotificationBloc(
           getNotifications: mockGetNotifications,
           getCachedNotifications: _FakeGetCached(allRead),
@@ -264,7 +301,9 @@ void main() {
         // An old count first (a header-style subscription), then the list.
         bloc.add(const UnreadCountUpdated(5));
         await Future<void>.delayed(Duration.zero);
-        bloc.add(const LoadNotifications(delegateUid: 'del1', organizationId: 'org1'));
+        bloc.add(
+          const LoadNotifications(delegateUid: 'del1', organizationId: 'org1'),
+        );
       },
       skip: 1,
       expect: () => [
@@ -278,17 +317,24 @@ void main() {
     blocTest<NotificationBloc, NotificationState>(
       'MarkAsRead: the reload takes the count from the new list',
       build: () {
-        when(() => mockMarkNotificationRead(any()))
-            .thenAnswer((_) async => const Right(null));
-        when(() => mockGetNotifications(any()))
-            .thenAnswer((_) async => Right([n('a', read: true), b, c]));
+        when(
+          () => mockMarkNotificationRead(any()),
+        ).thenAnswer((_) async => const Right(null));
+        when(
+          () => mockGetNotifications(any()),
+        ).thenAnswer((_) async => Right([n('a', read: true), b, c]));
         return bloc;
       },
       act: (bloc) async {
         bloc.add(const UnreadCountUpdated(2));
         await Future<void>.delayed(Duration.zero);
-        bloc.add(const MarkAsRead(
-            notificationId: 'a', delegateUid: 'del1', organizationId: 'org1'));
+        bloc.add(
+          const MarkAsRead(
+            notificationId: 'a',
+            delegateUid: 'del1',
+            organizationId: 'org1',
+          ),
+        );
       },
       verify: (bloc) =>
           expect((bloc.state as NotificationLoaded).unreadCount, 1),
@@ -298,14 +344,18 @@ void main() {
       'an UnreadCountUpdated that lands after the tap does not bring the '
       'old count back',
       build: () {
-        when(() => mockGetNotifications(any()))
-            .thenAnswer((_) async => Right([a, b, c]));
-        when(() => mockMarkAllNotificationsRead(any()))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => mockGetNotifications(any()),
+        ).thenAnswer((_) async => Right([a, b, c]));
+        when(
+          () => mockMarkAllNotificationsRead(any()),
+        ).thenAnswer((_) async => const Right(null));
         return bloc;
       },
       act: (bloc) async {
-        bloc.add(const LoadNotifications(delegateUid: 'del1', organizationId: 'org1'));
+        bloc.add(
+          const LoadNotifications(delegateUid: 'del1', organizationId: 'org1'),
+        );
         await Future<void>.delayed(Duration.zero);
         bloc.add(markAll);
         await Future<void>.delayed(Duration.zero);
@@ -325,15 +375,18 @@ void main() {
   blocTest<NotificationBloc, NotificationState>(
     'should clear state immediately and call deleteAllNotificationsForUser on DeleteAllNotificationsRequested',
     build: () {
-      when(() => mockDeleteAllNotificationsForUser(any()))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => mockDeleteAllNotificationsForUser(any()),
+      ).thenAnswer((_) async => const Right(null));
       return bloc;
     },
-    act: (bloc) => bloc.add(const DeleteAllNotificationsRequested(
-      delegateUid: 'del1',
-      organizationId: 'org1',
-      notificationIds: ['1', '2'],
-    )),
+    act: (bloc) => bloc.add(
+      const DeleteAllNotificationsRequested(
+        delegateUid: 'del1',
+        organizationId: 'org1',
+        notificationIds: ['1', '2'],
+      ),
+    ),
     expect: () => [
       const NotificationLoaded(notifications: [], unreadCount: 0),
       // TAS-661: the outcome follows once the delete is accepted.
@@ -354,16 +407,16 @@ void main() {
 
   group('TAS-661: delete result', () {
     NotificationEntity n(String id, {bool read = false}) => NotificationEntity(
-          id: id,
-          delegateUid: 'del1',
-          organizationId: 'org1',
-          companyId: 'comp1',
-          title: 'T$id',
-          body: 'B',
-          type: 'general',
-          isRead: read,
-          createdAt: DateTime(2023),
-        );
+      id: id,
+      delegateUid: 'del1',
+      organizationId: 'org1',
+      companyId: 'comp1',
+      title: 'T$id',
+      body: 'B',
+      type: 'general',
+      isRead: read,
+      createdAt: DateTime(2023),
+    );
     final a = n('a');
     final b = n('b');
     final c = n('c', read: true);
@@ -377,8 +430,9 @@ void main() {
     blocTest<NotificationBloc, NotificationState>(
       'success: card removed, then a one-time success result',
       build: () {
-        when(() => mockDeleteNotificationForUser(any()))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => mockDeleteNotificationForUser(any()),
+        ).thenAnswer((_) async => const Right(null));
         return bloc;
       },
       seed: () => seeded,
@@ -400,8 +454,9 @@ void main() {
     blocTest<NotificationBloc, NotificationState>(
       'Left: card back in its place, count restored, no NotificationError',
       build: () {
-        when(() => mockDeleteNotificationForUser(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('permission-denied')));
+        when(() => mockDeleteNotificationForUser(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('permission-denied')),
+        );
         return bloc;
       },
       seed: () => seeded,
@@ -424,8 +479,9 @@ void main() {
     blocTest<NotificationBloc, NotificationState>(
       'the result is cleared once shown',
       build: () {
-        when(() => mockDeleteNotificationForUser(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('x')));
+        when(
+          () => mockDeleteNotificationForUser(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('x')));
         return bloc;
       },
       seed: () => seeded,
@@ -441,16 +497,19 @@ void main() {
     blocTest<NotificationBloc, NotificationState>(
       'delete all Left: the list and count come back with a failure result',
       build: () {
-        when(() => mockDeleteAllNotificationsForUser(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('denied')));
+        when(
+          () => mockDeleteAllNotificationsForUser(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('denied')));
         return bloc;
       },
       seed: () => seeded,
-      act: (bloc) => bloc.add(const DeleteAllNotificationsRequested(
-        delegateUid: 'del1',
-        organizationId: 'org1',
-        notificationIds: ['a', 'b', 'c'],
-      )),
+      act: (bloc) => bloc.add(
+        const DeleteAllNotificationsRequested(
+          delegateUid: 'del1',
+          organizationId: 'org1',
+          notificationIds: ['a', 'b', 'c'],
+        ),
+      ),
       expect: () => [
         const NotificationLoaded(notifications: [], unreadCount: 0),
         NotificationLoaded(

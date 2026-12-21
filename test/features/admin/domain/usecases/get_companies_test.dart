@@ -9,6 +9,7 @@ import 'package:delegate_app/features/admin/domain/repositories/company_reposito
 import 'package:delegate_app/features/admin/domain/usecases/get_companies.dart';
 
 class MockCompanyRepository extends Mock implements CompanyRepository {}
+
 class FakeDocumentSnapshot extends Fake implements DocumentSnapshot {}
 
 void main() {
@@ -18,7 +19,7 @@ void main() {
   setUp(() {
     mockCompanyRepository = MockCompanyRepository();
     usecase = GetCompanies(mockCompanyRepository);
-    
+
     registerFallbackValue(FakeDocumentSnapshot());
   });
 
@@ -42,32 +43,30 @@ void main() {
     hasReachedMax: false,
   );
 
-  const tParams = GetCompaniesParams(
-    organizationUID: 'org1',
-    limit: 20,
-  );
+  const tParams = GetCompaniesParams(organizationUID: 'org1', limit: 20);
 
-  test(
-    'should get companies via repository',
-    () async {
-      // arrange
-      when(() => mockCompanyRepository.getCompanies(
-            organizationUID: any(named: 'organizationUID'),
-            lastDocument: any(named: 'lastDocument'),
-            limit: any(named: 'limit'),
-          )).thenAnswer((_) async => Right(tResponse));
-      
-      // act
-      final result = await usecase(tParams);
-      
-      // assert
-      expect(result, Right(tResponse));
-      verify(() => mockCompanyRepository.getCompanies(
-            organizationUID: tParams.organizationUID,
-            lastDocument: tParams.lastDocument,
-            limit: tParams.limit,
-          )).called(1);
-      verifyNoMoreInteractions(mockCompanyRepository);
-    },
-  );
+  test('should get companies via repository', () async {
+    // arrange
+    when(
+      () => mockCompanyRepository.getCompanies(
+        organizationUID: any(named: 'organizationUID'),
+        lastDocument: any(named: 'lastDocument'),
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer((_) async => Right(tResponse));
+
+    // act
+    final result = await usecase(tParams);
+
+    // assert
+    expect(result, Right(tResponse));
+    verify(
+      () => mockCompanyRepository.getCompanies(
+        organizationUID: tParams.organizationUID,
+        lastDocument: tParams.lastDocument,
+        limit: tParams.limit,
+      ),
+    ).called(1);
+    verifyNoMoreInteractions(mockCompanyRepository);
+  });
 }

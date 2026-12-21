@@ -11,18 +11,23 @@ void main() {
     for (final m in ['2026-09', '2026-10', '2026-11']) {
       await fs.collection('monthly_collections').doc(m).set({'x': 1});
     }
-    Future<void> tx(String month, String id, DateTime at, num amount,
-        {bool withPeriodKey = true}) {
+    Future<void> tx(
+      String month,
+      String id,
+      DateTime at,
+      num amount, {
+      bool withPeriodKey = true,
+    }) {
       return fs
           .collection('monthly_collections')
           .doc(month)
           .collection('transactions')
           .doc(id)
           .set({
-        if (withPeriodKey) 'periodKey': month,
-        'collectedAmount': amount,
-        'createdAt': Timestamp.fromDate(at),
-      });
+            if (withPeriodKey) 'periodKey': month,
+            'collectedAmount': amount,
+            'createdAt': Timestamp.fromDate(at),
+          });
     }
 
     await tx('2026-09', 't1', DateTime(2026, 9, 3), 100);
@@ -46,6 +51,9 @@ void main() {
   });
 
   test('no months means no transactions', () async {
-    expect(await loadAllCollectionTransactions(FakeFirebaseFirestore()), isEmpty);
+    expect(
+      await loadAllCollectionTransactions(FakeFirebaseFirestore()),
+      isEmpty,
+    );
   });
 }

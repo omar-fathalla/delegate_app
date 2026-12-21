@@ -47,44 +47,66 @@ const String kDelegateRequestPendingMessage =
 const String kDelegateAlreadyInCompanyMessage =
     'المندوب مسجّل في الشركة بالفعل، ويُربط تلقائياً بكل سلاسل الشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».';
 
-/// TAS-700: the message that stops «إضافة مندوب» for [lookup], or null when
-/// the person is new to the company. A pending request wins over an existing
-/// delegate (the reviewer acts on the old request first).
-String? addDelegateBlockMessage(DuplicateChainLookup lookup) {
+/// TAS-963: why «إضافة مندوب» stops for a person already known to the
+/// company. The text is made in the presentation layer
+/// (`addDelegateBlockText`), so it follows the app language.
+enum AddDelegateBlockReason { pendingRequest, alreadyInCompany }
+
+/// TAS-700 / TAS-963: the reason that stops «إضافة مندوب» for [lookup], or
+/// null when the person is new to the company. A pending request wins over
+/// an existing delegate (the reviewer acts on the old request first).
+AddDelegateBlockReason? addDelegateBlockReason(DuplicateChainLookup lookup) {
   if (lookup.pendingOrgUids.isNotEmpty || lookup.hasPendingRequestInCompany) {
-    return kDelegateRequestPendingMessage;
+    return AddDelegateBlockReason.pendingRequest;
   }
   if (lookup.delegateOrgUids.isNotEmpty ||
       (lookup.existingDelegateUid ?? '').trim().isNotEmpty) {
-    return kDelegateAlreadyInCompanyMessage;
+    return AddDelegateBlockReason.alreadyInCompany;
   }
   return null;
 }
 
-class DuplicateChainLookupException implements Exception {
-  const DuplicateChainLookupException([
-    this.message = 'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
-  ]);
-  final String message;
-  @override
-  String toString() => message;
+/// TAS-700: the Arabic message for [addDelegateBlockReason]. Screens use
+/// `addDelegateBlockText` (app language); this stays for logs and tests.
+String? addDelegateBlockMessage(DuplicateChainLookup lookup) {
+  return switch (addDelegateBlockReason(lookup)) {
+    AddDelegateBlockReason.pendingRequest => kDelegateRequestPendingMessage,
+    AddDelegateBlockReason.alreadyInCompany => kDelegateAlreadyInCompanyMessage,
+    null => null,
+  };
 }
 
-Future<Set<String>> findDuplicateChainUids({
-  required FirebaseFirestore firestore,
-  required String companyUID,
-  required String nationalId,
-  required String phoneNumber,
-  required Iterable<String> organizationUIDs,
-}) async {
-  final result = await lookupDuplicateChains(
-    firestore: firestore,
-    companyUID: companyUID,
-    nationalId: nationalId,
-    phoneNumber: phoneNumber,
-    organizationUIDs: organizationUIDs,
-  );
-  return result.duplicateOrgUids;
+/// TAS-963: why the duplicate check failed. Only [lookupFailed] is worth a
+/// retry; the other three are identity conflicts the supervisor must review
+/// (national ID and phone) or report to support.
+enum DuplicateLookupFailure {
+  lookupFailed,
+  multipleIdentities,
+  phoneWithoutNationalId,
+  phoneNationalIdMismatch,
+}
+
+class DuplicateChainLookupException implements Exception {
+  const DuplicateChainLookupException([
+    this.reason = DuplicateLookupFailure.lookupFailed,
+  ]);
+  final DuplicateLookupFailure reason;
+
+  /// The old Arabic text for [reason] (logs, `toString`, tests). Screens
+  /// show `duplicateLookupFailureText` instead (app language).
+  String get message => switch (reason) {
+    DuplicateLookupFailure.lookupFailed =>
+      'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
+    DuplicateLookupFailure.multipleIdentities =>
+      'تم العثور على أكثر من هوية لنفس المندوب في هذه الشركة. تواصل مع الدعم الفني.',
+    DuplicateLookupFailure.phoneWithoutNationalId =>
+      'رقم الهاتف مسجّل لمندوب دون رقم قومي مؤكد. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+    DuplicateLookupFailure.phoneNationalIdMismatch =>
+      'رقم الهاتف مسجّل لمندوب برقم قومي مختلف. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+  };
+
+  @override
+  String toString() => message;
 }
 
 Future<DuplicateChainLookup> lookupDuplicateChains({
@@ -123,7 +145,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
     existingOrg ??= orgId;
     if (seenUids.length > 1) {
       throw const DuplicateChainLookupException(
-        'تم العثور على أكثر من هوية لنفس المندوب في هذه الشركة. تواصل مع الدعم الفني.',
+        DuplicateLookupFailure.multipleIdentities,
       );
     }
   }
@@ -140,12 +162,12 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
     final existingNid = _nationalIdOf(data);
     if (existingNid.isEmpty) {
       throw const DuplicateChainLookupException(
-        'رقم الهاتف مسجّل لمندوب دون رقم قومي مؤكد. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+        DuplicateLookupFailure.phoneWithoutNationalId,
       );
     }
     if (existingNid != nid) {
       throw const DuplicateChainLookupException(
-        'رقم الهاتف مسجّل لمندوب برقم قومي مختلف. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.',
+        DuplicateLookupFailure.phoneNationalIdMismatch,
       );
     }
   }
@@ -165,9 +187,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
       try {
         return await col.where(field, isEqualTo: value).limit(2).get();
       } catch (e) {
-        throw DuplicateChainLookupException(
-          'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
-        );
+        throw const DuplicateChainLookupException();
       }
     }
 
@@ -206,9 +226,7 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
           .limit(20)
           .get();
     } catch (_) {
-      throw const DuplicateChainLookupException(
-        'تعذر التحقق من المندوبين المسجلين. أعد المحاولة.',
-      );
+      throw const DuplicateChainLookupException();
     }
     // TAS-750: a request whose delegate was deleted (marked by the server,
     // TAS-743) and a delete_delegate request never hold the national ID.
@@ -249,102 +267,5 @@ Future<DuplicateChainLookup> lookupDuplicateChains({
     delegateOrgUids: onDelegateDocs,
     pendingOrgUids: onPendingRequests,
     hasPendingRequestInCompany: pendingInCompany,
-  );
-}
-
-/// Chain states for linking a KNOWN existing delegate to more chains (the
-/// «ربط بسلاسل إضافية» / HR web «إضافة سلاسل» flow).
-///
-/// Unlike [lookupDuplicateChains] (a new person typed into the add form),
-/// the identity is already known, so a chain counts as linked when the
-/// delegate's own doc exists there (a path read, no index needed) or another
-/// doc there carries the same national ID. It does NOT query nested
-/// `delegates` by phoneNumber: on prod that field has no collection-scope
-/// index, so the query fails with FAILED_PRECONDITION.
-/// Pending requests use the same `delegate_requests` scan as the add form.
-/// Throws [DuplicateChainLookupException] on a query error.
-Future<DuplicateChainLookup> lookupLinkChainStates({
-  required FirebaseFirestore firestore,
-  required String companyUID,
-  required String delegateUid,
-  required String nationalId,
-  required String phoneNumber,
-  required Iterable<String> organizationUIDs,
-}) async {
-  final orgs = {
-    for (final id in organizationUIDs)
-      if (id.trim().isNotEmpty) id.trim(),
-  };
-  final co = companyUID.trim();
-  if (orgs.isEmpty || co.isEmpty) {
-    return const DuplicateChainLookup(duplicateOrgUids: {});
-  }
-  final uid = delegateUid.trim();
-  final nid = nationalId.trim();
-  final phone = phoneNumber.trim();
-  final linked = <String>{};
-  final pending = <String>{};
-  const failure = DuplicateChainLookupException();
-
-  // Every chain in parallel (was one chain after another: up to 3 reads
-  // per chain, about 114 sequential round trips for 38 chains).
-  Future<void> checkOrg(String orgId) async {
-    final col = firestore
-        .collection('organizations')
-        .doc(orgId)
-        .collection('companies')
-        .doc(co)
-        .collection('delegates');
-    try {
-      final reads = await Future.wait<bool>([
-        if (uid.isNotEmpty) col.doc(uid).get().then((d) => d.exists),
-        if (nid.isNotEmpty)
-          for (final field in const ['nationalId', 'nationalityID'])
-            col.where(field, isEqualTo: nid).limit(1).get().then((q) => q.docs.isNotEmpty),
-      ]);
-      if (reads.any((hit) => hit)) linked.add(orgId);
-    } catch (_) {
-      throw failure;
-    }
-  }
-
-  Future<void> scanRequests(String field, String value) async {
-    if (value.isEmpty) return;
-    late final QuerySnapshot<Map<String, dynamic>> snap;
-    try {
-      snap = await firestore
-          .collection('delegate_requests')
-          .where('companyUID', isEqualTo: co)
-          .where(field, isEqualTo: value)
-          .where('status', isEqualTo: 'pending')
-          .limit(20)
-          .get();
-    } catch (_) {
-      throw failure;
-    }
-    for (final doc in snap.docs) {
-      final data = doc.data();
-      final primary = (data['organizationUID'] ?? '').toString().trim();
-      final list = data['organizationUIDs'];
-      final ids = <String>{
-        if (primary.isNotEmpty) primary,
-        if (list is List)
-          for (final e in list)
-            if (e.toString().trim().isNotEmpty) e.toString().trim(),
-      };
-      pending.addAll(ids.intersection(orgs));
-    }
-  }
-
-  await Future.wait([
-    for (final orgId in orgs) checkOrg(orgId),
-    scanRequests('nationalId', nid),
-    scanRequests('phoneNumber', phone),
-  ]);
-  return DuplicateChainLookup(
-    duplicateOrgUids: {...linked, ...pending},
-    existingDelegateUid: uid.isEmpty ? null : uid,
-    delegateOrgUids: linked,
-    pendingOrgUids: pending.difference(linked),
   );
 }

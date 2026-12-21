@@ -16,7 +16,9 @@ void main() {
 
   setUp(() {
     mockRemoteDataSource = MockMarketingRemoteDataSource();
-    repository = MarketingRepositoryImpl(remoteDataSource: mockRemoteDataSource);
+    repository = MarketingRepositoryImpl(
+      remoteDataSource: mockRemoteDataSource,
+    );
   });
 
   final tOrganizationUID = 'org_uid';
@@ -24,23 +26,26 @@ void main() {
 
   group('getCompanies', () {
     final tCompanies = [
-      {'uid': '1', 'name': 'Company 1'}
+      {'uid': '1', 'name': 'Company 1'},
     ];
 
     test('should return list of companies when successful', () async {
-      when(() => mockRemoteDataSource.getCompanies(tOrganizationUID))
-          .thenAnswer((_) async => tCompanies);
+      when(
+        () => mockRemoteDataSource.getCompanies(tOrganizationUID),
+      ).thenAnswer((_) async => tCompanies);
 
       final result = await repository.getCompanies(tOrganizationUID);
 
       expect(result, Right<Failure, List<Map<String, dynamic>>>(tCompanies));
-      verify(() => mockRemoteDataSource.getCompanies(tOrganizationUID))
-          .called(1);
+      verify(
+        () => mockRemoteDataSource.getCompanies(tOrganizationUID),
+      ).called(1);
     });
 
     test('should return Left(ServerFailure) when exception occurs', () async {
-      when(() => mockRemoteDataSource.getCompanies(tOrganizationUID))
-          .thenThrow(Exception());
+      when(
+        () => mockRemoteDataSource.getCompanies(tOrganizationUID),
+      ).thenThrow(Exception());
 
       final result = await repository.getCompanies(tOrganizationUID);
 
@@ -80,29 +85,34 @@ void main() {
         paymentAmount: 0,
         version: 1,
         documents: [],
-      )
+      ),
     ];
 
     test('should return list of delegates when successful', () async {
-      when(() => mockRemoteDataSource.getDelegates(
-              tOrganizationUID, tCompanyUID))
-          .thenAnswer((_) async => tDelegates);
+      when(
+        () => mockRemoteDataSource.getDelegates(tOrganizationUID, tCompanyUID),
+      ).thenAnswer((_) async => tDelegates);
 
-      final result =
-          await repository.getDelegates(tOrganizationUID, tCompanyUID);
+      final result = await repository.getDelegates(
+        tOrganizationUID,
+        tCompanyUID,
+      );
 
       expect(result, Right<Failure, List<Delegate>>(tDelegates));
-      verify(() => mockRemoteDataSource.getDelegates(
-          tOrganizationUID, tCompanyUID)).called(1);
+      verify(
+        () => mockRemoteDataSource.getDelegates(tOrganizationUID, tCompanyUID),
+      ).called(1);
     });
 
     test('should return Left(ServerFailure) when exception occurs', () async {
-      when(() => mockRemoteDataSource.getDelegates(
-              tOrganizationUID, tCompanyUID))
-          .thenThrow(Exception());
+      when(
+        () => mockRemoteDataSource.getDelegates(tOrganizationUID, tCompanyUID),
+      ).thenThrow(Exception());
 
-      final result =
-          await repository.getDelegates(tOrganizationUID, tCompanyUID);
+      final result = await repository.getDelegates(
+        tOrganizationUID,
+        tCompanyUID,
+      );
 
       expect(result, const Left(ServerFailure('حدث خطأ غير متوقع.')));
     });

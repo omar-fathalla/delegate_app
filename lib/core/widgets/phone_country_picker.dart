@@ -49,7 +49,11 @@ class PhoneCountryPicker extends StatelessWidget {
             value: c,
             child: Row(
               children: [
-                Icon(Icons.public_rounded, size: 20, color: cs.onSurfaceVariant),
+                Icon(
+                  Icons.public_rounded,
+                  size: 20,
+                  color: cs.onSurfaceVariant,
+                ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(nameOf(l10n, c))),
                 Text(c.dialCode, textDirection: TextDirection.ltr),
@@ -78,11 +82,15 @@ class PhoneCountryPicker extends StatelessWidget {
               key: const ValueKey('phone_country_dial_code'),
               textDirection: TextDirection.ltr,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: cs.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: cs.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            Icon(Icons.expand_more_rounded, size: 20, color: cs.onSurfaceVariant),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 20,
+              color: cs.onSurfaceVariant,
+            ),
             if (onLeft) ...[
               const SizedBox(width: 4),
               Container(width: 1, height: 24, color: cs.outlineVariant),

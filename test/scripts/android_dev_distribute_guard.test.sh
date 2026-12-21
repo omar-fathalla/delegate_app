@@ -108,8 +108,46 @@ if command -v docker >/dev/null 2>&1; then
       docker_cmd=(sudo docker)
     fi
   fi
+  # TAS-1047: anonymous Docker Hub pulls on shared runners hit 429. Use a local
+  # image if present, then the Google mirror, then Docker Hub with backoff. Skip
+  # the suite (with a warning) only when every attempt was rate limited.
+  ensure_bash32() {
+    "${docker_cmd[@]}" image inspect bash:3.2 >/dev/null 2>&1 && return 0
+    local delays="${BASH32_PULL_DELAYS-5 15 30}" out ref d
+    local rate_limited
+    for ref in mirror.gcr.io/library/bash:3.2 bash:3.2; do
+      rate_limited=1
+      for d in 0 $delays; do
+        [[ "$d" == 0 ]] || sleep "$d"
+        if out="$("${docker_cmd[@]}" pull -q "$ref" 2>&1)"; then
+          [[ "$ref" == bash:3.2 ]] || "${docker_cmd[@]}" tag "$ref" bash:3.2
+          return 0
+        fi
+        echo "android_dev_distribute_guard: pull $ref failed: ${out##*$'\n'}" >&2
+        if ! grep -qiE '429|toomanyrequests|too many requests' <<<"$out"; then
+          rate_limited=0
+          break
+        fi
+      done
+    done
+    if [[ $rate_limited -eq 1 ]]; then
+      return 2
+    fi
+    return 1
+  }
   if "${docker_cmd[@]}" info >/dev/null 2>&1; then
-    "${docker_cmd[@]}" pull -q bash:3.2 >/dev/null 2>&1 || "${docker_cmd[@]}" pull bash:3.2
+    set +e
+    ensure_bash32
+    pull_rc=$?
+    set -e
+    if [[ $pull_rc -eq 2 ]]; then
+      echo "::warning::android_dev_distribute_guard: bash:3.2 pull rate limited (429) on every attempt; skipped bash 3.2 suite" >&2
+      echo "android_dev_distribute_guard: OK (bash 3.2 suite skipped: rate limited)"
+      exit 0
+    elif [[ $pull_rc -ne 0 ]]; then
+      echo "android_dev_distribute_guard: FAIL: could not pull bash:3.2" >&2
+      exit 1
+    fi
     bash32_wrapper="$(mktemp "${TMPDIR:-/tmp}/bash32-wrapper.XXXXXX")"
     # Executable wrapper (not a shell function) so env VAR=... prefix works in expect_fail.
     {

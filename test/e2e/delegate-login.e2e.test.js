@@ -198,6 +198,44 @@ test("TAS-682: wrong phone / wrong national ID say which field, with no profile 
   assert.deepEqual(after.body.error.details, {reason: "bad_credentials", field: "phone"});
 });
 
+test("TAS-833: deleted / suspended answers on another phone count on the national-ID lock", async () => {
+  const fs = admin.firestore();
+  const ip = "10.83.3.1"; // own IP window
+  const nidDel = "29008338330833";
+  const nidSus = "29008338330834";
+  await fs.doc("organizations/o833/companies/c833").set({name: "C833"});
+  await fs.doc("organizations/o833/companies/c833/delegates/e2e-833-del").set({
+    phoneNumber: "01083300001", nationalityID: nidDel, organizationUID: "o833", companyUID: "c833",
+    status: "deleted", fullName: "Fake 833 deleted",
+  });
+  await fs.doc("organizations/o833/companies/c833/delegates/e2e-833-sus").set({
+    phoneNumber: "01083300002", nationalityID: nidSus, organizationUID: "o833", companyUID: "c833",
+    status: "suspended", statusReason: "admin_suspend", fullName: "Fake 833 suspended",
+  });
+  const call = (p, n) => callLogin({phone: p, nationalId: n, deviceId: "e2e-device-833", deviceModel: "E2E"}, ip);
+
+  // The owner on the right phone keeps its answer (it counts on its phone
+  // only, as before).
+  for (let i = 0; i < 2; i++) {
+    const own = await call("01083300001", nidDel);
+    assert.equal(own.body.error.reason, "account_deleted");
+  }
+  // Another phone each time: 5 status answers, then rate_limited.
+  for (let i = 1; i <= 5; i++) {
+    const r = await call(`0108331000${i}`, nidDel);
+    assert.equal(r.body.error.reason, "account_deleted", `try ${i}`);
+  }
+  const locked = await call("01083310009", nidDel);
+  assert.equal(locked.body.error.status, "resource-exhausted");
+  assert.equal(locked.body.error.reason, "rate_limited");
+  // The owner still gets the real answer while the lock is on.
+  assert.equal((await call("01083300001", nidDel)).body.error.reason, "account_deleted");
+
+  for (let i = 1; i <= 5; i++) await call(`0108332000${i}`, nidSus);
+  const lockedSus = await call("01083320009", nidSus);
+  assert.equal(lockedSus.body.error.reason, "rate_limited");
+});
+
 test("TAS-457: a delegate on a new device gets the company supervisor's phone", async () => {
   const fs = admin.firestore();
   const phone = "01022221111";

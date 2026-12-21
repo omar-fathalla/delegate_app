@@ -96,7 +96,9 @@ class CapturedPhotoFullScreenViewer extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     key: const ValueKey('captured_photo_viewer_retake'),
-                    onPressed: () => Navigator.of(context).pop(CapturedPhotoViewerAction.retake),
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).pop(CapturedPhotoViewerAction.retake),
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: Text(l10n.retakePhoto),
                     style: TextButton.styleFrom(
@@ -106,7 +108,9 @@ class CapturedPhotoFullScreenViewer extends StatelessWidget {
                   const Spacer(),
                   IconButton.filled(
                     key: const ValueKey('captured_photo_viewer_delete'),
-                    onPressed: () => Navigator.of(context).pop(CapturedPhotoViewerAction.delete),
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).pop(CapturedPhotoViewerAction.delete),
                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
                     tooltip: l10n.deletePhoto,
                     style: IconButton.styleFrom(

@@ -67,7 +67,9 @@ void main() {
     setUp(() {
       final firestore = _DeadFirestore();
       when(() => firestore.collection(any())).thenThrow(
-        Exception('FIRESTORE INTERNAL ASSERTION FAILED: Unexpected state (ID: ca9)'),
+        Exception(
+          'FIRESTORE INTERNAL ASSERTION FAILED: Unexpected state (ID: ca9)',
+        ),
       );
       sl.registerSingleton<FirebaseFirestore>(firestore);
       FirestoreClientHealth.debugIsWebOverride = true;

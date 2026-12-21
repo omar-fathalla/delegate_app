@@ -32,7 +32,8 @@ class _SuperAdminPrivateLabelPermissionsScreenState
   List<Map<String, dynamic>> _loadedUsers = [];
   bool _isLoadingUsers = true;
   bool _isBulkProcessing = false;
-  String _selectedRoleFilter = 'marketing_promotion'; // 'marketing_promotion', 'marketing', 'admin', 'all'
+  String _selectedRoleFilter =
+      'marketing_promotion'; // 'marketing_promotion', 'marketing', 'admin', 'all'
   String _selectedStatusFilter = 'all'; // 'all', 'permitted', 'unpermitted'
   String _searchQuery = '';
 
@@ -52,17 +53,18 @@ class _SuperAdminPrivateLabelPermissionsScreenState
   }
 
   void _listenToPermissions() {
-    _permissionsSubscription =
-        _permissionsDataSource.streamAllPermissions().listen((list) {
-      if (!mounted) return;
-      final map = <String, PrivateLabelPermissions>{};
-      for (final p in list) {
-        map[p.userId] = p;
-      }
-      setState(() {
-        _permissionsMap = map;
-      });
-    });
+    _permissionsSubscription = _permissionsDataSource
+        .streamAllPermissions()
+        .listen((list) {
+          if (!mounted) return;
+          final map = <String, PrivateLabelPermissions>{};
+          for (final p in list) {
+            map[p.userId] = p;
+          }
+          setState(() {
+            _permissionsMap = map;
+          });
+        });
   }
 
   Future<void> _fetchUsers() async {
@@ -135,7 +137,8 @@ class _SuperAdminPrivateLabelPermissionsScreenState
           phoneNumber: user['phoneNumber'] ?? current.phoneNumber,
           userRole: user['role'] ?? current.userRole,
           organizationUID: user['organizationUID'] ?? current.organizationUID,
-          organizationName: user['organizationName'] ?? current.organizationName,
+          organizationName:
+              user['organizationName'] ?? current.organizationName,
           companyUID: user['companyUID'] ?? current.companyUID,
           companyName: user['companyName'] ?? current.companyName,
         ),
@@ -258,10 +261,18 @@ class _SuperAdminPrivateLabelPermissionsScreenState
     final filteredUsers = _getFilteredUsers();
 
     // Calculate metrics
-    final totalPermitted = _permissionsMap.values.where((p) => p.hasAnyPermission).length;
-    final totalCapture = _permissionsMap.values.where((p) => p.canCapture).length;
-    final totalReports = _permissionsMap.values.where((p) => p.canViewReports).length;
-    final totalAudit = _permissionsMap.values.where((p) => p.canReviewAudit).length;
+    final totalPermitted = _permissionsMap.values
+        .where((p) => p.hasAnyPermission)
+        .length;
+    final totalCapture = _permissionsMap.values
+        .where((p) => p.canCapture)
+        .length;
+    final totalReports = _permissionsMap.values
+        .where((p) => p.canViewReports)
+        .length;
+    final totalAudit = _permissionsMap.values
+        .where((p) => p.canReviewAudit)
+        .length;
 
     return Directionality(
       textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -307,9 +318,14 @@ class _SuperAdminPrivateLabelPermissionsScreenState
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer.withValues(alpha: 0.5),
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.5,
+                      ),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: colorScheme.primary.withValues(alpha: 0.2),
@@ -349,16 +365,29 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                       ),
                     ),
                   FilledButton.tonalIcon(
-                    onPressed: (filteredUsers.isEmpty || _isBulkProcessing || _isLoadingUsers)
+                    onPressed:
+                        (filteredUsers.isEmpty ||
+                            _isBulkProcessing ||
+                            _isLoadingUsers)
                         ? null
-                        : () => _openBulkActionsModal(context, filteredUsers, isArabic),
+                        : () => _openBulkActionsModal(
+                            context,
+                            filteredUsers,
+                            isArabic,
+                          ),
                     icon: const Icon(Icons.tune_rounded, size: 18),
                     label: Text(
                       isArabic ? 'إجراءات جماعية' : 'Bulk Actions',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
@@ -375,11 +404,16 @@ class _SuperAdminPrivateLabelPermissionsScreenState
             if (_isBulkProcessing)
               Container(
                 margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: colorScheme.primary.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -412,30 +446,33 @@ class _SuperAdminPrivateLabelPermissionsScreenState
             Expanded(
               child: _isLoadingUsers && _loadedUsers.isEmpty
                   ? Center(
-                      child: CircularProgressIndicator(color: colorScheme.primary),
+                      child: CircularProgressIndicator(
+                        color: colorScheme.primary,
+                      ),
                     )
                   : filteredUsers.isEmpty
-                      ? _buildEmptyState(colorScheme, theme, isArabic)
-                      : RefreshIndicator(
-                          onRefresh: _fetchUsers,
-                          child: ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                            itemCount: filteredUsers.length,
-                            separatorBuilder: (_, index) => const SizedBox(height: 10),
-                            itemBuilder: (context, index) {
-                              final user = filteredUsers[index];
-                              final perm = _getPermissionForUser(user);
-                              return _buildUserPermissionCard(
-                                context: context,
-                                colorScheme: colorScheme,
-                                theme: theme,
-                                user: user,
-                                perm: perm,
-                                isArabic: isArabic,
-                              );
-                            },
-                          ),
-                        ),
+                  ? _buildEmptyState(colorScheme, theme, isArabic)
+                  : RefreshIndicator(
+                      onRefresh: _fetchUsers,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                        itemCount: filteredUsers.length,
+                        separatorBuilder: (_, index) =>
+                            const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final user = filteredUsers[index];
+                          final perm = _getPermissionForUser(user);
+                          return _buildUserPermissionCard(
+                            context: context,
+                            colorScheme: colorScheme,
+                            theme: theme,
+                            user: user,
+                            perm: perm,
+                            isArabic: isArabic,
+                          );
+                        },
+                      ),
+                    ),
             ),
           ],
         ),
@@ -512,7 +549,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
         decoration: BoxDecoration(
           color: colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
         ),
         child: Column(
           children: [
@@ -560,13 +599,19 @@ class _SuperAdminPrivateLabelPermissionsScreenState
         controller: _searchController,
         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
         decoration: InputDecoration(
-          hintText: isArabic ? 'بحث بالاسم، الهاتف أو الشركة...' : 'Search by name, phone...',
+          hintText: isArabic
+              ? 'بحث بالاسم، الهاتف أو الشركة...'
+              : 'Search by name, phone...',
           hintStyle: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.normal,
             color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           ),
-          prefixIcon: Icon(Icons.search_rounded, size: 20, color: colorScheme.onSurfaceVariant),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: colorScheme.onSurfaceVariant,
+          ),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded, size: 18),
@@ -645,7 +690,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
         elevation: 3,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
         ),
         onSelected: (val) {
           setState(() => _selectedRoleFilter = val);
@@ -658,17 +705,25 @@ class _SuperAdminPrivateLabelPermissionsScreenState
             child: Row(
               children: [
                 Icon(
-                  isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
                   size: 18,
-                  color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                  color: isSelected
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 10),
                 Text(
                   e.value,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurface,
                   ),
                 ),
               ],
@@ -698,7 +753,11 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(Icons.expand_more_rounded, size: 18, color: colorScheme.onSurfaceVariant),
+              Icon(
+                Icons.expand_more_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -721,7 +780,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
         elevation: 3,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
         ),
         onSelected: (val) {
           setState(() => _selectedStatusFilter = val);
@@ -733,17 +794,25 @@ class _SuperAdminPrivateLabelPermissionsScreenState
             child: Row(
               children: [
                 Icon(
-                  isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
                   size: 18,
-                  color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                  color: isSelected
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 10),
                 Text(
                   e.value,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? colorScheme.primary
+                        : colorScheme.onSurface,
                   ),
                 ),
               ],
@@ -759,7 +828,11 @@ class _SuperAdminPrivateLabelPermissionsScreenState
           ),
           child: Row(
             children: [
-              Icon(Icons.filter_alt_rounded, size: 18, color: colorScheme.secondary),
+              Icon(
+                Icons.filter_alt_rounded,
+                size: 18,
+                color: colorScheme.secondary,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -773,7 +846,11 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(Icons.expand_more_rounded, size: 18, color: colorScheme.onSurfaceVariant),
+              Icon(
+                Icons.expand_more_rounded,
+                size: 18,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -790,7 +867,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
     required bool isArabic,
   }) {
     final hasPerm = perm.hasAnyPermission;
-    final statusColor = hasPerm ? colorScheme.primary : colorScheme.outlineVariant;
+    final statusColor = hasPerm
+        ? colorScheme.primary
+        : colorScheme.outlineVariant;
 
     return Material(
       color: colorScheme.surfaceContainerLow,
@@ -826,7 +905,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                     backgroundColor: colorScheme.primaryContainer,
                     child: Text(
                       (user['displayName'] as String).isNotEmpty
-                          ? (user['displayName'] as String).substring(0, 1).toUpperCase()
+                          ? (user['displayName'] as String)
+                                .substring(0, 1)
+                                .toUpperCase()
                           : '?',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
@@ -853,7 +934,10 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: hasPerm
                                     ? colorScheme.primaryContainer
@@ -875,11 +959,17 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                             PopupMenuButton<String>(
                               padding: EdgeInsets.zero,
                               iconSize: 18,
-                              icon: Icon(Icons.more_vert_rounded, size: 18, color: colorScheme.onSurfaceVariant),
+                              icon: Icon(
+                                Icons.more_vert_rounded,
+                                size: 18,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                               tooltip: 'خيارات سريعة',
                               onSelected: (action) {
-                                if (action == 'grant_all') _setAllPermissionsForUser(user, true);
-                                if (action == 'revoke_all') _setAllPermissionsForUser(user, false);
+                                if (action == 'grant_all')
+                                  _setAllPermissionsForUser(user, true);
+                                if (action == 'revoke_all')
+                                  _setAllPermissionsForUser(user, false);
                               },
                               itemBuilder: (context) => [
                                 const PopupMenuItem(
@@ -888,7 +978,10 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                                     children: [
                                       Icon(Icons.select_all_rounded, size: 16),
                                       SizedBox(width: 8),
-                                      Text('تفعيل الكل', style: TextStyle(fontSize: 12)),
+                                      Text(
+                                        'تفعيل الكل',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -898,7 +991,10 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                                     children: [
                                       Icon(Icons.deselect_rounded, size: 16),
                                       SizedBox(width: 8),
-                                      Text('تعطيل الكل', style: TextStyle(fontSize: 12)),
+                                      Text(
+                                        'تعطيل الكل',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -910,7 +1006,11 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                         Row(
                           children: [
                             if ((user['phoneNumber'] as String).isNotEmpty) ...[
-                              Icon(Icons.phone_iphone_rounded, size: 13, color: colorScheme.onSurfaceVariant),
+                              Icon(
+                                Icons.phone_iphone_rounded,
+                                size: 13,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 user['phoneNumber'] ?? '',
@@ -922,7 +1022,11 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                               const SizedBox(width: 10),
                             ],
                             if ((user['companyName'] as String).isNotEmpty) ...[
-                              Icon(Icons.business_rounded, size: 13, color: colorScheme.onSurfaceVariant),
+                              Icon(
+                                Icons.business_rounded,
+                                size: 13,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
@@ -1039,8 +1143,12 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                     label,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                      color: isActive ? activeColor : colorScheme.onSurfaceVariant,
+                      fontWeight: isActive
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: isActive
+                          ? activeColor
+                          : colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1060,7 +1168,11 @@ class _SuperAdminPrivateLabelPermissionsScreenState
     );
   }
 
-  Widget _buildEmptyState(ColorScheme colorScheme, ThemeData theme, bool isArabic) {
+  Widget _buildEmptyState(
+    ColorScheme colorScheme,
+    ThemeData theme,
+    bool isArabic,
+  ) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -1073,19 +1185,27 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                 color: colorScheme.primaryContainer.withValues(alpha: 0.4),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.people_outline_rounded, size: 40, color: colorScheme.primary),
+              child: Icon(
+                Icons.people_outline_rounded,
+                size: 40,
+                color: colorScheme.primary,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
               isArabic ? 'لا توجد نتائج مطابقة' : 'No matching users found',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               isArabic
                   ? 'جرب تغيير معايير البحث أو تصنيف الأدوار أعلاه'
                   : 'Try changing search terms or role filters above',
-              style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -1108,7 +1228,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
       showDialog(
         context: context,
         builder: (_) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
@@ -1162,12 +1284,15 @@ class _SuperAdminPrivateLabelPermissionsScreenState
     final isDesktop = MediaQuery.of(context).size.width >= 768;
 
     // Calculate current stats on these filtered users
-    final activeCapture =
-        users.where((u) => _getPermissionForUser(u).canCapture).length;
-    final activeReports =
-        users.where((u) => _getPermissionForUser(u).canViewReports).length;
-    final activeAudit =
-        users.where((u) => _getPermissionForUser(u).canReviewAudit).length;
+    final activeCapture = users
+        .where((u) => _getPermissionForUser(u).canCapture)
+        .length;
+    final activeReports = users
+        .where((u) => _getPermissionForUser(u).canViewReports)
+        .length;
+    final activeAudit = users
+        .where((u) => _getPermissionForUser(u).canReviewAudit)
+        .length;
 
     Widget contentBuilder(BuildContext ctx) {
       return _BulkActionsSheetContent(
@@ -1199,7 +1324,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
       showDialog(
         context: context,
         builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Container(
             constraints: const BoxConstraints(maxWidth: 540),
@@ -1218,9 +1345,7 @@ class _SuperAdminPrivateLabelPermissionsScreenState
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              contentBuilder(ctx),
-            ],
+            children: [contentBuilder(ctx)],
           ),
         ),
       );
@@ -1250,7 +1375,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
     if (confirmed != true || !mounted) return;
 
     setState(() => _isBulkProcessing = true);
-    final previousPermissions = Map<String, PrivateLabelPermissions>.from(_permissionsMap);
+    final previousPermissions = Map<String, PrivateLabelPermissions>.from(
+      _permissionsMap,
+    );
 
     // Build updated permissions list
     final updatedList = buildUpdatedList();
@@ -1293,12 +1420,19 @@ class _SuperAdminPrivateLabelPermissionsScreenState
   }
 
   void _bulkToggleCapture(
-      List<Map<String, dynamic>> users, bool enable, bool isArabic) {
+    List<Map<String, dynamic>> users,
+    bool enable,
+    bool isArabic,
+  ) {
     final now = DateTime.now();
     final count = users.length;
     final action = enable
-        ? (isArabic ? 'تفعيل التوثيق الميداني للجميع' : 'Enable Capture for All')
-        : (isArabic ? 'إيقاف التوثيق الميداني للجميع' : 'Disable Capture for All');
+        ? (isArabic
+              ? 'تفعيل التوثيق الميداني للجميع'
+              : 'Enable Capture for All')
+        : (isArabic
+              ? 'إيقاف التوثيق الميداني للجميع'
+              : 'Disable Capture for All');
 
     _executeBulkPermissionUpdate(
       targetUsers: users,
@@ -1333,7 +1467,10 @@ class _SuperAdminPrivateLabelPermissionsScreenState
   }
 
   void _bulkToggleReports(
-      List<Map<String, dynamic>> users, bool enable, bool isArabic) {
+    List<Map<String, dynamic>> users,
+    bool enable,
+    bool isArabic,
+  ) {
     final now = DateTime.now();
     final count = users.length;
     final action = enable
@@ -1373,12 +1510,17 @@ class _SuperAdminPrivateLabelPermissionsScreenState
   }
 
   void _bulkToggleAudit(
-      List<Map<String, dynamic>> users, bool enable, bool isArabic) {
+    List<Map<String, dynamic>> users,
+    bool enable,
+    bool isArabic,
+  ) {
     final now = DateTime.now();
     final count = users.length;
     final action = enable
         ? (isArabic ? 'تفعيل الاعتمادات للجميع' : 'Enable Audit Review for All')
-        : (isArabic ? 'إيقاف الاعتمادات للجميع' : 'Disable Audit Review for All');
+        : (isArabic
+              ? 'إيقاف الاعتمادات للجميع'
+              : 'Disable Audit Review for All');
 
     _executeBulkPermissionUpdate(
       targetUsers: users,
@@ -1413,12 +1555,19 @@ class _SuperAdminPrivateLabelPermissionsScreenState
   }
 
   void _bulkSetAll(
-      List<Map<String, dynamic>> users, bool enableAll, bool isArabic) {
+    List<Map<String, dynamic>> users,
+    bool enableAll,
+    bool isArabic,
+  ) {
     final now = DateTime.now();
     final count = users.length;
     final action = enableAll
-        ? (isArabic ? 'منح كافة الصلاحيات للكل' : 'Grant All Permissions to All')
-        : (isArabic ? 'تعطيل كافة الصلاحيات للكل' : 'Revoke All Permissions from All');
+        ? (isArabic
+              ? 'منح كافة الصلاحيات للكل'
+              : 'Grant All Permissions to All')
+        : (isArabic
+              ? 'تعطيل كافة الصلاحيات للكل'
+              : 'Revoke All Permissions from All');
 
     _executeBulkPermissionUpdate(
       targetUsers: users,
@@ -1468,9 +1617,13 @@ class _SuperAdminPrivateLabelPermissionsScreenState
       builder: (ctx) => Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           icon: Icon(
-            isDestructive ? Icons.warning_amber_rounded : Icons.help_outline_rounded,
+            isDestructive
+                ? Icons.warning_amber_rounded
+                : Icons.help_outline_rounded,
             size: 36,
             color: isDestructive ? cs.error : cs.primary,
           ),
@@ -1497,7 +1650,9 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                     onPressed: () => Navigator.of(ctx).pop(false),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       side: BorderSide(color: cs.outlineVariant),
                     ),
                     child: Text(isArabic ? 'إلغاء' : 'Cancel'),
@@ -1509,9 +1664,13 @@ class _SuperAdminPrivateLabelPermissionsScreenState
                     onPressed: () => Navigator.of(ctx).pop(true),
                     style: FilledButton.styleFrom(
                       backgroundColor: isDestructive ? cs.error : cs.primary,
-                      foregroundColor: isDestructive ? cs.onError : cs.onPrimary,
+                      foregroundColor: isDestructive
+                          ? cs.onError
+                          : cs.onPrimary,
                       minimumSize: const Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     child: Text(confirmLabel),
                   ),
@@ -1567,8 +1726,11 @@ class _UserPermissionsDetailContentState
       userName: widget.user['displayName'] ?? widget.initialPerm.userName,
       phoneNumber: widget.user['phoneNumber'] ?? widget.initialPerm.phoneNumber,
       userRole: widget.user['role'] ?? widget.initialPerm.userRole,
-      organizationUID: widget.user['organizationUID'] ?? widget.initialPerm.organizationUID,
-      organizationName: widget.user['organizationName'] ?? widget.initialPerm.organizationName,
+      organizationUID:
+          widget.user['organizationUID'] ?? widget.initialPerm.organizationUID,
+      organizationName:
+          widget.user['organizationName'] ??
+          widget.initialPerm.organizationName,
       companyUID: widget.user['companyUID'] ?? widget.initialPerm.companyUID,
       companyName: widget.user['companyName'] ?? widget.initialPerm.companyName,
       canCapture: _canCapture,
@@ -1620,7 +1782,9 @@ class _UserPermissionsDetailContentState
                 backgroundColor: colorScheme.primaryContainer,
                 child: Text(
                   (user['displayName'] as String).isNotEmpty
-                      ? (user['displayName'] as String).substring(0, 1).toUpperCase()
+                      ? (user['displayName'] as String)
+                            .substring(0, 1)
+                            .toUpperCase()
                       : '?',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -1675,10 +1839,20 @@ class _UserPermissionsDetailContentState
                 color: colorScheme.tertiaryContainer,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.camera_alt_rounded, color: colorScheme.onTertiaryContainer, size: 20),
+              child: Icon(
+                Icons.camera_alt_rounded,
+                color: colorScheme.onTertiaryContainer,
+                size: 20,
+              ),
             ),
-            title: const Text('التوثيق الميداني وتصوير المنتجات', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            subtitle: const Text('تصوير المنتجات على الرف وبطاقات الأسعار وتسجيل أيام الراحة', style: TextStyle(fontSize: 11)),
+            title: const Text(
+              'التوثيق الميداني وتصوير المنتجات',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
+            subtitle: const Text(
+              'تصوير المنتجات على الرف وبطاقات الأسعار وتسجيل أيام الراحة',
+              style: TextStyle(fontSize: 11),
+            ),
             value: _canCapture,
             onChanged: (val) => setState(() => _canCapture = val),
           ),
@@ -1692,10 +1866,20 @@ class _UserPermissionsDetailContentState
                 color: colorScheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.analytics_rounded, color: colorScheme.onSecondaryContainer, size: 20),
+              child: Icon(
+                Icons.analytics_rounded,
+                color: colorScheme.onSecondaryContainer,
+                size: 20,
+              ),
             ),
-            title: const Text('شاشة تقارير Private Label', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            subtitle: const Text('متابعة نسب الإنجاز الشهرية، ترتيب الفروع ومعدلات التغطية', style: TextStyle(fontSize: 11)),
+            title: const Text(
+              'شاشة تقارير Private Label',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
+            subtitle: const Text(
+              'متابعة نسب الإنجاز الشهرية، ترتيب الفروع ومعدلات التغطية',
+              style: TextStyle(fontSize: 11),
+            ),
             value: _canViewReports,
             onChanged: (val) => setState(() => _canViewReports = val),
           ),
@@ -1709,10 +1893,20 @@ class _UserPermissionsDetailContentState
                 color: colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(Icons.fact_check_rounded, color: colorScheme.onPrimaryContainer, size: 20),
+              child: Icon(
+                Icons.fact_check_rounded,
+                color: colorScheme.onPrimaryContainer,
+                size: 20,
+              ),
             ),
-            title: const Text('شاشة تدقيق واعتماد التوثيقات', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-            subtitle: const Text('مراجعة توثيقات المسوقين، اعتمادها، وتعديل بطاقات الأسعار', style: TextStyle(fontSize: 11)),
+            title: const Text(
+              'شاشة تدقيق واعتماد التوثيقات',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+            ),
+            subtitle: const Text(
+              'مراجعة توثيقات المسوقين، اعتمادها، وتعديل بطاقات الأسعار',
+              style: TextStyle(fontSize: 11),
+            ),
             value: _canReviewAudit,
             onChanged: (val) => setState(() => _canReviewAudit = val),
           ),
@@ -1800,7 +1994,11 @@ class _UserPermissionsDetailContentState
                             : Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.save_rounded, size: 18, color: colorScheme.onPrimary),
+                                  Icon(
+                                    Icons.save_rounded,
+                                    size: 18,
+                                    color: colorScheme.onPrimary,
+                                  ),
                                   const SizedBox(width: 6),
                                   Text(
                                     'حفظ الصلاحيات',
@@ -1883,7 +2081,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isArabic ? 'إجراءات جماعية للصلاحيات' : 'Bulk Permissions Actions',
+                        isArabic
+                            ? 'إجراءات جماعية للصلاحيات'
+                            : 'Bulk Permissions Actions',
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
@@ -1917,7 +2117,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                border: Border.all(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -1929,7 +2131,11 @@ class _BulkActionsSheetContent extends StatelessWidget {
                     color: colorScheme.tertiary,
                     colorScheme: colorScheme,
                   ),
-                  Container(width: 1, height: 20, color: colorScheme.outlineVariant),
+                  Container(
+                    width: 1,
+                    height: 20,
+                    color: colorScheme.outlineVariant,
+                  ),
                   _buildQuickPill(
                     icon: Icons.analytics_rounded,
                     label: isArabic ? 'التقارير' : 'Reports',
@@ -1937,7 +2143,11 @@ class _BulkActionsSheetContent extends StatelessWidget {
                     color: colorScheme.secondary,
                     colorScheme: colorScheme,
                   ),
-                  Container(width: 1, height: 20, color: colorScheme.outlineVariant),
+                  Container(
+                    width: 1,
+                    height: 20,
+                    color: colorScheme.outlineVariant,
+                  ),
                   _buildQuickPill(
                     icon: Icons.fact_check_rounded,
                     label: isArabic ? 'الاعتمادات' : 'Audit',
@@ -1956,7 +2166,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
               colorScheme: colorScheme,
               icon: Icons.camera_alt_rounded,
               iconColor: colorScheme.tertiary,
-              title: isArabic ? 'صلاحية التوثيق الميداني' : 'Field Capture Permission',
+              title: isArabic
+                  ? 'صلاحية التوثيق الميداني'
+                  : 'Field Capture Permission',
               subtitle: isArabic
                   ? 'التقاط وتسجيل صور عروض ومواد Private Label'
                   : 'Capture and upload field display photos',
@@ -1973,7 +2185,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
               colorScheme: colorScheme,
               icon: Icons.analytics_rounded,
               iconColor: colorScheme.secondary,
-              title: isArabic ? 'صلاحية شاشة التقارير' : 'Reports Screen Permission',
+              title: isArabic
+                  ? 'صلاحية شاشة التقارير'
+                  : 'Reports Screen Permission',
               subtitle: isArabic
                   ? 'استعراض الإحصائيات الشهرية ونسب إنجاز التوثيق'
                   : 'View monthly completion statistics and reports',
@@ -1990,7 +2204,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
               colorScheme: colorScheme,
               icon: Icons.fact_check_rounded,
               iconColor: colorScheme.primary,
-              title: isArabic ? 'صلاحية شاشة الاعتمادات' : 'Audit Review Permission',
+              title: isArabic
+                  ? 'صلاحية شاشة الاعتمادات'
+                  : 'Audit Review Permission',
               subtitle: isArabic
                   ? 'مراجعة وتدقيق الصور وقبول أو رفض التوثيق'
                   : 'Review display photos and accept/reject audits',
@@ -2014,11 +2230,20 @@ class _BulkActionsSheetContent extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.stars_rounded, size: 18, color: colorScheme.primary),
+                      Icon(
+                        Icons.stars_rounded,
+                        size: 18,
+                        color: colorScheme.primary,
+                      ),
                       const SizedBox(width: 8),
                       Text(
-                        isArabic ? 'إجراءات شاملة (كافة الصلاحيات)' : 'Master Actions (All Permissions)',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        isArabic
+                            ? 'إجراءات شاملة (كافة الصلاحيات)'
+                            : 'Master Actions (All Permissions)',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -2049,7 +2274,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      isArabic ? 'تفعيل الكل للجميع' : 'Grant All to All',
+                                      isArabic
+                                          ? 'تفعيل الكل للجميع'
+                                          : 'Grant All to All',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -2083,7 +2310,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      isArabic ? 'إيقاف الكل للجميع' : 'Revoke All from All',
+                                      isArabic
+                                          ? 'إيقاف الكل للجميع'
+                                          : 'Revoke All from All',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -2175,12 +2404,18 @@ class _BulkActionsSheetContent extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2190,8 +2425,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (activeCount > 0 ? iconColor : colorScheme.outlineVariant)
-                      .withValues(alpha: 0.12),
+                  color:
+                      (activeCount > 0 ? iconColor : colorScheme.outlineVariant)
+                          .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -2199,7 +2435,9 @@ class _BulkActionsSheetContent extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: activeCount > 0 ? iconColor : colorScheme.onSurfaceVariant,
+                    color: activeCount > 0
+                        ? iconColor
+                        : colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -2226,8 +2464,11 @@ class _BulkActionsSheetContent extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.check_circle_outline_rounded,
-                                size: 16, color: colorScheme.primary),
+                            Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 16,
+                              color: colorScheme.primary,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               isArabic ? 'تفعيل للجميع' : 'Enable for All',
@@ -2258,8 +2499,11 @@ class _BulkActionsSheetContent extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.cancel_outlined,
-                                size: 16, color: colorScheme.onSurfaceVariant),
+                            Icon(
+                              Icons.cancel_outlined,
+                              size: 16,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               isArabic ? 'إيقاف للجميع' : 'Disable for All',

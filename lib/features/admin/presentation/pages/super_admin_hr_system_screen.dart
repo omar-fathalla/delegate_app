@@ -20,10 +20,7 @@ import 'package:material_ui/material_ui.dart';
 class SuperAdminHRSystemScreen extends StatelessWidget {
   final Delegate delegate;
 
-  const SuperAdminHRSystemScreen({
-    super.key,
-    required this.delegate,
-  });
+  const SuperAdminHRSystemScreen({super.key, required this.delegate});
 
   @override
   Widget build(BuildContext context) {
@@ -80,10 +77,17 @@ class SuperAdminHRSystemScreen extends StatelessWidget {
                   _HRHeaderBanner(delegate: delegate),
                   const SizedBox(height: 20),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
                     child: Row(
                       children: [
-                        Icon(Icons.dashboard_customize_rounded, size: 20, color: cs.primary),
+                        Icon(
+                          Icons.dashboard_customize_rounded,
+                          size: 20,
+                          color: cs.primary,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'أقسام ووحدات الموارد البشرية',
@@ -114,16 +118,15 @@ class SuperAdminHRSystemScreen extends StatelessWidget {
     return [
       _HRModuleItem(
         title: 'سجل الحضور والانصراف',
-        subtitle: 'متابعة سجلات الحضور والانصراف اليومية للمناديب والموظفين، ساعات العمل، ومطابقة النطاق الجغرافي.',
+        subtitle:
+            'متابعة سجلات الحضور والانصراف اليومية للمناديب والموظفين، ساعات العمل، ومطابقة النطاق الجغرافي.',
         icon: Icons.co_present_rounded,
         accentColor: Theme.of(context).colorScheme.primary,
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => HRAttendanceScreen(
-                hrDelegate: delegate,
-                showAppBar: true,
-              ),
+              builder: (_) =>
+                  HRAttendanceScreen(hrDelegate: delegate, showAppBar: true),
             ),
           );
         },
@@ -131,22 +134,22 @@ class SuperAdminHRSystemScreen extends StatelessWidget {
       _HRModuleItem(
         title: AppLocalizations.of(context)!.liveTrackingTitle,
         badgeLabel: 'مباشر',
-        subtitle: 'المراقبة الحية لمواقع المناديب والمروجين على الخريطة، متابعة خطوط السير والتواجد في الفروع لحظياً.',
+        subtitle:
+            'المراقبة الحية لمواقع المناديب والمروجين على الخريطة، متابعة خطوط السير والتواجد في الفروع لحظياً.',
         icon: Icons.radar_rounded,
         accentColor: Colors.teal,
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => DelegateTrackingScreen(
-                adminDelegate: delegate,
-              ),
+              builder: (_) => DelegateTrackingScreen(adminDelegate: delegate),
             ),
           );
         },
       ),
       _HRModuleItem(
         title: 'طلبات الإجازات والأعذار',
-        subtitle: 'مراجعة واعتماد طلبات الإجازات السنوية والمرضية وأعذار الغياب، ومتابعة أرصدة الإجازات المتاحة.',
+        subtitle:
+            'مراجعة واعتماد طلبات الإجازات السنوية والمرضية وأعذار الغياب، ومتابعة أرصدة الإجازات المتاحة.',
         icon: Icons.event_note_rounded,
         accentColor: Theme.of(context).colorScheme.tertiary,
         // A factory, not a stream: the card creates it once (TAS-90).
@@ -165,7 +168,8 @@ class SuperAdminHRSystemScreen extends StatelessWidget {
       ),
       _HRModuleItem(
         title: 'مسير الرواتب والعمولات',
-        subtitle: 'احتساب أيام وساعات العمل الفعلية، مسيرات الرواتب الشهرية، الحوافز، والخصومات المعتمدة.',
+        subtitle:
+            'احتساب أيام وساعات العمل الفعلية، مسيرات الرواتب الشهرية، الحوافز، والخصومات المعتمدة.',
         icon: Icons.account_balance_wallet_rounded,
         accentColor: const Color(0xFF2E7D32), // Elegant green
         onTap: () {
@@ -181,7 +185,8 @@ class SuperAdminHRSystemScreen extends StatelessWidget {
       ),
       _HRModuleItem(
         title: 'سجل تعديلات الحضور والانصراف',
-        subtitle: 'سجل تدقيق شامل ومؤرشف لكافة التعديلات الإدارية والاستثنائية التي تمت على أوقات الحضور والانصراف.',
+        subtitle:
+            'سجل تدقيق شامل ومؤرشف لكافة التعديلات الإدارية والاستثنائية التي تمت على أوقات الحضور والانصراف.',
         icon: Icons.history_edu_rounded,
         accentColor: Theme.of(context).colorScheme.secondary,
         onTap: () {
@@ -255,6 +260,7 @@ class _HRModuleItem {
   final IconData icon;
   final Color accentColor;
   final VoidCallback onTap;
+
   /// Creates the live badge count. Called once per [badgeStreamKey] by the
   /// card, not on every build (TAS-90).
   final Stream<int> Function()? badgeStream;
@@ -298,9 +304,7 @@ class _HRModuleCardState extends State<_HRModuleCard> {
         duration: AppMotionDurations.short3,
         curve: AppMotionCurves.standard,
         decoration: BoxDecoration(
-          color: _isHovered
-              ? cs.surfaceContainerHigh
-              : cs.surfaceContainerLow,
+          color: _isHovered ? cs.surfaceContainerHigh : cs.surfaceContainerLow,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: _isHovered
@@ -333,12 +337,13 @@ class _HRModuleCardState extends State<_HRModuleCard> {
                   right: isArabic ? 0 : null,
                   left: isArabic ? null : 0,
                   width: 4,
-                  child: Container(
-                    color: item.accentColor,
-                  ),
+                  child: Container(color: item.accentColor),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -388,7 +393,9 @@ class _HRModuleCardState extends State<_HRModuleCard> {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: item.accentColor.withValues(alpha: 0.15),
+                                      color: item.accentColor.withValues(
+                                        alpha: 0.15,
+                                      ),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
@@ -408,7 +415,8 @@ class _HRModuleCardState extends State<_HRModuleCard> {
                                     create: item.badgeStream!,
                                     builder: (context, snapshot) {
                                       final count = snapshot.data ?? 0;
-                                      if (count <= 0) return const SizedBox.shrink();
+                                      if (count <= 0)
+                                        return const SizedBox.shrink();
                                       return Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 7,
@@ -416,7 +424,9 @@ class _HRModuleCardState extends State<_HRModuleCard> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: cs.error,
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
                                         child: Text(
                                           '$count جديد',
@@ -452,11 +462,15 @@ class _HRModuleCardState extends State<_HRModuleCard> {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                          color: cs.surfaceContainerHighest.withValues(
+                            alpha: 0.5,
+                          ),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          isArabic ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                          isArabic
+                              ? Icons.chevron_left_rounded
+                              : Icons.chevron_right_rounded,
                           size: 20,
                           color: cs.onSurfaceVariant,
                         ),
@@ -488,9 +502,7 @@ class _HRHeaderBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: cs.primary.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
         boxShadow: [
           BoxShadow(
             color: cs.primary.withValues(alpha: 0.04),
@@ -506,10 +518,7 @@ class _HRHeaderBanner extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  cs.primary,
-                  cs.tertiary,
-                ],
+                colors: [cs.primary, cs.tertiary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -537,7 +546,10 @@ class _HRHeaderBanner extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: cs.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),

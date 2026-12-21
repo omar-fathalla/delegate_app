@@ -7,40 +7,41 @@ import 'package:flutter_test/flutter_test.dart';
 /// auto chain switch (TAS-245) were gone until the next login.
 void main() {
   Delegate copy(String id, String org, {String name = ''}) => Delegate(
-        uid: id,
-        firstName: 'مندوب',
-        middleName: '',
-        lastName: 'وهمي',
-        fullName: 'مندوب وهمي',
-        nationalityID: '',
-        motherName: '',
-        city: '',
-        phoneNumber: '01000000000',
-        gender: DelegateGender.female,
-        position: DelegatePosition.promoter,
-        paymentAmount: 0,
-        birthDate: DateTime(1995),
-        organizationUID: org,
-        organizationName: name.isEmpty ? org : name,
-        companyUID: 'co',
-        companyName: 'شركة',
-        status: DelegateStatus.active,
-        delegatePublicId: '',
-        allReceiptCodes: const [],
-        createdAt: DateTime(2026),
-        createdBy: 'seed',
-        hasPendingUpdate: false,
-        isDeductedFromCompany: false,
-        isPrinted: false,
-        isProfileComplete: true,
-        numberOfDocuments: 0,
-        version: 1,
-        documents: const [],
-        role: UserRole.delegate,
-      );
+    uid: id,
+    firstName: 'مندوب',
+    middleName: '',
+    lastName: 'وهمي',
+    fullName: 'مندوب وهمي',
+    nationalityID: '',
+    motherName: '',
+    city: '',
+    phoneNumber: '01000000000',
+    gender: DelegateGender.female,
+    position: DelegatePosition.promoter,
+    paymentAmount: 0,
+    birthDate: DateTime(1995),
+    organizationUID: org,
+    organizationName: name.isEmpty ? org : name,
+    companyUID: 'co',
+    companyName: 'شركة',
+    status: DelegateStatus.active,
+    delegatePublicId: '',
+    allReceiptCodes: const [],
+    createdAt: DateTime(2026),
+    createdBy: 'seed',
+    hasPendingUpdate: false,
+    isDeductedFromCompany: false,
+    isPrinted: false,
+    isProfileComplete: true,
+    numberOfDocuments: 0,
+    version: 1,
+    documents: const [],
+    role: UserRole.delegate,
+  );
 
   final three = [copy('d1', 'o1'), copy('d2', 'o2'), copy('d3', 'o3')];
-  List<String> orgs(List<Delegate> l) => l.map((d) => d.organizationUID).toList();
+  List<String> orgs(List<Delegate> l) =>
+      l.map((d) => d.organizationUID).toList();
 
   test('(a) the cache fallback returns one chain: the saved three stay', () {
     final merged = mergeDelegateChains(
@@ -61,15 +62,18 @@ void main() {
     expect(orgs(merged), ['o1', 'o2', 'o3']);
   });
 
-  test('(c) the server answers without a chain (removed / suspended): it goes', () {
-    final merged = mergeDelegateChains(
-      cached: three,
-      fresh: [copy('d1', 'o1'), copy('d3', 'o3')],
-      fromServer: true,
-      allowedIds: {'d1', 'd2', 'd3'},
-    );
-    expect(orgs(merged), ['o1', 'o3']);
-  });
+  test(
+    '(c) the server answers without a chain (removed / suspended): it goes',
+    () {
+      final merged = mergeDelegateChains(
+        cached: three,
+        fresh: [copy('d1', 'o1'), copy('d3', 'o3')],
+        fromServer: true,
+        allowedIds: {'d1', 'd2', 'd3'},
+      );
+      expect(orgs(merged), ['o1', 'o3']);
+    },
+  );
 
   test('(d) a phone match sign-in did not allow is not added', () {
     final merged = mergeDelegateChains(
@@ -91,14 +95,17 @@ void main() {
     expect(orgs(merged), ['o1', 'o2', 'o3', 'o4']);
   });
 
-  test('allow list unknown: nothing new is added, nothing dropped from a cache read', () {
-    final merged = mergeDelegateChains(
-      cached: three,
-      fresh: [copy('d1', 'o1'), copy('d4', 'o4')],
-      fromServer: false,
-    );
-    expect(orgs(merged), ['o1', 'o2', 'o3']);
-  });
+  test(
+    'allow list unknown: nothing new is added, nothing dropped from a cache read',
+    () {
+      final merged = mergeDelegateChains(
+        cached: three,
+        fresh: [copy('d1', 'o1'), copy('d4', 'o4')],
+        fromServer: false,
+      );
+      expect(orgs(merged), ['o1', 'o2', 'o3']);
+    },
+  );
 
   test('a known chain takes the fresh copy (new name)', () {
     final merged = mergeDelegateChains(
@@ -110,7 +117,10 @@ void main() {
   });
 
   test('nothing read: the cached list stays', () {
-    expect(mergeDelegateChains(cached: three, fresh: const [], fromServer: true), three);
+    expect(
+      mergeDelegateChains(cached: three, fresh: const [], fromServer: true),
+      three,
+    );
   });
 
   test('never empty out of a non-empty answer', () {

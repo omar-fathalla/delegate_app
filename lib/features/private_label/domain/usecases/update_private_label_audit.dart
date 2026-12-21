@@ -28,7 +28,8 @@ class UpdateAuditParams {
   });
 }
 
-class UpdatePrivateLabelAudit implements UseCase<PrivateLabelAudit, UpdateAuditParams> {
+class UpdatePrivateLabelAudit
+    implements UseCase<PrivateLabelAudit, UpdateAuditParams> {
   final PrivateLabelRepository repository;
 
   UpdatePrivateLabelAudit(this.repository);

@@ -584,8 +584,10 @@ return r in superAdminRoleList()
 || (co != '' && (d.get('companyUID', '') == co || d.get('companyId', '') == co)
 && r in staffRoleListCompany())
 || (!(r in ['', 'delegate'])
-&& ((u.get('phoneNumber', '') != '' && d.get('phoneNumber', '') == u.get('phoneNumber', ''))
-|| (u.get('email', '') != '' && d.get('email', '') == u.get('email', ''))));
+&& ((u.get('phoneNumber', '') is string && u.get('phoneNumber', '') != ''
+&& d.get('phoneNumber', '') == u.get('phoneNumber', ''))
+|| (u.get('email', '') is string && u.get('email', '') != ''
+&& d.get('email', '') == u.get('email', ''))));
 }
 function companyStaffWriterRoleList() {
 return companyAdminHrRoles();
@@ -696,18 +698,18 @@ isGlobalStaff() ||
 (isOrgScopedStaff() && orgScoped()) ||
 (isCompanyScopedStaff() && companyScoped())
 );
+function ownUserByField(key) {
+let v = userDoc().get(key, '');
+return v is string && v != '' && resource.data.get(key, '') == v;
+}
 allow list: if signedIn() && (staffToken()
 ? staffUsersListOk()
 : (
 isGlobalStaff() ||
 (isOrgScopedStaff() && orgScoped()) ||
 (isCompanyScopedStaff() && companyScoped()) ||
-(userExists()
-&& userDoc().keys().hasAll(['phoneNumber'])
-&& resource.data.phoneNumber == userDoc().phoneNumber) ||
-(userExists()
-&& userDoc().keys().hasAll(['email'])
-&& resource.data.email == userDoc().email)
+(userExists() && ownUserByField('phoneNumber')) ||
+(userExists() && ownUserByField('email'))
 ));
 allow create: if signedIn() && noSecretsCreate()
 && usersCreateOk(userRole(), callerOrg(), callerCompany(), request.resource.data);
@@ -1027,17 +1029,21 @@ return d.get('status', '') == 'pending'
 && d.get('companyUID', '') == compId
 && d.get('organizationUID', '') == orgId;
 }
-allow create: if signedIn() && photoCreateDataOk(orgId, compId) && (staffToken()
-? (request.resource.data.get('requestedBy', '') == request.auth.uid
-&& staffTargetOk(orgId, compId, true))
-: (delegateInOrg(orgId) && delegateInCompany(compId)
-&& ownsDelegateId(request.resource.data.get('requestedBy', ''))));
+function photoRequesterOk(rb) {
+return staffToken()
+? (rb == request.auth.uid && staffTargetOk(orgId, compId, true))
+: (delegateInOrg(orgId) && delegateInCompany(compId) && ownsDelegateId(rb));
+}
+allow create: if signedIn() && photoCreateDataOk(orgId, compId)
+&& photoRequesterOk(request.resource.data.get('requestedBy', ''));
 allow update: if signedIn() && (
 photoScheduleEditOnNested(orgId, compId)
 || photoPromotionReviewOnNested(orgId, compId)
 || isGlobalStaff()
 );
 allow delete: if isGlobalStaff() || photoPromotionDeleteOnNested(orgId, compId);
+allow delete: if signedIn() && resource.data.get('status', '') == 'pending'
+&& photoRequesterOk(resource.data.get('requestedBy', ''));
 match /captured_photos/{photoId} {
 function capturedPhotoTimeOk() {
 let end = get(/databases/$(database)/documents/organizations/$(orgId)/companies/$(compId)/photo_permissions/$(permissionId)).data.get('endDate', null);
@@ -1053,6 +1059,7 @@ allow create: if signedIn() && (staffToken()
 && ownsDelegateId(request.resource.data.get('delegateUID', ''))
 && capturedPhotoTimeOk()));
 allow update: if false;
+allow read: if signedIn() && staffToken() && staffTargetOk(orgId, compId, false);
 allow delete: if canManageNestedDelegate(orgId, compId)
 && !roleIs(['marketing']);
 }
@@ -1885,15 +1892,42 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 ? (!isPrivilegedStaffAlert() || canReadNotificationGeneral())
 : resource.data.get('delegateUid', '') in roleBroadcastTargets()
 ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
-: staffToken() && isOrgScopedStaff() && !orgScoped()
-? canReadNotificationOtherChain()
+: staffToken()
+? (isCompanyBroadcastTarget()
+? canReadCompanyBroadcastStaff(userRole())
+: canReadNotificationStaff(userRole()))
 : canReadNotificationGeneral());
 }
-function canReadNotificationOtherChain() {
+function isCompanyBroadcastTarget() {
+let t = resource.data.get('delegateUid', '');
+return t is string && t.matches('company_.+');
+}
+function canReadCompanyBroadcastStaff(r) {
+let co = callerCompany();
+return r in staffRoleListGlobal()
+|| (r in staffRoleListCompany() && co != ''
+&& resource.data.delegateUid == 'company_' + co);
+}
+function canReadNotificationStaff(r) {
+return r in staffRoleListGlobal()
+|| (r in orgAdminRoleList().concat(marketingRoles())
+? canReadNotificationOrgStaff()
+: (r in staffRoleListCompany() && !companyScoped())
+? canReadNotificationOtherCompany()
+: canReadNotificationGeneral());
+}
+function canReadNotificationOrgStaff() {
+return !isPrivilegedStaffAlert() && userExists() && notifSentToCallerPhone();
+}
+function canReadNotificationOtherCompany() {
+let co = callerCompany();
+return !isPrivilegedStaffAlert() && (
+(co != '' && resource.data.get('delegateUid', '') in ['company_' + co, 'supervisor_' + co])
+|| (userExists() && notifSentToCallerPhone()));
+}
+function notifSentToCallerPhone() {
 let p = userDoc().get('phoneNumber', '');
-return !isPrivilegedStaffAlert() && userExists()
-&& p is string && p != ''
-&& resource.data.get('phoneNumber', '') == p;
+return p is string && p != '' && resource.data.get('phoneNumber', '') == p;
 }
 function canReadNotificationGeneral() {
 let co = callerCompany();
@@ -1913,8 +1947,7 @@ resource.data.get('delegateUid', '') == 'all'
 || (cs && resource.data.delegateUid == 'supervisor_' + co)
 || (cs && resource.data.delegateUid == 'all_company_supervisors' && csc)
 || (cs && csc)
-|| (isOrgScopedStaff() && orgScoped())
-|| (userExists() && userDoc().keys().hasAll(['phoneNumber']) && resource.data.phoneNumber == userDoc().phoneNumber)
+|| (userExists() && notifSentToCallerPhone())
 || (r in superAdminRoleList() && resource.data.delegateUid in ['super-admin', 'super_admin', 'superAdmin', 'role_super_admin'])
 || (r in techRoleList() && resource.data.delegateUid in ['technicalSupport', 'technical-support', 'technical_support', 'role_technical_support'])
 || (r in orgAdminRoleList() && resource.data.delegateUid in ['organizationAdmin', 'organization-admin', 'organization_admin'])
@@ -1946,6 +1979,7 @@ let d = request.resource.data;
 let co = dataHasString(d, 'companyUID') ? d.companyUID
 : (dataHasString(d, 'companyId') ? d.companyId : '');
 return isDelegate()
+&& d.get('type', '') != 'mock_location_alert'
 && dataHasString(d, 'createdBy')
 && isSelfId(d.createdBy)
 && co != ''
@@ -2043,15 +2077,20 @@ ownsDelegateId(tokenId) || isGlobalStaff()
 );
 allow create, update, delete: if signedIn() && ownsDelegateId(tokenId);
 match /devices/{deviceId} {
+function okTarget(d, k, max) {
+return !(k in d) || (d[k] is string && d[k].size() > 0 && d[k].size() <= max);
+}
+function okDevice(d) {
+return d.keys().hasOnly(['token', 'fid', 'platform', 'updatedAt'])
+&& (('token' in d) != ('fid' in d))
+&& okTarget(d, 'token', 4096)
+&& okTarget(d, 'fid', 256)
+&& (!('platform' in d) || d.platform in ['android', 'ios']);
+}
 allow read, delete: if signedIn() && ownsDelegateId(tokenId);
 allow create, update: if signedIn()
 && deviceId.size() <= 128
-&& request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
-&& request.resource.data.token is string
-&& request.resource.data.token.size() > 0
-&& request.resource.data.token.size() <= 4096
-&& (!('platform' in request.resource.data)
-|| request.resource.data.platform in ['android', 'ios'])
+&& okDevice(request.resource.data)
 && ownsDelegateId(tokenId);
 }
 }
@@ -2315,7 +2354,8 @@ return ['orgCompanyCheck', 'orgCompanyCheckReason',
 'autoApproveBlockedText', 'autoApproveQueue', 'refundSuspension',
 'repeatedReversal', 'reversal', 'previousReversals', 'eventsAfterReversal',
 'refusedAfterReversal', 'duplicatePayments', 'partialReversals',
-'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview'];
+'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview',
+'reviewResolution'];
 }
 function orgCompanyCheckKeysLocked() {
 return request.method == 'create'
@@ -2513,11 +2553,7 @@ allow update: if (signedIn()
 : (subscriptionPaymentUntouched() ? requestStaffUpdateOk(requestId) : false))
 : false)
 : false;
-allow delete: if isSuperAdmin()
-|| (isOrgAdmin()
-&& (resource.data.get('organizationUID', '') == callerOrg()
-|| resource.data.get('organizationId', '') == callerOrg())
-&& !isBaseChainOrg(callerOrg()));
+allow delete: if false;
 match /paymob_checkout_attempts/{attemptId} {
 allow read, write: if false;
 }
@@ -2829,6 +2865,24 @@ rawClaim('role') in superAdminRoleList()
 && rawClaim('companyId') != ''
 && rawClaim('companyId') == resource.data.companyUID));
 allow create, update, delete: if false;
+}
+match /employee_consents/{consentId} {
+allow read: if signedIn() && (
+resource.data.uid == request.auth.uid
+|| rawClaim('role') in superAdminRoleList()
+|| rawClaim('role') in techRoleList());
+allow create: if isDelegate()
+&& request.resource.data.keys().hasOnly(['uid', 'event',
+'consentVersion', 'language', 'deviceId', 'box1', 'box2', 'box3',
+'delegateId', 'companyId', 'createdAt'])
+&& request.resource.data.uid == request.auth.uid
+&& request.resource.data.event in ['accept', 'withdraw']
+&& request.resource.data.consentVersion is string
+&& request.resource.data.box1 is bool
+&& request.resource.data.box2 is bool
+&& request.resource.data.box3 is bool
+&& request.resource.data.createdAt == request.time;
+allow update, delete: if false;
 }
 match /_system_metadata/{docId} {
 allow get: if signedIn() && docId == 'time_probe';

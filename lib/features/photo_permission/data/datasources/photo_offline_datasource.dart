@@ -24,21 +24,22 @@ class PhotoOfflineDataSource {
 
   /// SQL run by [_onUpgrade] from [oldVersion] (pure, unit-tested).
   static List<String> upgradeStatements(int oldVersion) => [
-        if (oldVersion < 2) ...[
-          'ALTER TABLE $tableName ADD COLUMN companyName TEXT',
-          'ALTER TABLE $tableName ADD COLUMN companyCode INTEGER',
-        ],
-        if (oldVersion < 3) ...[
-          'ALTER TABLE $tableName ADD COLUMN capturedAtMs INTEGER',
-          'ALTER TABLE $tableName ADD COLUMN watermarkFailed INTEGER NOT NULL DEFAULT 0',
-          'ALTER TABLE $tableName ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
-          'ALTER TABLE $tableName ADD COLUMN lastError TEXT',
-        ],
-        if (oldVersion < 4) 'ALTER TABLE $tableName ADD COLUMN photoId TEXT',
-        if (oldVersion < 5) 'ALTER TABLE $tableName ADD COLUMN claimedUntilMs INTEGER',
-        if (oldVersion < 6) 'ALTER TABLE $tableName ADD COLUMN claimedBy TEXT',
-        if (oldVersion < 7) 'ALTER TABLE $tableName ADD COLUMN timeTrusted INTEGER',
-      ];
+    if (oldVersion < 2) ...[
+      'ALTER TABLE $tableName ADD COLUMN companyName TEXT',
+      'ALTER TABLE $tableName ADD COLUMN companyCode INTEGER',
+    ],
+    if (oldVersion < 3) ...[
+      'ALTER TABLE $tableName ADD COLUMN capturedAtMs INTEGER',
+      'ALTER TABLE $tableName ADD COLUMN watermarkFailed INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE $tableName ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE $tableName ADD COLUMN lastError TEXT',
+    ],
+    if (oldVersion < 4) 'ALTER TABLE $tableName ADD COLUMN photoId TEXT',
+    if (oldVersion < 5)
+      'ALTER TABLE $tableName ADD COLUMN claimedUntilMs INTEGER',
+    if (oldVersion < 6) 'ALTER TABLE $tableName ADD COLUMN claimedBy TEXT',
+    if (oldVersion < 7) 'ALTER TABLE $tableName ADD COLUMN timeTrusted INTEGER',
+  ];
 
   /// TAS-646: opens the queue on [factory] (an FFI SQLite in tests) with the
   /// real schema and migration, and makes it the queue's database unless
@@ -135,7 +136,8 @@ class PhotoOfflineDataSource {
       if (!await photosDir.exists()) {
         await photosDir.create(recursive: true);
       }
-      final fileName = 'offline_${DateTime.now().millisecondsSinceEpoch}_${basename(imageFile.path)}';
+      final fileName =
+          'offline_${DateTime.now().millisecondsSinceEpoch}_${basename(imageFile.path)}';
       final savedFile = await imageFile.copy('${photosDir.path}/$fileName');
       return savedFile.path;
     } catch (_) {
@@ -158,7 +160,9 @@ class PhotoOfflineDataSource {
     return await db.query(tableName, orderBy: 'timestamp ASC');
   }
 
-  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegate(String delegateUID) async {
+  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegate(
+    String delegateUID,
+  ) async {
     final db = await database;
     return await db.query(
       tableName,
@@ -170,7 +174,9 @@ class PhotoOfflineDataSource {
 
   /// TAS-369: the rows of the signed-in delegate only (any of its ids), so a
   /// second account on the same phone never uploads someone else's photos.
-  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegates(Set<String> ids) async {
+  Future<List<Map<String, dynamic>>> getPendingPhotosForDelegates(
+    Set<String> ids,
+  ) async {
     if (ids.isEmpty) return const [];
     final db = await database;
     final marks = List.filled(ids.length, '?').join(',');
@@ -184,11 +190,19 @@ class PhotoOfflineDataSource {
 
   /// Records a failed attempt. [countAttempt] is false for network errors
   /// (they retry freely) and true for errors a retry will not fix.
-  Future<void> recordFailure(int id, String error, {required bool countAttempt}) async {
+  Future<void> recordFailure(
+    int id,
+    String error, {
+    required bool countAttempt,
+  }) async {
     final db = await database;
     await db.rawUpdate(
       'UPDATE $tableName SET lastError = ?, attempts = attempts + ? WHERE id = ?',
-      [error.length > 300 ? error.substring(0, 300) : error, countAttempt ? 1 : 0, id],
+      [
+        error.length > 300 ? error.substring(0, 300) : error,
+        countAttempt ? 1 : 0,
+        id,
+      ],
     );
   }
 
@@ -225,7 +239,9 @@ class PhotoOfflineDataSource {
   /// except the rows in [except] (their upload may still be running).
   Future<void> releaseClaims(String by, {Set<int> except = const {}}) async {
     final db = await database;
-    final keep = except.isEmpty ? '' : ' AND id NOT IN (${List.filled(except.length, '?').join(',')})';
+    final keep = except.isEmpty
+        ? ''
+        : ' AND id NOT IN (${List.filled(except.length, '?').join(',')})';
     await db.rawUpdate(
       'UPDATE $tableName SET claimedUntilMs = NULL, claimedBy = NULL WHERE claimedBy = ?$keep',
       [by, ...except],
@@ -250,10 +266,6 @@ class PhotoOfflineDataSource {
 
   Future<void> deletePendingPhoto(int id) async {
     final db = await database;
-    await db.delete(
-      tableName,
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.delete(tableName, where: 'id = ?', whereArgs: [id]);
   }
 }

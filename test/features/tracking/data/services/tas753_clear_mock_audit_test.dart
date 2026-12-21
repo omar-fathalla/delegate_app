@@ -19,11 +19,15 @@ class _RefusedAdd implements CollectionReference<Map<String, dynamic>> {
   final CollectionReference<Map<String, dynamic>> _real;
 
   @override
-  Future<DocumentReference<Map<String, dynamic>>> add(Map<String, dynamic> data) =>
-      Future.error(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
+  Future<DocumentReference<Map<String, dynamic>>> add(
+    Map<String, dynamic> data,
+  ) => Future.error(
+    FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+  );
 
   @override
-  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) => _real.get(options);
+  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) =>
+      _real.get(options);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -39,7 +43,10 @@ void main() {
 
   test('audit entry carries the caller company and organization', () async {
     final db = FakeFirebaseFirestore();
-    await db.collection('delegate_tracking').doc('seed-fake-tas753-d1').set(flagOn);
+    await db
+        .collection('delegate_tracking')
+        .doc('seed-fake-tas753-d1')
+        .set(flagOn);
 
     await DelegateTrackingService(firestore: db).clearMockLocationFlag(
       delegateId: 'seed-fake-tas753-d1',
@@ -49,30 +56,41 @@ void main() {
       scopeOrganizationUID: 'org_1',
     );
 
-    final log = (await db.collection('security_audit_logs').get()).docs.single.data();
+    final log = (await db.collection('security_audit_logs').get()).docs.single
+        .data();
     expect(log['action'], 'clear_mock_location_flag');
     expect(log['companyUID'], 'co_1');
     expect(log['organizationUID'], 'org_1');
   });
 
-  test('a caller with no scope (super admin) logs without scope keys', () async {
-    final db = FakeFirebaseFirestore();
-    await db.collection('delegate_tracking').doc('seed-fake-tas753-d1').set(flagOn);
+  test(
+    'a caller with no scope (super admin) logs without scope keys',
+    () async {
+      final db = FakeFirebaseFirestore();
+      await db
+          .collection('delegate_tracking')
+          .doc('seed-fake-tas753-d1')
+          .set(flagOn);
 
-    await DelegateTrackingService(firestore: db).clearMockLocationFlag(
-      delegateId: 'seed-fake-tas753-d1',
-      supervisorId: 'sa_1',
-      supervisorName: 'سوبر',
-    );
+      await DelegateTrackingService(firestore: db).clearMockLocationFlag(
+        delegateId: 'seed-fake-tas753-d1',
+        supervisorId: 'sa_1',
+        supervisorName: 'سوبر',
+      );
 
-    final log = (await db.collection('security_audit_logs').get()).docs.single.data();
-    expect(log.containsKey('companyUID'), isFalse);
-    expect(log.containsKey('organizationUID'), isFalse);
-  });
+      final log = (await db.collection('security_audit_logs').get()).docs.single
+          .data();
+      expect(log.containsKey('companyUID'), isFalse);
+      expect(log.containsKey('organizationUID'), isFalse);
+    },
+  );
 
   test('a refused audit entry does not fail the clear', () async {
     final db = _AuditRefusingFirestore();
-    await db.collection('delegate_tracking').doc('seed-fake-tas753-d1').set(flagOn);
+    await db
+        .collection('delegate_tracking')
+        .doc('seed-fake-tas753-d1')
+        .set(flagOn);
 
     await expectLater(
       DelegateTrackingService(firestore: db).clearMockLocationFlag(
@@ -84,7 +102,12 @@ void main() {
       completes,
     );
 
-    final d = (await db.collection('delegate_tracking').doc('seed-fake-tas753-d1').get()).data()!;
+    final d =
+        (await db
+                .collection('delegate_tracking')
+                .doc('seed-fake-tas753-d1')
+                .get())
+            .data()!;
     expect(d['isMockLocationDetected'], isFalse);
     expect(d['mockClearedBy'], 'ca_1');
   });

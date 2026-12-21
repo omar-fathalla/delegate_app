@@ -5,15 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockFirebaseFirestore extends Mock implements FirebaseFirestore {}
-class MockCollectionReference<T> extends Mock implements CollectionReference<T> {}
+
+class MockCollectionReference<T> extends Mock
+    implements CollectionReference<T> {}
+
 class MockDocumentReference<T> extends Mock implements DocumentReference<T> {}
+
 class MockWriteBatch extends Mock implements WriteBatch {}
 
 void main() {
   late PrivateLabelPermissionsRemoteDataSourceImpl dataSource;
   late MockFirebaseFirestore mockFirestore;
   late MockCollectionReference<Map<String, dynamic>> mockPermissionsCollection;
-  late MockCollectionReference<Map<String, dynamic>> mockNotificationsCollection;
+  late MockCollectionReference<Map<String, dynamic>>
+  mockNotificationsCollection;
   late MockDocumentReference<Map<String, dynamic>> mockDocRef;
   late MockWriteBatch mockBatch;
 
@@ -29,10 +34,12 @@ void main() {
     mockDocRef = MockDocumentReference();
     mockBatch = MockWriteBatch();
 
-    when(() => mockFirestore.collection('private_label_permissions'))
-        .thenReturn(mockPermissionsCollection);
-    when(() => mockFirestore.collection('notifications'))
-        .thenReturn(mockNotificationsCollection);
+    when(
+      () => mockFirestore.collection('private_label_permissions'),
+    ).thenReturn(mockPermissionsCollection);
+    when(
+      () => mockFirestore.collection('notifications'),
+    ).thenReturn(mockNotificationsCollection);
     when(() => mockPermissionsCollection.doc(any())).thenReturn(mockDocRef);
     when(() => mockNotificationsCollection.doc(any())).thenReturn(mockDocRef);
     when(() => mockNotificationsCollection.doc()).thenReturn(mockDocRef);
@@ -41,7 +48,9 @@ void main() {
     when(() => mockBatch.set(any(), any(), any())).thenReturn(null);
     when(() => mockBatch.commit()).thenAnswer((_) async => []);
 
-    dataSource = PrivateLabelPermissionsRemoteDataSourceImpl(firestore: mockFirestore);
+    dataSource = PrivateLabelPermissionsRemoteDataSourceImpl(
+      firestore: mockFirestore,
+    );
   });
 
   group('bulkUpdatePermissions', () {
@@ -82,8 +91,20 @@ void main() {
       );
 
       verify(() => mockFirestore.batch()).called(1);
-      verify(() => mockBatch.set<Map<String, dynamic>>(any(), any(), any(that: isNotNull))).called(2);
-      verify(() => mockBatch.set<Map<String, dynamic>>(any(), any(), any(that: isNull))).called(2);
+      verify(
+        () => mockBatch.set<Map<String, dynamic>>(
+          any(),
+          any(),
+          any(that: isNotNull),
+        ),
+      ).called(2);
+      verify(
+        () => mockBatch.set<Map<String, dynamic>>(
+          any(),
+          any(),
+          any(that: isNull),
+        ),
+      ).called(2);
       verify(() => mockBatch.commit()).called(1);
     });
 

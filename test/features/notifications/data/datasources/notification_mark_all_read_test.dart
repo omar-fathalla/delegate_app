@@ -12,15 +12,15 @@ void main() {
   late NotificationRemoteDataSourceImpl ds;
 
   Map<String, dynamic> notif(String delegateUid, {List<String>? readBy}) => {
-        'delegateUid': delegateUid,
-        'organizationId': 'org-1',
-        'title': 'Fake',
-        'body': 'b',
-        'type': 'announcement',
-        'isRead': false,
-        'createdAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
-        'readBy': ?readBy,
-      };
+    'delegateUid': delegateUid,
+    'organizationId': 'org-1',
+    'title': 'Fake',
+    'body': 'b',
+    'type': 'announcement',
+    'isRead': false,
+    'createdAt': Timestamp.fromDate(DateTime(2026, 12, 1)),
+    'readBy': ?readBy,
+  };
 
   Future<Map<String, dynamic>> data(String id) async =>
       (await db.collection('notifications').doc(id).get()).data()!;
@@ -32,30 +32,34 @@ void main() {
       currentAuthUid: () => 'auth-1',
     );
     await db.collection('notifications').doc('own').set(notif('del-1'));
-    await db.collection('notifications').doc('shared').set(
-          notif('all', readBy: ['someone-else']),
-        );
-    await db.collection('notifications').doc('phone').set(
-          notif('phone_01000000000'),
-        );
+    await db
+        .collection('notifications')
+        .doc('shared')
+        .set(notif('all', readBy: ['someone-else']));
+    await db
+        .collection('notifications')
+        .doc('phone')
+        .set(notif('phone_01000000000'));
   });
 
-  test('readBy on own, shared and phone_; isRead on the own one only',
-      () async {
-    final marked = await ds.markAllAsRead(
-      'del-1',
-      'org-1',
-      notificationIds: ['own', 'shared', 'phone'],
-    );
+  test(
+    'readBy on own, shared and phone_; isRead on the own one only',
+    () async {
+      final marked = await ds.markAllAsRead(
+        'del-1',
+        'org-1',
+        notificationIds: ['own', 'shared', 'phone'],
+      );
 
-    expect(marked, {'own', 'shared', 'phone'});
-    expect((await data('own'))['readBy'], ['auth-1']);
-    expect((await data('own'))['isRead'], isTrue);
-    expect((await data('shared'))['readBy'], ['someone-else', 'auth-1']);
-    expect((await data('shared'))['isRead'], isFalse);
-    expect((await data('phone'))['readBy'], ['auth-1']);
-    expect((await data('phone'))['isRead'], isFalse);
-  });
+      expect(marked, {'own', 'shared', 'phone'});
+      expect((await data('own'))['readBy'], ['auth-1']);
+      expect((await data('own'))['isRead'], isTrue);
+      expect((await data('shared'))['readBy'], ['someone-else', 'auth-1']);
+      expect((await data('shared'))['isRead'], isFalse);
+      expect((await data('phone'))['readBy'], ['auth-1']);
+      expect((await data('phone'))['isRead'], isFalse);
+    },
+  );
 
   test('after it the list shows every one of them read', () async {
     await ds.markAllAsRead(
@@ -73,22 +77,24 @@ void main() {
     expect(list.where((n) => !n.isRead).map((n) => n.id), isEmpty);
   });
 
-  test('a doc deleted before the write is skipped, the rest are marked',
-      () async {
-    final marked = await ds.markAllAsRead(
-      'del-1',
-      'org-1',
-      notificationIds: ['own', 'deleted-meanwhile', 'shared'],
-    );
+  test(
+    'a doc deleted before the write is skipped, the rest are marked',
+    () async {
+      final marked = await ds.markAllAsRead(
+        'del-1',
+        'org-1',
+        notificationIds: ['own', 'deleted-meanwhile', 'shared'],
+      );
 
-    expect(marked, {'own', 'shared'});
-    expect((await data('shared'))['readBy'], contains('auth-1'));
-    expect(
-      (await db.collection('notifications').doc('deleted-meanwhile').get())
-          .exists,
-      isFalse,
-    );
-  });
+      expect(marked, {'own', 'shared'});
+      expect((await data('shared'))['readBy'], contains('auth-1'));
+      expect(
+        (await db.collection('notifications').doc('deleted-meanwhile').get())
+            .exists,
+        isFalse,
+      );
+    },
+  );
 
   test('no signed-in user: throws, nothing written', () async {
     final anon = NotificationRemoteDataSourceImpl(
@@ -102,32 +108,40 @@ void main() {
     expect((await data('shared'))['readBy'], ['someone-else']);
   });
 
-  test('a refused readBy write reaches the caller; isRead is not written',
-      () async {
-    final refusing = NotificationRemoteDataSourceImpl(
-      firestore: _RefusingFirestore(db),
-      currentAuthUid: () => 'auth-1',
-    );
-    await expectLater(
-      refusing.markAllAsRead('del-1', 'org-1', notificationIds: ['own', 'shared']),
-      throwsA(isA<FirebaseException>()),
-    );
-    expect((await data('own'))['isRead'], isFalse);
-  });
+  test(
+    'a refused readBy write reaches the caller; isRead is not written',
+    () async {
+      final refusing = NotificationRemoteDataSourceImpl(
+        firestore: _RefusingFirestore(db),
+        currentAuthUid: () => 'auth-1',
+      );
+      await expectLater(
+        refusing.markAllAsRead(
+          'del-1',
+          'org-1',
+          notificationIds: ['own', 'shared'],
+        ),
+        throwsA(isA<FirebaseException>()),
+      );
+      expect((await data('own'))['isRead'], isFalse);
+    },
+  );
 
-  test('update and read both refused (the rules on a deleted doc): skipped',
-      () async {
-    final gone = NotificationRemoteDataSourceImpl(
-      firestore: _RefusingFirestore(db, refuseReads: true),
-      currentAuthUid: () => 'auth-1',
-    );
-    final marked = await gone.markAllAsRead(
-      'del-1',
-      'org-1',
-      notificationIds: ['shared'],
-    );
-    expect(marked, isEmpty);
-  });
+  test(
+    'update and read both refused (the rules on a deleted doc): skipped',
+    () async {
+      final gone = NotificationRemoteDataSourceImpl(
+        firestore: _RefusingFirestore(db, refuseReads: true),
+        currentAuthUid: () => 'auth-1',
+      );
+      final marked = await gone.markAllAsRead(
+        'del-1',
+        'org-1',
+        notificationIds: ['shared'],
+      );
+      expect(marked, isEmpty);
+    },
+  );
 
   test('isRead only on the own ids the user saw', () async {
     await db.collection('notifications').doc('own-new').set(notif('del-1'));
@@ -176,21 +190,20 @@ class _RefusingCollection extends Fake
     Iterable<Object?>? whereIn,
     Iterable<Object?>? whereNotIn,
     bool? isNull,
-  }) =>
-      _inner.where(
-        field,
-        isEqualTo: isEqualTo,
-        isNotEqualTo: isNotEqualTo,
-        isLessThan: isLessThan,
-        isLessThanOrEqualTo: isLessThanOrEqualTo,
-        isGreaterThan: isGreaterThan,
-        isGreaterThanOrEqualTo: isGreaterThanOrEqualTo,
-        arrayContains: arrayContains,
-        arrayContainsAny: arrayContainsAny,
-        whereIn: whereIn,
-        whereNotIn: whereNotIn,
-        isNull: isNull,
-      );
+  }) => _inner.where(
+    field,
+    isEqualTo: isEqualTo,
+    isNotEqualTo: isNotEqualTo,
+    isLessThan: isLessThan,
+    isLessThanOrEqualTo: isLessThanOrEqualTo,
+    isGreaterThan: isGreaterThan,
+    isGreaterThanOrEqualTo: isGreaterThanOrEqualTo,
+    arrayContains: arrayContains,
+    arrayContainsAny: arrayContainsAny,
+    whereIn: whereIn,
+    whereNotIn: whereNotIn,
+    isNull: isNull,
+  );
 }
 
 class _RefusingDoc extends Fake
@@ -200,7 +213,8 @@ class _RefusingDoc extends Fake
   final bool refuseReads;
 
   @override
-  Future<void> update(Map<Object, Object?> data) async => throw FirebaseException(
+  Future<void> update(Map<Object, Object?> data) async =>
+      throw FirebaseException(
         plugin: 'cloud_firestore',
         code: 'permission-denied',
       );

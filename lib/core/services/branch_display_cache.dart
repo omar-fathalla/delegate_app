@@ -63,7 +63,9 @@ class BranchDisplayCache {
       registerDocs(snap.docs);
 
   /// Registers the full `branches` list (e.g. from [BranchesSessionCache]).
-  void registerDocs(Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  void registerDocs(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
     for (final d in docs) {
       registerFromMap(d.data(), docId: d.id);
     }
@@ -92,10 +94,7 @@ class BranchDisplayCache {
     guarded = future.catchError((Object e, StackTrace st) {
       debugPrint('BranchDisplayCache: ensureLoaded failed: $e\n$st');
       if (identical(_loading, guarded)) _loading = null;
-      Error.throwWithStackTrace(
-        e is Exception ? e : Exception('$e'),
-        st,
-      );
+      Error.throwWithStackTrace(e is Exception ? e : Exception('$e'), st);
     });
     _loading = guarded;
     return _loading!;
@@ -140,10 +139,7 @@ class BranchDisplayCache {
     guarded = future.catchError((Object e, StackTrace st) {
       debugPrint('BranchDisplayCache: ensureOrgsLoaded failed: $e\n$st');
       if (identical(_orgLoading, guarded)) _orgLoading = null;
-      Error.throwWithStackTrace(
-        e is Exception ? e : Exception('$e'),
-        st,
-      );
+      Error.throwWithStackTrace(e is Exception ? e : Exception('$e'), st);
     });
     _orgLoading = guarded;
     return _orgLoading!;

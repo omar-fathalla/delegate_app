@@ -12,6 +12,7 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/private_label/domain/entities/private_label_permissions.dart';
 import 'package:delegate_app/features/private_label/data/datasources/private_label_permissions_remote_data_source.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 
 /// الشاشة الرئيسية الترحيبية لمسؤول تسويق العروض الترويجية (Marketing Promotion Home)
 /// تعرض الترحيب بالاسم، ودليل المهام والمسؤوليات، ولوحة المؤشرات المفلترة بالأقسام المثبتة، والإرشادات التشغيلية
@@ -28,10 +29,12 @@ class MarketingPromotionHomeScreen extends StatefulWidget {
   });
 
   @override
-  State<MarketingPromotionHomeScreen> createState() => _MarketingPromotionHomeScreenState();
+  State<MarketingPromotionHomeScreen> createState() =>
+      _MarketingPromotionHomeScreenState();
 }
 
-class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScreen> {
+class _MarketingPromotionHomeScreenState
+    extends State<MarketingPromotionHomeScreen> {
   Set<String> _pinnedDepartments = {};
   int _cachedPendingCount = 0;
   int _cachedActiveCount = 0;
@@ -40,8 +43,10 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
 
   bool get _isSuperAdmin => widget.delegate.role == UserRole.superAdmin;
   bool get _canCapture => _isSuperAdmin || (_permissions?.canCapture ?? false);
-  bool get _canViewReports => _isSuperAdmin || (_permissions?.canViewReports ?? false);
-  bool get _canReviewAudit => _isSuperAdmin || (_permissions?.canReviewAudit ?? false);
+  bool get _canViewReports =>
+      _isSuperAdmin || (_permissions?.canViewReports ?? false);
+  bool get _canReviewAudit =>
+      _isSuperAdmin || (_permissions?.canReviewAudit ?? false);
   bool get _hasPrivateLabelAccess =>
       _isSuperAdmin || _canCapture || _canViewReports || _canReviewAudit;
 
@@ -56,12 +61,12 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
     _permissionsSubscription = sl<PrivateLabelPermissionsRemoteDataSource>()
         .streamUserPermissions(widget.delegate.uid)
         .listen((p) {
-      if (mounted) {
-        setState(() => _permissions = p);
-        // TAS-683: true / false only, never a brand or company name.
-        AnalyticsService.setPrivateLabel(_hasPrivateLabelAccess);
-      }
-    });
+          if (mounted) {
+            setState(() => _permissions = p);
+            // TAS-683: true / false only, never a brand or company name.
+            AnalyticsService.setPrivateLabel(_hasPrivateLabelAccess);
+          }
+        });
   }
 
   @override
@@ -76,8 +81,10 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       final key = 'pinned_photo_departments_${widget.delegate.uid}';
       final list = prefs.getStringList(key);
       final orgId = widget.delegate.organizationUID;
-      final cachedPending = prefs.getInt('photo_permissions_pending_count_$orgId') ?? 0;
-      final cachedActive = prefs.getInt('photo_permissions_active_count_$orgId') ?? 0;
+      final cachedPending =
+          prefs.getInt('photo_permissions_pending_count_$orgId') ?? 0;
+      final cachedActive =
+          prefs.getInt('photo_permissions_active_count_$orgId') ?? 0;
       if (mounted) {
         setState(() {
           _pinnedDepartments = list != null ? list.toSet() : {};
@@ -101,7 +108,7 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final l10n = AppLocalizations.of(context)!;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -110,19 +117,24 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          TashilSpacing.lg,
+          TashilSpacing.md,
+          TashilSpacing.lg,
+          TashilSpacing.xxl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. الكارت الترحيبي والتعريفي الرئيسي مع دليل المهام والمسؤوليات
-            _buildWelcomeDutiesBanner(context, colorScheme, isArabic),
+            _buildWelcomeDutiesBanner(context),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: TashilSpacing.lg),
 
             // 1.1 مدخل وصول سريع لتبويب العلامة الخاصة الموحد (Private Label)
             if (_hasPrivateLabelAccess) ...[
-              _buildPrivateLabelShortcutCard(context, colorScheme, isArabic),
-              const SizedBox(height: 16),
+              _buildPrivateLabelShortcutCard(context),
+              const SizedBox(height: TashilSpacing.lg),
             ],
 
             // 2. النبض اللحظي والمؤشرات (طلبات الانتظار والأذونات السارية)
@@ -133,149 +145,179 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
                   color: colorScheme.primary,
                   size: 22,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: TashilSpacing.sm),
                 Expanded(
                   child: Text(
-                    isArabic ? 'المؤشرات والنبض اللحظي' : 'Live Operations Pulse',
+                    l10n.mpHomePulseTitle,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSurface,
                     ),
                   ),
                 ),
+                // TAS-937: the pinned chip shrinks (ellipsis) instead of
+                // pushing the row past the edge on a narrow phone.
                 if (_pinnedDepartments.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: colorScheme.tertiaryContainer.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.3)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.push_pin_rounded, size: 12, color: colorScheme.tertiary),
-                        const SizedBox(width: 4),
-                        Text(
-                          AppLocalizations.of(context)!.marketingPinnedDepartments(_pinnedDepartments.length),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: TashilSpacing.sm,
+                        vertical: TashilSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(TashilRadius.small),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.push_pin_rounded,
+                            size: 12,
                             color: colorScheme.onTertiaryContainer,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: TashilSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              l10n.marketingPinnedDepartments(
+                                _pinnedDepartments.length,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: TashilSpacing.md),
 
             // 3. كروت الإحصائيات الحية (2 كارت فقط: طلبات بانتظار الاعتماد + أذونات نشطة وسارية مفلترة بالأقسام المثبتة)
-            _buildLivePulseCards(context, colorScheme, isArabic),
+            _buildLivePulseCards(context),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: TashilSpacing.xl),
 
             // 4. دليل الإرشادات والتعليمات وسير العمل الميداني
-            _buildWorkGuidanceCard(context, colorScheme, isArabic),
+            _buildWorkGuidanceCard(context),
           ],
         ),
       ),
     );
   }
 
+  /// One card style for the whole screen (M3 surfaces): container role, the
+  /// theme's medium/large radius, no alpha borders.
+  ShapeBorder get _cardShape => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(TashilRadius.large),
+  );
+
   /// بطاقة وصول سريعة وأنيقة لتبويب Private Label الموحد الجديد
-  Widget _buildPrivateLabelShortcutCard(BuildContext context, ColorScheme colorScheme, bool isArabic) {
+  Widget _buildPrivateLabelShortcutCard(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     return Material(
       color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
+      shape: _cardShape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        hoverColor: colorScheme.primary.withValues(alpha: 0.05),
-        onTap: () => widget.onNavigateTab(3), // الانتقال لتبويب Private Label الموحد
+        onTap: () =>
+            widget.onNavigateTab(3), // الانتقال لتبويب Private Label الموحد
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: TashilSpacing.lg,
+            vertical: TashilSpacing.md,
+          ),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                padding: const EdgeInsetsDirectional.all(TashilSpacing.sm),
+                // TAS-384: an icon in a square on a card is primary / onPrimary.
                 decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(TashilRadius.medium),
                 ),
-                child: Icon(Icons.sell_rounded, size: 20, color: colorScheme.onPrimaryContainer),
+                child: Icon(
+                  Icons.sell_rounded,
+                  size: 20,
+                  color: colorScheme.onPrimary,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: TashilSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    // TAS-937: the «Private Label» chip drops under the
+                    // title when the line is too short (320dp, text x1.3);
+                    // the title is never cut.
+                    Wrap(
+                      spacing: TashilSpacing.sm,
+                      runSpacing: TashilSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          isArabic ? 'مركز العلامة الخاصة' : 'Private Label Hub',
+                          l10n.mpHomePrivateLabelHub,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: TashilSpacing.sm,
+                          ),
                           decoration: BoxDecoration(
-                            color: colorScheme.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(6),
+                            color: colorScheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.small,
+                            ),
                           ),
                           child: Text(
                             'Private Label',
-                            style: TextStyle(
-                              fontSize: 10,
+                            style: theme.textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: colorScheme.primary,
+                              color: colorScheme.onSecondaryContainer,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: TashilSpacing.xs),
                     Text(
-                      isArabic
-                          ? 'كافة أدوات التوثيق الميداني والتدقيق والتقارير في مكان واحد'
-                          : 'All capture, audit, and report tools unified in one tab',
+                      l10n.mpHomePrivateLabelHubSubtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
-                        fontSize: 11.5,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      isArabic ? 'فتح' : 'Open',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
-                      ),
+              const SizedBox(width: TashilSpacing.sm),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.mpHomeOpen,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary,
                     ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 11, color: colorScheme.primary),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: TashilSpacing.xs),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: colorScheme.primary,
+                  ),
+                ],
               ),
             ],
           ),
@@ -285,11 +327,9 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
   }
 
   /// 1. الكارت الترحيبي الشامل مع المهام والمسؤوليات الرئيسية
-  Widget _buildWelcomeDutiesBanner(
-    BuildContext context,
-    ColorScheme colorScheme,
-    bool isArabic,
-  ) {
+  Widget _buildWelcomeDutiesBanner(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final delegate = widget.delegate;
     // TAS-998: an account with no name shows its role, never «Admin».
@@ -299,133 +339,109 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
         ? delegate.fullName
         : l10n.roleMarketingPromotion;
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colorScheme.primary.withValues(alpha: 0.18),
-        ),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // رأس الكارت الترحيبي
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Hero(
-                tag: 'header_avatar_${delegate.uid}',
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colorScheme.primary.withValues(alpha: 0.3),
-                      width: 2,
-                    ),
-                  ),
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      shape: _cardShape,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(TashilSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // رأس الكارت الترحيبي
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Hero(
+                  tag: 'header_avatar_${delegate.uid}',
                   child: AppAvatar(
                     imageUrl: delegate.personalPhotoUrl,
                     fallbackText: delegate.firstName,
                     radius: 26,
                     fallbackIcon: Icons.campaign_rounded,
-                    backgroundColor: colorScheme.primary.withValues(alpha: 0.15),
-                    foregroundColor: colorScheme.primary,
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: colorScheme.onPrimary,
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isArabic ? 'مرحباً بك، $displayName' : 'Welcome, $displayName',
-                      style: TextStyle(
-                        color: colorScheme.onSurface,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        isArabic
-                            ? 'مسؤول تسويق العروض الترويجية'
-                            : 'Marketing Promotion Manager',
-                        style: TextStyle(
-                          color: colorScheme.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                const SizedBox(width: TashilSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.mpHomeWelcome(displayName),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: TashilSpacing.xs),
+                      // Read-only role: icon + text label, not a chip
+                      // (design-system.md, TAS-384).
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.badge_rounded,
+                            size: 16,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: TashilSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              l10n.mpHomeRoleTitle,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-          Divider(color: colorScheme.outlineVariant.withValues(alpha: 0.35), height: 1),
-          const SizedBox(height: 14),
-
-          // المهام والمسؤوليات الأساسية لليوزر
-          Text(
-            isArabic ? 'المهام والمسؤوليات التشغيلية:' : 'Core Responsibilities:',
-            style: TextStyle(
-              color: colorScheme.onSurface,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
+              ],
             ),
-          ),
-          const SizedBox(height: 10),
 
-          // 1. مراجعة واعتماد أذونات التصوير
-          _buildDutyItem(
-            icon: Icons.verified_user_rounded,
-            title: isArabic
-                ? 'مراجعة واعتماد أذونات التصوير'
-                : 'Approve Photo Permissions',
-            subtitle: isArabic
-                ? 'فحص واعتماد طلبات تصوير العروض المقدمة من الشركات مع تحديد الأقسام والمدد الزمنية.'
-                : 'Review & approve company photo permission requests with departments & dates.',
-            colorScheme: colorScheme,
-          ),
+            const SizedBox(height: TashilSpacing.lg),
+            Divider(color: colorScheme.outlineVariant, height: 1),
+            const SizedBox(height: TashilSpacing.md),
 
-          const SizedBox(height: 8),
+            // المهام والمسؤوليات الأساسية لليوزر
+            Text(
+              l10n.mpHomeResponsibilities,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: TashilSpacing.sm),
 
-          // 2. التواصل والتنسيق مع مسؤولي تسويق الفروع عبر المهام
-          _buildDutyItem(
-            icon: Icons.task_alt_rounded,
-            title: l10n.branchMarketingCoordination,
-            subtitle: isArabic
-                ? 'إرسال وتوجيه المهام الميدانية لمسؤولي الفروع لمتابعة تجهيز العروض والالتزام بالمعايير.'
-                : 'Send & monitor operational tasks to branch marketing specialists for display readiness.',
-            colorScheme: colorScheme,
-          ),
+            // 1. مراجعة واعتماد أذونات التصوير
+            _buildDutyItem(
+              icon: Icons.verified_user_rounded,
+              title: l10n.mpHomeDutyApproveTitle,
+              subtitle: l10n.mpHomeDutyApproveSubtitle,
+            ),
 
-          const SizedBox(height: 8),
+            const SizedBox(height: TashilSpacing.sm),
 
-          // 3. متابعة وتوثيق تقارير الصور الميدانية
-          _buildDutyItem(
-            icon: Icons.photo_camera_rounded,
-            title: isArabic
-                ? 'متابعة تقارير الصور الميدانية'
-                : 'Audit Field Captured Photos',
-            subtitle: isArabic
-                ? 'الاطلاع على الصور المرفوعة ميدانياً من المناديب داخل الفروع المعتمدة والتأكد من صحتها.'
-                : 'Review uploaded store photos from delegates across approved branches.',
-            colorScheme: colorScheme,
-          ),
-        ],
+            // 2. التواصل والتنسيق مع مسؤولي تسويق الفروع عبر المهام
+            _buildDutyItem(
+              icon: Icons.task_alt_rounded,
+              title: l10n.branchMarketingCoordination,
+              subtitle: l10n.mpHomeDutyTasksSubtitle,
+            ),
+
+            const SizedBox(height: TashilSpacing.sm),
+
+            // 3. متابعة وتوثيق تقارير الصور الميدانية
+            _buildDutyItem(
+              icon: Icons.photo_camera_rounded,
+              title: l10n.mpHomeDutyAuditTitle,
+              subtitle: l10n.mpHomeDutyAuditSubtitle,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -434,45 +450,36 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
     required IconData icon,
     required String title,
     required String subtitle,
-    required ColorScheme colorScheme,
   }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsetsDirectional.all(TashilSpacing.sm),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-        ),
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(TashilRadius.medium),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: colorScheme.primary,
-            size: 18,
-          ),
-          const SizedBox(width: 10),
+          Icon(icon, color: colorScheme.primary, size: 18),
+          const SizedBox(width: TashilSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(
+                  style: theme.textTheme.labelLarge?.copyWith(
                     color: colorScheme.onSurface,
-                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: TashilSpacing.xs),
                 Text(
                   subtitle,
-                  style: TextStyle(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
-                    fontSize: 11,
-                    height: 1.3,
                   ),
                 ),
               ],
@@ -484,11 +491,8 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
   }
 
   /// 2. كروت النبض اللحظي والإحصائيات الحية (2 كارت فقط: طلبات بانتظار الاعتماد + أذونات نشطة وسارية)
-  Widget _buildLivePulseCards(
-    BuildContext context,
-    ColorScheme colorScheme,
-    bool isArabic,
-  ) {
+  Widget _buildLivePulseCards(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final firestore = widget.firestore;
     final companyUID = widget.delegate.companyUID;
     final organizationUID = widget.delegate.organizationUID;
@@ -497,15 +501,16 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
       // has none, so the rules can prove the list. Counted on the client.
       // TAS-90: subscribed once per scope, not on every build.
       streamKey: (firestore, companyUID, organizationUID),
-      create: () => photoPermissionsTenantQuery(
-        firestore ?? FirebaseFirestore.instance,
-        companyUID: companyUID,
-        organizationUID: organizationUID,
-      ).streamResilient(
-        // TAS-260: the builder only counts docs; cache/server metadata-only
-        // events would just rebuild with the same counts.
-        includeMetadataChanges: false,
-      ),
+      create: () =>
+          photoPermissionsTenantQuery(
+            firestore ?? FirebaseFirestore.instance,
+            companyUID: companyUID,
+            organizationUID: organizationUID,
+          ).streamResilient(
+            // TAS-260: the builder only counts docs; cache/server metadata-only
+            // events would just rebuild with the same counts.
+            includeMetadataChanges: false,
+          ),
       builder: (context, permissionsSnapshot) {
         int pendingCount = _cachedPendingCount;
         int activeCount = _cachedActiveCount;
@@ -547,7 +552,8 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
               pendingCount++;
             } else if (status == 'approved' && isEnabled) {
               if (startDate != null && endDate != null) {
-                if (!startDate.isAfter(todayEnd) && !endDate.isBefore(todayStart)) {
+                if (!startDate.isAfter(todayEnd) &&
+                    !endDate.isBefore(todayStart)) {
                   activeCount++;
                 }
               } else {
@@ -556,7 +562,8 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
             }
           }
 
-          if (pendingCount != _cachedPendingCount || activeCount != _cachedActiveCount) {
+          if (pendingCount != _cachedPendingCount ||
+              activeCount != _cachedActiveCount) {
             _cachedPendingCount = pendingCount;
             _cachedActiveCount = activeCount;
             _saveCachedPulseCounts(pendingCount, activeCount);
@@ -567,21 +574,23 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
           children: [
             Expanded(
               child: _buildMetricCard(
-                title: isArabic ? 'طلبات بانتظار الاعتماد' : 'Pending Requests',
+                title: l10n.mpHomePendingRequests,
                 value: '$pendingCount',
                 icon: Icons.pending_actions_rounded,
-                color: colorScheme.tertiary,
-                onTap: () => widget.onNavigateTab(1), // الانتقال المباشر لتبويب أذونات التصوير
+                onTap: () => widget.onNavigateTab(
+                  1,
+                ), // الانتقال المباشر لتبويب أذونات التصوير
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: _buildMetricCard(
-                title: isArabic ? 'أذونات نشطة وسارية' : 'Active Permissions',
+                title: l10n.mpHomeActivePermissions,
                 value: '$activeCount',
                 icon: Icons.verified_rounded,
-                color: colorScheme.primary,
-                onTap: () => widget.onNavigateTab(1), // الانتقال المباشر لتبويب أذونات التصوير
+                onTap: () => widget.onNavigateTab(
+                  1,
+                ), // الانتقال المباشر لتبويب أذونات التصوير
               ),
             ),
           ],
@@ -594,23 +603,22 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
     required String title,
     required String value,
     required IconData icon,
-    required Color color,
     required VoidCallback onTap,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    // Zero is neutral (design-system.md); a count is a value, not a status.
+    final valueColor = value == '0'
+        ? colorScheme.onSurfaceVariant
+        : colorScheme.onSurface;
     return Material(
       color: colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
+      shape: _cardShape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        hoverColor: colorScheme.primary.withValues(alpha: 0.05),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          padding: const EdgeInsetsDirectional.all(TashilSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -618,38 +626,37 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  // TAS-384: an icon in a square on a card is primary / onPrimary.
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsetsDirectional.all(TashilSpacing.sm),
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      color: colorScheme.primary,
+                      borderRadius: BorderRadius.circular(TashilRadius.medium),
                     ),
-                    child: Icon(icon, color: color, size: 22),
+                    child: Icon(icon, color: colorScheme.onPrimary, size: 22),
                   ),
                   Icon(
                     Icons.arrow_forward_ios_rounded,
-                    size: 13,
+                    size: 12,
                     color: colorScheme.outline,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: TashilSpacing.md),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     value,
-                    style: TextStyle(
-                      fontSize: 22,
+                    style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: color,
+                      color: valueColor,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: TashilSpacing.xs),
                   Text(
                     title,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -666,82 +673,64 @@ class _MarketingPromotionHomeScreenState extends State<MarketingPromotionHomeScr
   }
 
   /// 3. كارت الإرشادات وسير العمل الميداني
-  Widget _buildWorkGuidanceCard(
-    BuildContext context,
-    ColorScheme colorScheme,
-    bool isArabic,
-  ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.lightbulb_outline_rounded,
-                color: colorScheme.tertiary,
-                size: 22,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                isArabic ? 'إرشادات تشغيلية للمسؤول' : 'Operational Best Practices',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+  Widget _buildWorkGuidanceCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    return Material(
+      color: colorScheme.surfaceContainerLow,
+      shape: _cardShape,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(TashilSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.lightbulb_outline_rounded,
+                  color: colorScheme.tertiary,
+                  size: 22,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _buildGuidanceBullet(
-            colorScheme,
-            isArabic
-                ? 'تأكد من اختيار وتثبيت الأقسام التي تتابعها من شريط الفلترة لظهور الإشعارات والطلبات الخاصة بك فوراً.'
-                : 'Pin your assigned departments to filter relevant photo requests instantly.',
-          ),
-          const SizedBox(height: 6),
-          _buildGuidanceBullet(
-            colorScheme,
-            isArabic
-                ? 'استخدم أيقونة الاتصال أو الواتساب بجانب زر الحذف للتواصل السريع مع مشرف الشركة عند الحاجة لتعديل الفروع أو المدة.'
-                : 'Use the supervisor contact icon next to delete for fast phone & WhatsApp adjustments.',
-          ),
-          const SizedBox(height: 6),
-          _buildGuidanceBullet(
-            colorScheme,
-            isArabic
-                ? 'أرسل مهام واضحة لمسؤولي تسويق الفروع مع تحديد الفرع وتفاصيل العرض الترويجي المطلوب تصويره ومتابعته.'
-                : 'Assign precise tasks to branch marketing specialists with store locations & requirements.',
-          ),
-        ],
+                const SizedBox(width: TashilSpacing.sm),
+                // TAS-937: the title wraps on a narrow phone.
+                Expanded(
+                  child: Text(
+                    l10n.mpHomeGuidanceTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: TashilSpacing.sm),
+            _buildGuidanceBullet(l10n.mpHomeGuidancePin),
+            const SizedBox(height: TashilSpacing.sm),
+            _buildGuidanceBullet(l10n.mpHomeGuidanceContact),
+            const SizedBox(height: TashilSpacing.sm),
+            _buildGuidanceBullet(l10n.mpHomeGuidanceTasks),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildGuidanceBullet(ColorScheme colorScheme, String text) {
+  Widget _buildGuidanceBullet(String text) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 6),
+          padding: const EdgeInsetsDirectional.only(top: TashilSpacing.sm),
           child: Icon(Icons.circle, size: 6, color: colorScheme.outline),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: TashilSpacing.sm),
         Expanded(
           child: Text(
             text,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.4,
+            style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurface,
             ),
           ),

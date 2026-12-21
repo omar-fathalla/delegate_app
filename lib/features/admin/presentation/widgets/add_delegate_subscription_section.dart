@@ -35,11 +35,17 @@ String _promoLastDayLong(BuildContext context) {
   );
 }
 
-/// TAS-962: the last free day as «31/12».
-String _promoLastDayShort() {
-  final d = SubscriptionCycleHelper.freePromotionLastDay;
-  return '${d.day}/${d.month}';
-}
+/// TAS-962: the last free day as «31/12» (TAS-939: one shared helper, year
+/// added when the promo runs into a later year).
+String _promoLastDayShort() =>
+    SubscriptionCycleHelper.freePromotionLastDayShort();
+
+/// TAS-939: «until the end of the year» only when the promo really ends on
+/// 31/12 of this year; otherwise the title names the configured day.
+String localizedPromoBannerTitle(AppLocalizations l10n) =>
+    SubscriptionCycleHelper.freePromotionEndsWithCurrentYear()
+    ? l10n.adfBannerFreeTitle
+    : l10n.adfBannerFreeTitleUntil(_promoLastDayShort());
 
 /// Subscription cycle banner, payment cards, and submit CTA used by
 /// [AddDelegateFormScreen]. Kept public so tests and screenshots pump the
@@ -95,7 +101,9 @@ class AddDelegateCycleBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isFree ? l10n.adfBannerFreeTitle : l10n.adfBannerPaidTitle,
+                  isFree
+                      ? localizedPromoBannerTitle(l10n)
+                      : l10n.adfBannerPaidTitle,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: isFree
@@ -332,7 +340,9 @@ class AddDelegateSubscriptionSection extends StatelessWidget {
             Expanded(
               child: Text(
                 isFree
-                    ? 'الاشتراك والربط (مجاناً حتى 31/12)'
+                    ? AppLocalizations.of(
+                        context,
+                      )!.adfPromoSectionTitle(_promoLastDayShort())
                     : 'الاشتراك والدفع الإلكتروني ($months أشهر - ${SubscriptionCycleHelper.formatEgp(fee)} ج.م)',
                 style: Theme.of(
                   context,
@@ -433,14 +443,15 @@ class AddDelegateFreePromotionCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         l10n.adfFreeOfferBadge(_promoLastDayLong(context)),
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? TashilSemanticColors.of(context).success
-                              : TashilSemanticColors.of(
-                                  context,
-                                ).onSuccessContainer,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: isDark
+                                  ? TashilSemanticColors.of(context).success
+                                  : TashilSemanticColors.of(
+                                      context,
+                                    ).onSuccessContainer,
+                            ),
                       ),
                     ),
                   ],

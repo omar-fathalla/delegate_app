@@ -167,6 +167,41 @@ class SubscriptionCycleHelper {
     nowOverride = null;
   }
 
+  // ------------------------------------------------- Free promo display (TAS-939)
+
+  /// The last free day for display, `dd/MM` with Latin digits («31/12»), the
+  /// one value every promo text uses (badge, card body, add-delegate form).
+  ///
+  /// The year is added (`dd/MM/yyyy`) only when the last day falls in a later
+  /// year than now (Cairo, [date] as in [cairoTime]), e.g. a config extended
+  /// to 2027 shows «31/03/2027» in December 2026. Once the promotion is over
+  /// the badge is hidden, so a past year never needs to be shown.
+  ///
+  /// Built with `padLeft`, never `DateFormat(..., 'ar')`, which would give
+  /// Arabic-Indic digits.
+  static String freePromotionLastDayShort([DateTime? date]) {
+    final d = freePromotionLastDay;
+    final dm = '${_two(d.day)}/${_two(d.month)}';
+    return d.year > cairoTime(date).year ? '$dm/${d.year}' : dm;
+  }
+
+  /// The last free day with the year always, `dd/MM/yyyy` («31/12/2026»),
+  /// for texts that already showed the year (subscription renewal).
+  static String get freePromotionLastDayFull {
+    final d = freePromotionLastDay;
+    return '${_two(d.day)}/${_two(d.month)}/${d.year}';
+  }
+
+  /// True when the promotion ends on 31 December of the current year (Cairo,
+  /// [date] as in [cairoTime]) or earlier: the add-delegate banner may then
+  /// say «until the end of the year».
+  static bool freePromotionEndsWithCurrentYear([DateTime? date]) {
+    final d = freePromotionLastDay;
+    return d.month == 12 && d.day == 31 && d.year <= cairoTime(date).year;
+  }
+
+  static String _two(int v) => v.toString().padLeft(2, '0');
+
   /// First day of the period (Cairo wall time).
   static DateTime getCycleStartDate([DateTime? date]) {
     final d = cairoTime(date);
@@ -368,25 +403,6 @@ class SubscriptionCycleHelper {
     if (end == null) return false;
     final endCairo = cairoTime(end);
     return cairoTime(at).isAfter(endCairo);
-  }
-
-  static DateTime? _coverageEnd(
-    Map<String, dynamic> subscription,
-    String period,
-  ) {
-    final raw = subscription['periodEnd'] ?? subscription['period_end'];
-    if (raw is String && raw.length >= 10) {
-      final parsed = DateTime.tryParse(raw.substring(0, 10));
-      if (parsed != null) {
-        return DateTime(parsed.year, parsed.month, parsed.day, 23, 59, 59);
-      }
-    }
-    final m = RegExp(r'^(\d{4})_H([12])$').firstMatch(period);
-    if (m == null) return null;
-    final year = int.parse(m.group(1)!);
-    return m.group(2) == '1'
-        ? DateTime(year, 6, 30, 23, 59, 59)
-        : DateTime(year, 12, 31, 23, 59, 59);
   }
 
   // -------------------------------------------------------- advance renewal

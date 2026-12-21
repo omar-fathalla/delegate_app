@@ -27,13 +27,15 @@ class PrivateLabelReportBloc
     required this.getOrgMonthDays,
     required this.getBranches,
     DateTime Function()? clock,
-  })  : clock = clock ?? DateTime.now,
-        super(PrivateLabelReportState(
-          monthKey: PrivateLabelDates.monthKey(
-            (clock ?? DateTime.now)().year,
-            (clock ?? DateTime.now)().month,
-          ),
-        )) {
+  }) : clock = clock ?? DateTime.now,
+       super(
+         PrivateLabelReportState(
+           monthKey: PrivateLabelDates.monthKey(
+             (clock ?? DateTime.now)().year,
+             (clock ?? DateTime.now)().month,
+           ),
+         ),
+       ) {
     on<PrivateLabelReportStarted>(_onStarted);
     on<PrivateLabelReportMonthChanged>(_onMonthChanged);
     on<PrivateLabelReportBranchFilterChanged>(_onBranchFilterChanged);
@@ -65,10 +67,12 @@ class PrivateLabelReportBloc
     PrivateLabelReportBranchFilterChanged event,
     Emitter<PrivateLabelReportState> emit,
   ) {
-    emit(state.copyWith(
-      selectedBranch: event.branch,
-      clearSelectedBranch: event.branch == null,
-    ));
+    emit(
+      state.copyWith(
+        selectedBranch: event.branch,
+        clearSelectedBranch: event.branch == null,
+      ),
+    );
   }
 
   void _onSearchQueryChanged(
@@ -99,11 +103,13 @@ class PrivateLabelReportBloc
 
     final results = await Future.wait([
       getBranches(_org),
-      getOrgMonthDays(GetOrganizationPrivateLabelDaysParams(
-        organizationUID: _org,
-        monthKey: currentMonth,
-        companyUID: _company.isNotEmpty ? _company : null,
-      )),
+      getOrgMonthDays(
+        GetOrganizationPrivateLabelDaysParams(
+          organizationUID: _org,
+          monthKey: currentMonth,
+          companyUID: _company.isNotEmpty ? _company : null,
+        ),
+      ),
     ]);
 
     if (state.monthKey != currentMonth) return;
@@ -114,14 +120,18 @@ class PrivateLabelReportBloc
     final branches = branchesRes.fold((_) => state.branches, (b) => b);
 
     monthDaysRes.fold(
-      (failure) => emit(state.copyWith(
-        status: PrivateLabelReportStatus.failure,
-        errorMessage: failure.message,
-      )),
+      (failure) => emit(
+        state.copyWith(
+          status: PrivateLabelReportStatus.failure,
+          errorMessage: failure.message,
+        ),
+      ),
       (days) {
         final parts = currentMonth.split('-');
         final year = int.tryParse(parts.first) ?? clock().year;
-        final month = parts.length > 1 ? (int.tryParse(parts[1]) ?? clock().month) : clock().month;
+        final month = parts.length > 1
+            ? (int.tryParse(parts[1]) ?? clock().month)
+            : clock().month;
         final today = clock();
 
         // 1. Group days by marketer
@@ -136,12 +146,17 @@ class PrivateLabelReportBloc
           if (d.delegateName.isNotEmpty) {
             marketerNames[d.delegateUid] = d.delegateName;
           }
-          final branchesSet = marketerBranches.putIfAbsent(d.delegateUid, () => <String>{});
+          final branchesSet = marketerBranches.putIfAbsent(
+            d.delegateUid,
+            () => <String>{},
+          );
           for (final b in d.branchNames) {
             if (b.trim().isNotEmpty) branchesSet.add(b.trim());
           }
-          marketerAudits[d.delegateUid] = (marketerAudits[d.delegateUid] ?? 0) + d.auditsCount;
-          marketerRejected[d.delegateUid] = (marketerRejected[d.delegateUid] ?? 0) + d.rejectedCount;
+          marketerAudits[d.delegateUid] =
+              (marketerAudits[d.delegateUid] ?? 0) + d.auditsCount;
+          marketerRejected[d.delegateUid] =
+              (marketerRejected[d.delegateUid] ?? 0) + d.rejectedCount;
         }
 
         // 2. Build MarketerReportData
@@ -160,14 +175,16 @@ class PrivateLabelReportBloc
           );
           marketerKpis[uid] = kpi;
 
-          marketerReports.add(MarketerReportData(
-            delegateUid: uid,
-            delegateName: marketerNames[uid] ?? uid,
-            kpi: kpi,
-            totalAudits: marketerAudits[uid] ?? 0,
-            totalRejected: marketerRejected[uid] ?? 0,
-            branchNames: marketerBranches[uid]?.toList() ?? const [],
-          ));
+          marketerReports.add(
+            MarketerReportData(
+              delegateUid: uid,
+              delegateName: marketerNames[uid] ?? uid,
+              kpi: kpi,
+              totalAudits: marketerAudits[uid] ?? 0,
+              totalRejected: marketerRejected[uid] ?? 0,
+              branchNames: marketerBranches[uid]?.toList() ?? const [],
+            ),
+          );
         }
 
         // 3. Build BranchReportData
@@ -193,7 +210,11 @@ class PrivateLabelReportBloc
             }
           }
 
-          final mNames = branchMarketerUids.map((uid) => marketerNames[uid] ?? uid).toList()..sort();
+          final mNames =
+              branchMarketerUids
+                  .map((uid) => marketerNames[uid] ?? uid)
+                  .toList()
+                ..sort();
 
           final scores = branchMarketerUids
               .map((uid) => marketerKpis[uid]?.scorePercentage ?? 0.0)
@@ -207,23 +228,27 @@ class PrivateLabelReportBloc
             avgScore = double.parse(avg.toStringAsFixed(1));
           }
 
-          branchReports.add(BranchReportData(
-            branchName: branch,
-            achievementScore: avgScore,
-            totalAudits: branchAudits,
-            totalRejected: branchRejected,
-            marketerUids: branchMarketerUids.toList(),
-            marketerNames: mNames,
-          ));
+          branchReports.add(
+            BranchReportData(
+              branchName: branch,
+              achievementScore: avgScore,
+              totalAudits: branchAudits,
+              totalRejected: branchRejected,
+              marketerUids: branchMarketerUids.toList(),
+              marketerNames: mNames,
+            ),
+          );
         }
 
-        emit(state.copyWith(
-          status: PrivateLabelReportStatus.ready,
-          branches: branches,
-          branchReports: branchReports,
-          marketerReports: marketerReports,
-          clearError: true,
-        ));
+        emit(
+          state.copyWith(
+            status: PrivateLabelReportStatus.ready,
+            branches: branches,
+            branchReports: branchReports,
+            marketerReports: marketerReports,
+            clearError: true,
+          ),
+        );
       },
     );
   }

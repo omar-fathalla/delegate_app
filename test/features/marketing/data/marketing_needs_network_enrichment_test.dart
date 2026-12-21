@@ -3,12 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('marketingNeedsNetworkEnrichment', () {
-    test('skips network when name and phone are present even without photo', () {
-      expect(
-        marketingNeedsNetworkEnrichment(hasName: true, hasPhone: true),
-        isFalse,
-      );
-    });
+    test(
+      'skips network when name and phone are present even without photo',
+      () {
+        expect(
+          marketingNeedsNetworkEnrichment(hasName: true, hasPhone: true),
+          isFalse,
+        );
+      },
+    );
 
     test('needs network when name missing', () {
       expect(

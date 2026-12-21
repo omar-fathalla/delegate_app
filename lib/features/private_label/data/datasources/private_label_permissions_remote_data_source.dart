@@ -33,7 +33,8 @@ abstract class PrivateLabelPermissionsRemoteDataSource {
   /// Search users across the organization/system to manage their Private Label permissions
   Future<List<Map<String, dynamic>>> searchUsers({
     String query = '',
-    String roleFilter = 'marketing_promotion', // 'all', 'marketing_promotion', 'marketing', 'admin'
+    String roleFilter =
+        'marketing_promotion', // 'all', 'marketing_promotion', 'marketing', 'admin'
     String? organizationUID,
   });
 }
@@ -43,7 +44,7 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
   final FirebaseFirestore firestore;
 
   PrivateLabelPermissionsRemoteDataSourceImpl({FirebaseFirestore? firestore})
-      : firestore = firestore ?? FirebaseFirestore.instance;
+    : firestore = firestore ?? FirebaseFirestore.instance;
 
   static const String _collection = 'private_label_permissions';
 
@@ -57,18 +58,22 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
         .doc(userId.trim())
         .snapshots()
         .map((doc) {
-      if (!doc.exists || doc.data() == null) {
-        return PrivateLabelPermissions.empty(userId.trim());
-      }
-      return PrivateLabelPermissionsModel.fromFirestore(doc);
-    }).handleError((_) => PrivateLabelPermissions.empty(userId.trim()));
+          if (!doc.exists || doc.data() == null) {
+            return PrivateLabelPermissions.empty(userId.trim());
+          }
+          return PrivateLabelPermissionsModel.fromFirestore(doc);
+        })
+        .handleError((_) => PrivateLabelPermissions.empty(userId.trim()));
   }
 
   @override
   Future<PrivateLabelPermissions?> getUserPermissions(String userId) async {
     if (userId.trim().isEmpty) return null;
     try {
-      final doc = await firestore.collection(_collection).doc(userId.trim()).get();
+      final doc = await firestore
+          .collection(_collection)
+          .doc(userId.trim())
+          .get();
       if (!doc.exists || doc.data() == null) {
         return PrivateLabelPermissions.empty(userId.trim());
       }
@@ -80,11 +85,15 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
 
   @override
   Stream<List<PrivateLabelPermissions>> streamAllPermissions() {
-    return firestore.collection(_collection).snapshots().map((snapshot) {
-      return snapshot.docs
-          .map((doc) => PrivateLabelPermissionsModel.fromFirestore(doc))
-          .toList();
-    }).handleError((_) => <PrivateLabelPermissions>[]);
+    return firestore
+        .collection(_collection)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => PrivateLabelPermissionsModel.fromFirestore(doc))
+              .toList();
+        })
+        .handleError((_) => <PrivateLabelPermissions>[]);
   }
 
   @override
@@ -113,9 +122,15 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
       final buffer = StringBuffer();
       if (permissions.hasAnyPermission) {
         buffer.writeln('تم تحديث صلاحياتك في نظام Private Label:');
-        buffer.writeln('• التوثيق الميداني: ${permissions.canCapture ? "مفعل" : "معطل"}');
-        buffer.writeln('• شاشة التقارير: ${permissions.canViewReports ? "مفعل" : "معطل"}');
-        buffer.write('• شاشة الاعتمادات: ${permissions.canReviewAudit ? "مفعل" : "معطل"}');
+        buffer.writeln(
+          '• التوثيق الميداني: ${permissions.canCapture ? "مفعل" : "معطل"}',
+        );
+        buffer.writeln(
+          '• شاشة التقارير: ${permissions.canViewReports ? "مفعل" : "معطل"}',
+        );
+        buffer.write(
+          '• شاشة الاعتمادات: ${permissions.canReviewAudit ? "مفعل" : "معطل"}',
+        );
       } else {
         buffer.write('تم إيقاف صلاحيات الوصول لنظام Private Label لحسابك.');
       }
@@ -177,14 +192,21 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
         // Queue automated notification log
         final notifRef = firestore.collection('notifications').doc();
         final buffer = StringBuffer();
-        if (notificationActionLabel != null && notificationActionLabel.isNotEmpty) {
+        if (notificationActionLabel != null &&
+            notificationActionLabel.isNotEmpty) {
           buffer.writeln(notificationActionLabel);
         }
         if (p.hasAnyPermission) {
           buffer.writeln('حالة صلاحياتك في نظام Private Label:');
-          buffer.writeln('• التوثيق الميداني: ${p.canCapture ? "مفعل" : "معطل"}');
-          buffer.writeln('• شاشة التقارير: ${p.canViewReports ? "مفعل" : "معطل"}');
-          buffer.write('• شاشة الاعتمادات: ${p.canReviewAudit ? "مفعل" : "معطل"}');
+          buffer.writeln(
+            '• التوثيق الميداني: ${p.canCapture ? "مفعل" : "معطل"}',
+          );
+          buffer.writeln(
+            '• شاشة التقارير: ${p.canViewReports ? "مفعل" : "معطل"}',
+          );
+          buffer.write(
+            '• شاشة الاعتمادات: ${p.canReviewAudit ? "مفعل" : "معطل"}',
+          );
         } else {
           buffer.write('تم إيقاف صلاحيات الوصول لنظام Private Label لحسابك.');
         }
@@ -240,19 +262,31 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
       final uid = doc.id;
 
       // Extract display name
-      final displayName = (data['displayName'] ??
-              data['fullName'] ??
-              data['name'] ??
-              '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}')
+      final displayName =
+          (data['displayName'] ??
+                  data['fullName'] ??
+                  data['name'] ??
+                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}')
+              .toString()
+              .trim();
+      final phone = (data['phoneNumber'] ?? data['phone'] ?? '')
           .toString()
           .trim();
-      final phone = (data['phoneNumber'] ?? data['phone'] ?? '').toString().trim();
       final email = (data['email'] ?? '').toString().trim();
       final rawRole = (data['role'] ?? '').toString().trim();
-      final normRole = rawRole.toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
-      final orgUid = (data['organizationUID'] ?? data['organizationId'] ?? '').toString().trim();
-      final orgName = (data['organizationName'] ?? orgMap[orgUid] ?? '').toString().trim();
-      final compUid = (data['companyUID'] ?? data['companyId'] ?? '').toString().trim();
+      final normRole = rawRole
+          .toLowerCase()
+          .replaceAll('-', '_')
+          .replaceAll(' ', '_');
+      final orgUid = (data['organizationUID'] ?? data['organizationId'] ?? '')
+          .toString()
+          .trim();
+      final orgName = (data['organizationName'] ?? orgMap[orgUid] ?? '')
+          .toString()
+          .trim();
+      final compUid = (data['companyUID'] ?? data['companyId'] ?? '')
+          .toString()
+          .trim();
       final compName = (data['companyName'] ?? '').toString().trim();
 
       // Role filter check
@@ -262,9 +296,11 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
       } else if (roleFilter == 'marketing_promotion') {
         roleMatches = normRole.contains('promotion');
       } else if (roleFilter == 'marketing') {
-        roleMatches = normRole.contains('marketing') && !normRole.contains('promotion');
+        roleMatches =
+            normRole.contains('marketing') && !normRole.contains('promotion');
       } else if (roleFilter == 'admin') {
-        roleMatches = normRole.contains('admin') || normRole.contains('company');
+        roleMatches =
+            normRole.contains('admin') || normRole.contains('company');
       } else {
         roleMatches = normRole == roleFilter.toLowerCase();
       }
@@ -272,7 +308,9 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
       if (!roleMatches) continue;
 
       // Organization filter check
-      if (organizationUID != null && organizationUID.isNotEmpty && orgUid != organizationUID) {
+      if (organizationUID != null &&
+          organizationUID.isNotEmpty &&
+          orgUid != organizationUID) {
         continue;
       }
 
@@ -283,7 +321,11 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
         final matchesEmail = email.toLowerCase().contains(cleanQuery);
         final matchesCompany = compName.toLowerCase().contains(cleanQuery);
         final matchesOrg = orgName.toLowerCase().contains(cleanQuery);
-        if (!matchesName && !matchesPhone && !matchesEmail && !matchesCompany && !matchesOrg) {
+        if (!matchesName &&
+            !matchesPhone &&
+            !matchesEmail &&
+            !matchesCompany &&
+            !matchesOrg) {
           continue;
         }
       }
@@ -302,8 +344,10 @@ class PrivateLabelPermissionsRemoteDataSourceImpl
     }
 
     // Sort by name
-    results.sort((a, b) =>
-        (a['displayName'] as String).compareTo(b['displayName'] as String));
+    results.sort(
+      (a, b) =>
+          (a['displayName'] as String).compareTo(b['displayName'] as String),
+    );
 
     return results;
   }

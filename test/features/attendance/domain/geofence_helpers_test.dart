@@ -6,18 +6,27 @@ void main() {
   group('classifyGeofenceOutside', () {
     test('uses branch and distance when both are present', () {
       expect(
-        classifyGeofenceOutside(branchName: 'فرع تجريبي DEV', distanceMeters: 420),
+        classifyGeofenceOutside(
+          branchName: 'فرع تجريبي DEV',
+          distanceMeters: 420,
+        ),
         GeofenceOutsideKind.atBranch,
       );
     });
 
     test('hides distance when it is null or non-finite', () {
       expect(
-        classifyGeofenceOutside(branchName: 'فرع تجريبي DEV', distanceMeters: null),
+        classifyGeofenceOutside(
+          branchName: 'فرع تجريبي DEV',
+          distanceMeters: null,
+        ),
         GeofenceOutsideKind.branchOnly,
       );
       expect(
-        classifyGeofenceOutside(branchName: 'فرع تجريبي DEV', distanceMeters: double.infinity),
+        classifyGeofenceOutside(
+          branchName: 'فرع تجريبي DEV',
+          distanceMeters: double.infinity,
+        ),
         GeofenceOutsideKind.branchOnly,
       );
     });
@@ -63,14 +72,20 @@ void main() {
     test('keeps root branches even when a nested stub already exists', () {
       final merged = mergeOrgBranches([stub], [rooted]);
       expect(merged, hasLength(2));
-      expect(merged.any((b) => b.id == 'br_dev_perf_1' && b.latitude != 0), isTrue);
+      expect(
+        merged.any((b) => b.id == 'br_dev_perf_1' && b.latitude != 0),
+        isTrue,
+      );
     });
 
-    test('replaces a zero-coordinate stub with the geo-enabled copy of the same id', () {
-      final merged = mergeOrgBranches([stub], [stubWithCoords]);
-      expect(merged, hasLength(1));
-      expect(merged.single.latitude, 30.05);
-    });
+    test(
+      'replaces a zero-coordinate stub with the geo-enabled copy of the same id',
+      () {
+        final merged = mergeOrgBranches([stub], [stubWithCoords]);
+        expect(merged, hasLength(1));
+        expect(merged.single.latitude, 30.05);
+      },
+    );
   });
 
   group('isGeofenceAttendanceMode (TAS-245)', () {

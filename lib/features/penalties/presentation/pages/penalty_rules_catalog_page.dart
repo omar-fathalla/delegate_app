@@ -40,13 +40,11 @@ class CatalogViolationItem {
 class PenaltyRulesCatalogPage extends StatefulWidget {
   final Delegate currentDelegate;
 
-  const PenaltyRulesCatalogPage({
-    super.key,
-    required this.currentDelegate,
-  });
+  const PenaltyRulesCatalogPage({super.key, required this.currentDelegate});
 
   @override
-  State<PenaltyRulesCatalogPage> createState() => _PenaltyRulesCatalogPageState();
+  State<PenaltyRulesCatalogPage> createState() =>
+      _PenaltyRulesCatalogPageState();
 }
 
 class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
@@ -210,7 +208,8 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
         final q = _searchQuery.toLowerCase();
         final matchTitle = r.title.toLowerCase().contains(q);
         // TAS-866: match the Arabic name and the name in the app language.
-        final matchCategory = r.category.displayName.toLowerCase().contains(q) ||
+        final matchCategory =
+            r.category.displayName.toLowerCase().contains(q) ||
             r.category
                 .localizedName(AppLocalizations.of(context)!)
                 .toLowerCase()
@@ -252,10 +251,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
         backgroundColor: colorScheme.surfaceContainer,
         elevation: 0,
         shape: Border(
-          bottom: BorderSide(
-            color: colorScheme.outlineVariant,
-            width: 1,
-          ),
+          bottom: BorderSide(color: colorScheme.outlineVariant, width: 1),
         ),
         titleSpacing: 0,
         title: Column(
@@ -264,13 +260,17 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
           children: [
             Text(
               AppLocalizations.of(context)!.violationsPolicy,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             Text(
               AppLocalizations.of(context)!.policyOfficialSubtitle,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.normal),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.normal),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -336,7 +336,9 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                           const SizedBox(width: 8),
                           Text(
                             _selectedCategory == null
-                                ? AppLocalizations.of(context)!.allPolicyItems(filtered.length)
+                                ? AppLocalizations.of(
+                                    context,
+                                  )!.allPolicyItems(filtered.length)
                                 : '${_selectedCategory!.localizedName(AppLocalizations.of(context)!)} (${filtered.length})',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
@@ -358,20 +360,17 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                       sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final item = filtered[index];
-                            return M3StaggeredItem(
-                              index: index,
-                              child: _buildViolationCard(
-                                theme,
-                                colorScheme,
-                                item,
-                              ),
-                            );
-                          },
-                          childCount: filtered.length,
-                        ),
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final item = filtered[index];
+                          return M3StaggeredItem(
+                            index: index,
+                            child: _buildViolationCard(
+                              theme,
+                              colorScheme,
+                              item,
+                            ),
+                          );
+                        }, childCount: filtered.length),
                       ),
                     ),
                 ],
@@ -386,10 +385,7 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
-        border: Border.all(
-          color: colorScheme.primary,
-          width: 1,
-        ),
+        border: Border.all(color: colorScheme.primary, width: 1),
       ),
       child: Row(
         children: [
@@ -472,7 +468,9 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
       child: Row(
         children: categories.map((cat) {
           final isSelected = _selectedCategory == cat;
-          final label = cat == null ? AppLocalizations.of(context)!.allWithCount(_allRules.length) : cat.localizedName(AppLocalizations.of(context)!);
+          final label = cat == null
+              ? AppLocalizations.of(context)!.allWithCount(_allRules.length)
+              : cat.localizedName(AppLocalizations.of(context)!);
           final icon = cat == null ? Icons.apps_rounded : _getCategoryIcon(cat);
 
           return Padding(
@@ -492,7 +490,12 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
               },
               backgroundColor: colorScheme.surfaceContainer,
               selectedColor: colorScheme.primary,
-              labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, color: isSelected ? colorScheme.onPrimary : colorScheme.onSurface),
+              labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                color: isSelected
+                    ? colorScheme.onPrimary
+                    : colorScheme.onSurface,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(TashilRadius.extraLarge),
                 side: BorderSide(
@@ -536,7 +539,10 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
               children: [
                 // Category Chip
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(TashilRadius.small),
@@ -547,7 +553,9 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                       Icon(catIcon, size: 14, color: colorScheme.primary),
                       const SizedBox(width: 6),
                       Text(
-                        item.category.localizedName(AppLocalizations.of(context)!),
+                        item.category.localizedName(
+                          AppLocalizations.of(context)!,
+                        ),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.bold,
@@ -559,7 +567,10 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                 const Spacer(),
                 if (item.isConfidential)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.tertiaryContainer,
                       borderRadius: BorderRadius.circular(TashilRadius.small),
@@ -602,7 +613,10 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                   ),
                   child: Text(
                     '${item.displayIndex}',
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold, color: colorScheme.primary),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -627,13 +641,14 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                 // 1. First Fine Chip
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(TashilRadius.medium),
-                      border: Border.all(
-                        color: colorScheme.primary,
-                      ),
+                      border: Border.all(color: colorScheme.primary),
                     ),
                     child: Row(
                       children: [
@@ -677,7 +692,10 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                 // 2. Repeated Fine Chip
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       // TAS-357 (F-04): a repeat fine is not an error.
                       color: colorScheme.surface,
@@ -708,7 +726,9 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                                         AppLocalizations.of(context)!,
                                         currency: _currency,
                                       )
-                                    : AppLocalizations.of(context)!.perManagementDecision,
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.perManagementDecision,
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: hasRepeated
@@ -729,11 +749,16 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
             // Operational Action / Consequence Note (if available)
             if (item.action1 != null &&
                 item.action1!.isNotEmpty &&
-                !item.action1!.contains(item.defaultFine.toStringAsFixed(0))) ...[
+                !item.action1!.contains(
+                  item.defaultFine.toStringAsFixed(0),
+                )) ...[
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(TashilRadius.medium),
@@ -748,7 +773,9 @@ class _PenaltyRulesCatalogPageState extends State<PenaltyRulesCatalogPage> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        AppLocalizations.of(context)!.plannedAction(item.action1 ?? ''),
+                        AppLocalizations.of(
+                          context,
+                        )!.plannedAction(item.action1 ?? ''),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),

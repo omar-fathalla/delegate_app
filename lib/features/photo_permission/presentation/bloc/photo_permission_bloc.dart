@@ -43,8 +43,8 @@ part 'photo_permission_state.dart';
 /// says it is saved and will upload later (the try keeps running).
 const Duration kPhotoOnlineTryTimeout = Duration(seconds: 20);
 
-
-class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionState> {
+class PhotoPermissionBloc
+    extends Bloc<PhotoPermissionEvent, PhotoPermissionState> {
   static final Map<String, List<PhotoPermission>> _permissionsCache = {};
   static final Map<String, List<PhotoPermission>> _ongoingCache = {};
 
@@ -70,7 +70,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     return _ongoingCache[organizationUID];
   }
 
-  static List<PhotoPermission> _deduplicatePermissions(List<PhotoPermission> list) {
+  static List<PhotoPermission> _deduplicatePermissions(
+    List<PhotoPermission> list,
+  ) {
     final seen = <String>{};
     final result = <PhotoPermission>[];
     for (final p in list) {
@@ -109,14 +111,20 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     return list.where((p) => isPhotoPermissionActiveOn(p, now)).toList();
   }
 
-  static Future<List<PhotoPermission>?> _loadDiskCache(String storageKey) async {
+  static Future<List<PhotoPermission>?> _loadDiskCache(
+    String storageKey,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(storageKey);
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw) as List<dynamic>;
       return decoded
-          .map((e) => PhotoPermissionModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => PhotoPermissionModel.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
           .toList();
     } catch (_) {
       return null;
@@ -130,10 +138,14 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final capped = permissions.take(100).map((p) => PhotoPermissionModel.fromEntity(p).toJson()).toList();
+      final capped = permissions
+          .take(100)
+          .map((p) => PhotoPermissionModel.fromEntity(p).toJson())
+          .toList();
       await prefs.setString(storageKey, jsonEncode(capped));
 
-      if (organizationUIDForMetrics != null && organizationUIDForMetrics.isNotEmpty) {
+      if (organizationUIDForMetrics != null &&
+          organizationUIDForMetrics.isNotEmpty) {
         final now = DateTime.now();
         int pending = 0;
         int active = 0;
@@ -144,8 +156,14 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
             active++;
           }
         }
-        await prefs.setInt('photo_permissions_pending_count_$organizationUIDForMetrics', pending);
-        await prefs.setInt('photo_permissions_active_count_$organizationUIDForMetrics', active);
+        await prefs.setInt(
+          'photo_permissions_pending_count_$organizationUIDForMetrics',
+          pending,
+        );
+        await prefs.setInt(
+          'photo_permissions_active_count_$organizationUIDForMetrics',
+          active,
+        );
       }
     } catch (_) {}
   }
@@ -193,9 +211,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     required this.updatePhotoPermissionDates,
     String Function()? newPhotoId,
     Duration onlineTryTimeout = kPhotoOnlineTryTimeout,
-  })  : _newPhotoId = newPhotoId ?? newCapturedPhotoId,
-        _onlineTryTimeout = onlineTryTimeout,
-        super(PhotoPermissionInitial()) {
+  }) : _newPhotoId = newPhotoId ?? newCapturedPhotoId,
+       _onlineTryTimeout = onlineTryTimeout,
+       super(PhotoPermissionInitial()) {
     // TAS-905: a second tap while a request is on its way is dropped (the
     // sheets add the event, then pop). The server still refuses a second
     // open permission for the company; this only saves the extra call.
@@ -213,7 +231,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     on<LoadCompanyCapturedPhotosRequested>(_onLoadCompanyCapturedPhotos);
     on<DeleteCapturedPhotoRequested>(_onDeleteCapturedPhoto);
     on<DeletePhotoPermissionRequested>(_onDeletePhotoPermission);
-    on<UpdatePhotoPermissionBranchesRequested>(_onUpdatePhotoPermissionBranches);
+    on<UpdatePhotoPermissionBranchesRequested>(
+      _onUpdatePhotoPermissionBranches,
+    );
     on<UpdatePhotoPermissionDatesRequested>(_onUpdatePhotoPermissionDates);
   }
 
@@ -221,7 +241,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     RequestPermissionRequested event,
     Emitter<PhotoPermissionState> emit,
   ) async {
-    emit(PhotoPermissionLoading());
+    // TAS-978: not PhotoPermissionLoading: the screens keep their list.
+    emit(PhotoPermissionRequestInProgress());
     final result = await requestPhotoPermission(
       RequestPhotoPermissionParams(
         organizationUID: event.organizationUID,
@@ -238,23 +259,32 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     );
     result.fold(
       (failure) => emit(
-        PhotoPermissionError(
-          message: failure.message,
-          alreadyExists: failure is PhotoPermissionExistsFailure,
-        ),
+        failure is PhotoPermissionExistsFailure
+            // TAS-856: snackbar plus a reload of the list.
+            ? PhotoPermissionError(
+                message: failure.message,
+                alreadyExists: true,
+              )
+            // TAS-978: any other refusal is a snackbar over the list, never
+            // the full error view.
+            : PhotoPermissionActionFailure(
+                message: failure.message,
+                action: PhotoPermissionActionResult.requested,
+                unreachable: failure is ServerUnreachableFailure
+                    ? failure.reason
+                    : null,
+              ),
       ),
       // TAS-856: no text here; with `requested` the screens show their own
       // translated line (photoReqSent).
       (permission) => emit(
         PermissionActionSuccess(
           permission: permission,
-          message: '',
-          requested: true,
+          result: PhotoPermissionActionResult.requested,
         ),
       ),
     );
   }
-
 
   bool _isSecurityFailure(Failure failure) {
     final m = failure.message.toLowerCase();
@@ -327,8 +357,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         await _saveDiskCache(
           storageKey,
           deduped,
-          organizationUIDForMetrics:
-              event.companyUID.isEmpty ? event.organizationUID : null,
+          organizationUIDForMetrics: event.companyUID.isEmpty
+              ? event.organizationUID
+              : null,
         );
         emit(PhotoPermissionsLoaded(permissions: deduped));
       },
@@ -367,9 +398,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
 
     // 3. Stale-While-Revalidate Background Network Fetch
     final result = await getOngoingPhotoPermissions(
-      GetOngoingPhotoPermissionsParams(
-        organizationUID: event.organizationUID,
-      ),
+      GetOngoingPhotoPermissionsParams(organizationUID: event.organizationUID),
     );
     await result.fold(
       (failure) async {
@@ -405,7 +434,12 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       final list = _permissionsCache[key];
       if (list != null) {
         final next = list
-            .map((p) => (p.uid == updated.uid && p.companyUID == updated.companyUID) ? updated : p)
+            .map(
+              (p) =>
+                  (p.uid == updated.uid && p.companyUID == updated.companyUID)
+                  ? updated
+                  : p,
+            )
             .toList();
         _permissionsCache[key] = next;
         _saveDiskCache('photo_permissions_cache_v1_$key', next);
@@ -415,7 +449,12 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       final list = _ongoingCache[key];
       if (list != null) {
         final next = list
-            .map((p) => (p.uid == updated.uid && p.companyUID == updated.companyUID) ? updated : p)
+            .map(
+              (p) =>
+                  (p.uid == updated.uid && p.companyUID == updated.companyUID)
+                  ? updated
+                  : p,
+            )
             .toList();
         _ongoingCache[key] = next;
         _saveDiskCache('ongoing_photo_permissions_cache_v1_$key', next);
@@ -430,7 +469,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     required List<String> branchNames,
   }) {
     PhotoPermission mapItem(PhotoPermission p) {
-      if (p.uid == permissionId && (companyUID.isEmpty || p.companyUID == companyUID)) {
+      if (p.uid == permissionId &&
+          (companyUID.isEmpty || p.companyUID == companyUID)) {
         return PhotoPermissionModel(
           uid: p.uid,
           organizationUID: p.organizationUID,
@@ -478,7 +518,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     required DateTime endDate,
   }) {
     PhotoPermission mapItem(PhotoPermission p) {
-      if (p.uid == permissionId && (companyUID.isEmpty || p.companyUID == companyUID)) {
+      if (p.uid == permissionId &&
+          (companyUID.isEmpty || p.companyUID == companyUID)) {
         return PhotoPermissionModel(
           uid: p.uid,
           organizationUID: p.organizationUID,
@@ -524,7 +565,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       final list = _permissionsCache[key];
       if (list != null) {
         final next = list
-            .where((p) => !(p.uid == permissionId && (companyUID.isEmpty || p.companyUID == companyUID)))
+            .where(
+              (p) =>
+                  !(p.uid == permissionId &&
+                      (companyUID.isEmpty || p.companyUID == companyUID)),
+            )
             .toList();
         _permissionsCache[key] = next;
         _saveDiskCache('photo_permissions_cache_v1_$key', next);
@@ -534,7 +579,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       final list = _ongoingCache[key];
       if (list != null) {
         final next = list
-            .where((p) => !(p.uid == permissionId && (companyUID.isEmpty || p.companyUID == companyUID)))
+            .where(
+              (p) =>
+                  !(p.uid == permissionId &&
+                      (companyUID.isEmpty || p.companyUID == companyUID)),
+            )
             .toList();
         _ongoingCache[key] = next;
         _saveDiskCache('ongoing_photo_permissions_cache_v1_$key', next);
@@ -563,7 +612,7 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         emit(
           PermissionActionSuccess(
             permission: permission,
-            message: approvePermissionMessage(
+            result: approvePermissionResult(
               status: event.status,
               isSupervisorEnabled: permission.isSupervisorEnabled,
             ),
@@ -593,9 +642,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
         emit(
           PermissionActionSuccess(
             permission: permission,
-            message: event.isEnabled
-                ? 'تم تفعيل إذن التصوير بنجاح للمناديب.'
-                : 'تم إيقاف/تجميد إذن التصوير مؤقتاً.',
+            result: event.isEnabled
+                ? PhotoPermissionActionResult.enabled
+                : PhotoPermissionActionResult.paused,
           ),
         );
       },
@@ -607,7 +656,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     Emitter<PhotoPermissionState> emit,
   ) async {
     if (event.shots.isEmpty) {
-      emit(const PhotoPermissionError(message: 'يرجى التقاط صورة واحدة على الأقل قبل الحفظ.'));
+      emit(
+        const PhotoPermissionError(
+          message: 'يرجى التقاط صورة واحدة على الأقل قبل الحفظ.',
+        ),
+      );
       return;
     }
 
@@ -617,10 +670,12 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     bool isConnected = false;
     try {
       final connectivityResults = await Connectivity().checkConnectivity();
-      isConnected = connectivityResults.any((r) =>
-          r == ConnectivityResult.mobile ||
-          r == ConnectivityResult.wifi ||
-          r == ConnectivityResult.ethernet);
+      isConnected = connectivityResults.any(
+        (r) =>
+            r == ConnectivityResult.mobile ||
+            r == ConnectivityResult.wifi ||
+            r == ConnectivityResult.ethernet,
+      );
     } catch (_) {
       isConnected = true;
     }
@@ -671,7 +726,9 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       int? rowId;
       String? queuedPath;
       try {
-        queuedPath = await offlineDataSource.saveImageToPersistentDirectory(file);
+        queuedPath = await offlineDataSource.saveImageToPersistentDirectory(
+          file,
+        );
         final now = DateTime.now().millisecondsSinceEpoch;
         rowId = await offlineDataSource.savePendingPhoto({
           'organizationUID': event.organizationUID,
@@ -697,7 +754,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           // TAS-641 review: every row of a connected batch is claimed, also
           // the ones that skip the online try, so the background sync stays
           // off them while the foreground uploads them.
-          if (isConnected) 'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
+          if (isConnected)
+            'claimedUntilMs': now + kPhotoOnlineClaim.inMilliseconds,
           if (isConnected) 'claimedBy': 'fg',
         });
       } catch (e, st) {
@@ -723,7 +781,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           final id = rowId;
           if (id != null) {
             upload.then((late) {
-              if (late.isRight()) _dropQueuedRow(offlineDataSource, id, queuedPath, file);
+              if (late.isRight())
+                _dropQueuedRow(offlineDataSource, id, queuedPath, file);
             }, onError: (_) {});
           }
         } catch (_) {
@@ -734,7 +793,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       if (photoUploaded) {
         processedCount++;
         final id = rowId;
-        if (id != null) await _dropQueuedRow(offlineDataSource, id, queuedPath, file);
+        if (id != null)
+          await _dropQueuedRow(offlineDataSource, id, queuedPath, file);
       } else if (rowId != null) {
         offlineCount++;
         processedCount++;
@@ -752,12 +812,14 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     }
 
     if (processedCount > 0) {
-      emit(PhotoBatchUploadSuccess(
-        uploadedCount: processedCount,
-        isOffline: offlineCount > 0,
-        failedFiles: failedFiles,
-        problemCode: lastProblemCode,
-      ));
+      emit(
+        PhotoBatchUploadSuccess(
+          uploadedCount: processedCount,
+          isOffline: offlineCount > 0,
+          failedFiles: failedFiles,
+          problemCode: lastProblemCode,
+        ),
+      );
       // Camera and reports use separate factory blocs; notify the
       // reports tab so it reloads even if it missed this state.
       PhotoReportsRefresh.request();
@@ -825,40 +887,40 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     Emitter<PhotoPermissionState> emit,
   ) async {
     emit(PhotoPermissionLoading());
-    
+
     // 1. Fetch remote photos
     final result = await getDelegateCapturedPhotos(
-      GetDelegateCapturedPhotosParams(
-        delegateUID: event.delegateUID,
-      ),
+      GetDelegateCapturedPhotosParams(delegateUID: event.delegateUID),
     );
-    
+
     // 2. Fetch local pending photos
     final offlineDataSource = GetIt.I<PhotoOfflineDataSource>();
     final pendingMaps = await offlineDataSource.getPendingPhotos();
-    
+
     final mine = pendingMaps
         .where((map) => map['delegateUID'] == event.delegateUID)
         .toList();
     // TAS-629: the fixed id of each queued photo (null for old rows).
     final pendingIds = [for (final map in mine) map['photoId'] as String?];
     final List<CapturedPhoto> pendingPhotos = mine
-        .map((map) => CapturedPhotoModel(
-              uid: 'pending_${map['id']}',
-              permissionId: map['permissionId'],
-              organizationUID: map['organizationUID'],
-              companyUID: map['companyUID'],
-              branchId: map['branchId'],
-              branchName: map['branchName'],
-              delegateUID: map['delegateUID'],
-              delegateName: map['delegateName'],
-              photoUrl: map['imagePath'],
-              comment: map['comment'] ?? '',
-              latitude: map['latitude'] ?? 0.0,
-              longitude: map['longitude'] ?? 0.0,
-              // TAS-537: a queued photo shows when it was taken.
-              capturedAt: pendingPhotoCapturedAt(map).toLocal(),
-            ))
+        .map(
+          (map) => CapturedPhotoModel(
+            uid: 'pending_${map['id']}',
+            permissionId: map['permissionId'],
+            organizationUID: map['organizationUID'],
+            companyUID: map['companyUID'],
+            branchId: map['branchId'],
+            branchName: map['branchName'],
+            delegateUID: map['delegateUID'],
+            delegateName: map['delegateName'],
+            photoUrl: map['imagePath'],
+            comment: map['comment'] ?? '',
+            latitude: map['latitude'] ?? 0.0,
+            longitude: map['longitude'] ?? 0.0,
+            // TAS-537: a queued photo shows when it was taken.
+            capturedAt: pendingPhotoCapturedAt(map).toLocal(),
+          ),
+        )
         .toList();
 
     result.fold(
@@ -920,7 +982,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     );
     result.fold(
       (failure) => emit(PhotoPermissionError(message: failure.message)),
-      (_) => emit(const PhotoPermissionActionSuccess(message: 'تم حذف الصورة بنجاح')),
+      (_) => emit(
+        const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.photoDeleted,
+        ),
+      ),
     );
   }
 
@@ -928,7 +994,8 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
     DeletePhotoPermissionRequested event,
     Emitter<PhotoPermissionState> emit,
   ) async {
-    emit(PhotoPermissionLoading());
+    // TAS-1065: no PhotoPermissionLoading here: the list stays on screen
+    // while the request runs, and a failure is a snackbar over it.
     final result = await deletePhotoPermission(
       DeletePhotoPermissionParams(
         organizationUID: event.organizationUID,
@@ -937,10 +1004,19 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
       ),
     );
     result.fold(
-      (failure) => emit(PhotoPermissionError(message: failure.message)),
+      (failure) => emit(
+        PhotoPermissionActionFailure(
+          message: failure.message,
+          action: PhotoPermissionActionResult.permissionDeleted,
+        ),
+      ),
       (_) {
         _removeCachedPermission(event.companyUID, event.permissionId);
-        emit(const PhotoPermissionActionSuccess(message: 'تم حذف إذن التصوير بنجاح.'));
+        emit(
+          const PhotoPermissionActionSuccess(
+            result: PhotoPermissionActionResult.permissionDeleted,
+          ),
+        );
       },
     );
   }
@@ -968,7 +1044,11 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           branchIds: event.branchIds,
           branchNames: event.branchNames,
         );
-        emit(const PhotoPermissionActionSuccess(message: 'تم تعديل الفروع بنجاح'));
+        emit(
+          const PhotoPermissionActionSuccess(
+            result: PhotoPermissionActionResult.branchesUpdated,
+          ),
+        );
       },
     );
   }
@@ -996,21 +1076,25 @@ class PhotoPermissionBloc extends Bloc<PhotoPermissionEvent, PhotoPermissionStat
           startDate: event.startDate,
           endDate: event.endDate,
         );
-        emit(const PhotoPermissionActionSuccess(message: 'تم تعديل تاريخ صلاحية إذن التصوير بنجاح'));
+        emit(
+          const PhotoPermissionActionSuccess(
+            result: PhotoPermissionActionResult.datesUpdated,
+          ),
+        );
       },
     );
   }
 }
 
-
-/// TAS-270: the approval message must not claim the permission is active
-/// while the supervisor still has it switched off.
-String approvePermissionMessage({
+/// TAS-270: the approval result must not claim the permission is active
+/// while the supervisor still has it switched off. TAS-990: a kind, the
+/// screens translate it.
+PhotoPermissionActionResult approvePermissionResult({
   required String status,
   required bool isSupervisorEnabled,
 }) {
-  if (status != 'approved') return 'تم رفض طلب إذن التصوير.';
+  if (status != 'approved') return PhotoPermissionActionResult.rejected;
   return isSupervisorEnabled
-      ? 'تمت الموافقة على إذن التصوير وتفعيله بنجاح.'
-      : 'تمت الموافقة على إذن التصوير، وفي انتظار تفعيله من المشرف.';
+      ? PhotoPermissionActionResult.approvedActive
+      : PhotoPermissionActionResult.approvedWaitingSupervisor;
 }

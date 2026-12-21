@@ -481,8 +481,9 @@ class AttendanceManualLabel extends StatelessWidget {
             Flexible(
               child: Text(
                 hrManualAttendanceText(l10n, HrManualAttendanceTexts.label),
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: scheme.onSecondaryContainer),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                ),
               ),
             ),
           ],

@@ -454,7 +454,7 @@ Live: playground tab "التنبيهات".
 | Expected wait | Show |
 | --- | --- |
 | Under 200ms | Nothing (`DelayedLoadingIndicator` waits 200ms before showing) |
-| 200ms to 5s, unknown length | `LoadingIndicator`, centred in the empty space |
+| 200ms to 5s, unknown length | `TashilLoadingIndicator`, centred in the empty space |
 | Over 5s, or progress is known | `LinearProgressIndicator` / `CircularProgressIndicator`, determinate when possible |
 
 - Never switch from a loading indicator to a progress indicator mid-process.
@@ -462,14 +462,14 @@ Live: playground tab "التنبيهات".
 - Short task started by a button (printing): small circular indicator
   inside the button, button disabled.
 - Pull to refresh: `PullToRefresh` (P-09): official
-  `RefreshIndicator.noSpinner` + a contained `LoadingIndicator` on top of
+  `RefreshIndicator.noSpinner` + a contained `TashilLoadingIndicator` on top of
   the list. Flutter reports `snap` and never `refresh`, so the widget
   treats `snap` as refreshing.
 - Known layout loading (a list of cards, the numbers of a summary):
   `Skeleton` / `SummaryCardSkeleton` (P-08) in a `SkeletonSwitcher`, never
   a placeholder `0` that later jumps. Unknown layout: `DelayedLoadingIndicator`.
   A skeleton and an indicator never show together.
-- Searching for something (location, a branch): `LoadingIndicator` where the
+- Searching for something (location, a branch): `TashilLoadingIndicator` where the
   result will appear; the button that started it shows the small circular
   indicator and is disabled.
 - Progress indicators use the M3 2024 look (gap, stop dot, rounded ends):
@@ -603,7 +603,14 @@ official `SnackBar` and `ScaffoldMessenger`). Live: playground tab
   view in `SnackBarClearance` and adds the `clearance` it gets
   (`kTashilSnackBarClearance` while a snackbar is up, `0` otherwise) to its
   bottom padding, so the last item scrolls clear of the bar and stays
-  tappable (TAS-844). Don't hand-pad one page instead.
+  tappable (TAS-844). Don't hand-pad one page instead. Wrap each vertical
+  scroll view that ends with the action, never a `TabBarView` / `PageView`
+  or the whole body (it only follows the scroll view right under it).
+  Pages using it (TAS-960): settings, create task, task details (read view
+  and edit form), add delegate (mobile form, desktop summary), edit
+  delegate, create admin (route only; as a shell tab the navigation bar is
+  under it), add branch, send feedback; `test/design/snackbar_clearance_pages_test.dart`
+  keeps the list.
 - Also show the result where the action happened (the save button turns
   into "اتحفظ"), so people who miss the snackbar still see it.
 
@@ -1001,7 +1008,7 @@ page, and replace it with Flutter's version once it lands.
 | Button groups (standard, connected), sizes XS-XL | `ButtonGroup` in `widgets/button_group.dart` | m3.material.io/components/button-groups |
 | FAB menu (2-6 actions, focus on close button, Esc closes, toggle announced with expanded state) | `FabMenu` in `widgets/fab_menu.dart` | m3.material.io/components/fab-menu |
 | Expressive motion springs + curve conversions | `TashilSpring` in `motion.dart` | m3.material.io/styles/motion/overview/specs |
-| Loading indicator (morphing shapes, contained) | `LoadingIndicator` in `widgets/loading_indicator.dart`, built on Flutter's official `MaterialShapes` + `MaterialShapeBorder` | m3.material.io/components/loading-indicator |
+| Loading indicator (morphing shapes, contained) | Official `LoadingIndicator` / `LoadingIndicator.contained` (material_ui 1.14), always through `TashilLoadingIndicator` in `widgets/loading_indicator.dart`: it adds the size in dp, stops the animation when the system removes animations, and gives a translated live-region label (TAS-1089) | m3.material.io/components/loading-indicator |
 | Scroll time picker (inline, keyboard toggle, 12/24h) | `ScrollTimePicker` in `widgets/date_time_fields.dart` | m3.material.io/components/time-pickers/guidelines |
 | Hiding navigation bar, collapsible rail with menu button, modal expanded rail, adaptive shell | `navigation.dart`, composed from the official `NavigationBar`, `NavigationRail`, `Drawer` | m3.material.io/components/navigation-rail/guidelines |
 | Scroll field (snapping wheel, keyboard input, 3 sizes) | `ScrollField` in `widgets/scroll_field.dart`, on the official `ListWheelScrollView` | m3.material.io/components/scroll-fields/guidelines |

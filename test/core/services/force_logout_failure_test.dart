@@ -7,7 +7,11 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 
 FirebaseFunctionsException _err(String code, [Object? details]) =>
-    FirebaseFunctionsException(code: code, message: 'free SDK text', details: details);
+    FirebaseFunctionsException(
+      code: code,
+      message: 'free SDK text',
+      details: details,
+    );
 
 void main() {
   group('forceLogoutFailureOf', () {
@@ -69,7 +73,10 @@ void main() {
         _err('not-found', {'reason': 'something_new'}),
         ForceLogoutFailure.unknown,
       ),
-      'details not a Map': (_err('internal', 'text'), ForceLogoutFailure.unknown),
+      'details not a Map': (
+        _err('internal', 'text'),
+        ForceLogoutFailure.unknown,
+      ),
       'empty reason falls back to the code': (
         _err('permission-denied', {'reason': '  '}),
         ForceLogoutFailure.notAllowed,
@@ -99,30 +106,34 @@ void main() {
 
   group('forceLogoutDelegatePerson with missing data', () {
     for (final (uid, comp) in [('', 'c1'), ('d1', '')]) {
-      test('uid="$uid" company="$comp" throws invalidTarget before any call',
-          () async {
-        await expectLater(
-          SessionManagementService.forceLogoutDelegatePerson(
-            delegateUid: uid,
-            organizationUID: 'o1',
-            companyUID: comp,
-          ),
-          throwsA(
-            isA<ForceLogoutPersonException>().having(
-              (e) => e.failure,
-              'failure',
-              ForceLogoutFailure.invalidTarget,
+      test(
+        'uid="$uid" company="$comp" throws invalidTarget before any call',
+        () async {
+          await expectLater(
+            SessionManagementService.forceLogoutDelegatePerson(
+              delegateUid: uid,
+              organizationUID: 'o1',
+              companyUID: comp,
             ),
-          ),
-        );
-      });
+            throwsA(
+              isA<ForceLogoutPersonException>().having(
+                (e) => e.failure,
+                'failure',
+                ForceLogoutFailure.invalidTarget,
+              ),
+            ),
+          );
+        },
+      );
     }
   });
 
   test('success still reads ForceLogoutPersonResult as before', () {
-    final r = ForceLogoutPersonResult.fromData(
-      {'updated': 2, 'skipped': 0, 'matched': true},
-    );
+    final r = ForceLogoutPersonResult.fromData({
+      'updated': 2,
+      'skipped': 0,
+      'matched': true,
+    });
     expect(r.updated, 2);
     expect(r.singleCopyOnly, isFalse);
   });

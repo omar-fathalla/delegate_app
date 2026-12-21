@@ -30,13 +30,13 @@ class BranchReportData extends Equatable {
 
   @override
   List<Object?> get props => [
-        branchName,
-        achievementScore,
-        totalAudits,
-        totalRejected,
-        marketerUids,
-        marketerNames,
-      ];
+    branchName,
+    achievementScore,
+    totalAudits,
+    totalRejected,
+    marketerUids,
+    marketerNames,
+  ];
 }
 
 class MarketerReportData extends Equatable {
@@ -60,13 +60,13 @@ class MarketerReportData extends Equatable {
 
   @override
   List<Object?> get props => [
-        delegateUid,
-        delegateName,
-        kpi,
-        totalAudits,
-        totalRejected,
-        branchNames,
-      ];
+    delegateUid,
+    delegateName,
+    kpi,
+    totalAudits,
+    totalRejected,
+    branchNames,
+  ];
 }
 
 class PrivateLabelReportState extends Equatable {
@@ -98,15 +98,19 @@ class PrivateLabelReportState extends Equatable {
 
   double get averageScore {
     if (branchReports.isEmpty) return 0.0;
-    final total = branchReports.fold<double>(0.0, (sum, b) => sum + b.achievementScore);
+    final total = branchReports.fold<double>(
+      0.0,
+      (sum, b) => sum + b.achievementScore,
+    );
     return double.parse((total / branchReports.length).toStringAsFixed(1));
   }
 
   int get totalAuditsMonth =>
       branchReports.fold<int>(0, (sum, b) => sum + b.totalAudits);
 
-  int get totalActiveBranches =>
-      branchReports.where((b) => b.totalAudits > 0 || b.marketerUids.isNotEmpty).length;
+  int get totalActiveBranches => branchReports
+      .where((b) => b.totalAudits > 0 || b.marketerUids.isNotEmpty)
+      .length;
 
   int get totalActiveMarketers => marketerReports.length;
 
@@ -122,8 +126,9 @@ class PrivateLabelReportState extends Equatable {
       final q = searchQuery.trim().toLowerCase();
       list = list.where((item) {
         final matchesBranch = item.branchName.toLowerCase().contains(q);
-        final matchesMarketers =
-            item.marketerNames.any((m) => m.toLowerCase().contains(q));
+        final matchesMarketers = item.marketerNames.any(
+          (m) => m.toLowerCase().contains(q),
+        );
         return matchesBranch || matchesMarketers;
       }).toList();
     }
@@ -163,7 +168,9 @@ class PrivateLabelReportState extends Equatable {
       final q = searchQuery.trim().toLowerCase();
       list = list.where((m) {
         final matchesName = m.delegateName.toLowerCase().contains(q);
-        final matchesBranch = m.branchNames.any((b) => b.toLowerCase().contains(q));
+        final matchesBranch = m.branchNames.any(
+          (b) => b.toLowerCase().contains(q),
+        );
         return matchesName || matchesBranch;
       }).toList();
     }
@@ -209,8 +216,9 @@ class PrivateLabelReportState extends Equatable {
       status: status ?? this.status,
       monthKey: monthKey ?? this.monthKey,
       branches: branches ?? this.branches,
-      selectedBranch:
-          clearSelectedBranch ? null : (selectedBranch ?? this.selectedBranch),
+      selectedBranch: clearSelectedBranch
+          ? null
+          : (selectedBranch ?? this.selectedBranch),
       searchQuery: searchQuery ?? this.searchQuery,
       viewMode: viewMode ?? this.viewMode,
       sortMode: sortMode ?? this.sortMode,
@@ -222,15 +230,15 @@ class PrivateLabelReportState extends Equatable {
 
   @override
   List<Object?> get props => [
-        status,
-        monthKey,
-        branches,
-        selectedBranch,
-        searchQuery,
-        viewMode,
-        sortMode,
-        branchReports,
-        marketerReports,
-        errorMessage,
-      ];
+    status,
+    monthKey,
+    branches,
+    selectedBranch,
+    searchQuery,
+    viewMode,
+    sortMode,
+    branchReports,
+    marketerReports,
+    errorMessage,
+  ];
 }

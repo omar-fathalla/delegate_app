@@ -153,71 +153,72 @@ void main() {
     sl.registerFactory<AdminDelegatesBloc>(() => bloc);
   });
 
-  testWidgets('English: tab, ⋮ menu, suspend dialog and sheets have no Arabic', (
-    t,
-  ) async {
-    await _pumpScreen(t, const Locale('en'));
-    expect(find.text('Fake Delegate TAS-754'), findsWidgets);
-    expect(
-      find.text(
-        'Follow up approval requests and new delegates (pending / approved)',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('All chains (1)'), findsWidgets);
-    // TAS-640: status filter is FilterChips with counts (no «all» entry).
-    expect(find.text('Active (1)'), findsOneWidget);
-    _expectNoArabic(t, 'the Delegates tab');
+  testWidgets(
+    'English: tab, ⋮ menu, suspend dialog and sheets have no Arabic',
+    (t) async {
+      await _pumpScreen(t, const Locale('en'));
+      expect(find.text('Fake Delegate TAS-754'), findsWidgets);
+      expect(
+        find.text(
+          'Follow up approval requests and new delegates (pending / approved)',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('All chains (1)'), findsWidgets);
+      // TAS-640: status filter is FilterChips with counts (no «all» entry).
+      expect(find.text('Active (1)'), findsOneWidget);
+      _expectNoArabic(t, 'the Delegates tab');
 
-    // ⋮ menu.
-    await _openMenu(t);
-    expect(find.text('Edit details'), findsOneWidget);
-    expect(find.text('Add penalty'), findsOneWidget);
-    expect(find.text('Suspend delegate'), findsOneWidget);
-    _expectNoArabic(t, 'the ⋮ menu');
+      // ⋮ menu.
+      await _openMenu(t);
+      expect(find.text('Edit details'), findsOneWidget);
+      expect(find.text('Add penalty'), findsOneWidget);
+      expect(find.text('Suspend delegate'), findsOneWidget);
+      _expectNoArabic(t, 'the ⋮ menu');
 
-    // Suspend → confirm dialog (the demo step).
-    await t.tap(find.byKey(const Key('delegate_action_hold')));
-    await _settle(t);
-    expect(find.text('Confirm suspend'), findsOneWidget);
-    expect(find.text('Cancel'), findsOneWidget);
-    expect(
-      find.textContaining('Suspend delegate "Fake Delegate TAS-754"?'),
-      findsOneWidget,
-    );
-    _expectNoArabic(t, 'the suspend dialog');
-    await t.tap(find.text('Cancel'));
-    await _settle(t);
+      // Suspend → confirm dialog (the demo step).
+      await t.tap(find.byKey(const Key('delegate_action_hold')));
+      await _settle(t);
+      expect(find.text('Confirm suspend'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(
+        find.textContaining('Suspend delegate "Fake Delegate TAS-754"?'),
+        findsOneWidget,
+      );
+      _expectNoArabic(t, 'the suspend dialog');
+      await t.tap(find.text('Cancel'));
+      await _settle(t);
 
-    // Add penalty sheet, with the violation types opened.
-    await _openMenu(t);
-    await t.tap(find.byKey(const Key('delegate_action_penalty')));
-    await _settle(t);
-    await t.tap(find.byKey(const Key('supervisor_penalty_category')));
-    await _settle(t);
-    expect(find.text('Branch rule violation'), findsWidgets);
-    expect(find.text('Other'), findsWidgets);
-    _expectNoArabic(t, 'the penalty sheet');
-    await _closeOverlay(t); // dropdown
-    await _closeOverlay(t); // sheet
+      // Add penalty sheet, with the violation types opened.
+      await _openMenu(t);
+      await t.tap(find.byKey(const Key('delegate_action_penalty')));
+      await _settle(t);
+      await t.tap(find.byKey(const Key('supervisor_penalty_category')));
+      await _settle(t);
+      expect(find.text('Branch rule violation'), findsWidgets);
+      expect(find.text('Other'), findsWidgets);
+      _expectNoArabic(t, 'the penalty sheet');
+      await _closeOverlay(t); // dropdown
+      await _closeOverlay(t); // sheet
 
-    // Edit delegate details screen.
-    await _openMenu(t);
-    await t.tap(find.byKey(const Key('delegate_action_edit')));
-    await _settle(t);
-    expect(find.text('Edit delegate details'), findsOneWidget);
-    expect(find.text('ID number'), findsOneWidget);
-    _expectNoArabic(t, 'the edit delegate screen');
-    await _closeOverlay(t);
+      // Edit delegate details screen.
+      await _openMenu(t);
+      await t.tap(find.byKey(const Key('delegate_action_edit')));
+      await _settle(t);
+      expect(find.text('Edit delegate details'), findsOneWidget);
+      expect(find.text('ID number'), findsOneWidget);
+      _expectNoArabic(t, 'the edit delegate screen');
+      await _closeOverlay(t);
 
-    // Delete request sheet.
-    await _openMenu(t);
-    await t.tap(find.byKey(const Key('delegate_action_delete_request')));
-    await _settle(t);
-    expect(find.text('Send deletion request'), findsOneWidget);
-    _expectNoArabic(t, 'the delete request sheet');
-    await _closeOverlay(t);
-  });
+      // Delete request sheet.
+      await _openMenu(t);
+      await t.tap(find.byKey(const Key('delegate_action_delete_request')));
+      await _settle(t);
+      expect(find.text('Send deletion request'), findsOneWidget);
+      _expectNoArabic(t, 'the delete request sheet');
+      await _closeOverlay(t);
+    },
+  );
 
   testWidgets('Arabic keeps the texts the Maestro journeys match', (t) async {
     await _pumpScreen(t, const Locale('ar'));

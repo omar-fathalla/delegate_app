@@ -10,7 +10,8 @@ List<String> textsBelow(WidgetTester t, {double min = 12}) {
     final span = rich.text;
     final style = span.style;
     final family = style?.fontFamily ?? '';
-    if (family.contains('MaterialIcons') || family.contains('Material Symbols')) {
+    if (family.contains('MaterialIcons') ||
+        family.contains('Material Symbols')) {
       continue;
     }
     final text = span.toPlainText().trim();

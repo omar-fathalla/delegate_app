@@ -11,38 +11,38 @@ import 'package:material_ui/material_ui.dart';
 /// (m3-catalog C-08, C-01, C-28): theme drag handle, TashilTextField, one
 /// FilledButton, icon on primary, no hand-written colours.
 Delegate _delegate(String uid, String name) => Delegate(
-      uid: uid,
-      firstName: name,
-      middleName: 'b',
-      lastName: 'c',
-      fullName: '$name b c',
-      nationalityID: '1',
-      motherName: 'm',
-      city: 'cairo',
-      phoneNumber: '01012345678',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      birthDate: DateTime(1990),
-      organizationUID: 'o1',
-      organizationName: 'O',
-      companyUID: 'c1',
-      companyName: 'C',
-      status: DelegateStatus.active,
-      delegatePublicId: 'p',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2020),
-      createdBy: 'x',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: UserRole.delegate,
-      allOrganizationNames: const [],
-    );
+  uid: uid,
+  firstName: name,
+  middleName: 'b',
+  lastName: 'c',
+  fullName: '$name b c',
+  nationalityID: '1',
+  motherName: 'm',
+  city: 'cairo',
+  phoneNumber: '01012345678',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1990),
+  organizationUID: 'o1',
+  organizationName: 'O',
+  companyUID: 'c1',
+  companyName: 'C',
+  status: DelegateStatus.active,
+  delegatePublicId: 'p',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2020),
+  createdBy: 'x',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.delegate,
+  allOrganizationNames: const [],
+);
 
 Future<bool?> _open(WidgetTester tester, {required Size size}) async {
   tester.view.physicalSize = size;
@@ -82,8 +82,9 @@ Future<bool?> _open(WidgetTester tester, {required Size size}) async {
 }
 
 void main() {
-  testWidgets('phone: bottom sheet with the theme handle and kit parts',
-      (tester) async {
+  testWidgets('phone: bottom sheet with the theme handle and kit parts', (
+    tester,
+  ) async {
     await _open(tester, size: const Size(360, 800));
 
     final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));

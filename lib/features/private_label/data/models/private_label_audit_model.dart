@@ -33,8 +33,12 @@ class PrivateLabelAuditModel extends PrivateLabelAudit {
     super.syncedAt,
   });
 
-  factory PrivateLabelAuditModel.fromJson(Map<String, dynamic> json, String id) {
-    final capturedAt = PrivateLabelJson.parseDate(json['capturedAt']) ??
+  factory PrivateLabelAuditModel.fromJson(
+    Map<String, dynamic> json,
+    String id,
+  ) {
+    final capturedAt =
+        PrivateLabelJson.parseDate(json['capturedAt']) ??
         DateTime.fromMillisecondsSinceEpoch(0);
     return PrivateLabelAuditModel(
       id: id,
@@ -48,7 +52,9 @@ class PrivateLabelAuditModel extends PrivateLabelAudit {
       barcode: PrivateLabelJson.parseNullableString(json['barcode']),
       referencePrice: PrivateLabelJson.parseDouble(json['referencePrice']),
       shelfPrice: PrivateLabelJson.parseDouble(json['shelfPrice']) ?? 0,
-      stockStatus: privateLabelStockStatusFromString(json['stockStatus'] as String?),
+      stockStatus: privateLabelStockStatusFromString(
+        json['stockStatus'] as String?,
+      ),
       notes: PrivateLabelJson.parseNullableString(json['notes']),
       // TAS-42: new audits carry Storage paths; old ones only URLs.
       productPhotoUrl: StorageMediaRef.pick(
@@ -59,10 +65,13 @@ class PrivateLabelAuditModel extends PrivateLabelAudit {
         path: json['pricePhotoPath'],
         url: json['pricePhotoUrl'],
       ),
-      reviewStatus:
-          privateLabelReviewStatusFromString(json['reviewStatus'] as String?),
+      reviewStatus: privateLabelReviewStatusFromString(
+        json['reviewStatus'] as String?,
+      ),
       reviewedBy: PrivateLabelJson.parseNullableString(json['reviewedBy']),
-      reviewedByName: PrivateLabelJson.parseNullableString(json['reviewedByName']),
+      reviewedByName: PrivateLabelJson.parseNullableString(
+        json['reviewedByName'],
+      ),
       reviewNotes: PrivateLabelJson.parseNullableString(json['reviewNotes']),
       reviewedAt: PrivateLabelJson.parseDate(json['reviewedAt']),
       auditDate: PrivateLabelJson.parseString(json['auditDate']),
@@ -116,23 +125,23 @@ class PrivateLabelAuditModel extends PrivateLabelAudit {
 /// Local (SharedPreferences) JSON for the offline queue.
 abstract final class PrivateLabelAuditDraftJson {
   static Map<String, dynamic> toJson(PrivateLabelAuditDraft d) => {
-        'id': d.id,
-        'organizationUID': d.organizationUID,
-        'companyUID': d.companyUID,
-        'delegateUid': d.delegateUid,
-        'delegateName': d.delegateName,
-        'branchName': d.branchName,
-        'productId': d.productId,
-        'productName': d.productName,
-        'barcode': d.barcode,
-        'referencePrice': d.referencePrice,
-        'shelfPrice': d.shelfPrice,
-        'stockStatus': d.stockStatus.name,
-        'notes': d.notes,
-        'productImagePath': d.productImagePath,
-        'priceImagePath': d.priceImagePath,
-        'capturedAt': d.capturedAt.toIso8601String(),
-      };
+    'id': d.id,
+    'organizationUID': d.organizationUID,
+    'companyUID': d.companyUID,
+    'delegateUid': d.delegateUid,
+    'delegateName': d.delegateName,
+    'branchName': d.branchName,
+    'productId': d.productId,
+    'productName': d.productName,
+    'barcode': d.barcode,
+    'referencePrice': d.referencePrice,
+    'shelfPrice': d.shelfPrice,
+    'stockStatus': d.stockStatus.name,
+    'notes': d.notes,
+    'productImagePath': d.productImagePath,
+    'priceImagePath': d.priceImagePath,
+    'capturedAt': d.capturedAt.toIso8601String(),
+  };
 
   static PrivateLabelAuditDraft fromJson(Map<String, dynamic> json) {
     return PrivateLabelAuditDraft(
@@ -147,11 +156,14 @@ abstract final class PrivateLabelAuditDraftJson {
       barcode: PrivateLabelJson.parseNullableString(json['barcode']),
       referencePrice: PrivateLabelJson.parseDouble(json['referencePrice']),
       shelfPrice: PrivateLabelJson.parseDouble(json['shelfPrice']) ?? 0,
-      stockStatus: privateLabelStockStatusFromString(json['stockStatus'] as String?),
+      stockStatus: privateLabelStockStatusFromString(
+        json['stockStatus'] as String?,
+      ),
       notes: PrivateLabelJson.parseNullableString(json['notes']),
       productImagePath: PrivateLabelJson.parseString(json['productImagePath']),
       priceImagePath: PrivateLabelJson.parseString(json['priceImagePath']),
-      capturedAt: PrivateLabelJson.parseDate(json['capturedAt']) ?? DateTime.now(),
+      capturedAt:
+          PrivateLabelJson.parseDate(json['capturedAt']) ?? DateTime.now(),
     );
   }
 }

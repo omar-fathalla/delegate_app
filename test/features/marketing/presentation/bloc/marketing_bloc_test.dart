@@ -10,9 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockGetMarketingCompanies extends Mock implements GetMarketingCompanies {}
+
 class MockGetMarketingDelegates extends Mock implements GetMarketingDelegates {}
-class MockMarketingRemoteDataSource extends Mock implements MarketingRemoteDataSource {}
-class MockBranchPreferenceService extends Mock implements BranchPreferenceService {}
+
+class MockMarketingRemoteDataSource extends Mock
+    implements MarketingRemoteDataSource {}
+
+class MockBranchPreferenceService extends Mock
+    implements BranchPreferenceService {}
 
 void _dummyOnFirstPaint(Map<String, List<Map<String, dynamic>>> _) {}
 
@@ -49,7 +54,7 @@ void main() {
 
   final tOrganizationUID = 'org_uid';
   final tCompanies = [
-    {'uid': '1', 'name': 'Company 1'}
+    {'uid': '1', 'name': 'Company 1'},
   ];
 
   test('initial state should be MarketingInitial', () {
@@ -59,29 +64,25 @@ void main() {
   blocTest<MarketingBloc, MarketingState>(
     'should emit [CompaniesLoading, CompaniesLoaded] when LoadCompanies succeeds',
     build: () {
-      when(() => mockGetCompanies(tOrganizationUID))
-          .thenAnswer((_) async => Right(tCompanies));
+      when(
+        () => mockGetCompanies(tOrganizationUID),
+      ).thenAnswer((_) async => Right(tCompanies));
       return bloc;
     },
     act: (bloc) => bloc.add(LoadCompanies(organizationUID: tOrganizationUID)),
-    expect: () => [
-      CompaniesLoading(),
-      CompaniesLoaded(companies: tCompanies),
-    ],
+    expect: () => [CompaniesLoading(), CompaniesLoaded(companies: tCompanies)],
   );
 
   blocTest<MarketingBloc, MarketingState>(
     'should emit [CompaniesLoading, CompaniesError] when LoadCompanies fails',
     build: () {
-      when(() => mockGetCompanies(tOrganizationUID))
-          .thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockGetCompanies(tOrganizationUID),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
       return bloc;
     },
     act: (bloc) => bloc.add(LoadCompanies(organizationUID: tOrganizationUID)),
-    expect: () => [
-      CompaniesLoading(),
-      const CompaniesError(message: 'Error'),
-    ],
+    expect: () => [CompaniesLoading(), const CompaniesError(message: 'Error')],
   );
 
   group('LoadAllFavoriteBranchesAttendance (SWR & Zero-Drop Sync)', () {
@@ -89,17 +90,23 @@ void main() {
     final tDate = DateTime(2026, 10, 7);
     final tAttendanceData = {
       'Abo Yousif': [
-        {'delegateId': 'd1', 'delegateNameInLog': 'Ahmad', 'checkOutTime': null}
-      ]
+        {
+          'delegateId': 'd1',
+          'delegateNameInLog': 'Ahmad',
+          'checkOutTime': null,
+        },
+      ],
     };
 
     blocTest<MarketingBloc, MarketingState>(
       'should emit empty AllBranchesAttendanceLoaded when favoriteBranches is empty',
       build: () => bloc,
-      act: (bloc) => bloc.add(LoadAllFavoriteBranchesAttendance(
-        favoriteBranches: const [],
-        organizationId: tOrganizationUID,
-      )),
+      act: (bloc) => bloc.add(
+        LoadAllFavoriteBranchesAttendance(
+          favoriteBranches: const [],
+          organizationId: tOrganizationUID,
+        ),
+      ),
       expect: () => [
         const AllBranchesAttendanceLoaded(
           data: {},
@@ -112,19 +119,23 @@ void main() {
     blocTest<MarketingBloc, MarketingState>(
       'should emit [Loading, Loaded] when no cache exists and fetch succeeds',
       build: () {
-        when(() => mockRemoteDataSource.getTodayAttendanceForBranches(
-        branchNames: any(named: 'branchNames'),
-        organizationId: any(named: 'organizationId'),
-        date: any(named: 'date'),
-        onFirstPaint: any(named: 'onFirstPaint'),
-      )).thenAnswer((_) async => tAttendanceData);
+        when(
+          () => mockRemoteDataSource.getTodayAttendanceForBranches(
+            branchNames: any(named: 'branchNames'),
+            organizationId: any(named: 'organizationId'),
+            date: any(named: 'date'),
+            onFirstPaint: any(named: 'onFirstPaint'),
+          ),
+        ).thenAnswer((_) async => tAttendanceData);
         return bloc;
       },
-      act: (bloc) => bloc.add(LoadAllFavoriteBranchesAttendance(
-        favoriteBranches: tBranches,
-        organizationId: tOrganizationUID,
-        date: tDate,
-      )),
+      act: (bloc) => bloc.add(
+        LoadAllFavoriteBranchesAttendance(
+          favoriteBranches: tBranches,
+          organizationId: tOrganizationUID,
+          date: tDate,
+        ),
+      ),
       expect: () => [
         AllBranchesAttendanceLoading(),
         AllBranchesAttendanceLoaded(
@@ -135,130 +146,160 @@ void main() {
       ],
     );
 
-    test('should emit cached state immediately (0ms) and revalidate from server in background (SWR)', () async {
-      when(() => mockRemoteDataSource.getTodayAttendanceForBranches(
-        branchNames: any(named: 'branchNames'),
-        organizationId: any(named: 'organizationId'),
-        date: any(named: 'date'),
-        onFirstPaint: any(named: 'onFirstPaint'),
-      )).thenAnswer((_) async => tAttendanceData);
-
-      // 1. Initial fetch populates cache
-      bloc.add(LoadAllFavoriteBranchesAttendance(
-        favoriteBranches: tBranches,
-        organizationId: tOrganizationUID,
-        date: tDate,
-      ));
-      await expectLater(
-        bloc.stream,
-        emitsInOrder([
-          AllBranchesAttendanceLoading(),
-          AllBranchesAttendanceLoaded(
-            data: tAttendanceData,
-            favoriteBranches: tBranches,
-            loadingBranches: const {},
+    test(
+      'should emit cached state immediately (0ms) and revalidate from server in background (SWR)',
+      () async {
+        when(
+          () => mockRemoteDataSource.getTodayAttendanceForBranches(
+            branchNames: any(named: 'branchNames'),
+            organizationId: any(named: 'organizationId'),
+            date: any(named: 'date'),
+            onFirstPaint: any(named: 'onFirstPaint'),
           ),
-        ]),
-      );
+        ).thenAnswer((_) async => tAttendanceData);
 
-      // 2. Updated data arrives from remote server
-      final tUpdatedAttendanceData = {
-        'Abo Yousif': [
-          {'delegateId': 'd1', 'delegateNameInLog': 'Ahmad', 'checkOutTime': null},
-          {'delegateId': 'd2', 'delegateNameInLog': 'Mohamed', 'checkOutTime': null},
-        ]
-      };
-      when(() => mockRemoteDataSource.getTodayAttendanceForBranches(
-        branchNames: any(named: 'branchNames'),
-        organizationId: any(named: 'organizationId'),
-        date: any(named: 'date'),
-        onFirstPaint: any(named: 'onFirstPaint'),
-      )).thenAnswer((_) async => tUpdatedAttendanceData);
-
-      // SWR: Triggering load when cache is present
-      bloc.add(LoadAllFavoriteBranchesAttendance(
-        favoriteBranches: tBranches,
-        organizationId: tOrganizationUID,
-        date: tDate,
-        forceRefresh: true,
-      ));
-
-      await expectLater(
-        bloc.stream,
-        emitsInOrder([
-          // Instant cache rendering (0ms)
-          AllBranchesAttendanceLoaded(
-            data: tAttendanceData,
+        // 1. Initial fetch populates cache
+        bloc.add(
+          LoadAllFavoriteBranchesAttendance(
             favoriteBranches: tBranches,
-            loadingBranches: {'Abo Yousif'},
+            organizationId: tOrganizationUID,
+            date: tDate,
           ),
-          // Followed by fresh server data
-          AllBranchesAttendanceLoaded(
-            data: tUpdatedAttendanceData,
+        );
+        await expectLater(
+          bloc.stream,
+          emitsInOrder([
+            AllBranchesAttendanceLoading(),
+            AllBranchesAttendanceLoaded(
+              data: tAttendanceData,
+              favoriteBranches: tBranches,
+              loadingBranches: const {},
+            ),
+          ]),
+        );
+
+        // 2. Updated data arrives from remote server
+        final tUpdatedAttendanceData = {
+          'Abo Yousif': [
+            {
+              'delegateId': 'd1',
+              'delegateNameInLog': 'Ahmad',
+              'checkOutTime': null,
+            },
+            {
+              'delegateId': 'd2',
+              'delegateNameInLog': 'Mohamed',
+              'checkOutTime': null,
+            },
+          ],
+        };
+        when(
+          () => mockRemoteDataSource.getTodayAttendanceForBranches(
+            branchNames: any(named: 'branchNames'),
+            organizationId: any(named: 'organizationId'),
+            date: any(named: 'date'),
+            onFirstPaint: any(named: 'onFirstPaint'),
+          ),
+        ).thenAnswer((_) async => tUpdatedAttendanceData);
+
+        // SWR: Triggering load when cache is present
+        bloc.add(
+          LoadAllFavoriteBranchesAttendance(
             favoriteBranches: tBranches,
-            loadingBranches: const {},
+            organizationId: tOrganizationUID,
+            date: tDate,
+            forceRefresh: true,
           ),
-        ]),
-      );
-    });
+        );
 
-    test('should preserve cached data gracefully if background revalidation encounters server error', () async {
-      when(() => mockRemoteDataSource.getTodayAttendanceForBranches(
-        branchNames: any(named: 'branchNames'),
-        organizationId: any(named: 'organizationId'),
-        date: any(named: 'date'),
-        onFirstPaint: any(named: 'onFirstPaint'),
-      )).thenAnswer((_) async => tAttendanceData);
+        await expectLater(
+          bloc.stream,
+          emitsInOrder([
+            // Instant cache rendering (0ms)
+            AllBranchesAttendanceLoaded(
+              data: tAttendanceData,
+              favoriteBranches: tBranches,
+              loadingBranches: {'Abo Yousif'},
+            ),
+            // Followed by fresh server data
+            AllBranchesAttendanceLoaded(
+              data: tUpdatedAttendanceData,
+              favoriteBranches: tBranches,
+              loadingBranches: const {},
+            ),
+          ]),
+        );
+      },
+    );
 
-      // Populate cache
-      bloc.add(LoadAllFavoriteBranchesAttendance(
-        favoriteBranches: tBranches,
-        organizationId: tOrganizationUID,
-        date: tDate,
-      ));
-      await expectLater(
-        bloc.stream,
-        emitsInOrder([
-          AllBranchesAttendanceLoading(),
-          AllBranchesAttendanceLoaded(
-            data: tAttendanceData,
+    test(
+      'should preserve cached data gracefully if background revalidation encounters server error',
+      () async {
+        when(
+          () => mockRemoteDataSource.getTodayAttendanceForBranches(
+            branchNames: any(named: 'branchNames'),
+            organizationId: any(named: 'organizationId'),
+            date: any(named: 'date'),
+            onFirstPaint: any(named: 'onFirstPaint'),
+          ),
+        ).thenAnswer((_) async => tAttendanceData);
+
+        // Populate cache
+        bloc.add(
+          LoadAllFavoriteBranchesAttendance(
             favoriteBranches: tBranches,
-            loadingBranches: const {},
+            organizationId: tOrganizationUID,
+            date: tDate,
           ),
-        ]),
-      );
+        );
+        await expectLater(
+          bloc.stream,
+          emitsInOrder([
+            AllBranchesAttendanceLoading(),
+            AllBranchesAttendanceLoaded(
+              data: tAttendanceData,
+              favoriteBranches: tBranches,
+              loadingBranches: const {},
+            ),
+          ]),
+        );
 
-      // Now server fails
-      when(() => mockRemoteDataSource.getTodayAttendanceForBranches(
-        branchNames: any(named: 'branchNames'),
-        organizationId: any(named: 'organizationId'),
-        date: any(named: 'date'),
-        onFirstPaint: any(named: 'onFirstPaint'),
-      )).thenThrow(Exception('Network timeout'));
+        // Now server fails
+        when(
+          () => mockRemoteDataSource.getTodayAttendanceForBranches(
+            branchNames: any(named: 'branchNames'),
+            organizationId: any(named: 'organizationId'),
+            date: any(named: 'date'),
+            onFirstPaint: any(named: 'onFirstPaint'),
+          ),
+        ).thenThrow(Exception('Network timeout'));
 
-      bloc.add(LoadAllFavoriteBranchesAttendance(
-        favoriteBranches: tBranches,
-        organizationId: tOrganizationUID,
-        date: tDate,
-        forceRefresh: true,
-      ));
-
-      await expectLater(
-        bloc.stream,
-        emitsInOrder([
-          AllBranchesAttendanceLoaded(
-            data: tAttendanceData,
+        bloc.add(
+          LoadAllFavoriteBranchesAttendance(
             favoriteBranches: tBranches,
-            loadingBranches: {'Abo Yousif'},
+            organizationId: tOrganizationUID,
+            date: tDate,
+            forceRefresh: true,
           ),
-          // Seamlessly preserves cached data, NO error screen!
-          AllBranchesAttendanceLoaded(
-            data: tAttendanceData,
-            favoriteBranches: tBranches,
-            loadingBranches: const {},
-          ),
-        ]),
-      );
-    });
+        );
+
+        await expectLater(
+          bloc.stream,
+          emitsInOrder([
+            AllBranchesAttendanceLoaded(
+              data: tAttendanceData,
+              favoriteBranches: tBranches,
+              loadingBranches: {'Abo Yousif'},
+            ),
+            // Seamlessly preserves cached data, NO error screen!
+            AllBranchesAttendanceLoaded(
+              data: tAttendanceData,
+              favoriteBranches: tBranches,
+              loadingBranches: const {},
+            ),
+          ]),
+        );
+      },
+    );
   });
 }

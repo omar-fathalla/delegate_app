@@ -21,7 +21,12 @@ final class PrivateLabelReviewStarted extends PrivateLabelReviewEvent {
   });
 
   @override
-  List<Object?> get props => [organizationUID, companyUID, reviewerUid, reviewerName];
+  List<Object?> get props => [
+    organizationUID,
+    companyUID,
+    reviewerUid,
+    reviewerName,
+  ];
 }
 
 final class PrivateLabelReviewDateChanged extends PrivateLabelReviewEvent {
@@ -47,7 +52,8 @@ final class PrivateLabelReviewRefreshRequested extends PrivateLabelReviewEvent {
   const PrivateLabelReviewRefreshRequested();
 }
 
-final class PrivateLabelReviewDecisionSubmitted extends PrivateLabelReviewEvent {
+final class PrivateLabelReviewDecisionSubmitted
+    extends PrivateLabelReviewEvent {
   final String auditId;
   final PrivateLabelReviewStatus status;
   final String? notes;
@@ -115,4 +121,3 @@ final class PrivateLabelReviewMarketerSelected extends PrivateLabelReviewEvent {
   @override
   List<Object?> get props => [marketerName];
 }
-

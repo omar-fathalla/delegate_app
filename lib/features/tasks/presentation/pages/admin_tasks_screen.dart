@@ -184,10 +184,7 @@ class _AdminTasksScreenState extends State<AdminTasksScreen> {
             ),
             floatingActionButton: shellHosted ? null : fab,
           );
-          return ShellFab(
-            fab: shellHosted ? fab : null,
-            child: scaffold,
-          );
+          return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
         },
       ),
     );
@@ -571,9 +568,9 @@ class _TaskCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     DateFormat.Hm().format(task.createdAt),
-                    style: HrFont.labelSmallOf(context)?.copyWith(
-                      color: theme.colorScheme.outline,
-                    ),
+                    style: HrFont.labelSmallOf(
+                      context,
+                    )?.copyWith(color: theme.colorScheme.outline),
                   ),
                 ],
               ),
@@ -640,10 +637,9 @@ class _StatusSmallChip extends StatelessWidget {
           const SizedBox(width: 2),
           Text(
             _getStatusLabel(context, status),
-            style: HrFont.labelSmallOf(context)?.copyWith(
-              color: color,
-              fontWeight: FontWeight.bold,
-            ),
+            style: HrFont.labelSmallOf(
+              context,
+            )?.copyWith(color: color, fontWeight: FontWeight.bold),
           ),
         ],
       ),

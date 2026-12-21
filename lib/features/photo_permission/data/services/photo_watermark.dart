@@ -47,7 +47,9 @@ class PhotoWatermark {
     final base = dot > path.lastIndexOf(Platform.pathSeparator)
         ? path.substring(0, dot)
         : path;
-    final out = File('${base}_stamped_${DateTime.now().microsecondsSinceEpoch}.jpg');
+    final out = File(
+      '${base}_stamped_${DateTime.now().microsecondsSinceEpoch}.jpg',
+    );
     await out.writeAsBytes(stamped, flush: true);
     return out;
   }
@@ -104,7 +106,8 @@ class PhotoWatermark {
       painter(stamp, FontWeight.w500, fontSize * 0.9),
     ];
     final gap = fontSize * 0.25;
-    final textHeight = lines.fold<double>(0, (h, p) => h + p.height) +
+    final textHeight =
+        lines.fold<double>(0, (h, p) => h + p.height) +
         gap * (lines.length - 1);
     final height = (textHeight + padding * 2).ceil();
 
@@ -123,7 +126,9 @@ class PhotoWatermark {
     final image = await picture.toImage(width, height);
     picture.dispose();
     try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+      final data = await image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      );
       if (data == null) {
         throw StateError('watermark strip could not be rasterised');
       }

@@ -40,7 +40,9 @@ class PenaltyModel extends PenaltyEntity {
     super.deductionMonth,
   });
 
-  factory PenaltyModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+  factory PenaltyModel.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     final data = doc.data() ?? {};
 
     DateTime parseTimestamp(dynamic val) {
@@ -70,7 +72,8 @@ class PenaltyModel extends PenaltyEntity {
       branchName: data['branchName'],
       createdById: data['createdById'] ?? '',
       createdByName: data['createdByName'] ?? '',
-      createdByPhone: data['createdByPhone']?.toString() ??
+      createdByPhone:
+          data['createdByPhone']?.toString() ??
           data['creatorPhone']?.toString() ??
           data['phone']?.toString(),
       title: data['title'] ?? '',
@@ -82,9 +85,13 @@ class PenaltyModel extends PenaltyEntity {
       status: PenaltyStatus.fromString(data['status'] ?? ''),
       evidenceFiles: evidenceFilesList,
       branchesMarketingApprovedBy: data['branchesMarketingApprovedBy'],
-      branchesMarketingApprovedAt: parseNullableTimestamp(data['branchesMarketingApprovedAt']),
+      branchesMarketingApprovedAt: parseNullableTimestamp(
+        data['branchesMarketingApprovedAt'],
+      ),
       generalManagerApprovedBy: data['generalManagerApprovedBy'],
-      generalManagerApprovedAt: parseNullableTimestamp(data['generalManagerApprovedAt']),
+      generalManagerApprovedAt: parseNullableTimestamp(
+        data['generalManagerApprovedAt'],
+      ),
       rejectionReason: data['rejectionReason'],
       targetDelegateId: data['targetDelegateId'],
       targetDelegateName: data['targetDelegateName'],
@@ -124,11 +131,15 @@ class PenaltyModel extends PenaltyEntity {
       if (branchesMarketingApprovedBy != null)
         'branchesMarketingApprovedBy': branchesMarketingApprovedBy,
       if (branchesMarketingApprovedAt != null)
-        'branchesMarketingApprovedAt': Timestamp.fromDate(branchesMarketingApprovedAt!),
+        'branchesMarketingApprovedAt': Timestamp.fromDate(
+          branchesMarketingApprovedAt!,
+        ),
       if (generalManagerApprovedBy != null)
         'generalManagerApprovedBy': generalManagerApprovedBy,
       if (generalManagerApprovedAt != null)
-        'generalManagerApprovedAt': Timestamp.fromDate(generalManagerApprovedAt!),
+        'generalManagerApprovedAt': Timestamp.fromDate(
+          generalManagerApprovedAt!,
+        ),
       if (rejectionReason != null) 'rejectionReason': rejectionReason,
       if (targetDelegateId != null) 'targetDelegateId': targetDelegateId,
       if (targetDelegateName != null) 'targetDelegateName': targetDelegateName,

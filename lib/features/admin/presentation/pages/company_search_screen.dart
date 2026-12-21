@@ -63,8 +63,7 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
       final cachedDelegate = CurrentSession.orFallback(
         authLocalDataSource.getCachedDelegateData,
       );
-      if (cachedDelegate != null &&
-          cachedDelegate.organizationUID.isNotEmpty) {
+      if (cachedDelegate != null && cachedDelegate.organizationUID.isNotEmpty) {
         _actualOrganizationUID = cachedDelegate.organizationUID;
         developer.log(
           '🏢 استخدام organizationUID من البيانات المحفوظة: $_actualOrganizationUID',
@@ -82,7 +81,8 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
 
   Future<void> _loadChains() async {
     try {
-      final snap = await di.sl<FirebaseFirestore>()
+      final snap = await di
+          .sl<FirebaseFirestore>()
           .collection('organizations')
           .get();
       final chains = [
@@ -256,8 +256,8 @@ class _CompanySearchViewState extends State<_CompanySearchView> {
           Text(
             _actualOrganizationUID == null
                 ? (Localizations.localeOf(context).languageCode == 'ar'
-                    ? 'اختار السلسلة الأول، وبعدين ابحث بكود الشركة'
-                    : 'Pick a chain first, then search by company code')
+                      ? 'اختار السلسلة الأول، وبعدين ابحث بكود الشركة'
+                      : 'Pick a chain first, then search by company code')
                 : l10n.searchCompaniesHint,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: colorScheme.onSurfaceVariant,

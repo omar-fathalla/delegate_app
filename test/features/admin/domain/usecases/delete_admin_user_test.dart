@@ -19,20 +19,18 @@ void main() {
   const tAdminId = '1';
   const tParams = DeleteAdminUserParams(adminId: tAdminId);
 
-  test(
-    'should delete admin user via repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.deleteAdminUser(any()))
-          .thenAnswer((_) async => const Right(unit));
-      
-      // act
-      final result = await usecase(tParams);
-      
-      // assert
-      expect(result, const Right(unit));
-      verify(() => mockAdminRepository.deleteAdminUser(tAdminId)).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
-    },
-  );
+  test('should delete admin user via repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.deleteAdminUser(any()),
+    ).thenAnswer((_) async => const Right(unit));
+
+    // act
+    final result = await usecase(tParams);
+
+    // assert
+    expect(result, const Right(unit));
+    verify(() => mockAdminRepository.deleteAdminUser(tAdminId)).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
 }

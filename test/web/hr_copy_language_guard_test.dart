@@ -69,7 +69,9 @@ void main() {
     expect(files.length, greaterThan(_hostedFiles.length));
 
     final literal = RegExp(
-      r"'(?:[^'\\\n]|\\.)*'" '|' r'"(?:[^"\\\n]|\\.)*"',
+      r"'(?:[^'\\\n]|\\.)*'"
+      '|'
+      r'"(?:[^"\\\n]|\\.)*"',
     );
     final markers = {
       for (final m in _markers)

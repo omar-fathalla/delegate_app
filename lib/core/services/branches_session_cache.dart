@@ -48,7 +48,8 @@ class BranchesSessionCache {
           .collection('branches')
           .getResilient(forceServer: true)
           .then((s) => s.docs);
-      late final Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> guarded;
+      late final Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      guarded;
       guarded = future.catchError((Object error, StackTrace stackTrace) {
         debugPrint('BranchesSessionCache: load failed: $error\n$stackTrace');
         if (identical(_pending, guarded)) _pending = null;

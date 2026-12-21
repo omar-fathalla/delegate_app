@@ -58,11 +58,13 @@ class AttendanceBranchRef extends Equatable {
     Map<String, dynamic> map, {
     required String delegateOrganizationUID,
   }) {
-    final name = (map['branch'] as String?)?.trim() ??
+    final name =
+        (map['branch'] as String?)?.trim() ??
         (map['branchName'] as String?)?.trim() ??
         '';
     final id = (map['branchId'] as String?)?.trim();
-    final org = (map['organizationUID'] as String?)?.trim() ??
+    final org =
+        (map['organizationUID'] as String?)?.trim() ??
         (map['organizationId'] as String?)?.trim() ??
         delegateOrganizationUID;
     return AttendanceBranchRef(
@@ -74,7 +76,8 @@ class AttendanceBranchRef extends Equatable {
 
   factory AttendanceBranchRef.fromAttendanceLog(Map<String, dynamic> data) {
     final id = (data['branchId'] as String?)?.trim();
-    final org = (data['branchOrganizationUID'] as String?)?.trim() ??
+    final org =
+        (data['branchOrganizationUID'] as String?)?.trim() ??
         (data['organizationId'] as String?)?.trim() ??
         '';
     final name = (data['branchName'] as String?)?.trim() ?? '';
@@ -116,10 +119,7 @@ Map<String, dynamic> attendanceQrProof(Map<String, dynamic>? qr) {
   };
 }
 
-bool attendanceSameBranch(
-  AttendanceBranchRef? a,
-  AttendanceBranchRef? b,
-) {
+bool attendanceSameBranch(AttendanceBranchRef? a, AttendanceBranchRef? b) {
   if (a == null || b == null) return false;
   final aId = a.branchId;
   final bId = b.branchId;

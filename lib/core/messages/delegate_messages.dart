@@ -53,6 +53,10 @@ enum DelegateMessage {
   /// or the server did not send one).
   accountStopped,
 
+  /// TAS-1037: the delegate's account was deleted from every chain (no live
+  /// copy is left on the server) while this session was open.
+  removed,
+
   /// 1.10: the administration signed delegates out. An admin reason, when
   /// there is one, shows under the fixed title.
   signInAgain,
@@ -243,6 +247,12 @@ DelegateMessageText delegateMessageText(
       return DelegateMessageText(
         title: l.delegateMsgAccountStoppedTitle,
         body: l.delegateMsgAccountStoppedBody,
+        actions: const [supervisor],
+      );
+    case DelegateMessage.removed:
+      return DelegateMessageText(
+        title: l.delegateMsgRemovedTitle,
+        body: l.delegateMsgRemovedBody,
         actions: const [supervisor],
       );
     case DelegateMessage.signInAgain:

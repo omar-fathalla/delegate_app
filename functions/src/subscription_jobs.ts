@@ -917,7 +917,7 @@ function applyTerminalUpdate(
   closeCurrentAttemptTx(tx, db, requestId, data, reason);
 }
 
-async function readCoverageSnaps(
+export async function readCoverageSnaps(
   tx: admin.firestore.Transaction,
   db: Db,
   periodCode: string,
@@ -935,7 +935,7 @@ async function readCoverageSnaps(
  * finalize or failed Paymob callback must not overwrite a newer request's
  * claim. All snaps must have been read before any write in this transaction.
  */
-function releaseCoverageIfOwned(
+export function releaseCoverageIfOwned(
   tx: admin.firestore.Transaction,
   db: Db,
   requestId: string,
@@ -1392,6 +1392,11 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
     const uids = req.exists ? coveredUids(p.requestId, data) : [];
     const covs = periodCode && uids.length ? await readCoverageSnaps(tx, db, periodCode, uids) : [];
     if (event.exists) return "duplicate";
+    // TAS-984 (Grok point 4): once the super admin recorded a decision
+    // («تم الاسترداد» / «تحويل الرصيد»), the refund / void Paymob sends for it
+    // is recorded but does not flag the request for review again.
+    const reviewFlag = isReversal && data.reviewResolution && typeof data.reviewResolution === "object"
+      ? {} : {needsReview: true};
     tx.set(eventRef, {
       requestId: p.requestId, ...paymob, receivedAt: ts,
       isVoided: !!p.isVoided, isRefunded: !!p.isRefunded,
@@ -1469,7 +1474,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
         tx.update(reqRef, {
           ...partialsWrite,
           paymentStatus: p.isVoided ? "voided" : "refunded",
-          needsReview: true,
+          ...reviewFlag,
           laterPaymobEvent: {...reversalRecord, receivedAt: ts},
           // TAS-609 (Grok review 6 point 1): the reversal's own mark, never
           // overwritten by a later event; a clean new payment clears it.
@@ -1485,7 +1490,7 @@ export async function applyVerifiedSubscriptionPayment(db: Db, p: VerifiedPaymen
       history(!isReversal && p.success, undefined, isReversal);
       if (isReversal || !p.success) {
         tx.update(reqRef, {
-          needsReview: true,
+          ...reviewFlag,
           laterPaymobEvent: {
             transactionId: txId,
             orderId: str(p.paymobOrderId),

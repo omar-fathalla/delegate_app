@@ -8,8 +8,14 @@ import 'package:flutter/scheduler.dart';
 class RealTestMetrics {
   RealTestMetrics._();
 
-  static const enabled = bool.fromEnvironment('REAL_TEST_METRICS', defaultValue: false);
-  static const clearCold = bool.fromEnvironment('REAL_TEST_COLD', defaultValue: false);
+  static const enabled = bool.fromEnvironment(
+    'REAL_TEST_METRICS',
+    defaultValue: false,
+  );
+  static const clearCold = bool.fromEnvironment(
+    'REAL_TEST_COLD',
+    defaultValue: false,
+  );
 
   static int? t0Ms;
   static int? t1Ms;
@@ -69,25 +75,33 @@ class RealTestMetrics {
     _rasterMs.clear();
     _totalMs.clear();
     _ensureFrameCallback();
-    print('[REAL_TEST] t0_loadDispatch msSinceEpoch=$t0Ms mode=$mode branches=$branches');
+    print(
+      '[REAL_TEST] t0_loadDispatch msSinceEpoch=$t0Ms mode=$mode branches=$branches',
+    );
   }
 
   static void markT1() {
     if (!enabled) return;
     t1Ms = DateTime.now().millisecondsSinceEpoch;
-    print('[REAL_TEST] t1_queryComplete msSinceEpoch=$t1Ms deltaFromT0=${t1Ms! - (t0Ms ?? t1Ms!)}');
+    print(
+      '[REAL_TEST] t1_queryComplete msSinceEpoch=$t1Ms deltaFromT0=${t1Ms! - (t0Ms ?? t1Ms!)}',
+    );
   }
 
   static void markT2() {
     if (!enabled) return;
     t2Ms = DateTime.now().millisecondsSinceEpoch;
-    print('[REAL_TEST] t2_firstPaint msSinceEpoch=$t2Ms deltaFromT0=${t2Ms! - (t0Ms ?? t2Ms!)}');
+    print(
+      '[REAL_TEST] t2_firstPaint msSinceEpoch=$t2Ms deltaFromT0=${t2Ms! - (t0Ms ?? t2Ms!)}',
+    );
   }
 
   static void markT3() {
     if (!enabled) return;
     t3Ms = DateTime.now().millisecondsSinceEpoch;
-    print('[REAL_TEST] t3_enrichComplete msSinceEpoch=$t3Ms deltaFromT0=${t3Ms! - (t0Ms ?? t3Ms!)}');
+    print(
+      '[REAL_TEST] t3_enrichComplete msSinceEpoch=$t3Ms deltaFromT0=${t3Ms! - (t0Ms ?? t3Ms!)}',
+    );
     // Allow a couple frames after enrich emit before dumping.
     Future<void>.delayed(const Duration(milliseconds: 400), dump);
   }
@@ -96,7 +110,9 @@ class RealTestMetrics {
     if (_frameCb) return;
     _frameCb = true;
     SchedulerBinding.instance.addTimingsCallback((timings) {
-      if (!enabled || t0Ms == null || t3Ms != null && DateTime.now().millisecondsSinceEpoch - t3Ms! > 500) {
+      if (!enabled ||
+          t0Ms == null ||
+          t3Ms != null && DateTime.now().millisecondsSinceEpoch - t3Ms! > 500) {
         return;
       }
       for (final t in timings) {
@@ -108,7 +124,8 @@ class RealTestMetrics {
   }
 
   static int _sum(List<int> xs) => xs.fold(0, (a, b) => a + b);
-  static int _max(List<int> xs) => xs.isEmpty ? 0 : xs.reduce((a, b) => a > b ? a : b);
+  static int _max(List<int> xs) =>
+      xs.isEmpty ? 0 : xs.reduce((a, b) => a > b ? a : b);
   static double _avg(List<int> xs) => xs.isEmpty ? 0 : _sum(xs) / xs.length;
 
   static void dump() {

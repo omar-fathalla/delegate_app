@@ -69,7 +69,18 @@ void main() {
 
   tearDown(() => WebRuntimePolicy.debugIsWebOverride = null);
 
-  for (final width in [600.0, 700.0, 768.0, 800.0, 840.0, 900.0, 1000.0, 1024.0, 1280.0, 1440.0]) {
+  for (final width in [
+    600.0,
+    700.0,
+    768.0,
+    800.0,
+    840.0,
+    900.0,
+    1000.0,
+    1024.0,
+    1280.0,
+    1440.0,
+  ]) {
     testWidgets('no overflow at ${width.toInt()}px', (t) async {
       t.view.physicalSize = Size(width, 800);
       t.view.devicePixelRatio = 1;
@@ -111,8 +122,10 @@ void main() {
                           onMenuSelected: (_) {},
                           menuItems: const [],
                           webBell: HrWebHeaderBell(unread: 3, onPressed: () {}),
-                          webAccount: (showName) =>
-                              HrWebAccountButton(delegate: _hr, showName: showName),
+                          webAccount: (showName) => HrWebAccountButton(
+                            delegate: _hr,
+                            showName: showName,
+                          ),
                         ),
                         const Expanded(child: SizedBox()),
                       ],

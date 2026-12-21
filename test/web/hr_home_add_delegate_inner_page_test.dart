@@ -153,7 +153,10 @@ void main() {
     // The shell stays; the page sits in the content area.
     expect(find.byKey(const ValueKey('fake_shell_sidebar')), findsOneWidget);
     expect(find.byType(HrInnerPage), findsOneWidget);
-    expect(find.byKey(const ValueKey('hr_inner_page_breadcrumb')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('hr_inner_page_breadcrumb')),
+      findsOneWidget,
+    );
     expect(
       t.widget<Text>(find.byKey(const ValueKey('hr_inner_page_title'))).data,
       'إضافة مندوب',
@@ -187,9 +190,7 @@ void main() {
     expect(find.byKey(_openKey), findsOneWidget);
   });
 
-  testWidgets('free offer is announced once, in the summary column', (
-    t,
-  ) async {
+  testWidgets('free offer is announced once, in the summary column', (t) async {
     WebRuntimePolicy.debugIsWebOverride = true;
     final inner = GlobalKey<NavigatorState>();
     await _pump(t, _fakeShell(inner));

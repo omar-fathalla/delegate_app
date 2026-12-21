@@ -10,14 +10,19 @@ import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/features/admin/presentation/utils/force_logout_failure_text.dart';
 import 'package:delegate_app/features/admin/presentation/utils/force_logout_target.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
+
 /// شاشة السوبر أدمن المخصصة لإدارة جلسات المناديب والخروج الإجباري (فردي وجماعي)
 /// متوافقة بالكامل مع معايير Material Design 3 وقاعدة الـ 20 (Infinite Scroll Pagination)
 class SuperAdminSessionControlScreen extends StatefulWidget {
   final Delegate adminDelegate;
 
+  /// Tests pass a fake Firestore (TAS-1011); the app uses the default one.
+  final FirebaseFirestore? firestore;
+
   const SuperAdminSessionControlScreen({
     super.key,
     required this.adminDelegate,
+    this.firestore,
   });
 
   @override
@@ -29,7 +34,8 @@ class _SuperAdminSessionControlScreenState
     extends State<SuperAdminSessionControlScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  late final FirebaseFirestore _firestore =
+      widget.firestore ?? FirebaseFirestore.instance;
 
   // ─── Pagination & Individual Search State (قاعدة الـ 20) ───
   static const int _pageSize = 20;
@@ -103,8 +109,10 @@ class _SuperAdminSessionControlScreenState
     try {
       Query query = _firestore.collectionGroup('delegates').limit(_pageSize);
       if (widget.adminDelegate.organizationUID.isNotEmpty) {
-        query = query.where('organizationUID',
-            isEqualTo: widget.adminDelegate.organizationUID);
+        query = query.where(
+          'organizationUID',
+          isEqualTo: widget.adminDelegate.organizationUID,
+        );
       }
 
       final snap = await query.get();
@@ -150,8 +158,10 @@ class _SuperAdminSessionControlScreenState
           .limit(_pageSize);
 
       if (widget.adminDelegate.organizationUID.isNotEmpty) {
-        query = query.where('organizationUID',
-            isEqualTo: widget.adminDelegate.organizationUID);
+        query = query.where(
+          'organizationUID',
+          isEqualTo: widget.adminDelegate.organizationUID,
+        );
       }
 
       final snap = await query.get();
@@ -166,8 +176,7 @@ class _SuperAdminSessionControlScreenState
       if (mounted) {
         setState(() {
           _delegatesList.addAll(list);
-          _lastDocument =
-              snap.docs.isNotEmpty ? snap.docs.last : _lastDocument;
+          _lastDocument = snap.docs.isNotEmpty ? snap.docs.last : _lastDocument;
           _hasReachedMax = snap.docs.length < _pageSize;
           _isLoadingMore = false;
         });
@@ -292,7 +301,8 @@ class _SuperAdminSessionControlScreenState
 
   // ─── Action: Force Logout Individual Delegate ───
   Future<void> _confirmForceLogoutDelegate(
-      Map<String, dynamic> delegate) async {
+    Map<String, dynamic> delegate,
+  ) async {
     final name = delegate['fullName'] ?? delegate['name'] ?? 'المندوب';
     final compName = delegate['companyName'] ?? '';
     // TAS-892: the delegate's own chain (from its doc path), not the admin's.
@@ -304,8 +314,9 @@ class _SuperAdminSessionControlScreenState
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: Row(
             children: [
               Icon(
@@ -323,7 +334,9 @@ class _SuperAdminSessionControlScreenState
                       ? 'تأكيد إعادة إنهاء الجلسة'
                       : 'تسجيل خروج إجباري للمندوب',
                   style: GoogleFonts.cairo(
-                      fontWeight: FontWeight.bold, fontSize: 16),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
               ),
             ],
@@ -341,25 +354,32 @@ class _SuperAdminSessionControlScreenState
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.5),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.5,
+                  ),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.person_rounded,
-                            size: 16, color: colorScheme.primary),
+                        Icon(
+                          Icons.person_rounded,
+                          size: 16,
+                          color: colorScheme.primary,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             name,
                             style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 13.5),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13.5,
+                            ),
                           ),
                         ),
                       ],
@@ -368,15 +388,19 @@ class _SuperAdminSessionControlScreenState
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          Icon(Icons.business_rounded,
-                              size: 15, color: colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.business_rounded,
+                            size: 15,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               'الشركة: $compName',
                               style: TextStyle(
-                                  fontSize: 12,
-                                  color: colorScheme.onSurfaceVariant),
+                                fontSize: 12,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ],
@@ -385,14 +409,18 @@ class _SuperAdminSessionControlScreenState
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.phone_iphone_rounded,
-                            size: 15, color: colorScheme.onSurfaceVariant),
+                        Icon(
+                          Icons.phone_iphone_rounded,
+                          size: 15,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'الهاتف: ${delegate['phoneNumber'] ?? '-'}',
                           style: TextStyle(
-                              fontSize: 12,
-                              color: colorScheme.onSurfaceVariant),
+                            fontSize: 12,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -409,8 +437,11 @@ class _SuperAdminSessionControlScreenState
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.warning_amber_rounded,
-                        color: colorScheme.error, size: 18),
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: colorScheme.error,
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -509,8 +540,9 @@ class _SuperAdminSessionControlScreenState
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: Row(
             children: [
               Icon(Icons.domain_disabled_rounded, color: colorScheme.error),
@@ -519,7 +551,9 @@ class _SuperAdminSessionControlScreenState
                 child: Text(
                   'خروج جماعي لمناديب الشركة',
                   style: GoogleFonts.cairo(
-                      fontWeight: FontWeight.bold, fontSize: 16),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
               ),
             ],
@@ -540,15 +574,19 @@ class _SuperAdminSessionControlScreenState
                   color: colorScheme.errorContainer.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                      color: colorScheme.error.withValues(alpha: 0.3)),
+                    color: colorScheme.error.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.business_rounded,
-                            color: colorScheme.error, size: 18),
+                        Icon(
+                          Icons.business_rounded,
+                          color: colorScheme.error,
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -565,14 +603,18 @@ class _SuperAdminSessionControlScreenState
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.groups_rounded,
-                            size: 16, color: colorScheme.onSurfaceVariant),
+                        Icon(
+                          Icons.groups_rounded,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'عدد نسخ المناديب: $count في $chainCount سلسلة',
                           style: TextStyle(
-                              fontSize: 12,
-                              color: colorScheme.onSurfaceVariant),
+                            fontSize: 12,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -583,15 +625,19 @@ class _SuperAdminSessionControlScreenState
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.4),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.4,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded,
-                        size: 16, color: colorScheme.primary),
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
@@ -648,7 +694,8 @@ class _SuperAdminSessionControlScreenState
         final inForce = {for (final c in result.inForce) c.organizationUID};
         for (final d in _delegatesList) {
           final ref = d['docRef'];
-          final org = (ref is DocumentReference
+          final org =
+              (ref is DocumentReference
                   ? CompanyBulkLogout.orgIdOfPath(ref.path)
                   : null) ??
               (d['organizationUID'] ?? d['organizationId'] ?? '').toString();
@@ -657,7 +704,9 @@ class _SuperAdminSessionControlScreenState
             d['forceLogoutAt'] = Timestamp.now();
           }
         }
-        showTashilSnackBar(context, bulkLogoutResultMessage(
+        showTashilSnackBar(
+          context,
+          bulkLogoutResultMessage(
             compName.toString(),
             result,
             chainNames: names,
@@ -679,8 +728,9 @@ class _SuperAdminSessionControlScreenState
       builder: (ctx) {
         final colorScheme = Theme.of(ctx).colorScheme;
         return AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: Row(
             children: [
               Icon(Icons.emergency_rounded, color: colorScheme.error),
@@ -708,21 +758,26 @@ class _SuperAdminSessionControlScreenState
                   color: colorScheme.errorContainer.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                      color: colorScheme.error.withValues(alpha: 0.3)),
+                    color: colorScheme.error.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.warning_amber_rounded,
-                        color: colorScheme.error, size: 20),
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: colorScheme.error,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'هذا الإجراء سيُسقط جلسات كافة المناديب النشطين في كل الشركات، وسيلزم الجميع بإعادة إدخال رقم الهاتف والرقم القومي للدخول.',
                         style: TextStyle(
-                            fontSize: 11.5,
-                            color: colorScheme.error,
-                            height: 1.4),
+                          fontSize: 11.5,
+                          color: colorScheme.error,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
@@ -765,7 +820,10 @@ class _SuperAdminSessionControlScreenState
           for (final d in _delegatesList) {
             d['requireReLogin'] = true;
           }
-          showTashilSnackBar(context, 'تم إرسال أمر خروج الطوارئ الشامل بنجاح لجميع مناديب النظام');
+          showTashilSnackBar(
+            context,
+            'تم إرسال أمر خروج الطوارئ الشامل بنجاح لجميع مناديب النظام',
+          );
         } else {
           showTashilSnackBar(context, 'فشل تنفيذ خروج الطوارئ الشامل');
         }
@@ -790,7 +848,7 @@ class _SuperAdminSessionControlScreenState
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'إدارة الجلسات والخروج الإجباري',
+              AppLocalizations.of(context)!.adminSessionControlTitle,
               style: GoogleFonts.cairo(
                 fontWeight: FontWeight.bold,
                 fontSize: 14.5,
@@ -800,7 +858,7 @@ class _SuperAdminSessionControlScreenState
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              'تحكم إداري مباشر لإجبار المناديب على إعادة التحقق',
+              AppLocalizations.of(context)!.adminSessionControlSubtitle,
               style: TextStyle(
                 fontSize: 11,
                 color: colorScheme.onSurfaceVariant,
@@ -823,18 +881,23 @@ class _SuperAdminSessionControlScreenState
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelStyle:
-              GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 13),
+          labelStyle: GoogleFonts.cairo(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
           tabs: const [
             Tab(
-                icon: Icon(Icons.person_outline_rounded, size: 20),
-                text: 'تحكم فردي'),
+              icon: Icon(Icons.person_outline_rounded, size: 20),
+              text: 'تحكم فردي',
+            ),
             Tab(
-                icon: Icon(Icons.domain_rounded, size: 20),
-                text: 'تحكم بالشركات'),
+              icon: Icon(Icons.domain_rounded, size: 20),
+              text: 'تحكم بالشركات',
+            ),
             Tab(
-                icon: Icon(Icons.emergency_rounded, size: 20),
-                text: 'خروج طوارئ شامل'),
+              icon: Icon(Icons.emergency_rounded, size: 20),
+              text: 'خروج طوارئ شامل',
+            ),
           ],
         ),
       ),
@@ -869,7 +932,9 @@ class _SuperAdminSessionControlScreenState
             decoration: InputDecoration(
               hintText: 'ابحث باسم المندوب، الهاتف، البطاقة، أو الشركة...',
               hintStyle: GoogleFonts.cairo(
-                  fontSize: 13, color: colorScheme.onSurfaceVariant),
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+              ),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
@@ -880,13 +945,17 @@ class _SuperAdminSessionControlScreenState
                       },
                     )
                   : null,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
               filled: true,
-              fillColor:
-                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.3,
+              ),
             ),
           ),
         ),
@@ -958,77 +1027,84 @@ class _SuperAdminSessionControlScreenState
           child: _isLoadingDelegates
               ? const Center(child: CircularProgressIndicator())
               : filtered.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.search_off_rounded,
-                              size: 48, color: colorScheme.outlineVariant),
-                          const SizedBox(height: 8),
-                          Text(
-                            'لا توجد نتائج مطابقة للبحث',
-                            style: GoogleFonts.cairo(
-                                color: colorScheme.onSurfaceVariant),
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.search_off_rounded,
+                        size: 48,
+                        color: colorScheme.outlineVariant,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'لا توجد نتائج مطابقة للبحث',
+                        style: GoogleFonts.cairo(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _loadInitialDelegates,
+                  child: ListView.separated(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
+                    itemCount: filtered.length + (_hasReachedMax ? 1 : 1),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 8),
+                    itemBuilder: (ctx, index) {
+                      if (index < filtered.length) {
+                        final d = filtered[index];
+                        return _buildDelegateCard(d, colorScheme);
+                      }
+
+                      // تذييل القائمة (مؤشر التحميل أو نهاية القائمة لقاعدة الـ 20)
+                      if (_isLoadingMore) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _loadInitialDelegates,
-                      child: ListView.separated(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
-                        itemCount: filtered.length + (_hasReachedMax ? 1 : 1),
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 8),
-                        itemBuilder: (ctx, index) {
-                          if (index < filtered.length) {
-                            final d = filtered[index];
-                            return _buildDelegateCard(d, colorScheme);
-                          }
+                        );
+                      }
 
-                          // تذييل القائمة (مؤشر التحميل أو نهاية القائمة لقاعدة الـ 20)
-                          if (_isLoadingMore) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 16),
-                              child: Center(
-                                child: SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2.5),
-                                ),
+                      if (_hasReachedMax && filtered.isNotEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          child: Center(
+                            child: Text(
+                              'تم عرض جميع المناديب المتاحين',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.5,
+                                color: colorScheme.outline,
                               ),
-                            );
-                          }
+                            ),
+                          ),
+                        );
+                      }
 
-                          if (_hasReachedMax && filtered.isNotEmpty) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              child: Center(
-                                child: Text(
-                                  'تم عرض جميع المناديب المتاحين',
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 11.5,
-                                    color: colorScheme.outline,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-
-                          return const SizedBox.shrink();
-                        },
-                      ),
-                    ),
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
         ),
       ],
     );
   }
 
   Widget _buildDelegateCard(
-      Map<String, dynamic> delegate, ColorScheme colorScheme) {
+    Map<String, dynamic> delegate,
+    ColorScheme colorScheme,
+  ) {
     final theme = Theme.of(context);
     final name = delegate['fullName'] ?? delegate['name'] ?? 'مندوب';
     final company = delegate['companyName'] ?? 'بدون شركة';
@@ -1085,11 +1161,15 @@ class _SuperAdminSessionControlScreenState
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: isReLoginRequired
                             ? colorScheme.errorContainer.withValues(alpha: 0.5)
-                            : colorScheme.primaryContainer.withValues(alpha: 0.5),
+                            : colorScheme.primaryContainer.withValues(
+                                alpha: 0.5,
+                              ),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -1125,8 +1205,11 @@ class _SuperAdminSessionControlScreenState
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.business_rounded,
-                        size: 13.5, color: colorScheme.onSurfaceVariant),
+                    Icon(
+                      Icons.business_rounded,
+                      size: 13.5,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
@@ -1145,8 +1228,11 @@ class _SuperAdminSessionControlScreenState
                 Row(
                   children: [
                     if (phone.isNotEmpty) ...[
-                      Icon(Icons.phone_iphone_rounded,
-                          size: 13, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.phone_iphone_rounded,
+                        size: 13,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 3),
                       Text(
                         phone,
@@ -1158,13 +1244,17 @@ class _SuperAdminSessionControlScreenState
                     if (phone.isNotEmpty && nationalId.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Text('•',
-                            style:
-                                TextStyle(color: colorScheme.outlineVariant)),
+                        child: Text(
+                          '•',
+                          style: TextStyle(color: colorScheme.outlineVariant),
+                        ),
                       ),
                     if (nationalId.isNotEmpty) ...[
-                      Icon(Icons.badge_rounded,
-                          size: 13, color: colorScheme.onSurfaceVariant),
+                      Icon(
+                        Icons.badge_rounded,
+                        size: 13,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 3),
                       Expanded(
                         child: Text(
@@ -1185,7 +1275,9 @@ class _SuperAdminSessionControlScreenState
 
           // Action Button (M3 Icon-Only with Tooltip)
           IconButton.filled(
-            tooltip: isReLoginRequired ? 'تجديد جلسة الدخول' : 'تسجيل خروج إجباري',
+            tooltip: isReLoginRequired
+                ? 'تجديد جلسة الدخول'
+                : 'تسجيل خروج إجباري',
             onPressed: () => _confirmForceLogoutDelegate(delegate),
             icon: Icon(
               isReLoginRequired
@@ -1217,7 +1309,8 @@ class _SuperAdminSessionControlScreenState
               color: colorScheme.primaryContainer.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.2)),
+                color: colorScheme.primary.withValues(alpha: 0.2),
+              ),
             ),
             child: Row(
               children: [
@@ -1227,8 +1320,11 @@ class _SuperAdminSessionControlScreenState
                     color: colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Icons.domain_rounded,
-                      color: colorScheme.onPrimary, size: 24),
+                  child: Icon(
+                    Icons.domain_rounded,
+                    color: colorScheme.onPrimary,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -1246,8 +1342,9 @@ class _SuperAdminSessionControlScreenState
                       Text(
                         'إنهاء جلسات كافة مناديب الشركة المحددة بنقرة واحدة لإلزامهم بإعادة الدخول',
                         style: TextStyle(
-                            fontSize: 11.5,
-                            color: colorScheme.onSurfaceVariant),
+                          fontSize: 11.5,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -1260,7 +1357,9 @@ class _SuperAdminSessionControlScreenState
           Text(
             'اختر الشركة لتسجيل خروج مناديبها:',
             style: GoogleFonts.cairo(
-                fontWeight: FontWeight.bold, fontSize: 13.5),
+              fontWeight: FontWeight.bold,
+              fontSize: 13.5,
+            ),
           ),
           const SizedBox(height: 8),
 
@@ -1271,8 +1370,9 @@ class _SuperAdminSessionControlScreenState
             initialValue: _selectedCompanyUID,
             decoration: InputDecoration(
               filled: true,
-              fillColor:
-                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.35,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(color: colorScheme.outlineVariant),
@@ -1280,18 +1380,23 @@ class _SuperAdminSessionControlScreenState
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
               ),
               prefixIcon: const Icon(Icons.business_rounded),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               hintText: 'اضغط لاختيار الشركة...',
               hintStyle: GoogleFonts.cairo(
-                  fontSize: 13, color: colorScheme.onSurfaceVariant),
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
             items: _companiesList.map((c) {
               final name = c['name'] ?? 'شركة بدون اسم';
@@ -1300,7 +1405,9 @@ class _SuperAdminSessionControlScreenState
                 child: Text(
                   name,
                   style: GoogleFonts.cairo(
-                      fontSize: 13.5, fontWeight: FontWeight.w500),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                 ),
@@ -1309,8 +1416,9 @@ class _SuperAdminSessionControlScreenState
             onChanged: (val) {
               setState(() {
                 _selectedCompanyUID = val;
-                _selectedCompanyData =
-                    _companiesList.firstWhere((c) => c['id'] == val);
+                _selectedCompanyData = _companiesList.firstWhere(
+                  (c) => c['id'] == val,
+                );
               });
               if (val != null) {
                 _fetchRealCompanyDelegateCount(val);
@@ -1337,14 +1445,19 @@ class _SuperAdminSessionControlScreenState
                       Expanded(
                         child: Row(
                           children: [
-                            Icon(Icons.business_rounded,
-                                color: colorScheme.primary, size: 20),
+                            Icon(
+                              Icons.business_rounded,
+                              color: colorScheme.primary,
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _selectedCompanyData!['name'] ?? '',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.bold, fontSize: 15),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1354,7 +1467,9 @@ class _SuperAdminSessionControlScreenState
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
                           color: colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
@@ -1371,8 +1486,11 @@ class _SuperAdminSessionControlScreenState
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.groups_rounded,
-                                      size: 14, color: colorScheme.primary),
+                                  Icon(
+                                    Icons.groups_rounded,
+                                    size: 14,
+                                    color: colorScheme.primary,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     _selectedCompanyCountFailed
@@ -1393,7 +1511,9 @@ class _SuperAdminSessionControlScreenState
                   Text(
                     'عند تنفيذ الخروج الجماعي:',
                     style: GoogleFonts.cairo(
-                        fontWeight: FontWeight.bold, fontSize: 13),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   const Text(
@@ -1419,7 +1539,9 @@ class _SuperAdminSessionControlScreenState
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : const Icon(Icons.domain_disabled_rounded),
               label: Text(
@@ -1427,7 +1549,9 @@ class _SuperAdminSessionControlScreenState
                     ? 'جاري إرسال أمر الخروج...'
                     : 'تسجيل خروج جماعي لمناديب الشركة',
                 style: GoogleFonts.cairo(
-                    fontWeight: FontWeight.bold, fontSize: 14.5),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14.5,
+                ),
               ),
             ),
           ],
@@ -1449,7 +1573,9 @@ class _SuperAdminSessionControlScreenState
               color: colorScheme.errorContainer.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                  color: colorScheme.error.withValues(alpha: 0.35), width: 1.5),
+                color: colorScheme.error.withValues(alpha: 0.35),
+                width: 1.5,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1462,8 +1588,11 @@ class _SuperAdminSessionControlScreenState
                         color: colorScheme.error,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.emergency_rounded,
-                          color: colorScheme.onError, size: 24),
+                      child: Icon(
+                        Icons.emergency_rounded,
+                        color: colorScheme.onError,
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -1481,7 +1610,9 @@ class _SuperAdminSessionControlScreenState
                           Text(
                             'Global Session Invalidation',
                             style: TextStyle(
-                                fontSize: 11, color: colorScheme.error),
+                              fontSize: 11,
+                              color: colorScheme.error,
+                            ),
                           ),
                         ],
                       ),
@@ -1522,19 +1653,25 @@ class _SuperAdminSessionControlScreenState
                       color: colorScheme.surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                          color: colorScheme.outlineVariant
-                              .withValues(alpha: 0.5)),
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.5,
+                        ),
+                      ),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.history_rounded,
-                            size: 16, color: colorScheme.onSurfaceVariant),
+                        Icon(
+                          Icons.history_rounded,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'آخر خروج شامل تم تنفيذه: ${_lastGlobalResetAt!.toDate().toString().substring(0, 16)}',
                           style: TextStyle(
-                              fontSize: 11,
-                              color: colorScheme.onSurfaceVariant),
+                            fontSize: 11,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -1556,7 +1693,9 @@ class _SuperAdminSessionControlScreenState
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Icon(Icons.power_settings_new_rounded),
                     label: Text(
@@ -1564,7 +1703,9 @@ class _SuperAdminSessionControlScreenState
                           ? 'جاري التنفيذ...'
                           : 'تسجيل خروج إجباري لجميع المناديب في النظام',
                       style: GoogleFonts.cairo(
-                          fontWeight: FontWeight.bold, fontSize: 14),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ),

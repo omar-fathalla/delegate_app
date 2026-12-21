@@ -20,9 +20,11 @@ Stream<List<CompanyChainRequest>> watchCompanyChainRequestsForCompany({
       .collection(kCompanyChainRequestsCollection)
       .where('companyUID', isEqualTo: co)
       .snapshots()
-      .map((s) => sortCompanyChainRequestsNewestFirst(
-            s.docs.map(CompanyChainRequest.fromDoc).toList(),
-          ));
+      .map(
+        (s) => sortCompanyChainRequestsNewestFirst(
+          s.docs.map(CompanyChainRequest.fromDoc).toList(),
+        ),
+      );
 }
 
 /// Newest first. A request whose server timestamp has not landed yet

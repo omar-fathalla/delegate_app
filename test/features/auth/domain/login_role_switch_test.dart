@@ -3,8 +3,11 @@ import 'package:delegate_app/features/auth/domain/delegate_login_validator.dart'
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  String? nid(String? v) => validateDelegateNationalId(v,
-      emptyMessage: 'empty', invalidMessage: 'invalid');
+  String? nid(String? v) => validateDelegateNationalId(
+    v,
+    emptyMessage: 'empty',
+    invalidMessage: 'invalid',
+  );
   String? pw(String? v) => validateStaffPassword(v, emptyMessage: 'empty');
 
   group('validateDelegateNationalId', () {
@@ -43,8 +46,11 @@ void main() {
 
   group('supervisor role parsing', () {
     for (final r in [
-      'supervisor', 'company_supervisor', 'companySupervisor',
-      'company-supervisor', 'COMPANY_SUPERVISOR',
+      'supervisor',
+      'company_supervisor',
+      'companySupervisor',
+      'company-supervisor',
+      'COMPANY_SUPERVISOR',
     ]) {
       test('$r counts as supervisor', () {
         expect(AuthRemoteDataSourceImpl.isSupervisorRole(r), isTrue);

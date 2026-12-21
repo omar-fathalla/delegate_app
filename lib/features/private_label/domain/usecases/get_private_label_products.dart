@@ -12,7 +12,9 @@ class GetPrivateLabelProducts
   GetPrivateLabelProducts(this.repository);
 
   @override
-  Future<Either<Failure, List<PrivateLabelProduct>>> call(String organizationUID) {
+  Future<Either<Failure, List<PrivateLabelProduct>>> call(
+    String organizationUID,
+  ) {
     return repository.getProducts(organizationUID);
   }
 }

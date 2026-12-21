@@ -9,6 +9,7 @@ import 'package:delegate_app/features/admin/presentation/pages/admin_home_screen
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/core/l10n/display_names.dart';
+import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Tabular figures so times and counts do not shift while they update.
@@ -147,7 +148,8 @@ class HrChainTint {
 /// names, so the list reads alphabetically in the app language.
 List<String> hrChainsByLabel(Iterable<String> chains, AppLocalizations? l10n) =>
     chains.toList()..sort(
-      (a, b) => localizeChainName(a, l10n).compareTo(localizeChainName(b, l10n)),
+      (a, b) =>
+          localizeChainName(a, l10n).compareTo(localizeChainName(b, l10n)),
     );
 
 String hrChainLetter(String chain) {
@@ -373,17 +375,17 @@ class HrHomeChainsCard extends StatelessWidget {
       icon: Icons.storefront_rounded,
       title: l10n?.hrShellChainsTitle ?? kHrHomeChainsTitle,
       trailing: addChain == null || chains.isEmpty
-                ? null
-                : TextButton.icon(
-                    key: addChainKey,
-                    onPressed: addChain,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(l10n?.hrShellAddChain ?? 'إضافة سلسلة'),
-                  ),
+          ? null
+          : TextButton.icon(
+              key: addChainKey,
+              onPressed: addChain,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(l10n?.hrShellAddChain ?? 'إضافة سلسلة'),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -617,6 +619,7 @@ class _ChainGridChip extends StatelessWidget {
 /// (TAS-141), with the free-offer chip, the pitch and the two actions.
 class HrHomeFeatureCard extends StatelessWidget {
   final bool isFreePromotion;
+
   /// Null hides «إضافة مندوب» (HR users, TAS-74).
   final VoidCallback? onAddDelegate;
   final VoidCallback onHowToLink;
@@ -662,7 +665,9 @@ class HrHomeFeatureCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    l10n.hrShellExclusiveFreeUntil,
+                    l10n.hrShellExclusiveFreeUntil(
+                      SubscriptionCycleHelper.freePromotionLastDayShort(),
+                    ),
                     style: TextStyle(
                       fontSize: HrFont.labelMedium,
                       fontWeight: FontWeight.w700,
@@ -687,7 +692,9 @@ class HrHomeFeatureCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             isFreePromotion
-                ? l10n.hrShellExclusiveBodyFree
+                ? l10n.hrShellExclusiveBodyFree(
+                    SubscriptionCycleHelper.freePromotionLastDayShort(),
+                  )
                 : l10n.hrShellExclusiveBody,
             style: TextStyle(
               fontSize: HrFont.body,
@@ -701,18 +708,18 @@ class HrHomeFeatureCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (onAddDelegate != null)
-              FilledButton.icon(
-                key: const ValueKey('hr_home_add_delegate'),
-                onPressed: onAddDelegate,
-                icon: const Icon(Icons.person_add_alt_1_rounded),
-                label: Text(l10n.addDelegate),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  textStyle: buttonText,
-                ).copyWith(overlayColor: hrStateLayer(cs.onPrimary)),
-              ),
+                FilledButton.icon(
+                  key: const ValueKey('hr_home_add_delegate'),
+                  onPressed: onAddDelegate,
+                  icon: const Icon(Icons.person_add_alt_1_rounded),
+                  label: Text(l10n.addDelegate),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    textStyle: buttonText,
+                  ).copyWith(overlayColor: hrStateLayer(cs.onPrimary)),
+                ),
               OutlinedButton.icon(
                 key: const ValueKey('hr_home_how_to_link'),
                 onPressed: onHowToLink,
@@ -774,7 +781,10 @@ class HrHomeDutiesCard extends StatelessWidget {
               child: ListTileTheme.merge(
                 horizontalTitleGap: 10,
                 child: ExpansionTile(
-                  key: ValueKey('hr_home_duty_$i'),
+                  // Role + index (TAS-966): when the role changes, the
+                  // duty list changes too, so an open tile must not carry
+                  // its expanded state over to a different duty.
+                  key: ValueKey('hr_home_duty_${delegate.role.name}_$i'),
                   shape: tileShape,
                   collapsedShape: tileShape,
                   minTileHeight: 56,
@@ -797,27 +807,24 @@ class HrHomeDutiesCard extends StatelessWidget {
                   ),
                   iconColor: cs.primary,
                   collapsedIconColor: cs.onSurfaceVariant,
+                  // Card icon circle: primary + onPrimary (TAS-384, TAS-966).
                   leading: Container(
+                    key: ValueKey('hr_home_duty_icon_${delegate.role.name}_$i'),
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: cs.secondaryContainer,
+                      color: cs.primary,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      duties[i].icon,
-                      size: 20,
-                      color: cs.onSecondaryContainer,
-                    ),
+                    child: Icon(duties[i].icon, size: 20, color: cs.onPrimary),
                   ),
                   title: _DutyLine(_cleanTitle(duties[i].title)),
                   children: [
                     Text(
                       duties[i].desc,
-                      style: TextStyle(
-                        fontSize: HrFont.body,
-                        height: 1.55,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: cs.onSurfaceVariant,
+                        height: 1.55,
                       ),
                     ),
                   ],

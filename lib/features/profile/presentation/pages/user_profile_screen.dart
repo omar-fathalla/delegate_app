@@ -38,6 +38,8 @@ import 'package:delegate_app/injection_container.dart' as di;
 import '../../../../l10n/app_localizations.dart';
 import 'package:delegate_app/features/profile/presentation/widgets/delegate_phone_change_sheet.dart';
 import 'package:delegate_app/features/profile/data/phone_change/phone_change_applied.dart';
+import 'package:delegate_app/features/profile/data/phone_change/delegate_phone_change_api.dart';
+import 'package:delegate_app/features/profile/data/phone_change/phone_change_resume.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 
 /// TAS-1024: the shell passes the delegate it was opened with (route extra),
@@ -69,9 +71,11 @@ bool profileShowsPasswordChange(
   if (role != null) return true;
   Iterable<String> ids;
   try {
-    ids = providerIds?.call() ??
-        (FirebaseAuth.instance.currentUser?.providerData
-                .map((p) => p.providerId) ??
+    ids =
+        providerIds?.call() ??
+        (FirebaseAuth.instance.currentUser?.providerData.map(
+              (p) => p.providerId,
+            ) ??
             const <String>[]);
   } catch (_) {
     ids = const <String>[];
@@ -115,6 +119,59 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
     _delegate = profileDelegateFor(widget.delegate, session);
     _loadUserData();
+    // TAS-967: only on the delegate's own profile.
+    if (session != null &&
+        (widget.delegate == null || widget.delegate!.uid == session.uid)) {
+      _resumePhoneChange();
+    }
+  }
+
+  /// TAS-967: finishes a phone change whose confirm failed after the new
+  /// number reached Auth. Silent: the server decides, errors are ignored.
+  Future<void> _resumePhoneChange() async {
+    final user = _auth.currentUser;
+    final current = _delegate;
+    if (user == null || current is! DelegateModel) return;
+    try {
+      await user.reload();
+    } catch (_) {}
+    final phone = await resumePendingPhoneChange(
+      authPhone: _auth.currentUser?.phoneNumber,
+      profilePhone: current.phoneNumber,
+      confirm: () async {
+        final done = await DelegatePhoneChangeApi().confirmChange(
+          renewSession: true,
+        );
+        final token = done.sessionToken;
+        try {
+          if (token != null) {
+            await _auth.signInWithCustomToken(token);
+            await DelegateIdentity.refresh(_auth);
+          } else {
+            await _auth.currentUser?.getIdToken(true);
+          }
+        } catch (e) {
+          debugPrint('phone change resume renew failed: $e');
+        }
+        return done.phoneNumber;
+      },
+    );
+    if (phone == null || !mounted) return;
+    try {
+      final updated = await applyChangedPhone(
+        di.sl<AuthLocalDataSource>(),
+        current,
+        phone,
+      );
+      _delegate = updated;
+      if (mounted) context.read<AuthBloc>().add(AuthDelegateUpdated(updated));
+    } catch (e) {
+      debugPrint('phone change resume cache update failed: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _firestoreUserData = {...?_firestoreUserData, 'phoneNumber': phone};
+    });
   }
 
   Future<void> _changeDelegatePhone(BuildContext context) async {
@@ -134,9 +191,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (current is DelegateModel) {
       try {
         final updated = await applyChangedPhone(
-            di.sl<AuthLocalDataSource>(), current, newPhone);
+          di.sl<AuthLocalDataSource>(),
+          current,
+          newPhone,
+        );
         _delegate = updated;
-        if (mounted) this.context.read<AuthBloc>().add(AuthDelegateUpdated(updated));
+        if (mounted)
+          this.context.read<AuthBloc>().add(AuthDelegateUpdated(updated));
       } catch (e) {
         debugPrint('phone change cache update failed: $e');
       }
@@ -176,7 +237,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
       DocumentSnapshot<Map<String, dynamic>>? docSnap;
 
-      if (targetUid != null && targetUid.isNotEmpty && targetUid != 'super-admin-login') {
+      if (targetUid != null &&
+          targetUid.isNotEmpty &&
+          targetUid != 'super-admin-login') {
         final doc = await firestore.collection('users').doc(targetUid).get();
         if (doc.exists && doc.data() != null) {
           docSnap = doc;
@@ -187,7 +250,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       // denied (M31 f7dbcf37) and is not needed for own-profile display.
       final isDelegateProfile = _delegate?.role == UserRole.delegate;
       if (!isDelegateProfile &&
-          docSnap == null && targetPhone != null && targetPhone.isNotEmpty) {
+          docSnap == null &&
+          targetPhone != null &&
+          targetPhone.isNotEmpty) {
         final query = await firestore
             .collection('users')
             .where('phoneNumber', isEqualTo: targetPhone)
@@ -211,7 +276,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       }
 
       if (!isDelegateProfile &&
-          docSnap == null && targetEmail != null && targetEmail.isNotEmpty) {
+          docSnap == null &&
+          targetEmail != null &&
+          targetEmail.isNotEmpty) {
         final queryEmail = await firestore
             .collection('users')
             .where('email', isEqualTo: targetEmail)
@@ -222,7 +289,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         }
       }
 
-      if (docSnap != null && docSnap.exists && docSnap.data() != null && mounted) {
+      if (docSnap != null &&
+          docSnap.exists &&
+          docSnap.data() != null &&
+          mounted) {
         final data = docSnap.data()!;
         setState(() {
           _firestoreUserData = data;
@@ -230,7 +300,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
         // TAS-49: copy a confirmed new Auth email into users/{uid}.
         if (!isDelegateProfile &&
-            staffEmailNeedsSync(FirebaseAuth.instance.currentUser?.email, data['email'])) {
+            staffEmailNeedsSync(
+              FirebaseAuth.instance.currentUser?.email,
+              data['email'],
+            )) {
           StaffContactApi().syncEmail().catchError((Object _) {});
         }
 
@@ -238,24 +311,32 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         if (_delegate is DelegateModel) {
           try {
             final json = (_delegate as DelegateModel).toLocalJson();
-            if (data['displayName'] != null && data['displayName'].toString().isNotEmpty) {
+            if (data['displayName'] != null &&
+                data['displayName'].toString().isNotEmpty) {
               json['fullName'] = data['displayName'];
               json['firstName'] = data['displayName'];
             }
             if (data['email'] != null && data['email'].toString().isNotEmpty) {
               json['email'] = data['email'];
             }
-            if (data['phoneNumber'] != null && data['phoneNumber'].toString().isNotEmpty) {
+            if (data['phoneNumber'] != null &&
+                data['phoneNumber'].toString().isNotEmpty) {
               json['phoneNumber'] = data['phoneNumber'];
             }
-            final photo = data['photoURL'] ?? data['profileImageUrl'] ?? data['personalPhotoURL'];
+            final photo =
+                data['photoURL'] ??
+                data['profileImageUrl'] ??
+                data['personalPhotoURL'];
             if (photo != null && photo.toString().isNotEmpty) {
               json['personalPhotoURL'] = photo;
               json['photoURL'] = photo;
             }
             final updated = DelegateModel.fromJson(json, docSnap.id);
             _delegate = updated;
-            di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
+            di
+                .sl<AuthLocalDataSource>()
+                .refreshCachedDelegateData(updated)
+                .ignore();
           } catch (_) {}
         }
       }
@@ -292,7 +373,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       );
     }
 
-    if (_currentUser == null && _delegate == null && _firestoreUserData == null) {
+    if (_currentUser == null &&
+        _delegate == null &&
+        _firestoreUserData == null) {
       return Scaffold(
         backgroundColor: colorScheme.surface,
         appBar: widget.showAppBar
@@ -321,11 +404,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      appBar: widget.showAppBar
-          ? AppBar(
-              title: Text(l10n.profile),
-            )
-          : null,
+      appBar: widget.showAppBar ? AppBar(title: Text(l10n.profile)) : null,
       body: BlocBuilder<AuthBloc, AuthState>(
         builder: (context, state) {
           Delegate? blocDelegate;
@@ -345,7 +424,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 const SizedBox(height: TashilSpacing.xl),
 
                 // Personal Information Card
-                _buildPersonalInfoCard(colorScheme, theme, l10n, effectiveDelegate),
+                _buildPersonalInfoCard(
+                  colorScheme,
+                  theme,
+                  l10n,
+                  effectiveDelegate,
+                ),
 
                 // TAS-387: the delegate's own data that was stored but never
                 // shown (code, national ID, city, chains, join date).
@@ -363,7 +447,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 if (profileShowsPasswordChange(effectiveDelegate?.role)) ...[
                   const SizedBox(height: TashilSpacing.xl),
                   _buildSecurityCard(
-                      colorScheme, theme, l10n, effectiveDelegate),
+                    colorScheme,
+                    theme,
+                    l10n,
+                    effectiveDelegate,
+                  ),
                 ],
               ],
             ),
@@ -373,7 +461,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  Future<void> _pickAndUploadImage(ImageSource source, Delegate? delegate) async {
+  Future<void> _pickAndUploadImage(
+    ImageSource source,
+    Delegate? delegate,
+  ) async {
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
@@ -388,10 +479,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       setState(() => _isUploadingPhoto = true);
 
       final file = File(picked.path);
-      final uid = _delegate?.uid ?? delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth);
+      final uid =
+          _delegate?.uid ??
+          delegate?.uid ??
+          _firestoreUserData?['uid'] ??
+          DelegateIdentity.current(_auth);
       if (uid == null || uid.isEmpty || uid == 'super-admin-login') {
         if (mounted) {
-          AppSnackBar.showError(context, AppLocalizations.of(context)!.accountNotIdentified);
+          AppSnackBar.showError(
+            context,
+            AppLocalizations.of(context)!.accountNotIdentified,
+          );
         }
         return;
       }
@@ -464,7 +562,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       // new photo URL when the request's `documents` list carries a matching
       // pending entry, so send the merged list with it.
       try {
-        final reqRef = firestore.collection('delegate_requests').doc(effectiveUid);
+        final reqRef = firestore
+            .collection('delegate_requests')
+            .doc(effectiveUid);
         final reqSnap = await reqRef.get();
         if (reqSnap.exists) {
           await reqRef.set({
@@ -512,16 +612,27 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           json['profileImagePath'] = photoPath;
           final updated = DelegateModel.fromJson(json, effectiveUid);
           _delegate = updated;
-          di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
+          di
+              .sl<AuthLocalDataSource>()
+              .refreshCachedDelegateData(updated)
+              .ignore();
         }
 
         // TAS-831: not CheckAutoLoginRequested, which needs the saved copy.
         context.read<AuthBloc>().add(AuthDelegateUpdated(_delegate));
-        AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoUpdated);
+        AppSnackBar.showSuccess(
+          context,
+          AppLocalizations.of(context)!.profilePhotoUpdated,
+        );
       }
     } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoUploadFailed(reportProblemCode(e, st, 'staffPhotoUpload')));
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(
+            context,
+          )!.photoUploadFailed(reportProblemCode(e, st, 'staffPhotoUpload')),
+        );
       }
     } finally {
       if (mounted) {
@@ -533,10 +644,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Future<void> _removePhoto(Delegate? delegate) async {
     try {
       setState(() => _isUploadingPhoto = true);
-      final uid = _delegate?.uid ?? delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth);
+      final uid =
+          _delegate?.uid ??
+          delegate?.uid ??
+          _firestoreUserData?['uid'] ??
+          DelegateIdentity.current(_auth);
       if (uid == null || uid.isEmpty || uid == 'super-admin-login') {
         if (mounted) {
-          AppSnackBar.showError(context, AppLocalizations.of(context)!.accountNotIdentified);
+          AppSnackBar.showError(
+            context,
+            AppLocalizations.of(context)!.accountNotIdentified,
+          );
         }
         return;
       }
@@ -565,8 +683,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         );
         await Future.wait(
           copies.map((check) {
-            final currentDocs = (check.data()?['documents'] as List<dynamic>?) ?? [];
-            final updatedDocs = currentDocs.where((d) => d is Map && d['documentKey'] != 'personalPhoto').toList();
+            final currentDocs =
+                (check.data()?['documents'] as List<dynamic>?) ?? [];
+            final updatedDocs = currentDocs
+                .where((d) => d is Map && d['documentKey'] != 'personalPhoto')
+                .toList();
             return check.reference.set({
               'profileImageUrl': FieldValue.delete(),
               'personalPhotoURL': FieldValue.delete(),
@@ -602,15 +723,26 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           json.remove('photoURL');
           final updated = DelegateModel.fromJson(json, effectiveUid);
           _delegate = updated;
-          di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
+          di
+              .sl<AuthLocalDataSource>()
+              .refreshCachedDelegateData(updated)
+              .ignore();
         }
 
         context.read<AuthBloc>().add(AuthDelegateUpdated(_delegate));
-        AppSnackBar.showSuccess(context, AppLocalizations.of(context)!.profilePhotoDeleted);
+        AppSnackBar.showSuccess(
+          context,
+          AppLocalizations.of(context)!.profilePhotoDeleted,
+        );
       }
     } catch (e, st) {
       if (mounted) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.photoDeleteFailed(reportProblemCode(e, st, 'staffPhotoDelete')));
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(
+            context,
+          )!.photoDeleteFailed(reportProblemCode(e, st, 'staffPhotoDelete')),
+        );
       }
     } finally {
       if (mounted) {
@@ -633,14 +765,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         break;
       }
     }
-    final v = StorageMediaRef.pickFresh(path: d['profileImagePath'], url: firstUrl);
+    final v = StorageMediaRef.pickFresh(
+      path: d['profileImagePath'],
+      url: firstUrl,
+    );
     return v.isEmpty ? null : v;
   }
 
   void _showPhotoOptionsSheet(BuildContext context, Delegate? delegate) {
-    final photoUrl = _userDocPhoto() ??
-        delegate?.personalPhotoUrl ??
-        _currentUser?.photoURL;
+    final photoUrl =
+        _userDocPhoto() ?? delegate?.personalPhotoUrl ?? _currentUser?.photoURL;
     final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
 
     // TAS-355 (C-28): one drag handle (the theme's), shape from the theme;
@@ -660,7 +794,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
               const SizedBox(height: TashilSpacing.md),
               ListTile(
-                leading: Icon(Icons.camera_alt_rounded, color: cs.onSurfaceVariant),
+                leading: Icon(
+                  Icons.camera_alt_rounded,
+                  color: cs.onSurfaceVariant,
+                ),
                 title: Text(AppLocalizations.of(context)!.takePhotoCamera),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -668,7 +805,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 },
               ),
               ListTile(
-                leading: Icon(Icons.photo_library_rounded, color: cs.onSurfaceVariant),
+                leading: Icon(
+                  Icons.photo_library_rounded,
+                  color: cs.onSurfaceVariant,
+                ),
                 title: Text(AppLocalizations.of(context)!.chooseFromGallery),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -694,27 +834,38 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  String _getRoleDisplayName(Delegate? delegate, Map<String, dynamic>? firestoreData) {
+  String _getRoleDisplayName(
+    Delegate? delegate,
+    Map<String, dynamic>? firestoreData,
+  ) {
     final roleStr = firestoreData?['role']?.toString().toLowerCase() ?? '';
-    if (delegate?.role == UserRole.superAdmin || roleStr == 'super-admin' || roleStr == 'super_admin') {
+    if (delegate?.role == UserRole.superAdmin ||
+        roleStr == 'super-admin' ||
+        roleStr == 'super_admin') {
       return AppLocalizations.of(context)!.roleSuperAdmin2;
     }
-    if (delegate?.role == UserRole.technicalSupport || roleStr.contains('technical')) {
+    if (delegate?.role == UserRole.technicalSupport ||
+        roleStr.contains('technical')) {
       return AppLocalizations.of(context)!.roleTechSupport2;
     }
-    if (delegate?.role == UserRole.organizationAdmin || roleStr.contains('organization')) {
+    if (delegate?.role == UserRole.organizationAdmin ||
+        roleStr.contains('organization')) {
       return AppLocalizations.of(context)!.roleOrgAdmin2;
     }
     if (delegate?.role == UserRole.admin || roleStr.contains('company-admin')) {
       return AppLocalizations.of(context)!.roleCompanyAdmin2;
     }
-    if (delegate?.role == UserRole.hr || roleStr == 'hr' || roleStr.contains('hr')) {
+    if (delegate?.role == UserRole.hr ||
+        roleStr == 'hr' ||
+        roleStr.contains('hr')) {
       return AppLocalizations.of(context)!.roleHrOfficer;
     }
     if (delegate?.role == UserRole.accountant || roleStr.contains('account')) {
       return AppLocalizations.of(context)!.roleAccountant;
     }
-    if (delegate?.role == UserRole.marketing || delegate?.role == UserRole.marketingPromotion || roleStr.contains('marketing')) {
+    if (delegate?.role == UserRole.marketing ||
+        delegate?.role == UserRole.marketingPromotion ||
+        roleStr.contains('marketing')) {
       return AppLocalizations.of(context)!.roleMarketing2;
     }
     // TAS-434: «مشرف» only for a staff model (position supervisor), never
@@ -734,16 +885,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   ) {
     final l10n = AppLocalizations.of(context)!;
     final tt = theme.textTheme;
-    final rawName = _firestoreUserData?['displayName'] ??
+    final rawName =
+        _firestoreUserData?['displayName'] ??
         _firestoreUserData?['fullName'] ??
         delegate?.fullName ??
         _currentUser?.displayName ??
         '';
     final displayName = rawName.isNotEmpty ? rawName : l10n.defaultUserName;
 
-    final photoUrl = _userDocPhoto() ??
-        delegate?.personalPhotoUrl ??
-        _currentUser?.photoURL;
+    final photoUrl =
+        _userDocPhoto() ?? delegate?.personalPhotoUrl ?? _currentUser?.photoURL;
     final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
     const avatar = 72.0;
 
@@ -769,7 +920,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           Flexible(
             child: Text(
               text,
-              style: tt.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+              style: tt.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -818,7 +971,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     const SizedBox.square(
                       dimension: avatar,
                       child: Center(
-                        child: LoadingIndicator(size: 40, contained: true),
+                        child: TashilLoadingIndicator(
+                          size: 40,
+                          contained: true,
+                        ),
                       ),
                     ),
                   PositionedDirectional(
@@ -894,17 +1050,20 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     AppLocalizations l10n,
     Delegate? delegate,
   ) {
-    final rawName = _firestoreUserData?['displayName'] ??
+    final rawName =
+        _firestoreUserData?['displayName'] ??
         _firestoreUserData?['fullName'] ??
         delegate?.fullName ??
         _currentUser?.displayName ??
         '';
     final displayName = rawName.isNotEmpty ? rawName : l10n.defaultUserName;
-    final String email = _firestoreUserData?['email'] ??
+    final String email =
+        _firestoreUserData?['email'] ??
         delegate?.email ??
         _currentUser?.email ??
         '';
-    final String phone = _firestoreUserData?['phoneNumber'] ??
+    final String phone =
+        _firestoreUserData?['phoneNumber'] ??
         delegate?.phoneNumber ??
         _currentUser?.phoneNumber ??
         '';
@@ -942,14 +1101,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         // number (server callables); staff keep the direct edit.
         onEdit: !canEditIdentity
             ? (delegate?.role == UserRole.delegate
-                ? () => _changeDelegatePhone(context)
-                : null)
+                  ? () => _changeDelegatePhone(context)
+                  : null)
             : () => _showEditInfoSheet(
-                  context,
-                  fieldType: 'phone',
-                  initialValue: phone,
-                  delegate: delegate,
-                ),
+                context,
+                fieldType: 'phone',
+                initialValue: phone,
+                delegate: delegate,
+              ),
       ),
       // An empty e-mail row said nothing; it shows only when there is one
       // or it can be added.
@@ -963,11 +1122,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           onEdit: !canEditIdentity
               ? null
               : () => _showEditInfoSheet(
-                    context,
-                    fieldType: 'email',
-                    initialValue: email,
-                    delegate: delegate,
-                  ),
+                  context,
+                  fieldType: 'email',
+                  initialValue: email,
+                  delegate: delegate,
+                ),
         ),
     ];
 
@@ -1043,7 +1202,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     addChain(delegate.organizationName);
     try {
       if (di.sl.isRegistered<AuthLocalDataSource>()) {
-        for (final d in di.sl<AuthLocalDataSource>().getCachedAllDelegatesData()) {
+        for (final d
+            in di.sl<AuthLocalDataSource>().getCachedAllDelegatesData()) {
           if (d.uid == delegate.uid ||
               (delegate.nationalityID.isNotEmpty &&
                   d.nationalityID == delegate.nationalityID)) {
@@ -1058,20 +1218,24 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         ? '${'•' * (id.length - 4)}${id.substring(id.length - 4)}'
         : id;
 
-    Widget tile(IconData icon, String label, String value,
-            {Widget? trailing, Key? key}) =>
-        ListTile(
-          key: key,
-          leading: Icon(icon, color: colorScheme.primary),
-          title: Text(value, style: theme.textTheme.bodyLarge),
-          subtitle: Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          trailing: trailing,
-        );
+    Widget tile(
+      IconData icon,
+      String label,
+      String value, {
+      Widget? trailing,
+      Key? key,
+    }) => ListTile(
+      key: key,
+      leading: Icon(icon, color: colorScheme.primary),
+      title: Text(value, style: theme.textTheme.bodyLarge),
+      subtitle: Text(
+        label,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+      trailing: trailing,
+    );
 
     final rows = <Widget>[
       if (delegate.delegatePublicId.trim().isNotEmpty)
@@ -1105,12 +1269,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   ? Symbols.visibility_off_rounded
                   : Symbols.visibility_rounded,
             ),
-            onPressed: () =>
-                setState(() => _showNationalId = !_showNationalId),
+            onPressed: () => setState(() => _showNationalId = !_showNationalId),
           ),
         ),
       if (delegate.city.trim().isNotEmpty)
-        tile(Symbols.location_city_rounded, l10n.cityLabel, delegate.city.trim()),
+        tile(
+          Symbols.location_city_rounded,
+          l10n.cityLabel,
+          delegate.city.trim(),
+        ),
       if (chains.isNotEmpty)
         tile(
           Symbols.hub_rounded,
@@ -1135,7 +1302,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         child: Column(
           children: [
             for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) const Divider(height: 1, indent: TashilSpacing.xxl * 2),
+              if (i > 0)
+                const Divider(height: 1, indent: TashilSpacing.xxl * 2),
               rows[i],
             ],
           ],
@@ -1190,7 +1358,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               // A settings-style list item (C-23) instead of a wide button.
               ListTile(
                 key: const Key('profileChangePasswordButton'),
-                leading: Icon(Symbols.lock_reset_rounded, color: colorScheme.primary),
+                leading: Icon(
+                  Symbols.lock_reset_rounded,
+                  color: colorScheme.primary,
+                ),
                 title: Text(l10n.changePassword),
                 // Symbols chevrons mirror in RTL: «forward» points left.
                 trailing: Icon(
@@ -1306,10 +1477,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               } else if (fType == 'phone') {
                 json['phoneNumber'] = nVal;
               }
-              final uid = _delegate?.uid ?? _firestoreUserData?['uid'] ?? DelegateIdentity.current(_auth) ?? '';
+              final uid =
+                  _delegate?.uid ??
+                  _firestoreUserData?['uid'] ??
+                  DelegateIdentity.current(_auth) ??
+                  '';
               final updated = DelegateModel.fromJson(json, uid);
               _delegate = updated;
-              di.sl<AuthLocalDataSource>().refreshCachedDelegateData(updated).ignore();
+              di
+                  .sl<AuthLocalDataSource>()
+                  .refreshCachedDelegateData(updated)
+                  .ignore();
             }
           });
         },
@@ -1325,7 +1503,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       firestoreData: _firestoreUserData,
     );
   }
-
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1347,6 +1524,11 @@ class EditInfoBottomSheet extends StatefulWidget {
   /// TAS-510: tests pass a fake; the app uses [requestStaffEmailChange].
   final Future<void> Function(String email)? requestEmailChange;
 
+  /// TAS-1002: tests pass fakes for the name save; the app uses the
+  /// default instances.
+  final FirebaseFirestore? firestore;
+  final FirebaseAuth? auth;
+
   const EditInfoBottomSheet({
     super.key,
     required this.fieldType,
@@ -1356,6 +1538,8 @@ class EditInfoBottomSheet extends StatefulWidget {
     this.onUpdated,
     this.staffContactApi,
     this.requestEmailChange,
+    this.firestore,
+    this.auth,
   });
 
   @override
@@ -1419,109 +1603,37 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
       if (!isName) {
         // TAS-49: phone goes through the server (uniqueness check). Other
         // users' docs and delegate docs are no longer rewritten from here.
-        storedValue = await (widget.staffContactApi ?? StaffContactApi()).updatePhone(newValue);
+        storedValue = await (widget.staffContactApi ?? StaffContactApi())
+            .updatePhone(newValue);
       } else {
-        final db = FirebaseFirestore.instance;
-        final fbUser = FirebaseAuth.instance.currentUser;
+        // TAS-1002: the name is the person's own users/{uid} and Auth
+        // displayName only. Copying it to other users docs or delegate docs
+        // with the same phone/email renamed other accounts, and the
+        // collection-group delegates query was denied for every staff bound
+        // to a company or chain, so the save showed an error after the name
+        // was already written. The sheet never opens for a delegate.
+        final db = widget.firestore ?? FirebaseFirestore.instance;
+        final fbUser = (widget.auth ?? FirebaseAuth.instance).currentUser;
+        final String? docId =
+            widget.firestoreData?['uid'] ?? widget.delegate?.uid;
 
-        // Determine effective user doc id
-        String? effectiveDocId = widget.firestoreData?['uid'] ?? widget.delegate?.uid;
-
-        // 1. Update direct doc in users if known
-        if (effectiveDocId != null && effectiveDocId.isNotEmpty && effectiveDocId != 'super-admin-login') {
-          final docRef = db.collection('users').doc(effectiveDocId);
+        if (docId != null && docId.isNotEmpty && docId != 'super-admin-login') {
+          final docRef = db.collection('users').doc(docId);
           final docSnap = await docRef.get();
           if (docSnap.exists) {
-            if (isName) {
-              await docRef.set({
-                'displayName': newValue,
-                'fullName': newValue,
-                'name': newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            } else {
-              final fieldName = isEmail ? 'email' : 'phoneNumber';
-              await docRef.set({
-                fieldName: newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            }
+            await docRef.set({
+              'displayName': newValue,
+              'fullName': newValue,
+              'name': newValue,
+              'updatedAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
           }
         }
 
-        // 2. Query users collection by phone / email to ensure complete sync
-        // Skip for delegates: users-list queries are unprovable and denied.
-        final phone = widget.firestoreData?['phoneNumber'] ?? widget.delegate?.phoneNumber;
-        final email = widget.firestoreData?['email'] ?? widget.delegate?.email;
-
-        final queryDocs = <DocumentReference>[];
-        final isDelegateUpdate = widget.delegate?.role == UserRole.delegate;
-        if (!isDelegateUpdate && phone != null && phone.isNotEmpty) {
-          final q = await db.collection('users').where('phoneNumber', isEqualTo: phone).get();
-          queryDocs.addAll(q.docs.map((d) => d.reference));
-        }
-        if (!isDelegateUpdate && email != null && email.isNotEmpty) {
-          final q = await db.collection('users').where('email', isEqualTo: email).get();
-          queryDocs.addAll(q.docs.map((d) => d.reference));
-        }
-
-        for (final ref in queryDocs) {
-          if (ref.id != effectiveDocId) {
-            if (isName) {
-              await ref.set({
-                'displayName': newValue,
-                'fullName': newValue,
-                'name': newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            } else {
-              final fieldName = isEmail ? 'email' : 'phoneNumber';
-              await ref.set({
-                fieldName: newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              }, SetOptions(merge: true));
-            }
-          }
-        }
-
-        // 3. Update delegates collection if applicable
-        if (phone != null && phone.isNotEmpty) {
-          final delegateQuery = await db
-              .collectionGroup('delegates')
-              .where('phoneNumber', isEqualTo: phone)
-              .get();
-          for (final dDoc in delegateQuery.docs) {
-            if (isName) {
-              final names = newValue.split(RegExp(r'\s+'));
-              final firstName = names.isNotEmpty ? names.first : newValue;
-              final lastName = names.length > 1 ? names.last : '';
-              final secondName = names.length > 2 ? names[1] : '';
-              final thirdName = names.length > 3 ? names[2] : '';
-              await dDoc.reference.update({
-                'fullName': newValue,
-                'firstName': firstName,
-                'secondName': secondName,
-                'thirdName': thirdName,
-                'lastName': lastName,
-                'updatedAt': FieldValue.serverTimestamp(),
-              });
-            } else {
-              final fieldName = isEmail ? 'email' : 'phoneNumber';
-              await dDoc.reference.update({
-                fieldName: newValue,
-                'updatedAt': FieldValue.serverTimestamp(),
-              });
-            }
-          }
-        }
-
-        // 4. Update Firebase Auth if applicable
         if (fbUser != null) {
-          if (isName) {
-            try {
-              await fbUser.updateDisplayName(newValue);
-            } catch (_) {}
-          }
+          try {
+            await fbUser.updateDisplayName(newValue);
+          } catch (_) {}
         }
       }
 
@@ -1529,11 +1641,14 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
 
       if (mounted) {
         Navigator.pop(context);
-        showTashilSnackBar(context, isName
-                  ? AppLocalizations.of(context)!.nameUpdated
-                  : (isEmail
-                      ? AppLocalizations.of(context)!.emailUpdated
-                      : AppLocalizations.of(context)!.phoneUpdated));
+        showTashilSnackBar(
+          context,
+          isName
+              ? AppLocalizations.of(context)!.nameUpdated
+              : (isEmail
+                    ? AppLocalizations.of(context)!.emailUpdated
+                    : AppLocalizations.of(context)!.phoneUpdated),
+        );
 
         // TAS-831: the screen's onUpdated already moved the session; no
         // auto-login (it signed out a user without «تذكرني»).
@@ -1542,15 +1657,17 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
     } catch (e, st) {
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
-        setState(() => _serverError = switch (e) {
-          FirebaseFunctionsException() => staffContactErrorMessage(e, l10n),
-          // TAS-510: known Auth codes (network, sign in again, ...) get
-          // their own text and no Crashlytics problem number.
-          FirebaseAuthException(:final code) =>
-            staffEmailAuthErrorMessage(code, l10n) ??
-                unexpectedProblemText(e, st, 'updateStaffContact'),
-          _ => unexpectedProblemText(e, st, 'updateStaffContact'),
-        });
+        setState(
+          () => _serverError = switch (e) {
+            FirebaseFunctionsException() => staffContactErrorMessage(e, l10n),
+            // TAS-510: known Auth codes (network, sign in again, ...) get
+            // their own text and no Crashlytics problem number.
+            FirebaseAuthException(:final code) =>
+              staffEmailAuthErrorMessage(code, l10n) ??
+                  unexpectedProblemText(e, st, 'updateStaffContact'),
+            _ => unexpectedProblemText(e, st, 'updateStaffContact'),
+          },
+        );
       }
     } finally {
       if (mounted) {
@@ -1568,10 +1685,14 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
     final isEmail = widget.fieldType == 'email';
     final title = isName
         ? AppLocalizations.of(context)!.editName2
-        : (isEmail ? AppLocalizations.of(context)!.editEmail : AppLocalizations.of(context)!.editPhone);
+        : (isEmail
+              ? AppLocalizations.of(context)!.editEmail
+              : AppLocalizations.of(context)!.editPhone);
     final label = isName
         ? AppLocalizations.of(context)!.fullName2
-        : (isEmail ? AppLocalizations.of(context)!.newEmail : AppLocalizations.of(context)!.newPhone);
+        : (isEmail
+              ? AppLocalizations.of(context)!.newEmail
+              : AppLocalizations.of(context)!.newPhone);
     final icon = isName
         ? Icons.badge_outlined
         : (isEmail ? Icons.email_outlined : Icons.phone_outlined);
@@ -1605,7 +1726,9 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
                 controller: _controller,
                 keyboardType: isName
                     ? TextInputType.name
-                    : (isEmail ? TextInputType.emailAddress : TextInputType.phone),
+                    : (isEmail
+                          ? TextInputType.emailAddress
+                          : TextInputType.phone),
                 // TAS-355 (C-08): outlined like every other field.
                 decoration: InputDecoration(
                   labelText: '$label *',
@@ -1622,12 +1745,17 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     if (isName) return AppLocalizations.of(context)!.enterName;
-                    return isEmail ? AppLocalizations.of(context)!.enterEmail : AppLocalizations.of(context)!.enterPhone;
+                    return isEmail
+                        ? AppLocalizations.of(context)!.enterEmail
+                        : AppLocalizations.of(context)!.enterPhone;
                   }
                   if (isName && value.trim().length < 3) {
                     return AppLocalizations.of(context)!.nameMin3;
                   }
-                  if (isEmail && !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value.trim())) {
+                  if (isEmail &&
+                      !RegExp(
+                        r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                      ).hasMatch(value.trim())) {
                     return AppLocalizations.of(context)!.invalidEmail2;
                   }
                   if (!isEmail && !isName && value.trim().length < 10) {
@@ -1641,7 +1769,9 @@ class _EditInfoBottomSheetState extends State<EditInfoBottomSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       child: Text(AppLocalizations.of(context)!.cancel),
                     ),
                   ),
@@ -1773,7 +1903,8 @@ class _ChangePasswordBottomSheet extends StatefulWidget {
   /// TAS-505: tests pass a fake. Changes the password from the current one
   /// and returns false when the person cancels the two-step code. Null in
   /// the app: Firebase Auth with the two-step check (TAS-207).
-  final Future<bool> Function(String current, String next)? changePasswordAction;
+  final Future<bool> Function(String current, String next)?
+  changePasswordAction;
 
   const _ChangePasswordBottomSheet({
     super.key,
@@ -1786,10 +1917,12 @@ class _ChangePasswordBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<_ChangePasswordBottomSheet> createState() => _ChangePasswordBottomSheetState();
+  State<_ChangePasswordBottomSheet> createState() =>
+      _ChangePasswordBottomSheetState();
 }
 
-class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> {
+class _ChangePasswordBottomSheetState
+    extends State<_ChangePasswordBottomSheet> {
   final _formKey = GlobalKey<FormState>();
   final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
@@ -1838,10 +1971,11 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       final String currentPass = _currentPasswordController.text.trim();
       final String newPass = _newPasswordController.text.trim();
 
-      final done = await (widget.changePasswordAction ?? _firebaseChangePassword)(
-        currentPass,
-        newPass,
-      );
+      final done =
+          await (widget.changePasswordAction ?? _firebaseChangePassword)(
+            currentPass,
+            newPass,
+          );
       // The two-step code was cancelled: no error.
       if (!done) return;
 
@@ -1849,7 +1983,10 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
 
       if (mounted) {
         Navigator.pop(context);
-        showTashilSnackBar(context, AppLocalizations.of(context)!.passwordChanged);
+        showTashilSnackBar(
+          context,
+          AppLocalizations.of(context)!.passwordChanged,
+        );
       }
     } catch (e, st) {
       if (mounted) {
@@ -1877,14 +2014,18 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
   /// The app's password change: re-authenticates with [currentPass] (and the
   /// two-step code when the account has one), then sets [newPass]. False
   /// when the person cancels the code step.
-  Future<bool> _firebaseChangePassword(String currentPass, String newPass) async {
+  Future<bool> _firebaseChangePassword(
+    String currentPass,
+    String newPass,
+  ) async {
     final fbUser = FirebaseAuth.instance.currentUser;
-    final email = (fbUser?.email ??
-            widget.firestoreData?['email'] ??
-            widget.delegate?.email ??
-            '')
-        .toString()
-        .trim();
+    final email =
+        (fbUser?.email ??
+                widget.firestoreData?['email'] ??
+                widget.delegate?.email ??
+                '')
+            .toString()
+            .trim();
     if (email.isEmpty) {
       throw const ChangePasswordException(ChangePasswordFailure.noEmail);
     }
@@ -1931,7 +2072,9 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
       if (!mounted) return null;
       final resolver = error.resolver;
       if (totpHint(resolver.hints) == null) {
-        throw const ChangePasswordException(ChangePasswordFailure.mfaUnsupported);
+        throw const ChangePasswordException(
+          ChangePasswordFailure.mfaUnsupported,
+        );
       }
       UserCredential? resolved;
       final ok = await showTotpCodeSheet(
@@ -1971,7 +2114,9 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
               ? AppLocalizations.of(context)!.showAction
               : AppLocalizations.of(context)!.hideAction,
           icon: Icon(
-            obscureText ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            obscureText
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
           ),
           onPressed: onToggleVisibility,
         ),
@@ -2060,7 +2205,9 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
         Text(
           _generalError!,
           key: const ValueKey('change_password_error'),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.error),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: colorScheme.error),
         ),
       ],
     ];
@@ -2110,12 +2257,15 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              
               // Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.lock_reset_rounded, size: 28, color: colorScheme.primary),
+                  Icon(
+                    Icons.lock_reset_rounded,
+                    size: 28,
+                    color: colorScheme.primary,
+                  ),
                   const SizedBox(width: TashilSpacing.md),
                   Text(
                     AppLocalizations.of(context)!.changePassword,
@@ -2134,7 +2284,9 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _isLoading ? null : () => Navigator.pop(context),
+                      onPressed: _isLoading
+                          ? null
+                          : () => Navigator.pop(context),
                       child: Text(AppLocalizations.of(context)!.cancel),
                     ),
                   ),
@@ -2159,4 +2311,3 @@ class _ChangePasswordBottomSheetState extends State<_ChangePasswordBottomSheet> 
     );
   }
 }
-

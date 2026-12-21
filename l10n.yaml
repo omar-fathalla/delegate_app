@@ -4,3 +4,5 @@ output-localization-file: app_localizations.dart
 output-class: AppLocalizations
 output-dir: lib/l10n
 untranslated-messages-file: untranslated.json
+# TAS-1043: Arabic strings isolate URLs/emails with U+2066..U+2069 (Bidi.ltr).
+header: "// ignore_for_file: text_direction_code_point_in_literal"

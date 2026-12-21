@@ -1,11 +1,18 @@
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/services/firestore_session_subscriptions.dart';
+
 import 'dart:async';
+
 import 'package:battery_plus/battery_plus.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:delegate_app/core/providers/locale_provider.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'delegate_tracking_service.dart';
 import '../../domain/utils/ping_request.dart';
 import '../../domain/utils/shift_closed_on_server.dart' as shift_rules;
@@ -112,6 +119,21 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   /// TAS-710: whether the app's engine runs, without creating it (creating
   /// it needs Firebase). An engine never created is not tracking.
   static bool get sharedIsTracking => _created?.isTracking ?? false;
+
+  /// TAS-850: banner and notice state for the delegate's screens.
+  static final ValueNotifier<LiveTrackingUiState> uiState = ValueNotifier(
+    const LiveTrackingUiState(),
+  );
+
+  void _publishUi({bool supervisorTurnedOn = false}) {
+    final prev = uiState.value;
+    uiState.value = LiveTrackingUiState(
+      sessionActive: _isTracking,
+      liveOn: _isTracking && _remoteTrackingEnabled,
+      supervisorTurnedOn:
+          prev.supervisorTurnedOn + (supervisorTurnedOn ? 1 : 0),
+    );
+  }
 
   /// TAS-708 review 1: bumped by every start and stop, so a caller can tell
   /// the engine changed while it waited.
@@ -257,6 +279,8 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     DateTime? shiftCheckInTime,
   }) async {
     if (!WebRuntimePolicy.liveTrackingEnabled) return;
+    // TAS-850: no tracking without the delegate's GPS consent (box 2).
+    if (!EmployeeConsentGate.allowsTracking()) return;
     // TAS-783: a hold is one delegate's.
     if (_hold != null && _hold!.delegateId != delegateId) _hold = null;
     if (_isTracking && _activeDelegateId == delegateId) {
@@ -276,6 +300,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     _isTracking = true;
     _remoteTrackingEnabled = true;
     _remoteConfigSeen = false;
+    _publishUi();
     _streamWaitsForResume = false;
     final session = ++_session;
     _observeLifecycle(true);
@@ -297,6 +322,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       // said (a cached «off» wins over the «on» default).
       if (enabled != null) _remoteTrackingEnabled = enabled;
     }
+    _publishUi();
 
     if (_remoteTrackingEnabled) {
       // ب. بدء خدمة البث المستمر في الخلفية عبر Geolocator مع الإشعار الدائم
@@ -409,12 +435,14 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
       if (!isEnabled && _remoteTrackingEnabled) {
         _remoteTrackingEnabled = false;
         _cancelPositionStream();
+        _publishUi();
       }
       return;
     }
     _remoteConfigSeen = true;
     if (isEnabled != _remoteTrackingEnabled) {
       _remoteTrackingEnabled = isEnabled;
+      _publishUi(supervisorTurnedOn: isEnabled);
       debugPrint(
         '📡 [DelegateTrackingEngine] Remote tracking status changed to: $isEnabled',
       );
@@ -593,6 +621,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
 
       LocationSettings locationSettings;
       if (defaultTargetPlatform == TargetPlatform.android) {
+        // TAS-1049: read here, so the start and every restart use the
+        // current app language.
+        final languageCode = await trackingNotificationLanguage();
         locationSettings = AndroidSettings(
           accuracy: LocationAccuracy.high,
           distanceFilter: 15, // إرسال تحديث عند التحرك 15 متراً
@@ -601,7 +632,9 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
           // service with a fixed notification for the whole shift, so the
           // location keeps updating with the screen off. Started while the
           // app is open (check-in), so no ACCESS_BACKGROUND_LOCATION.
-          foregroundNotificationConfig: trackingForegroundNotification(),
+          foregroundNotificationConfig: trackingForegroundNotification(
+            languageCode: languageCode,
+          ),
         );
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
         locationSettings = AppleSettings(
@@ -785,6 +818,7 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
     _isTracking = false;
     _remoteTrackingEnabled = true;
     _activeDelegateId = null;
+    _publishUi();
     _shiftCheckInTime = null;
     _lastPingRequestSeen = null;
     _lastPingRequestAnsweredAt = null;
@@ -840,24 +874,42 @@ class DelegateTrackingEngine with WidgetsBindingObserver {
   ) => shift_rules.shiftClosedOnServer(data, shiftCheckInTime);
 }
 
+/// TAS-1049: the saved app language, or null. A failed read never blocks
+/// tracking: the notification falls back to Arabic.
+Future<String?> trackingNotificationLanguage() async {
+  try {
+    return LocaleProvider.savedLanguageCode(
+      await SharedPreferences.getInstance(),
+    );
+  } catch (e) {
+    debugPrint('⚠️ [DelegateTrackingEngine] app language unreadable: $e');
+    return null;
+  }
+}
+
 /// TAS-364: the shift notification (message 4.1 in
 /// USER-SCENARIOS/01-delegate-messages.md). Shown while tracking runs and
 /// removed when the session stops (check-out or logout).
-ForegroundNotificationConfig trackingForegroundNotification() =>
-    const ForegroundNotificationConfig(
-      notificationTitle: 'تسهيل: الشيفت شغال',
-      notificationText: 'موقعك بيتسجل لحد الانصراف',
-      enableWakeLock: true,
-      setOngoing: true,
-      // Release builds shrink resources and drop mipmap/ic_launcher (the
-      // geolocator default), so without an explicit icon Android replaced
-      // this notification with "<app> is running". launcher_icon is kept
-      // because the manifest and local notifications use it.
-      notificationIcon: AndroidResource(
-        name: 'launcher_icon',
-        defType: 'mipmap',
-      ),
-    );
+/// TAS-1049: in the app language; `en` is English, anything else Arabic
+/// (lookupAppLocalizations throws for other codes).
+ForegroundNotificationConfig trackingForegroundNotification({
+  String? languageCode,
+}) {
+  final l10n = lookupAppLocalizations(
+    Locale(languageCode == 'en' ? 'en' : 'ar'),
+  );
+  return ForegroundNotificationConfig(
+    notificationTitle: l10n.trackingNotificationTitle,
+    notificationText: l10n.trackingNotificationText,
+    enableWakeLock: true,
+    setOngoing: true,
+    // Release builds shrink resources and drop mipmap/ic_launcher (the
+    // geolocator default), so without an explicit icon Android replaced
+    // this notification with "<app> is running". launcher_icon is kept
+    // because the manifest and local notifications use it.
+    notificationIcon: AndroidResource(name: 'launcher_icon', defType: 'mipmap'),
+  );
+}
 
 /// TAS-783: the doc [DelegateTrackingEngine.holdStaleDoc] keeps the engine
 /// away from, by its `checkInTime` / `checkOutTime` (captured from the last
@@ -875,4 +927,34 @@ class _StaleDocHold {
     checkInMs = checkIn;
     checkOutMs = checkOut;
   }
+}
+
+/// TAS-850: what the delegate's screens show about live tracking.
+@immutable
+class LiveTrackingUiState {
+  const LiveTrackingUiState({
+    this.sessionActive = false,
+    this.liveOn = false,
+    this.supervisorTurnedOn = 0,
+  });
+
+  /// A shift's tracking session runs (between check-in and check-out).
+  final bool sessionActive;
+
+  /// The location is shared now (session on and the supervisor's switch on).
+  final bool liveOn;
+
+  /// Counts the times the supervisor switched tracking from off to on during
+  /// a session (the «قام مشرفك بتشغيل التتبع المباشر» notice).
+  final int supervisorTurnedOn;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LiveTrackingUiState &&
+      other.sessionActive == sessionActive &&
+      other.liveOn == liveOn &&
+      other.supervisorTurnedOn == supervisorTurnedOn;
+
+  @override
+  int get hashCode => Object.hash(sessionActive, liveOn, supervisorTurnedOn);
 }

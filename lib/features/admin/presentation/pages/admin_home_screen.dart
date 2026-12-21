@@ -52,9 +52,17 @@ import 'package:delegate_app/core/utils/subscription_cycle_helper.dart';
 import 'package:delegate_app/core/utils/promo_clock_binding.dart';
 import 'package:delegate_app/features/admin/presentation/widgets/company_exclusive_card_intro.dart';
 
-
 /// Org-admin must query only their organization. Company supervisors
 /// keep the company-wide (empty org) path so they can see every chain.
+/// TAS-973: a chain (organization) admin with no company. The attendance
+/// sheet reads every company of the chain for this user instead of the
+/// `companies/''/delegates` path, which was empty (blocked on the web).
+@visibleForTesting
+bool isChainAdminWithoutCompany(Delegate d) =>
+    d.role == UserRole.organizationAdmin &&
+    d.organizationUID.isNotEmpty &&
+    d.companyUID.isEmpty;
+
 String _dashboardOrganizationUID(Delegate d) {
   if (d.role == UserRole.organizationAdmin) return d.organizationUID;
   return d.companyUID.isNotEmpty ? '' : d.organizationUID;
@@ -115,11 +123,8 @@ class AdminHomeSectionsData {
   });
 }
 
-typedef AdminHomeLayoutBuilder = Widget Function(
-  BuildContext context,
-  AdminHomeSectionsData data,
-);
-
+typedef AdminHomeLayoutBuilder =
+    Widget Function(BuildContext context, AdminHomeSectionsData data);
 
 class _AdminHomeBody extends StatefulWidget {
   final Delegate adminDelegate;
@@ -145,16 +150,17 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
     _loadCachedAndFreshOrganizations();
   }
 
-  String get _cacheKey =>
-      widget.adminDelegate.companyUID.isNotEmpty
-          ? widget.adminDelegate.companyUID
-          : (widget.adminDelegate.companyName.isNotEmpty
-              ? widget.adminDelegate.companyName
-              : widget.adminDelegate.organizationUID);
+  String get _cacheKey => widget.adminDelegate.companyUID.isNotEmpty
+      ? widget.adminDelegate.companyUID
+      : (widget.adminDelegate.companyName.isNotEmpty
+            ? widget.adminDelegate.companyName
+            : widget.adminDelegate.organizationUID);
 
   bool get _isArabic => sl<LocaleProvider>().isArabic;
 
-  Future<void> _loadCachedAndFreshOrganizations({bool forceRefresh = false}) async {
+  Future<void> _loadCachedAndFreshOrganizations({
+    bool forceRefresh = false,
+  }) async {
     final key = _cacheKey;
     if (key.isEmpty) return;
     final isArabic = _isArabic;
@@ -207,7 +213,10 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
 
       // Add supervisor's own org
       if (widget.adminDelegate.organizationName.isNotEmpty) {
-        final norm = _normalizeOrgName(widget.adminDelegate.organizationName, isArabic);
+        final norm = _normalizeOrgName(
+          widget.adminDelegate.organizationName,
+          isArabic,
+        );
         if (norm.isNotEmpty) collected.add(norm);
       }
 
@@ -220,17 +229,14 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
               companyUID: widget.adminDelegate.companyUID,
             ),
           );
-          result.fold(
-            (_) {},
-            (page) {
-              for (final d in page.delegates) {
-                if (d.organizationName.isNotEmpty) {
-                  final norm = _normalizeOrgName(d.organizationName, isArabic);
-                  if (norm.isNotEmpty) collected.add(norm);
-                }
+          result.fold((_) {}, (page) {
+            for (final d in page.delegates) {
+              if (d.organizationName.isNotEmpty) {
+                final norm = _normalizeOrgName(d.organizationName, isArabic);
+                if (norm.isNotEmpty) collected.add(norm);
               }
-            },
-          );
+            }
+          });
         } catch (_) {}
       }
 
@@ -312,7 +318,6 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
   String _normalizeOrgName(String raw, bool isArabic) =>
       chainDisplayName(raw, isArabic: isArabic);
 
-
   Future<void> _refresh() async {
     AdminDashboardBloc.clearCache();
     _loadCachedAndFreshOrganizations(forceRefresh: true);
@@ -363,7 +368,9 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
           if (_isCompanySupervisor) ...[
             const SizedBox(height: TashilSpacing.lg),
             AdminHomeSectionTitle(
-              isArabic ? 'مناديبك في كل السلاسل' : 'Your delegates in every chain',
+              isArabic
+                  ? 'مناديبك في كل السلاسل'
+                  : 'Your delegates in every chain',
             ),
             AdminHomePromoCard(adminDelegate: adminDelegate),
           ],
@@ -377,7 +384,6 @@ class _AdminHomeBodyState extends State<_AdminHomeBody>
     );
   }
 }
-
 
 /// Shared, side-effect-free helpers used by the home section widgets.
 ///
@@ -410,7 +416,10 @@ mixin _AdminHomeHelpers {
 
   /// TAS-254: company-level «طلب ضم سلسلة», like the HR web home.
   Future<void> _addCompanyChains(BuildContext context) async {
-    final names = await HrAddChainsSheet.show(context, supervisor: adminDelegate);
+    final names = await HrAddChainsSheet.show(
+      context,
+      supervisor: adminDelegate,
+    );
     if (!context.mounted || names == null || names.isEmpty) return;
     AppSnackBar.showSuccess(
       context,
@@ -434,7 +443,9 @@ mixin _AdminHomeHelpers {
             : 'Enter the delegate details and photos only; no chain to pick.',
       ),
       (
-        isArabic ? 'اعتماد الإدارة والربط التلقائي' : 'Approval and automatic linking',
+        isArabic
+            ? 'اعتماد الإدارة والربط التلقائي'
+            : 'Approval and automatic linking',
         isArabic
             ? 'بعد اعتماد الإدارة يتربط المندوب تلقائياً بكل سلاسل الشركة.'
             : 'Once approved, the delegate is linked to every chain of the company automatically.',
@@ -452,7 +463,9 @@ mixin _AdminHomeHelpers {
         return AlertDialog(
           icon: const Icon(Icons.hub_rounded),
           title: Text(
-            isArabic ? 'كيفية ربط مناديبك بالسلاسل' : 'How Multi-Org Linking Works',
+            isArabic
+                ? 'كيفية ربط مناديبك بالسلاسل'
+                : 'How Multi-Org Linking Works',
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -514,16 +527,52 @@ mixin _AdminHomeHelpers {
     final locale = Localizations.localeOf(context).languageCode;
     final months = locale == 'ar'
         ? [
-            'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-            'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+            'يناير',
+            'فبراير',
+            'مارس',
+            'أبريل',
+            'مايو',
+            'يونيو',
+            'يوليو',
+            'أغسطس',
+            'سبتمبر',
+            'أكتوبر',
+            'نوفمبر',
+            'ديسمبر',
           ]
         : [
-            'January', 'February', 'March', 'April', 'May', 'June',
-            'July', 'August', 'September', 'October', 'November', 'December',
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December',
           ];
     final days = locale == 'ar'
-        ? ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
-        : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        ? [
+            'الأحد',
+            'الإثنين',
+            'الثلاثاء',
+            'الأربعاء',
+            'الخميس',
+            'الجمعة',
+            'السبت',
+          ]
+        : [
+            'Sunday',
+            'Monday',
+            'Tuesday',
+            'Wednesday',
+            'Thursday',
+            'Friday',
+            'Saturday',
+          ];
 
     final dayName = days[now.weekday % 7];
     return '$dayName، ${Bidi.ltr('${now.day}')} ${months[now.month - 1]} ${Bidi.ltr('${now.year}')}';
@@ -616,7 +665,9 @@ class AdminHomeInfoLabel extends StatelessWidget {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(color: color),
           ),
         ),
       ],
@@ -664,8 +715,8 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
     final companyName = adminDelegate.companyName.isNotEmpty
         ? adminDelegate.companyName
         : (adminDelegate.organizationName.isNotEmpty
-            ? adminDelegate.organizationName
-            : '');
+              ? adminDelegate.organizationName
+              : '');
     final isOrgAdmin = adminDelegate.role == UserRole.organizationAdmin;
     final isSuperAdmin = adminDelegate.role == UserRole.superAdmin;
     final isMarketing = adminDelegate.role == UserRole.marketing;
@@ -683,11 +734,14 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
       roleIcon = Icons.campaign_rounded;
     }
 
-    String? photoUrl = adminDelegate.personalPhotoUrl ??
+    String? photoUrl =
+        adminDelegate.personalPhotoUrl ??
         (adminDelegate.documents
-            .where((d) =>
-                d.documentKey == DocumentKey.personalPhoto &&
-                d.displayUrl.isNotEmpty)
+            .where(
+              (d) =>
+                  d.documentKey == DocumentKey.personalPhoto &&
+                  d.displayUrl.isNotEmpty,
+            )
             .firstOrNull
             ?.displayUrl);
     if (photoUrl == null) {
@@ -716,8 +770,9 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
                 imageUrl: photoUrl,
                 fallbackText: adminDelegate.firstName,
                 radius: 26,
-                backgroundColor:
-                    isDark ? colorScheme.primary : colorScheme.primaryContainer,
+                backgroundColor: isDark
+                    ? colorScheme.primary
+                    : colorScheme.primaryContainer,
                 foregroundColor: isDark
                     ? colorScheme.onPrimary
                     : colorScheme.onPrimaryContainer,
@@ -731,7 +786,9 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isArabic ? 'أهلاً بك، $displayName' : 'Welcome, $displayName',
+                      isArabic
+                          ? 'أهلاً بك، $displayName'
+                          : 'Welcome, $displayName',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -744,7 +801,11 @@ class AdminHomeHeroCard extends StatelessWidget with _AdminHomeHelpers {
                       spacing: TashilSpacing.lg,
                       runSpacing: TashilSpacing.xs,
                       children: [
-                        AdminHomeInfoLabel(icon: roleIcon, text: roleBadge, color: on),
+                        AdminHomeInfoLabel(
+                          icon: roleIcon,
+                          text: roleBadge,
+                          color: on,
+                        ),
                         if (companyName.isNotEmpty)
                           AdminHomeInfoLabel(
                             icon: Icons.business_rounded,
@@ -839,46 +900,77 @@ class AdminHomeDuty {
 }
 
 /// Duty texts for [delegate]'s role (organization admin or company staff).
-List<AdminHomeDuty> adminHomeDuties(Delegate delegate, {required bool isArabic}) {
+List<AdminHomeDuty> adminHomeDuties(
+  Delegate delegate, {
+  required bool isArabic,
+}) {
   if (delegate.role == UserRole.organizationAdmin) {
     return [
       AdminHomeDuty(
         icon: Icons.corporate_fare_rounded,
-        title: isArabic ? '1. الإشراف العام على العمليات والفروع:' : '1. Overall Operations & Branch Oversight:',
-        desc: isArabic ? 'متابعة تقارير الفروع وسير العمل اليومي للمناديب والشركات على مستوى المؤسسة بالكامل.' : 'Monitor branch performance and delegate attendance across all operating companies.',
+        title: isArabic
+            ? '1. الإشراف العام على العمليات والفروع:'
+            : '1. Overall Operations & Branch Oversight:',
+        desc: isArabic
+            ? 'متابعة تقارير الفروع وسير العمل اليومي للمناديب والشركات على مستوى المؤسسة بالكامل.'
+            : 'Monitor branch performance and delegate attendance across all operating companies.',
       ),
       AdminHomeDuty(
         icon: Icons.gavel_rounded,
-        title: isArabic ? '2. الاعتماد النهائي للمخالفات والغرامات:' : '2. Final Approval on Significant Penalties:',
-        desc: isArabic ? 'مراجعة واعتماد الغرامات والمخالفات الميدانية الكبرى المحالة من إدارة التسويق (> 1000 ج.م).' : 'Review and grant final authorization on large penalties escalated by marketing (> 1000 EGP).',
+        title: isArabic
+            ? '2. الاعتماد النهائي للمخالفات والغرامات:'
+            : '2. Final Approval on Significant Penalties:',
+        desc: isArabic
+            ? 'مراجعة واعتماد الغرامات والمخالفات الميدانية الكبرى المحالة من إدارة التسويق (> 1000 ج.م).'
+            : 'Review and grant final authorization on large penalties escalated by marketing (> 1000 EGP).',
       ),
       AdminHomeDuty(
         icon: Icons.analytics_rounded,
-        title: isArabic ? '3. متابعة تقارير الحضور والإنجاز:' : '3. Performance & Attendance Analytics:',
-        desc: isArabic ? 'تحليل مؤشرات الأداء ونسب حضور المناديب والتقارير الشهرية المصورة على مستوى الفروع.' : 'Analyze key performance metrics, check-in compliance, and monthly photo reports.',
+        title: isArabic
+            ? '3. متابعة تقارير الحضور والإنجاز:'
+            : '3. Performance & Attendance Analytics:',
+        desc: isArabic
+            ? 'تحليل مؤشرات الأداء ونسب حضور المناديب والتقارير الشهرية المصورة على مستوى الفروع.'
+            : 'Analyze key performance metrics, check-in compliance, and monthly photo reports.',
       ),
     ];
   }
   return [
     AdminHomeDuty(
       icon: Icons.groups_rounded,
-      title: isArabic ? '1. متابعة حضور وانضباط مناديب الشركة:' : '1. Delegate Attendance & Compliance Tracking:',
-      desc: isArabic ? 'الإشراف اليومي على تسجيل حضور وغياب مناديب شركتكم بالفرع ومتابعة نسب التواجد والالتزام بمواعيد العمل.' : 'Daily oversight of vendor delegates check-ins, attendance rates, and adherence to working hours.',
+      title: isArabic
+          ? '1. متابعة حضور وانضباط مناديب الشركة:'
+          : '1. Delegate Attendance & Compliance Tracking:',
+      desc: isArabic
+          ? 'الإشراف اليومي على تسجيل حضور وغياب مناديب شركتكم بالفرع ومتابعة نسب التواجد والالتزام بمواعيد العمل.'
+          : 'Daily oversight of vendor delegates check-ins, attendance rates, and adherence to working hours.',
     ),
     AdminHomeDuty(
       icon: Icons.camera_enhance_rounded,
-      title: isArabic ? '2. إدارة وتفعيل أذونات التصوير:' : '2. Manage & Activate Photo Permissions:',
-      desc: isArabic ? 'تقديم طلبات إذن التصوير، وتفعيل أو تعطيل الأذونات لمناديب الشركة، ومتابعة رفع التقارير الشهرية المصورة.' : 'Request, activate, or disable photo permits for delegates, and inspect monthly uploaded photo reports.',
+      title: isArabic
+          ? '2. إدارة وتفعيل أذونات التصوير:'
+          : '2. Manage & Activate Photo Permissions:',
+      desc: isArabic
+          ? 'تقديم طلبات إذن التصوير، وتفعيل أو تعطيل الأذونات لمناديب الشركة، ومتابعة رفع التقارير الشهرية المصورة.'
+          : 'Request, activate, or disable photo permits for delegates, and inspect monthly uploaded photo reports.',
     ),
     AdminHomeDuty(
       icon: Icons.gavel_rounded,
-      title: isArabic ? '3. متابعة وضبط المخالفات والغرامات:' : '3. Track Penalties & Rule Enforcement:',
-      desc: isArabic ? 'مراجعة المخالفات والغرامات المسجلة على مناديب الشركة، والتحقق من تفاصيلها لتلافي الخصومات وضمان الالتزام.' : 'Review penalties recorded on vendor delegates, verify incident details, and prevent fine deductions.',
+      title: isArabic
+          ? '3. متابعة وضبط المخالفات والغرامات:'
+          : '3. Track Penalties & Rule Enforcement:',
+      desc: isArabic
+          ? 'مراجعة المخالفات والغرامات المسجلة على مناديب الشركة، والتحقق من تفاصيلها لتلافي الخصومات وضمان الالتزام.'
+          : 'Review penalties recorded on vendor delegates, verify incident details, and prevent fine deductions.',
     ),
     AdminHomeDuty(
       icon: Icons.assignment_turned_in_rounded,
-      title: isArabic ? '4. توجيه وتكليف مهام العمل:' : '4. Assign & Supervise Field Tasks:',
-      desc: isArabic ? 'توزيع المهام الميدانية والتعليمات الترويجية على المناديب ومتابعة نسب الإنجاز عبر تبويب المهام.' : 'Distribute field assignments to company delegates and monitor task completion status in real time.',
+      title: isArabic
+          ? '4. توجيه وتكليف مهام العمل:'
+          : '4. Assign & Supervise Field Tasks:',
+      desc: isArabic
+          ? 'توزيع المهام الميدانية والتعليمات الترويجية على المناديب ومتابعة نسب الإنجاز عبر تبويب المهام.'
+          : 'Distribute field assignments to company delegates and monitor task completion status in real time.',
     ),
   ];
 }
@@ -921,21 +1013,21 @@ class AdminHomeDutiesGuide extends StatelessWidget with _AdminHomeHelpers {
         : l10n.dutiesGuideCompanySupervisor;
 
     Widget tile(AdminHomeDuty d) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(d.icon, color: colorScheme.primary),
-          title: Text(
-            d.title,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          subtitle: Text(
-            d.desc,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        );
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(d.icon, color: colorScheme.primary),
+      title: Text(
+        d.title,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        d.desc,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
 
     if (columns <= 1) {
       return Card.filled(
@@ -1001,7 +1093,9 @@ class AdminHomeDutiesGuide extends StatelessWidget with _AdminHomeHelpers {
                       ),
                       decoration: BoxDecoration(
                         color: tileColor,
-                        borderRadius: BorderRadius.circular(TashilRadius.medium),
+                        borderRadius: BorderRadius.circular(
+                          TashilRadius.medium,
+                        ),
                       ),
                       child: tile(d),
                     ),
@@ -1089,7 +1183,8 @@ class AdminHomePromoCard extends StatelessWidget with _AdminHomeHelpers {
                 Expanded(
                   child: FilledButton.icon(
                     key: const Key('admin_home_add_delegate'),
-                    onPressed: () => openAdminHomeAddDelegate(context, adminDelegate),
+                    onPressed: () =>
+                        openAdminHomeAddDelegate(context, adminDelegate),
                     icon: const Icon(Icons.person_add_alt_1_rounded),
                     label: Text(isArabic ? 'إضافة مندوب' : 'Add Delegate'),
                   ),
@@ -1183,42 +1278,46 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
       required String value,
       required bool muted,
       VoidCallback? onTap,
-    }) =>
-        Expanded(
-          child: InkWell(
-            key: key,
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(TashilRadius.medium),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: TashilSpacing.xs),
-              child: Column(
-                children: [
-                  Text(
-                    Bidi.ltr(value),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: muted ? colorScheme.onSurfaceVariant : colorScheme.onSurface,
-                    ),
-                  ),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+    }) => Expanded(
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(TashilRadius.medium),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: TashilSpacing.xs),
+          child: Column(
+            children: [
+              Text(
+                Bidi.ltr(value),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: muted
+                      ? colorScheme.onSurfaceVariant
+                      : colorScheme.onSurface,
+                ),
               ),
-            ),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-        );
+        ),
+      ),
+    );
 
     return Column(
       key: const Key('admin_home_today'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AdminHomeSectionTitle(l10n.todayOverview, subtitle: _formatDate(context)),
+        AdminHomeSectionTitle(
+          l10n.todayOverview,
+          subtitle: _formatDate(context),
+        ),
         BlocBuilder<AdminDashboardBloc, AdminDashboardState>(
           builder: (context, state) {
             if (state is AdminDashboardError) {
@@ -1226,17 +1325,21 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
                 margin: EdgeInsets.zero,
                 child: EmptyState(
                   icon: Icons.cloud_off_rounded,
-                  title: isArabic ? 'ماقدرناش نحمّل ملخص اليوم' : 'Could not load today',
+                  title: isArabic
+                      ? 'ماقدرناش نحمّل ملخص اليوم'
+                      : 'Could not load today',
                   message: state.message,
                   action: FilledButton.tonalIcon(
                     onPressed: () {
                       AdminDashboardBloc.clearCache();
                       context.read<AdminDashboardBloc>().add(
-                            LoadDashboard(
-                              organizationUID: _dashboardOrganizationUID(adminDelegate),
-                              companyUID: adminDelegate.companyUID,
-                            ),
-                          );
+                        LoadDashboard(
+                          organizationUID: _dashboardOrganizationUID(
+                            adminDelegate,
+                          ),
+                          companyUID: adminDelegate.companyUID,
+                        ),
+                      );
                     },
                     icon: const Icon(Icons.refresh_rounded),
                     label: Text(l10n.retry),
@@ -1255,7 +1358,7 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
             final percentInt = (percent * 100).round();
             final canSeeCompaniesCount =
                 adminDelegate.role == UserRole.superAdmin ||
-                    adminDelegate.role == UserRole.marketing;
+                adminDelegate.role == UserRole.marketing;
 
             return Card.filled(
               key: const Key('admin_home_today_card'),
@@ -1289,7 +1392,9 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
                           const SizedBox(width: TashilSpacing.md),
                           Expanded(
                             child: Text(
-                              isArabic ? 'حضور المناديب النهارده' : 'Delegates today',
+                              isArabic
+                                  ? 'حضور المناديب النهارده'
+                                  : 'Delegates today',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1323,7 +1428,8 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
                             label: l10n.totalDelegates,
                             value: '$total',
                             muted: total == 0,
-                            onTap: () => _showAttendanceDetailsSheet(context, 'all'),
+                            onTap: () =>
+                                _showAttendanceDetailsSheet(context, 'all'),
                           ),
                           if (!canSeeCompaniesCount) ...[
                             fact(
@@ -1331,8 +1437,10 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
                               label: l10n.checkedInToday,
                               value: '$present',
                               muted: present == 0,
-                              onTap: () =>
-                                  _showAttendanceDetailsSheet(context, 'checked_in'),
+                              onTap: () => _showAttendanceDetailsSheet(
+                                context,
+                                'checked_in',
+                              ),
                             ),
                             fact(
                               key: const Key('admin_home_fact_absent'),
@@ -1340,8 +1448,10 @@ class AdminHomeTodayOverview extends StatelessWidget with _AdminHomeHelpers {
                               value: '$absent',
                               // Absence is a value, not an error (TAS-387).
                               muted: absent == 0,
-                              onTap: () =>
-                                  _showAttendanceDetailsSheet(context, 'absent'),
+                              onTap: () => _showAttendanceDetailsSheet(
+                                context,
+                                'absent',
+                              ),
                             ),
                             // TAS-739: approved leave is not an absence.
                             if (onLeave > 0)
@@ -1380,15 +1490,22 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     // Scope of the pending subscription requests badge (unchanged).
-    final String? pendingCompanyUID = (adminDelegate.role == UserRole.superAdmin ||
+    final String? pendingCompanyUID =
+        (adminDelegate.role == UserRole.superAdmin ||
             adminDelegate.role == UserRole.technicalSupport ||
             adminDelegate.role == UserRole.organizationAdmin)
         ? null
-        : (adminDelegate.companyUID.isNotEmpty ? adminDelegate.companyUID : null);
-    final String? pendingOrganizationUID = adminDelegate.role == UserRole.organizationAdmin
-        ? (adminDelegate.organizationUID.isNotEmpty ? adminDelegate.organizationUID : null)
+        : (adminDelegate.companyUID.isNotEmpty
+              ? adminDelegate.companyUID
+              : null);
+    final String? pendingOrganizationUID =
+        adminDelegate.role == UserRole.organizationAdmin
+        ? (adminDelegate.organizationUID.isNotEmpty
+              ? adminDelegate.organizationUID
+              : null)
         : null;
-    final isStaff = adminDelegate.role == UserRole.admin ||
+    final isStaff =
+        adminDelegate.role == UserRole.admin ||
         adminDelegate.role == UserRole.organizationAdmin;
     final isOrgAdmin = adminDelegate.role == UserRole.organizationAdmin;
 
@@ -1422,15 +1539,20 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
 
     final requestsBadge = KeyedStreamBuilder<List<DelegateSubscriptionRequest>>(
       // Subscribed once per scope, not on every build (TAS-90).
-      streamKey: ('pending_subscription_requests', pendingCompanyUID, pendingOrganizationUID),
-      create: () => sl<DelegateSubscriptionRepository>().getSubscriptionRequestsStream(
-        statusFilter: SubscriptionRequestStatus.pending,
-        companyUID: pendingCompanyUID,
-        organizationUID: pendingOrganizationUID,
-        // TAS-260: the badge only counts, so read at most this many pending
-        // documents.
-        limit: pendingRequestsBadgeCap,
+      streamKey: (
+        'pending_subscription_requests',
+        pendingCompanyUID,
+        pendingOrganizationUID,
       ),
+      create: () =>
+          sl<DelegateSubscriptionRepository>().getSubscriptionRequestsStream(
+            statusFilter: SubscriptionRequestStatus.pending,
+            companyUID: pendingCompanyUID,
+            organizationUID: pendingOrganizationUID,
+            // TAS-260: the badge only counts, so read at most this many pending
+            // documents.
+            limit: pendingRequestsBadgeCap,
+          ),
       builder: (context, snapshot) {
         final count = snapshot.data?.length ?? 0;
         return Badge(
@@ -1450,7 +1572,8 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
         adminDelegate.role == UserRole.admin
             ? (isArabic ? 'متابعة الاعتماد' : 'Approval status')
             : (isArabic ? 'مراجعة واعتماد' : 'Review & approve'),
-        () => push(DelegateSubscriptionRequestsPage(currentAdmin: adminDelegate)),
+        () =>
+            push(DelegateSubscriptionRequestsPage(currentAdmin: adminDelegate)),
       ),
       if (!isOrgAdmin)
         (
@@ -1459,11 +1582,11 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
           isArabic ? 'الكاميرا' : 'Field camera',
           isArabic ? 'صور العروض' : 'Display photos',
           () => push(
-                BlocProvider(
-                  create: (_) => sl<PhotoPermissionBloc>(),
-                  child: DelegateCameraCaptureScreen(delegate: adminDelegate),
-                ),
-              ),
+            BlocProvider(
+              create: (_) => sl<PhotoPermissionBloc>(),
+              child: DelegateCameraCaptureScreen(delegate: adminDelegate),
+            ),
+          ),
         ),
       // TAS-979: a chain admin reaches company search (TAS-557 delegate
       // counts) scoped to their own organization.
@@ -1474,11 +1597,11 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
           AppLocalizations.of(context)!.searchCompanies,
           isArabic ? 'شركات السلسلة' : 'Chain companies',
           () => context.push(
-                '/admin/company-search',
-                extra: adminDelegate.organizationUID.isNotEmpty
-                    ? adminDelegate.organizationUID
-                    : null,
-              ),
+            '/admin/company-search',
+            extra: adminDelegate.organizationUID.isNotEmpty
+                ? adminDelegate.organizationUID
+                : null,
+          ),
         ),
       (
         const Key('admin_quick_permissions'),
@@ -1487,7 +1610,8 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
         isOrgAdmin
             ? (isArabic ? 'للعلم فقط' : 'View only')
             : (isArabic ? 'طلب وتفعيل' : 'Request & activate'),
-        () => context.push('/photo-permissions/supervisor', extra: adminDelegate),
+        () =>
+            context.push('/photo-permissions/supervisor', extra: adminDelegate),
       ),
       (
         const Key('admin_quick_photo_reports'),
@@ -1495,14 +1619,14 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
         isArabic ? 'تقارير الصور' : 'Photo reports',
         isArabic ? 'التقارير الشهرية' : 'Monthly reports',
         () => push(
-              BlocProvider(
-                create: (context) => sl<PhotoPermissionBloc>(),
-                child: MonthlyPhotoReportScreen(
-                  delegate: adminDelegate,
-                  showAppBar: true,
-                ),
-              ),
+          BlocProvider(
+            create: (context) => sl<PhotoPermissionBloc>(),
+            child: MonthlyPhotoReportScreen(
+              delegate: adminDelegate,
+              showAppBar: true,
             ),
+          ),
+        ),
       ),
       (
         const Key('admin_quick_penalties'),
@@ -1510,14 +1634,14 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
         isArabic ? 'المخالفات' : 'Penalties',
         isArabic ? 'سجل مناديب الشركة' : 'Company record',
         () => push(
-              BlocProvider(
-                create: (_) => sl<PenaltyBloc>(),
-                child: CompanyPenaltiesSettingsPage(
-                  delegate: adminDelegate,
-                  showAppBar: true,
-                ),
-              ),
+          BlocProvider(
+            create: (_) => sl<PenaltyBloc>(),
+            child: CompanyPenaltiesSettingsPage(
+              delegate: adminDelegate,
+              showAppBar: true,
             ),
+          ),
+        ),
       ),
     ];
 
@@ -1532,15 +1656,20 @@ class AdminHomeQuickActions extends StatelessWidget with _AdminHomeHelpers {
           builder: (context, constraints) {
             final columns = constraints.maxWidth >= 600 ? 3 : 2;
             final width =
-                (constraints.maxWidth - TashilSpacing.sm * (columns - 1)) / columns;
+                (constraints.maxWidth - TashilSpacing.sm * (columns - 1)) /
+                columns;
             return Wrap(
               spacing: TashilSpacing.sm,
               runSpacing: TashilSpacing.sm,
               children: [
-                for (final (i, (key, icon, title, subtitle, onTap)) in items.indexed)
+                for (final (i, (key, icon, title, subtitle, onTap))
+                    in items.indexed)
                   SizedBox(
                     // An odd last card takes the whole row on phones.
-                    width: columns == 2 && items.length.isOdd && i == items.length - 1
+                    width:
+                        columns == 2 &&
+                            items.length.isOdd &&
+                            i == items.length - 1
                         ? constraints.maxWidth
                         : width,
                     child: _AdminHomeActionCard(
@@ -1621,21 +1750,21 @@ class _AdminHomeActionCard extends StatelessWidget {
   }
 }
 
-
 /// TAS-840: the attendance sheet with fixed rows and no Firestore fetch, so
 /// widget tests can check its text in both languages.
 @visibleForTesting
 Widget debugAdminAttendanceSheet({
   required Delegate adminDelegate,
   required List<
-          ({
-            Delegate delegate,
-            DateTime? checkInTime,
-            DateTime? checkOutTime,
-            String? branchName,
-            bool isOnLeave,
-          })>
-      rows,
+    ({
+      Delegate delegate,
+      DateTime? checkInTime,
+      DateTime? checkOutTime,
+      String? branchName,
+      bool isOnLeave,
+    })
+  >
+  rows,
   Map<String, String> chains = const {},
   String initialFilter = 'all',
   // TAS-865: raw chain of a row by delegate uid (organization id and name as
@@ -1643,8 +1772,8 @@ Widget debugAdminAttendanceSheet({
   Map<String, ({String organizationId, String organizationName})> rowChains =
       const {},
 }) {
-  _AttendanceDetailsBottomSheetState._sheetMemoryCache[
-      '${adminDelegate.companyUID}_${adminDelegate.organizationUID}'] = (
+  _AttendanceDetailsBottomSheetState
+      ._sheetMemoryCache['${adminDelegate.companyUID}_${adminDelegate.organizationUID}'] = (
     data: [
       for (final r in rows)
         _DelegateAttendanceData(
@@ -1687,11 +1816,10 @@ class _AttendanceDetailsBottomSheet extends StatefulWidget {
 class _AttendanceDetailsBottomSheetState
     extends State<_AttendanceDetailsBottomSheet> {
   static final Map<
-      String,
-      ({
-        List<_DelegateAttendanceData> data,
-        Map<String, String> orgs,
-      })> _sheetMemoryCache = {};
+    String,
+    ({List<_DelegateAttendanceData> data, Map<String, String> orgs})
+  >
+  _sheetMemoryCache = {};
 
   bool _isLoading = true;
   late String _filter;
@@ -1822,8 +1950,13 @@ class _AttendanceDetailsBottomSheetState
           widget.adminDelegate.companyUID.isNotEmpty) {
         final orgId = widget.adminDelegate.organizationUID;
         try {
-          final orgDoc = await firestore.collection('organizations').doc(orgId).get();
-          final rawName = (orgDoc.data()?['name'] ?? orgDoc.data()?['title'] ?? orgId).toString();
+          final orgDoc = await firestore
+              .collection('organizations')
+              .doc(orgId)
+              .get();
+          final rawName =
+              (orgDoc.data()?['name'] ?? orgDoc.data()?['title'] ?? orgId)
+                  .toString();
           final orgName = _formatChainName(rawName);
           orgNamesById[orgId] = orgName;
           discoveredOrgs[orgId] = orgName;
@@ -1833,7 +1966,10 @@ class _AttendanceDetailsBottomSheetState
               .collection('companies')
               .doc(widget.adminDelegate.companyUID)
               .collection('delegates')
-              .getResilient(timeout: const Duration(seconds: 4), forceServer: false);
+              .getResilient(
+                timeout: const Duration(seconds: 4),
+                forceServer: false,
+              );
           for (final doc in res.docs) {
             if (!delegateDocHasIdentity(doc.data())) {
               logSkippedGhostDelegate(doc.reference.path);
@@ -1847,16 +1983,22 @@ class _AttendanceDetailsBottomSheetState
               if ((rawMap['organizationName'] as String?)?.isEmpty ?? true) {
                 rawMap['organizationName'] = orgName;
               }
-              delegates.add(DelegateModel.fromJson(rawMap, doc.id).copyWith(
-                organizationName: orgName,
-              ));
+              delegates.add(
+                DelegateModel.fromJson(
+                  rawMap,
+                  doc.id,
+                ).copyWith(organizationName: orgName),
+              );
             } catch (_) {}
           }
         } catch (_) {}
       } else if (widget.adminDelegate.companyUID.isNotEmpty) {
         final orgsSnap = await firestore
             .collection('organizations')
-            .getResilient(timeout: const Duration(seconds: 4), forceServer: false);
+            .getResilient(
+              timeout: const Duration(seconds: 4),
+              forceServer: false,
+            );
         for (final doc in orgsSnap.docs) {
           final data = doc.data();
           final rawName = (data['name'] ?? data['title'] ?? doc.id).toString();
@@ -1921,12 +2063,54 @@ class _AttendanceDetailsBottomSheetState
         }
         for (final entry in unique.entries) {
           final orgsList = delegateOrgs[entry.key]?.toList() ?? [];
-          delegates.add(entry.value.copyWith(
-            organizationName: _formatChainName(entry.value.organizationName),
-            allOrganizationNames:
-                orgsList.isNotEmpty ? orgsList : entry.value.allOrganizationNames,
-          ));
+          delegates.add(
+            entry.value.copyWith(
+              organizationName: _formatChainName(entry.value.organizationName),
+              allOrganizationNames: orgsList.isNotEmpty
+                  ? orgsList
+                  : entry.value.allOrganizationNames,
+            ),
+          );
         }
+      } else if (isChainAdminWithoutCompany(widget.adminDelegate)) {
+        // TAS-973: a chain admin with no company reads every company of the
+        // chain, the same list the «إجمالي المناديب» count and the HR tab use.
+        final orgId = widget.adminDelegate.organizationUID;
+        var orgName = _formatChainName(widget.adminDelegate.organizationName);
+        if (orgName.isEmpty) {
+          try {
+            final orgDoc = await firestore
+                .collection('organizations')
+                .doc(orgId)
+                .get();
+            orgName = _formatChainName(
+              (orgDoc.data()?['name'] ?? orgDoc.data()?['title'] ?? orgId)
+                  .toString(),
+            );
+          } catch (_) {
+            orgName = _formatChainName(orgId);
+          }
+        }
+        orgNamesById[orgId] = orgName;
+        discoveredOrgs[orgId] = orgName;
+        final result = await sl<GetCompanyDelegates>()(
+          GetCompanyDelegatesParams(organizationUID: orgId, companyUID: ''),
+        );
+        result.fold((_) {}, (page) {
+          // The data source builds DelegateModel; the entity type is wider.
+          for (final d in page.delegates.whereType<DelegateModel>()) {
+            delegates.add(
+              d.copyWith(
+                organizationUID: d.organizationUID.isEmpty
+                    ? orgId
+                    : d.organizationUID,
+                organizationName: d.organizationName.isEmpty
+                    ? orgName
+                    : _formatChainName(d.organizationName),
+              ),
+            );
+          }
+        });
       } else if (!WebRuntimePolicy.skipEmptyCompanyDelegateDirectory(
         companyUID: widget.adminDelegate.companyUID,
       )) {
@@ -1936,7 +2120,10 @@ class _AttendanceDetailsBottomSheetState
             .collection('companies')
             .doc(widget.adminDelegate.companyUID)
             .collection('delegates')
-            .getResilient(timeout: const Duration(seconds: 4), forceServer: false);
+            .getResilient(
+              timeout: const Duration(seconds: 4),
+              forceServer: false,
+            );
         for (final doc in delegatesSnapshot.docs) {
           if (!delegateDocHasIdentity(doc.data())) {
             logSkippedGhostDelegate(doc.reference.path);
@@ -1944,14 +2131,16 @@ class _AttendanceDetailsBottomSheetState
           }
           try {
             final model = DelegateModel.fromJson(doc.data(), doc.id);
-            delegates.add(model.copyWith(
-              organizationName: _formatChainName(model.organizationName),
-              allOrganizationNames: model.allOrganizationNames
-                  .map(_formatChainName)
-                  .where((s) => s.isNotEmpty)
-                  .toSet()
-                  .toList(),
-            ));
+            delegates.add(
+              model.copyWith(
+                organizationName: _formatChainName(model.organizationName),
+                allOrganizationNames: model.allOrganizationNames
+                    .map(_formatChainName)
+                    .where((s) => s.isNotEmpty)
+                    .toSet()
+                    .toList(),
+              ),
+            );
           } catch (_) {}
         }
         if (widget.adminDelegate.organizationUID.isNotEmpty) {
@@ -1965,8 +2154,9 @@ class _AttendanceDetailsBottomSheetState
       }
 
       // 2. Fetch today's attendance logs resiliently
-      Query<Map<String, dynamic>> baseAttendanceQuery =
-          firestore.collection(kAttendanceCollection);
+      Query<Map<String, dynamic>> baseAttendanceQuery = firestore.collection(
+        kAttendanceCollection,
+      );
       if (widget.adminDelegate.role == UserRole.organizationAdmin &&
           widget.adminDelegate.organizationUID.isNotEmpty) {
         baseAttendanceQuery = baseAttendanceQuery.where(
@@ -2014,9 +2204,9 @@ class _AttendanceDetailsBottomSheetState
           reason: 'TAS-585 admin home attendance range query failed',
         ).ignore();
         attendanceSnapshot = await baseAttendanceQuery.getResilient(
-              timeout: const Duration(seconds: 4),
-              forceServer: false,
-            );
+          timeout: const Duration(seconds: 4),
+          forceServer: false,
+        );
       }
 
       // TAS-585: every log of the delegate with its doc id (TAS-574), then
@@ -2024,8 +2214,8 @@ class _AttendanceDetailsBottomSheetState
       final Map<String, List<Map<String, dynamic>>> allLogsByDelegate = {};
       for (var doc in attendanceSnapshot.docs) {
         final data = doc.data();
-        final delegateId =
-            (data['delegateId'] ?? data['userId'] ?? '').toString();
+        final delegateId = (data['delegateId'] ?? data['userId'] ?? '')
+            .toString();
         if (delegateId.isNotEmpty) {
           allLogsByDelegate.putIfAbsent(delegateId, () => []).add({
             ...data,
@@ -2041,7 +2231,9 @@ class _AttendanceDetailsBottomSheetState
       final onLeaveIds = await onLeaveFuture;
       final List<_DelegateAttendanceData> list = [];
       for (var d in delegates) {
-        final logs = List<Map<String, dynamic>>.from(logsByDelegate[d.uid] ?? []);
+        final logs = List<Map<String, dynamic>>.from(
+          logsByDelegate[d.uid] ?? [],
+        );
         logs.sort((a, b) {
           final ta = a['timestamp'];
           final tb = b['timestamp'];
@@ -2055,12 +2247,17 @@ class _AttendanceDetailsBottomSheetState
         String? branch;
         String? orgId;
         String? orgName;
-        final List<({String branchName, String chainName, String organizationId})>
-            todayVisits = [];
+        final List<
+          ({String branchName, String chainName, String organizationId})
+        >
+        todayVisits = [];
         final Set<String> seenVisitKeys = {};
         final Set<String> mergedDelegateChains = {
-          ...d.allOrganizationNames.map(_formatChainName).where((s) => s.isNotEmpty),
-          if (d.organizationName.isNotEmpty) _formatChainName(d.organizationName),
+          ...d.allOrganizationNames
+              .map(_formatChainName)
+              .where((s) => s.isNotEmpty),
+          if (d.organizationName.isNotEmpty)
+            _formatChainName(d.organizationName),
         };
 
         for (var log in logs) {
@@ -2076,10 +2273,14 @@ class _AttendanceDetailsBottomSheetState
             }
             final logBranch = (log['branchName'] ?? '').toString().trim();
             final logOrgId = (log['organizationId'] ?? '').toString().trim();
-            final rawOrg = log['organizationName']?.toString() ??
+            final rawOrg =
+                log['organizationName']?.toString() ??
                 orgNamesById[logOrgId] ??
                 (logOrgId.isNotEmpty ? logOrgId : d.organizationName);
-            final logChainName = _formatChainName(rawOrg, branchName: logBranch);
+            final logChainName = _formatChainName(
+              rawOrg,
+              branchName: logBranch,
+            );
 
             if (logChainName.isNotEmpty) {
               mergedDelegateChains.add(logChainName);
@@ -2130,22 +2331,21 @@ class _AttendanceDetailsBottomSheetState
           allOrganizationNames: mergedDelegateChains.toList(),
         );
 
-        list.add(_DelegateAttendanceData(
-          delegate: updatedDelegate,
-          checkInTime: checkIn,
-          checkOutTime: checkOut,
-          branchName: branch,
-          organizationId: orgId,
-          organizationName: orgName,
-          todayVisits: todayVisits,
-          isOnLeave: checkIn == null && onLeaveIds.contains(d.uid),
-        ));
+        list.add(
+          _DelegateAttendanceData(
+            delegate: updatedDelegate,
+            checkInTime: checkIn,
+            checkOutTime: checkOut,
+            branchName: branch,
+            organizationId: orgId,
+            organizationName: orgName,
+            todayVisits: todayVisits,
+            isOnLeave: checkIn == null && onLeaveIds.contains(d.uid),
+          ),
+        );
       }
 
-      _sheetMemoryCache[_sheetCacheKey] = (
-        data: list,
-        orgs: discoveredOrgs,
-      );
+      _sheetMemoryCache[_sheetCacheKey] = (data: list, orgs: discoveredOrgs);
 
       if (mounted) {
         setState(() {
@@ -2168,10 +2368,11 @@ class _AttendanceDetailsBottomSheetState
 
   List<_DelegateAttendanceData> get _filteredData {
     return _allData.where((item) {
-      final matchesSearch = _searchQuery.isEmpty ||
-          item.delegate.fullName
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase()) ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
+          item.delegate.fullName.toLowerCase().contains(
+            _searchQuery.toLowerCase(),
+          ) ||
           item.delegate.phoneNumber.contains(_searchQuery);
 
       if (!matchesSearch) return false;
@@ -2186,14 +2387,19 @@ class _AttendanceDetailsBottomSheetState
       // Organization chain filter
       if (_selectedOrgId != 'all') {
         final targetOrgName = _availableOrgs[_selectedOrgId] ?? '';
-        final matchesCheckedInOrg = item.organizationId == _selectedOrgId ||
+        final matchesCheckedInOrg =
+            item.organizationId == _selectedOrgId ||
             _sameChainName(item.organizationName ?? '', targetOrgName) ||
-            item.todayVisits.any((v) =>
-                v.organizationId == _selectedOrgId ||
-                _sameChainName(v.chainName, targetOrgName));
-        final matchesAssignedOrg = item.delegate.organizationUID == _selectedOrgId ||
-            item.delegate.allOrganizationNames
-                .any((n) => _sameChainName(n, targetOrgName)) ||
+            item.todayVisits.any(
+              (v) =>
+                  v.organizationId == _selectedOrgId ||
+                  _sameChainName(v.chainName, targetOrgName),
+            );
+        final matchesAssignedOrg =
+            item.delegate.organizationUID == _selectedOrgId ||
+            item.delegate.allOrganizationNames.any(
+              (n) => _sameChainName(n, targetOrgName),
+            ) ||
             _sameChainName(item.delegate.organizationName, targetOrgName);
 
         if (!matchesCheckedInOrg && !matchesAssignedOrg) return false;
@@ -2225,21 +2431,29 @@ class _AttendanceDetailsBottomSheetState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.badge_rounded,
-                      color: colorScheme.primary,
-                      size: 24,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      l10n.adminAttSheetTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
+                // TAS-999: the title takes the room left by × and wraps on
+                // 360dp (English / larger text overflowed by up to 180 px).
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.badge_rounded,
+                        color: colorScheme.primary,
+                        size: 24,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          l10n.adminAttSheetTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
@@ -2259,7 +2473,9 @@ class _AttendanceDetailsBottomSheetState
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.35,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _filter != 'all'
@@ -2272,7 +2488,10 @@ class _AttendanceDetailsBottomSheetState
                       child: DropdownButton<String>(
                         value: _filter,
                         isExpanded: true,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                        ),
                         items: [
                           DropdownMenuItem<String>(
                             value: 'checked_in',
@@ -2281,14 +2500,15 @@ class _AttendanceDetailsBottomSheetState
                                 Icon(
                                   Icons.check_circle_rounded,
                                   size: 16,
-                                  color: TashilSemanticColors.of(context).success,
+                                  color: TashilSemanticColors.of(
+                                    context,
+                                  ).success,
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     l10n.adminAttSheetCheckedIn(checkedInCount),
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      
                                       fontWeight: _filter == 'checked_in'
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2316,7 +2536,6 @@ class _AttendanceDetailsBottomSheetState
                                   child: Text(
                                     l10n.adminAttSheetAbsent(absentCount),
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      
                                       fontWeight: _filter == 'absent'
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2344,7 +2563,6 @@ class _AttendanceDetailsBottomSheetState
                                   child: Text(
                                     l10n.adminAttSheetTotal(_allData.length),
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      
                                       fontWeight: _filter == 'all'
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2375,7 +2593,9 @@ class _AttendanceDetailsBottomSheetState
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.35,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _selectedOrgId != 'all'
@@ -2386,9 +2606,14 @@ class _AttendanceDetailsBottomSheetState
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
-                        value: _availableOrgs.containsKey(_selectedOrgId) ? _selectedOrgId : 'all',
+                        value: _availableOrgs.containsKey(_selectedOrgId)
+                            ? _selectedOrgId
+                            : 'all',
                         isExpanded: true,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                        ),
                         items: _availableOrgs.entries.map((entry) {
                           final isAll = entry.key == 'all';
                           final count = isAll
@@ -2396,14 +2621,27 @@ class _AttendanceDetailsBottomSheetState
                               : _allData.where((item) {
                                   final targetName = entry.value;
                                   return item.organizationId == entry.key ||
-                                      _sameChainName(item.organizationName ?? '', targetName) ||
-                                      item.todayVisits.any((v) =>
-                                          v.organizationId == entry.key ||
-                                          _sameChainName(v.chainName, targetName)) ||
-                                      item.delegate.organizationUID == entry.key ||
-                                      item.delegate.allOrganizationNames
-                                          .any((n) => _sameChainName(n, targetName)) ||
-                                      _sameChainName(item.delegate.organizationName, targetName);
+                                      _sameChainName(
+                                        item.organizationName ?? '',
+                                        targetName,
+                                      ) ||
+                                      item.todayVisits.any(
+                                        (v) =>
+                                            v.organizationId == entry.key ||
+                                            _sameChainName(
+                                              v.chainName,
+                                              targetName,
+                                            ),
+                                      ) ||
+                                      item.delegate.organizationUID ==
+                                          entry.key ||
+                                      item.delegate.allOrganizationNames.any(
+                                        (n) => _sameChainName(n, targetName),
+                                      ) ||
+                                      _sameChainName(
+                                        item.delegate.organizationName,
+                                        targetName,
+                                      );
                                 }).length;
 
                           return DropdownMenuItem<String>(
@@ -2411,20 +2649,21 @@ class _AttendanceDetailsBottomSheetState
                             child: Row(
                               children: [
                                 Icon(
-                                  isAll ? Icons.storefront_rounded : Icons.business_rounded,
+                                  isAll
+                                      ? Icons.storefront_rounded
+                                      : Icons.business_rounded,
                                   size: 16,
                                   color: isAll
                                       ? colorScheme.primary
                                       : (_selectedOrgId == entry.key
-                                          ? colorScheme.primary
-                                          : colorScheme.onSurfaceVariant),
+                                            ? colorScheme.primary
+                                            : colorScheme.onSurfaceVariant),
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     '${isAll ? l10n.hrAttAllChains : _formatChainName(entry.value)} ($count)',
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      
                                       fontWeight: entry.key == _selectedOrgId
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -2458,13 +2697,18 @@ class _AttendanceDetailsBottomSheetState
               decoration: InputDecoration(
                 hintText: l10n.adminAttSheetSearchHint,
                 prefixIcon: const Icon(Icons.search_rounded),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: colorScheme.outlineVariant),
                 ),
                 filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                fillColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.3,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -2474,344 +2718,589 @@ class _AttendanceDetailsBottomSheetState
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _filteredData.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.person_off_rounded,
-                                size: 56,
-                                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                l10n.adminAttSheetEmpty,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.person_off_rounded,
+                            size: 56,
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.4,
+                            ),
                           ),
-                        )
-                      : ListView.builder(
-                          itemCount: _filteredData.length,
-                          itemBuilder: (context, index) {
-                            final item = _filteredData[index];
-                            final isCheckedIn = item.checkInTime != null;
-                            final timeFormat = DateFormat(
-                              'hh:mm a',
-                              Localizations.localeOf(context).toLanguageTag(),
-                            );
+                          const SizedBox(height: 12),
+                          Text(
+                            l10n.adminAttSheetEmpty,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.builder(
+                      itemCount: _filteredData.length,
+                      itemBuilder: (context, index) {
+                        final item = _filteredData[index];
+                        final isCheckedIn = item.checkInTime != null;
+                        final timeFormat = DateFormat(
+                          'hh:mm a',
+                          Localizations.localeOf(context).toLanguageTag(),
+                        );
 
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              clipBehavior: Clip.antiAlias,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: BorderSide(
-                                  color: isCheckedIn
-                                      ? colorScheme.primary.withValues(alpha: 0.3)
-                                      : colorScheme.outlineVariant.withValues(alpha: 0.5),
-                                ),
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(14),
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => AttendanceScreen(
-                                        delegate: item.delegate,
-                                        viewOnly: true,
-                                      ),
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: isCheckedIn
+                                  ? colorScheme.primary.withValues(alpha: 0.3)
+                                  : colorScheme.outlineVariant.withValues(
+                                      alpha: 0.5,
                                     ),
-                                  );
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                            ),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AttendanceScreen(
+                                    delegate: item.delegate,
+                                    viewOnly: true,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
                                     children: [
-                                      Row(
-                                        children: [
-                                          AppAvatar(
-                                            imageUrl: item.delegate.personalPhotoUrl,
-                                            fallbackText: item.delegate.firstName.isNotEmpty
-                                                ? item.delegate.firstName
-                                                : item.delegate.fullName,
-                                            radius: 20,
-                                            backgroundColor: isCheckedIn
-                                                ? colorScheme.primaryContainer
-                                                : colorScheme.surfaceContainerHighest,
-                                            foregroundColor: isCheckedIn
-                                                ? colorScheme.primary
-                                                : colorScheme.onSurfaceVariant,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  item.delegate.fullName,
-                                                  style: theme.textTheme.titleMedium?.copyWith(
+                                      AppAvatar(
+                                        imageUrl:
+                                            item.delegate.personalPhotoUrl,
+                                        fallbackText:
+                                            item.delegate.firstName.isNotEmpty
+                                            ? item.delegate.firstName
+                                            : item.delegate.fullName,
+                                        radius: 20,
+                                        backgroundColor: isCheckedIn
+                                            ? colorScheme.primaryContainer
+                                            : colorScheme
+                                                  .surfaceContainerHighest,
+                                        foregroundColor: isCheckedIn
+                                            ? colorScheme.primary
+                                            : colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.delegate.fullName,
+                                              style: theme.textTheme.titleMedium
+                                                  ?.copyWith(
                                                     fontWeight: FontWeight.bold,
                                                   ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  l10n.adminAttSheetPhone(
+                                                    Bidi.ltr(
+                                                      item.delegate.phoneNumber,
+                                                    ),
+                                                  ),
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
                                                 ),
-                                                const SizedBox(height: 2),
-                                                Row(
-                                                  children: [
-                                                    Text(
-                                                      l10n.adminAttSheetPhone(Bidi.ltr(item.delegate.phoneNumber)),
-                                                      style: theme.textTheme.bodySmall?.copyWith(
-                                                        color: colorScheme.onSurfaceVariant,
+                                                if (item.organizationName !=
+                                                        null &&
+                                                    item
+                                                        .organizationName!
+                                                        .isNotEmpty &&
+                                                    !isCheckedIn) ...[
+                                                  const SizedBox(width: 8),
+                                                  Flexible(
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 1.5,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: colorScheme
+                                                            .secondaryContainer
+                                                            .withValues(
+                                                              alpha: 0.5,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              6,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        _formatChainName(
+                                                          item.organizationName!,
+                                                        ),
+                                                        style: theme
+                                                            .textTheme
+                                                            .labelSmall
+                                                            ?.copyWith(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: colorScheme
+                                                                  .onSecondaryContainer,
+                                                            ),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
                                                       ),
                                                     ),
-                                                    if (item.organizationName != null &&
-                                                        item.organizationName!.isNotEmpty &&
-                                                        !isCheckedIn) ...[
-                                                      const SizedBox(width: 8),
-                                                      Flexible(
-                                                        child: Container(
-                                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                                          decoration: BoxDecoration(
-                                                            color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                          ),
-                                                          child: Text(
-                                                            _formatChainName(item.organizationName!),
-                                                            style: theme.textTheme.labelSmall?.copyWith(
-                                                              
-                                                              fontWeight: FontWeight.w600,
-                                                              color: colorScheme.onSecondaryContainer,
-                                                            ),
-                                                            overflow: TextOverflow.ellipsis,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
+                                                  ),
+                                                ],
                                               ],
                                             ),
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: isCheckedIn
-                                                  ? colorScheme.primaryContainer
-                                                  // Absence is a value, not an error (TAS-387).
-                                                  : colorScheme.surfaceContainerHighest,
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              isCheckedIn
-                                                  ? l10n.adminAttSheetPresent
-                                                  : item.isOnLeave
-                                                      ? l10n.onLeaveToday
-                                                      : l10n.hrAttAbsent,
-                                              style: theme.textTheme.labelMedium?.copyWith(
-                                                color: isCheckedIn ? colorScheme.onPrimaryContainer : colorScheme.onSurfaceVariant,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Icon(
-                                            Icons.arrow_forward_ios_rounded,
-                                            size: 14,
-                                            color: colorScheme.outline.withValues(alpha: 0.6),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                      if (isCheckedIn) ...[
-                                        const Divider(height: 20),
-                                        Row(
-                                          children: [
-                                            Icon(Icons.login_rounded, size: 16, color: colorScheme.primary),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              l10n.adminAttSheetCheckIn(
-                                                // TAS-585: a session from last night says «from yesterday».
-                                                sameDay(item.checkInTime!, DateTime.now())
-                                                    ? Bidi.ltr(timeFormat.format(item.checkInTime!))
-                                                    : l10n.hrAttFromYesterday(Bidi.ltr(timeFormat.format(item.checkInTime!))),
-                                              ),
-                                              style: theme.textTheme.bodyMedium?.copyWith(
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isCheckedIn
+                                              ? colorScheme.primaryContainer
+                                              // Absence is a value, not an error (TAS-387).
+                                              : colorScheme
+                                                    .surfaceContainerHighest,
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          isCheckedIn
+                                              ? l10n.adminAttSheetPresent
+                                              : item.isOnLeave
+                                              ? l10n.onLeaveToday
+                                              : l10n.hrAttAbsent,
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: isCheckedIn
+                                                    ? colorScheme
+                                                          .onPrimaryContainer
+                                                    : colorScheme
+                                                          .onSurfaceVariant,
                                                 fontWeight: FontWeight.bold,
                                               ),
-                                            ),
-                                            const SizedBox(width: 16),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        Icons.arrow_forward_ios_rounded,
+                                        size: 14,
+                                        color: colorScheme.outline.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (isCheckedIn) ...[
+                                    const Divider(height: 20),
+                                    // TAS-999: check-in and check-out wrap to two lines
+                                    // when «من الأمس» makes them too wide (360dp).
+                                    Wrap(
+                                      spacing: 16,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Row(
+                                          key: const ValueKey(
+                                            'admin_att_sheet_in_row',
+                                          ),
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
                                             Icon(
-                                              Icons.logout_rounded,
+                                              Icons.login_rounded,
                                               size: 16,
-                                              color: item.checkOutTime != null ? colorScheme.secondary : colorScheme.outline,
+                                              color: colorScheme.primary,
                                             ),
                                             const SizedBox(width: 6),
-                                            Text(
-                                              item.checkOutTime != null
-                                                  ? l10n.adminAttSheetCheckOut(Bidi.ltr(timeFormat.format(item.checkOutTime!)))
-                                                  : l10n.adminAttSheetNoCheckOut,
-                                              style: theme.textTheme.bodyMedium?.copyWith(
-                                                fontWeight: item.checkOutTime != null ? FontWeight.bold : FontWeight.normal,
-                                                color: item.checkOutTime != null ? colorScheme.onSurface : colorScheme.onSurfaceVariant,
+                                            Flexible(
+                                              child: Text(
+                                                l10n.adminAttSheetCheckIn(
+                                                  // TAS-585: a session from last night says «from yesterday».
+                                                  sameDay(
+                                                        item.checkInTime!,
+                                                        DateTime.now(),
+                                                      )
+                                                      ? Bidi.ltr(
+                                                          timeFormat.format(
+                                                            item.checkInTime!,
+                                                          ),
+                                                        )
+                                                      : l10n.hrAttFromYesterday(
+                                                          Bidi.ltr(
+                                                            timeFormat.format(
+                                                              item.checkInTime!,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                ),
+                                                key: const ValueKey(
+                                                  'admin_att_sheet_check_in',
+                                                ),
+                                                style: theme
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
                                               ),
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 8),
-                                        if (item.todayVisits.isNotEmpty)
-                                          Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              for (int vIdx = 0; vIdx < item.todayVisits.length; vIdx++) ...[
-                                                if (vIdx > 0) const SizedBox(height: 6),
-                                                Builder(
-                                                  builder: (ctx) {
-                                                    final visit = item.todayVisits[vIdx];
-                                                    final displayChain = _formatChainName(
+                                        Row(
+                                          key: const ValueKey(
+                                            'admin_att_sheet_out_row',
+                                          ),
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.logout_rounded,
+                                              size: 16,
+                                              color: item.checkOutTime != null
+                                                  ? colorScheme.secondary
+                                                  : colorScheme.outline,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                item.checkOutTime != null
+                                                    ? l10n.adminAttSheetCheckOut(
+                                                        Bidi.ltr(
+                                                          timeFormat.format(
+                                                            item.checkOutTime!,
+                                                          ),
+                                                        ),
+                                                      )
+                                                    : l10n.adminAttSheetNoCheckOut,
+                                                style: theme
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          item.checkOutTime !=
+                                                              null
+                                                          ? FontWeight.bold
+                                                          : FontWeight.normal,
+                                                      color:
+                                                          item.checkOutTime !=
+                                                              null
+                                                          ? colorScheme
+                                                                .onSurface
+                                                          : colorScheme
+                                                                .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    if (item.todayVisits.isNotEmpty)
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          for (
+                                            int vIdx = 0;
+                                            vIdx < item.todayVisits.length;
+                                            vIdx++
+                                          ) ...[
+                                            if (vIdx > 0)
+                                              const SizedBox(height: 6),
+                                            Builder(
+                                              builder: (ctx) {
+                                                final visit =
+                                                    item.todayVisits[vIdx];
+                                                final displayChain =
+                                                    _formatChainName(
                                                       visit.chainName,
-                                                      branchName: visit.branchName,
+                                                      branchName:
+                                                          visit.branchName,
                                                     );
-                                                    final (bg, fg, border) = getOrgBadgeColors(ctx, displayChain);
-                                                    return Row(
-                                                      children: [
-                                                        if (displayChain.isNotEmpty) ...[
-                                                          Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                                            decoration: BoxDecoration(
-                                                              color: bg,
-                                                              borderRadius: BorderRadius.circular(8),
-                                                              border: Border.all(color: border, width: 0.8),
+                                                final (
+                                                  bg,
+                                                  fg,
+                                                  border,
+                                                ) = getOrgBadgeColors(
+                                                  ctx,
+                                                  displayChain,
+                                                );
+                                                return Row(
+                                                  children: [
+                                                    if (displayChain
+                                                        .isNotEmpty) ...[
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 3.5,
                                                             ),
-                                                            child: Row(
-                                                              mainAxisSize: MainAxisSize.min,
-                                                              children: [
-                                                                Icon(Icons.storefront_rounded, size: 13, color: fg),
-                                                                const SizedBox(width: 4),
-                                                                Text(
-                                                                  displayChain,
-                                                                  style: theme.textTheme.labelSmall?.copyWith(
-                                                                    
-                                                                    fontWeight: FontWeight.bold,
-                                                                    color: fg,
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ),
-                                                          const SizedBox(width: 8),
-                                                        ],
-                                                        if (visit.branchName.isNotEmpty) ...[
-                                                          Icon(Icons.location_on_rounded, size: 16, color: colorScheme.primary),
-                                                          const SizedBox(width: 4),
-                                                          Expanded(
-                                                            child: BranchNameLabel(
-                                                              branchName: visit.branchName,
-                                                              prefix: l10n.adminAttSheetBranchPrefix,
-                                                              transform: _cleanBranchName,
-                                                              style: theme.textTheme.bodySmall?.copyWith(
-                                                                fontWeight: FontWeight.w700,
-                                                                color: colorScheme.onSurface,
+                                                        decoration: BoxDecoration(
+                                                          color: bg,
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                8,
                                                               ),
-                                                            ),
+                                                          border: Border.all(
+                                                            color: border,
+                                                            width: 0.8,
                                                           ),
-                                                        ],
-                                                      ],
-                                                    );
-                                                  },
-                                                ),
-                                              ],
-                                            ],
-                                          )
-                                        else
-                                          Row(
-                                            children: [
-                                              if (item.organizationName != null && item.organizationName!.isNotEmpty) ...[
-                                                Builder(
-                                                  builder: (ctx) {
-                                                    final displayChain = _formatChainName(
-                                                      item.organizationName!,
-                                                      branchName: item.branchName,
-                                                    );
-                                                    final (bg, fg, border) = getOrgBadgeColors(ctx, displayChain);
-                                                    return Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                                                      decoration: BoxDecoration(
-                                                        color: bg,
-                                                        borderRadius: BorderRadius.circular(8),
-                                                        border: Border.all(color: border, width: 0.8),
-                                                      ),
-                                                      child: Row(
-                                                        mainAxisSize: MainAxisSize.min,
-                                                        children: [
-                                                          Icon(Icons.storefront_rounded, size: 13, color: fg),
-                                                          const SizedBox(width: 4),
-                                                          Text(
-                                                            displayChain,
-                                                            style: theme.textTheme.labelSmall?.copyWith(
-                                                              
-                                                              fontWeight: FontWeight.bold,
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Icon(
+                                                              Icons
+                                                                  .storefront_rounded,
+                                                              size: 13,
                                                               color: fg,
                                                             ),
-                                                          ),
-                                                        ],
+                                                            const SizedBox(
+                                                              width: 4,
+                                                            ),
+                                                            Text(
+                                                              displayChain,
+                                                              style: theme
+                                                                  .textTheme
+                                                                  .labelSmall
+                                                                  ?.copyWith(
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .bold,
+                                                                    color: fg,
+                                                                  ),
+                                                            ),
+                                                          ],
+                                                        ),
                                                       ),
+                                                      const SizedBox(width: 8),
+                                                    ],
+                                                    if (visit
+                                                        .branchName
+                                                        .isNotEmpty) ...[
+                                                      Icon(
+                                                        Icons
+                                                            .location_on_rounded,
+                                                        size: 16,
+                                                        color:
+                                                            colorScheme.primary,
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Expanded(
+                                                        child: BranchNameLabel(
+                                                          branchName:
+                                                              visit.branchName,
+                                                          prefix: l10n
+                                                              .adminAttSheetBranchPrefix,
+                                                          transform:
+                                                              _cleanBranchName,
+                                                          style: theme
+                                                              .textTheme
+                                                              .bodySmall
+                                                              ?.copyWith(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                color: colorScheme
+                                                                    .onSurface,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                        ],
+                                      )
+                                    else
+                                      Row(
+                                        children: [
+                                          if (item.organizationName != null &&
+                                              item
+                                                  .organizationName!
+                                                  .isNotEmpty) ...[
+                                            Builder(
+                                              builder: (ctx) {
+                                                final displayChain =
+                                                    _formatChainName(
+                                                      item.organizationName!,
+                                                      branchName:
+                                                          item.branchName,
                                                     );
-                                                  },
-                                                ),
-                                                const SizedBox(width: 8),
-                                              ],
-                                              if (item.branchName != null && item.branchName!.isNotEmpty) ...[
-                                                Icon(Icons.location_on_rounded, size: 16, color: colorScheme.primary),
-                                                const SizedBox(width: 4),
-                                                Expanded(
-                                                  child: BranchNameLabel(
-                                                    branchName: item.branchName,
-                                                    prefix: l10n.adminAttSheetBranchPrefix,
-                                                    transform: _cleanBranchName,
-                                                    style: theme.textTheme.bodySmall?.copyWith(
-                                                      fontWeight: FontWeight.w700,
-                                                      color: colorScheme.onSurface,
+                                                final (
+                                                  bg,
+                                                  fg,
+                                                  border,
+                                                ) = getOrgBadgeColors(
+                                                  ctx,
+                                                  displayChain,
+                                                );
+                                                return Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3.5,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: bg,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          8,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: border,
+                                                      width: 0.8,
                                                     ),
                                                   ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                      ] else if (item.delegate.allOrganizationNames.isNotEmpty) ...[
-                                        const SizedBox(height: 8),
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 4,
-                                          children: item.delegate.allOrganizationNames.map((orgName) {
-                                            final displayChain = _formatChainName(orgName);
-                                            final (bg, fg, border) = getOrgBadgeColors(context, displayChain);
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons
+                                                            .storefront_rounded,
+                                                        size: 13,
+                                                        color: fg,
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        displayChain,
+                                                        style: theme
+                                                            .textTheme
+                                                            .labelSmall
+                                                            ?.copyWith(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              color: fg,
+                                                            ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                            const SizedBox(width: 8),
+                                          ],
+                                          if (item.branchName != null &&
+                                              item.branchName!.isNotEmpty) ...[
+                                            Icon(
+                                              Icons.location_on_rounded,
+                                              size: 16,
+                                              color: colorScheme.primary,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: BranchNameLabel(
+                                                branchName: item.branchName,
+                                                prefix: l10n
+                                                    .adminAttSheetBranchPrefix,
+                                                transform: _cleanBranchName,
+                                                style: theme.textTheme.bodySmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color:
+                                                          colorScheme.onSurface,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                  ] else if (item
+                                      .delegate
+                                      .allOrganizationNames
+                                      .isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: item
+                                          .delegate
+                                          .allOrganizationNames
+                                          .map((orgName) {
+                                            final displayChain =
+                                                _formatChainName(orgName);
+                                            final (
+                                              bg,
+                                              fg,
+                                              border,
+                                            ) = getOrgBadgeColors(
+                                              context,
+                                              displayChain,
+                                            );
                                             return Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: bg,
-                                                borderRadius: BorderRadius.circular(6),
-                                                border: Border.all(color: border, width: 0.5),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color: border,
+                                                  width: 0.5,
+                                                ),
                                               ),
                                               child: Text(
                                                 displayChain,
-                                                style: theme.textTheme.labelSmall?.copyWith(
-                                                  
-                                                  fontWeight: FontWeight.bold,
-                                                  color: fg,
-                                                ),
+                                                style: theme
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: fg,
+                                                    ),
                                               ),
                                             );
-                                          }).toList(),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
+                                          })
+                                          .toList(),
+                                    ),
+                                  ],
+                                ],
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -2828,10 +3317,10 @@ class _DelegateAttendanceData {
   final String? organizationId;
   final String? organizationName;
   final List<({String branchName, String chainName, String organizationId})>?
-      _todayVisits;
+  _todayVisits;
 
   List<({String branchName, String chainName, String organizationId})>
-      get todayVisits => _todayVisits ?? const [];
+  get todayVisits => _todayVisits ?? const [];
 
   _DelegateAttendanceData({
     required this.delegate,
@@ -2841,7 +3330,7 @@ class _DelegateAttendanceData {
     this.organizationId,
     this.organizationName,
     List<({String branchName, String chainName, String organizationId})>?
-        todayVisits,
+    todayVisits,
     this.isOnLeave = false,
   }) : _todayVisits = todayVisits;
 

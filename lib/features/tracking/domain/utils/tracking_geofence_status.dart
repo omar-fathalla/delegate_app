@@ -42,16 +42,18 @@ class TrackingGeofenceStatus {
         return TrackingGeofenceStatus(
           title: l10n.ltStatusCheckedOut,
           color: colorScheme.outline,
-          backgroundColor:
-              colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+          backgroundColor: colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.4,
+          ),
           icon: Icons.logout_rounded,
         );
       case TrackingStatus.offline:
         return TrackingGeofenceStatus(
           title: l10n.ltStatusOffline,
           color: const Color(0xFF757575),
-          backgroundColor:
-              colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+          backgroundColor: colorScheme.surfaceContainerHighest.withValues(
+            alpha: 0.4,
+          ),
           icon: Icons.cloud_off_rounded,
         );
       case TrackingStatus.outsideZone:
@@ -63,8 +65,8 @@ class TrackingGeofenceStatus {
             icon: Icons.hourglass_top_rounded,
           );
         }
-        final excess =
-            (session.currentDistanceMeters - session.geofenceRadius).toInt();
+        final excess = (session.currentDistanceMeters - session.geofenceRadius)
+            .toInt();
         return TrackingGeofenceStatus(
           title: l10n.ltStatusOutsideBy(excess),
           color: const Color(0xFFC65102),

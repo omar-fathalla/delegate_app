@@ -2,15 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/manage_admins_bloc.dart';
 
-
 import 'package:delegate_app/features/admin/domain/usecases/get_admins.dart';
 import 'package:delegate_app/features/admin/domain/usecases/suspend_admin_user.dart';
 import 'package:delegate_app/features/admin/domain/usecases/delete_admin_user.dart';
 import 'package:delegate_app/features/admin/domain/usecases/update_admin_user.dart';
 
 class MockGetAdmins extends Mock implements GetAdmins {}
+
 class MockSuspendAdminUser extends Mock implements SuspendAdminUser {}
+
 class MockDeleteAdminUser extends Mock implements DeleteAdminUser {}
+
 class MockUpdateAdminUser extends Mock implements UpdateAdminUser {}
 
 void main() {

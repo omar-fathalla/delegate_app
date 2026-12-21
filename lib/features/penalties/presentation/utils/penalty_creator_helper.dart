@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class PenaltyCreatorHelper {
   // In-memory cache of resolved phones to prevent redundant Firestore lookups
   static final Map<String, String> _phoneCache = {};
@@ -23,7 +24,8 @@ class PenaltyCreatorHelper {
 
   static String? _extractPhoneFromMap(Map<String, dynamic>? data) {
     if (data == null) return null;
-    final candidate = data['phoneNumber'] ??
+    final candidate =
+        data['phoneNumber'] ??
         data['phone'] ??
         data['mobile'] ??
         data['tel'] ??
@@ -38,12 +40,14 @@ class PenaltyCreatorHelper {
   /// Resolves the phone number of the creator using multiple fallback strategies
   static Future<String?> resolveCreatorPhone(PenaltyEntity penalty) async {
     final cacheKey = '${penalty.createdById}_${penalty.createdByName}';
-    if (_phoneCache.containsKey(cacheKey) && _phoneCache[cacheKey]!.isNotEmpty) {
+    if (_phoneCache.containsKey(cacheKey) &&
+        _phoneCache[cacheKey]!.isNotEmpty) {
       return _phoneCache[cacheKey];
     }
 
     // 1. Direct penalty field
-    if (penalty.createdByPhone != null && penalty.createdByPhone!.trim().isNotEmpty) {
+    if (penalty.createdByPhone != null &&
+        penalty.createdByPhone!.trim().isNotEmpty) {
       final cleaned = _cleanPhoneNumber(penalty.createdByPhone!);
       if (cleaned.isNotEmpty) {
         _phoneCache[cacheKey] = cleaned;
@@ -56,7 +60,10 @@ class PenaltyCreatorHelper {
     // 2. Look in users/{penalty.createdById}
     if (penalty.createdById.trim().isNotEmpty) {
       try {
-        final doc = await firestore.collection('users').doc(penalty.createdById.trim()).get();
+        final doc = await firestore
+            .collection('users')
+            .doc(penalty.createdById.trim())
+            .get();
         if (doc.exists) {
           final phone = _extractPhoneFromMap(doc.data());
           if (phone != null) {
@@ -157,7 +164,10 @@ class PenaltyCreatorHelper {
   }
 
   /// Triggers a phone call to the penalty creator
-  static Future<void> callCreator(BuildContext context, PenaltyEntity penalty) async {
+  static Future<void> callCreator(
+    BuildContext context,
+    PenaltyEntity penalty,
+  ) async {
     final phone = await resolveCreatorPhone(penalty);
 
     if (phone != null && phone.isNotEmpty) {
@@ -177,7 +187,10 @@ class PenaltyCreatorHelper {
     }
 
     if (context.mounted) {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penNoIssuerPhone(penalty.createdByName));
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penNoIssuerPhone(penalty.createdByName),
+      );
     }
   }
 }

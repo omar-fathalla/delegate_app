@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
@@ -365,12 +366,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       }
       _pendingCheckInIds.remove(pendingKey);
 
-      DateTime currentTime;
-      try {
-        currentTime = sl<TrustedTimeService>().now;
-      } catch (_) {
-        currentTime = DateTime.now();
-      }
+      final currentTime = attendanceAlertTime();
 
       unawaited(
         _notifySupervisorsOfAttendance(
@@ -585,12 +581,7 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         debugPrint('Auto-close orphaned check-in warning: $e');
       }
 
-      DateTime currentOutTime;
-      try {
-        currentOutTime = sl<TrustedTimeService>().now;
-      } catch (_) {
-        currentOutTime = DateTime.now();
-      }
+      final currentOutTime = attendanceAlertTime();
 
       unawaited(
         _notifySupervisorsOfAttendance(
@@ -666,30 +657,6 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
       limit: 100,
     );
     return response.items;
-  }
-
-  String _normalizePhone(String phone) {
-    const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-
-    String normalized = phone.trim();
-    normalized = normalized.replaceAll(RegExp(r'[^\d+٠-٩]'), '');
-
-    for (int i = 0; i < arabic.length; i++) {
-      normalized = normalized.replaceAll(arabic[i], english[i]);
-    }
-
-    if (normalized.startsWith('+20')) {
-      normalized = '0${normalized.substring(3)}';
-    } else if (normalized.startsWith('+2')) {
-      normalized = normalized.substring(2);
-    } else if (normalized.startsWith('0020')) {
-      normalized = '0${normalized.substring(4)}';
-    } else if (normalized.startsWith('002')) {
-      normalized = normalized.substring(3);
-    }
-
-    return normalized;
   }
 
   @override
@@ -1414,6 +1381,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     double? lng,
     bool closedDocBlocks = false,
   }) async {
+    // TAS-850: no delegate_tracking write without GPS consent.
+    if (!EmployeeConsentGate.allowsTracking()) {
+      return _TrackingSessionWrite.skipped;
+    }
     final base = await _trackingSessionBase(
       userId: delegateId,
       companyId: companyId,
@@ -1484,6 +1455,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     required String delegateId,
     required String attendanceId,
   }) async {
+    // TAS-850: no delegate_tracking write without GPS consent.
+    if (!EmployeeConsentGate.allowsTracking()) return null;
     try {
       if (attendanceId.isEmpty) return null;
       final snap = await firestore
@@ -1753,6 +1726,21 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     }
   }
 
+  /// TAS-849: the clock written in the supervisors' check-in / check-out
+  /// alert. `TrustedTimeService.now` adds a Dart Stopwatch to the last server
+  /// sync, and the Stopwatch stops while the phone is in deep sleep, so the
+  /// alert said e.g. 12:14 ص for a 10:58 ص check-in (about 100 of 2,165 on
+  /// 10-11 Dec). `nowWithTrust` counts the sleep with the boot clock
+  /// (TAS-556), so the text matches the record's server time.
+  @visibleForTesting
+  static DateTime attendanceAlertTime() {
+    try {
+      return sl<TrustedTimeService>().nowWithTrust().at.toLocal();
+    } catch (_) {
+      return DateTime.now();
+    }
+  }
+
   Future<void> _notifySupervisorsOfAttendance({
     required String userId,
     required String companyId,
@@ -1994,6 +1982,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     required double long,
     required DateTime time,
   }) async {
+    // TAS-850: no delegate_tracking write without GPS consent.
+    if (!EmployeeConsentGate.allowsTracking()) return;
     try {
       final base = await _trackingSessionBase(
         userId: userId,

@@ -78,8 +78,9 @@ describe("everyone else keeps their access", () => {
   });
   test("the requesting company's supervisor reads its base-chain request", () =>
     assertSucceeds(getDoc(doc(as("sup-a"), "delegate_requests/req-base"))));
-  test("super admin deletes a base-chain request", () =>
-    assertSucceeds(deleteDoc(doc(as("sa"), "delegate_requests/req-base-del"))));
+  // TAS-915: not even the super admin deletes a request from the client.
+  test("super admin cannot delete a base-chain request (TAS-915)", () =>
+    assertFails(deleteDoc(doc(as("sa"), "delegate_requests/req-base-del"))));
 });
 
 // TAS-260: the admin home pending badge lists pending requests with a limit

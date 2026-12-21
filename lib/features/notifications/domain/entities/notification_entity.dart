@@ -10,6 +10,7 @@ class NotificationEntity extends Equatable {
   final String type;
   final String? taskId;
   final String? penaltyId;
+
   /// TAS-584: the photo-permission request a `photo_permission` alert is about.
   final String? permissionId;
   final bool isRead;
@@ -38,20 +39,20 @@ class NotificationEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        delegateUid,
-        organizationId,
-        companyId,
-        title,
-        body,
-        type,
-        taskId,
-        permissionId,
-        penaltyId,
-        isRead,
-        createdAt,
-        deletedBy,
-        senderName,
-        senderRole,
-      ];
+    id,
+    delegateUid,
+    organizationId,
+    companyId,
+    title,
+    body,
+    type,
+    taskId,
+    permissionId,
+    penaltyId,
+    isRead,
+    createdAt,
+    deletedBy,
+    senderName,
+    senderRole,
+  ];
 }

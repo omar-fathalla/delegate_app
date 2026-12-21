@@ -144,55 +144,70 @@ void main() {
 
     // Grok note 1: the exact path that broke the Maestro journey
     // (`_continueAfterCredentials` with rememberMe false).
-    test('LoginRequested(rememberMe: false): no cache, scope is the company',
-        () async {
-      final mk = user('marketing', companyUID: coA);
-      final login = _MockLogin();
-      final cache = _MockCacheDelegate();
-      final cacheAll = _MockCacheAllDelegates();
-      when(() => login(any())).thenAnswer((_) async => Right([mk]));
-      when(() => cacheAll(any())).thenAnswer((_) async => const Right(null));
-      final b = bloc(
-        _MockCheckAutoLogin(),
-        _MockLogout(),
-        login: login,
-        cache: cache,
-        cacheAll: cacheAll,
-      );
-      b.add(const LoginRequested(
-        phoneNumber: '01000000007',
-        password: 'fake-not-a-secret',
-      ));
-      final state = await b.stream.firstWhere(
-        (s) => s is AuthAuthenticated || s is AuthError,
-      );
+    test(
+      'LoginRequested(rememberMe: false): no cache, scope is the company',
+      () async {
+        final mk = user('marketing', companyUID: coA);
+        final login = _MockLogin();
+        final cache = _MockCacheDelegate();
+        final cacheAll = _MockCacheAllDelegates();
+        when(() => login(any())).thenAnswer((_) async => Right([mk]));
+        when(() => cacheAll(any())).thenAnswer((_) async => const Right(null));
+        final b = bloc(
+          _MockCheckAutoLogin(),
+          _MockLogout(),
+          login: login,
+          cache: cache,
+          cacheAll: cacheAll,
+        );
+        b.add(
+          const LoginRequested(
+            phoneNumber: '01000000007',
+            password: 'fake-not-a-secret',
+          ),
+        );
+        final state = await b.stream.firstWhere(
+          (s) => s is AuthAuthenticated || s is AuthError,
+        );
 
-      expect(state, isA<AuthAuthenticated>());
-      verify(() => login(any(
-            that: isA<LoginParams>()
-                .having((p) => p.rememberMe, 'rememberMe', isFalse),
-          ))).called(1);
-      verifyNever(() => cache(any()));
-      expect(local.getCachedDelegateData(), isNull);
-      expect(scope(), coA);
-      await b.close();
-    });
+        expect(state, isA<AuthAuthenticated>());
+        verify(
+          () => login(
+            any(
+              that: isA<LoginParams>().having(
+                (p) => p.rememberMe,
+                'rememberMe',
+                isFalse,
+              ),
+            ),
+          ),
+        ).called(1);
+        verifyNever(() => cache(any()));
+        expect(local.getCachedDelegateData(), isNull);
+        expect(scope(), coA);
+        await b.close();
+      },
+    );
 
-    test('OrganizationSelected(rememberMe: false): scope is that company',
-        () async {
-      final cache = _MockCacheDelegate();
-      final b = bloc(_MockCheckAutoLogin(), _MockLogout(), cache: cache);
-      b.add(OrganizationSelected(
-        delegate: user('marketing', companyUID: coB),
-        rememberMe: false,
-      ));
-      await b.stream.firstWhere((s) => s is AuthAuthenticated);
+    test(
+      'OrganizationSelected(rememberMe: false): scope is that company',
+      () async {
+        final cache = _MockCacheDelegate();
+        final b = bloc(_MockCheckAutoLogin(), _MockLogout(), cache: cache);
+        b.add(
+          OrganizationSelected(
+            delegate: user('marketing', companyUID: coB),
+            rememberMe: false,
+          ),
+        );
+        await b.stream.firstWhere((s) => s is AuthAuthenticated);
 
-      verifyNever(() => cache(any()));
-      expect(local.getCachedDelegateData(), isNull);
-      expect(scope(), coB);
-      await b.close();
-    });
+        verifyNever(() => cache(any()));
+        expect(local.getCachedDelegateData(), isNull);
+        expect(scope(), coB);
+        await b.close();
+      },
+    );
 
     test('a chain switch (cacheDelegateData) moves the session too', () async {
       CurrentSession.set(user('marketing', companyUID: coA));
@@ -225,13 +240,17 @@ void main() {
       'role': 'marketing',
     }, 'u-someone-else');
 
-    test('no saved copy: refresh moves the session but saves nothing',
-        () async {
-      CurrentSession.set(user('marketing', companyUID: coA));
-      await local.refreshCachedDelegateData(user('marketing', companyUID: coB));
-      expect(local.getCachedDelegateData(), isNull);
-      expect(CurrentSession.delegate?.companyUID, coB);
-    });
+    test(
+      'no saved copy: refresh moves the session but saves nothing',
+      () async {
+        CurrentSession.set(user('marketing', companyUID: coA));
+        await local.refreshCachedDelegateData(
+          user('marketing', companyUID: coB),
+        );
+        expect(local.getCachedDelegateData(), isNull);
+        expect(CurrentSession.delegate?.companyUID, coB);
+      },
+    );
 
     test('saved copy («تذكرني»): refresh writes it', () async {
       await local.cacheDelegateData(user('marketing', companyUID: coA));
@@ -244,7 +263,8 @@ void main() {
         'the same session', () async {
       CurrentSession.set(user('marketing', companyUID: coA));
       await local.refreshCachedDelegateData(
-          user('marketing', companyUID: coB, uid: 'u-chain-b'));
+        user('marketing', companyUID: coB, uid: 'u-chain-b'),
+      );
       expect(CurrentSession.delegate?.uid, 'u-chain-b');
     });
 
@@ -256,8 +276,16 @@ void main() {
         'phoneNumber': '+201000000007',
       }, 'u-chain-b');
       expect(isSameSignedInPerson(a, b), isTrue);
-      expect(isSameSignedInPerson(a, DelegateModel.fromJson({
-        'uid': 'x', 'phoneNumber': '01000000099'}, 'x')), isFalse);
+      expect(
+        isSameSignedInPerson(
+          a,
+          DelegateModel.fromJson({
+            'uid': 'x',
+            'phoneNumber': '01000000099',
+          }, 'x'),
+        ),
+        isFalse,
+      );
     });
 
     test('a chain switch the user picked moves a running session, and does '
@@ -272,8 +300,7 @@ void main() {
       expect(CurrentSession.delegate, isNull);
     });
 
-    test('no session (after logout) or another person: does nothing',
-        () async {
+    test('no session (after logout) or another person: does nothing', () async {
       await local.refreshCachedDelegateData(user('marketing', companyUID: coA));
       expect(CurrentSession.delegate, isNull);
       expect(local.getCachedDelegateData(), isNull);
@@ -284,38 +311,49 @@ void main() {
       expect(local.getCachedDelegateData()?.uid, 'u-marketing');
     });
 
-    test('a late profile write after logout does not bring the user back',
-        () async {
-      await local.cacheDelegateData(user('marketing', companyUID: coA));
-      await local.clearCachedData();
-      await local.refreshCachedDelegateData(user('marketing', companyUID: coA));
-      expect(local.getCachedDelegateData(), isNull);
-      expect(CurrentSession.delegate, isNull);
-    });
+    test(
+      'a late profile write after logout does not bring the user back',
+      () async {
+        await local.cacheDelegateData(user('marketing', companyUID: coA));
+        await local.clearCachedData();
+        await local.refreshCachedDelegateData(
+          user('marketing', companyUID: coA),
+        );
+        expect(local.getCachedDelegateData(), isNull);
+        expect(CurrentSession.delegate, isNull);
+      },
+    );
 
-    test('AuthDelegateUpdated keeps the user signed in without «تذكرني»',
-        () async {
-      final mk = user('marketing', companyUID: coA);
-      final check = _MockCheckAutoLogin();
-      when(() => check(any())).thenAnswer((_) async => Right(mk));
-      final b = bloc(check, _MockLogout());
-      b.add(CheckAutoLoginRequested());
-      await b.stream.firstWhere((s) => s is AuthAuthenticated);
+    test(
+      'AuthDelegateUpdated keeps the user signed in without «تذكرني»',
+      () async {
+        final mk = user('marketing', companyUID: coA);
+        final check = _MockCheckAutoLogin();
+        when(() => check(any())).thenAnswer((_) async => Right(mk));
+        final b = bloc(check, _MockLogout());
+        b.add(CheckAutoLoginRequested());
+        await b.stream.firstWhere((s) => s is AuthAuthenticated);
 
-      final renamed = DelegateModel.fromJson(
-          {...mk.toLocalJson(), 'fullName': 'fake renamed'}, mk.uid);
-      await local.refreshCachedDelegateData(renamed);
-      b.add(const AuthDelegateUpdated());
-      final next = await b.stream.firstWhere((s) => s is AuthAuthenticated);
-      expect((next as AuthAuthenticated).delegate.fullName, 'fake renamed');
-      expect(local.getCachedDelegateData(), isNull);
-      verify(() => check(any())).called(1);
+        final renamed = DelegateModel.fromJson({
+          ...mk.toLocalJson(),
+          'fullName': 'fake renamed',
+        }, mk.uid);
+        await local.refreshCachedDelegateData(renamed);
+        b.add(const AuthDelegateUpdated());
+        final next = await b.stream.firstWhere((s) => s is AuthAuthenticated);
+        expect((next as AuthAuthenticated).delegate.fullName, 'fake renamed');
+        expect(local.getCachedDelegateData(), isNull);
+        verify(() => check(any())).called(1);
 
-      b.add(AuthDelegateUpdated(other()));
-      await Future<void>.delayed(Duration.zero);
-      expect((b.state as AuthAuthenticated).delegate.fullName, 'fake renamed');
-      await b.close();
-    });
+        b.add(AuthDelegateUpdated(other()));
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          (b.state as AuthAuthenticated).delegate.fullName,
+          'fake renamed',
+        );
+        await b.close();
+      },
+    );
 
     test('LoginRequested(rememberMe: true) still saves the copy', () async {
       final mk = user('marketing', companyUID: coA);
@@ -324,30 +362,43 @@ void main() {
       when(() => login(any())).thenAnswer((_) async => Right([mk]));
       when(() => cacheAll(any())).thenAnswer((_) async => const Right(null));
       final cache = CacheDelegate(AuthRepositoryForCache(local));
-      final b = bloc(_MockCheckAutoLogin(), _MockLogout(),
-          login: login, cache: cache, cacheAll: cacheAll);
-      b.add(const LoginRequested(
-        phoneNumber: '01000000007',
-        password: 'fake-not-a-secret',
-        rememberMe: true,
-      ));
-      await b.stream.firstWhere((s) => s is AuthAuthenticated || s is AuthError);
+      final b = bloc(
+        _MockCheckAutoLogin(),
+        _MockLogout(),
+        login: login,
+        cache: cache,
+        cacheAll: cacheAll,
+      );
+      b.add(
+        const LoginRequested(
+          phoneNumber: '01000000007',
+          password: 'fake-not-a-secret',
+          rememberMe: true,
+        ),
+      );
+      await b.stream.firstWhere(
+        (s) => s is AuthAuthenticated || s is AuthError,
+      );
       expect(local.getCachedDelegateData()?.uid, mk.uid);
       await b.close();
     });
 
-    test('OrganizationSelected(rememberMe: true) still saves the copy',
-        () async {
-      final cache = CacheDelegate(AuthRepositoryForCache(local));
-      final b = bloc(_MockCheckAutoLogin(), _MockLogout(), cache: cache);
-      b.add(OrganizationSelected(
-        delegate: user('marketing', companyUID: coB),
-        rememberMe: true,
-      ));
-      await b.stream.firstWhere((s) => s is AuthAuthenticated);
-      expect(local.getCachedDelegateData()?.companyUID, coB);
-      await b.close();
-    });
+    test(
+      'OrganizationSelected(rememberMe: true) still saves the copy',
+      () async {
+        final cache = CacheDelegate(AuthRepositoryForCache(local));
+        final b = bloc(_MockCheckAutoLogin(), _MockLogout(), cache: cache);
+        b.add(
+          OrganizationSelected(
+            delegate: user('marketing', companyUID: coB),
+            rememberMe: true,
+          ),
+        );
+        await b.stream.firstWhere((s) => s is AuthAuthenticated);
+        expect(local.getCachedDelegateData()?.companyUID, coB);
+        await b.close();
+      },
+    );
   });
 
   group('marketing screens without «تذكرني» (TAS-548)', () {

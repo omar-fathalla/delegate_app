@@ -3,6 +3,8 @@
   "adminMenuHrSystem": "نظام HR (HR System)",
   "adminMenuPhotosAndPermissions": "الصور وأذونات التصوير",
   "adminMenuSessionControl": "إدارة جلسات المناديب والخروج الإجباري",
+  "adminSessionControlTitle": "إدارة الجلسات والخروج الإجباري",
+  "adminSessionControlSubtitle": "تحكم إداري مباشر لإجبار المناديب على إعادة التحقق",
   "adminMenuManageDelegates": "المناديب — تعديل وإيقاف",
   "adminMenuFeedbacks": "إدارة المقترحات",
   "adminMenuSendNotification": "إرسال إشعار جديد",
@@ -294,6 +296,18 @@
   "errorNetwork": "لا يوجد اتصال بالإنترنت.",
   "@errorNetwork": {
     "description": "Network error"
+  },
+  "serverUnreachableNetwork": "لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.",
+  "@serverUnreachableNetwork": {
+    "description": "TAS-978: Firestore/callable not reached (unavailable, network-request-failed)"
+  },
+  "serverUnreachableDeadline": "استغرق الاتصال بالخادم وقتاً أطول من المعتاد. يرجى التحقق من جودة الشبكة وإعادة المحاولة.",
+  "@serverUnreachableDeadline": {
+    "description": "TAS-978: Firestore/callable deadline-exceeded"
+  },
+  "serverUnreachableTimeout": "انتهت مهلة الاتصال بالخادم. يرجى التحقق من الإنترنت.",
+  "@serverUnreachableTimeout": {
+    "description": "TAS-978: client timeout (throwTimeoutFailure)"
   },
   "errorLocation": "لم يتم العثور على موقعك.",
   "@errorLocation": {
@@ -671,6 +685,72 @@
   "@searchCityOrRegion": {
     "description": "Search bar hint"
   },
+  "addBranchOrgsLoadFailed": "فشل في تحميل المنظمات. يرجى المحاولة مرة أخرى.",
+  "@addBranchOrgsLoadFailed": {
+    "description": "Add branch: banner when the organizations list fails to load"
+  },
+  "addBranchSelectOrgTitle": "اختر المنظمة التابع لها الفرع",
+  "@addBranchSelectOrgTitle": {
+    "description": "Add branch: organization picker title and field placeholder"
+  },
+  "addBranchSearchOrgHint": "ابحث عن منظمة...",
+  "@addBranchSearchOrgHint": {
+    "description": "Add branch: organization picker search hint"
+  },
+  "addBranchLoadingOrgs": "جاري تحميل المنظمات...",
+  "@addBranchLoadingOrgs": {
+    "description": "Add branch: organizations are loading"
+  },
+  "addBranchNoMatchingOrgs": "لا توجد منظمات مطابقة للبحث",
+  "@addBranchNoMatchingOrgs": {
+    "description": "Add branch: organization search has no results"
+  },
+  "addBranchSelectOrgFirst": "يرجى اختيار المنظمة أولاً",
+  "@addBranchSelectOrgFirst": {
+    "description": "Add branch: save pressed without an organization"
+  },
+  "addBranchSelectOrgRequired": "يرجى اختيار المنظمة",
+  "@addBranchSelectOrgRequired": {
+    "description": "Add branch: organization field validation"
+  },
+  "addBranchLocationNotFound": "تعذر العثور على موقع: {query}",
+  "@addBranchLocationNotFound": {
+    "description": "Add branch: map search found nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "addBranchGeofenceRadius": "نطاق السياج الجغرافي: {radius} متر",
+  "@addBranchGeofenceRadius": {
+    "description": "Add branch: geofence radius slider label",
+    "placeholders": {
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "addBranchSelectLocationOnMap": "اختر الموقع على الخريطة",
+  "@addBranchSelectLocationOnMap": {
+    "description": "Add branch: map section title"
+  },
+  "addBranchFullscreen": "شاشة كاملة",
+  "@addBranchFullscreen": {
+    "description": "Add branch: open the map full screen"
+  },
+  "addBranchZoomIn": "تكبير",
+  "@addBranchZoomIn": {
+    "description": "Add branch: map zoom in tooltip"
+  },
+  "addBranchZoomOut": "تصغير",
+  "@addBranchZoomOut": {
+    "description": "Add branch: map zoom out tooltip"
+  },
+  "addBranchCenterPin": "توسيط الدبوس",
+  "@addBranchCenterPin": {
+    "description": "Add branch: map center on pin tooltip"
+  },
   "branches": "الفروع",
   "roleBranchMarketing": "تسويق الفروع",
   "@roleBranchMarketing": {
@@ -799,6 +879,115 @@
   "@privacyPolicy": {
     "description": "Privacy policy setting label"
   },
+  "employeeConsentTitle": "خصوصيتك في العمل",
+  "@employeeConsentTitle": {
+    "description": "TAS-850 consent screen title (Document 03 part b)"
+  },
+  "employeeConsentBody": "يسجّل تطبيق تسهيل للموظفين موقعك (GPS) عند تسجيل الحضور أو الانصراف. وإذا فعّلته شركتك فإنه يُظهر موقعك لمشرفك فقط أثناء ورديتك، ويظهر إشعار أثناء عمله. كما نفحص الموقع المزيف ونربط حسابك بهاتفك. وتُحفظ الصور التي تلتقطها مع اسم الفرع والتاريخ والوقت. وتُخزَّن بياناتك على خوادم Google Cloud وقد يكون ذلك خارج بلدك. يمكنك قراءة سياسة الخصوصية كاملة، أو طلب الاطلاع على بياناتك أو حذفها، أو سحب الموافقة من الإعدادات.",
+  "@employeeConsentBody": {
+    "description": "TAS-850 consent text, verbatim from Document 03 part (b). Changing it needs kEmployeeConsentVersion raised."
+  },
+  "employeeConsentBox1": "قرأتُ سياسة الخصوصية وأفهم كيف يُستخدم موقعي وصوري.",
+  "@employeeConsentBox1": {
+    "description": "TAS-850 checkbox 1"
+  },
+  "employeeConsentBox2": "أوافق على استخدام الموقع أثناء جلسات عملي فقط.",
+  "@employeeConsentBox2": {
+    "description": "TAS-850 checkbox 2"
+  },
+  "employeeConsentBox3": "أوافق صراحةً على تخزين بياناتي ومعالجتها خارج بلد عملي.",
+  "@employeeConsentBox3": {
+    "description": "TAS-850 checkbox 3"
+  },
+  "employeeConsentRequired": "إلزامي",
+  "@employeeConsentRequired": {
+    "description": "TAS-850 note under checkbox 1"
+  },
+  "employeeConsentRequiredGps": "إلزامي لاستخدام الحضور بالـ GPS",
+  "@employeeConsentRequiredGps": {
+    "description": "TAS-850 note under checkbox 2"
+  },
+  "employeeConsentRequiredApp": "إلزامي لاستخدام التطبيق",
+  "@employeeConsentRequiredApp": {
+    "description": "TAS-850 note under checkbox 3"
+  },
+  "employeeConsentAccept": "موافقة ومتابعة",
+  "@employeeConsentAccept": {
+    "description": "TAS-850 accept button"
+  },
+  "employeeConsentNotNow": "ليس الآن",
+  "@employeeConsentNotNow": {
+    "description": "TAS-850 not now button"
+  },
+  "employeeConsentReadPolicy": "قراءة سياسة الخصوصية",
+  "@employeeConsentReadPolicy": {
+    "description": "TAS-850 read policy button"
+  },
+  "employeeConsentLimitedTitle": "لم تتم الموافقة بعد",
+  "@employeeConsentLimitedTitle": {
+    "description": "TAS-850 limited screen title"
+  },
+  "employeeConsentLimitedBody": "لا يمكن استخدام التطبيق قبل الموافقة على تخزين بياناتك ومعالجتها. يمكنك مراجعة الموافقة في أي وقت، أو قراءة سياسة الخصوصية، أو تسجيل الخروج.",
+  "@employeeConsentLimitedBody": {
+    "description": "TAS-850 limited screen text after Not now"
+  },
+  "employeeConsentReview": "مراجعة الموافقة",
+  "@employeeConsentReview": {
+    "description": "TAS-850 limited screen button"
+  },
+  "employeeConsentGpsPaused": "الحضور بالـ GPS متوقف لحين الموافقة على استخدام الموقع. يمكنك الموافقة من الإعدادات، أو طلب تسجيل حضورك يدويًا من الموارد البشرية.",
+  "@employeeConsentGpsPaused": {
+    "description": "TAS-850 card when box 2 is not given"
+  },
+  "employeeConsentSettingsTitle": "الخصوصية والموافقة",
+  "@employeeConsentSettingsTitle": {
+    "description": "TAS-850 settings tile and page title"
+  },
+  "employeeConsentStatusGiven": "وافقت على استخدام الموقع أثناء العمل (الإصدار {version}).",
+  "@employeeConsentStatusGiven": {
+    "description": "TAS-850 status line",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "employeeConsentStatusNoGps": "وافقت على استخدام التطبيق بدون استخدام الموقع.",
+  "@employeeConsentStatusNoGps": {
+    "description": "TAS-850 status line, box 2 not given"
+  },
+  "employeeConsentStatusNone": "لم توافق بعد.",
+  "@employeeConsentStatusNone": {
+    "description": "TAS-850 status line, no consent"
+  },
+  "employeeConsentWithdraw": "سحب الموافقة",
+  "@employeeConsentWithdraw": {
+    "description": "TAS-850 withdraw button"
+  },
+  "employeeConsentWithdrawConfirm": "سيتوقف التتبع فورًا، ولن تستطيع استخدام التطبيق حتى توافق مرة أخرى.",
+  "@employeeConsentWithdrawConfirm": {
+    "description": "TAS-850 withdraw dialog text"
+  },
+  "employeeConsentRequestData": "طلب بياناتي",
+  "@employeeConsentRequestData": {
+    "description": "TAS-850 request data button"
+  },
+  "employeeConsentRequestDataMessage": "أطلب الاطلاع على بياناتي الشخصية المحفوظة في تطبيق تسهيل للموظفين (أو حذفها).",
+  "@employeeConsentRequestDataMessage": {
+    "description": "TAS-850 prefilled feedback text"
+  },
+  "liveTrackingOnBanner": "التتبع المباشر يعمل. يُشارَك موقعك مع مشرفك خلال جلسة العمل هذه.",
+  "@liveTrackingOnBanner": {
+    "description": "TAS-850 tracking status banner, on"
+  },
+  "liveTrackingOffBanner": "التتبع المباشر متوقف.",
+  "@liveTrackingOffBanner": {
+    "description": "TAS-850 tracking status banner, off"
+  },
+  "liveTrackingSupervisorOn": "قام مشرفك بتشغيل التتبع المباشر. ويتوقف عند تسجيل انصرافك.",
+  "@liveTrackingSupervisorOn": {
+    "description": "TAS-850 snackbar when supervisor enables tracking"
+  },
   "helpCenter": "مركز المساعدة",
   "@helpCenter": {
     "description": "Help center setting label"
@@ -825,7 +1014,7 @@
   "@account": {
     "description": "Account section header"
   },
-  "privacyPolicyDesc": "توضح سياسة الخصوصية هذه كيف نقوم بجمع، استخدام، والإفصاح عن معلوماتك الشخصية عند استخدامك لخدمات المندوب. نحن ملتزمون بحماية خصوصيتك وضمان التعامل مع بياناتك بشكل آمن.",
+  "privacyPolicyDesc": "تطبيق تسهيل للموظفين هو تطبيق لإدارة القوى العاملة والفرق الميدانية تشغّله شركة Switch Point (\u2066https://www.sw-point.com\u2069). جهة عملك هي المتحكّمة في بيانات عملك، بينما تشغّل Switch Point التطبيق وتستضيف البيانات بأمان. لطلبات الخصوصية أو البيانات تواصل عبر \u2066support@sw-point.com\u2069.",
   "@privacyPolicyDesc": {
     "description": "Main privacy policy description"
   },
@@ -833,7 +1022,7 @@
   "@locationData": {
     "description": "Location data section title"
   },
-  "locationDataDesc": "يجمع تطبيقنا بيانات الموقع لتمكين تتبع الطلبات في الوقت الفعلي ومطابقة المناديب مع الطلبات القريبة حتى عندما يكون التطبيق مغلقاً أو غير مستخدم. هذه البيانات أساسية للوظيفة الأساسية لخدمتنا.",
+  "locationDataDesc": "يقرأ التطبيق موقعك عبر GPS عند تسجيل الحضور والانصراف للتحقق من وجودك في الفرع. وإذا فعّلته شركتك، يعمل التتبع المباشر فقط أثناء الشيفت النشط حتى الانصراف أو تسجيل الخروج أو إيقافه من المشرف. لا يتم جمع الموقع أبداً عند الانصراف أو تسجيل الخروج.",
   "@locationDataDesc": {
     "description": "Location data section description"
   },
@@ -841,7 +1030,7 @@
   "@cameraAccess": {
     "description": "Camera access section title"
   },
-  "cameraAccessDesc": "نطلب الوصول إلى الكاميرا للسماح لك بالتقاط صور الفواتير، الطرود أو إثباتات التوصيل. يتم التقاط الصور فقط عندما تستخدم ميزة الكاميرا بوضوح داخل التطبيق.",
+  "cameraAccessDesc": "يُستخدم الوصول إلى الكاميرا والصور فقط عندما تلتقط أو ترفع صور العمل الميداني (مثل صور الأرفف والعروض والميرتشنديزنج) أو صورة ملفك الشخصي.",
   "@cameraAccessDesc": {
     "description": "Camera access section description"
   },
@@ -849,9 +1038,17 @@
   "@dataSecurity": {
     "description": "Data security section title"
   },
-  "dataSecurityDesc": "نطبّق معايير الأمان المعتمدة في الصناعة لحماية بياناتك. نحن لا نبيع بياناتك الشخصية. تتم مشاركة معلوماتك فقط مع الشركاء المعتمدين لمعالجة الخدمات.",
+  "dataSecurityDesc": "تُشفَّر البيانات أثناء النقل والتخزين وتُستضاف على Firebase وعلى Google Cloud (قاعدة بيانات Cloud Firestore في المنطقة المتعددة بالولايات المتحدة nam5). وعند اكتشاف موقع GPS وهمي أو مزيف، يتحقق التطبيق من عنوان IP العام للجهاز عبر \u2066ipapi.co\u2069 (ويُستخدم \u2066ipify.org\u2069 كبديل احتياطي) لمكافحة التلاعب. لا نبيع بياناتك الشخصية، ويمكنك إرسال طلبات الاطلاع أو التصحيح أو الحذف إلى \u2066support@sw-point.com\u2069.",
   "@dataSecurityDesc": {
     "description": "Data security section description"
+  },
+  "fullPrivacyPolicy": "سياسة الخصوصية الكاملة",
+  "@fullPrivacyPolicy": {
+    "description": "Label for the clickable link to the full online privacy policy"
+  },
+  "swPointPrivacyUrl": "https://www.sw-point.com/privacy",
+  "@swPointPrivacyUrl": {
+    "description": "Full online privacy policy URL"
   },
   "contactUs": "تواصل معنا",
   "@contactUs": {
@@ -873,7 +1070,7 @@
   "@uaeOffice": {
     "description": "UAE office label"
   },
-  "swPointWebsite": "https://sw-point.com/",
+  "swPointWebsite": "https://www.sw-point.com",
   "@swPointWebsite": {
     "description": "SwitchPoint website value"
   },
@@ -2161,7 +2358,6 @@
   "unpinDefaultGroup": "إلغاء تثبيت القطاع الافتراضي",
   "pinSelectedAsDefault": "تثبيت الفروع المحددة كقطاع افتراضي",
   "refreshFinesData": "تحديث بيانات الغرامات",
-  "finesDataRefreshed": "تم تحديث بيانات الغرامات",
   "pinnedDefaultGroup": "القطاع الافتراضي المثبت",
   "showAll": "عرض الكل",
   "mySummary": "الملخص",
@@ -2174,7 +2370,6 @@
   "deducted": "المخصوم",
   "violationsCountLabel": "عدد المخالفات",
   "companiesCount": "عدد الشركات",
-  "companiesN": "{count} شركة",
   "filterByCompany": "تصفية حسب الشركة:",
   "allCompaniesCount": "جميع الشركات ({count})",
   "recordClean": "سجلك نظيف ومتميز!",
@@ -2640,6 +2835,8 @@
   "delegateMsgRejectedBody": "الإدارة رفضت الطلب. المشرف يقدر يعرّفك السبب ويقدّم تاني",
   "delegateMsgAccountStoppedTitle": "حسابك واقف",
   "delegateMsgAccountStoppedBody": "حسابك مش شغال دلوقتي. كلّم المشرف بتاعك يعرّفك السبب",
+  "delegateMsgRemovedTitle": "حسابك اتشال من الشركة",
+  "delegateMsgRemovedBody": "الإدارة شالت حسابك من كل السلاسل، فالجلسة اتقفلت. لو ده غلط، كلّم المشرف.",
   "delegateMsgSignInAgainTitle": "محتاج تدخل تاني",
   "delegateMsgSignInAgainBody": "فيه تحديث في النظام. ادخل بنفس رقم الموبايل والرقم القومي",
   "delegateMsgIdCardChangedBody": "بطاقتك اتغيرت ومستنية مراجعة الإدارة. هتقدر تدخل أول ما تتراجع.",
@@ -3493,9 +3690,9 @@
   "hrShellNoChainsYet": "لا توجد سلاسل مرتبطة بمناديبك بعد",
   "hrShellAddFirstChain": "أضف أول سلسلة",
   "hrShellExclusiveBadge": "ميزة حصرية للشركات",
-  "hrShellExclusiveFreeUntil": "مجاناً حتى 31/12",
+  "hrShellExclusiveFreeUntil": "مجاناً حتى {date}",
   "hrShellExclusiveTitle": "متابعة مناديبك في كافة السلاسل من مكان واحد",
-  "hrShellExclusiveBodyFree": "يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى 31/12 بدون أي رسوم اشتراك.",
+  "hrShellExclusiveBodyFree": "يمكنك الآن إضافة المناديب للسلاسل والمنظمات الأخرى ومتابعة حضورهم وانصرافهم ورفع التصوير مجاناً بالكامل حتى {date} بدون أي رسوم اشتراك.",
   "hrShellExclusiveBody": "الآن يمكن لشركتك إضافة ومتابعة حضور وانصراف مناديبها المتواجدين في فروع السلاسل التجارية والمنظمات الأخرى، مع تقارير انضباط ميداني موحدة ولحظية.",
   "hrShellHowToLink": "كيفية الربط",
   "hrShellDutiesGuide": "دليل المهام والمسؤوليات",
@@ -3681,7 +3878,6 @@
   "penPinnedDefaultBranches": "القطاع الافتراضي المثبت 📌",
   "penPinBranchesTooltip": "تثبيت الفروع المحددة كقطاع افتراضي عند الفتح",
   "penRefreshPenalties": "تحديث بيانات وسجلات الغرامات",
-  "penPenaltiesRefreshed": "تم تحديث بيانات وسجلات الغرامات بنجاح 🔄",
   "penTypeAllItems": "نوع الغرامة: جميع البنود (الكل)",
   "penItemLabel": "البند: {title}",
   "penPinnedDefaultItem": "البند الافتراضي المثبت 📌",
@@ -3913,7 +4109,6 @@
   "ltDistanceKm": "{distance} كم",
   "ltCenterRouteAndDelegate": "توسيط نطاق المسار والمندوب",
   "ltCloseRoute": "إغلاق المسار",
-  "ltLiveDataRefreshed": "تم تحديث بيانات التتبع الحية",
   "ltDelegatesCount": "المناديب ({count})",
   "ltPresentDelegatesCount": "المناديب الحاضرين ({count})",
   "ltMarkerBranch": "فرع: {branch}",
@@ -5423,6 +5618,11 @@
   "totpSessionExpired": "انتهت مهلة التحقق. ارجع وأدخل كلمة المرور من جديد.",
   "totpRecentLogin": "لأمان حسابك، سجّل الخروج ثم ادخل من جديد، وبعدها فعّل التحقق بخطوتين.",
   "totpGenericError": "تعذر التحقق من الرمز حالياً. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.",
+  "totpEmailUnverified": "لازم تأكّد إيميل حسابك الأول قبل تفعيل التحقق بخطوتين. ابعت رابط التأكيد وافتحه من إيميلك، وبعدين دوس «أكّدت الإيميل».",
+  "totpSendVerificationEmail": "ابعت رابط التأكيد",
+  "totpVerificationEmailSent": "بعتنا رابط التأكيد على إيميلك. افتحه، وبعدين دوس «أكّدت الإيميل».",
+  "totpEmailVerifiedRetry": "أكّدت الإيميل",
+  "totpVerificationEmailFailed": "تعذر إرسال رابط التأكيد. حاول مرة أخرى بعد شوية.",
   "mfaUnsupported": "هذا الحساب مفعّل عليه تحقق بخطوتين بطريقة غير مدعومة في التطبيق. يرجى التواصل مع الدعم الفني.",
   "totpPasswordChangeSubtitle": "مطلوب لتأكيد تغيير كلمة المرور.",
   "totpEnrollDone": "تم تفعيل التحقق بخطوتين. من الدخول القادم هيُطلب منك الرمز من تطبيق المصادقة.",
@@ -5493,7 +5693,11 @@
   "mktNoDelegateData": "لا توجد بيانات للمندوب",
   "mktCannotOpenAttendance": "تعذّر فتح سجل الحضور",
   "mktCannotShowImage": "تعذّر عرض الصورة",
-  "mktRemoveBranchTitle": "حذف الفرع",
+  "mktRemoveBranchTitle": "إزالة الفرع من القائمة",
+  "mktRemoveBranchAction": "إزالة",
+  "@mktRemoveBranchAction": {
+    "description": "TAS-1038: confirm button that takes a branch off the followed list (the branch itself is not deleted)"
+  },
   "mktRemoveBranchConfirm": "هل تريد إزالة \"{branch}\" من قائمة فروعك المتابعة؟",
   "mktNoBranchesToExport": "لا توجد فروع لتصدير بياناتها",
   "mktLoadBranchesFailed": "فشل في جلب الفروع",
@@ -5530,6 +5734,7 @@
   "docReplaceErrInvalidLink": "رابط المستند مش صالح. ارفع الصورة تاني.",
   "docReplaceErrOtherBucket": "رابط المستند من برّه تخزين التطبيق. ارفع الصورة تاني.",
   "docReplaceErrFileMissing": "الملف مش موجود في التخزين. ارفعه تاني وجرّب.",
+  "docReplaceErrStorageCheckFailed": "ماقدرناش نتأكد من ملف المستند دلوقتي. جرّب تاني.",
   "docReplaceErrDelegateNotEditable": "المندوب ده اتمسح أو اتقفل، فمستنداته مش هتتعدل.",
   "docReplaceErrRejectionReasonRequired": "اكتب سبب الرفض.",
   "docReplaceErrDocNotFound": "المندوب ده مالوش المستند ده. حدّث الصفحة وجرّب تاني.",
@@ -5552,6 +5757,12 @@
   "chainReqDecisionFailed": "تعذر تنفيذ القرار على بعض الطلبات. حاول مرة أخرى.",
   "adfFixErrors": "يرجى استكمال البيانات المطلوبة وتصحيح الأخطاء.",
   "adfAlreadyInCompany": "المندوب ده متسجل بالفعل في الشركة.",
+  "adfBlockPendingRequest": "يوجد طلب سابق لهذا المندوب قيد المراجعة بالفعل، ولا يمكن إرسال طلب جديد قبل مراجعته.",
+  "adfBlockAlreadyInCompany": "المندوب مسجّل في الشركة بالفعل، ويُربط تلقائياً بكل سلاسل الشركة. لإضافة سلسلة جديدة استخدم «إضافة سلاسل للشركة».",
+  "adfLookupFailed": "تعذر التحقق من المندوبين المسجلين. أعد المحاولة.",
+  "adfLookupMultipleIdentities": "تم العثور على أكثر من هوية لنفس المندوب في هذه الشركة. تواصل مع الدعم الفني.",
+  "adfLookupPhoneWithoutNationalId": "رقم الهاتف مسجّل لمندوب دون رقم قومي مؤكد. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.",
+  "adfLookupPhoneNationalIdMismatch": "رقم الهاتف مسجّل لمندوب برقم قومي مختلف. لا يمكن ربط هذا الطلب بتلك الهوية. راجع الرقم القومي ورقم الهاتف.",
   "adfUploadProfilePhoto": "يرجى رفع الصورة الشخصية للمندوب.",
   "adfUploadIdPhotos": "يرجى رفع صورة بطاقة الرقم القومي (الوجه والظهر).",
   "adfReceiptCodeFiveDigits": "كود الإيصال الإلكتروني يجب أن يتكون من 5 أرقام بالضبط.",
@@ -5570,7 +5781,7 @@
   "adfTitle": "إضافة مندوب لمنظمة جديدة",
   "adfPersonalSection": "البيانات الشخصية للمندوب",
   "adfDocumentsSection": "المستندات والصور المرفقة",
-  "adfPromoSectionTitle": "الاشتراك والربط (مجاناً حتى 31/12)",
+  "adfPromoSectionTitle": "الاشتراك والربط (مجاناً حتى {date})",
   "adfFreeChainSectionTitle": "الاشتراك (مجاني: السلسلة الأساسية)",
   "adfPaidSectionTitle": "الاشتراك والدفع ({months} أشهر - {fee} ج.م)",
   "adfBaseChainMissing": "تعذر تحديد السلسلة الأساسية للمندوب. حاول مرة تانية أو كلم الدعم الفني.",
@@ -5682,6 +5893,101 @@
   "mppDeleteQuestion": "هل أنت متأكد من رغبتك في حذف إذن التصوير لشركة \"{company}\" نهائياً؟",
   "mppDeleteWarning": "سيتم حذف هذا الإذن وجميع الصور الميدانية المرفوعة داخله بشكل نهائي لا يمكن التراجع عنه.",
   "mppRequestedBranches": "{count, plural, other{الفروع المطلوبة للتصوير ({count})}}",
+  "ppActionApprovedActive": "تمت الموافقة على إذن التصوير وتفعيله بنجاح.",
+  "ppActionApprovedWaiting": "تمت الموافقة على إذن التصوير، وفي انتظار تفعيله من المشرف.",
+  "ppActionRejected": "تم رفض طلب إذن التصوير.",
+  "ppActionEnabled": "تم تفعيل إذن التصوير بنجاح للمناديب.",
+  "ppActionPaused": "تم إيقاف/تجميد إذن التصوير مؤقتاً.",
+  "ppActionPhotoDeleted": "تم حذف الصورة بنجاح",
+  "ppActionPermissionDeleted": "تم حذف إذن التصوير بنجاح.",
+  "ppActionBranchesUpdated": "تم تعديل الفروع بنجاح",
+  "ppActionDatesUpdated": "تم تعديل تاريخ صلاحية إذن التصوير بنجاح",
+  "mppPauseTitle": "إيقاف إذن التصوير؟",
+  "mppPauseBody": "لن يتمكن مناديب شركة \"{company}\" من التصوير حتى يتم تفعيل الإذن مرة أخرى.",
+  "mppPauseConfirm": "إيقاف",
+  "sapHubTitle": "الصور وأذونات التصوير",
+  "sapHubSubtitle": "إدارة واعتماد الأذونات والزيارات الميدانية والفواتير",
+  "sapTabPermissions": "أذونات التصوير",
+  "sapTabBilling": "التقرير المالي",
+  "sapFieldPhotoDeleted": "تم حذف الصورة الميدانية بنجاح.",
+  "sapNoMatchingPermissions": "لا توجد أذونات تصوير مطابقة للفلاتر المحددة.",
+  "sapKpiTotal": "إجمالي الأذونات",
+  "sapKpiActive": "أذونات نشطة",
+  "sapKpiPending": "قيد الاعتماد",
+  "sapSearchHint": "البحث باسم الشركة أو كودها...",
+  "sapResetFilters": "إعادة ضبط كل الفلاتر",
+  "sapStatusPaused": "معطلة مؤقتاً",
+  "sapDepartmentsSelected": "{count} أقسام محددة",
+  "sapFilterByDepartment": "تصفية حسب القسم",
+  "sapAllDepartmentsShowAll": "كل الأقسام (عرض الكل)",
+  "sapPickSeveralDepartments": "تحديد أقسام متعددة...",
+  "sapDepartmentSheetTitle": "تصفية أذونات التصوير حسب القسم",
+  "sapApplyFilter": "تطبيق الفلتر",
+  "sapAllCompanies": "كل الشركات",
+  "sapFilterByCompany": "تصفية حسب الشركة",
+  "sapPendingDecision": "طلب إذن تصوير ينتظر قرار السوبر أدمن:",
+  "sapValidity": "الصلاحية: {start} - {end}",
+  "sapCoveredBranches": "الفروع المشمولة بالإذن:",
+  "sapReactivateApprove": "إعادة التفعيل والموافقة",
+  "sapRevokeReject": "إلغاء الاعتماد / رفض",
+  "sapEditValidity": "تعديل الصلاحية",
+  "sapApproveTitle": "اعتماد وموافقة إذن التصوير",
+  "sapApproveBody": "هل أنت متأكد من الموافقة على إذن التصوير لشركة \"{company}\" وتفعيله فورياً عبر الفروع المحددة؟",
+  "sapApproveConfirm": "تأكيد الموافقة",
+  "sapRejectTitle": "رفض طلب إذن التصوير",
+  "sapRejectBody": "هل أنت متأكد من رفض طلب إذن التصوير لشركة \"{company}\"؟",
+  "sapDeleteTitle": "حذف إذن التصوير نهائياً",
+  "sapDeleteBody": "سيؤدي هذا الإجراء إلى حذف هذا الإذن وسجلاته نهائياً من قاعدة البيانات.",
+  "sapPickNewValidity": "اختر فترة الصلاحية الجديدة للإذن",
+  "sapBranchesTitle": "فروع الزيارات والتصوير الميداني",
+  "sapBranchesHint": "اختر الفرع لعرض الشركات المعتمدة واستعراض الصور الملتقطة",
+  "sapSearchBranchesHint": "البحث في الفروع ({count} فرع)...",
+  "sapNoBranchesForQuery": "لا توجد فروع مطابقة للبحث \"{query}\"",
+  "sapCompaniesRegistered": "{count, plural, other{{count} شركات مسجلة}}",
+  "sapBrowsePhotos": "تصفح الصور",
+  "sapBranchCrumb": "فرع {branch}",
+  "sapAllCompaniesInBranch": "جميع الشركات بالفرع",
+  "sapShowAllBranchPhotos": "عرض جميع صور هذا الفرع (لكل الشركات)",
+  "sapLatestBranchPhotos": "استعراض أحدث 20 صورة تم التقاطها في فرع \"{branch}\"",
+  "sapSearchCompanyInBranch": "البحث عن شركة في فرع {branch}...",
+  "sapBranchCompanies": "الشركات المسجلة بهذا الفرع ({count})",
+  "sapNoBranchCompanies": "لم يتم تسجيل أذونات تصوير مسبقة لشركات بهذا الفرع.",
+  "sapNoCompaniesForQuery": "لا توجد شركات مطابقة للبحث.",
+  "sapOrPickAnyCompany": "أو يمكنك اختيار أي شركة مسجلة بالنظام للاستعلام:",
+  "sapNoCompanyPhotos": "لا توجد صور ملتقطة لـ \"{company}\" في فرع \"{branch}\".",
+  "sapNoPhotosForFilters": "لا توجد صور مطابقة لفلاتر البحث المحددة.",
+  "sapLoadMorePhotos": "تحميل المزيد من الصور (+20) • المعروض: {count}",
+  "sapAllPhotosShown": "تم عرض جميع الصور المتاحة ({count} صورة)",
+  "sapSearchPhotosHint": "البحث باسم المندوب أو الملاحظة...",
+  "sapListView": "عرض كقائمة",
+  "sapGridView": "عرض كشبكة صور",
+  "sapTodayPhotos": "صور اليوم",
+  "sapCoveredBranchesKpi": "الفروع المغطاة",
+  "sapDateAll": "كل التواريخ",
+  "sapLast7Days": "آخر 7 أيام",
+  "sapThisMonth": "هذا الشهر",
+  "sapPickDate": "تاريخ محدد...",
+  "sapFilterByDate": "تصفية حسب التاريخ",
+  "sapNotes": "ملاحظات: {comment}",
+  "sapLocation": "الموقع الجغرافي: {lat}, {lng} (فتح الخريطة)",
+  "sapDeletePhotoTooltip": "حذف الصورة نهائياً",
+  "sapShareText": "صورة ميدانية - {branch}",
+  "sapSharePhoto": "مشاركة الصورة",
+  "sapDeletePhotoTitle": "تأكيد حذف الصورة الميدانية",
+  "sapDeletePhotoBody": "هل أنت متأكد من حذف هذه الصورة الملتقطة بواسطة \"{delegate}\" بفرع \"{branch}\" نهائياً؟",
+  "sapActiveSubscribedCompanies": "الشركات المشتركة المفعّلة",
+  "sapMonthlySubscriptionActive": "اشتراك شهري سارٍ",
+  "sapTotalMonthlyBills": "إجمالي الفواتير الشهرية",
+  "sapPricePerCompany": "500 ج.م / شركة شهرياً",
+  "sapBillingDetails": "تفاصيل فواتير الشركات النشطة",
+  "sapNoActiveSubscriptions": "لا توجد شركات لديها اشتراكات أذونات تصوير نشطة حالياً.",
+  "sapCompanyCode": "كود الشركة",
+  "sapDepartmentColumn": "القسم",
+  "sapMonthlyPrice": "قيمة الإذن شهرياً",
+  "sapEndDate": "تاريخ الانتهاء",
+  "sapPriceCell": "500 ج.م",
+  "sapCsvHeader": "اسم الشركة,كود الشركة,القسم,قيمة الاشتراك الشهري (ج.م),تاريخ البدء,تاريخ الانتهاء",
+  "sapCsvShareText": "تقرير فواتير واشتراكات أذونات التصوير للشركات",
   "firestoreReloadMessage": "حدث خطأ في الاتصال – أعد تحميل الصفحة",
   "deferredUpdateTitle": "فيه نسخة جديدة من النظام",
   "deferredUpdateMessage": "الصفحة دي اتحدثت. أعد تحميل الصفحة علشان تفتح النسخة الجديدة.",
@@ -5709,6 +6015,7 @@
   "adfNationalIdLabel": "رقم الهوية",
   "adfNationalIdSupporting": "الرقم القومي 14 رقم أو الهوية الإماراتية 15 رقم، ويُعتمد ككلمة مرور افتراضية لتسجيل دخول المندوب",
   "adfBannerFreeTitle": "عرض ترويجي مجاني ممتد لنهاية العام",
+  "adfBannerFreeTitleUntil": "عرض ترويجي مجاني ممتد حتى {date}",
   "adfBannerPaidTitle": "دورة الاشتراك النصف سنوية المطبقة",
   "adfBannerFreeBody": "الخدمة مجانية بالكامل لجميع السلاسل والمنظمات حتى {date}",
   "adfCycleTitleH1": "دورة النصف الأول ({year}) • 1 يناير حتى 30 يونيو",
@@ -5745,5 +6052,105 @@
   "kitFieldError": "خطأ",
   "kitFieldValid": "صحيح",
   "kitFieldClear": "مسح",
-  "kitFieldReadOnly": "للقراءة بس، مش بيتعدّل"
+  "kitFieldReadOnly": "للقراءة بس، مش بيتعدّل",
+  "trackingNotificationTitle": "تسهيل: الشيفت شغال",
+  "trackingNotificationText": "موقعك بيتسجل لحد الانصراف",
+  "sadReceiptsIntro": "إحصائيات إيصالات الدفع الإلكتروني والنظام لحظة بلحظة مع التحديث المباشر.",
+  "sadReceiptsStatsTitle": "إحصائيات إيصالات الدفع",
+  "sadUploadedWithPhoto": "مرفوعة بالصورة",
+  "sadUploadedWithPhotoSub": "إيصال دفع إلكتروني مخزن",
+  "sadEmptyPending": "ملفات فارغة / معلقة",
+  "sadEmptyPendingSub": "بدون صورة أو لم يتم الرفع",
+  "sadApprovedReceipts": "إيصالات معتمدة",
+  "sadApprovedReceiptsSub": "تمت مراجعتها واعتمادها",
+  "sadCompanyDeduction": "خصم من الشركة",
+  "sadCompanyDeductionSub": "مندوب بنظام الخصم",
+  "sadQuickActions": "إجراءات سريعة",
+  "sadDelegateSubscriptionRequests": "طلبات اشتراك المناديب",
+  "sadReceiptsReport": "تقرير الإيصالات",
+  "sadSubscriptionsFinancialReport": "التقرير المالي للاشتراكات",
+  "sadPhotosAndPermissions": "الصور وأذونات التصوير",
+  "sadAddBranch": "إضافة فرع",
+  "sadCreateAdmin": "إنشاء أدمن جديد",
+  "sadFinesSettings": "إعدادات الغرامات",
+  "sadWalletsAndDues": "إدارة المحافظ والمستحقات",
+  "sadManagersAndSupport": "إدارة المديرين والدعم الفني",
+  "sadPrivateLabelPermissions": "صلاحيات Private Label",
+  "sadFeedbackIntro": "لوحة متابعة المقترحات والشكاوى وبلاغات مشاكل الفروع والمستخدمين.",
+  "sadFeedbackStatsTitle": "إحصائيات إدارة المقترحات والشكاوى",
+  "sadTotalSuggestions": "إجمالي المقترحات",
+  "sadTotalSuggestionsSub": "مقترح وشكوى مبعوثة",
+  "sadUnderReview": "قيد المراجعة",
+  "sadUnderReviewSub": "في انتظار رد الدعم الفني",
+  "sadInProgress": "قيد المعالجة",
+  "sadInProgressSub": "جاري العمل عليها",
+  "sadResolved": "تم الحل والمكالمة",
+  "sadResolvedSub": "مقترح وشكوى مكتملة",
+  "sadDelegateSessions": "إدارة جلسات المناديب",
+  "sadManageSuggestions": "إدارة المقترحات",
+  "sadFakeDetection": "كشف التزييف والأجهزة",
+  "sadBroadcastNotifications": "بث الإشعارات السحابية",
+  "sadMarketingManagement": "إدارة التسويق",
+  "sadFinesLog": "سجل الغرامات والمخالفات",
+  "sadLatestFeedback": "أحدث المقترحات والشكاوى الواردة",
+  "sadViewAll": "عرض الكل",
+  "sadNoFeedback": "لا توجد مقترحات أو شكاوى مسجلة حتى الآن",
+  "sadWelcome": "أهلاً بك، {name}",
+  "sadDelegatesCount": "{count, plural, other{{count} مندوب}}",
+  "sadStatsLoadFailed": "فشل تحميل الإحصائيات",
+  "ppActionRequestCanceled": "تم إلغاء طلب التصوير.",
+  "ppActionRequestCancelFailed": "تعذّر إلغاء طلب التصوير. جرّب تاني.",
+  "ppActionPermissionDeleteFailed": "تعذّر حذف إذن التصوير. جرّب تاني.",
+  "marketingMenuFieldPhotoReports": "تقارير الصور الميدانية",
+  "logoutConfirmSemantics": "تأكيد تسجيل الخروج",
+  "hrShellNavAttendance": "الحضور",
+  "mpHomePulseTitle": "المؤشرات والنبض اللحظي",
+  "mpHomePrivateLabelHub": "مركز العلامة الخاصة",
+  "mpHomePrivateLabelHubSubtitle": "كافة أدوات التوثيق الميداني والتدقيق والتقارير في مكان واحد",
+  "mpHomeOpen": "فتح",
+  "mpHomeWelcome": "مرحباً بك، {name}",
+  "mpHomeRoleTitle": "مسؤول تسويق العروض الترويجية",
+  "mpHomeResponsibilities": "المهام والمسؤوليات التشغيلية:",
+  "mpHomeDutyApproveTitle": "مراجعة واعتماد أذونات التصوير",
+  "mpHomeDutyApproveSubtitle": "فحص واعتماد طلبات تصوير العروض المقدمة من الشركات مع تحديد الأقسام والمدد الزمنية.",
+  "mpHomeDutyTasksSubtitle": "إرسال وتوجيه المهام الميدانية لمسؤولي الفروع لمتابعة تجهيز العروض والالتزام بالمعايير.",
+  "mpHomeDutyAuditTitle": "متابعة تقارير الصور الميدانية",
+  "mpHomeDutyAuditSubtitle": "الاطلاع على الصور المرفوعة ميدانياً من المناديب داخل الفروع المعتمدة والتأكد من صحتها.",
+  "mpHomePendingRequests": "طلبات بانتظار الاعتماد",
+  "mpHomeActivePermissions": "أذونات نشطة وسارية",
+  "mpHomeGuidanceTitle": "إرشادات تشغيلية للمسؤول",
+  "mpHomeGuidancePin": "تأكد من اختيار وتثبيت الأقسام التي تتابعها من شريط الفلترة لظهور الإشعارات والطلبات الخاصة بك فوراً.",
+  "mpHomeGuidanceContact": "استخدم أيقونة الاتصال أو الواتساب بجانب زر الحذف للتواصل السريع مع مشرف الشركة عند الحاجة لتعديل الفروع أو المدة.",
+  "mpHomeGuidanceTasks": "أرسل مهام واضحة لمسؤولي تسويق الفروع مع تحديد الفرع وتفاصيل العرض الترويجي المطلوب تصويره ومتابعته.",
+  "needsReviewTab": "محتاج مراجعة",
+  "needsReviewEmpty": "مفيش طلبات مدفوعة محتاجة مراجعة.",
+  "needsReviewLoadError": "تعذر تحميل الطلبات اللي محتاجة مراجعة.",
+  "needsReviewRefunded": "تم الاسترداد",
+  "needsReviewCredit": "تحويل الرصيد",
+  "needsReviewCancel": "إلغاء",
+  "needsReviewDone": "اتسجّل القرار.",
+  "needsReviewFailed": "تعذر تسجيل القرار.",
+  "needsReviewNoAction": "مفيش استرداد هنا، الطلب ده بيتعالج من شاشة الطلبات.",
+  "needsReviewConfirmRefundTitle": "تسجّل إن المبلغ اترجع؟",
+  "needsReviewConfirmRefundBody": "{amount} رجع للي دفع برّه التطبيق. مفيش فلوس بتتحوّل من هنا، القرار بس اللي بيتسجّل.",
+  "@needsReviewConfirmRefundBody": {"placeholders": {"amount": {"type": "String"}}},
+  "needsReviewConfirmCreditTitle": "تحوّل المبلغ رصيد للشركة؟",
+  "needsReviewConfirmCreditBody": "{amount} هيتضاف لرصيد {company}. مفيش فلوس بتتحوّل من هنا.",
+  "@needsReviewConfirmCreditBody": {"placeholders": {"amount": {"type": "String"}, "company": {"type": "String"}}},
+  "needsReviewDelegates": "{count} مندوب",
+  "@needsReviewDelegates": {"placeholders": {"count": {"type": "int"}}},
+  "needsReviewMethodPaymob": "Paymob",
+  "needsReviewMethodInstaPay": "InstaPay",
+  "needsReviewMethodCompanyDeduction": "خصم من الشركة",
+  "needsReviewReasonAfterReversal": "اتدفع تاني بعد استرداد",
+  "needsReviewReasonReversed": "اترجع من Paymob",
+  "needsReviewReasonDuplicate": "اتدفع مرتين",
+  "needsReviewReasonRejected": "اترفض بعد الدفع",
+  "needsReviewReasonCoverage": "المندوب مشترك بطلب تاني",
+  "needsReviewReasonDelegateDeleted": "المندوب اتمسح بعد الدفع",
+  "needsReviewReasonLateEvent": "حدث متأخر من Paymob على طلب مدفوع",
+  "needsReviewReasonApplyFailed": "الاشتراك ماتطبّقش",
+  "needsReviewReasonAutoApprove": "الموافقة التلقائية وقفت",
+  "needsReviewReasonSuperseded": "دفع على محاولة قديمة",
+  "needsReviewReasonUnknown": "محتاج مراجعة"
 }

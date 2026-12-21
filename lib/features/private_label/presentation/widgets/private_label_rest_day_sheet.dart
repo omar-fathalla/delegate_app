@@ -69,14 +69,21 @@ class _RestDaySheet extends StatelessWidget {
             cancel
                 ? 'هل تريد إلغاء إجازة يوم $dayTitle؟ سيرجع اليوم لرصيدك ويُحسب كيوم عمل محتاج توثيق.'
                 : 'هل تود تسجيل يوم $dayTitle كإجازة أسبوعية؟ اليوم هيتحسب مكتمل 100% في نسبة الشهر.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface, height: 1.5),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: cs.onSurface,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 16),
           PrivateLabelAccentContainer(
             accent: cs.primary,
             child: Row(
               children: [
-                Icon(Icons.event_available_rounded, color: cs.primary, size: 22),
+                Icon(
+                  Icons.event_available_rounded,
+                  color: cs.primary,
+                  size: 22,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -84,7 +91,9 @@ class _RestDaySheet extends StatelessWidget {
                     children: [
                       Text(
                         'رصيد الإجازات بعد العملية',
-                        style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -105,12 +114,19 @@ class _RestDaySheet extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline_rounded, size: 16, color: cs.onSurfaceVariant),
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: cs.onSurfaceVariant,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'لو نزلت الشغل ورفعت صور في نفس اليوم، هيتحول تلقائياً ليوم عمل مكتمل والإجازة ترجع لرصيدك.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ],

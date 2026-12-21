@@ -50,35 +50,45 @@ void main() {
   }
 
   Future<List<String>> monthIds(AttendanceRemoteDataSourceImpl ds) async =>
-      (await ds.getHistoryForMonth(del, month: DateTime(2026, 12)))
-          .map((a) => a.id)
-          .toList()
-        ..sort();
+      (await ds.getHistoryForMonth(
+        del,
+        month: DateTime(2026, 12),
+      )).map((a) => a.id).toList()..sort();
 
   Future<List<String>> pageIds(AttendanceRemoteDataSourceImpl ds) async =>
       (await ds.getHistoryPaginated(del, '')).items.map((a) => a.id).toList()
         ..sort();
 
-  test('company supervisor sees only their company (month + history)',
-      () async {
-    final ds = await viewer('sup', user: {
-      'role': 'supervisor',
-      'companyUID': 'co-alpha',
-      'organizationUID': 'org-1',
-    });
-    expect(await monthIds(ds), ['alpha-1', 'alpha-2']);
-    expect(await pageIds(ds), ['alpha-1', 'alpha-2']);
-  });
+  test(
+    'company supervisor sees only their company (month + history)',
+    () async {
+      final ds = await viewer(
+        'sup',
+        user: {
+          'role': 'supervisor',
+          'companyUID': 'co-alpha',
+          'organizationUID': 'org-1',
+        },
+      );
+      expect(await monthIds(ds), ['alpha-1', 'alpha-2']);
+      expect(await pageIds(ds), ['alpha-1', 'alpha-2']);
+    },
+  );
 
-  test('chain marketing bound to a company still gets the chain filter',
-      () async {
-    final ds = await viewer('mkt', user: {
-      'role': 'marketing',
-      'companyUID': 'co-alpha',
-      'organizationUID': 'org-1',
-    });
-    expect(await monthIds(ds), ['alpha-1', 'alpha-2', 'beta-1']);
-  });
+  test(
+    'chain marketing bound to a company still gets the chain filter',
+    () async {
+      final ds = await viewer(
+        'mkt',
+        user: {
+          'role': 'marketing',
+          'companyUID': 'co-alpha',
+          'organizationUID': 'org-1',
+        },
+      );
+      expect(await monthIds(ds), ['alpha-1', 'alpha-2', 'beta-1']);
+    },
+  );
 
   test('companyId/orgId claims fill in a users doc without them', () async {
     final ds = await viewer(
@@ -94,27 +104,33 @@ void main() {
     expect(await monthIds(ds), ['alpha-1', 'alpha-2', 'beta-1', 'other-1']);
   });
 
-  test('the delegate reading their own history keeps the old query',
-      () async {
-    final ds = await viewer(del, claims: {'role': 'delegate', 'delegateId': del});
+  test('the delegate reading their own history keeps the old query', () async {
+    final ds = await viewer(
+      del,
+      claims: {'role': 'delegate', 'delegateId': del},
+    );
     expect(await monthIds(ds), ['alpha-1', 'alpha-2', 'beta-1', 'other-1']);
   });
 
-  test('a delegate token with a different Auth uid is still «self»',
-      () async {
-    final ds = await viewer('dlg_hash', claims: {'role': 'delegate', 'delegateId': del});
+  test('a delegate token with a different Auth uid is still «self»', () async {
+    final ds = await viewer(
+      'dlg_hash',
+      claims: {'role': 'delegate', 'delegateId': del},
+    );
     expect(await pageIds(ds), ['alpha-1', 'alpha-2', 'beta-1', 'other-1']);
   });
 
-  test('a staff role the rules do not allow fails instead of an empty list',
-      () async {
-    final ds = await viewer('promo', user: {
-      'role': 'promoter',
-      'companyUID': 'co-alpha',
-    });
-    await expectLater(monthIds(ds), throwsA(isA<ServerFailure>()));
-    await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
-  });
+  test(
+    'a staff role the rules do not allow fails instead of an empty list',
+    () async {
+      final ds = await viewer(
+        'promo',
+        user: {'role': 'promoter', 'companyUID': 'co-alpha'},
+      );
+      await expectLater(monthIds(ds), throwsA(isA<ServerFailure>()));
+      await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
+    },
+  );
 
   test('another account with no users doc fails instead of an empty list '
       '(review 2)', () async {
@@ -123,11 +139,13 @@ void main() {
     await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
   });
 
-  test('another account whose users doc has no role fails too (review 2)',
-      () async {
-    final ds = await viewer('no-role', user: {'companyUID': 'co-alpha'});
-    await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
-  });
+  test(
+    'another account whose users doc has no role fails too (review 2)',
+    () async {
+      final ds = await viewer('no-role', user: {'companyUID': 'co-alpha'});
+      await expectLater(pageIds(ds), throwsA(isA<ServerFailure>()));
+    },
+  );
 
   test('a failed claims read is a network failure, not «no permission» '
       '(review 3)', () async {

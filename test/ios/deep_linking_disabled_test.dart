@@ -19,15 +19,21 @@ void main() {
     expect(m!.group(1), 'false');
   });
 
-  test('the iOS app declares no universal links that would need deep linking', () {
-    for (final f in Directory('ios/Runner').listSync().whereType<File>()) {
-      if (!f.path.endsWith('.entitlements')) continue;
-      expect(
-        f.readAsStringSync().contains('com.apple.developer.associated-domains'),
-        isFalse,
-        reason: '${f.path}: universal links need FlutterDeepLinkingEnabled '
-            'and a router rule that ignores the Firebase Auth callback',
-      );
-    }
-  });
+  test(
+    'the iOS app declares no universal links that would need deep linking',
+    () {
+      for (final f in Directory('ios/Runner').listSync().whereType<File>()) {
+        if (!f.path.endsWith('.entitlements')) continue;
+        expect(
+          f.readAsStringSync().contains(
+            'com.apple.developer.associated-domains',
+          ),
+          isFalse,
+          reason:
+              '${f.path}: universal links need FlutterDeepLinkingEnabled '
+              'and a router rule that ignores the Firebase Auth callback',
+        );
+      }
+    },
+  );
 }

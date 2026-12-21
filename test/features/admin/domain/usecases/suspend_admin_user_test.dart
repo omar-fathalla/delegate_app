@@ -20,20 +20,20 @@ void main() {
   const tSuspend = true;
   const tParams = SuspendAdminUserParams(adminId: tAdminId, suspend: tSuspend);
 
-  test(
-    'should suspend admin user via repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.suspendAdminUser(any(), any()))
-          .thenAnswer((_) async => const Right(unit));
-      
-      // act
-      final result = await usecase(tParams);
-      
-      // assert
-      expect(result, const Right(unit));
-      verify(() => mockAdminRepository.suspendAdminUser(tAdminId, tSuspend)).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
-    },
-  );
+  test('should suspend admin user via repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.suspendAdminUser(any(), any()),
+    ).thenAnswer((_) async => const Right(unit));
+
+    // act
+    final result = await usecase(tParams);
+
+    // assert
+    expect(result, const Right(unit));
+    verify(
+      () => mockAdminRepository.suspendAdminUser(tAdminId, tSuspend),
+    ).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
 }

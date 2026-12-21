@@ -3,7 +3,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/company_search_bloc.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/company_search_state.dart';
 
-
 import 'package:delegate_app/features/admin/domain/usecases/search_companies_by_code.dart';
 
 class MockSearchCompaniesByCode extends Mock implements SearchCompaniesByCode {}
@@ -14,9 +13,7 @@ void main() {
 
   setUp(() {
     mockSearchCompaniesByCode = MockSearchCompaniesByCode();
-    bloc = CompanySearchBloc(
-      searchCompaniesByCode: mockSearchCompaniesByCode
-    );
+    bloc = CompanySearchBloc(searchCompaniesByCode: mockSearchCompaniesByCode);
   });
 
   tearDown(() {

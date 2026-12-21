@@ -60,18 +60,21 @@ void main() {
       expect(applied, ['day2']);
     });
 
-    test('an older load that fails after a newer one writes no error', () async {
-      final day1 = Completer<String>();
-      final day2 = Completer<String>();
-      final r1 = start(day1);
-      final r2 = start(day2);
-      day2.complete('day2');
-      await r2;
-      day1.completeError(StateError('network'));
-      expect(await r1, isFalse);
-      expect(errors, isEmpty);
-      expect(applied, ['day2']);
-    });
+    test(
+      'an older load that fails after a newer one writes no error',
+      () async {
+        final day1 = Completer<String>();
+        final day2 = Completer<String>();
+        final r1 = start(day1);
+        final r2 = start(day2);
+        day2.complete('day2');
+        await r2;
+        day1.completeError(StateError('network'));
+        expect(await r1, isFalse);
+        expect(errors, isEmpty);
+        expect(applied, ['day2']);
+      },
+    );
 
     test('the newest load reports its own error', () async {
       final day1 = Completer<String>();
@@ -126,29 +129,40 @@ void main() {
   // TAS-819: the tab's day load uses the day fixed at its start and stops
   // after each read once a newer load began (the reads go straight to
   // Firestore, so this is checked on the source).
-  test('the attendance tab day load reads a fixed day and checks after each await', () {
-    final src = File(
-      'lib/features/hr/presentation/pages/tabs/hr_attendance_tab.dart',
-    ).readAsStringSync();
-    final start = src.indexOf('Future<_HrDayLoad?> _loadDay(');
-    final end = src.indexOf('return (records: list, branchNames: branchNames);');
-    expect(start, greaterThan(0));
-    expect(end, greaterThan(start));
-    final body = src.substring(start, end);
-    expect(body.contains('_selectedDate'), isFalse,
-        reason: 'use the day fixed when the load started');
-    final awaits = RegExp(r'\bawait\b').allMatches(body).length;
-    final checks = 'if (stale()) return null;'.allMatches(body).length;
-    expect(awaits, greaterThan(0));
-    expect(checks, greaterThanOrEqualTo(awaits),
-        reason: 'a stale check after every read');
-    expect(src.contains('_dayLoads.run<_HrDayLoad>('), isTrue);
-    // A reload makes a running day load stale before its own reads.
-    final reload = src.indexOf('Future<void> _loadInitialData() async {');
-    expect(src.indexOf('_dayLoads.begin();', reload), greaterThan(reload));
-    expect(
-      src.indexOf('_dayLoads.begin();', reload),
-      lessThan(src.indexOf('BranchesSessionCache.load(', reload)),
-    );
-  });
+  test(
+    'the attendance tab day load reads a fixed day and checks after each await',
+    () {
+      final src = File(
+        'lib/features/hr/presentation/pages/tabs/hr_attendance_tab.dart',
+      ).readAsStringSync();
+      final start = src.indexOf('Future<_HrDayLoad?> _loadDay(');
+      final end = src.indexOf(
+        'return (records: list, branchNames: branchNames);',
+      );
+      expect(start, greaterThan(0));
+      expect(end, greaterThan(start));
+      final body = src.substring(start, end);
+      expect(
+        body.contains('_selectedDate'),
+        isFalse,
+        reason: 'use the day fixed when the load started',
+      );
+      final awaits = RegExp(r'\bawait\b').allMatches(body).length;
+      final checks = 'if (stale()) return null;'.allMatches(body).length;
+      expect(awaits, greaterThan(0));
+      expect(
+        checks,
+        greaterThanOrEqualTo(awaits),
+        reason: 'a stale check after every read',
+      );
+      expect(src.contains('_dayLoads.run<_HrDayLoad>('), isTrue);
+      // A reload makes a running day load stale before its own reads.
+      final reload = src.indexOf('Future<void> _loadInitialData() async {');
+      expect(src.indexOf('_dayLoads.begin();', reload), greaterThan(reload));
+      expect(
+        src.indexOf('_dayLoads.begin();', reload),
+        lessThan(src.indexOf('BranchesSessionCache.load(', reload)),
+      );
+    },
+  );
 }

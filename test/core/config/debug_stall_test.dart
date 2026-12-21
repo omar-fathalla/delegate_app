@@ -8,8 +8,14 @@ void main() {
 
   test('prod never stalls, even with the param', () {
     for (final env in ['prod', '', 'production', 'DEV']) {
-      expect(debugStallActiveFor(env: env, isWeb: true, uri: withParam), isFalse);
-      expect(debugStallActiveFor(env: env, isWeb: true, uri: hashParam), isFalse);
+      expect(
+        debugStallActiveFor(env: env, isWeb: true, uri: withParam),
+        isFalse,
+      );
+      expect(
+        debugStallActiveFor(env: env, isWeb: true, uri: hashParam),
+        isFalse,
+      );
     }
   });
 
@@ -19,12 +25,25 @@ void main() {
   });
 
   test('dev web honours ?debugStall=1 only', () {
-    expect(debugStallActiveFor(env: 'dev', isWeb: true, uri: withParam), isTrue);
-    expect(debugStallActiveFor(env: 'dev', isWeb: true, uri: hashParam), isTrue);
     expect(
-      debugStallActiveFor(env: 'dev', isWeb: true, uri: Uri.parse('https://x/?debugStall=0')),
+      debugStallActiveFor(env: 'dev', isWeb: true, uri: withParam),
+      isTrue,
+    );
+    expect(
+      debugStallActiveFor(env: 'dev', isWeb: true, uri: hashParam),
+      isTrue,
+    );
+    expect(
+      debugStallActiveFor(
+        env: 'dev',
+        isWeb: true,
+        uri: Uri.parse('https://x/?debugStall=0'),
+      ),
       isFalse,
     );
-    expect(debugStallActiveFor(env: 'dev', isWeb: false, uri: withParam), isFalse);
+    expect(
+      debugStallActiveFor(env: 'dev', isWeb: false, uri: withParam),
+      isFalse,
+    );
   });
 }
