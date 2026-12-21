@@ -1313,16 +1313,18 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           : AppLocalizations.of(context)!.attOutsideApprovedBranches;
     }
 
-    // Smart distance formatting
+    // Smart distance formatting. TAS-982: the distance of the branch named
+    // on the card (the open session's branch may not be the nearest).
+    final cardDistance = _fenceResult.displayDistance(_distanceToNearest);
     String? formattedDistance;
-    if (_distanceToNearest != null && _distanceToNearest!.isFinite) {
-      final meters = _distanceToNearest!.toInt();
+    if (cardDistance != null && cardDistance.isFinite) {
+      final meters = cardDistance.toInt();
       if (meters < 1000) {
         formattedDistance = AppLocalizations.of(
           context,
         )!.distanceMeters(meters);
       } else {
-        final km = (_distanceToNearest! / 1000).toStringAsFixed(1);
+        final km = (cardDistance / 1000).toStringAsFixed(1);
         formattedDistance = AppLocalizations.of(
           context,
         )!.distanceKmM(km, meters);
