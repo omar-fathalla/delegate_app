@@ -245,4 +245,37 @@ void main() {
     await tester.pump();
     expect(find.text(en.liveTrackingOffBanner), findsOneWidget);
   });
+
+  // TAS-1082: the version is Latin text inside an Arabic sentence; without an
+  // LTR isolate the bidi algorithm showed «v1-12-2026».
+  testWidgets('settings: the consent version is an LTR isolate (TAS-1082)', (
+    tester,
+  ) async {
+    final svc = EmployeeConsentService.instance;
+    svc.debugSet(
+      'd1',
+      const ConsentRecord(
+        event: ConsentEvent.accept,
+        version: kEmployeeConsentVersion,
+        readPolicy: true,
+        locationDuringWork: true,
+        storageAbroad: true,
+      ),
+    );
+    addTearDown(() => svc.debugSet(null, null));
+    await tester.pumpWidget(
+      _app(EmployeeConsentSettingsPage(delegate: _delegate())),
+    );
+    final ar = AppLocalizationsAr();
+    expect(
+      find.text(
+        ar.employeeConsentStatusGiven('\u2066$kEmployeeConsentVersion\u2069'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(ar.employeeConsentStatusGiven(kEmployeeConsentVersion)),
+      findsNothing,
+    );
+  });
 }
