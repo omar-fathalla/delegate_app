@@ -3034,7 +3034,22 @@ service cloud.firestore {
               ? (isCompanyBroadcastTarget()
                 ? canReadCompanyBroadcastStaff(userRole())
                 : canReadNotificationStaff(userRole()))
-              : canReadNotificationGeneral());
+              : isDelegate()
+                ? canReadDelegatesCompanyBroadcast()
+                : canReadNotificationGeneral());
+      }
+
+      // TAS-1092: a delegate token reaches this only for a delegates_<co>
+      // doc (the allow's delegateTokenBroadcastTarget; 'all' / 'delegates'
+      // and the role broadcasts are decided above, and this function has
+      // no other caller). It reads its own companies' delegates_<co>,
+      // decided in this small step: through canReadNotificationGeneral the
+      // list ran into the 1000-expression budget. company_<co> (penalty
+      // summaries for company staff, penalty_remote_data_source.dart) is
+      // never a delegate's: refused by that allow condition.
+      function canReadDelegatesCompanyBroadcast() {
+        return !isPrivilegedStaffAlert()
+          && delegateInCompany(resource.data.delegateUid.replace('^delegates_', ''));
       }
 
       // TAS-995: the company broadcast (delegateUid == 'company_' + company)
@@ -3047,7 +3062,7 @@ service cloud.firestore {
       // recipient uid (privilegedAlertDoc), never to company_<co>. Org
       // admins / marketing are not company staff and stay refused (TAS-969:
       // they read only docs sent to their own phone; a company broadcast has
-      // no phone). Delegate tokens keep their path (canReadNotificationGeneral).
+      // no phone). Delegate tokens never read it (TAS-1092).
       function isCompanyBroadcastTarget() {
         let t = resource.data.get('delegateUid', '');
         return t is string && t.matches('company_.+');
@@ -3113,7 +3128,6 @@ service cloud.firestore {
       // exactly the matching isX() helper (isX() is userRole() in that list).
       function canReadNotificationGeneral() {
         let co = callerCompany();
-        let dlg = isDelegate();
         let cs = isCompanyScopedStaff();
         let csc = companyScoped();
         let r = userRole();
@@ -3123,8 +3137,8 @@ service cloud.firestore {
           !isPrivilegedStaffAlert() && (
           resource.data.get('delegateUid', '') == 'all'
           || resource.data.get('delegateUid', '') == 'delegates'
-          || (dlg && resource.data.get('delegateUid', '') == 'delegates_' + co)
-          || (dlg && resource.data.get('delegateUid', '') == 'company_' + co)
+          // TAS-1092: delegate tokens are decided by
+          // canReadDelegatesCompanyBroadcast; no dlg branches here.
           || (cs && resource.data.delegateUid == 'company_' + co)
           || (cs && resource.data.delegateUid == 'supervisor_' + co)
           || (cs && resource.data.delegateUid == 'all_company_supervisors' && csc)
@@ -3293,13 +3307,14 @@ service cloud.firestore {
       allow read: if canReadCompanySupervisorBroadcast();
       // TAS-413: a delegate token reads its own notifications (above), its
       // company supervisors' broadcast (above, supervisor delegates) and the
-      // app / delegates / company broadcasts here; anything else (a
-      // colleague's notification) is refused by this rule, not by running
-      // the staff helpers into the 1000-expression budget.
+      // app / delegates / delegates_<co> broadcasts here; anything else (a
+      // colleague's notification, TAS-1092: the company_<co> penalty
+      // summaries for company staff) is refused by this rule, not by
+      // running the staff helpers into the 1000-expression budget.
       function delegateTokenBroadcastTarget() {
         let t = resource.data.get('delegateUid', '');
         return t is string && (t in ['all', 'delegates']
-          || t.matches('^(delegates_|company_).+'));
+          || t.matches('^delegates_.+'));
       }
       allow read: if (staffToken() || delegateTokenBroadcastTarget()) && canReadNotification();
       allow create: if canCreateNotification();
