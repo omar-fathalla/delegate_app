@@ -531,6 +531,24 @@ abstract class AppLocalizations {
   /// **'No internet connection.'**
   String get errorNetwork;
 
+  /// TAS-978: Firestore/callable not reached (unavailable, network-request-failed)
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection, or the server is temporarily unavailable. Check your network.'**
+  String get serverUnreachableNetwork;
+
+  /// TAS-978: Firestore/callable deadline-exceeded
+  ///
+  /// In en, this message translates to:
+  /// **'The server took longer than usual to respond. Check your network and try again.'**
+  String get serverUnreachableDeadline;
+
+  /// TAS-978: client timeout (throwTimeoutFailure)
+  ///
+  /// In en, this message translates to:
+  /// **'The connection to the server timed out. Check your internet.'**
+  String get serverUnreachableTimeout;
+
   /// Location error
   ///
   /// In en, this message translates to:

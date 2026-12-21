@@ -590,8 +590,11 @@ class HRPhotosTabState extends State<HRPhotosTab> {
         // not a load failure: keep the list instead of the error view.
         // TAS-1065: an action's result (success or failure) is a snackbar
         // over the list, never a rebuild that drops it.
+        // TAS-978: a request on its way or refused (offline) keeps the list
+        // too: no spinner, no error view, only the snackbar.
         buildWhen: (_, state) =>
             !(state is PhotoPermissionError && state.alreadyExists) &&
+            state is! PhotoPermissionRequestInProgress &&
             state is! PhotoPermissionActionFailure &&
             state is! PhotoPermissionActionSuccess,
         listener: (context, state) {
