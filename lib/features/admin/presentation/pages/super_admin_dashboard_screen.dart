@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -38,6 +39,10 @@ class SuperAdminDashboardScreen extends StatefulWidget {
   final VoidCallback? onNavigateToSendNotification;
   final VoidCallback? onNavigateToAntiFraud;
 
+  /// TAS-994: injectable for widget tests; defaults to the app instances.
+  final FirebaseFirestore? firestore;
+  final FirebaseAuth? auth;
+
   const SuperAdminDashboardScreen({
     super.key,
     required this.delegate,
@@ -46,7 +51,14 @@ class SuperAdminDashboardScreen extends StatefulWidget {
     this.onNavigateToCreateAdmin,
     this.onNavigateToSendNotification,
     this.onNavigateToAntiFraud,
+    this.firestore,
+    this.auth,
   });
+
+  /// TAS-994: the stats cache is static, so widget tests clear it in setUp.
+  @visibleForTesting
+  static void resetCacheForTesting() =>
+      _SuperAdminDashboardScreenState._resetCache();
 
   @override
   State<SuperAdminDashboardScreen> createState() =>
@@ -60,8 +72,20 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
   static Map<String, dynamic>? _cachedAdminStats;
   static DateTime? _cachedAdminStatsTime;
 
+  /// Kept across tab rebuilds on purpose; cleared only by tests.
+  static void _resetCache() {
+    _cachedSupportStats = null;
+    _cachedSupportStatsTime = null;
+    _cachedAdminStats = null;
+    _cachedAdminStatsTime = null;
+  }
+
+  late final FirebaseFirestore _db =
+      widget.firestore ?? FirebaseFirestore.instance;
+  late final FirebaseAuth _auth = widget.auth ?? FirebaseAuth.instance;
+
   bool _isLoading = true;
-  String? _errorMessage;
+  bool _statsLoadFailed = false;
 
   // Electronic Payment Receipt Stats
   int _electronicWithImageCount = 0;
@@ -106,9 +130,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
   Future<void> _refreshPendingDelegateRequestsCount() async {
     try {
-      final count = await countPendingDelegateRequests(
-        FirebaseFirestore.instance,
-      );
+      final count = await countPendingDelegateRequests(_db);
       if (mounted) {
         setState(() {
           _pendingDelegateRequestsCount = count;
@@ -128,7 +150,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
 
   Future<void> _refreshDelegateStats() async {
     final stats = await loadSuperAdminDelegateStats(
-      FirebaseFirestore.instance,
+      _db,
       widget.delegate.organizationUID,
     );
     _applyDelegateStats(stats);
@@ -214,19 +236,20 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     final isCacheFresh =
         cacheTime != null && DateTime.now().difference(cacheTime).inMinutes < 5;
 
-    if (hasCache && isCacheFresh && !isPullToRefresh) {
+    // A retry after an error always reloads, even with a fresh cache.
+    if (hasCache && isCacheFresh && !isPullToRefresh && !_statsLoadFailed) {
       return;
     }
 
-    if (!hasCache && !isPullToRefresh) {
+    if (_statsLoadFailed || (!hasCache && !isPullToRefresh)) {
       setState(() {
         _isLoading = true;
-        _errorMessage = null;
+        _statsLoadFailed = false;
       });
     }
 
     try {
-      final firestore = FirebaseFirestore.instance;
+      final firestore = _db;
 
       if (isSupport) {
         // Fast Technical Support path: Fetch ONLY feedback stats and top 4 recent items
@@ -360,12 +383,17 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
           _isLoading = false;
         });
       }
-    } catch (e) {
+    } catch (e, st) {
+      // TAS-994: the raw exception goes to the log, never to the screen.
+      developer.log(
+        'Super admin dashboard stats failed to load',
+        name: 'SuperAdminDashboard',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
         setState(() {
-          _errorMessage = AppLocalizations.of(
-            context,
-          )!.sadStatsLoadFailed('$e');
+          _statsLoadFailed = true;
           _isLoading = false;
         });
       }
@@ -394,7 +422,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_errorMessage != null) {
+    if (_statsLoadFailed) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -408,7 +436,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                _errorMessage!,
+                AppLocalizations.of(context)!.sadStatsLoadFailed,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 16,
@@ -485,7 +513,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                                 )
                                 .firstOrNull
                                 ?.displayUrl) ??
-                            FirebaseAuth.instance.currentUser?.photoURL;
+                            _auth.currentUser?.photoURL;
 
                         return Container(
                           decoration: BoxDecoration(
@@ -876,7 +904,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                                 )
                                 .firstOrNull
                                 ?.displayUrl) ??
-                            FirebaseAuth.instance.currentUser?.photoURL;
+                            _auth.currentUser?.photoURL;
 
                         return Container(
                           decoration: BoxDecoration(
@@ -1171,6 +1199,8 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             )
           else
             ..._recentFeedbacks.map((f) {
+              final isArabic =
+                  Localizations.localeOf(context).languageCode == 'ar';
               final statusColor = _getFeedbackStatusColor(
                 colorScheme,
                 f.status,
@@ -1209,7 +1239,8 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                f.type.labelAr,
+                                // TAS-994: the label follows the app language.
+                                f.type.getLabel(isArabic),
                                 style: TextStyle(
                                   color: colorScheme.onPrimaryContainer,
                                   fontWeight: FontWeight.bold,
@@ -1231,7 +1262,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                                 ),
                               ),
                               child: Text(
-                                f.status.labelAr,
+                                f.status.getLabel(isArabic),
                                 style: TextStyle(
                                   color: statusColor,
                                   fontSize: 11,

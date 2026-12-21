@@ -32,6 +32,21 @@ void main() {
     );
   });
 
+  // TAS-994: Firestore / Auth are injected so the real screen renders in
+  // widget tests; the app instances appear only as the defaults.
+  test('FirebaseFirestore / FirebaseAuth instances only as defaults', () {
+    final src = File(
+      'lib/features/admin/presentation/pages/super_admin_dashboard_screen.dart',
+    ).readAsStringSync();
+    expect(RegExp(r'FirebaseFirestore\.instance').allMatches(src).length, 1);
+    expect(src, contains('widget.firestore ?? FirebaseFirestore.instance'));
+    expect(RegExp(r'FirebaseAuth\.instance').allMatches(src).length, 1);
+    expect(src, contains('widget.auth ?? FirebaseAuth.instance'));
+    // The raw exception is logged, never shown.
+    expect(src, isNot(contains("sadStatsLoadFailed('\$e')")));
+    expect(src, isNot(contains('labelAr')));
+  });
+
   test('the English dashboard texts have no Arabic', () {
     final en = AppLocalizationsEn();
     final texts = [
@@ -46,6 +61,7 @@ void main() {
       en.sadDelegatesCount(12),
       en.marketingMenuFieldPhotoReports,
       en.logoutConfirmSemantics,
+      en.sadStatsLoadFailed,
     ];
     expect(texts.where(arabic.hasMatch), isEmpty);
     expect(en.sadDelegatesCount(1), '1 delegate');

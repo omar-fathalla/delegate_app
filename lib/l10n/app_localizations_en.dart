@@ -12576,9 +12576,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sadStatsLoadFailed(String error) {
-    return 'Couldn\'t load the statistics: $error';
-  }
+  String get sadStatsLoadFailed => 'Couldn\'t load the statistics';
 
   @override
   String get ppActionRequestCanceled => 'Photo request cancelled.';

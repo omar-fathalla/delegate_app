@@ -20987,11 +20987,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 delegate} other{{count} delegates}}'**
   String sadDelegatesCount(int count);
 
-  /// TAS-1077 super admin dashboard (English text)
+  /// TAS-994 super admin dashboard: stats load error, without the raw exception
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t load the statistics: {error}'**
-  String sadStatsLoadFailed(String error);
+  /// **'Couldn\'t load the statistics'**
+  String get sadStatsLoadFailed;
 
   /// TAS-1065 HR snackbar after cancelling a photo request
   ///
