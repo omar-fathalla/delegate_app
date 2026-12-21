@@ -13,6 +13,17 @@ appId: com.tashil.delegate.dev
       # TAS-550: on iOS the card is one accessibility element (chain name +
       # company on two lines), so match the name anywhere in it.
       - tapOn: "[\\s\\S]*${TASHIL_MAESTRO_DEV_DELEGATE_ORG}[\\s\\S]*"
+# TAS-1086: then the GPS consent screen (TAS-850) or the home. The gate
+# shows a loading indicator while it reads employee_consents from the
+# server, so wait for either screen before deciding (a bare `when:` checks
+# only once and would skip the consent screen still loading).
+- extendedWaitUntil:
+    visible: "خصوصيتك في العمل|الرئيسية(\\n.*)?"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "خصوصيتك في العمل"
+    file: accept-gps-consent.yaml
 - extendedWaitUntil:
     visible: "الرئيسية(\\n.*)?"
     timeout: 60000
