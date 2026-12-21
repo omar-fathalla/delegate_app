@@ -13,7 +13,7 @@ const {readFileSync} = require("fs");
 const {resolve} = require("path");
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require("./_rules_testing");
 const {
-  doc, setDoc, getDocs, collection, collectionGroup, query, where,
+  doc, setDoc, getDocs, collection, collectionGroup, query, where, limit,
 } = require("firebase/firestore");
 
 const ORG_A = "seed-fake-tas73-org-a";
@@ -160,6 +160,11 @@ describe("captured_photos lists", () => {
     const snap = await assertSucceeds(getDocs(tenantQuery(as("orgadmin-a"), "captured_photos", staff["orgadmin-a"])));
     assert.deepStrictEqual(companies(snap), [CO_A1, CO_A2].sort());
   });
+
+  // TAS-1062: the HR photos tab sent no organizationUID for a chain admin,
+  // so it listed the whole collection group. The rules refuse that list.
+  test("org-admin cannot list captured_photos with no tenant filter", () =>
+    assertFails(getDocs(query(collectionGroup(as("orgadmin-a"), "captured_photos"), limit(200)))));
 
   test("company staff list their company's photos", async () => {
     const snap = await assertSucceeds(getDocs(tenantQuery(as("hr-a1"), "captured_photos", staff["hr-a1"])));
