@@ -369,7 +369,14 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     }
     if (!context.mounted) return;
     final original = _task.resolvedImagePaths;
-    final imageChanged = _editPaths.join('\n') != original.join('\n');
+    // Only the sender's edit form (_beginEditing) fills _editPaths. Outside
+    // it (a delegate's «ابدأ» / «تم» / notes / proof save) the empty list
+    // used to read as «image removed»: the save cleared the sender's image
+    // and set editedAt, which the rules refuse for a delegate, so every
+    // save on a task with a sender image failed with a problem number
+    // (Maha, task «سموحة», JZ7JH6, 2026-12-21).
+    final imageChanged =
+        _isEditing && _editPaths.join('\n') != original.join('\n');
     final contentChanged =
         imageChanged ||
         _titleController.text != _task.title ||
