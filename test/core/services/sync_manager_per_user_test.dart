@@ -957,7 +957,9 @@ void main() {
       await sync.syncPendingPhotos();
       expect(sent, ['slow'], reason: 'the run stopped at the timeout');
       slow.complete(_FakePhoto());
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      // TAS-1095: wait for the queue to drain, not a fixed 200 ms (the late
+      // path does real file I/O, slow on a loaded Mac).
+      await _settle(() => sent.length >= 2 && queue.rows.isEmpty);
       expect(sent, [
         'slow',
         'next',
@@ -981,6 +983,11 @@ void main() {
       slow.completeError(
         FirebaseException(plugin: 'firebase_storage', code: 'canceled'),
       );
+      // TAS-1095: first make sure the failure reached SyncManager's handler,
+      // then leave a re-run (if any) time to show up. A negative check, so no
+      // long poll here.
+      await slow.future.then((_) {}, onError: (_) {});
+      await pumpEventQueue();
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(sent, ['slow']);
       expect(queue.rows, hasLength(2));
@@ -1577,12 +1584,6 @@ void main() {
       },
     );
 
-    Future<void> settle(bool Function() done) async {
-      for (var i = 0; i < 100 && !done(); i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    }
-
     Future<void> rerunsOnce(
       Future<void> Function(
         SyncManager sync,
@@ -1631,7 +1632,7 @@ void main() {
         },
       );
       final run = sync.syncPendingPhotos();
-      await settle(() => sent.isNotEmpty);
+      await _settle(() => sent.isNotEmpty);
       // A new photo is queued while the first run is busy; that run's list
       // is fixed, so only a rerun uploads it.
       queue.rows.add({...row(2, 'del-1'), 'photoId': 'second'});
@@ -1639,7 +1640,7 @@ void main() {
       await poke(sync, net, resume);
       gate.complete();
       await run;
-      await settle(() => queue.rows.isEmpty);
+      await _settle(() => queue.rows.isEmpty);
       expect(sent, [
         'first',
         'second',
@@ -1684,7 +1685,7 @@ void main() {
         );
         expect(resume, isNotNull, reason: 'the open app watches');
         resume!();
-        await settle(() => queue.rows.isEmpty);
+        await _settle(() => queue.rows.isEmpty);
         expect(sent, ['a']);
 
         queue.rows.add({...row(2, 'del-1'), 'photoId': 'b'});
@@ -2027,3 +2028,15 @@ void main() {
 }
 
 class _FakePhoto extends Fake implements CapturedPhotoModel {}
+
+/// Polls [done] every 20 ms until it holds or [max] passes (TAS-1095). Used
+/// instead of a fixed delay where the code under test does real file I/O.
+Future<void> _settle(
+  bool Function() done, {
+  Duration max = const Duration(seconds: 10),
+}) async {
+  final end = DateTime.now().add(max);
+  while (!done() && DateTime.now().isBefore(end)) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
