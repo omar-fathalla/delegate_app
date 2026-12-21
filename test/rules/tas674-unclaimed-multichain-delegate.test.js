@@ -18,6 +18,11 @@
  * Payloads are the v1.14.2 app's (git show v1.14.2:lib/features/attendance/
  * data/datasources/attendance_remote_data_source.dart).
  *
+ * TAS-361: a delegate no longer writes its own attendance from the client
+ * (delegateCheckIn / delegateCheckOut, Admin SDK). The v1.14.2 check-in and
+ * check-out below are all refused now, whatever the token; the read and
+ * storage cases keep their TAS-674 meaning.
+ *
  * Run: npm run test:rules:tas674
  */
 "use strict";
@@ -123,10 +128,10 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
 
   describe("firestore: v1.14.2 check-in", () => {
     for (const who of ["NOCLAIMS", "COMPACT"]) {
-      test(`${who}: check-in in a non-primary chain (o5) succeeds`, () =>
-        assertSucceeds(setDoc(doc(fs(who), `attendance_logs/in-${who}-5`), oldCheckIn(5))));
-      test(`${who}: check-in in the last chain (o38) succeeds`, () =>
-        assertSucceeds(setDoc(doc(fs(who), `attendance_logs/in-${who}-38`), oldCheckIn(38))));
+      test(`${who}: TAS-361: check-in in a non-primary chain (o5) is denied`, () =>
+        assertFails(setDoc(doc(fs(who), `attendance_logs/in-${who}-5`), oldCheckIn(5))));
+      test(`${who}: TAS-361: check-in in the last chain (o38) is denied`, () =>
+        assertFails(setDoc(doc(fs(who), `attendance_logs/in-${who}-38`), oldCheckIn(38))));
       test(`${who}: a chain outside its 39 is denied`, () =>
         assertFails(setDoc(doc(fs(who), `attendance_logs/out-${who}`),
           oldCheckIn(5, {organizationId: "o-other", companyId: "c-other"}))));
@@ -143,12 +148,12 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
     test("NOCLAIMS: chain + company that do not match a delegate doc are denied", () =>
       assertFails(setDoc(doc(fs("NOCLAIMS"), "attendance_logs/bad-noclaims"), oldCheckIn(5, {companyId: co(6)}))));
 
-    test("COMPACT_DLG (dlg_ uid): check-in in o7 succeeds by the delegateId claim", () =>
-      assertSucceeds(setDoc(doc(fs("COMPACT_DLG"), "attendance_logs/in-dlg-7"), oldCheckIn(7))));
+    test("COMPACT_DLG (dlg_ uid): TAS-361: check-in in o7 is denied", () =>
+      assertFails(setDoc(doc(fs("COMPACT_DLG"), "attendance_logs/in-dlg-7"), oldCheckIn(7))));
 
-    test("1.15-style branchOrganizationUID of another own chain passes (membership list)", async () => {
+    test("TAS-361: 1.15-style branchOrganizationUID of another own chain is denied", async () => {
       for (const who of ["NOCLAIMS", "COMPACT"]) {
-        await assertSucceeds(setDoc(doc(fs(who), `attendance_logs/br-${who}`),
+        await assertFails(setDoc(doc(fs(who), `attendance_logs/br-${who}`),
           oldCheckIn(5, {branchId: "br-9", branchOrganizationUID: org(9)})));
       }
     });
@@ -168,8 +173,8 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
       assertFails(setDoc(doc(fs("OTHER"), "attendance_logs/other-o5"),
         oldCheckIn(5, {delegateId: "dB", userId: "dB"}))));
 
-    test("OTHER (no claims) checks in under its own o1/c1", () =>
-      assertSucceeds(setDoc(doc(fs("OTHER"), "attendance_logs/other-o1"),
+    test("OTHER (no claims): TAS-361: its own o1/c1 check-in is denied", () =>
+      assertFails(setDoc(doc(fs("OTHER"), "attendance_logs/other-o1"),
         oldCheckIn(1, {delegateId: "dB", userId: "dB"}))));
 
     test("OTP pending token stays refused (the doc fallback does not skip OTP)", () =>
@@ -178,7 +183,7 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
 
   describe("firestore: v1.14.2 check-out (batch: out log + close the check-in)", () => {
     for (const [who, inId, i] of [["NOCLAIMS", "seed-in", 5], ["COMPACT", "seed-in-2", 6]]) {
-      test(`${who}: check-out batch succeeds`, async () => {
+      test(`${who}: TAS-361: check-out batch is denied`, async () => {
         const db = fs(who);
         const batch = writeBatch(db);
         const outRef = doc(collection(db, "attendance_logs"));
@@ -193,7 +198,7 @@ describe("TAS-674: delegates with no claims / compact claims in 39 chains", () =
           checkOutLocation: {latitude: 30.1, longitude: 31.2},
           checkOutDocId: outRef.id,
         });
-        await assertSucceeds(batch.commit());
+        await assertFails(batch.commit());
       });
     }
 

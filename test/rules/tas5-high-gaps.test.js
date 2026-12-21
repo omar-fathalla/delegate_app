@@ -211,8 +211,10 @@ describe("TAS-48: attendance", () => {
     timestamp: serverTimestamp(), type: "check_in", location: {latitude: 30, longitude: 31},
     deviceInfo: "fake", branchName: "Fake Branch", ...over,
   });
-  test("delegate checks in with the server time (app shape)", async () => {
-    await assertSucceeds(setDoc(doc(delegate(), "attendance_logs/new-in"), checkIn()));
+  // TAS-361: a delegate writes no attendance of its own from the client
+  // (delegateCheckIn / delegateCheckOut / markForgottenAttendance do it).
+  test("TAS-361: delegate check-in from the client is denied even with server time", async () => {
+    await assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/new-in"), checkIn()));
   });
   test("delegate cannot check in with a chosen time", async () => {
     await assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/forged-in"),
@@ -222,24 +224,24 @@ describe("TAS-48: attendance", () => {
     await assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/forged-adj"),
       checkIn({isManuallyAdjusted: true})));
   });
-  test("delegate checks out (batch: _out doc + check-in update, server time)", async () => {
-    await assertSucceeds(setDoc(doc(delegate(), "attendance_logs/in-a_out"), {
+  test("TAS-361: delegate check-out batch from the client is denied", async () => {
+    await assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/in-a_out"), {
       delegateId: "del-a", userId: "del-a", companyId: CO_A, organizationId: ORG_A,
       timestamp: serverTimestamp(), type: "check_out", location: {latitude: 30, longitude: 31},
       relatedCheckInId: "in-a",
     }));
-    await assertSucceeds(updateDoc(doc(delegate(), "attendance_logs/in-a"), {
+    await assertDeniedByRule(updateDoc(doc(delegate(), "attendance_logs/in-a"), {
       checkOutTime: serverTimestamp(), checkOutLocation: {latitude: 30, longitude: 31}, checkOutDocId: "in-a_out",
     }));
   });
-  test("delegate auto-closes an expired session with a past time", async () => {
+  test("TAS-361: delegate auto-close of an expired session is denied", async () => {
     const out = ts("2026-11-20T18:30:00Z");
-    await assertSucceeds(setDoc(doc(delegate(), "attendance_logs/auto-out"), {
+    await assertDeniedByRule(setDoc(doc(delegate(), "attendance_logs/auto-out"), {
       delegateId: "del-a", userId: "del-a", companyId: CO_A, organizationId: ORG_A,
       timestamp: out, type: "check_out", location: {latitude: 30, longitude: 31},
       relatedCheckInId: "in-a-old", isAutoCheckOut: true, autoCheckOutReason: "expired",
     }));
-    await assertSucceeds(updateDoc(doc(delegate(), "attendance_logs/in-a-old"), {
+    await assertDeniedByRule(updateDoc(doc(delegate(), "attendance_logs/in-a-old"), {
       checkOutTime: out, checkOutLocation: {latitude: 30, longitude: 31}, checkOutDocId: "auto-out",
       isAutoCheckOut: true, autoCheckOutReason: "expired",
     }));
