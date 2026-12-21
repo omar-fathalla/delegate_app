@@ -34,7 +34,11 @@ appId: com.tashil.delegate.dev
       - tapOn:
           id: "tashil_login_submit_button"
 
+# The Save Password sheet is iOS only; on Android the taps only cost time
+# and could hit an app button with the same text (TAS-1086).
 - runFlow:
+    when:
+      platform: iOS
     file: ./dismiss-ios-save-password.yaml
 
 - extendedWaitUntil:
