@@ -3031,8 +3031,33 @@ service cloud.firestore {
           : resource.data.get('delegateUid', '') in roleBroadcastTargets()
             ? canReadRoleBroadcastNotification(resource.data.get('delegateUid', ''))
             : staffToken()
-              ? canReadNotificationStaff(userRole())
+              ? (isCompanyBroadcastTarget()
+                ? canReadCompanyBroadcastStaff(userRole())
+                : canReadNotificationStaff(userRole()))
               : canReadNotificationGeneral());
+      }
+
+      // TAS-995: the company broadcast (delegateUid == 'company_' + company)
+      // read by a staff token is decided here in one small step: global
+      // staff read it, company staff only their own company's. Through
+      // canReadNotificationStaff / canReadNotificationGeneral the HR list
+      // query hit the 1000-expression budget before TAS-968 (HR web never
+      // showed it: queryAllSettled swallowed the refusal), and a get of the
+      // doc still did. No privileged-alert check: functions write those per
+      // recipient uid (privilegedAlertDoc), never to company_<co>. Org
+      // admins / marketing are not company staff and stay refused (TAS-969:
+      // they read only docs sent to their own phone; a company broadcast has
+      // no phone). Delegate tokens keep their path (canReadNotificationGeneral).
+      function isCompanyBroadcastTarget() {
+        let t = resource.data.get('delegateUid', '');
+        return t is string && t.matches('company_.+');
+      }
+
+      function canReadCompanyBroadcastStaff(r) {
+        let co = callerCompany();
+        return r in staffRoleListGlobal()
+          || (r in staffRoleListCompany() && co != ''
+            && resource.data.delegateUid == 'company_' + co);
       }
 
       // TAS-968 / TAS-969: a staff token is routed by its role, read once
