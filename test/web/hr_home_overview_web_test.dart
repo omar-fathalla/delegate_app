@@ -27,6 +27,7 @@ import 'package:firebase_core/firebase_core.dart';
 // ignore: depend_on_referenced_packages
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1455,5 +1456,96 @@ void main() {
       );
       expect(rowText(t, '3001'), isNot(contains('من الأمس')));
     });
+  });
+
+  group('TAS-1098: the check-in time from yesterday is painted whole', () {
+    // Yesterday 22:30, still here; and yesterday 23:00 → today 08:00.
+    List<HRAttendanceRecord> rows() => [
+      HRAttendanceRecord(
+        delegate: _person('3101', 'تست 974 بعد نص الليل', org: 'كارفور'),
+        branchName: 'فرع الدقي',
+        checkInTime: DateTime(2026, 11, 15, 22, 30),
+      ),
+      HRAttendanceRecord(
+        delegate: _person('3102', 'مندوب انصرف الصبح', org: 'كارفور'),
+        branchName: 'فرع الدقي',
+        checkInTime: DateTime(2026, 11, 15, 23),
+        checkOutTime: _at(8, 0),
+      ),
+    ];
+    HrHomeOverviewData data() => HrHomeOverviewData(
+      delegate: _supervisor,
+      isLoading: false,
+      errorMessage: null,
+      records: rows(),
+      chains: _chains,
+      recordsDay: DateTime(2026, 11, 16),
+    );
+
+    /// Every paragraph of the row that holds [needle], with whether it is
+    /// painted whole: no line hidden by maxLines and no word wider than the
+    /// paragraph (a clipped / cut word).
+    List<(String, bool)> painted(WidgetTester t, String uid, String needle) {
+      final out = <(String, bool)>[];
+      for (final rp in t.renderObjectList<RenderParagraph>(
+        find.descendant(
+          of: find.byKey(ValueKey('hr_home_row_$uid')),
+          matching: find.byType(RichText),
+        ),
+      )) {
+        final text = rp.text.toPlainText();
+        if (!text.contains(needle)) continue;
+        final whole =
+            !rp.didExceedMaxLines &&
+            rp.getMinIntrinsicWidth(double.infinity) <= rp.size.width + 0.5;
+        out.add((text, whole));
+      }
+      return out;
+    }
+
+    void expectWhole(WidgetTester t, String uid, String needle) {
+      final hits = painted(t, uid, needle);
+      expect(hits, isNotEmpty, reason: '«$needle» is not drawn in row $uid');
+      for (final (text, whole) in hits) {
+        expect(whole, isTrue, reason: '«$text» is cut in row $uid');
+      }
+    }
+
+    for (final locale in const [Locale('ar'), Locale('en')]) {
+      final ar = locale.languageCode == 'ar';
+      final yesterday = ar ? 'من الأمس' : 'Yesterday';
+      final time = ar ? '10:30 م' : '10:30 PM';
+      final time2 = ar ? '11:00 م' : '11:00 PM';
+      for (final size in const [
+        Size(1920, 2000),
+        Size(1440, 2000),
+        Size(840, 2000),
+        Size(412, 2000),
+        Size(360, 2000),
+      ]) {
+        for (final scale in [1.0, if (size.width == 360) 2.0]) {
+          testWidgets('${locale.languageCode} ${size.width.toInt()} x$scale: '
+              '«$yesterday» and the time are both visible', (t) async {
+            _clockNow = _at(9, 30);
+            addTearDown(() => _clockNow = _at(13, 40));
+            t.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+            await _pumpView(t, size, data(), locale: locale);
+            expect(t.takeException(), isNull);
+            expectWhole(t, '3101', yesterday);
+            expectWhole(t, '3101', time);
+            expectWhole(t, '3102', yesterday);
+            expectWhole(t, '3102', time2);
+            // Screen readers still get the whole label in one go.
+            expect(
+              find.bySemanticsLabel(
+                RegExp('$yesterday.*${RegExp.escape(time)}'),
+              ),
+              findsWidgets,
+            );
+          });
+        }
+      }
+    }
   });
 }

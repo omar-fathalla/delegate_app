@@ -228,24 +228,35 @@ class HrCardTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Icon(icon, color: cs.primary, size: fontSize + 5),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-              color: cs.onSurface,
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Icon(icon, color: cs.primary, size: fontSize + 5),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                color: cs.onSurface,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
-        ),
-        ?trailing,
-      ],
+          // TAS-1098: the trailing action is never wider than what the icon
+          // leaves, so a big text size on 360dp never pushes the row past the
+          // card. It keeps its own width (and its place at the end) when it fits.
+          if (trailing case final t?)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, box.maxWidth - fontSize - 15),
+              ),
+              child: t,
+            ),
+        ],
+      ),
     );
   }
 }
