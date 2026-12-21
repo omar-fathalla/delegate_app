@@ -11,6 +11,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/features/admin/presentation/bloc/branch_bloc.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
@@ -892,6 +893,119 @@ void main() {
       expect(permissionGridColumns(1100), 2);
       expect(permissionGridColumns(1440), 3);
       expect(permissionGridColumns(2000), 4);
+    });
+  });
+
+  // TAS-978: a request refused offline is a snackbar over the list in the
+  // app language: no spinner, no error view; already-exists still reloads.
+  group('request offline keeps the list (TAS-978)', () {
+    PhotoPermission perm() {
+      final now = DateTime.now();
+      return PhotoPermission(
+        uid: 'p1',
+        organizationUID: 'seed-fake-org',
+        companyUID: 'seed-fake-co-alpha',
+        companyName: 'Fake Co Alpha',
+        branchIds: const ['b1'],
+        branchNames: const ['Fake Branch'],
+        startDate: now,
+        endDate: now.add(const Duration(days: 30)),
+        status: 'pending',
+        requestedBy: 'seed-fake-hr',
+        createdAt: now,
+        updatedAt: now,
+        isSupervisorEnabled: false,
+      );
+    }
+
+    Future<void> pumpList(WidgetTester tester, Locale locale) async {
+      await pumpPage(
+        tester,
+        initialView: HrPhotosView.permissions,
+        size: const Size(2600, 1400),
+        locale: locale,
+      );
+      states.add(PhotoPermissionsLoaded(permissions: [perm()]));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+    }
+
+    for (final locale in const [Locale('en'), Locale('ar')]) {
+      testWidgets('${locale.languageCode}: network failure, list stays', (
+        tester,
+      ) async {
+        await pumpList(tester, locale);
+        final l10n = lookupAppLocalizations(locale);
+
+        states.add(PhotoPermissionRequestInProgress());
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+
+        states.add(
+          const PhotoPermissionActionFailure(
+            message:
+                'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+            action: PhotoPermissionActionResult.requested,
+            unreachable: ServerUnreachableReason.network,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text(l10n.retry), findsNothing);
+        expect(find.byIcon(Icons.error_outline_rounded), findsNothing);
+        final snack = find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(l10n.serverUnreachableNetwork),
+        );
+        expect(snack, findsOneWidget);
+        // Only the snackbar shows the text (no error view repeating it).
+        expect(find.text(l10n.serverUnreachableNetwork), findsOneWidget);
+        if (locale.languageCode == 'en') {
+          expect(
+            RegExp('[\u0600-\u06FF]').hasMatch(l10n.serverUnreachableNetwork),
+            isFalse,
+          );
+        } else {
+          expect(
+            l10n.serverUnreachableNetwork,
+            'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.',
+          );
+        }
+      });
+    }
+
+    testWidgets('already exists: snackbar and a reload of the list', (
+      tester,
+    ) async {
+      await pumpList(tester, const Locale('ar'));
+      clearInteractions(photoBloc);
+      states.add(PhotoPermissionRequestInProgress());
+      states.add(
+        const PhotoPermissionError(
+          message: kPhotoPermissionExistsCode,
+          alreadyExists: true,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('ar'));
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(l10n.hrTabsPhotoPermissionExists),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Fake Co Alpha'), findsWidgets);
+      verify(
+        () => photoBloc.add(any(that: isA<LoadPermissionsRequested>())),
+      ).called(1);
     });
   });
 }

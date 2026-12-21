@@ -194,7 +194,7 @@ void main() {
 
   group('RequestPermissionRequested', () {
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PermissionActionSuccess] when requesting permission succeeds',
+      'should emit [PhotoPermissionRequestInProgress, PermissionActionSuccess] when requesting permission succeeds',
       build: () {
         when(
           () => mockRequestPhotoPermission(any()),
@@ -215,7 +215,7 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
+        PhotoPermissionRequestInProgress(),
         // TAS-856: no text from the bloc (no «marketing» line); the
         // screens show their own translated photoReqSent.
         PermissionActionSuccess(
@@ -249,7 +249,7 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
+        PhotoPermissionRequestInProgress(),
         const PhotoPermissionError(
           message: kPhotoPermissionExistsCode,
           alreadyExists: true,
@@ -258,7 +258,9 @@ void main() {
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PhotoPermissionError] when requesting permission fails',
+      // TAS-978: a refused request is an action failure (a snackbar over
+      // the list), not a PhotoPermissionError (the full error view).
+      'should emit [PhotoPermissionRequestInProgress, PhotoPermissionActionFailure] when requesting permission fails',
       build: () {
         when(
           () => mockRequestPhotoPermission(any()),
@@ -279,8 +281,85 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
-        const PhotoPermissionError(message: 'Server Error'),
+        PhotoPermissionRequestInProgress(),
+        const PhotoPermissionActionFailure(
+          message: 'Server Error',
+          action: PhotoPermissionActionResult.requested,
+        ),
+      ],
+    );
+
+    // TAS-978: offline, the failure carries the reason so the screens show
+    // the network line in the app language; the Arabic text is kept.
+    for (final reason in ServerUnreachableReason.values) {
+      blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+        'a request that did not reach the server (${reason.name}) is an '
+        'action failure with the reason',
+        build: () {
+          when(() => mockRequestPhotoPermission(any())).thenAnswer(
+            (_) async => Left(ServerUnreachableFailure('نص', reason: reason)),
+          );
+          return bloc;
+        },
+        act: (bloc) => bloc.add(
+          RequestPermissionRequested(
+            organizationUID: 'org123',
+            companyUID: 'comp123',
+            companyName: 'Test Company',
+            branchIds: const ['b1'],
+            branchNames: const ['Branch 1'],
+            startDate: DateTime(2026, 1, 1),
+            endDate: DateTime(2026, 12, 31),
+            requestedBy: 'user1',
+          ),
+        ),
+        expect: () => [
+          PhotoPermissionRequestInProgress(),
+          PhotoPermissionActionFailure(
+            message: 'نص',
+            action: PhotoPermissionActionResult.requested,
+            unreachable: reason,
+          ),
+        ],
+      );
+    }
+
+    // TAS-978: two failures in a row with the same text both reach the
+    // listener (the in-progress state sits between them).
+    blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+      'two offline failures in a row emit the failure twice',
+      build: () {
+        when(() => mockRequestPhotoPermission(any())).thenAnswer(
+          (_) async => const Left(
+            ServerUnreachableFailure(
+              'نص',
+              reason: ServerUnreachableReason.network,
+            ),
+          ),
+        );
+        return bloc;
+      },
+      act: (bloc) async {
+        final event = RequestPermissionRequested(
+          organizationUID: 'org123',
+          companyUID: 'comp123',
+          companyName: 'Test Company',
+          branchIds: const ['b1'],
+          branchNames: const ['Branch 1'],
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 12, 31),
+          requestedBy: 'user1',
+        );
+        bloc.add(event);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        bloc.add(event);
+      },
+      wait: const Duration(milliseconds: 60),
+      expect: () => [
+        PhotoPermissionRequestInProgress(),
+        isA<PhotoPermissionActionFailure>(),
+        PhotoPermissionRequestInProgress(),
+        isA<PhotoPermissionActionFailure>(),
       ],
     );
 
