@@ -1,6 +1,6 @@
 // Web HR shell: every supervisor-menu tool is in the sidebar and the compact
-// menu, and opens the existing screen. /hr/home and /hr/delegate-attendance
-// only admit company supervisors and HR. Mobile lists stay as they were.
+// menu, and opens the existing screen. /hr/home only admits company
+// supervisors and HR. Mobile lists stay as they were.
 import 'package:delegate_app/config/routes/app_router.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/widgets/app_avatar.dart';
@@ -12,12 +12,10 @@ import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/auth/domain/usecases/login.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_access_gate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_tab.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
-import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_device_unbind_requests_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_leaves_and_excuses_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_monthly_payroll_screen.dart';
@@ -493,68 +491,6 @@ void main() {
       expect(find.text('delegate-home'), findsOneWidget);
       expect(find.text('login'), findsNothing);
     });
-
-    testWidgets(
-      'attendance detail follows the signed-in role, not the subject',
-      (tester) async {
-        final bloc = _MockAuthBloc();
-        when(() => bloc.stream).thenAnswer((_) => const Stream.empty());
-        when(() => bloc.close()).thenAnswer((_) async {});
-        final subject = _delegate(UserRole.delegate);
-
-        when(() => bloc.state).thenReturn(AuthInitial());
-        late Widget unsigned;
-        await tester.pumpWidget(
-          BlocProvider<AuthBloc>.value(
-            value: bloc,
-            child: Builder(
-              builder: (context) {
-                unsigned = hrAttendanceDetailRouteChild(context, subject);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-        expect(unsigned, isA<SplashScreen>());
-
-        when(() => bloc.state).thenReturn(
-          AuthAuthenticated(delegate: _delegate(UserRole.marketing)),
-        );
-        late Widget denied;
-        await tester.pumpWidget(
-          BlocProvider<AuthBloc>.value(
-            value: bloc,
-            child: Builder(
-              builder: (context) {
-                denied = hrAttendanceDetailRouteChild(context, subject);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-        expect(denied, isA<HrShellAccessGate>());
-
-        when(
-          () => bloc.state,
-        ).thenReturn(AuthAuthenticated(delegate: _delegate(UserRole.hr)));
-        late Widget allowed;
-        await tester.pumpWidget(
-          BlocProvider<AuthBloc>.value(
-            value: bloc,
-            child: Builder(
-              builder: (context) {
-                allowed = hrAttendanceDetailRouteChild(context, subject);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-        expect(allowed, isA<HRDelegateAttendanceDetailScreen>());
-        final screen = allowed as HRDelegateAttendanceDetailScreen;
-        expect(screen.delegate.role, UserRole.delegate);
-        expect(screen.hrDelegate!.role, UserRole.hr);
-      },
-    );
 
     testWidgets('supervisor and HR stay on /hr/home', (tester) async {
       WebRuntimePolicy.debugIsWebOverride = true;
