@@ -23,7 +23,6 @@ import 'package:delegate_app/features/admin/domain/entities/company.dart';
 import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_access_gate.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
-import 'package:delegate_app/features/hr/presentation/pages/hr_login_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/privacy_policy_screen.dart';
 import 'package:delegate_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
@@ -91,16 +90,10 @@ final appRouter = GoRouter(
         );
       },
     ),
-    GoRoute(
-      path: '/hr/login',
-      pageBuilder: (context, state) {
-        AdminDesktopShellRouting.clearPendingPage();
-        return AppMotionPage.fadeThrough(
-          state: state,
-          child: const HrLoginScreen(),
-        );
-      },
-    ),
+    // TAS-1099: the old HR-only login screen is gone; old links and
+    // bookmarks land on the one M3 login screen. The forced-update redirect
+    // above still runs first.
+    GoRoute(path: '/hr/login', redirect: (context, state) => '/login'),
     GoRoute(
       path: '/home',
       pageBuilder: (context, state) {
