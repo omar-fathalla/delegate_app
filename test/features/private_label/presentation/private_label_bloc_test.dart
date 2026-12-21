@@ -22,6 +22,8 @@ import 'package:delegate_app/features/private_label/presentation/bloc/private_la
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../helpers/server_unreachable_failures.dart';
+
 class _MockRepo extends Mock implements PrivateLabelRepository {}
 
 final _now = DateTime(2026, 10, 7, 14, 22);
@@ -363,6 +365,54 @@ void main() {
         expect(b.state.kpi?.completedDays, 1);
         expect(b.state.feedback?.type, PrivateLabelFeedbackType.success);
       },
+    );
+  });
+  // TAS-1093: the private label screen shows `feedback.message` in a
+  // snackbar. Offline, it is the data layer's «server not reached» text, in
+  // the app language (Arabic unchanged).
+  group('server not reached (TAS-1093)', () {
+    void stubCancelOffline() {
+      stubMonth();
+      when(
+        () => repo.cancelRestDay(
+          organizationUID: any(named: 'organizationUID'),
+          delegateUid: any(named: 'delegateUid'),
+          date: any(named: 'date'),
+        ),
+      ).thenAnswer((_) async => Left(firestoreUnreachableFailure()));
+    }
+
+    blocTest<PrivateLabelBloc, PrivateLabelState>(
+      'English: the error feedback is English',
+      setUp: () => useAppLanguage('en'),
+      build: () {
+        stubCancelOffline();
+        return buildBloc();
+      },
+      act: (b) => b.add(const PrivateLabelRestDayCancelled('2026-10-09')),
+      verify: (b) {
+        expect(b.state.feedback?.type, PrivateLabelFeedbackType.error);
+        expect(
+          b.state.feedback?.message,
+          'No internet connection, or the server is temporarily '
+          'unavailable. Check your network.',
+        );
+        expect(arabicLetters.hasMatch(b.state.feedback!.message), isFalse);
+      },
+    );
+
+    blocTest<PrivateLabelBloc, PrivateLabelState>(
+      'Arabic: the error feedback is the same Arabic text',
+      build: () {
+        stubCancelOffline();
+        return buildBloc();
+      },
+      act: (b) => b.add(const PrivateLabelRestDayCancelled('2026-10-09')),
+      verify: (b) => expect(
+        b.state.feedback?.message,
+        'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. '
+        'يرجى التحقق من الشبكة.',
+      ),
     );
   });
 }

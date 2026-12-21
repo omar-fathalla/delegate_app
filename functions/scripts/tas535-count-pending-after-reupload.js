@@ -14,6 +14,8 @@
  *   node scripts/tas535-count-pending-after-reupload.js --project practice-firebase-72df1 \
  *     --allow-prod-project=practice-firebase-72df1
  */
+const {getApp, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const {parseArgs: parseCommon, assertTarget, PROD_PROJECTS} = require("./p0-common");
 
 const DELEGATE_PATH = /^organizations\/[^/]+\/companies\/[^/]+\/delegates\/[^/]+$/;
@@ -95,10 +97,9 @@ async function countPendingAfterReupload(db, opts = {}) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: args.project});
-  if (admin.app().options.projectId !== args.project) throw new Error("wrong project");
-  const r = await countPendingAfterReupload(admin.firestore());
+  initializeApp({projectId: args.project});
+  if (getApp().options.projectId !== args.project) throw new Error("wrong project");
+  const r = await countPendingAfterReupload(getFirestore());
   console.log(`[read-only] project=${args.project} copies=${r.scanned} pending=${r.pending} ` +
     `match=${r.match} marked(TAS-373)=${r.marked} unmarked(pre-TAS-373 suspects)=${r.unmarked.length}`);
   console.log(`by document: ${Object.entries(r.byDocKey).map(([k, n]) => `${k} x${n}`).join(", ") || "-"}`);

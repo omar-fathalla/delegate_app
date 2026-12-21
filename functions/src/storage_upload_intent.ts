@@ -6,7 +6,9 @@
  * Deploy: functions:ensureStorageUploadIntent --project tashil-dev
  * Do not deploy suspendExpiredSubscriptions with this function.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {getAuth} from "firebase-admin/auth";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   decideEnsureIntent,
@@ -25,7 +27,7 @@ import {canWriteTaskProof} from "./task_proof_access_logic";
 import {callerDelegateId, callerSelfIds} from "./caller_delegate_id";
 import {claimBackedCaller} from "./staff_claims";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 const opts = {timeoutSeconds: 30, memory: "256MB" as const};
 
@@ -87,7 +89,7 @@ export async function claimIntentCompany(
     tx.set(ref, {
       ...extra,
       companyUID,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
       source: "ensureStorageUploadIntent",
     }, {merge: true});
     return {created: true, companyUID};
@@ -116,7 +118,7 @@ export const ensureStorageUploadIntent = functions
       fail("invalid-argument", "folder_id_required");
     }
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const userSnap = await db.collection("users").doc(ctx.auth.uid).get();
     // TAS-23: role and scope from the token claims, not the users doc.
     let user = claimBackedCaller(userSnap.data(), ctx.auth.token);
@@ -145,7 +147,7 @@ export const ensureStorageUploadIntent = functions
         organizationUIDs: d.organizationUIDs,
       };
     }
-    const authUser = await admin.auth().getUser(ctx.auth.uid);
+    const authUser = await getAuth().getUser(ctx.auth.uid);
     if (authUser.disabled || user.isActive === false || isInactiveStatus(user.status)) {
       fail("permission-denied", "caller_inactive");
     }

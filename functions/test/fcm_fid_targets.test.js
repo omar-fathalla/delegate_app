@@ -1,7 +1,8 @@
 // TAS-1090: new app versions save a Firebase Installation ID (`fid`) in their
 // device doc; old versions keep `token`. Functions send each with its own
-// field (tokens through firebase-admin 13, FIDs through firebase-admin 14)
-// and prune a dead FID like a dead token. In-memory Firestore, fake messaging.
+// field and prune a dead FID like a dead token. TAS-1097: one firebase-admin 14
+// messaging sends both (no side-by-side firebase-admin-14). In-memory
+// Firestore, fake messaging, plus the real firebase-admin 14 multicast split.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {MemoryFirestore} = require("./helpers/memory_firestore");
@@ -18,28 +19,23 @@ function fakeMessaging({fidFails = new Set(), tokenFails = new Set()} = {}) {
   const sent = [];
   const answer = (target, fails, err) => fails.has(target) ?
     {success: false, error: err} : {success: true, messageId: "m"};
+  const deadToken = {code: "messaging/registration-token-not-registered"};
+  // Same contract as firebase-admin 14: send() takes token or fid;
+  // sendEachForMulticast answers tokens first, then fids.
   return {
     sent,
     send: async (m) => {
-      sent.push({via: "v13", ...m});
-      if (tokenFails.has(m.token)) throw Object.assign(new Error("dead"), {code: "messaging/registration-token-not-registered"});
+      sent.push({via: "send", ...m});
+      if (m.fid !== undefined && fidFails.has(m.fid)) throw deadFid;
+      if (m.token !== undefined && tokenFails.has(m.token)) throw Object.assign(new Error("dead"), deadToken);
       return "m";
     },
     sendEachForMulticast: async (m) => {
-      sent.push({via: "v13-multi", ...m});
-      return {responses: m.tokens.map((t) => answer(t, tokenFails,
-        {code: "messaging/registration-token-not-registered"}))};
-    },
-    fid: {
-      send: async (m) => {
-        sent.push({via: "v14", ...m});
-        if (fidFails.has(m.fid)) throw deadFid;
-        return "m";
-      },
-      sendEachForMulticast: async (m) => {
-        sent.push({via: "v14-multi", ...m});
-        return {responses: m.fids.map((f) => answer(f, fidFails, deadFid))};
-      },
+      sent.push({via: "multi", ...m});
+      return {responses: [
+        ...(m.tokens || []).map((t) => answer(t, tokenFails, deadToken)),
+        ...(m.fids || []).map((f) => answer(f, fidFails, deadFid)),
+      ]};
     },
   };
 }
@@ -73,13 +69,13 @@ test("a token and a FID with the same text are two targets", async () => {
   assert.deepEqual(t.map((x) => `${x.kind}:${x.token}`).sort(), ["fid:same", "token:same"]);
 });
 
-test("one FID device: sent with message.fid through firebase-admin 14", async () => {
+test("one FID device: sent with message.fid", async () => {
   const db = new MemoryFirestore();
   await seed(db, {"fcm_tokens/u1/devices/a": {fid: "fid-a"}});
   const m = fakeMessaging();
   const n = await C.sendToUserTokens(db, m, await C.tokensForUser(db, "u1"), payload);
   assert.equal(n, 1);
-  assert.deepEqual(m.sent, [{via: "v14", ...payload, fid: "fid-a"}]);
+  assert.deepEqual(m.sent, [{via: "send", ...payload, fid: "fid-a"}]);
 });
 
 test("one dead FID is pruned from its device doc only", async () => {
@@ -104,7 +100,7 @@ test("a FID that changed since the read is not pruned", async () => {
   assert.equal((await db.doc("fcm_tokens/u1/devices/a").get()).get("fid"), "fid-a2");
 });
 
-test("mixed devices: tokens via v13, FIDs via v14, dead ones pruned", async () => {
+test("mixed devices: one multicast with tokens and fids, dead ones pruned", async () => {
   const db = new MemoryFirestore();
   await seed(db, {
     "fcm_tokens/u1/devices/old": {token: "t-ok"},
@@ -115,17 +111,17 @@ test("mixed devices: tokens via v13, FIDs via v14, dead ones pruned", async () =
   const m = fakeMessaging({fidFails: new Set(["fid-dead"]), tokenFails: new Set(["t-dead"])});
   const n = await C.sendToUserTokens(db, m, await C.tokensForUser(db, "u1"), payload);
   assert.equal(n, 2);
-  const multi = m.sent.filter((s) => s.via.endsWith("multi"));
-  assert.deepEqual(multi.map((s) => s.via).sort(), ["v13-multi", "v14-multi"]);
-  assert.deepEqual(multi.find((s) => s.via === "v13-multi").tokens.sort(), ["t-dead", "t-ok"]);
-  assert.deepEqual(multi.find((s) => s.via === "v14-multi").fids.sort(), ["fid-dead", "fid-ok"]);
+  assert.equal(m.sent.length, 1);
+  assert.equal(m.sent[0].via, "multi");
+  assert.deepEqual(m.sent[0].tokens.sort(), ["t-dead", "t-ok"]);
+  assert.deepEqual(m.sent[0].fids.sort(), ["fid-dead", "fid-ok"]);
   assert.equal(await exists(db, "fcm_tokens/u1/devices/olddead"), false);
   assert.equal(await exists(db, "fcm_tokens/u1/devices/newdead"), false);
   assert.equal(await exists(db, "fcm_tokens/u1/devices/old"), true);
   assert.equal(await exists(db, "fcm_tokens/u1/devices/new"), true);
 });
 
-test("FIDs only: no empty token multicast is sent", async () => {
+test("FIDs only: one multicast with no tokens", async () => {
   const db = new MemoryFirestore();
   await seed(db, {
     "fcm_tokens/u1/devices/a": {fid: "fid-a"},
@@ -134,24 +130,51 @@ test("FIDs only: no empty token multicast is sent", async () => {
   const m = fakeMessaging();
   const n = await C.sendMulticastAndPrune(db, m, await C.tokensForUsers(db, ["u1", "u2"]), payload);
   assert.equal(n, 2);
-  assert.deepEqual(m.sent.map((s) => s.via), ["v14-multi"]);
+  assert.deepEqual(m.sent.map((s) => s.via), ["multi"]);
+  assert.deepEqual(m.sent[0].tokens, []);
+  assert.deepEqual(m.sent[0].fids.sort(), ["fid-a", "fid-b"]);
 });
 
 test("another error on a FID send is rethrown, nothing pruned", async () => {
   const db = new MemoryFirestore();
   await seed(db, {"fcm_tokens/u1/devices/a": {fid: "fid-a"}});
   const m = fakeMessaging();
-  m.fid.send = async () => { throw {code: "messaging/internal-error"}; };
+  m.send = async () => { throw {code: "messaging/internal-error"}; };
   await assert.rejects(C.sendToUserTokens(db, m, await C.tokensForUser(db, "u1"), payload));
   assert.equal(await exists(db, "fcm_tokens/u1/devices/a"), true);
 });
 
-test("firebase-admin 14 loads on its own named app", () => {
-  const {fidMessaging} = require("../lib/fcm_fid_messaging");
-  process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "demo-tas1090";
-  const a = fidMessaging();
-  assert.equal(typeof a.send, "function");
-  assert.equal(fidMessaging(), a);
-  const {getApps} = require("firebase-admin-14/app");
-  assert.ok(getApps().some((x) => x.name === "tashil-fcm-fid"));
+test("real firebase-admin 14 splits one multicast tokens-then-fids", async () => {
+  // The order sendMulticastAndPrune matches responses by comes from
+  // firebase-admin itself; stub only the network call (sendEach).
+  const {initializeApp} = require("firebase-admin/app");
+  const {getMessaging} = require("firebase-admin/messaging");
+  const app = initializeApp({projectId: "demo-tas1097"}, "tas1097-multicast");
+  const messaging = getMessaging(app);
+  const batches = [];
+  messaging.sendEach = async (msgs) => {
+    batches.push(msgs);
+    return {
+      successCount: 0, failureCount: msgs.length,
+      responses: msgs.map((x) => (x.fid === "fid-dead" || x.token === "t-dead") ?
+        {success: false, error: x.fid ? deadFid : {code: "messaging/registration-token-not-registered"}} :
+        {success: true, messageId: "m"}),
+    };
+  };
+  const db = new MemoryFirestore();
+  await seed(db, {
+    "fcm_tokens/u1/devices/newdead": {fid: "fid-dead"},
+    "fcm_tokens/u1/devices/old": {token: "t-ok"},
+    "fcm_tokens/u1/devices/new": {fid: "fid-ok"},
+    "fcm_tokens/u1/devices/olddead": {token: "t-dead"},
+  });
+  const n = await C.sendMulticastAndPrune(db, messaging, await C.tokensForUser(db, "u1"), payload);
+  assert.equal(n, 2);
+  assert.equal(batches.length, 1);
+  const kinds = batches[0].map((x) => (x.fid ? "fid" : "token"));
+  assert.deepEqual(kinds, ["token", "token", "fid", "fid"]);
+  assert.equal(await exists(db, "fcm_tokens/u1/devices/olddead"), false);
+  assert.equal(await exists(db, "fcm_tokens/u1/devices/newdead"), false);
+  assert.equal(await exists(db, "fcm_tokens/u1/devices/old"), true);
+  assert.equal(await exists(db, "fcm_tokens/u1/devices/new"), true);
 });

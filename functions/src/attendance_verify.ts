@@ -13,7 +13,8 @@
  *   functions:tashil-mobile-notifications:onAttendanceLogWritten,
  *   functions:tashil-mobile-notifications:onOrgAttendanceLogWritten
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   branchRef,
@@ -21,7 +22,7 @@ import {
   verificationUpdate,
 } from "./attendance_verify_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 type Doc = Record<string, unknown> | null | undefined;
 
@@ -57,7 +58,7 @@ export async function applyAttendanceVerification(
     if (!fresh.exists) return null;
     // Recompute from the fresh data; a newer write gets its own event too.
     const update = verificationUpdate(fresh.data(), plan, branch);
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     if (plan.checkIn) update.verifiedAt = now;
     if (plan.checkOut) update.checkOutVerifiedAt = now;
     tx.update(ref, update as FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>);
@@ -68,7 +69,7 @@ export async function applyAttendanceVerification(
 async function verifyAttendance(change: functions.Change<functions.firestore.DocumentSnapshot>) {
   const ref = change.after.ref;
   const written = await applyAttendanceVerification(
-    admin.firestore(),
+    getFirestore(),
     ref,
     change.before.exists ? change.before.data() : null,
     change.after.exists ? change.after.data() : null,

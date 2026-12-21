@@ -16,7 +16,8 @@ const assert = require("assert");
 const path = require("path");
 const fs = require("fs");
 const {spawnSync} = require("child_process");
-const admin = require("firebase-admin");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 
 const PROJECT = "practice-firebase-72df1";
 const ORG = "emuOrgBackfillTest";
@@ -57,10 +58,10 @@ async function seed(db) {
       companyName: "Acme Co",
     });
 
-  const day = admin.firestore.Timestamp.fromDate(
+  const day = Timestamp.fromDate(
     new Date(Date.UTC(2026, 9, 15, 8, 0, 0)),
   );
-  const outTs = admin.firestore.Timestamp.fromDate(
+  const outTs = Timestamp.fromDate(
     new Date(Date.UTC(2026, 9, 15, 17, 30, 0)),
   );
 
@@ -148,10 +149,10 @@ function runBackfill(extraArgs) {
 
 async function main() {
   mustEmulator();
-  if (admin.apps.length === 0) {
-    admin.initializeApp({projectId: PROJECT});
+  if (getApps().length === 0) {
+    initializeApp({projectId: PROJECT});
   }
-  const db = admin.firestore();
+  const db = getFirestore();
 
   console.log("Seeding synthetic data…");
   const {inRef, outRef} = await seed(db);

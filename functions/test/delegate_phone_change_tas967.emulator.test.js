@@ -5,6 +5,9 @@
  *
  *   npm run test:e2e:tas967-phone-change
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -14,12 +17,11 @@ const CO = "seed-fake-tas967-co";
 const NID = "29001010109671";
 
 test("late confirm, racing confirms and a staff edit", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas967"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas967"});
   const {confirmDelegatePhoneChange} = require("../lib/delegate_phone_change");
-  const db = admin.firestore();
-  const auth = admin.auth();
-  const ts = admin.firestore.Timestamp;
+  const db = getFirestore();
+  const auth = getAuth();
+  const ts = Timestamp;
 
   const seed = async (id, oldPhone, newPhone, pendingExtra = {}) => {
     await auth.deleteUser(id).catch(() => undefined);

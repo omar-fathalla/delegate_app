@@ -17,6 +17,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {GeoPoint, getFirestore, Timestamp} = require("firebase-admin/firestore");
 const PROJECT = "tashil-dev";
 const ORG = "seed-fake-hr-org";
 const BRANCH_ID = "seed-fake-br-alpha";
@@ -46,9 +48,8 @@ async function main() {
     console.log(`dry run: would write ${DELEGATES.length} check-ins for ${day} on ${BRANCH_NAME}`);
     return;
   }
-  const admin = require("firebase-admin");
-  admin.initializeApp({ projectId: PROJECT });
-  const db = admin.firestore();
+  initializeApp({ projectId: PROJECT });
+  const db = getFirestore();
   const branch = await db.doc(`organizations/${ORG}/branches/${BRANCH_ID}`).get();
   if (!branch.exists) throw new Error(`missing ${BRANCH_ID}; run hr-web-fake-accounts.js --apply first`);
   for (const [delegateId, companyId, h, m] of DELEGATES) {
@@ -69,7 +70,7 @@ async function main() {
       branchName: BRANCH_NAME,
       branchId: BRANCH_ID,
       phoneNumber: del.data().phoneNumber,
-      timestamp: admin.firestore.Timestamp.fromDate(at),
+      timestamp: Timestamp.fromDate(at),
       latitude: branch.data().latitude ?? 0,
       longitude: branch.data().longitude ?? 0,
       seedTag: "journey-tas393",
@@ -77,7 +78,7 @@ async function main() {
     console.log(`wrote ${id}`);
   }
 
-  const T = admin.firestore.Timestamp;
+  const T = Timestamp;
   const dayAt = (n, h) => {
     const d = new Date(now.getTime() + n * 86400000);
     d.setHours(h, 0, 0, 0);
@@ -122,7 +123,7 @@ async function main() {
         monthKey: now.toISOString().slice(0, 7), delegateName: dName, delegateUID: dUid,
         companyName: "Fake Company Alpha", companyUID: CO, organizationUID: ORG,
         photoUrl: tmpl?.photoUrl ?? "", capturedAt: dayAt(0, h), comment: "صورة تجريبية TAS-393",
-        location: new admin.firestore.GeoPoint(0, 0), ...tag,
+        location: new GeoPoint(0, 0), ...tag,
       });
       console.log(`photo ${id}`);
     }

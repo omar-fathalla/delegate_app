@@ -11,7 +11,7 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let fc;
 let jobs;
@@ -42,7 +42,7 @@ test.before(async () => {
   jobs = require("../../functions/lib/subscription_jobs.js");
   appr = require("../../functions/lib/approve_delegate_documents_logic.js");
   dup = require("../../functions/lib/check_delegate_duplicate_logic.js");
-  db = admin.firestore();
+  db = getFirestore();
   await db.doc("config/subscriptions").set({freeChainOrgUids: ["base"]});
   await db.doc("organizations/base").set({name: "Base Chain"});
   await db.doc("organizations/paid1").set({name: "Paid Chain"});

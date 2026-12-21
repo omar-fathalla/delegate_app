@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../helpers/server_unreachable_failures.dart';
+
 class _FakeBloc extends MockBloc<AdminDelegatesEvent, AdminDelegatesState>
     implements AdminDelegatesBloc {}
 
@@ -250,5 +252,45 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  // TAS-1093: offline, the load error is the data layer's «server not
+  // reached» text, in English in English and the same Arabic in Arabic.
+  group('server not reached (TAS-1093)', () {
+    void listenError() {
+      whenListen(
+        bloc,
+        const Stream<AdminDelegatesState>.empty(),
+        initialState: AdminDelegatesError(
+          message: firestoreUnreachableFailure().message,
+        ),
+      );
+    }
+
+    testWidgets('English: the error is English', (t) async {
+      useAppLanguage('en');
+      listenError();
+      await _pumpScreen(t, const Locale('en'));
+      expect(
+        find.text(
+          'No internet connection, or the server is temporarily unavailable. '
+          'Check your network.',
+        ),
+        findsOneWidget,
+      );
+      _expectNoArabic(t, 'the offline error');
+    });
+
+    testWidgets('Arabic: the error is the same Arabic text', (t) async {
+      listenError();
+      await _pumpScreen(t, const Locale('ar'));
+      expect(
+        find.text(
+          'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. '
+          'يرجى التحقق من الشبكة.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

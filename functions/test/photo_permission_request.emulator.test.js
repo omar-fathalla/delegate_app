@@ -9,6 +9,8 @@
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore \
  *     --project demo-tas905 "node --test functions/test/photo_permission_request.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -18,10 +20,9 @@ const ORG_B = "seed-fake-tas905-orgB";
 const DAY = 24 * 60 * 60 * 1000;
 
 test("requestPhotoPermission: one open permission per company, server-built doc", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas905"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas905"});
   const {requestPhotoPermission} = require("../lib/photo_permission_request");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   const setup = async (co) => {
     await db.doc(`organizations/${ORG_A}/branches/${co}-b1`).set({branchName: "Fake Alpha"});
@@ -106,7 +107,7 @@ test("requestPhotoPermission: one open permission per company, server-built doc"
     .update({status: "rejected"});
   const again = await requestPhotoPermission.run(req(co3), sup(co3));
   await db.doc(`organizations/${ORG_A}/companies/${co3}/photo_permissions/${again.permissionId}`)
-    .update({status: "approved", endDate: admin.firestore.Timestamp.fromMillis(now - 3 * DAY)});
+    .update({status: "approved", endDate: Timestamp.fromMillis(now - 3 * DAY)});
   assert.equal(await outcome(requestPhotoPermission.run(req(co3), sup(co3))), "ok");
   // ...and while one is pending, refused.
   assert.equal(await outcome(requestPhotoPermission.run(req(co3), sup(co3))),

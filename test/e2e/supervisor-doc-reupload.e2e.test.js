@@ -9,7 +9,8 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let fn;
 // TAS-23: the callables read the caller role and scope from the token claims.
@@ -82,7 +83,7 @@ async function code(promise) {
 test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   fn = require("../../functions/lib/index.js");
-  db = admin.firestore();
+  db = getFirestore();
   await db.doc("organizations/o1").set({name: "O1"});
   await db.doc("organizations/o2").set({name: "O2"});
   await db.doc("organizations/o1/companies/c1").set({name: "C1"});
@@ -95,7 +96,7 @@ test.before(async () => {
   await db.doc(delPath("o2", "c1", "d-spoof")).set(baseActive("o2", "c1", "d-spoof", [...DOCS_3]));
 });
 
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 const call = (payload) =>
   fn.supervisorReuploadDelegateDocument.run(payload, ctx("sup"));

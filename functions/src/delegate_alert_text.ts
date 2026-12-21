@@ -1,4 +1,4 @@
-import type * as admin from "firebase-admin";
+import type {DocumentData, DocumentReference, Firestore} from "firebase-admin/firestore";
 import {
   AlertText,
   geofenceAlertText,
@@ -12,9 +12,9 @@ import {
  * The name comes from the writer's membership doc when it can be read.
  */
 export async function serverGeofenceText(
-  db: admin.firestore.Firestore,
-  ref: admin.firestore.DocumentReference,
-  notification: admin.firestore.DocumentData,
+  db: Firestore,
+  ref: DocumentReference,
+  notification: DocumentData,
 ): Promise<AlertText> {
   const co = String(notification.companyUID || notification.companyId || "").trim();
   let serverName = "";

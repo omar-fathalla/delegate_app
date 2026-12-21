@@ -10,14 +10,15 @@
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:remindPendingLeaves
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {isActiveHr, isOverdue, reminderNotifications} from "./leave_reminders_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 function toMs(v: unknown): number | null {
-  return v instanceof admin.firestore.Timestamp ? v.toMillis() : null;
+  return v instanceof Timestamp ? v.toMillis() : null;
 }
 
 /** One run. Exported for the emulator test. */
@@ -43,7 +44,7 @@ export async function remindPendingLeavesRun(
       try {
         await db.collection("notifications").doc(n.id).create({
           ...n.doc,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
         sent++;
       } catch (e) {
@@ -61,7 +62,7 @@ export const remindPendingLeaves = functions
   .pubsub.schedule("every 60 minutes")
   .timeZone("Africa/Cairo")
   .onRun(async () => {
-    const res = await remindPendingLeavesRun(admin.firestore(), Date.now());
+    const res = await remindPendingLeavesRun(getFirestore(), Date.now());
     functions.logger.info("remindPendingLeaves", res);
     return null;
   });

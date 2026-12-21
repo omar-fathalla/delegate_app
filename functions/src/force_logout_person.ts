@@ -22,7 +22,8 @@
  * before the app release that calls it):
  *   functions:tashil-mobile-notifications:forceLogoutDelegatePerson
  */
-import * as admin from "firebase-admin";
+import {getAuth} from "firebase-admin/auth";
+import {FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {DelegateCandidate, validateLoginInput, extractNationalId, extractPhone} from "./delegate_login_logic";
 import {PersonMatchDeps, matchDelegatePersonDocs} from "./delegate_person_match";
@@ -39,12 +40,12 @@ import {
   writeEachIgnoringMissing,
 } from "./force_logout_logic";
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 
 /** TAS-875: the real Firestore sentinels for forceLogoutFields. */
 export const FIRESTORE_SENTINELS = {
-  serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-  deleteField: () => admin.firestore.FieldValue.delete(),
+  serverTimestamp: () => FieldValue.serverTimestamp(),
+  deleteField: () => FieldValue.delete(),
 };
 
 const MESSAGES: Record<string, string> = {
@@ -86,7 +87,7 @@ export async function forceLogoutOtherCopies(
   target: Record<string, unknown>,
   targetPath: string,
   fields: Record<string, unknown>,
-  deps: PersonMatchDeps = {db: admin.firestore(), auth: admin.auth()},
+  deps: PersonMatchDeps = {db: getFirestore(), auth: getAuth()},
 ): Promise<{updated: number; skipped: number; matched: boolean}> {
   const login = validateLoginInput(extractPhone(target), extractNationalId(target));
   if (!login.ok) return {updated: 0, skipped: 0, matched: false};
@@ -105,7 +106,7 @@ export async function forceLogoutOtherCopies(
 export async function handleForceLogoutDelegatePerson(
   data: unknown,
   ctx: ForceLogoutContext,
-  deps: PersonMatchDeps = {db: admin.firestore(), auth: admin.auth()},
+  deps: PersonMatchDeps = {db: getFirestore(), auth: getAuth()},
 ): Promise<ForceLogoutResult> {
   const auth = ctx.auth;
   if (!auth || !auth.uid || auth.token?.firebase?.sign_in_provider === "anonymous") {
@@ -173,7 +174,7 @@ export async function handleForceLogoutDelegatePerson(
       skippedCount: result.skipped.length,
       matchedPerson: matched,
       reason: input.reason,
-      timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      timestamp: FieldValue.serverTimestamp(),
       status: "executed",
       source: "forceLogoutDelegatePerson",
     });
@@ -212,7 +213,7 @@ export const forceLogoutDelegatePerson = functions
  */
 export async function clearReLoginFlags(
   profiles: DelegateCandidate[],
-  db: Db = admin.firestore(),
+  db: Db = getFirestore(),
 ): Promise<{cleared: number; skipped: number; failed: number}> {
   try {
     const paths = reLoginClearPaths(profiles);

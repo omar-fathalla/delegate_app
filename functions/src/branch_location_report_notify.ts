@@ -6,7 +6,8 @@
  * Deploy (named only, tashil-dev first, after the rules):
  *   functions:tashil-mobile-notifications:onBranchLocationReportWritten
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   Audience,
@@ -19,7 +20,7 @@ import {
   SUPER_ADMIN_ROLES,
 } from "./branch_location_report_notify_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 type UserRow = {uid: string; role?: unknown; status?: unknown; isActive?: unknown};
 
@@ -83,7 +84,7 @@ export async function notifyReport(
       try {
         await db.collection("notifications").doc(n.id).create({
           ...n.doc,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
         written++;
       } catch (e) {
@@ -99,7 +100,7 @@ export const onBranchLocationReportWritten = functions.firestore
   .document("branch_location_reports/{reportId}")
   .onWrite(async (change, context) => {
     await notifyReport(
-      admin.firestore(),
+      getFirestore(),
       context.params.reportId as string,
       context.eventId,
       change.before.exists ? change.before.data() : undefined,

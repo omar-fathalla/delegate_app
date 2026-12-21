@@ -30,7 +30,8 @@
  * and the user's written approval. Rollback restores only paths listed in
  * <backup>.deleted (what this run really deleted).
  */
-const admin = require("firebase-admin");
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const {parseArgs, assertTarget} = require("./p0-common");
 const {writeBackup, deleteGuarded, restoreBackup, checkExpect, flagValue} = require("./doc-backup");
 
@@ -152,8 +153,8 @@ function rollback(db, opts) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = assertTarget(args);
-  admin.initializeApp({projectId: project});
-  const db = admin.firestore();
+  initializeApp({projectId: project});
+  const db = getFirestore();
   const rb = flagValue(args.rest, "rollback");
   if (rb) {
     const r = await rollback(db, {file: rb, apply: args.apply, project,

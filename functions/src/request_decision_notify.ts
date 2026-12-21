@@ -7,11 +7,12 @@
  *   functions:tashil-mobile-notifications:onLeaveRequestDecided
  *   functions:tashil-mobile-notifications:onUnbindRequestDecided
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {decisionNotification, RequestKind} from "./request_decision_notify_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 /** Writes the decision notification once. Exported for the emulator test. */
 export async function notifyDecision(
@@ -26,7 +27,7 @@ export async function notifyDecision(
   try {
     await db.collection("notifications").doc(n.id).create({
       ...n.doc,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
     return true;
   } catch (e) {
@@ -39,13 +40,13 @@ export async function notifyDecision(
 export const onLeaveRequestDecided = functions.firestore
   .document("leave_requests/{requestId}")
   .onUpdate(async (change, context) => {
-    await notifyDecision(admin.firestore(), "leave", context.params.requestId as string,
+    await notifyDecision(getFirestore(), "leave", context.params.requestId as string,
       change.before.data(), change.after.data());
   });
 
 export const onUnbindRequestDecided = functions.firestore
   .document("device_unbind_requests/{requestId}")
   .onUpdate(async (change, context) => {
-    await notifyDecision(admin.firestore(), "unbind", context.params.requestId as string,
+    await notifyDecision(getFirestore(), "unbind", context.params.requestId as string,
       change.before.data(), change.after.data());
   });

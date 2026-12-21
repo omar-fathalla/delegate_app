@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {nextRate} from "./staff_accounts_logic";
 
@@ -11,8 +11,8 @@ export const STAFF_RATE_COLLECTION = "staff_setup_rate_limits";
  * its own key prefix so one limit does not lock another (TAS-504).
  */
 export async function takeStaffRate(key: string): Promise<void> {
-  const ref = admin.firestore().collection(STAFF_RATE_COLLECTION).doc(key);
-  const ok = await admin.firestore().runTransaction(async (tx) => {
+  const ref = getFirestore().collection(STAFF_RATE_COLLECTION).doc(key);
+  const ok = await getFirestore().runTransaction(async (tx) => {
     const s = await tx.get(ref);
     const next = nextRate(s.data(), Date.now());
     if (!next) return false;

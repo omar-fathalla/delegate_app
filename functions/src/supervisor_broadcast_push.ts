@@ -12,7 +12,7 @@
  * A delegate whose position is Supervisor is a plain delegate and is not a
  * recipient; only company staff (supervisor / company admin roles) are.
  */
-import type * as admin from "firebase-admin";
+import type {Firestore} from "firebase-admin/firestore";
 import {isActiveStaff} from "./staff_status";
 
 export const SUPERVISOR_BROADCAST_PREFIX = "supervisor_";
@@ -55,7 +55,7 @@ export function staffUserFrom(uid: string, get: (field: string) => unknown): Sta
 
 /** Loads the company's staff users for [companyId]. */
 export async function loadSupervisorSources(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   companyId: string,
 ): Promise<SupervisorSources> {
   const users = db.collection("users");

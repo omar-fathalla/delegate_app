@@ -22,9 +22,9 @@
  *
  * Deploy: functions:tashil-mobile-notifications:countBilledDelegateActivation
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {inferSource} from "./holds";
 import {parseDelegatePath, periodCodeAt, skipReasonForDelegate} from "./billing_cycle";
 import {isAppAddedRegistration} from "./subscription_logic";
@@ -44,7 +44,7 @@ import {
   withoutResetHold,
 } from "./billing_counter_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 type Db = FirebaseFirestore.Firestore;
 type Data = Record<string, unknown>;
@@ -246,7 +246,7 @@ export const countBilledDelegateActivation = functions
   .firestore
   .document("organizations/{orgId}/companies/{companyId}/delegates/{delegateId}")
   .onWrite(async (change, context) => {
-    await countBilledActivation(admin.firestore(), {
+    await countBilledActivation(getFirestore(), {
       path: change.after.exists ? change.after.ref.path : change.before.ref.path,
       before: change.before.exists ? (change.before.data() || {}) : null,
       after: change.after.exists ? (change.after.data() || {}) : null,

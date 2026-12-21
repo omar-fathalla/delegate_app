@@ -5,18 +5,19 @@
  *
  *   npm run test:rules:tas370-leave-reminders
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("reminds overdue pending leaves once", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas370-reminders"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas370-reminders"});
   const {remindPendingLeavesRun} = require("../lib/leave_reminders");
-  const db = admin.firestore();
+  const db = getFirestore();
   const H = 3600 * 1000;
   const now = Date.now();
-  const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
+  const ts = (ms) => Timestamp.fromMillis(ms);
   const base = {companyUID: "c1", organizationUID: "o1", delegateUid: "d1", delegateName: "Fake One", type: "annual"};
 
   await db.doc("users/hr-c1").set({role: "hr", companyUID: "c1"});

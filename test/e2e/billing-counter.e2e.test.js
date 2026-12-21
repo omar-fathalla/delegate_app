@@ -4,7 +4,8 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore, Timestamp} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let db;
 let C;
@@ -22,14 +23,14 @@ test.before(async () => {
   require("../../functions/lib/index.js");
   C = require("../../functions/lib/billing_counter.js");
   periodCode = require("../../functions/lib/billing_cycle.js").periodCodeAt(NOW);
-  db = admin.firestore();
+  db = getFirestore();
   await db.doc("config/subscriptions").set({freeChainOrgUids: ["fat"]});
   for (const [org, co] of [["x", "c1"], ["fat", "c2"], ["x", "c2"], ["x", "c3"]]) {
     await db.doc(`organizations/${org}`).set({name: org});
     await db.doc(`organizations/${org}/companies/${co}`).set({name: co, totalApprovedDelegates: 0});
   }
 });
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 test("off (no flag): nothing written, only the outcome", async () => {
   const r = await run(delPath("x", "c1", "u-off"), {status: "pending"}, web("u-off"));
@@ -56,7 +57,7 @@ test("after a web reset (audit) or an app reset (marker) the same period counts 
   const p = delPath("x", "c1", "u2");
   assert.equal((await run(p, {status: "pending"}, web("u2"))).outcome, "counted");
   await db.collection("delegate_status_audit_logs").add({type: "billing_cycle_reset", organizationUID: "x",
-    at: admin.firestore.Timestamp.fromMillis(NOW.getTime() + 1000)});
+    at: Timestamp.fromMillis(NOW.getTime() + 1000)});
   const later = new Date(NOW.getTime() + 2000);
   assert.equal((await C.countBilledActivation(db, {path: p, before: {status: "suspended"}, after: web("u2"),
     eventId: "ev-web-reset", now: later})).outcome, "counted");
@@ -124,11 +125,11 @@ test("a company in two non-Fathalla chains: only a reset of the counted chain op
   assert.equal((await go("y1", 0, "xy-1")).outcome, "counted");
   // y2 alone resets, the delegate comes back in y2: still counted in y1 this period.
   await db.collection("delegate_status_audit_logs").add({type: "billing_cycle_reset", organizationUID: "y2",
-    at: admin.firestore.Timestamp.fromMillis(T(1000).getTime())});
+    at: Timestamp.fromMillis(T(1000).getTime())});
   assert.equal((await go("y2", 2000, "xy-2")).outcome, "already_counted");
   // y1 (where it was counted) resets: the next return counts once, wherever it is.
   await db.collection("delegate_status_audit_logs").add({type: "billing_cycle_reset", organizationUID: "y1",
-    at: admin.firestore.Timestamp.fromMillis(T(3000).getTime())});
+    at: Timestamp.fromMillis(T(3000).getTime())});
   assert.equal((await go("y2", 4000, "xy-3")).outcome, "counted");
   assert.equal((await go("y1", 5000, "xy-4")).outcome, "already_counted");
   assert.equal(await company("y1", "c9") + await company("y2", "c9"), 2);
@@ -204,7 +205,7 @@ test("a company that joins Fathalla mid-period stays counted in its old chain un
   // The company gets a Fathalla copy, Fathalla alone resets, the delegate comes back.
   await db.doc("organizations/fat/companies/c7").set({name: "c7", totalApprovedDelegates: 0});
   await db.collection("delegate_status_audit_logs").add({type: "billing_cycle_reset", organizationUID: "fat",
-    at: admin.firestore.Timestamp.fromMillis(NOW.getTime() + 1000)});
+    at: Timestamp.fromMillis(NOW.getTime() + 1000)});
   assert.equal((await go("w1", 2000, "join-2")).outcome, "already_counted");
   // Next period: counted on the Fathalla copy.
   const next = new Date(NOW.getTime() + 200 * 24 * 3600 * 1000);

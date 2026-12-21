@@ -43,6 +43,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const PROJECT = "tashil-dev";
 const ORG = "org_dev_test";
 const CO = "co_dev_test";
@@ -170,15 +172,14 @@ async function main() {
     throw new Error(`refusing: --project must be ${PROJECT}`);
   }
   const apply = process.argv.includes("--apply");
-  const admin = require("firebase-admin");
-  admin.initializeApp({ projectId: PROJECT });
-  const db = admin.firestore();
+  initializeApp({ projectId: PROJECT });
+  const db = getFirestore();
   if (!apply) {
     console.log(`dry run: would reset 2 tasks, 1 penalty and 1 notification for ${DEL}`);
     await checkJourneyPreconditions(db, Date.now());
     return;
   }
-  const T = admin.firestore.Timestamp;
+  const T = Timestamp;
   const now = new Date();
   const dayAt = (n, h) => {
     const d = new Date(now.getTime() + n * 86400000);

@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {DocumentData, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {PRIVILEGED_ALERT_ROLE_VALUES} from "./delegate_profile_edit_logic";
 import {claimBackedCaller} from "./staff_claims";
@@ -36,7 +36,7 @@ export function companyNotifyCallerAllowed(
   return companyUID !== "" && COMPANY_NOTIFY_ROLES.has(role);
 }
 
-function notifyTargetEligible(data: admin.firestore.DocumentData): boolean {
+function notifyTargetEligible(data: DocumentData): boolean {
   const status = str(data.status).toLowerCase();
   if (status === "suspended" || status === "deleted" || status === "inactive") {
     return false;
@@ -52,7 +52,7 @@ function notifyTargetEligible(data: admin.firestore.DocumentData): boolean {
  * Returns uid + phone + role only — never full user documents.
  */
 export async function listGlobalNotifyStaffRows(
-  db: admin.firestore.Firestore,
+  db: Firestore,
 ): Promise<GlobalNotifyStaffRow[]> {
   const snap = await db.collection("users").where("role", "in", [
     ...GLOBAL_NOTIFY_TARGET_ROLES,
@@ -78,7 +78,7 @@ export const listGlobalNotifyStaff = functions
     if (!context.auth) {
       throw new functions.https.HttpsError("unauthenticated", "Sign in required.");
     }
-    const db = admin.firestore();
+    const db = getFirestore();
     // TAS-23: role and scope from the token claims, not the users doc.
     const caller = claimBackedCaller((await db.collection("users").doc(context.auth.uid).get()).data(), context.auth.token);
     if (!companyNotifyCallerAllowed(caller)) {

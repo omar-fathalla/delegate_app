@@ -5,6 +5,8 @@
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore \
  *     --project demo-tas372 "node --test functions/test/attendance_qr.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -14,10 +16,9 @@ const CO = "seed-fake-tas372-co";
 
 test("signed QR, regenerate makes the old print void, integrity marked", {skip: !live}, async () => {
   process.env.ATTENDANCE_QR_KEY = "emulator-only-key";
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas372"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas372"});
   const {delegateCheckIn, delegateCheckOut, branchAttendanceQr} = require("../lib/attendance_callables");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   await db.doc(`organizations/${ORG}/branches/b1`)
     .set({branchName: "Fake Alpha", location: {latitude: 30.0444, longitude: 31.2357}, geofenceRadius: 100});
@@ -102,10 +103,9 @@ test("signed QR, regenerate makes the old print void, integrity marked", {skip: 
 test("no QR: refused in a QR chain online, marked offline, marked on a location chain", {skip: !live},
   async () => {
     process.env.ATTENDANCE_QR_KEY = "emulator-only-key";
-    const admin = require("firebase-admin");
-    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas372"});
+    if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas372"});
     const {delegateCheckIn, delegateCheckOut, branchAttendanceQr} = require("../lib/attendance_callables");
-    const db = admin.firestore();
+    const db = getFirestore();
     const QR_ORG = "seed-fake-tas458-qr-org";
     const LOC_ORG = "seed-fake-tas458-loc-org";
     const at = {location: {latitude: 30.0444, longitude: 31.2357}, geofenceRadius: 100};

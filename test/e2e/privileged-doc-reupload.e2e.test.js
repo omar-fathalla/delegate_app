@@ -4,7 +4,9 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
+const {getStorage} = require("../../functions/node_modules/firebase-admin/lib/storage");
 
 let fn;
 // TAS-23: the callables read the caller role and scope from the token claims.
@@ -22,7 +24,7 @@ let storageUrl;
 const delPath = (org, co, uid) => `organizations/${org}/companies/${co}/delegates/${uid}`;
 
 function patchStorageExists() {
-  const storage = admin.storage();
+  const storage = getStorage();
   const origBucket = storage.bucket.bind(storage);
   storage.bucket = (name) => {
     const bucket = origBucket(name);
@@ -64,8 +66,8 @@ test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   fn = require("../../functions/lib/index.js");
   patchStorageExists();
-  db = admin.firestore();
-  BUCKET = admin.storage().bucket().name;
+  db = getFirestore();
+  BUCKET = getStorage().bucket().name;
   storageUrl = (uid, file) =>
     `https://firebasestorage.googleapis.com/v0/b/${BUCKET}/o/delegate_documents%2F${uid}%2F${file}?alt=media`;
 
@@ -106,7 +108,7 @@ test.before(async () => {
   });
 });
 
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 const callTech = (payload) =>
   fn.privilegedReuploadDelegateDocument.run(payload, ctx("tech"));
