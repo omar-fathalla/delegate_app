@@ -254,6 +254,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorNetwork => 'لا يوجد اتصال بالإنترنت.';
 
   @override
+  String get serverUnreachableNetwork =>
+      'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.';
+
+  @override
+  String get serverUnreachableDeadline =>
+      'استغرق الاتصال بالخادم وقتاً أطول من المعتاد. يرجى التحقق من جودة الشبكة وإعادة المحاولة.';
+
+  @override
+  String get serverUnreachableTimeout =>
+      'انتهت مهلة الاتصال بالخادم. يرجى التحقق من الإنترنت.';
+
+  @override
   String get errorLocation => 'لم يتم العثور على موقعك.';
 
   @override
