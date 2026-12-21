@@ -114,6 +114,7 @@
     "test:rules:tas666-delete-request": "bash scripts/emulators_exec.sh --only firestore --project demo-tas666-rules \"node --test test/rules/tas666-delete-request.test.js\"",
     "test:rules:tas968-969-notif-read-guards": "bash scripts/emulators_exec.sh --only firestore --project demo-tas968-rules \"node --test test/rules/tas968-969-notif-read-guards.test.js\"",
     "test:rules:tas667": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas667 \"node --test test/rules/tas667-profile-delete-steps.test.js\"",
+    "test:rules:tas1003": "bash scripts/emulators_exec.sh --only firestore --project demo-tas1003 \"node --test test/rules/tas1003-chain-admin-delegates-list.test.js\"",
     "test:e2e:tas1074-request-owner": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas1074 \"node --test functions/test/tas1074_request_owner.emulator.test.js\"",
     "test:e2e:tas818-nid-dash": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas818 \"node --test functions/test/national_id_update_dash.emulator.test.js\"",
     "test:e2e:tas492-admins": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas492 \"node --test functions/test/approve_delegate_documents_admins.emulator.test.js\"",

@@ -1029,6 +1029,13 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
               icon: Icons.how_to_reg_rounded,
               title: l10n.hrShellSubscriptionsTitle,
             ),
+            // TAS-1003: the chain admin's own delegates (list → profile).
+            if (chainAdminMenuIncludesDelegates(widget.delegate))
+              buildPopupItem(
+                value: manageDelegatesMenuValue,
+                icon: Icons.groups_rounded,
+                title: l10n.companyDelegates,
+              ),
             if (canCreateSubscriptionRenewal(
               role: widget.delegate.role,
               companyUID: widget.delegate.companyUID,
