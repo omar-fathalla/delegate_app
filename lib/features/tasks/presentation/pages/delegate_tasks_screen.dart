@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_widgets.dart';
 import 'package:delegate_app/core/messages/delegate_message_view.dart';
 import 'package:delegate_app/core/design/widgets/summary_card.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
@@ -398,6 +399,9 @@ class _TaskCard extends StatelessWidget {
 
     final next = switch (task.status) {
       TaskStatus.pending => TaskStatus.inProgress,
+      // TAS-1105: no quick «تم» while required steps are left; the details
+      // screen says which.
+      TaskStatus.inProgress when !task.checklistAllowsDone => null,
       TaskStatus.inProgress => TaskStatus.completed,
       _ => null,
     };
@@ -441,6 +445,11 @@ class _TaskCard extends StatelessWidget {
       subtitle: task.description,
       labels: [
         _StatusSmallChip(status: task.status),
+        if (task.hasChecklist)
+          TaskChecklistProgressLabel(
+            key: ValueKey('task_checklist_progress_${task.uid}'),
+            items: task.checklist,
+          ),
         if (task.priority == TaskPriority.high && open)
           SummaryLabel(
             l10n.high,
