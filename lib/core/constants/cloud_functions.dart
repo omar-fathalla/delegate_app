@@ -11,6 +11,11 @@ abstract final class CloudCallableNames {
       'approveCompanyDeductionRequest';
   static const settleCompanyBalance = 'settleCompanyBalance';
 
+  /// TAS-984: the super admin's «محتاج مراجعة» queue (paid requests with
+  /// needsReview) and its decision {requestId, action: refunded | credit}.
+  static const listNeedsReviewRequests = 'listNeedsReviewRequests';
+  static const resolveNeedsReviewRequest = 'resolveNeedsReviewRequest';
+
   /// TAS-727: {freeChainOnly}: is the company only in free chains (its new
   /// delegates are free)?
   static const getCompanySubscriptionTerms = 'getCompanySubscriptionTerms';
