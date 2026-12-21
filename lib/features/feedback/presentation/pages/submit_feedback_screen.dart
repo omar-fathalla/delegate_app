@@ -109,7 +109,7 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
         child: BlocBuilder<FeedbackBloc, FeedbackState>(
           builder: (context, state) {
             if (state is FeedbackSubmitting) {
-              return const Center(child: LoadingIndicator());
+              return const Center(child: TashilLoadingIndicator());
             }
 
             // TAS-960: the send button ends the page, with no FAB or

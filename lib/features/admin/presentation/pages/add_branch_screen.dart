@@ -390,7 +390,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
       }
 
       // 2. Native geocoding fallback
-      final locations = await locationFromAddress(clean);
+      final locations = await Geocoding().locationFromAddress(clean);
       if (locations.isNotEmpty) {
         final loc = locations.first;
         final newLatLng = LatLng(loc.latitude, loc.longitude);

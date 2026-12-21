@@ -7,11 +7,12 @@ import 'package:material_ui/material_ui.dart';
 /// M3 Expressive **loading indicator**
 /// (m3.material.io/components/loading-indicator/guidelines).
 ///
-/// Flutter ships the parts (the official [MaterialShapes] and
-/// [MaterialShapeBorder], which morphs one shape into another) but not the
-/// widget yet, so this one only arranges them the way Compose's
-/// `LoadingIndicator` does: it morphs through seven Material shapes while
-/// it rotates. Replace with Flutter's widget once it ships.
+/// Built from the official parts ([MaterialShapes] and [MaterialShapeBorder],
+/// which morphs one shape into another), arranged the way Compose's
+/// `LoadingIndicator` does: it morphs through seven Material shapes while it
+/// rotates. material_ui 1.14 now ships its own `LoadingIndicator`; this one
+/// was renamed `TashilLoadingIndicator` (TAS-1070) so the two names do not
+/// clash. Moving the screens to the official widget is a follow-up ticket.
 ///
 /// When to use (from the guidelines):
 /// * under 200ms: show nothing (see [DelayedLoadingIndicator]);
@@ -20,8 +21,8 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// [contained] puts it on a `primaryContainer` circle, for use on top of
 /// content (pull to refresh, over images).
-class LoadingIndicator extends StatefulWidget {
-  const LoadingIndicator({
+class TashilLoadingIndicator extends StatefulWidget {
+  const TashilLoadingIndicator({
     super.key,
     this.size = 48,
     this.contained = false,
@@ -34,10 +35,10 @@ class LoadingIndicator extends StatefulWidget {
   final String semanticsLabel;
 
   @override
-  State<LoadingIndicator> createState() => _LoadingIndicatorState();
+  State<TashilLoadingIndicator> createState() => _LoadingIndicatorState();
 }
 
-class _LoadingIndicatorState extends State<LoadingIndicator>
+class _LoadingIndicatorState extends State<TashilLoadingIndicator>
     with TickerProviderStateMixin {
   // Same order as Compose's LoadingIndicatorDefaults.IndeterminateIndicatorPolygons.
   static final _shapes = [
@@ -163,7 +164,7 @@ class _LoadingIndicatorState extends State<LoadingIndicator>
 }
 
 /// Shows nothing for the first [delay] (200ms, M3: "under 200ms, no
-/// indicator"), then a [LoadingIndicator]. Use it for any wait whose length
+/// indicator"), then a [TashilLoadingIndicator]. Use it for any wait whose length
 /// is unknown, so quick loads don't flash an indicator.
 class DelayedLoadingIndicator extends StatefulWidget {
   const DelayedLoadingIndicator({
@@ -203,6 +204,6 @@ class _DelayedLoadingIndicatorState extends State<DelayedLoadingIndicator> {
 
   @override
   Widget build(BuildContext context) => _visible
-      ? LoadingIndicator(size: widget.size, contained: widget.contained)
+      ? TashilLoadingIndicator(size: widget.size, contained: widget.contained)
       : SizedBox.square(dimension: widget.size);
 }

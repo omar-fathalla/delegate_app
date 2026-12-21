@@ -47,7 +47,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(LoadingIndicator), findsOneWidget);
+    expect(find.byType(TashilLoadingIndicator), findsOneWidget);
     expect(find.text('جاري البحث...'), findsOneWidget);
   });
 

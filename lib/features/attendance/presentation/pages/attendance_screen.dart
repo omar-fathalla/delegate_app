@@ -1554,7 +1554,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                           const SizedBox.square(
                             dimension: 72,
                             child: Center(
-                              child: LoadingIndicator(
+                              child: TashilLoadingIndicator(
                                 key: Key('attendance_locating'),
                                 size: 56,
                                 contained: true,
@@ -2014,7 +2014,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       padding: EdgeInsetsDirectional.symmetric(
                         vertical: TashilSpacing.xxl,
                       ),
-                      child: Center(child: LoadingIndicator()),
+                      child: Center(child: TashilLoadingIndicator()),
                     )
                   : const SizedBox(height: 100);
             }

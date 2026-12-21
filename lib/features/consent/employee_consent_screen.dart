@@ -323,7 +323,7 @@ class _EmployeeConsentGateViewState extends State<EmployeeConsentGateView> {
       builder: (context, record, _) {
         if (record?.allowsApp ?? false) return widget.child;
         if (_loading) {
-          return const Scaffold(body: Center(child: LoadingIndicator()));
+          return const Scaffold(body: Center(child: TashilLoadingIndicator()));
         }
         if (_notNow) {
           return EmployeeConsentLimitedScreen(
