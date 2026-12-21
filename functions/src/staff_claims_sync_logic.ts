@@ -131,12 +131,24 @@ export function sameStaffClaims(a: StaffClaims | null, b: StaffClaims | null): b
 export function claimsWritten(claims: Data, want: StaffClaims): boolean {
   const c = claims || {};
   return c.role === want.role && str(c.orgId) === want.orgId && str(c.organizationId) === want.organizationId &&
-    str(c.companyId) === want.companyId;
+    str(c.companyId) === want.companyId && !DELEGATE_ID_CLAIM_KEYS.some((k) => k in c);
 }
 
-/** Existing claims with the staff keys replaced (other keys, e.g. mfaGraceUntil, kept). */
+/**
+ * TAS-541 (Grok 4 on PR c): delegate id claims a staff token must not carry.
+ * Once the rules stop accepting the raw uid, isSelfId() names the caller by
+ * the delegateId claim, so a delegate who became staff and kept it would
+ * lose its own uid paths (delegate_requests/{uid}, completions, proofs).
+ * Dropped here instead of a role check in the rules, which costs expressions
+ * on every own-id read (TAS-105 budget).
+ */
+export const DELEGATE_ID_CLAIM_KEYS = ["delegateId", "delegateIds"] as const;
+
+/** Existing claims with the staff keys replaced (other keys, e.g. mfaGraceUntil, kept; delegate id claims dropped). */
 export function mergeStaffClaims(existing: Data, want: StaffClaims): Record<string, unknown> {
-  return {...(existing || {}), ...want};
+  const out: Record<string, unknown> = {...(existing || {}), ...want};
+  for (const k of DELEGATE_ID_CLAIM_KEYS) delete out[k];
+  return out;
 }
 
 /** Existing claims without the staff keys. */
