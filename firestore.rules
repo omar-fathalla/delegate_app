@@ -353,8 +353,13 @@ service cloud.firestore {
     // puts it in the delegateId claim; a token without it (old token, staff)
     // falls back to the Auth uid. Today both are the same id; phase 1 gives
     // new logins a different uid (dlg_<hash>), so own-id checks read this.
+    // TAS-541 (Grok 4): the delegateId claim names the caller only on a
+    // delegate token, like DelegateIdentity.fromClaims; a staff account that
+    // still carries an old delegateId claim is its uid.
     function myDelegateId() {
-      return request.auth.token.get('delegateId', request.auth.uid);
+      return rawClaim('role') == 'delegate'
+          ? request.auth.token.get('delegateId', request.auth.uid)
+          : request.auth.uid;
     }
 
     // TAS-28 / TAS-541 phase 2: id names the caller through myDelegateId()
