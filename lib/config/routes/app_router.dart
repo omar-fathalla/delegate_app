@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/services/push_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
+import 'package:delegate_app/config/routes/role_route_guard.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
@@ -366,7 +367,11 @@ final appRouter = GoRouter(
           state: state,
           child: BlocProvider(
             create: (_) => di.sl<AdminFeedbackBloc>(),
-            child: const AdminFeedbacksScreen(),
+            // TAS-1000: a typed address opens it only for its role.
+            child: RoleGuardedRoute(
+              allowed: adminFeedbacksRouteRoles,
+              child: (_) => const AdminFeedbacksScreen(),
+            ),
           ),
         );
       },
@@ -377,20 +382,18 @@ final appRouter = GoRouter(
         final organizationUID = state.extra as String?;
         return AppMotionPage.sharedAxis(
           state: state,
-          child: CompanySearchScreen(organizationUID: organizationUID),
+          // TAS-1000: a typed address opens it only for its roles.
+          child: RoleGuardedRoute(
+            allowed: companySearchRouteRoles,
+            child: (_) => CompanySearchScreen(organizationUID: organizationUID),
+          ),
         );
       },
     ),
-    GoRoute(
-      path: '/marketing/search',
-      pageBuilder: (context, state) {
-        final organizationUID = state.extra as String?;
-        return AppMotionPage.sharedAxis(
-          state: state,
-          child: marketingSearchShell(organizationUID: organizationUID),
-        );
-      },
-    ),
+    // TAS-1000: no `/marketing/search` route. Every entry opens the search
+    // with Navigator.push, so the route only served a typed address, which
+    // reached delegate search and the profile delete for any role. An old
+    // link now shows RouteNotFoundScreen (TAS-359).
     GoRoute(
       path: '/user-profile',
       pageBuilder: (context, state) {

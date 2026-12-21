@@ -35,17 +35,36 @@ import 'package:delegate_app/features/penalties/presentation/widgets/supervisor_
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 
+/// TAS-1003: a chain admin sees their own chain only: no chain filter, no
+/// «إضافة مندوب» (that form is the company supervisor's), and no read of
+/// every `organizations` doc for the filter.
+bool adminDelegatesChainScoped(Delegate admin) =>
+    admin.role == UserRole.organizationAdmin;
+
 /// The list load for a company admin / supervisor (every chain of their
 /// company) or a chain admin (their chain). TAS-642: the caller's chain copy
 /// of a delegate wins, so the card shows and acts on that copy.
+///
+/// TAS-1003: a chain admin always stays in their chain. With a `companyUID`
+/// too, only that company of their chain (the same scope as their badges);
+/// before, a `companyUID` sent the load to that company in every chain.
 @visibleForTesting
-LoadCompanyDelegates loadCompanyDelegatesFor(Delegate admin) =>
-    LoadCompanyDelegates(
-      organizationUID: admin.companyUID.isNotEmpty ? '' : admin.organizationUID,
+LoadCompanyDelegates loadCompanyDelegatesFor(Delegate admin) {
+  if (adminDelegatesChainScoped(admin)) {
+    return LoadCompanyDelegates(
+      organizationUID: admin.organizationUID,
       companyUID: admin.companyUID,
       preferOrganizationUID: admin.organizationUID,
       keepListOnReload: true,
     );
+  }
+  return LoadCompanyDelegates(
+    organizationUID: admin.companyUID.isNotEmpty ? '' : admin.organizationUID,
+    companyUID: admin.companyUID,
+    preferOrganizationUID: admin.organizationUID,
+    keepListOnReload: true,
+  );
+}
 
 class AdminDelegatesScreen extends StatelessWidget {
   final Delegate adminDelegate;
@@ -54,6 +73,18 @@ class AdminDelegatesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // TAS-1003: a chain admin with no chain on the account has no scope; an
+    // empty organization would load every chain, so show nothing instead.
+    if (adminDelegatesChainScoped(adminDelegate) &&
+        adminDelegate.organizationUID.trim().isEmpty) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: EmptyState(
+          icon: Icons.people_outline_rounded,
+          title: AppLocalizations.of(context)!.noDelegatesFound,
+        ),
+      );
+    }
     return BlocProvider(
       create: (_) =>
           sl<AdminDelegatesBloc>()..add(loadCompanyDelegatesFor(adminDelegate)),
@@ -76,10 +107,12 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
   String? _selectedOrgUID;
   List<Map<String, String>> _availableOrganizations = [];
 
+  bool get _chainScoped => adminDelegatesChainScoped(widget.adminDelegate);
+
   @override
   void initState() {
     super.initState();
-    _loadOrganizations();
+    if (!_chainScoped) _loadOrganizations();
   }
 
   Future<void> _loadOrganizations() async {
@@ -239,24 +272,27 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
 
           // TAS-627: inside AdminMainScreen the FAB is drawn on the shell
           // Scaffold, so a snackbar that stays until closed floats above it.
-          final Widget fab = FloatingActionButton.extended(
-            onPressed: () async {
-              final result = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      AddDelegateFormScreen(supervisor: widget.adminDelegate),
-                ),
-              );
-              if (result == true && context.mounted) {
-                AdminDelegatesBloc.clearCache();
-                context.read<AdminDelegatesBloc>().add(
-                  loadCompanyDelegatesFor(widget.adminDelegate),
+          final Widget? fab = _chainScoped
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => AddDelegateFormScreen(
+                          supervisor: widget.adminDelegate,
+                        ),
+                      ),
+                    );
+                    if (result == true && context.mounted) {
+                      AdminDelegatesBloc.clearCache();
+                      context.read<AdminDelegatesBloc>().add(
+                        loadCompanyDelegatesFor(widget.adminDelegate),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.person_add_rounded),
+                  label: Text(l10n.addDelegate),
                 );
-              }
-            },
-            icon: const Icon(Icons.person_add_rounded),
-            label: Text(l10n.addDelegate),
-          );
           final shellHosted = ShellFabHost.maybeOf(context) != null;
           final scaffold = Scaffold(
             body: Column(
@@ -332,14 +368,16 @@ class _AdminDelegatesViewState extends State<AdminDelegatesView> {
                       // ── Filters (TAS-640): chain menu across the width,
                       // status chips under it. Side by side they were half
                       // wide and cut the text (TAS-388 / TAS-815 / TAS-816).
-                      const SizedBox(height: TashilSpacing.sm),
-                      _ChainFilterMenu(
-                        selectedOrgUID: _selectedOrgUID,
-                        orgsMap: orgsMap,
-                        allDelegates: allDelegates,
-                        onSelected: (uid) =>
-                            setState(() => _selectedOrgUID = uid),
-                      ),
+                      if (!_chainScoped) ...[
+                        const SizedBox(height: TashilSpacing.sm),
+                        _ChainFilterMenu(
+                          selectedOrgUID: _selectedOrgUID,
+                          orgsMap: orgsMap,
+                          allDelegates: allDelegates,
+                          onSelected: (uid) =>
+                              setState(() => _selectedOrgUID = uid),
+                        ),
+                      ],
                       const SizedBox(height: TashilSpacing.sm),
                       _StatusFilterChips(
                         selected: _selectedStatus,
