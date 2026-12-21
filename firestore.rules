@@ -3742,7 +3742,11 @@ service cloud.firestore {
           'refusedAfterReversal', 'duplicatePayments', 'partialReversals',
           // TAS-666: written by onDeleteDelegateRequestCreated and
           // approveDelegateDeleteRequest only.
-          'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview'];
+          'deleteApproverOrgUids', 'deleteCheck', 'deleteCheckAt', 'deleteReview',
+          // TAS-984: the super admin's «محتاج مراجعة» decision, written by
+          // resolveNeedsReviewRequest only (a forged one would silence the
+          // Paymob refund flag and hide the request from the tab).
+          'reviewResolution'];
       }
 
       function orgCompanyCheckKeysLocked() {
