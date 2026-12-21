@@ -1315,32 +1315,31 @@ return !(assigned is string) || assigned == '' ? false
 'marketingPromotion', 'marketing_promotion',
 'marketing-promotion', 'marketingpromotion']
 && proofSectorCoOk(taskCo, ud))
-: assigned == request.auth.uid && role in [
+: proofDelegateIn(taskCo) && ownsDelegateId(assigned)
+|| assigned == request.auth.uid && role in [
 'delegate', 'promoter', 'field_delegate', 'field-delegate',
 'marketing', 'marketingPromotion', 'marketing_promotion',
 'marketing-promotion', 'marketingpromotion',
 'branches_marketing_manager', 'branches-marketing-manager',
 'branches_marketing', 'branchesMarketingManager',
 'branches-marketing', 'branchesmarketingmanager']
-? proofStaffCoOk(taskCo, ud)
-: proofDelegateIn(taskCo) && ownsDelegateId(assigned);
+&& proofStaffCoOk(taskCo, ud);
 }
 function proofWriteOk() {
 let task = proofTask();
 let taskCo = task.get('companyId', '');
 let data = request.resource.data;
-let uid = uploaderUid;
 let ud = taskUserData();
 return task.get('status', '') != 'cancelled'
 && taskCo is string && taskCo != ''
 && data.keys().hasOnly(
 ['uploadedBy', 'uploadedByName', 'companyUID', 'taskId', 'imagePaths'])
-&& data.get('uploadedBy', '') == uid
+&& data.get('uploadedBy', '') == uploaderUid
 && data.get('companyUID', '') == taskCo
 && data.get('taskId', taskId) == taskId
 && proofNameOk(data)
 && proofPathsOk(data.get('imagePaths', null),
-'^task_proof/' + taskCo + '/' + uid + '/proof_' + uid + '_[^_]+$')
+'^task_proof/' + taskCo + '/' + uploaderUid + '/proof_' + uploaderUid + '_[^_]+$')
 && proofAssignedOk(task.get('assignedTo', ''), taskCo, ud)
 && !proofCallerBlocked(taskCo, ud);
 }
