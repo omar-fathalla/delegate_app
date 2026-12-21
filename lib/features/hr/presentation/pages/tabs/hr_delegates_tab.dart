@@ -1,12 +1,12 @@
 import 'package:delegate_app/features/hr/data/hr_leave_settings_writer.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
+import 'package:delegate_app/core/services/sensitive_clipboard.dart';
 
 import 'package:delegate_app/core/widgets/app_avatar.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -130,15 +130,19 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
     }
   }
 
-  void _copyNationalId(String nationalId) {
+  // TAS-943: national ID and phone are personal data, so they are copied as
+  // sensitive (Android 13+ hides them in the clipboard preview).
+  Future<void> _copyNationalId(String nationalId) async {
     if (nationalId.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: nationalId));
+    await SensitiveClipboard.copy(nationalId);
+    if (!mounted) return;
     AppSnackBar.showSuccess(context, _l10n.hrTabsNationalIdCopied);
   }
 
-  void _copyPhoneNumber(String phone) {
+  Future<void> _copyPhoneNumber(String phone) async {
     if (phone.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: phone));
+    await SensitiveClipboard.copy(phone);
+    if (!mounted) return;
     AppSnackBar.showSuccess(context, _l10n.hrTabsPhoneCopied);
   }
 
@@ -241,7 +245,11 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
         }
       },
       itemBuilder: (_) => [
-        item(_DelegateAction.profile, Icons.person_rounded, _l10n.hrTabsViewProfile),
+        item(
+          _DelegateAction.profile,
+          Icons.person_rounded,
+          _l10n.hrTabsViewProfile,
+        ),
         item(
           _DelegateAction.attendance,
           Symbols.fact_check_rounded,
@@ -261,7 +269,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
   }
 
   void _openAddDelegate() {
-    final open = HRDelegatesTab.debugOpenAddDelegate ?? openAdminHomeAddDelegate;
+    final open =
+        HRDelegatesTab.debugOpenAddDelegate ?? openAdminHomeAddDelegate;
     open(context, widget.hrDelegate);
   }
 
@@ -362,14 +371,18 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             ? HrStatusColors.of(
                                 context,
                               ).success.withValues(alpha: 0.08)
-                            : HrStatusColors.of(context).warning.withValues(alpha: 0.1),
+                            : HrStatusColors.of(
+                                context,
+                              ).warning.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(HrRadius.card),
                         border: Border.all(
                           color: isEnabled
                               ? HrStatusColors.of(
                                   context,
                                 ).success.withValues(alpha: 0.25)
-                              : HrStatusColors.of(context).warning.withValues(alpha: 0.35),
+                              : HrStatusColors.of(
+                                  context,
+                                ).warning.withValues(alpha: 0.35),
                         ),
                       ),
                       child: Row(
@@ -391,7 +404,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                               children: [
                                 Text(
                                   isEnabled
-                                      ? _l10n.hrTabsAnnualLeaveEnabledQuota(quota)
+                                      ? _l10n.hrTabsAnnualLeaveEnabledQuota(
+                                          quota,
+                                        )
                                       : _l10n.hrTabsWeeklyLeaveOnly,
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
@@ -520,7 +535,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         ),
                       )
                     : const Icon(Icons.check_rounded, size: 18),
-                label: Text(isSaving ? _l10n.hrTabsSaving : _l10n.hrTabsSaveChanges),
+                label: Text(
+                  isSaving ? _l10n.hrTabsSaving : _l10n.hrTabsSaveChanges,
+                ),
                 onPressed: isSaving
                     ? null
                     : () async {
@@ -680,7 +697,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                         ),
                         TashilConnectedButtonItem<DelegateStatus?>(
                           value: DelegateStatus.active,
-                          label: activeCount > 0 ? _l10n.hrTabsActiveCount(activeCount) : _l10n.active,
+                          label: activeCount > 0
+                              ? _l10n.hrTabsActiveCount(activeCount)
+                              : _l10n.active,
                           icon: Icons.check_circle_outline_rounded,
                           activeColor: HrStatusColors.of(context).success,
                         ),
@@ -896,9 +915,7 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
           borderRadius: BorderRadius.circular(HrRadius.pill),
         ),
       ),
-      backgroundColor: WidgetStatePropertyAll(
-        colorScheme.surfaceContainerHigh,
-      ),
+      backgroundColor: WidgetStatePropertyAll(colorScheme.surfaceContainerHigh),
       textStyle: WidgetStatePropertyAll(
         textTheme.bodyLarge?.copyWith(fontSize: HrFont.titleMedium),
       ),
@@ -1002,7 +1019,10 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
             else ...[
               searchBar,
               const SizedBox(height: 12),
-              Align(alignment: AlignmentDirectional.centerStart, child: filters),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: filters,
+              ),
             ],
             const SizedBox(height: 12),
             Row(
@@ -1380,7 +1400,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                     HrStatusChip(
                       key: Key('hr_delegate_leave_${delegate.uid}'),
                       label: annual
-                          ? _l10n.hrTabsAnnualQuotaChip(delegate.annualLeaveQuota)
+                          ? _l10n.hrTabsAnnualQuotaChip(
+                              delegate.annualLeaveQuota,
+                            )
                           : _l10n.hrTabsWeeklyOnly,
                       tone: annual ? HrStatusTone.success : HrStatusTone.info,
                       icon: annual
@@ -1538,7 +1560,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             final statusColor = isActive
                                 ? HrStatusColors.of(context).success
                                 : HrStatusColors.of(context).danger;
-                            final statusText = isActive ? _l10n.active : _l10n.hrTabsSuspended;
+                            final statusText = isActive
+                                ? _l10n.active
+                                : _l10n.hrTabsSuspended;
 
                             final posName = _l10n.hrTabsDelegatePromoter;
 
@@ -1638,7 +1662,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(
-                                            child: SelectableText(
+                                            // TAS-943: plain Text, so a long-press
+                                            // copy cannot skip the sensitive copy.
+                                            child: Text(
                                               delegate.nationalityID.isNotEmpty
                                                   ? delegate.nationalityID
                                                   : '—',
@@ -1659,7 +1685,8 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                                 Icons.copy_rounded,
                                                 size: 14,
                                               ),
-                                              tooltip: _l10n.hrTabsCopyNationalId,
+                                              tooltip:
+                                                  _l10n.hrTabsCopyNationalId,
                                               visualDensity:
                                                   VisualDensity.compact,
                                               padding: EdgeInsets.zero,
@@ -1687,7 +1714,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(
-                                            child: SelectableText(
+                                            // TAS-943: plain Text, so a long-press
+                                            // copy cannot skip the sensitive copy.
+                                            child: Text(
                                               delegate.phoneNumber.isNotEmpty
                                                   ? delegate.phoneNumber
                                                   : '—',
@@ -1981,7 +2010,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                             const SizedBox(width: 4),
                             Text(
                               delegate.isAnnualLeaveEnabled
-                                  ? _l10n.hrTabsAnnualQuotaShort(delegate.annualLeaveQuota)
+                                  ? _l10n.hrTabsAnnualQuotaShort(
+                                      delegate.annualLeaveQuota,
+                                    )
                                   : _l10n.hrTabsWeeklyOnlyTrial,
                               style: TextStyle(
                                 fontSize: HrFont.labelSmall,
@@ -2167,7 +2198,9 @@ class _HRDelegatesTabState extends State<HRDelegatesTab> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        delegate.isAnnualLeaveEnabled ? _l10n.hrTabsAnnual : _l10n.hrTabsWeekly,
+                        delegate.isAnnualLeaveEnabled
+                            ? _l10n.hrTabsAnnual
+                            : _l10n.hrTabsWeekly,
                         style: TextStyle(
                           fontSize: HrFont.labelSmall,
                           fontWeight: FontWeight.bold,

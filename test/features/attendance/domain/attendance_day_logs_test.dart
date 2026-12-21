@@ -115,4 +115,15 @@ void main() {
       ['in'],
     );
   });
+
+  test('TAS-944: 20:00 + 01:00 with no link closes yesterday', () {
+    final logs = [
+      _log('in', 'check_in', DateTime(2026, 11, 28, 20)),
+      _log('out', 'check_out', DateTime(2026, 11, 29, 1)),
+    ];
+    for (final now in [at2am, DateTime(2026, 11, 29, 8)]) {
+      expect(_ids(logsForDay(logs, today, now)), isEmpty);
+      expect(_ids(logsForDay(logs, yesterday, now)), ['in', 'out']);
+    }
+  });
 }

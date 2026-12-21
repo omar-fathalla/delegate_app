@@ -33,7 +33,8 @@ class CompanyChainRequestsPanel extends StatefulWidget {
   static Key rejectKey(String id) => Key('company_chain_reject_$id');
 
   @override
-  State<CompanyChainRequestsPanel> createState() => _CompanyChainRequestsPanelState();
+  State<CompanyChainRequestsPanel> createState() =>
+      _CompanyChainRequestsPanelState();
 }
 
 class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
@@ -46,12 +47,19 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
   @override
   void initState() {
     super.initState();
-    if (widget.requestsOverride == null && canReviewCompanyChainRequests(widget.reviewer)) {
-      _stream = watchPendingCompanyChainRequests(firestore: _db, reviewer: widget.reviewer);
+    if (widget.requestsOverride == null &&
+        canReviewCompanyChainRequests(widget.reviewer)) {
+      _stream = watchPendingCompanyChainRequests(
+        firestore: _db,
+        reviewer: widget.reviewer,
+      );
     }
   }
 
-  Future<void> _decide(List<CompanyChainRequest> list, {required bool approve}) async {
+  Future<void> _decide(
+    List<CompanyChainRequest> list, {
+    required bool approve,
+  }) async {
     String reason = '';
     if (!approve) {
       final r = await _askReason();
@@ -67,9 +75,18 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
     for (final r in list) {
       try {
         if (approve) {
-          await approveCompanyChainRequest(firestore: _db, request: r, reviewer: widget.reviewer);
+          await approveCompanyChainRequest(
+            firestore: _db,
+            request: r,
+            reviewer: widget.reviewer,
+          );
         } else {
-          await rejectCompanyChainRequest(firestore: _db, request: r, reviewer: widget.reviewer, reason: reason);
+          await rejectCompanyChainRequest(
+            firestore: _db,
+            request: r,
+            reviewer: widget.reviewer,
+            reason: reason,
+          );
         }
         ok++;
       } on CompanyChainUnavailableError {
@@ -114,7 +131,10 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
             decoration: InputDecoration(hintText: l10n.chainReqReasonHint),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.cancel),
+            ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
               child: Text(l10n.chainReqReject),
@@ -127,7 +147,8 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.requestsOverride != null) return _build(context, widget.requestsOverride!);
+    if (widget.requestsOverride != null)
+      return _build(context, widget.requestsOverride!);
     final stream = _stream;
     if (stream == null) return const SizedBox.shrink();
     return StreamBuilder<List<CompanyChainRequest>>(
@@ -162,15 +183,26 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
               padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
               child: Row(
                 children: [
-                  Icon(Symbols.add_business_rounded, color: cs.primary, size: 22),
+                  Icon(
+                    Symbols.add_business_rounded,
+                    color: cs.primary,
+                    size: 22,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       l10n.chainReqPanelTitle(all.length),
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: HrFont.body),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: HrFont.body,
+                      ),
                     ),
                   ),
-                  Icon(_expanded ? Symbols.expand_less_rounded : Symbols.expand_more_rounded),
+                  Icon(
+                    _expanded
+                        ? Symbols.expand_less_rounded
+                        : Symbols.expand_more_rounded,
+                  ),
                 ],
               ),
             ),
@@ -182,7 +214,8 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 children: [
-                  for (final entry in byCompany.entries) _companyGroup(cs, entry.value),
+                  for (final entry in byCompany.entries)
+                    _companyGroup(cs, entry.value),
                 ],
               ),
             ),
@@ -207,17 +240,31 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
         children: [
           Row(
             children: [
-              Icon(Symbols.domain_rounded, size: 18, color: cs.onSurfaceVariant),
+              Icon(
+                Symbols.domain_rounded,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(first.companyName.isEmpty ? first.companyUID : first.companyName,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(
-                      l10n.chainReqCompanyLine(list.length, first.supervisorName),
-                      style: TextStyle(fontSize: HrFont.labelMedium, color: cs.onSurfaceVariant),
+                      first.companyName.isEmpty
+                          ? first.companyUID
+                          : first.companyName,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      l10n.chainReqCompanyLine(
+                        list.length,
+                        first.supervisorName,
+                      ),
+                      style: TextStyle(
+                        fontSize: HrFont.labelMedium,
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -246,15 +293,23 @@ class _CompanyChainRequestsPanelState extends State<CompanyChainRequestsPanel> {
                   IconButton(
                     key: CompanyChainRequestsPanel.rejectKey(r.id),
                     tooltip: l10n.chainReqReject,
-                    onPressed: _busy.contains(r.id) ? null : () => _decide([r], approve: false),
+                    onPressed: _busy.contains(r.id)
+                        ? null
+                        : () => _decide([r], approve: false),
                     icon: Icon(Symbols.close_rounded, color: cs.error),
                   ),
                   IconButton.filled(
                     key: CompanyChainRequestsPanel.approveKey(r.id),
                     tooltip: l10n.chainReqApprove,
-                    onPressed: _busy.contains(r.id) ? null : () => _decide([r], approve: true),
+                    onPressed: _busy.contains(r.id)
+                        ? null
+                        : () => _decide([r], approve: true),
                     icon: _busy.contains(r.id)
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Symbols.check_rounded),
                   ),
                 ],

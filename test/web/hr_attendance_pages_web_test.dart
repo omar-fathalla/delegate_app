@@ -113,8 +113,12 @@ Map<String, dynamic> _adjustment(String uid, String name, String reason) {
 Future<FakeFirebaseFirestore> _adjustmentsStore() async {
   final fs = FakeFirebaseFirestore();
   final logs = fs.collection(kAttendanceAdjustmentLogsCollection);
-  await logs.doc('a1').set(_adjustment('fake-d1', 'مندوب تجريبي أول', 'نسيان الانصراف'));
-  await logs.doc('a2').set(_adjustment('fake-d2', 'مندوب تجريبي ثان', 'خطأ في الجهاز'));
+  await logs
+      .doc('a1')
+      .set(_adjustment('fake-d1', 'مندوب تجريبي أول', 'نسيان الانصراف'));
+  await logs
+      .doc('a2')
+      .set(_adjustment('fake-d2', 'مندوب تجريبي ثان', 'خطأ في الجهاز'));
   return fs;
 }
 
@@ -134,7 +138,9 @@ class _MockQuery extends Mock implements Query<Map<String, dynamic>> {}
   final coll = _MockCollection();
   final query = _MockQuery();
   var listens = 0;
-  when(() => db.collection(kAttendanceAdjustmentLogsCollection)).thenReturn(coll);
+  when(
+    () => db.collection(kAttendanceAdjustmentLogsCollection),
+  ).thenReturn(coll);
   when(
     () => coll.where(any(), isEqualTo: any(named: 'isEqualTo')),
   ).thenReturn(query);
@@ -160,7 +166,10 @@ class _MockQuery extends Mock implements Query<Map<String, dynamic>> {}
 /// The wide web shell's content area: a nested navigator with a host.
 Widget _shellHost({required String parentTitle, required Widget tab}) {
   final key = GlobalKey<NavigatorState>();
-  return MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+  return MaterialApp(
+    localizationsDelegates: appLocalizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    locale: const Locale('ar'),
     home: Directionality(
       textDirection: TextDirection.rtl,
       child: Row(
@@ -195,7 +204,6 @@ Widget _opener() => Builder(
     ),
   ),
 );
-
 
 /// TAS-443: one finished session with every warning label at once: offline
 /// check-in and check-out with an untrusted time, and a check-out 1234 m
@@ -313,7 +321,10 @@ void main() {
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: Scaffold(body: _opener()),
@@ -391,7 +402,10 @@ void main() {
       final fs = await _adjustmentsStore();
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fs;
 
-      Widget build(HrAdjustmentsDelegateFilter? filter) => MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      Widget build(HrAdjustmentsDelegateFilter? filter) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: HRAttendanceAdjustmentsScreen(
@@ -403,7 +417,9 @@ void main() {
       );
 
       await t.pumpWidget(
-        build(HrAdjustmentsDelegateFilter(uid: 'fake-d1', name: 'مندوب تجريبي أول')),
+        build(
+          HrAdjustmentsDelegateFilter(uid: 'fake-d1', name: 'مندوب تجريبي أول'),
+        ),
       );
       await t.pumpAndSettle();
 
@@ -427,7 +443,9 @@ void main() {
 
       // A new request from the shell applies the filter again.
       await t.pumpWidget(
-        build(HrAdjustmentsDelegateFilter(uid: 'fake-d2', name: 'مندوب تجريبي ثان')),
+        build(
+          HrAdjustmentsDelegateFilter(uid: 'fake-d2', name: 'مندوب تجريبي ثان'),
+        ),
       );
       await t.pumpAndSettle();
       expect(chip, findsOneWidget);
@@ -443,7 +461,10 @@ void main() {
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fs;
 
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRAttendanceAdjustmentsScreen(
@@ -464,10 +485,12 @@ void main() {
       await t.tap(dropdown);
       await t.pumpAndSettle();
       await t.tap(
-        find.descendant(
-          of: find.byType(MenuItemButton),
-          matching: find.text('نسيان الانصراف'),
-        ).last,
+        find
+            .descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.text('نسيان الانصراف'),
+            )
+            .last,
       );
       await t.pumpAndSettle();
 
@@ -476,7 +499,6 @@ void main() {
       expect(t.takeException(), isNull);
     });
   });
-
 
   group('TAS-443: offline and outside labels wrap, never cut', () {
     const offline = 'حضور وانصراف بدون إنترنت (الوقت غير مؤكد)';
@@ -510,7 +532,10 @@ void main() {
           final lines = boxes.map((b) => b.top.round()).toSet();
           expect(lines.length, greaterThan(1));
         }
-        expect(find.byKey(const Key('hr_attendance_offline_in-w')), findsOneWidget);
+        expect(
+          find.byKey(const Key('hr_attendance_offline_in-w')),
+          findsOneWidget,
+        );
         _expectWholeText(t, offline);
         _expectWholeText(t, outside);
         _expectWholeText(t, 'QR للمراجعة');
@@ -532,7 +557,10 @@ void main() {
           await t.tap(find.text('open'));
         } else {
           await t.pumpWidget(
-            MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+            MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('ar'),
               home: Directionality(
                 textDirection: TextDirection.rtl,
                 child: HRDelegateAttendanceDetailScreen(
@@ -576,33 +604,39 @@ void main() {
     // 800 px is the narrowest table layout; the default test font is much
     // wider than Cairo, like a wider fallback font in a browser.
     for (final size in const [Size(800, 900), Size(1024, 900)]) {
-      testWidgets('table: no overflow at ${size.width.toInt()} px (default font)', (
-        t,
-      ) async {
-        _webDesktop(t, size: size);
-        final fs = await _attendanceStore();
-        HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
+      testWidgets(
+        'table: no overflow at ${size.width.toInt()} px (default font)',
+        (t) async {
+          _webDesktop(t, size: size);
+          final fs = await _attendanceStore();
+          HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
-        await t.pumpWidget(
-          MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
-            home: Directionality(
-              textDirection: TextDirection.rtl,
-              child: HRDelegateAttendanceDetailScreen(
-                delegate: _subject,
-                hrDelegate: _hr,
+          await t.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('ar'),
+              home: Directionality(
+                textDirection: TextDirection.rtl,
+                child: HRDelegateAttendanceDetailScreen(
+                  delegate: _subject,
+                  hrDelegate: _hr,
+                ),
               ),
             ),
-          ),
-        );
-        await t.pumpAndSettle();
+          );
+          await t.pumpAndSettle();
 
-        final label = find.byKey(const Key('hr_attendance_status_badge_label'));
-        expect(label, findsWidgets);
-        final text = t.widget<Text>(label.first);
-        expect(text.overflow, TextOverflow.ellipsis);
-        expect(text.maxLines, 1);
-        expect(t.takeException(), isNull);
-      });
+          final label = find.byKey(
+            const Key('hr_attendance_status_badge_label'),
+          );
+          expect(label, findsWidgets);
+          final text = t.widget<Text>(label.first);
+          expect(text.overflow, TextOverflow.ellipsis);
+          expect(text.maxLines, 1);
+          expect(t.takeException(), isNull);
+        },
+      );
     }
   });
 
@@ -661,7 +695,10 @@ void main() {
 
     Future<BuildContext> pump(WidgetTester t, DateTime month) async {
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRDelegateAttendanceDetailScreen(
@@ -708,7 +745,10 @@ void main() {
       final context = await pump(t, DateTime(2026, 10));
       final cs = Theme.of(context).colorScheme;
       // TAS-602: the colour comes from the theme, not a hand-picked shade.
-      expect(badge(t, 'in-done').color, HrStatusColors.of(context).successContainer);
+      expect(
+        badge(t, 'in-done').color,
+        HrStatusColors.of(context).successContainer,
+      );
       expect(badge(t, 'in-auto').color, cs.secondaryContainer);
     });
   });
@@ -728,9 +768,17 @@ void main() {
     ]) {
       test('check-in at $at', () {
         final ruleFrom = DateTime(at.year, at.month, at.day);
-        for (final later in const [Duration.zero, Duration(seconds: 2), Duration(minutes: 5)]) {
+        for (final later in const [
+          Duration.zero,
+          Duration(seconds: 2),
+          Duration(minutes: 5),
+        ]) {
           expect(
-            MissingCheckOutRule.isRunning(checkIn: at, now: at.add(later), ruleFrom: ruleFrom),
+            MissingCheckOutRule.isRunning(
+              checkIn: at,
+              now: at.add(later),
+              ruleFrom: ruleFrom,
+            ),
             isTrue,
           );
         }
@@ -738,7 +786,10 @@ void main() {
         // after it was a past day.
         if (at.hour == 23) {
           expect(
-            MissingCheckOutRule.isRunning(checkIn: at, now: at.add(const Duration(seconds: 2))),
+            MissingCheckOutRule.isRunning(
+              checkIn: at,
+              now: at.add(const Duration(seconds: 2)),
+            ),
             isFalse,
           );
         }
@@ -772,9 +823,11 @@ void main() {
         expect(
           RegExp(r':\s*\d+(\.\d+)?\s*,\s*$', multiLine: true)
               .allMatches(code)
-              .where((m) => code
-                  .substring(code.lastIndexOf('\n', m.start) + 1, m.start)
-                  .contains('fontSize'))
+              .where(
+                (m) => code
+                    .substring(code.lastIndexOf('\n', m.start) + 1, m.start)
+                    .contains('fontSize'),
+              )
               .isEmpty,
           isTrue,
           reason: '$signature has a raw font size in a ternary',
@@ -798,7 +851,10 @@ void main() {
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fake.db;
 
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRAttendanceAdjustmentsScreen(
@@ -856,7 +912,10 @@ void main() {
       final fs = await _warningsStore();
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRDelegateAttendanceDetailScreen(
@@ -876,7 +935,10 @@ void main() {
       final fs = await _adjustmentsStore();
       HRAttendanceAdjustmentsScreen.debugFirestore = () => fs;
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRAttendanceAdjustmentsScreen(
@@ -904,7 +966,10 @@ void main() {
       HRDelegateAttendanceDetailScreen.debugFirestore = () => fs;
 
       await t.pumpWidget(
-        MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ar'),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: HRDelegateAttendanceDetailScreen(

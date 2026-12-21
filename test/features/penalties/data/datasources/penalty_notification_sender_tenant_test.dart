@@ -15,8 +15,7 @@ void main() {
     late FakeFirebaseFirestore firestore;
 
     Future<List<Map<String, dynamic>>> notifications() async =>
-        (await firestore.collection('notifications').get())
-            .docs
+        (await firestore.collection('notifications').get()).docs
             .map((d) => d.data())
             .toList();
 
@@ -81,20 +80,27 @@ void main() {
       final sent = await notifications();
       expect(sent, isNotEmpty);
       expect(sent.every((n) => n['companyUID'] == 'seed-fake-co-a'), isTrue);
-      expect(sent.every((n) => n['organizationUID'] == 'seed-fake-org'), isTrue);
+      expect(
+        sent.every((n) => n['organizationUID'] == 'seed-fake-org'),
+        isTrue,
+      );
     });
   });
 
   group('DeviceBindingService.callerTenantFields', () {
     test('keeps the caller own org and company, drops empty and "all"', () {
       expect(
-        DeviceBindingService.callerTenantFields(
-            {'organizationUID': 'org-1', 'companyUID': 'co-1'}),
+        DeviceBindingService.callerTenantFields({
+          'organizationUID': 'org-1',
+          'companyUID': 'co-1',
+        }),
         {'organizationUID': 'org-1', 'companyUID': 'co-1'},
       );
       expect(
-        DeviceBindingService.callerTenantFields(
-            {'organizationId': 'org-2', 'companyUID': ''}),
+        DeviceBindingService.callerTenantFields({
+          'organizationId': 'org-2',
+          'companyUID': '',
+        }),
         {'organizationUID': 'org-2'},
       );
       expect(

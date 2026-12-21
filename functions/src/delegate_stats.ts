@@ -21,7 +21,8 @@
  *
  * Deploy: functions:tashil-mobile-notifications:onDelegateStatsWrite
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, Firestore, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
 import {
@@ -33,14 +34,14 @@ import {
   planDelegateStats,
 } from "./delegate_stats_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 export const STATS_EVENTS_COLLECTION = "_delegate_stats_events";
 const MAX_EVENT_AGE_MS = 60 * 60 * 1000;
 const EVENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const ALREADY_EXISTS = 6;
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 
 /** Applies one delegate write. Returns what it did (for logs and tests). */
 export async function applyDelegateStats(
@@ -54,14 +55,14 @@ export async function applyDelegateStats(
   const plan = planDelegateStats(before, after, companyId);
   if (!plan.org.length && !plan.company.length) return "noop";
 
-  const inc = (v: number) => admin.firestore.FieldValue.increment(v);
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const inc = (v: number) => FieldValue.increment(v);
+  const now = FieldValue.serverTimestamp();
   const batch = db.batch();
   batch.create(db.collection(STATS_EVENTS_COLLECTION).doc(eventId.replace(/\//g, "_")), {
     orgId,
     companyId,
     at: now,
-    expireAt: admin.firestore.Timestamp.fromMillis(Date.now() + EVENT_TTL_MS),
+    expireAt: Timestamp.fromMillis(Date.now() + EVENT_TTL_MS),
   });
   const write = (path: string, deltas: Delta[], extra: Record<string, unknown>) => {
     if (!deltas.length) return;
@@ -102,7 +103,7 @@ export const onDelegateStatsWrite = onDocumentWritten(
     const {orgId, companyId, delegateId} = event.params;
     const before = event.data?.before?.exists ? event.data.before.data() : null;
     const after = event.data?.after?.exists ? event.data.after.data() : null;
-    const result = await applyDelegateStats(admin.firestore(), event.id, orgId, companyId, before, after);
+    const result = await applyDelegateStats(getFirestore(), event.id, orgId, companyId, before, after);
     if (result !== "noop") logger.info("delegateStats", {orgId, companyId, delegateId, result});
   },
 );

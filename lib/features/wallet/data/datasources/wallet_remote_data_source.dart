@@ -8,7 +8,10 @@ abstract class WalletRemoteDataSource {
   Stream<UserWalletModel?> streamUserWallet(String userId);
   Stream<List<UserWalletModel>> streamAllWallets();
   Stream<List<WalletTransactionModel>> streamUserTransactions(String userId);
-  Future<void> toggleWalletStatus({required String userId, required bool isEnabled});
+  Future<void> toggleWalletStatus({
+    required String userId,
+    required bool isEnabled,
+  });
   Future<void> deleteWallet({required String userId});
   Future<void> updateMonthlyAllocation({
     required String userId,
@@ -56,7 +59,9 @@ abstract class WalletRemoteDataSource {
   });
   Stream<double> streamMonthlyAllocationsTotal(String periodKey);
   Future<List<Map<String, String>>> searchUsers(String query);
-  Stream<CollectionsRemainingMetrics> streamCollectionsRemainingMetrics({String? periodKey});
+  Stream<CollectionsRemainingMetrics> streamCollectionsRemainingMetrics({
+    String? periodKey,
+  });
 }
 
 class CollectionsRemainingMetrics {
@@ -81,7 +86,7 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
   final FirebaseFirestore _firestore;
 
   WalletRemoteDataSourceImpl({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   CollectionReference get _walletsRef => _firestore.collection('user_wallets');
 
@@ -96,11 +101,12 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
 
   @override
   Stream<List<UserWalletModel>> streamAllWallets() {
-    return _walletsRef
-        .orderBy('updatedAt', descending: true)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs.map((doc) => UserWalletModel.fromFirestore(doc)).toList();
+    return _walletsRef.orderBy('updatedAt', descending: true).snapshots().map((
+      snapshot,
+    ) {
+      return snapshot.docs
+          .map((doc) => UserWalletModel.fromFirestore(doc))
+          .toList();
     });
   }
 
@@ -113,14 +119,17 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => WalletTransactionModel.fromFirestore(doc))
-          .toList();
-    });
+          return snapshot.docs
+              .map((doc) => WalletTransactionModel.fromFirestore(doc))
+              .toList();
+        });
   }
 
   @override
-  Future<void> toggleWalletStatus({required String userId, required bool isEnabled}) async {
+  Future<void> toggleWalletStatus({
+    required String userId,
+    required bool isEnabled,
+  }) async {
     await _walletsRef.doc(userId).set({
       'isWalletEnabled': isEnabled,
       'updatedAt': FieldValue.serverTimestamp(),
@@ -129,9 +138,16 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
 
   @override
   Future<void> deleteWallet({required String userId}) async {
-    final transSnap = await _walletsRef.doc(userId).collection('transactions').get();
+    final transSnap = await _walletsRef
+        .doc(userId)
+        .collection('transactions')
+        .get();
     // TAS-81: more than 500 transactions used to fail the whole delete.
-    await commitInChunks(_firestore, transSnap.docs, (b, doc) => b.delete(doc.reference));
+    await commitInChunks(
+      _firestore,
+      transSnap.docs,
+      (b, doc) => b.delete(doc.reference),
+    );
     await _walletsRef.doc(userId).delete();
   }
 
@@ -170,8 +186,12 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
       }
 
       final data = docSnapshot.data() as Map<String, dynamic>;
-      final currentBalance = (data['currentBalance'] as num?)?.toDouble() ?? 0.0;
-      final newBalance = (currentBalance + deltaAmount).clamp(0.0, double.infinity);
+      final currentBalance =
+          (data['currentBalance'] as num?)?.toDouble() ?? 0.0;
+      final newBalance = (currentBalance + deltaAmount).clamp(
+        0.0,
+        double.infinity,
+      );
 
       // 1. Update wallet balance
       transaction.update(walletDocRef, {
@@ -190,7 +210,9 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         'balanceAfter': newBalance,
         'notes': reason.trim().isNotEmpty
             ? reason.trim()
-            : (deltaAmount >= 0 ? 'تعديل يدوي بالزيادة' : 'تعديل يدوي بالإنقاص'),
+            : (deltaAmount >= 0
+                  ? 'تعديل يدوي بالزيادة'
+                  : 'تعديل يدوي بالإنقاص'),
         'createdBy': adminUid,
         'createdByName': adminName,
         'createdAt': FieldValue.serverTimestamp(),
@@ -216,16 +238,21 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
       }
 
       final data = docSnapshot.data() as Map<String, dynamic>;
-      final monthlyAllocation = (data['monthlyAllocation'] as num?)?.toDouble() ?? 0.0;
+      final monthlyAllocation =
+          (data['monthlyAllocation'] as num?)?.toDouble() ?? 0.0;
       final renewalAmount = (customAmount != null && customAmount > 0)
           ? customAmount
           : monthlyAllocation;
       if (renewalAmount <= 0) {
-        throw Exception('يرجى إدخال مبلغ صحيح للإضافة أو تحديد الاستحقاق الشهري بالمحفظة أولاً');
+        throw Exception(
+          'يرجى إدخال مبلغ صحيح للإضافة أو تحديد الاستحقاق الشهري بالمحفظة أولاً',
+        );
       }
 
-      final currentBalance = (data['currentBalance'] as num?)?.toDouble() ?? 0.0;
-      final totalAllocated = (data['totalAllocated'] as num?)?.toDouble() ?? 0.0;
+      final currentBalance =
+          (data['currentBalance'] as num?)?.toDouble() ?? 0.0;
+      final totalAllocated =
+          (data['totalAllocated'] as num?)?.toDouble() ?? 0.0;
       final newBalance = currentBalance + renewalAmount;
       final newTotalAllocated = totalAllocated + renewalAmount;
 
@@ -293,35 +320,33 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         currentBalance = (data['currentBalance'] as num?)?.toDouble() ?? 0.0;
         totalAllocated = (data['totalAllocated'] as num?)?.toDouble() ?? 0.0;
         totalPaid = (data['totalPaid'] as num?)?.toDouble() ?? 0.0;
-        existingMonthly = (data['monthlyAllocation'] as num?)?.toDouble() ?? 0.0;
+        existingMonthly =
+            (data['monthlyAllocation'] as num?)?.toDouble() ?? 0.0;
       }
 
       final newBalance = currentBalance + amount;
       final newTotalAllocated = totalAllocated + amount;
-      final finalMonthly = monthlyAllocation ?? (existingMonthly > 0 ? existingMonthly : 0.0);
+      final finalMonthly =
+          monthlyAllocation ?? (existingMonthly > 0 ? existingMonthly : 0.0);
 
       // 1. Update user wallet document
-      transaction.set(
-        walletDocRef,
-        {
-          'userId': userId,
-          'userName': userName,
-          'userPhone': userPhone,
-          'userRole': userRole,
-          'companyName': companyName,
-          'companyUID': companyUID,
-          'currentBalance': newBalance,
-          'totalAllocated': newTotalAllocated,
-          'totalPaid': totalPaid,
-          'monthlyAllocation': finalMonthly,
-          'isWalletEnabled': true, // Auto-enable upon allocation
-          'isInternalOnly': isInternalOnly,
-          'lastPeriodKey': periodKey,
-          'updatedAt': FieldValue.serverTimestamp(),
-          'updatedBy': adminUid,
-        },
-        SetOptions(merge: true),
-      );
+      transaction.set(walletDocRef, {
+        'userId': userId,
+        'userName': userName,
+        'userPhone': userPhone,
+        'userRole': userRole,
+        'companyName': companyName,
+        'companyUID': companyUID,
+        'currentBalance': newBalance,
+        'totalAllocated': newTotalAllocated,
+        'totalPaid': totalPaid,
+        'monthlyAllocation': finalMonthly,
+        'isWalletEnabled': true, // Auto-enable upon allocation
+        'isInternalOnly': isInternalOnly,
+        'lastPeriodKey': periodKey,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': adminUid,
+      }, SetOptions(merge: true));
 
       // 2. Add transaction history in subcollection
       final transRef = walletDocRef.collection('transactions').doc();
@@ -332,7 +357,9 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         'balanceBefore': currentBalance,
         'balanceAfter': newBalance,
         'periodKey': periodKey,
-        'notes': note.trim().isNotEmpty ? note.trim() : 'تخصيص مستحقات من الرصيد المتبقي',
+        'notes': note.trim().isNotEmpty
+            ? note.trim()
+            : 'تخصيص مستحقات من الرصيد المتبقي',
         'createdBy': adminUid,
         'createdByName': adminName,
         'createdAt': FieldValue.serverTimestamp(),
@@ -404,7 +431,8 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
       }
 
       final data = docSnapshot.data() as Map<String, dynamic>;
-      final currentBalance = (data['currentBalance'] as num?)?.toDouble() ?? 0.0;
+      final currentBalance =
+          (data['currentBalance'] as num?)?.toDouble() ?? 0.0;
       final totalPaid = (data['totalPaid'] as num?)?.toDouble() ?? 0.0;
       final docInternalOnly = (data['isInternalOnly'] as bool?) ?? true;
 
@@ -412,7 +440,9 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
       shouldSendNotification = !(isInternalOnly ?? docInternalOnly);
 
       if (amount <= 0 || amount > currentBalance) {
-        throw Exception('المبلغ المطلوب صرفه غير صالح أو أكبر من رصيد المحفظة الحالي ($currentBalance ج.م)');
+        throw Exception(
+          'المبلغ المطلوب صرفه غير صالح أو أكبر من رصيد المحفظة الحالي ($currentBalance ج.م)',
+        );
       }
 
       final newBalance = (currentBalance - amount).clamp(0.0, double.infinity);
@@ -434,7 +464,9 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         'amount': amount,
         'balanceBefore': currentBalance,
         'balanceAfter': newBalance,
-        'notes': note.trim().isNotEmpty ? note.trim() : 'تسوية وصرف مستحقات (تم التحصيل)',
+        'notes': note.trim().isNotEmpty
+            ? note.trim()
+            : 'تسوية وصرف مستحقات (تم التحصيل)',
         'createdBy': adminUid,
         'createdByName': adminName,
         'createdAt': FieldValue.serverTimestamp(),
@@ -478,13 +510,13 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         .collection('allocations')
         .snapshots()
         .map((snapshot) {
-      double total = 0.0;
-      for (var doc in snapshot.docs) {
-        final amt = (doc.data()['amount'] as num?)?.toDouble() ?? 0.0;
-        total += amt;
-      }
-      return total;
-    });
+          double total = 0.0;
+          for (var doc in snapshot.docs) {
+            final amt = (doc.data()['amount'] as num?)?.toDouble() ?? 0.0;
+            total += amt;
+          }
+          return total;
+        });
   }
 
   String _normalizePhone(String phone) {
@@ -518,18 +550,32 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
     final resultsMap = <String, Map<String, String>>{};
 
     // إضافة مستخدم للنتائج مع ضمان توفير كل من id و uid
-    void addUserDoc(String id, Map<String, dynamic> data, {String defaultRole = ''}) {
+    void addUserDoc(
+      String id,
+      Map<String, dynamic> data, {
+      String defaultRole = '',
+    }) {
       if (resultsMap.containsKey(id)) return;
-      final name = (data['displayName'] ??
-              data['fullName'] ??
-              data['name'] ??
-              '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}')
+      final name =
+          (data['displayName'] ??
+                  data['fullName'] ??
+                  data['name'] ??
+                  '${data['firstName'] ?? ''} ${data['lastName'] ?? ''}')
+              .toString()
+              .trim();
+      final phone =
+          (data['phoneNumber'] ?? data['phone'] ?? data['mobile'] ?? '')
+              .toString()
+              .trim();
+      final role = (data['role'] ?? data['position'] ?? defaultRole)
           .toString()
           .trim();
-      final phone = (data['phoneNumber'] ?? data['phone'] ?? data['mobile'] ?? '').toString().trim();
-      final role = (data['role'] ?? data['position'] ?? defaultRole).toString().trim();
-      final company = (data['companyName'] ?? data['organizationName'] ?? '').toString().trim();
-      final companyId = (data['companyUID'] ?? data['organizationUID'] ?? '').toString().trim();
+      final company = (data['companyName'] ?? data['organizationName'] ?? '')
+          .toString()
+          .trim();
+      final companyId = (data['companyUID'] ?? data['organizationUID'] ?? '')
+          .toString()
+          .trim();
 
       resultsMap[id] = {
         'id': id,
@@ -547,19 +593,29 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
       final digits = cleanQuery.replaceAll(RegExp(r'[^\d]'), '');
       if (digits.length >= 3) {
         final normalizedPhone = _normalizePhone(cleanQuery);
-        final normalizedDigits = normalizedPhone.replaceAll(RegExp(r'[^\d]'), '');
+        final normalizedDigits = normalizedPhone.replaceAll(
+          RegExp(r'[^\d]'),
+          '',
+        );
 
         String core10 = '';
-        if (normalizedDigits.length == 10 && RegExp(r'^1[0125]').hasMatch(normalizedDigits)) {
+        if (normalizedDigits.length == 10 &&
+            RegExp(r'^1[0125]').hasMatch(normalizedDigits)) {
           core10 = normalizedDigits;
-        } else if (normalizedDigits.length == 11 && normalizedDigits.startsWith('0')) {
+        } else if (normalizedDigits.length == 11 &&
+            normalizedDigits.startsWith('0')) {
           core10 = normalizedDigits.substring(1);
-        } else if (normalizedDigits.length >= 12 && normalizedDigits.startsWith('20')) {
+        } else if (normalizedDigits.length >= 12 &&
+            normalizedDigits.startsWith('20')) {
           core10 = normalizedDigits.substring(2);
-        } else if (normalizedDigits.length >= 14 && normalizedDigits.startsWith('0020')) {
+        } else if (normalizedDigits.length >= 14 &&
+            normalizedDigits.startsWith('0020')) {
           core10 = normalizedDigits.substring(4);
         } else if (digits.length >= 10) {
-          final stripped = digits.replaceFirst(RegExp(r'^(0020|20|\+20|\+2|0)'), '');
+          final stripped = digits.replaceFirst(
+            RegExp(r'^(0020|20|\+20|\+2|0)'),
+            '',
+          );
           if (stripped.length == 10) {
             core10 = stripped;
           }
@@ -588,28 +644,34 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
           if (p.isEmpty) continue;
 
           // 1. users: phoneNumber
-          phoneFutures.add(_firestore
-              .collection('users')
-              .where('phoneNumber', isEqualTo: p)
-              .limit(5)
-              .get()
-              .then((snap) {
-            for (var doc in snap.docs) {
-              addUserDoc(doc.id, doc.data());
-            }
-          }).catchError((_) => null));
+          phoneFutures.add(
+            _firestore
+                .collection('users')
+                .where('phoneNumber', isEqualTo: p)
+                .limit(5)
+                .get()
+                .then((snap) {
+                  for (var doc in snap.docs) {
+                    addUserDoc(doc.id, doc.data());
+                  }
+                })
+                .catchError((_) => null),
+          );
 
           // 2. users: phone
-          phoneFutures.add(_firestore
-              .collection('users')
-              .where('phone', isEqualTo: p)
-              .limit(5)
-              .get()
-              .then((snap) {
-            for (var doc in snap.docs) {
-              addUserDoc(doc.id, doc.data());
-            }
-          }).catchError((_) => null));
+          phoneFutures.add(
+            _firestore
+                .collection('users')
+                .where('phone', isEqualTo: p)
+                .limit(5)
+                .get()
+                .then((snap) {
+                  for (var doc in snap.docs) {
+                    addUserDoc(doc.id, doc.data());
+                  }
+                })
+                .catchError((_) => null),
+          );
         }
 
         await Future.wait(phoneFutures);
@@ -625,16 +687,19 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         final delFutures = <Future>[];
         for (final p in phoneCandidates) {
           if (p.isEmpty) continue;
-          delFutures.add(_firestore
-              .collection('delegates')
-              .where('phoneNumber', isEqualTo: p)
-              .limit(5)
-              .get()
-              .then((snap) {
-            for (var doc in snap.docs) {
-              addUserDoc(doc.id, doc.data(), defaultRole: 'delegate');
-            }
-          }).catchError((_) => null));
+          delFutures.add(
+            _firestore
+                .collection('delegates')
+                .where('phoneNumber', isEqualTo: p)
+                .limit(5)
+                .get()
+                .then((snap) {
+                  for (var doc in snap.docs) {
+                    addUserDoc(doc.id, doc.data(), defaultRole: 'delegate');
+                  }
+                })
+                .catchError((_) => null),
+          );
         }
         await Future.wait(delFutures);
 
@@ -703,10 +768,14 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
         final usersSnap = await _firestore.collection('users').limit(150).get();
         for (var doc in usersSnap.docs) {
           final d = doc.data();
-          final name = (d['displayName'] ?? d['fullName'] ?? d['name'] ?? '').toString().toLowerCase();
+          final name = (d['displayName'] ?? d['fullName'] ?? d['name'] ?? '')
+              .toString()
+              .toLowerCase();
           final phone = (d['phoneNumber'] ?? d['phone'] ?? '').toString();
           final role = (d['role'] ?? '').toString().toLowerCase();
-          final company = (d['companyName'] ?? d['organizationName'] ?? '').toString().toLowerCase();
+          final company = (d['companyName'] ?? d['organizationName'] ?? '')
+              .toString()
+              .toLowerCase();
 
           if (name.contains(lowerQuery) ||
               phone.contains(cleanQuery) ||
@@ -726,50 +795,71 @@ class WalletRemoteDataSourceImpl implements WalletRemoteDataSource {
   }
 
   @override
-  Stream<CollectionsRemainingMetrics> streamCollectionsRemainingMetrics({String? periodKey}) {
+  Stream<CollectionsRemainingMetrics> streamCollectionsRemainingMetrics({
+    String? periodKey,
+  }) {
     final now = DateTime.now();
-    final pKey = periodKey ?? '${now.year}_${now.month.toString().padLeft(2, '0')}';
+    final pKey =
+        periodKey ?? '${now.year}_${now.month.toString().padLeft(2, '0')}';
 
-    return _firestore.collection('monthly_collections').doc(pKey).snapshots().map((doc) {
-      if (!doc.exists) {
-        return CollectionsRemainingMetrics(periodKey: pKey);
-      }
-      final data = doc.data() ?? {};
-      var remaining = (data['remainingBalanceAmount'] as num?)?.toDouble() ??
-          (data['remainingAmount'] as num?)?.toDouble() ??
-          0.0;
-      final grandTotal = (data['grandTotalDue'] as num?)?.toDouble() ?? 0.0;
-      final collected = (data['totalCollectedAmount'] as num?)?.toDouble() ?? 0.0;
-      final accountantPct = (data['accountantPercentage'] as num?)?.toDouble() ?? 20.0;
+    return _firestore
+        .collection('monthly_collections')
+        .doc(pKey)
+        .snapshots()
+        .map((doc) {
+          if (!doc.exists) {
+            return CollectionsRemainingMetrics(periodKey: pKey);
+          }
+          final data = doc.data() ?? {};
+          var remaining =
+              (data['remainingBalanceAmount'] as num?)?.toDouble() ??
+              (data['remainingAmount'] as num?)?.toDouble() ??
+              0.0;
+          final grandTotal = (data['grandTotalDue'] as num?)?.toDouble() ?? 0.0;
+          final collected =
+              (data['totalCollectedAmount'] as num?)?.toDouble() ?? 0.0;
+          final accountantPct =
+              (data['accountantPercentage'] as num?)?.toDouble() ?? 20.0;
 
-      // Fallback: calculate remaining dynamically if not pre-saved in doc
-      if (remaining == 0.0 && grandTotal > 0.0) {
-        remaining = (grandTotal - collected).clamp(0.0, grandTotal);
-      } else if (remaining == 0.0) {
-        final rPrice = (data['receiptUnitPrice'] as num?)?.toDouble() ?? 100.0;
-        final rCount = (data['totalDueReceiptsCount'] as num?)?.toInt() ?? 2049;
-        final aPrice = (data['adCompanyUnitPrice'] as num?)?.toDouble() ?? 20000.0;
-        final aCount = (data['adCompanyCount'] as num?)?.toInt() ?? 7;
-        final evPrice = (data['eventsAnalyticsUnitPrice'] as num?)?.toDouble() ?? 0.0;
-        final evCount = (data['eventsAnalyticsCount'] as num?)?.toInt() ?? 1;
-        final setAmt = (data['settlementAmount'] as num?)?.toDouble() ?? 0.0;
-        final calcDue = (rCount * rPrice) + (aCount * aPrice) + (evCount * evPrice) + setAmt;
-        if (calcDue > 0) {
-          remaining = (calcDue - collected).clamp(0.0, calcDue);
-        }
-      }
+          // Fallback: calculate remaining dynamically if not pre-saved in doc
+          if (remaining == 0.0 && grandTotal > 0.0) {
+            remaining = (grandTotal - collected).clamp(0.0, grandTotal);
+          } else if (remaining == 0.0) {
+            final rPrice =
+                (data['receiptUnitPrice'] as num?)?.toDouble() ?? 100.0;
+            final rCount =
+                (data['totalDueReceiptsCount'] as num?)?.toInt() ?? 2049;
+            final aPrice =
+                (data['adCompanyUnitPrice'] as num?)?.toDouble() ?? 20000.0;
+            final aCount = (data['adCompanyCount'] as num?)?.toInt() ?? 7;
+            final evPrice =
+                (data['eventsAnalyticsUnitPrice'] as num?)?.toDouble() ?? 0.0;
+            final evCount =
+                (data['eventsAnalyticsCount'] as num?)?.toInt() ?? 1;
+            final setAmt =
+                (data['settlementAmount'] as num?)?.toDouble() ?? 0.0;
+            final calcDue =
+                (rCount * rPrice) +
+                (aCount * aPrice) +
+                (evCount * evPrice) +
+                setAmt;
+            if (calcDue > 0) {
+              remaining = (calcDue - collected).clamp(0.0, calcDue);
+            }
+          }
 
-      final accountantShare = (data['accountantRemainingAmount'] as num?)?.toDouble() ??
-          ((remaining * accountantPct) / 100.0);
+          final accountantShare =
+              (data['accountantRemainingAmount'] as num?)?.toDouble() ??
+              ((remaining * accountantPct) / 100.0);
 
-      return CollectionsRemainingMetrics(
-        grandTotalDue: grandTotal,
-        totalCollectedAmount: collected,
-        remainingBalanceAmount: remaining,
-        accountantPercentage: accountantPct,
-        accountantRemainingShare: accountantShare,
-        periodKey: pKey,
-      );
-    });
+          return CollectionsRemainingMetrics(
+            grandTotalDue: grandTotal,
+            totalCollectedAmount: collected,
+            remainingBalanceAmount: remaining,
+            accountantPercentage: accountantPct,
+            accountantRemainingShare: accountantShare,
+            periodKey: pKey,
+          );
+        });
   }
 }

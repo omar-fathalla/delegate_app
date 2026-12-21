@@ -425,12 +425,14 @@ describe("TA-8 security rules gaps", () => {
     await assertFails(deleteDoc(doc(as("oa"), "delegate_requests/foreign")));
   });
 
-  test("ALLOW org admin may delete own-org delegate_requests", async () => {
+  // TAS-915: requests are closed by onDelegateLinkDeleted, never deleted
+  // from the client.
+  test("DENY org admin deletes own-org delegate_requests (TAS-915)", async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await ctx.firestore().doc("delegate_requests/own").set({
         organizationUID: "o1", companyUID: "c1", status: "pending", requestType: "renewal",
       });
     });
-    await assertSucceeds(deleteDoc(doc(as("oa"), "delegate_requests/own")));
+    await assertFails(deleteDoc(doc(as("oa"), "delegate_requests/own")));
   });
 });

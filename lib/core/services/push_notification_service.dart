@@ -28,7 +28,7 @@ class PushNotificationService {
   /// TAS-258: legacy `fcm_tokens/{uid}` + per-device `devices/{deviceId}`.
   final FcmDeviceTokenStore _tokens;
 
-  StreamSubscription<String>? _tokenRefreshSub;
+  StreamSubscription<String>? _registeredSub;
   String? _initializedUid;
 
   /// TAS-80: foreground/tap listeners are registered once per service, not
@@ -44,15 +44,16 @@ class PushNotificationService {
     required FirebaseMessaging messaging,
     FlutterLocalNotificationsPlugin? localNotifications,
     FcmDeviceTokenStore? deviceTokens,
-  })  : _messaging = messaging,
-        _localNotifications =
-            localNotifications ?? FlutterLocalNotificationsPlugin(),
-        _tokens = deviceTokens ??
-            FcmDeviceTokenStore(
-              firestore: firestore,
-              deviceId: FcmInstallId.load,
-              platform: kIsWeb ? 'web' : (Platform.isIOS ? 'ios' : 'android'),
-            );
+  }) : _messaging = messaging,
+       _localNotifications =
+           localNotifications ?? FlutterLocalNotificationsPlugin(),
+       _tokens =
+           deviceTokens ??
+           FcmDeviceTokenStore(
+             firestore: firestore,
+             deviceId: FcmInstallId.load,
+             platform: kIsWeb ? 'web' : (Platform.isIOS ? 'ios' : 'android'),
+           );
 
   /// Initializes FCM: requests permissions, saves token, subscribes to topics,
   /// and sets up foreground/tap handlers.
@@ -102,42 +103,33 @@ class PushNotificationService {
 
     // 4. Request permission (firebase_messaging 16.7+: read settings first).
     try {
-      final settings = await _messaging
-          .getNotificationSettings()
-          .timeout(const Duration(seconds: 3));
+      final settings = await _messaging.getNotificationSettings().timeout(
+        const Duration(seconds: 3),
+      );
       if (settings.authorizationStatus == AuthorizationStatus.notDetermined) {
         await _messaging
-            .requestPermission(
-              alert: true,
-              badge: true,
-              sound: true,
-            )
+            .requestPermission(alert: true, badge: true, sound: true)
             .timeout(const Duration(seconds: 4));
       }
     } catch (e) {
       debugPrint('FCM: getNotificationSettings/requestPermission error: $e');
     }
 
-    // 5. Get and save FCM token safely with timeout
+    // 5. Register by Firebase Installation ID (TAS-1090, firebase_messaging
+    // 17). Listen first so the registration event is not missed; every FID
+    // it reports (first registration, or a new one later) is saved.
     try {
-      final token = await _messaging
-          .getToken()
-          .timeout(const Duration(seconds: 4));
-      if (token != null) {
-        await _saveToken(delegateUid, token);
-      }
-    } catch (e) {
-      debugPrint('FCM: getToken error: $e');
-    }
-
-    // 6. Listen for token refresh
-    try {
-      await _tokenRefreshSub?.cancel();
-      _tokenRefreshSub = _messaging.onTokenRefresh.listen((newToken) {
-        _saveToken(delegateUid, newToken);
+      await _registeredSub?.cancel();
+      _registeredSub = _messaging.onRegistered.listen((fid) {
+        _saveFid(delegateUid, fid);
       });
     } catch (e) {
-      debugPrint('FCM: onTokenRefresh listen error: $e');
+      debugPrint('FCM: onRegistered listen error: $e');
+    }
+    try {
+      await _messaging.register().timeout(const Duration(seconds: 6));
+    } catch (e) {
+      debugPrint('FCM: register error: $e');
     }
 
     // 7. Subscribe to app_updates topic safely with timeout
@@ -158,10 +150,10 @@ class PushNotificationService {
     if (!WebRuntimePolicy.pushNotificationsEnabled) return;
     _initializedUid = null;
     try {
-      await _tokenRefreshSub?.cancel();
-      _tokenRefreshSub = null;
+      await _registeredSub?.cancel();
+      _registeredSub = null;
     } catch (e) {
-      debugPrint('FCM: token refresh cancel error: $e');
+      debugPrint('FCM: onRegistered cancel error: $e');
     }
     // Delete the Firestore token docs first, while still signed in (M31
     // f7dbcf37). TAS-258: only this device's doc, and the legacy doc only
@@ -175,15 +167,15 @@ class PushNotificationService {
       debugPrint('FCM: unsubscribeFromTopic error: $e');
     }
     try {
-      await _messaging.deleteToken().timeout(const Duration(seconds: 3));
+      await _messaging.unregister().timeout(const Duration(seconds: 3));
     } catch (e) {
-      debugPrint('FCM: deleteToken error: $e');
+      debugPrint('FCM: unregister error: $e');
     }
   }
 
-  Future<void> _saveToken(String delegateUid, String token) async {
-    await _tokens.save(delegateUid, token);
-    debugPrint('FCM: Token saved for $delegateUid');
+  Future<void> _saveFid(String delegateUid, String fid) async {
+    await _tokens.save(delegateUid, fid);
+    debugPrint('FCM: Installation registered for $delegateUid');
   }
 
   Future<void> _initLocalNotifications() async {
@@ -215,9 +207,10 @@ class PushNotificationService {
     );
 
     // Create Android notification channel
-    final androidPlugin =
-        _localNotifications.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await androidPlugin?.createNotificationChannel(taskNotificationChannel);
   }
 
@@ -262,7 +255,8 @@ class PushNotificationService {
   /// type and FCM message id only (no uid, no data: TAS-83). A Crashlytics
   /// breadcrumb, so it is kept in release builds too.
   static void _logTap(String source, String? type, String? messageId) {
-    final line = 'push_tap source=$source type=${type ?? '-'} '
+    final line =
+        'push_tap source=$source type=${type ?? '-'} '
         'id=${messageId ?? '-'}';
     debugPrint(line);
     CrashlyticsService.log(line).ignore();

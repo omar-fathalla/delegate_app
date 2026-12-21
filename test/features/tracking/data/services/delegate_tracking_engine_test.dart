@@ -10,6 +10,8 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'engine_start_wait.dart';
+
 /// The permission answer waits for the test, so a stop can land while
 /// start is still awaiting it.
 class _SlowPermissionGeolocator extends GeolocatorPlatform {
@@ -81,9 +83,9 @@ void main() {
       ),
     );
 
-    unawaited(engine.startTrackingSession(delegateId: 'd1'));
+    final start = engine.startTrackingSession(delegateId: 'd1');
     geo.permission.complete(LocationPermission.whileInUse);
-    await pumpEventQueue();
+    await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
 
     expect(geo.streams, 1);
     expect(engine.hasPositionStream, isTrue);
@@ -205,13 +207,13 @@ void main() {
         trackingService: DelegateTrackingService(firestore: db),
         firestore: db,
       );
-      unawaited(
-        engine.startTrackingSession(
-          delegateId: 'd1',
-          shiftCheckInTime: checkIn,
-        ),
+      final start = engine.startTrackingSession(
+        delegateId: 'd1',
+        shiftCheckInTime: checkIn,
       );
       geo.permission.complete(LocationPermission.whileInUse);
+      await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
+      // The doc's first snapshot (the TAS-710 guard) lands on its own.
       await pumpEventQueue();
       return (engine, geo);
     }
@@ -224,6 +226,7 @@ void main() {
           checkIn.add(const Duration(hours: 8)),
         ),
       });
+      await pumpUntil(() => !engine.isTracking);
       expect(engine.isTracking, isFalse);
       expect(engine.hasPositionStream, isFalse);
       expect(engine.hasPeriodicTimer, isFalse);
@@ -269,9 +272,9 @@ void main() {
       firestore: db,
     );
 
-    unawaited(engine.startTrackingSession(delegateId: 'd1'));
+    final start = engine.startTrackingSession(delegateId: 'd1');
     geo.permission.complete(LocationPermission.whileInUse);
-    await pumpEventQueue();
+    await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
     await engine.startTrackingSession(
       delegateId: 'd1',
       shiftCheckInTime: checkIn,
@@ -304,11 +307,12 @@ void main() {
       trackingService: DelegateTrackingService(firestore: db),
       firestore: db,
     );
-    unawaited(
-      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    final start = engine.startTrackingSession(
+      delegateId: 'd1',
+      shiftCheckInTime: captured,
     );
     geo.permission.complete(LocationPermission.whileInUse);
-    await pumpEventQueue();
+    await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
 
     // Another delegate's sync changes nothing.
     engine.adoptShiftCheckInTime(delegateId: 'd2', checkInTime: serverKept);
@@ -339,11 +343,12 @@ void main() {
       trackingService: DelegateTrackingService(firestore: db),
       firestore: db,
     );
-    unawaited(
-      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    final start = engine.startTrackingSession(
+      delegateId: 'd1',
+      shiftCheckInTime: captured,
     );
     geo.permission.complete(LocationPermission.whileInUse);
-    await pumpEventQueue();
+    await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
     expect(engine.isTracking, isTrue);
     expect(engine.debugShiftCheckInTime!.isAtSameMomentAs(serverKept), isTrue);
     engine.stopTrackingSession();
@@ -374,11 +379,12 @@ void main() {
       trackingService: DelegateTrackingService(firestore: db),
       firestore: db,
     );
-    unawaited(
-      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    final start = engine.startTrackingSession(
+      delegateId: 'd1',
+      shiftCheckInTime: captured,
     );
     geo.permission.complete(LocationPermission.whileInUse);
-    await pumpEventQueue();
+    await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
     expect(engine.isTracking, isTrue);
     expect(engine.debugShiftCheckInTime!.isAtSameMomentAs(captured), isTrue);
 
@@ -424,11 +430,12 @@ void main() {
       trackingService: DelegateTrackingService(firestore: db),
       firestore: db,
     );
-    unawaited(
-      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: captured),
+    final start = engine.startTrackingSession(
+      delegateId: 'd1',
+      shiftCheckInTime: captured,
     );
     geo.permission.complete(LocationPermission.whileInUse);
-    await pumpEventQueue();
+    await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
     await doc.update({
       'currentStatus': 'checked_out',
       'checkOutTime': Timestamp.fromDate(
@@ -519,13 +526,13 @@ void main() {
         trackingService: DelegateTrackingService(firestore: db),
         firestore: db,
       );
-      unawaited(
-        engine.startTrackingSession(
-          delegateId: 'd1',
-          shiftCheckInTime: checkIn,
-        ),
+      final start = engine.startTrackingSession(
+        delegateId: 'd1',
+        shiftCheckInTime: checkIn,
       );
       geo.permission.complete(LocationPermission.whileInUse);
+      await pumpStart(start, reachedPing: () => geo.currentPositionCalls > 0);
+      // The doc's first snapshot (the TAS-710 guard) lands on its own.
       await pumpEventQueue();
       return (engine, geo, doc);
     }
@@ -610,50 +617,55 @@ void main() {
     });
   });
 
-  test('TAS-716: the deferred request gets its ping when the throttle ends',
-      () {
-    fakeAsync((async) {
-      final checkIn = DateTime.utc(2026, 12, 7, 9);
-      final geo = _SlowPermissionGeolocator();
-      GeolocatorPlatform.instance = geo;
-      final db = FakeFirebaseFirestore();
-      final doc = db.collection('delegate_tracking').doc('d1');
-      doc.set({
-        'currentStatus': 'inside',
-        'checkInTime': Timestamp.fromDate(checkIn),
-      });
-      async.flushMicrotasks();
-      final engine = DelegateTrackingEngine(
-        trackingService: DelegateTrackingService(firestore: db),
-        firestore: db,
-      );
-      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: checkIn);
-      geo.permission.complete(LocationPermission.whileInUse);
-      async.flushMicrotasks();
-      final atStart = geo.currentPositionCalls;
+  test(
+    'TAS-716: the deferred request gets its ping when the throttle ends',
+    () {
+      fakeAsync((async) {
+        final checkIn = DateTime.utc(2026, 12, 7, 9);
+        final geo = _SlowPermissionGeolocator();
+        GeolocatorPlatform.instance = geo;
+        final db = FakeFirebaseFirestore();
+        final doc = db.collection('delegate_tracking').doc('d1');
+        doc.set({
+          'currentStatus': 'inside',
+          'checkInTime': Timestamp.fromDate(checkIn),
+        });
+        async.flushMicrotasks();
+        final engine = DelegateTrackingEngine(
+          trackingService: DelegateTrackingService(firestore: db),
+          firestore: db,
+        );
+        engine.startTrackingSession(
+          delegateId: 'd1',
+          shiftCheckInTime: checkIn,
+        );
+        geo.permission.complete(LocationPermission.whileInUse);
+        async.flushMicrotasks();
+        final atStart = geo.currentPositionCalls;
 
-      doc.update({
-        'pingRequestedAt': Timestamp.fromDate(
-          checkIn.add(const Duration(hours: 1)),
-        ),
-      });
-      async.flushMicrotasks();
-      expect(geo.currentPositionCalls, atStart + 1);
+        doc.update({
+          'pingRequestedAt': Timestamp.fromDate(
+            checkIn.add(const Duration(hours: 1)),
+          ),
+        });
+        async.flushMicrotasks();
+        expect(geo.currentPositionCalls, atStart + 1);
 
-      async.elapse(const Duration(seconds: 5));
-      doc.update({
-        'pingRequestedAt': Timestamp.fromDate(
-          checkIn.add(const Duration(hours: 1, seconds: 5)),
-        ),
-      });
-      async.flushMicrotasks();
-      expect(geo.currentPositionCalls, atStart + 1);
-      expect(engine.hasDeferredPing, isTrue);
+        async.elapse(const Duration(seconds: 5));
+        doc.update({
+          'pingRequestedAt': Timestamp.fromDate(
+            checkIn.add(const Duration(hours: 1, seconds: 5)),
+          ),
+        });
+        async.flushMicrotasks();
+        expect(geo.currentPositionCalls, atStart + 1);
+        expect(engine.hasDeferredPing, isTrue);
 
-      async.elapse(pingRequestThrottle);
-      expect(geo.currentPositionCalls, atStart + 2);
-      expect(engine.hasDeferredPing, isFalse);
-      engine.stopTrackingSession();
-    });
-  });
+        async.elapse(pingRequestThrottle);
+        expect(geo.currentPositionCalls, atStart + 2);
+        expect(engine.hasDeferredPing, isFalse);
+        engine.stopTrackingSession();
+      });
+    },
+  );
 }

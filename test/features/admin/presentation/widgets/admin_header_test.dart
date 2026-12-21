@@ -5,7 +5,9 @@ import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 void main() {
-  testWidgets('AdminHeader should render title and actions correctly', (WidgetTester tester) async {
+  testWidgets('AdminHeader should render title and actions correctly', (
+    WidgetTester tester,
+  ) async {
     const String testTitle = 'Test Title';
     const String testSubtitle = 'Test Subtitle';
 

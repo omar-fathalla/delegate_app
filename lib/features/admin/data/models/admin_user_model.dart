@@ -36,7 +36,8 @@ class AdminUserModel extends AdminUser {
       'role': storedRole(role),
       'organizationUID': organizationUID ?? '',
       'companyUID': companyUID ?? '',
-      if (companyName != null && companyName!.isNotEmpty) 'companyName': companyName,
+      if (companyName != null && companyName!.isNotEmpty)
+        'companyName': companyName,
       if (jobTitle != null && jobTitle!.isNotEmpty) 'jobTitle': jobTitle,
       'isActive': isActive,
       'createdAt': Timestamp.fromDate(createdAt),
@@ -100,14 +101,14 @@ class AdminUserModel extends AdminUser {
     String? orgUID = str(data['organizationUID']).isNotEmpty
         ? str(data['organizationUID'])
         : (str(data['organizationId']).isNotEmpty
-            ? str(data['organizationId'])
-            : (str(data['orgId']).isNotEmpty ? str(data['orgId']) : null));
+              ? str(data['organizationId'])
+              : (str(data['orgId']).isNotEmpty ? str(data['orgId']) : null));
 
     String? orgName = str(data['organizationName']).isNotEmpty
         ? str(data['organizationName'])
         : (str(data['organization_name']).isNotEmpty
-            ? str(data['organization_name'])
-            : null);
+              ? str(data['organization_name'])
+              : null);
 
     if ((orgName == null || orgName.isEmpty) &&
         orgUID != null &&
@@ -118,15 +119,13 @@ class AdminUserModel extends AdminUser {
 
     String? compUID = str(data['companyUID']).isNotEmpty
         ? str(data['companyUID'])
-        : (str(data['companyId']).isNotEmpty
-            ? str(data['companyId'])
-            : null);
+        : (str(data['companyId']).isNotEmpty ? str(data['companyId']) : null);
 
     String? compName = str(data['companyName']).isNotEmpty
         ? str(data['companyName'])
         : (str(data['company_name']).isNotEmpty
-            ? str(data['company_name'])
-            : null);
+              ? str(data['company_name'])
+              : null);
 
     // 6. Resolve Active / Suspended State
     bool isActive = true;
@@ -158,7 +157,9 @@ class AdminUserModel extends AdminUser {
       organizationName: orgName,
       companyUID: compUID,
       companyName: compName,
-      jobTitle: str(data['jobTitle']).isNotEmpty ? str(data['jobTitle']) : (str(data['title']).isNotEmpty ? str(data['title']) : null),
+      jobTitle: str(data['jobTitle']).isNotEmpty
+          ? str(data['jobTitle'])
+          : (str(data['title']).isNotEmpty ? str(data['title']) : null),
       createdAt: createdAt,
       createdBy: str(data['createdBy']),
       // P0: never load a stored password into the app.

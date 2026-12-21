@@ -27,6 +27,8 @@
  *   node scripts/tas914-close-orphan-requests.js --project practice-firebase-72df1 \
  *     --allow-prod-project=practice-firebase-72df1 --out <file>
  */
+const {getApp, initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const {parseArgs: parseCommon, assertTarget, PROD_PROJECTS, writeJsonFileNew} = require("./p0-common");
 const {
@@ -138,7 +140,7 @@ function ownerOf(data, docId) {
 
 /**
  * @param {FirebaseFirestore.Firestore} db
- * @param {typeof import("firebase-admin").firestore.FieldValue} FieldValue
+ * @param {typeof import("firebase-admin/firestore").FieldValue} FieldValue
  * @param {{rows: Array<object>}} reviewed the dry-run file
  * @param {{includeDeadCopies?: boolean}} opts
  */
@@ -183,10 +185,9 @@ async function applyReviewed(db, FieldValue, reviewed, opts = {}) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: args.project});
-  if (admin.app().options.projectId !== args.project) throw new Error("wrong project");
-  const db = admin.firestore();
+  initializeApp({projectId: args.project});
+  if (getApp().options.projectId !== args.project) throw new Error("wrong project");
+  const db = getFirestore();
   if (!args.apply) {
     const r = await dryRun(db);
     console.log(`[dry-run] project=${args.project} ${JSON.stringify(r.counts)}`);
@@ -202,7 +203,7 @@ async function main() {
   }
   const reviewed = JSON.parse(fs.readFileSync(args.ids, "utf8"));
   if (reviewed.project !== args.project) throw new Error(`--ids file is for ${reviewed.project}, not ${args.project}.`);
-  const res = await applyReviewed(db, admin.firestore.FieldValue, reviewed, {includeDeadCopies: args.includeDeadCopies});
+  const res = await applyReviewed(db, FieldValue, reviewed, {includeDeadCopies: args.includeDeadCopies});
   console.log(`[apply] project=${args.project} ${JSON.stringify(res)}`);
 }
 

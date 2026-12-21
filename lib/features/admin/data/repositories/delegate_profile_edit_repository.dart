@@ -69,10 +69,13 @@ class DelegateProfileEditException implements Exception {
 /// Strips raw HTTP / callable-code suffixes such as " [409]" from a message.
 @visibleForTesting
 String stripCallableErrorSuffix(String message) {
-  return message.trim().replaceAll(
-    RegExp(r'\s*\[(?:\d{3}|[a-z][a-z0-9-]+)\]\s*$', caseSensitive: false),
-    '',
-  ).trim();
+  return message
+      .trim()
+      .replaceAll(
+        RegExp(r'\s*\[(?:\d{3}|[a-z][a-z0-9-]+)\]\s*$', caseSensitive: false),
+        '',
+      )
+      .trim();
 }
 
 @visibleForTesting
@@ -122,14 +125,16 @@ Future<DelegateProfileSaveResult> saveDelegateProfileEdit({
     required String delegateUid,
     required String kind,
     required XFile file,
-  }) upload,
+  })
+  upload,
   required Future<void> Function({
     String? fullName,
     String? phoneNumber,
     String? personalPhotoPath,
     String? nationalIdFrontPath,
     String? nationalIdBackPath,
-  }) edit,
+  })
+  edit,
   required String delegateUid,
   String? fullName,
   String? phoneNumber,
@@ -158,7 +163,8 @@ Future<DelegateProfileSaveResult> saveDelegateProfileEdit({
   final frontPath = await tryUpload(idFront, 'national_id_front');
   final backPath = await tryUpload(idBack, 'national_id_back');
 
-  final hasText = (fullName != null && fullName.isNotEmpty) ||
+  final hasText =
+      (fullName != null && fullName.isNotEmpty) ||
       (phoneNumber != null && phoneNumber.isNotEmpty);
   final hasImage = photoPath != null || frontPath != null || backPath != null;
   if (!hasText && !hasImage) {
@@ -200,14 +206,15 @@ class DelegateProfileEditRepository {
   DelegateProfileEditRepository({
     FirebaseFunctions? functions,
     FirebaseStorage? storage,
-  })  : _functionsOverride = functions,
-        _storage = storage ?? FirebaseStorage.instance;
+  }) : _functionsOverride = functions,
+       _storage = storage ?? FirebaseStorage.instance;
 
   final FirebaseFunctions? _functionsOverride;
   final FirebaseStorage _storage;
 
   FirebaseFunctions get _functions =>
-      _functionsOverride ?? FirebaseFunctions.instanceFor(region: 'us-central1');
+      _functionsOverride ??
+      FirebaseFunctions.instanceFor(region: 'us-central1');
 
   Future<String> uploadImage({
     required String delegateUid,
@@ -225,10 +232,7 @@ class DelegateProfileEditRepository {
     final ref = _storage.ref(
       'delegate_documents/$delegateUid/${safeKind}_${DateTime.now().millisecondsSinceEpoch}.jpg',
     );
-    await ref.putData(
-      bytes,
-      SettableMetadata(contentType: 'image/jpeg'),
-    );
+    await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
     return ref.fullPath;
   }
 
@@ -256,9 +260,11 @@ class DelegateProfileEditRepository {
     final nationalIdBackUrl = await _legacyUrl(nationalIdBackPath);
     await _call('editDelegateProfile', {
       'companyUID': companyUID,
-      if (delegateUid != null && delegateUid.isNotEmpty) 'delegateUid': delegateUid,
+      if (delegateUid != null && delegateUid.isNotEmpty)
+        'delegateUid': delegateUid,
       if (requestId != null && requestId.isNotEmpty) 'requestId': requestId,
-      if (fullName != null && fullName.trim().isNotEmpty) 'fullName': fullName.trim(),
+      if (fullName != null && fullName.trim().isNotEmpty)
+        'fullName': fullName.trim(),
       if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
         'phoneNumber': phoneNumber.trim(),
       if (personalPhotoURL != null && personalPhotoURL.isNotEmpty)
@@ -289,7 +295,8 @@ class DelegateProfileEditRepository {
     final id = (delegateUid != null && delegateUid.isNotEmpty)
         ? delegateUid
         : (requestId ?? 'unknown');
-    final hasImages = personalPhoto != null || idFront != null || idBack != null;
+    final hasImages =
+        personalPhoto != null || idFront != null || idBack != null;
     if (hasImages && id != 'unknown') {
       final intent = await ensureStorageUploadIntentResult(
         functions: _functions,
@@ -309,24 +316,25 @@ class DelegateProfileEditRepository {
     }
     return saveDelegateProfileEdit(
       upload: uploadImage,
-      edit: ({
-        String? fullName,
-        String? phoneNumber,
-        String? personalPhotoPath,
-        String? nationalIdFrontPath,
-        String? nationalIdBackPath,
-      }) {
-        return editProfile(
-          companyUID: companyUID,
-          delegateUid: delegateUid,
-          requestId: requestId,
-          fullName: fullName,
-          phoneNumber: phoneNumber,
-          personalPhotoPath: personalPhotoPath,
-          nationalIdFrontPath: nationalIdFrontPath,
-          nationalIdBackPath: nationalIdBackPath,
-        );
-      },
+      edit:
+          ({
+            String? fullName,
+            String? phoneNumber,
+            String? personalPhotoPath,
+            String? nationalIdFrontPath,
+            String? nationalIdBackPath,
+          }) {
+            return editProfile(
+              companyUID: companyUID,
+              delegateUid: delegateUid,
+              requestId: requestId,
+              fullName: fullName,
+              phoneNumber: phoneNumber,
+              personalPhotoPath: personalPhotoPath,
+              nationalIdFrontPath: nationalIdFrontPath,
+              nationalIdBackPath: nationalIdBackPath,
+            );
+          },
       delegateUid: id,
       fullName: fullName,
       phoneNumber: phoneNumber,
@@ -345,7 +353,8 @@ class DelegateProfileEditRepository {
     final data = await _call('submitNationalIdUpdate', {
       'companyUID': companyUID,
       'newNationalId': newNationalId.trim(),
-      if (delegateUid != null && delegateUid.isNotEmpty) 'delegateUid': delegateUid,
+      if (delegateUid != null && delegateUid.isNotEmpty)
+        'delegateUid': delegateUid,
       if (requestId != null && requestId.isNotEmpty) 'requestId': requestId,
     });
     return (data['requestId'] ?? '').toString();
@@ -384,7 +393,10 @@ class DelegateProfileEditRepository {
     });
   }
 
-  Future<Map<String, dynamic>> _call(String name, Map<String, dynamic> payload) async {
+  Future<Map<String, dynamic>> _call(
+    String name,
+    Map<String, dynamic> payload,
+  ) async {
     try {
       final result = await _functions.httpsCallable(name).call(payload);
       final raw = result.data;

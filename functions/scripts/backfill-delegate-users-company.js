@@ -17,7 +17,8 @@
  *   node scripts/backfill-delegate-users-company.js --project tashil-dev --apply
  * Prod needs --allow-prod-project=<id> and the user's written approval.
  */
-const admin = require("firebase-admin");
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const {parseArgs, assertTarget} = require("./p0-common");
 
 const FIELD_ROLES = new Set(["delegate", "promoter"]);
@@ -77,8 +78,8 @@ async function backfill(db, apply) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = assertTarget(args);
-  admin.initializeApp({projectId: project});
-  const c = await backfill(admin.firestore(), args.apply);
+  initializeApp({projectId: project});
+  const c = await backfill(getFirestore(), args.apply);
   console.log(JSON.stringify({mode: args.apply ? "apply" : "dry-run", project, ...c}));
 }
 

@@ -21,11 +21,13 @@ class PrivateLabelSheetLayout {
 /// Pass [heightFactor] = null for small confirmation sheets that fit content.
 Future<T?> showPrivateLabelSheet<T>({
   required BuildContext context,
-  required Widget Function(BuildContext context, PrivateLabelSheetLayout layout) builder,
+  required Widget Function(BuildContext context, PrivateLabelSheetLayout layout)
+  builder,
   double? heightFactor = 0.82,
 }) {
   final colorScheme = Theme.of(context).colorScheme;
-  final isDesktop = MediaQuery.sizeOf(context).width > kPrivateLabelDesktopBreakpoint;
+  final isDesktop =
+      MediaQuery.sizeOf(context).width > kPrivateLabelDesktopBreakpoint;
   final reduceMotion = MediaQuery.of(context).disableAnimations;
 
   if (isDesktop) {
@@ -34,7 +36,9 @@ Future<T?> showPrivateLabelSheet<T>({
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: colorScheme.scrim.withValues(alpha: 0.32),
-      transitionDuration: reduceMotion ? Duration.zero : AppMotionDurations.medium1,
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : AppMotionDurations.medium1,
       // Exit < Enter (M3 motion): 150ms vs 250ms.
       transitionBuilder: (context, animation, secondary, child) {
         final fade = CurvedAnimation(
@@ -112,7 +116,10 @@ Future<T?> showPrivateLabelSheet<T>({
         padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
         child: heightFactor == null
             ? content
-            : SizedBox(height: media.size.height * heightFactor, child: content),
+            : SizedBox(
+                height: media.size.height * heightFactor,
+                child: content,
+              ),
       );
     },
   );
@@ -156,7 +163,12 @@ class PrivateLabelSheetFrame extends StatelessWidget {
       children: [
         // TAS-625: on the sheet the drag handle comes from the sheet theme.
         Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(20, layout.isSheet ? 0 : 20, 12, 12),
+          padding: EdgeInsetsDirectional.fromSTEB(
+            20,
+            layout.isSheet ? 0 : 20,
+            12,
+            12,
+          ),
           child: Row(
             children: [
               Container(
@@ -165,7 +177,11 @@ class PrivateLabelSheetFrame extends StatelessWidget {
                   color: colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, size: 22, color: colorScheme.onPrimaryContainer),
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: colorScheme.onPrimaryContainer,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -195,7 +211,10 @@ class PrivateLabelSheetFrame extends StatelessWidget {
             ],
           ),
         ),
-        Divider(height: 1, color: colorScheme.outlineVariant.withValues(alpha: 0.4)),
+        Divider(
+          height: 1,
+          color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
         if (layout.expand) Expanded(child: body) else Flexible(child: body),
         if (actions != null)
           Padding(
@@ -256,12 +275,18 @@ class PrivateLabelConnectedActions extends StatelessWidget {
           Expanded(
             flex: 2,
             child: InkWell(
-              onTap: isLoading ? null : (onSecondary ?? () => Navigator.of(context).maybePop()),
+              onTap: isLoading
+                  ? null
+                  : (onSecondary ?? () => Navigator.of(context).maybePop()),
               child: Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(secondaryIcon, size: 18, color: colorScheme.onSurfaceVariant),
+                    Icon(
+                      secondaryIcon,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       secondaryLabel,
@@ -291,7 +316,10 @@ class PrivateLabelConnectedActions extends StatelessWidget {
                         ? SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2.4, color: onFill),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: onFill,
+                            ),
                           )
                         : Row(
                             mainAxisSize: MainAxisSize.min,
@@ -361,7 +389,9 @@ class PrivateLabelAccentContainer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(width: 3.5, color: accent),
-            Expanded(child: Padding(padding: padding, child: child)),
+            Expanded(
+              child: Padding(padding: padding, child: child),
+            ),
           ],
         ),
       ),
@@ -399,9 +429,9 @@ class PrivateLabelStatusPill extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),

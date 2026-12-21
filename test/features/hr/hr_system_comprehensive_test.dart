@@ -53,10 +53,22 @@ void main() {
     // ──────────────────────────────────────────────────────────
     group('Phase 1: Super Admin Creation Pipeline & Data Models', () {
       test('DelegateModel.fromJson correctly identifies HR role variants', () {
-        final d1 = DelegateModel.fromJson({'role': 'hr', 'phoneNumber': '01000000000'}, 'hr_1');
-        final d2 = DelegateModel.fromJson({'role': 'company-hr', 'phoneNumber': '01000000000'}, 'hr_2');
-        final d3 = DelegateModel.fromJson({'role': 'company_hr', 'phoneNumber': '01000000000'}, 'hr_3');
-        final d4 = DelegateModel.fromJson({'role': 'human_resources', 'phoneNumber': '01000000000'}, 'hr_4');
+        final d1 = DelegateModel.fromJson({
+          'role': 'hr',
+          'phoneNumber': '01000000000',
+        }, 'hr_1');
+        final d2 = DelegateModel.fromJson({
+          'role': 'company-hr',
+          'phoneNumber': '01000000000',
+        }, 'hr_2');
+        final d3 = DelegateModel.fromJson({
+          'role': 'company_hr',
+          'phoneNumber': '01000000000',
+        }, 'hr_3');
+        final d4 = DelegateModel.fromJson({
+          'role': 'human_resources',
+          'phoneNumber': '01000000000',
+        }, 'hr_4');
 
         expect(d1.role, equals(UserRole.hr));
         expect(d2.role, equals(UserRole.hr));
@@ -90,23 +102,26 @@ void main() {
         expect(map['jobTitle'], 'Senior HR Specialist');
       });
 
-      test('CreateAdminParams accepts companyUID, companyName, and jobTitle for HR', () {
-        const params = CreateAdminParams(
-          phoneNumber: '01099887766',
-          email: 'hr@pharmagroup.com',
-          displayName: 'مسؤول الموارد البشرية',
-          role: 'hr',
-          organizationUID: 'org_fathalla_001',
-          companyUID: 'comp_pharma_999',
-          companyName: 'فارما جروب لتوزيع الأدوية',
-          jobTitle: 'مدير التوظيف والمتابعة',
-        );
+      test(
+        'CreateAdminParams accepts companyUID, companyName, and jobTitle for HR',
+        () {
+          const params = CreateAdminParams(
+            phoneNumber: '01099887766',
+            email: 'hr@pharmagroup.com',
+            displayName: 'مسؤول الموارد البشرية',
+            role: 'hr',
+            organizationUID: 'org_fathalla_001',
+            companyUID: 'comp_pharma_999',
+            companyName: 'فارما جروب لتوزيع الأدوية',
+            jobTitle: 'مدير التوظيف والمتابعة',
+          );
 
-        expect(params.role, equals('hr'));
-        expect(params.companyUID, equals('comp_pharma_999'));
-        expect(params.companyName, equals('فارما جروب لتوزيع الأدوية'));
-        expect(params.jobTitle, equals('مدير التوظيف والمتابعة'));
-      });
+          expect(params.role, equals('hr'));
+          expect(params.companyUID, equals('comp_pharma_999'));
+          expect(params.companyName, equals('فارما جروب لتوزيع الأدوية'));
+          expect(params.jobTitle, equals('مدير التوظيف والمتابعة'));
+        },
+      );
     });
 
     // ──────────────────────────────────────────────────────────
@@ -153,12 +168,15 @@ void main() {
     // Phase 3: Responsive Multiplatform Layouts (Mobile & Web)
     // ──────────────────────────────────────────────────────────
     group('Phase 3: Responsive Multiplatform Layouts (Mobile & Web)', () {
-      testWidgets('HRMainScreen initializes with HR delegate and company scope', (tester) async {
-        final screen = HRMainScreen(delegate: tHRDelegate);
-        expect(screen.delegate, equals(tHRDelegate));
-        expect(screen.delegate.companyUID, equals('comp_pharma_999'));
-        expect(screen.delegate.role, equals(UserRole.hr));
-      });
+      testWidgets(
+        'HRMainScreen initializes with HR delegate and company scope',
+        (tester) async {
+          final screen = HRMainScreen(delegate: tHRDelegate);
+          expect(screen.delegate, equals(tHRDelegate));
+          expect(screen.delegate.companyUID, equals('comp_pharma_999'));
+          expect(screen.delegate.role, equals(UserRole.hr));
+        },
+      );
 
       test('Responsive breakpoint logic adheres to 768px boundary', () {
         const double mobileWidth = 400.0;
@@ -167,68 +185,89 @@ void main() {
 
         bool isWide(double width) => width > 768;
 
-        expect(isWide(mobileWidth), isFalse, reason: 'Mobile screens must use bottom NavigationBar');
-        expect(isWide(tabletWidth), isFalse, reason: '768px boundary stays compact');
-        expect(isWide(desktopWebWidth), isTrue, reason: 'Desktop Web screens must use NavigationRail');
+        expect(
+          isWide(mobileWidth),
+          isFalse,
+          reason: 'Mobile screens must use bottom NavigationBar',
+        );
+        expect(
+          isWide(tabletWidth),
+          isFalse,
+          reason: '768px boundary stays compact',
+        );
+        expect(
+          isWide(desktopWebWidth),
+          isTrue,
+          reason: 'Desktop Web screens must use NavigationRail',
+        );
       });
 
-      test('Responsive Grid Extents for Web and Mobile are ergonomically configured', () {
-        // Attendance tab cards grid: fixed column count from the width
-        // (TAS-147), cards at least 360 wide and 235 tall.
-        expect(kHrAttendanceCardMinWidth, equals(360.0));
-        expect(kHrAttendanceCardHeight, equals(235.0));
+      test(
+        'Responsive Grid Extents for Web and Mobile are ergonomically configured',
+        () {
+          // Attendance tab cards grid: fixed column count from the width
+          // (TAS-147), cards at least 360 wide and 235 tall.
+          expect(kHrAttendanceCardMinWidth, equals(360.0));
+          expect(kHrAttendanceCardHeight, equals(235.0));
 
-        // Delegates tab responsive grid
-        const double delegatesWebMaxCrossAxisExtent = 550.0;
-        const double delegatesWebMainAxisExtent = 175.0;
-        expect(delegatesWebMaxCrossAxisExtent, equals(550.0));
-        expect(delegatesWebMainAxisExtent, equals(175.0));
+          // Delegates tab responsive grid
+          const double delegatesWebMaxCrossAxisExtent = 550.0;
+          const double delegatesWebMainAxisExtent = 175.0;
+          expect(delegatesWebMaxCrossAxisExtent, equals(550.0));
+          expect(delegatesWebMainAxisExtent, equals(175.0));
 
-        // Photos tab responsive grid
-        const double photosWebMaxCrossAxisExtent = 250.0;
-        expect(photosWebMaxCrossAxisExtent, equals(250.0));
-      });
+          // Photos tab responsive grid
+          const double photosWebMaxCrossAxisExtent = 250.0;
+          expect(photosWebMaxCrossAxisExtent, equals(250.0));
+        },
+      );
 
-      test('HRAttendanceRecord calculates net working hours and safety badges correctly', () {
-        final now = DateTime.now();
-        final checkIn = DateTime(now.year, now.month, now.day, 8, 30);
-        final checkOut = DateTime(now.year, now.month, now.day, 16, 45);
+      test(
+        'HRAttendanceRecord calculates net working hours and safety badges correctly',
+        () {
+          final now = DateTime.now();
+          final checkIn = DateTime(now.year, now.month, now.day, 8, 30);
+          final checkOut = DateTime(now.year, now.month, now.day, 16, 45);
 
-        // Completed shift
-        final recordCompleted = HRAttendanceRecord(
-          delegate: tHRDelegate,
-          checkInTime: checkIn,
-          checkOutTime: checkOut,
-          isInsideGeofence: true,
-          distanceMeters: 25.0,
-        );
-        expect(recordCompleted.duration?.inMinutes, equals(495)); // 8 hours 15 mins
-        expect(recordCompleted.formattedDuration, contains('8 س و 15 د'));
-        expect(recordCompleted.safetyLevel, equals('safe'));
+          // Completed shift
+          final recordCompleted = HRAttendanceRecord(
+            delegate: tHRDelegate,
+            checkInTime: checkIn,
+            checkOutTime: checkOut,
+            isInsideGeofence: true,
+            distanceMeters: 25.0,
+          );
+          expect(
+            recordCompleted.duration?.inMinutes,
+            equals(495),
+          ); // 8 hours 15 mins
+          expect(recordCompleted.formattedDuration, contains('8 س و 15 د'));
+          expect(recordCompleted.safetyLevel, equals('safe'));
 
-        // Warning shift (out of geofence)
-        final recordWarning = HRAttendanceRecord(
-          delegate: tHRDelegate,
-          checkInTime: checkIn,
-          checkOutTime: checkOut,
-          isInsideGeofence: false,
-          distanceMeters: 450.0,
-        );
-        expect(recordWarning.safetyLevel, equals('warning'));
+          // Warning shift (out of geofence)
+          final recordWarning = HRAttendanceRecord(
+            delegate: tHRDelegate,
+            checkInTime: checkIn,
+            checkOutTime: checkOut,
+            isInsideGeofence: false,
+            distanceMeters: 450.0,
+          );
+          expect(recordWarning.safetyLevel, equals('warning'));
 
-        // Leave record
-        final recordLeave = HRAttendanceRecord(
-          delegate: tHRDelegate,
-          checkInTime: null,
-          checkOutTime: null,
-          isOnApprovedLeave: true,
-          leaveType: 'annual',
-          leaveReason: 'إجازة سنوية اعتيادية',
-        );
-        expect(recordLeave.isAbsent, isTrue);
-        expect(recordLeave.isOnLeave, isTrue);
-        expect(recordLeave.formattedLeaveType, equals('إجازة اعتيادية'));
-      });
+          // Leave record
+          final recordLeave = HRAttendanceRecord(
+            delegate: tHRDelegate,
+            checkInTime: null,
+            checkOutTime: null,
+            isOnApprovedLeave: true,
+            leaveType: 'annual',
+            leaveReason: 'إجازة سنوية اعتيادية',
+          );
+          expect(recordLeave.isAbsent, isTrue);
+          expect(recordLeave.isOnLeave, isTrue);
+          expect(recordLeave.formattedLeaveType, equals('إجازة اعتيادية'));
+        },
+      );
 
       test('HRAttendanceRecord maps leave types to friendly Arabic labels', () {
         const types = {
@@ -251,35 +290,45 @@ void main() {
         }
       });
 
-      test('Monthly payroll settlement calculates net compensation accurately', () {
-        const double baseSalary = 6000.0;
-        const double penaltiesTotal = 350.0;
-        const int attendedDays = 22;
-        const int approvedLeaves = 3;
-        const int monthWorkingDays = 26;
+      test(
+        'Monthly payroll settlement calculates net compensation accurately',
+        () {
+          const double baseSalary = 6000.0;
+          const double penaltiesTotal = 350.0;
+          const int attendedDays = 22;
+          const int approvedLeaves = 3;
+          const int monthWorkingDays = 26;
 
-        final absentDays = (monthWorkingDays - attendedDays - approvedLeaves).clamp(0, monthWorkingDays);
-        expect(absentDays, equals(1)); // 26 - 22 - 3 = 1
+          final absentDays = (monthWorkingDays - attendedDays - approvedLeaves)
+              .clamp(0, monthWorkingDays);
+          expect(absentDays, equals(1)); // 26 - 22 - 3 = 1
 
-        final netSalary = (baseSalary - penaltiesTotal).clamp(0.0, double.infinity);
-        expect(netSalary, equals(5650.0));
-      });
+          final netSalary = (baseSalary - penaltiesTotal).clamp(
+            0.0,
+            double.infinity,
+          );
+          expect(netSalary, equals(5650.0));
+        },
+      );
 
-      test('CompanyPayrollConfig derives effective hourly rate and daily rate accurately', () {
-        const config = CompanyPayrollConfig(
-          companyUID: 'comp_test_1',
-          calculationMode: PayrollCalculationMode.monthlyWithDeductions,
-          defaultDailyShiftHours: 9.0,
-          defaultMonthlyBaseSalary: 3500.0,
-          defaultMonthlyWorkingDays: 26,
-        );
+      test(
+        'CompanyPayrollConfig derives effective hourly rate and daily rate accurately',
+        () {
+          const config = CompanyPayrollConfig(
+            companyUID: 'comp_test_1',
+            calculationMode: PayrollCalculationMode.monthlyWithDeductions,
+            defaultDailyShiftHours: 9.0,
+            defaultMonthlyBaseSalary: 3500.0,
+            defaultMonthlyWorkingDays: 26,
+          );
 
-        // 26 days * 9 hours = 234 hours target
-        // 3500 / 234 = ~14.957
-        expect(config.effectiveHourlyRate, closeTo(14.957, 0.01));
-        // Daily rate = 14.957 * 9 = ~134.615
-        expect(config.effectiveDailyRate, closeTo(134.615, 0.01));
-      });
+          // 26 days * 9 hours = 234 hours target
+          // 3500 / 234 = ~14.957
+          expect(config.effectiveHourlyRate, closeTo(14.957, 0.01));
+          // Daily rate = 14.957 * 9 = ~134.615
+          expect(config.effectiveDailyRate, closeTo(134.615, 0.01));
+        },
+      );
 
       test('CompanyPayrollConfig respects custom hourly rate override', () {
         const config = CompanyPayrollConfig(
@@ -295,71 +344,96 @@ void main() {
         expect(config.effectiveDailyRate, equals(200.0)); // 25 * 8
       });
 
-      test('CompanyPayrollConfigModel serializes and deserializes to/from map correctly', () {
-        final now = DateTime(2026, 9, 30, 12, 0);
-        final model = CompanyPayrollConfigModel(
-          companyUID: 'comp_serialize_test',
-          calculationMode: PayrollCalculationMode.hourlyRate,
-          defaultDailyShiftHours: 8.5,
-          defaultMonthlyBaseSalary: 4200.0,
-          defaultMonthlyWorkingDays: 24,
-          defaultHourlyRate: 20.0,
-          updatedAt: now,
-          updatedBy: 'HR Manager',
-        );
+      test(
+        'CompanyPayrollConfigModel serializes and deserializes to/from map correctly',
+        () {
+          final now = DateTime(2026, 9, 30, 12, 0);
+          final model = CompanyPayrollConfigModel(
+            companyUID: 'comp_serialize_test',
+            calculationMode: PayrollCalculationMode.hourlyRate,
+            defaultDailyShiftHours: 8.5,
+            defaultMonthlyBaseSalary: 4200.0,
+            defaultMonthlyWorkingDays: 24,
+            defaultHourlyRate: 20.0,
+            updatedAt: now,
+            updatedBy: 'HR Manager',
+          );
 
-        final map = model.toMap();
-        expect(map['companyUID'], equals('comp_serialize_test'));
-        expect(map['calculationMode'], equals('hourly_rate'));
-        expect(map['defaultDailyShiftHours'], equals(8.5));
-        expect(map['defaultMonthlyBaseSalary'], equals(4200.0));
-        expect(map['defaultMonthlyWorkingDays'], equals(24));
-        expect(map['defaultHourlyRate'], equals(20.0));
-        expect(map['updatedBy'], equals('HR Manager'));
+          final map = model.toMap();
+          expect(map['companyUID'], equals('comp_serialize_test'));
+          expect(map['calculationMode'], equals('hourly_rate'));
+          expect(map['defaultDailyShiftHours'], equals(8.5));
+          expect(map['defaultMonthlyBaseSalary'], equals(4200.0));
+          expect(map['defaultMonthlyWorkingDays'], equals(24));
+          expect(map['defaultHourlyRate'], equals(20.0));
+          expect(map['updatedBy'], equals('HR Manager'));
 
-        final fromMap = CompanyPayrollConfigModel.fromMap(map, 'comp_serialize_test');
-        expect(fromMap.companyUID, equals('comp_serialize_test'));
-        expect(fromMap.calculationMode, equals(PayrollCalculationMode.hourlyRate));
-        expect(fromMap.defaultDailyShiftHours, equals(8.5));
-        expect(fromMap.defaultMonthlyBaseSalary, equals(4200.0));
-        expect(fromMap.defaultMonthlyWorkingDays, equals(24));
-        expect(fromMap.defaultHourlyRate, equals(20.0));
-      });
+          final fromMap = CompanyPayrollConfigModel.fromMap(
+            map,
+            'comp_serialize_test',
+          );
+          expect(fromMap.companyUID, equals('comp_serialize_test'));
+          expect(
+            fromMap.calculationMode,
+            equals(PayrollCalculationMode.hourlyRate),
+          );
+          expect(fromMap.defaultDailyShiftHours, equals(8.5));
+          expect(fromMap.defaultMonthlyBaseSalary, equals(4200.0));
+          expect(fromMap.defaultMonthlyWorkingDays, equals(24));
+          expect(fromMap.defaultHourlyRate, equals(20.0));
+        },
+      );
 
-      test('Dynamic hours-based payroll correctly calculates earnings and leaves (Abanoub George scenario)', () {
-        // Delegate has 0 attendance, 1 approved leave, 29 absent days, 0 hours worked
-        const double baseSalary = 3500.0;
-        const double dailyShiftHours = 9.0;
-        const int monthWorkingDays = 26;
-        const double targetHours = monthWorkingDays * dailyShiftHours; // 234 hours
-        const double hourlyRate = baseSalary / targetHours; // 14.957
-        const double dailyRate = hourlyRate * dailyShiftHours; // 134.615
+      test(
+        'Dynamic hours-based payroll correctly calculates earnings and leaves (Abanoub George scenario)',
+        () {
+          // Delegate has 0 attendance, 1 approved leave, 29 absent days, 0 hours worked
+          const double baseSalary = 3500.0;
+          const double dailyShiftHours = 9.0;
+          const int monthWorkingDays = 26;
+          const double targetHours =
+              monthWorkingDays * dailyShiftHours; // 234 hours
+          const double hourlyRate = baseSalary / targetHours; // 14.957
+          const double dailyRate = hourlyRate * dailyShiftHours; // 134.615
 
-        // Mode 1: Hourly rate (worked hours * rate + approved leaves * daily rate - penalties)
-        const double actualWorkHours = 0.0;
-        const int approvedLeaveDays = 1;
-        const double penalties = 0.0;
+          // Mode 1: Hourly rate (worked hours * rate + approved leaves * daily rate - penalties)
+          const double actualWorkHours = 0.0;
+          const int approvedLeaveDays = 1;
+          const double penalties = 0.0;
 
-        final earnedWork = actualWorkHours * hourlyRate; // 0.0
-        final earnedLeave = approvedLeaveDays * dailyRate; // 134.615
-        final grossEarned = earnedWork + earnedLeave;
-        final netHourly = (grossEarned - penalties).clamp(0.0, double.infinity);
+          final earnedWork = actualWorkHours * hourlyRate; // 0.0
+          final earnedLeave = approvedLeaveDays * dailyRate; // 134.615
+          final grossEarned = earnedWork + earnedLeave;
+          final netHourly = (grossEarned - penalties).clamp(
+            0.0,
+            double.infinity,
+          );
 
-        expect(earnedWork, equals(0.0));
-        expect(netHourly, closeTo(134.61, 0.02));
-        // Under our new system, delegate does NOT receive 3500, but only 134.61!
-        expect(netHourly, isNot(equals(3500.0)));
+          expect(earnedWork, equals(0.0));
+          expect(netHourly, closeTo(134.61, 0.02));
+          // Under our new system, delegate does NOT receive 3500, but only 134.61!
+          expect(netHourly, isNot(equals(3500.0)));
 
-        // Mode 2: Monthly base with shortfall deduction
-        final workedAndLeaveHours = actualWorkHours + (approvedLeaveDays * dailyShiftHours); // 9 hours
-        final shortfallHours = (targetHours - workedAndLeaveHours).clamp(0.0, targetHours); // 225 hours
-        final absenceDeduction = shortfallHours * hourlyRate; // 225 * 14.957 = 3365.38
-        final netMonthly = (baseSalary - absenceDeduction - penalties).clamp(0.0, double.infinity);
+          // Mode 2: Monthly base with shortfall deduction
+          final workedAndLeaveHours =
+              actualWorkHours +
+              (approvedLeaveDays * dailyShiftHours); // 9 hours
+          final shortfallHours = (targetHours - workedAndLeaveHours).clamp(
+            0.0,
+            targetHours,
+          ); // 225 hours
+          final absenceDeduction =
+              shortfallHours * hourlyRate; // 225 * 14.957 = 3365.38
+          final netMonthly = (baseSalary - absenceDeduction - penalties).clamp(
+            0.0,
+            double.infinity,
+          );
 
-        expect(shortfallHours, equals(225.0));
-        expect(absenceDeduction, closeTo(3365.38, 0.05));
-        expect(netMonthly, closeTo(134.61, 0.02));
-      });
+          expect(shortfallHours, equals(225.0));
+          expect(absenceDeduction, closeTo(3365.38, 0.05));
+          expect(netMonthly, closeTo(134.61, 0.02));
+        },
+      );
 
       test('Delegate with 0 attendance and 0 leaves receives 0 net salary', () {
         const double baseSalary = 3500.0;
@@ -375,29 +449,41 @@ void main() {
         // Shortfall = 234 hours => deduction = 3500 => net = 0
         final shortfallHours = targetHours;
         final absenceDeduction = shortfallHours * hourlyRate;
-        final netMonthly = (baseSalary - absenceDeduction).clamp(0.0, double.infinity);
+        final netMonthly = (baseSalary - absenceDeduction).clamp(
+          0.0,
+          double.infinity,
+        );
         expect(netMonthly, equals(0.0));
       });
 
-      test('Delegate who completes full shift hours receives 100% full salary', () {
-        const double baseSalary = 3500.0;
-        const double dailyShiftHours = 9.0;
-        const int monthWorkingDays = 26;
-        const double targetHours = monthWorkingDays * dailyShiftHours; // 234h
-        const double hourlyRate = baseSalary / targetHours;
+      test(
+        'Delegate who completes full shift hours receives 100% full salary',
+        () {
+          const double baseSalary = 3500.0;
+          const double dailyShiftHours = 9.0;
+          const int monthWorkingDays = 26;
+          const double targetHours = monthWorkingDays * dailyShiftHours; // 234h
+          const double hourlyRate = baseSalary / targetHours;
 
-        const double actualWorkHours = 234.0; // 26 days * 9h
-        final earnedWork = actualWorkHours * hourlyRate;
-        expect(earnedWork, closeTo(3500.0, 0.01));
+          const double actualWorkHours = 234.0; // 26 days * 9h
+          final earnedWork = actualWorkHours * hourlyRate;
+          expect(earnedWork, closeTo(3500.0, 0.01));
 
-        final shortfallHours = (targetHours - actualWorkHours).clamp(0.0, targetHours);
-        expect(shortfallHours, equals(0.0));
-        final absenceDeduction = shortfallHours * hourlyRate;
-        expect(absenceDeduction, equals(0.0));
+          final shortfallHours = (targetHours - actualWorkHours).clamp(
+            0.0,
+            targetHours,
+          );
+          expect(shortfallHours, equals(0.0));
+          final absenceDeduction = shortfallHours * hourlyRate;
+          expect(absenceDeduction, equals(0.0));
 
-        final netSalary = (baseSalary - absenceDeduction).clamp(0.0, double.infinity);
-        expect(netSalary, equals(3500.0));
-      });
+          final netSalary = (baseSalary - absenceDeduction).clamp(
+            0.0,
+            double.infinity,
+          );
+          expect(netSalary, equals(3500.0));
+        },
+      );
     });
   });
 }

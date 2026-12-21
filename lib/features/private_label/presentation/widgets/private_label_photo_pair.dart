@@ -90,7 +90,11 @@ class PrivateLabelPhotoPair extends StatelessWidget {
             heroTag: 'pl_product_$productPhoto',
             onTap: productPhoto.isEmpty
                 ? null
-                : () => PrivateLabelZoomViewer.openGallery(context, items: items, initialIndex: 0),
+                : () => PrivateLabelZoomViewer.openGallery(
+                    context,
+                    items: items,
+                    initialIndex: 0,
+                  ),
           ),
         ),
         const SizedBox(width: 10),
@@ -105,10 +109,10 @@ class PrivateLabelPhotoPair extends StatelessWidget {
             onTap: pricePhoto.isEmpty
                 ? null
                 : () => PrivateLabelZoomViewer.openGallery(
-                      context,
-                      items: items,
-                      initialIndex: productPhoto.isNotEmpty ? 1 : 0,
-                    ),
+                    context,
+                    items: items,
+                    initialIndex: productPhoto.isNotEmpty ? 1 : 0,
+                  ),
           ),
         ),
       ],
@@ -155,7 +159,10 @@ class _PhotoTile extends StatelessWidget {
                   ? Icon(Icons.image_not_supported_rounded, color: cs.outline)
                   : Hero(
                       tag: heroTag,
-                      child: PrivateLabelImage(path: path, isThumbnail: isThumbnail),
+                      child: PrivateLabelImage(
+                        path: path,
+                        isThumbnail: isThumbnail,
+                      ),
                     ),
             ),
           ),
@@ -168,11 +175,14 @@ class _PhotoTile extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (path.isNotEmpty) Icon(Icons.zoom_in_rounded, size: 14, color: cs.outline),
+            if (path.isNotEmpty)
+              Icon(Icons.zoom_in_rounded, size: 14, color: cs.outline),
           ],
         ),
       ],
@@ -203,10 +213,17 @@ class PrivateLabelZoomViewer extends StatefulWidget {
     this.initialIndex = 0,
   });
 
-  static Future<void> open(BuildContext context, String path, String heroTag, String title) {
+  static Future<void> open(
+    BuildContext context,
+    String path,
+    String heroTag,
+    String title,
+  ) {
     return openGallery(
       context,
-      items: [PrivateLabelPhotoItem(path: path, label: title, heroTag: heroTag)],
+      items: [
+        PrivateLabelPhotoItem(path: path, label: title, heroTag: heroTag),
+      ],
       initialIndex: 0,
     );
   }
@@ -223,8 +240,11 @@ class PrivateLabelZoomViewer extends StatefulWidget {
         opaque: false,
         barrierColor: Colors.black,
         transitionDuration: reduce ? Duration.zero : AppMotionDurations.medium4,
-        reverseTransitionDuration: reduce ? Duration.zero : AppMotionDurations.short4,
-        pageBuilder: (_, _, _) => PrivateLabelZoomViewer(items: items, initialIndex: initialIndex),
+        reverseTransitionDuration: reduce
+            ? Duration.zero
+            : AppMotionDurations.short4,
+        pageBuilder: (_, _, _) =>
+            PrivateLabelZoomViewer(items: items, initialIndex: initialIndex),
         transitionsBuilder: (_, animation, _, child) => FadeTransition(
           opacity: CurvedAnimation(
             parent: animation,
@@ -242,7 +262,9 @@ class PrivateLabelZoomViewer extends StatefulWidget {
 }
 
 class _PrivateLabelZoomViewerState extends State<PrivateLabelZoomViewer> {
-  late final PageController _pageController = PageController(initialPage: widget.initialIndex);
+  late final PageController _pageController = PageController(
+    initialPage: widget.initialIndex,
+  );
   late int _currentIndex = widget.initialIndex;
 
   @override
@@ -273,7 +295,10 @@ class _PrivateLabelZoomViewerState extends State<PrivateLabelZoomViewer> {
               child: Center(
                 child: Hero(
                   tag: currentItem.heroTag,
-                  child: PrivateLabelImage(path: currentItem.path, fit: BoxFit.contain),
+                  child: PrivateLabelImage(
+                    path: currentItem.path,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             )
@@ -289,7 +314,10 @@ class _PrivateLabelZoomViewerState extends State<PrivateLabelZoomViewer> {
                   child: Center(
                     child: Hero(
                       tag: item.heroTag,
-                      child: PrivateLabelImage(path: item.path, fit: BoxFit.contain),
+                      child: PrivateLabelImage(
+                        path: item.path,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 );
@@ -298,4 +326,3 @@ class _PrivateLabelZoomViewerState extends State<PrivateLabelZoomViewer> {
     );
   }
 }
-

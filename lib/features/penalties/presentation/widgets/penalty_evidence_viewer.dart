@@ -18,7 +18,10 @@ class PenaltyEvidenceViewer {
     required PenaltyEntity penalty,
   }) {
     if (penalty.evidenceFiles.isEmpty) {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.noViolationDocs);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.noViolationDocs,
+      );
       return;
     }
 
@@ -59,16 +62,24 @@ class PenaltyEvidenceViewer {
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 20,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Header
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: _overlay.scrim.withValues(alpha: 0.8),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -77,15 +88,21 @@ class PenaltyEvidenceViewer {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            title ?? AppLocalizations.of(context)!.violationReceipt,
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(color: _overlay.onSurface, fontWeight: FontWeight.bold),
+                            title ??
+                                AppLocalizations.of(context)!.violationReceipt,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  color: _overlay.onSurface,
+                                  fontWeight: FontWeight.bold,
+                                ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (subtitle != null && subtitle.isNotEmpty)
                             Text(
                               subtitle,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: _overlay.onSurfaceVariant),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: _overlay.onSurfaceVariant),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -93,7 +110,10 @@ class PenaltyEvidenceViewer {
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close_rounded, color: _overlay.onSurface),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: _overlay.onSurface,
+                      ),
                       tooltip: AppLocalizations.of(context)!.closeAction,
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -103,7 +123,9 @@ class PenaltyEvidenceViewer {
               // Interactive Image Container
               Flexible(
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(16),
+                  ),
                   child: Container(
                     color: _overlay.scrim,
                     constraints: BoxConstraints(
@@ -113,46 +135,66 @@ class PenaltyEvidenceViewer {
                     child: InteractiveViewer(
                       minScale: 0.8,
                       maxScale: 5.0,
-                      child: StorageResolvedImage(pathOrUrl: imageUrl, builder: (_, resolved) => CachedNetworkImage(
-                        imageUrl: resolved,
-                        fit: BoxFit.contain,
-                        placeholder: (context, url) => Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(40),
-                            child: CircularProgressIndicator(color: _overlay.onSurface),
+                      child: StorageResolvedImage(
+                        pathOrUrl: imageUrl,
+                        builder: (_, resolved) => CachedNetworkImage(
+                          imageUrl: resolved,
+                          fit: BoxFit.contain,
+                          placeholder: (context, url) => Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(40),
+                              child: CircularProgressIndicator(
+                                color: _overlay.onSurface,
+                              ),
+                            ),
                           ),
-                        ),
-                        errorWidget: (context, url, error) => Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.broken_image_rounded,
-                                    color: _overlay.onSurfaceVariant, size: 48),
-                                const SizedBox(height: 12),
-                                Text(
-                                  AppLocalizations.of(context)!.imageLoadFailed,
-                                  style: TextStyle(color: _overlay.onSurfaceVariant),
-                                ),
-                                const SizedBox(height: 8),
-                                TextButton.icon(
-                                  onPressed: () async {
-                                    final uri = Uri.parse(resolved);
-                                    if (await canLaunchUrl(uri)) {
-                                      await launchUrl(uri,
-                                          mode: LaunchMode.externalApplication);
-                                    }
-                                  },
-                                  icon: const Icon(Icons.open_in_browser_rounded,
-                                      size: 16),
-                                  label: Text(AppLocalizations.of(context)!.openInBrowser),
-                                ),
-                              ],
+                          errorWidget: (context, url, error) => Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(40),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.broken_image_rounded,
+                                    color: _overlay.onSurfaceVariant,
+                                    size: 48,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.imageLoadFailed,
+                                    style: TextStyle(
+                                      color: _overlay.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextButton.icon(
+                                    onPressed: () async {
+                                      final uri = Uri.parse(resolved);
+                                      if (await canLaunchUrl(uri)) {
+                                        await launchUrl(
+                                          uri,
+                                          mode: LaunchMode.externalApplication,
+                                        );
+                                      }
+                                    },
+                                    icon: const Icon(
+                                      Icons.open_in_browser_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      AppLocalizations.of(
+                                        context,
+                                      )!.openInBrowser,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),),
+                      ),
                     ),
                   ),
                 ),
@@ -176,28 +218,42 @@ class PenaltyEvidenceViewer {
       builder: (ctx) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 20,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: _overlay.scrim.withValues(alpha: 0.8),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
                 ),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         fileName,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: _overlay.onSurface, fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: _overlay.onSurface,
+                          fontWeight: FontWeight.bold,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close_rounded, color: _overlay.onSurface),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: _overlay.onSurface,
+                      ),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -205,7 +261,9 @@ class PenaltyEvidenceViewer {
               ),
               Flexible(
                 child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(16),
+                  ),
                   child: Container(
                     color: _overlay.scrim,
                     constraints: BoxConstraints(
@@ -215,10 +273,7 @@ class PenaltyEvidenceViewer {
                     child: InteractiveViewer(
                       minScale: 0.8,
                       maxScale: 5.0,
-                      child: Image.file(
-                        file,
-                        fit: BoxFit.contain,
-                      ),
+                      child: Image.file(file, fit: BoxFit.contain),
                     ),
                   ),
                 ),
@@ -231,7 +286,8 @@ class PenaltyEvidenceViewer {
   }
 
   static bool _isImageFile(EvidenceFile file) {
-    if (file.fileType.toUpperCase() == 'IMAGE' || file.fileType.toUpperCase() == 'IMG') {
+    if (file.fileType.toUpperCase() == 'IMAGE' ||
+        file.fileType.toUpperCase() == 'IMG') {
       return true;
     }
     final name = file.fileName.toLowerCase();
@@ -329,7 +385,8 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                         context,
                         imageUrl: file.fileUrl,
                         title: penalty.title,
-                        subtitle: '${penalty.companyName} (${index + 1}/${penalty.evidenceFiles.length})',
+                        subtitle:
+                            '${penalty.companyName} (${index + 1}/${penalty.evidenceFiles.length})',
                         fileName: file.fileName,
                       );
                     } else {
@@ -342,35 +399,44 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(TashilRadius.large),
-                      border: Border.all(
-                        color: colorScheme.outlineVariant,
-                      ),
+                      border: Border.all(color: colorScheme.outlineVariant),
                     ),
                     child: Row(
                       children: [
                         // Thumbnail Preview
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(TashilRadius.medium),
+                          borderRadius: BorderRadius.circular(
+                            TashilRadius.medium,
+                          ),
                           child: Container(
                             width: 60,
                             height: 60,
                             color: colorScheme.surfaceContainerHighest,
                             child: isImage
-                                ? StorageResolvedImage(pathOrUrl: file.fileUrl, builder: (_, resolved) => CachedNetworkImage(
-                                    imageUrl: resolved,
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) => const Center(
-                                      child: SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      ),
-                                    ),
-                                    errorWidget: (context, url, err) => Icon(
-                                      Icons.image_rounded,
-                                      color: colorScheme.primary,
-                                    ),
-                                  ),)
+                                ? StorageResolvedImage(
+                                    pathOrUrl: file.fileUrl,
+                                    builder: (_, resolved) =>
+                                        CachedNetworkImage(
+                                          imageUrl: resolved,
+                                          fit: BoxFit.cover,
+                                          placeholder: (context, url) =>
+                                              const Center(
+                                                child: SizedBox(
+                                                  width: 20,
+                                                  height: 20,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                ),
+                                              ),
+                                          errorWidget: (context, url, err) =>
+                                              Icon(
+                                                Icons.image_rounded,
+                                                color: colorScheme.primary,
+                                              ),
+                                        ),
+                                  )
                                 : Icon(
                                     file.fileType == 'PDF'
                                         ? Icons.picture_as_pdf_rounded
@@ -389,8 +455,11 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                               Text(
                                 file.fileName.isNotEmpty
                                     ? file.fileName
-                                    : AppLocalizations.of(context)!.receiptNumber(index + 1),
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.receiptNumber(index + 1),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -399,24 +468,50 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: isImage
                                           ? colorScheme.primaryContainer
                                           : colorScheme.tertiaryContainer,
-                                      borderRadius: BorderRadius.circular(TashilRadius.small),
+                                      borderRadius: BorderRadius.circular(
+                                        TashilRadius.small,
+                                      ),
                                     ),
                                     child: Text(
-                                      isImage ? AppLocalizations.of(context)!.photoReceipt : file.fileType,
-                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold, color: isImage
-                                            ? colorScheme.onPrimaryContainer
-                                            : colorScheme.onTertiaryContainer),
+                                      isImage
+                                          ? AppLocalizations.of(
+                                              context,
+                                            )!.photoReceipt
+                                          : file.fileType,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: isImage
+                                                ? colorScheme.onPrimaryContainer
+                                                : colorScheme
+                                                      .onTertiaryContainer,
+                                          ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    isImage ? AppLocalizations.of(context)!.tapToPreview : AppLocalizations.of(context)!.tapToOpen,
-                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+                                    isImage
+                                        ? AppLocalizations.of(
+                                            context,
+                                          )!.tapToPreview
+                                        : AppLocalizations.of(
+                                            context,
+                                          )!.tapToOpen,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
                                   ),
                                 ],
                               ),
@@ -437,7 +532,8 @@ class _EvidenceListBottomSheet extends StatelessWidget {
                                 context,
                                 imageUrl: file.fileUrl,
                                 title: penalty.title,
-                                subtitle: '${penalty.companyName} (${index + 1}/${penalty.evidenceFiles.length})',
+                                subtitle:
+                                    '${penalty.companyName} (${index + 1}/${penalty.evidenceFiles.length})',
                                 fileName: file.fileName,
                               );
                             } else {

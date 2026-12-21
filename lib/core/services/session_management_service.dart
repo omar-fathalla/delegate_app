@@ -43,24 +43,24 @@ class SessionVerificationResult {
   });
 
   const SessionVerificationResult.valid()
-      : isValid = true,
-        reason = null,
-        messageKind = null,
-        adminReason = null,
-        companyChanged = false,
-        newCompanyUID = null,
-        newCompanyName = null,
-        liveCopy = null;
+    : isValid = true,
+      reason = null,
+      messageKind = null,
+      adminReason = null,
+      companyChanged = false,
+      newCompanyUID = null,
+      newCompanyName = null,
+      liveCopy = null;
 
   /// TAS-1040: valid, on [liveCopy] instead of the deleted copy.
   const SessionVerificationResult.rebound(Delegate this.liveCopy)
-      : isValid = true,
-        reason = null,
-        messageKind = null,
-        adminReason = null,
-        companyChanged = false,
-        newCompanyUID = null,
-        newCompanyName = null;
+    : isValid = true,
+      reason = null,
+      messageKind = null,
+      adminReason = null,
+      companyChanged = false,
+      newCompanyUID = null,
+      newCompanyName = null;
 
   const SessionVerificationResult.invalid({
     required this.reason,
@@ -69,8 +69,8 @@ class SessionVerificationResult {
     this.companyChanged = false,
     this.newCompanyUID,
     this.newCompanyName,
-  })  : isValid = false,
-        liveCopy = null;
+  }) : isValid = false,
+       liveCopy = null;
 }
 
 /// TAS-807: what `forceLogoutDelegatePerson` did. [matched] is false when
@@ -151,8 +151,9 @@ ForceLogoutFailure forceLogoutFailureOf(Object error) {
   if (error is ForceLogoutPersonException) return error.failure;
   if (error is! FirebaseFunctionsException) return ForceLogoutFailure.unknown;
   final details = error.details;
-  final reason =
-      details is Map ? (details['reason']?.toString().trim() ?? '') : '';
+  final reason = details is Map
+      ? (details['reason']?.toString().trim() ?? '')
+      : '';
   if (reason.isNotEmpty) {
     switch (reason) {
       case 'delegate_not_found':
@@ -248,7 +249,6 @@ class SessionManagementService {
     }
   }
 
-
   /// TAS-1037: shown when the delegate was deleted from every chain.
   /// The words the delegate sees come from the ARB ([DelegateMessage.removed]).
   static const removedMessage =
@@ -325,7 +325,10 @@ class SessionManagementService {
         parts[2] != 'companies') {
       return false;
     }
-    final status = (doc.data()?['status'] ?? '').toString().trim().toLowerCase();
+    final status = (doc.data()?['status'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
     return !deletedDelegateStatuses.contains(status);
   }
 
@@ -370,20 +373,22 @@ class SessionManagementService {
             .where('uid', isEqualTo: delegate.uid),
     ];
     final live = <String, DocumentSnapshot<Map<String, dynamic>>>{};
-    await Future.wait(lookups.map((query) async {
-      try {
-        final snap = await query()
-            .limit(20)
-            .get(const GetOptions(source: Source.server))
-            .timeout(sessionReadTimeout);
-        for (final d in snap.docs) {
-          if (_isLiveCopy(d, deletedPath)) live[d.reference.path] = d;
+    await Future.wait(
+      lookups.map((query) async {
+        try {
+          final snap = await query()
+              .limit(20)
+              .get(const GetOptions(source: Source.server))
+              .timeout(sessionReadTimeout);
+          for (final d in snap.docs) {
+            if (_isLiveCopy(d, deletedPath)) live[d.reference.path] = d;
+          }
+        } catch (e) {
+          // A failed lookup only hides copies; the token below still decides.
+          debugPrint('TAS-1037 copy lookup failed: ${e.runtimeType}');
         }
-      } catch (e) {
-        // A failed lookup only hides copies; the token below still decides.
-        debugPrint('TAS-1037 copy lookup failed: ${e.runtimeType}');
-      }
-    }));
+      }),
+    );
 
     // A copy in the same company (another chain): the person still works
     // here. Its own hold / forced sign-out still applies. TAS-1040: once the
@@ -416,7 +421,8 @@ class SessionManagementService {
       if (newCompId.isEmpty || newCompId == compId) continue;
       final newCompName = d.data()?['companyName'] as String? ?? '';
       return SessionVerificationResult.invalid(
-        reason: 'تم نقلك إلى شركة "$newCompName". يُرجى تسجيل الدخول برقم الهاتف والرقم القومي لاعتماد بياناتك الجديدة.',
+        reason:
+            'تم نقلك إلى شركة "$newCompName". يُرجى تسجيل الدخول برقم الهاتف والرقم القومي لاعتماد بياناتك الجديدة.',
         companyChanged: true,
         newCompanyUID: newCompId,
         newCompanyName: newCompName,
@@ -488,7 +494,9 @@ class SessionManagementService {
     if (!exists || data == null) {
       return isFromCache ? DelegateDocChange.none : DelegateDocChange.missing;
     }
-    return isHeldSnapshot(data) ? DelegateDocChange.held : DelegateDocChange.none;
+    return isHeldSnapshot(data)
+        ? DelegateDocChange.held
+        : DelegateDocChange.none;
   }
 
   /// TAS-1040: the [FirestoreSessionSubscriptions] key of the live listener.
@@ -509,7 +517,7 @@ class SessionManagementService {
   /// (TAS-1037). Registered under [FirestoreSessionSubscriptions] so
   /// AuthBloc can cancel it before [FirebaseAuth.signOut].
   static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
-      watchDelegateStatus({
+  watchDelegateStatus({
     required Delegate delegate,
     required void Function(String reason, DelegateMessage kind) onHeld,
     void Function()? onMissing,
@@ -536,20 +544,20 @@ class SessionManagementService {
         .doc(uid)
         .snapshots()
         .listen((snap) {
-      final data = snap.data();
-      switch (classifyDelegateSnapshot(
-        exists: snap.exists,
-        isFromCache: snap.metadata.isFromCache,
-        data: data,
-      )) {
-        case DelegateDocChange.held:
-          onHeld(heldMessageFor(data), heldDelegateMessage(data));
-        case DelegateDocChange.missing:
-          onMissing?.call();
-        case DelegateDocChange.none:
-          break;
-      }
-    }, onError: (_) {});
+          final data = snap.data();
+          switch (classifyDelegateSnapshot(
+            exists: snap.exists,
+            isFromCache: snap.metadata.isFromCache,
+            data: data,
+          )) {
+            case DelegateDocChange.held:
+              onHeld(heldMessageFor(data), heldDelegateMessage(data));
+            case DelegateDocChange.missing:
+              onMissing?.call();
+            case DelegateDocChange.none:
+              break;
+          }
+        }, onError: (_) {});
     // TAS-1040: one key for the session, so watching another chain copy
     // (a switch, or a rebind after the own copy was deleted) replaces the
     // old listener even when the copies' doc ids differ.
@@ -562,7 +570,10 @@ class SessionManagementService {
   /// oldest copy's creation date, so comparing with it logged the delegate
   /// out on every launch, forever. Firebase Auth's last sign-in time moves
   /// on every login (delegateLoginV2 custom token / staff password).
-  static DateTime sessionStartedAt(Delegate delegate, {DateTime? authLastSignIn}) {
+  static DateTime sessionStartedAt(
+    Delegate delegate, {
+    DateTime? authLastSignIn,
+  }) {
     return authLastSignIn ?? delegate.createdAt;
   }
 
@@ -571,12 +582,52 @@ class SessionManagementService {
     return resetAt != null && resetAt.isAfter(sessionStart);
   }
 
-  static DateTime? _authLastSignIn() {
+  /// TAS-1073: how long reading the ID token may take before the session
+  /// check falls back to `metadata.lastSignInTime`.
+  static Duration authTimeReadTimeout = const Duration(seconds: 3);
+
+  /// TAS-1073: when this device's session started, from the ID token's
+  /// `auth_time`. Google writes it on every sign-in (custom token or
+  /// password) with its own clock, while `metadata.lastSignInTime` is not
+  /// moved for a sign-in a couple of minutes after the previous one: a
+  /// delegate who signed in again right after a forced sign-out kept the old
+  /// time and was signed out a second time. The token is the cached one
+  /// (no network unless it expired); a failure or a slow read falls back to
+  /// the metadata time.
+  static Future<DateTime?> _authLastSignIn() async {
+    final User? user;
     try {
-      return FirebaseAuth.instance.currentUser?.metadata.lastSignInTime;
+      user = FirebaseAuth.instance.currentUser;
     } catch (_) {
       return null;
     }
+    if (user == null) return null;
+    DateTime? metadataTime() {
+      try {
+        return user!.metadata.lastSignInTime;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    try {
+      final token = await user.getIdTokenResult().timeout(authTimeReadTimeout);
+      return sessionStartFromAuthTime(token.authTime) ?? metadataTime();
+    } catch (_) {
+      return metadataTime();
+    }
+  }
+
+  /// TAS-1073: `auth_time` has whole seconds; the sign-in happened somewhere
+  /// in that second. Use its end, so a stamp written just before the
+  /// sign-in, in the same second, does not count as after it.
+  static DateTime? sessionStartFromAuthTime(DateTime? authTime) {
+    if (authTime == null) return null;
+    final second = DateTime.fromMillisecondsSinceEpoch(
+      authTime.millisecondsSinceEpoch ~/ 1000 * 1000,
+      isUtc: authTime.isUtc,
+    );
+    return second.add(const Duration(milliseconds: 999));
   }
 
   /// TAS-807: does a forced sign-out on this delegate doc end this session?
@@ -732,11 +783,8 @@ class SessionManagementService {
     FirebaseFirestore? firestore,
     Future<bool> Function()? tokenRevoked,
   }) async {
-    final lastSignIn = authLastSignIn ?? _authLastSignIn();
-    final sessionStart = sessionStartedAt(
-      delegate,
-      authLastSignIn: lastSignIn,
-    );
+    final lastSignIn = authLastSignIn ?? await _authLastSignIn();
+    final sessionStart = sessionStartedAt(delegate, authLastSignIn: lastSignIn);
     // الرتب الإدارية والمشرفون لا ينطبق عليهم خروج المناديب الإجباري
     if (delegate.role != UserRole.delegate) {
       return const SessionVerificationResult.valid();
@@ -764,7 +812,8 @@ class SessionManagementService {
             // إذا تم تفعيل إعادة التعيين العام بعد بداية الجلسة، الجلسة ملغاة
             if (forceLogoutApplies(globalResetAt.toDate(), sessionStart)) {
               return SessionVerificationResult.invalid(
-                reason: gData['reason'] as String? ??
+                reason:
+                    gData['reason'] as String? ??
                     'تم إنهاء الجلسة بواسطة الإدارة لتحديث عام في النظام. يُرجى تسجيل الدخول مجدداً.',
                 messageKind: DelegateMessage.signInAgain,
                 adminReason: gData['reason'] as String?,
@@ -843,26 +892,32 @@ class SessionManagementService {
             .collection('delegates')
             .doc(delegateUid);
 
-        final docSnap =
-            await delegateDocRef.get().timeout(const Duration(seconds: 3));
+        final docSnap = await delegateDocRef.get().timeout(
+          const Duration(seconds: 3),
+        );
         if (docSnap.exists) {
-          await delegateDocRef.update({
-            'requireReLogin': false,
-            'reLoginCompletedAt': FieldValue.serverTimestamp(),
-          }).timeout(const Duration(seconds: 3));
+          await delegateDocRef
+              .update({
+                'requireReLogin': false,
+                'reLoginCompletedAt': FieldValue.serverTimestamp(),
+              })
+              .timeout(const Duration(seconds: 3));
           return;
         }
       }
 
       // 2. التحقق وتحديث مستند المستخدم في users (للمديرين والمشرفين والدعم الفني)
       final userDocRef = _firestore.collection('users').doc(delegateUid);
-      final userSnap =
-          await userDocRef.get().timeout(const Duration(seconds: 3));
+      final userSnap = await userDocRef.get().timeout(
+        const Duration(seconds: 3),
+      );
       if (userSnap.exists) {
-        await userDocRef.update({
-          'requireReLogin': false,
-          'reLoginCompletedAt': FieldValue.serverTimestamp(),
-        }).timeout(const Duration(seconds: 3));
+        await userDocRef
+            .update({
+              'requireReLogin': false,
+              'reLoginCompletedAt': FieldValue.serverTimestamp(),
+            })
+            .timeout(const Duration(seconds: 3));
       }
     } catch (e) {
       debugPrint('Error in clearReLoginFlag: $e');
@@ -886,20 +941,24 @@ class SessionManagementService {
       throw const ForceLogoutPersonException(ForceLogoutFailure.invalidTarget);
     }
     try {
-      final fns = functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
+      final fns =
+          functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
       final result = await fns
           .httpsCallable(CloudCallableNames.forceLogoutDelegatePerson)
           .call<dynamic>({
-        'orgId': orgId,
-        'compId': companyUID,
-        'delegateId': delegateUid,
-        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
-      });
+            'orgId': orgId,
+            'compId': companyUID,
+            'delegateId': delegateUid,
+            if (reason != null && reason.trim().isNotEmpty)
+              'reason': reason.trim(),
+          });
       return ForceLogoutPersonResult.fromData(result.data);
     } on FirebaseFunctionsException catch (e) {
       final failure = forceLogoutFailureOf(e);
       // Code and reason only: never the details map or the SDK message.
-      debugPrint('forceLogoutDelegatePerson failed: ${e.code} / ${failure.name}');
+      debugPrint(
+        'forceLogoutDelegatePerson failed: ${e.code} / ${failure.name}',
+      );
       throw ForceLogoutPersonException(failure);
     } catch (e) {
       debugPrint('forceLogoutDelegatePerson failed: ${e.runtimeType}');
@@ -916,7 +975,8 @@ class SessionManagementService {
     String? adminUid,
     String? reason,
   }) async {
-    final defaultReason = reason ??
+    final defaultReason =
+        reason ??
         'تم تسجيل خروج شامل لجميع المناديب من قِبل السوبر أدمن لتحديث النظام. يُرجى إعادة تسجيل الدخول.';
 
     try {

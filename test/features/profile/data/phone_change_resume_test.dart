@@ -7,14 +7,32 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('phoneChangeNeedsResume', () {
     test('same number in any form: nothing to do', () {
-      expect(phoneChangeNeedsResume(authPhone: '+201000000001', profilePhone: '01000000001'), isFalse);
+      expect(
+        phoneChangeNeedsResume(
+          authPhone: '+201000000001',
+          profilePhone: '01000000001',
+        ),
+        isFalse,
+      );
     });
     test('no Auth number (custom token session) or no profile number', () {
-      expect(phoneChangeNeedsResume(authPhone: null, profilePhone: '01000000001'), isFalse);
-      expect(phoneChangeNeedsResume(authPhone: '+201000000002', profilePhone: ''), isFalse);
+      expect(
+        phoneChangeNeedsResume(authPhone: null, profilePhone: '01000000001'),
+        isFalse,
+      );
+      expect(
+        phoneChangeNeedsResume(authPhone: '+201000000002', profilePhone: ''),
+        isFalse,
+      );
     });
     test('Auth on another number', () {
-      expect(phoneChangeNeedsResume(authPhone: '+201000000002', profilePhone: '01000000001'), isTrue);
+      expect(
+        phoneChangeNeedsResume(
+          authPhone: '+201000000002',
+          profilePhone: '01000000001',
+        ),
+        isTrue,
+      );
     });
   });
 
@@ -43,7 +61,11 @@ void main() {
     });
 
     test('no request / not verified / expired are silent, no retry', () async {
-      for (final f in [PhoneChangeFailure.expired, PhoneChangeFailure.notVerified, PhoneChangeFailure.noProfile]) {
+      for (final f in [
+        PhoneChangeFailure.expired,
+        PhoneChangeFailure.notVerified,
+        PhoneChangeFailure.noProfile,
+      ]) {
         var calls = 0;
         final r = await resumePendingPhoneChange(
           authPhone: '+201000000002',
@@ -67,7 +89,8 @@ void main() {
         retryDelay: Duration.zero,
         confirm: () async {
           calls++;
-          if (calls == 1) throw const PhoneChangeException(PhoneChangeFailure.other);
+          if (calls == 1)
+            throw const PhoneChangeException(PhoneChangeFailure.other);
           return '01000000002';
         },
       );
@@ -77,6 +100,9 @@ void main() {
   });
 
   test('profile_changed asks to start again', () {
-    expect(phoneChangeFailureFor('profile_changed'), PhoneChangeFailure.expired);
+    expect(
+      phoneChangeFailureFor('profile_changed'),
+      PhoneChangeFailure.expired,
+    );
   });
 }

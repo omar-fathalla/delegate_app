@@ -19,16 +19,22 @@ Widget _app(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('shows the supervisor number with call and WhatsApp', (tester) async {
+  testWidgets('shows the supervisor number with call and WhatsApp', (
+    tester,
+  ) async {
     String? called;
     String? chatted;
-    await tester.pumpWidget(_app(SupervisorContactCard(
-      displayName: 'مشرف وهمي',
-      subtitle: 'مشرف – شركة وهمية',
-      phone: ' 01500000099 ',
-      onCall: (p) => called = p,
-      onWhatsApp: (p) => chatted = p,
-    )));
+    await tester.pumpWidget(
+      _app(
+        SupervisorContactCard(
+          displayName: 'مشرف وهمي',
+          subtitle: 'مشرف – شركة وهمية',
+          phone: ' 01500000099 ',
+          onCall: (p) => called = p,
+          onWhatsApp: (p) => chatted = p,
+        ),
+      ),
+    );
 
     expect(find.text('01500000099'), findsOneWidget);
     expect(find.text('لا يوجد رقم'), findsNothing);
@@ -38,19 +44,25 @@ void main() {
     expect(chatted, '01500000099');
   });
 
-  testWidgets('says «لا يوجد رقم» and hides the buttons when the supervisor has no number',
-      (tester) async {
-    await tester.pumpWidget(_app(SupervisorContactCard(
-      displayName: 'مشرف وهمي',
-      subtitle: 'مشرف – شركة وهمية',
-      phone: '  ',
-      onCall: (_) => fail('no call without a number'),
-      onWhatsApp: (_) => fail('no WhatsApp without a number'),
-    )));
+  testWidgets(
+    'says «لا يوجد رقم» and hides the buttons when the supervisor has no number',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          SupervisorContactCard(
+            displayName: 'مشرف وهمي',
+            subtitle: 'مشرف – شركة وهمية',
+            phone: '  ',
+            onCall: (_) => fail('no call without a number'),
+            onWhatsApp: (_) => fail('no WhatsApp without a number'),
+          ),
+        ),
+      );
 
-    expect(find.text('لا يوجد رقم'), findsOneWidget);
-    expect(find.byType(IconButton), findsNothing);
-  });
+      expect(find.text('لا يوجد رقم'), findsOneWidget);
+      expect(find.byType(IconButton), findsNothing);
+    },
+  );
 
   test('the delegate home never reads phone / email from the company doc', () {
     final src = File(

@@ -6,7 +6,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("firebase-admin");
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
+const {getStorage} = require("firebase-admin/storage");
 const s = require("./tas596-quarantine-orphan-permission-photos");
 
 const live = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_STORAGE_EMULATOR_HOST;
@@ -48,9 +50,9 @@ test("refs: paths, download URLs, gs://, bad values", () => {
 
 test("scan, move to quarantine, rollback, purge", {skip: !live}, async () => {
   const project = process.env.GCLOUD_PROJECT || "demo-tas596";
-  admin.initializeApp({projectId: project});
-  const db = admin.firestore();
-  const bucket = admin.storage().bucket(`${project}.appspot.com`);
+  initializeApp({projectId: project});
+  const db = getFirestore();
+  const bucket = getStorage().bucket(`${project}.appspot.com`);
   const O = "seed-fake-tas596-org"; const C = "seed-fake-tas596-co";
   const base = `organizations/${O}/companies/${C}`;
   const P = "seed-fake-tas596-perm"; const GONE = "seed-fake-tas596-perm-gone";
@@ -172,9 +174,9 @@ test("scan, move to quarantine, rollback, purge", {skip: !live}, async () => {
 });
 
 test("a doc with a value that is neither a path nor a URL blocks its company", {skip: !live}, async () => {
-  const db = admin.firestore();
+  const db = getFirestore();
   const project = process.env.GCLOUD_PROJECT || "demo-tas596";
-  const bucket = admin.storage().bucket(`${project}.appspot.com`);
+  const bucket = getStorage().bucket(`${project}.appspot.com`);
   const base = "organizations/seed-fake-tas596-org2/companies/seed-fake-tas596-co2";
   await db.doc("organizations/seed-fake-tas596-org2").set({fake: true});
   await db.doc(base).set({fake: true});
@@ -188,9 +190,9 @@ test("a doc with a value that is neither a path nor a URL blocks its company", {
 });
 
 test("a bad doc outside a company blocks every company; a bad doc in the permission stops the move", {skip: !live}, async () => {
-  const db = admin.firestore();
+  const db = getFirestore();
   const project = process.env.GCLOUD_PROJECT || "demo-tas596";
-  const bucket = admin.storage().bucket(`${project}.appspot.com`);
+  const bucket = getStorage().bucket(`${project}.appspot.com`);
   const base = "organizations/seed-fake-tas596-org3/companies/seed-fake-tas596-co3";
   const perm = `${base}/photo_permissions/p3`;
   await db.doc("organizations/seed-fake-tas596-org3").set({fake: true});

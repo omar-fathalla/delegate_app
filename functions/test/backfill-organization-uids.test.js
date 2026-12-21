@@ -20,7 +20,7 @@ describe("backfill organizationUIDs planPatch", () => {
 describe("backfill organizationUIDs planRestore", () => {
   test("deletes fields that were previously absent", () => {
     const patch = planRestore({organizationUIDs: null, organizationNames: null});
-    const del = require("firebase-admin").firestore.FieldValue.delete();
+    const del = require("firebase-admin/firestore").FieldValue.delete();
     assert.ok(patch.organizationUIDs.isEqual(del));
     assert.ok(patch.organizationNames.isEqual(del));
   });
@@ -75,7 +75,7 @@ describe("backfill organizationUIDs restore compare-before-write", () => {
   });
 
   test("isDeleteSentinel recognizes a FieldValue.delete patch", () => {
-    const del = require("firebase-admin").firestore.FieldValue.delete();
+    const del = require("firebase-admin/firestore").FieldValue.delete();
     assert.equal(isDeleteSentinel(del), true);
     assert.equal(isDeleteSentinel(["o1"]), false);
   });

@@ -1,4 +1,3 @@
-
 import 'package:dartz/dartz.dart';
 import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/features/admin/data/datasources/admin_remote_data_source.dart';
@@ -21,7 +20,6 @@ class AdminRepositoryImpl implements AdminRepository {
     required this.marketingDataSource,
   });
 
-
   @override
   Future<Either<Failure, List<Map<String, dynamic>>>> getOrganizations() async {
     try {
@@ -39,7 +37,9 @@ class AdminRepositoryImpl implements AdminRepository {
     String organizationUID,
   ) async {
     try {
-      final companies = await remoteDataSource.getCompaniesForOrg(organizationUID);
+      final companies = await remoteDataSource.getCompaniesForOrg(
+        organizationUID,
+      );
       return Right(companies);
     } on Failure catch (f) {
       return Left(f);
@@ -227,10 +227,12 @@ class AdminRepositoryImpl implements AdminRepository {
         companyUID,
         preferOrganizationUID: preferOrganizationUID,
       );
-      return Right(CompanyDelegatesResult(
-        delegates: delegates,
-        warning: remoteDataSource.lastDelegatesWarning,
-      ));
+      return Right(
+        CompanyDelegatesResult(
+          delegates: delegates,
+          warning: remoteDataSource.lastDelegatesWarning,
+        ),
+      );
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
@@ -287,7 +289,10 @@ class AdminRepositoryImpl implements AdminRepository {
   }
 
   @override
-  Future<Either<Failure, List<AdminUser>>> getMarketingEmployees({String companyUID = '', String organizationUID = ''}) async {
+  Future<Either<Failure, List<AdminUser>>> getMarketingEmployees({
+    String companyUID = '',
+    String organizationUID = '',
+  }) async {
     try {
       final employees = await marketingDataSource.getMarketingEmployees(
         companyUID: companyUID,

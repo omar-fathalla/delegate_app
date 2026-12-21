@@ -7,15 +7,17 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const admin = require("firebase-admin");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore} = require("firebase-admin/firestore");
 const S = require("../scripts/normalize-staff-roles");
 
 const live = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const project = process.env.GCLOUD_PROJECT || "demo-tas318";
 
 test("dry run, apply with precondition, re-run is 0, revert only untouched docs", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: project});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: project});
+  const db = getFirestore();
   const seed = {
     "u-ca": "company_admin", "u-admin": "admin", "u-cs": "company_supervisor", "u-hr": "human_resources",
     "u-tech": "technical-support", "u-del": "Delegate", "u-ok": "company-admin", "u-sup": "supervisor",
@@ -40,8 +42,8 @@ test("dry run, apply with precondition, re-run is 0, revert only untouched docs"
     "u-cah": cl("company-admin", "o1", "c1"), "u-cam": cl("company-admin", "o1", "c1"),
     "u-oax": cl("organization-admin", "o2"), "u-oay": cl("organization-admin", "o1")};
   for (const [uid, c] of Object.entries(claims)) {
-    await admin.auth().createUser({uid}).catch(() => {});
-    await admin.auth().setCustomUserClaims(uid, c);
+    await getAuth().createUser({uid}).catch(() => {});
+    await getAuth().setCustomUserClaims(uid, c);
   }
   await db.doc("organizations/o1/members/u-ca").set({role: "company_admin"});
 
@@ -50,7 +52,7 @@ test("dry run, apply with precondition, re-run is 0, revert only untouched docs"
   const log = (m) => logs.push(m);
   const base = ["--project", project, "--out", out];
 
-  const dry = await S.run(base, {admin, log});
+  const dry = await S.run(base, {log});
   assert.equal(dry.total, 16);
   assert.equal(dry.toChange, 9);
   assert.deepEqual(dry.unverified, {"\"Tech Support\" -> technical_support": 1,
@@ -62,7 +64,7 @@ test("dry run, apply with precondition, re-run is 0, revert only untouched docs"
   assert.ok(logs.every((l) => !/u-ca|u-admin/.test(l)), "no doc ids in the output");
 
   // u-race is promoted by an admin after the read: the precondition must skip it.
-  const ap = await S.run([...base, "--apply"], {admin, log, beforeWrite: async (r) => {
+  const ap = await S.run([...base, "--apply"], {log, beforeWrite: async (r) => {
     if (r.path === "users/u-race") await db.doc("users/u-race").update({role: "company-admin", promotedBy: "x"});
   }});
   assert.equal(ap.updated, 8);
@@ -87,12 +89,12 @@ test("dry run, apply with precondition, re-run is 0, revert only untouched docs"
   assert.equal((await db.doc("users/u-race").get()).get("roleBefore"), undefined);
   assert.equal((await db.doc("organizations/o1/members/u-ca").get()).get("role"), "company_admin", "members untouched");
 
-  const again = await S.run(base, {admin, log});
+  const again = await S.run(base, {log});
   assert.equal(again.toChange, 0);
 
   // Someone changes u-hr after the apply: revert must leave it alone.
   await db.doc("users/u-hr").update({role: "accountant"});
-  const rv = await S.run([...base, "--revert", ap.backup], {admin, log});
+  const rv = await S.run([...base, "--revert", ap.backup], {log});
   assert.deepEqual([rv.restored, rv.conflicts, rv.missing], [7, 1, 0]);
   const back = (await db.doc("users/u-ca").get()).data();
   assert.equal(back.role, "company_admin");
@@ -103,13 +105,13 @@ test("dry run, apply with precondition, re-run is 0, revert only untouched docs"
 });
 
 test("a write error mid-run still leaves a backup of the docs written only", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: project});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: project});
+  const db = getFirestore();
   const ids = ["e-1", "e-2", "e-3"];
   for (const id of ids) await db.doc(`users/${id}`).set({role: "technicalSupport"});
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "tas318-err-"));
   let n = 0;
-  await assert.rejects(S.run(["--project", project, "--out", out, "--apply"], {admin, log: () => {},
+  await assert.rejects(S.run(["--project", project, "--out", out, "--apply"], {log: () => {},
     beforeWrite: async (r) => {
       if (!ids.some((id) => r.path === `users/${id}`)) return;
       if (++n === 2) throw Object.assign(new Error("deadline"), {code: 4});

@@ -474,7 +474,7 @@ Material Color Utilities (`ColorScheme.fromSeed`، خوارزمية tonal spot) 
 | الانتظار المتوقع | اعرض |
 | --- | --- |
 | أقل من 200ms | ولا حاجة (`DelayedLoadingIndicator`) |
-| 200ms لـ 5 ثواني، مدة مش معروفة | `LoadingIndicator` (أشكال بتتحول، Expressive) |
+| 200ms لـ 5 ثواني، مدة مش معروفة | `TashilLoadingIndicator` (غلاف رفيع فوق `LoadingIndicator` الرسمي، أشكال بتتحول، Expressive) |
 | أكتر من 5 ثواني، أو التقدم معروف | `LinearProgressIndicator` / `CircularProgressIndicator` |
 
 **التلميحات** (C-33):
@@ -513,7 +513,7 @@ M3 Expressive (مايو 2025) زوّد مكونات موجودة في Jetpack Co
 | Button groups (standard, connected)، XS–XL | `ButtonGroup` | ويدجتس الأزرار الرسمية |
 | FAB menu | `FabMenu` | FAB الرسمي |
 | Springs + تحويلها لـ curves | `TashilSpring` | قيم androidx Compose الرسمية |
-| Loading indicator (أشكال بتتحول) | `LoadingIndicator` | `MaterialShapes` + `MaterialShapeBorder` الرسميين |
+| Loading indicator (أشكال بتتحول) | `TashilLoadingIndicator` | `MaterialShapes` + `MaterialShapeBorder` الرسميين |
 | Scroll time picker | `ScrollTimePicker` | `ListWheelScrollView` |
 | Navigation bar بيستخبى، Rail بيتمد، Rail modal | `navigation.dart` | `NavigationBar`، `NavigationRail`، `Drawer` |
 | Scroll field | `ScrollField` | `ListWheelScrollView` |

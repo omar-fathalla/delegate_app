@@ -5,12 +5,12 @@
  * Deploy: functions:tashil-mobile-notifications:auditDelegateHoldShadow
  * Do not deploy suspendExpiredSubscriptions with this function.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {evaluateShadowAudit} from "./holds";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 export const auditDelegateHoldShadow = functions
   .region("us-central1")
@@ -21,7 +21,7 @@ export const auditDelegateHoldShadow = functions
     const after = (change.after.data() || {}) as Record<string, unknown>;
     const decision = evaluateShadowAudit(before, after);
     if (!decision.audit || !decision.payload) return null;
-    await admin.firestore().collection("status_audit").add({
+    await getFirestore().collection("status_audit").add({
       ...decision.payload,
       orgId: context.params.orgId,
       companyId: context.params.companyId,

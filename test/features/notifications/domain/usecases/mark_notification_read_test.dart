@@ -4,7 +4,8 @@ import 'package:delegate_app/features/notifications/domain/usecases/mark_notific
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockNotificationRepository extends Mock implements NotificationRepository {}
+class MockNotificationRepository extends Mock
+    implements NotificationRepository {}
 
 void main() {
   late MarkNotificationRead usecase;
@@ -17,8 +18,9 @@ void main() {
 
   test('should mark a notification as read in the repository', () async {
     // Arrange
-    when(() => mockRepository.markAsRead(any()))
-        .thenAnswer((_) async => const Right(null));
+    when(
+      () => mockRepository.markAsRead(any()),
+    ).thenAnswer((_) async => const Right(null));
 
     // Act
     final result = await usecase(

@@ -8,7 +8,9 @@ void main() {
     final msg = deviceMismatchMessage({
       'supervisorName': 'أحمد',
       'supervisorPhone': '01000000021',
-      'requestCreatedAtMs': now.subtract(const Duration(hours: 3)).millisecondsSinceEpoch,
+      'requestCreatedAtMs': now
+          .subtract(const Duration(hours: 3))
+          .millisecondsSinceEpoch,
     }, now: now);
     expect(msg, contains('كلّم المشرف أحمد'));
     expect(msg, contains('01000000021'));
@@ -16,7 +18,10 @@ void main() {
   });
 
   test('old server without details: the old message', () {
-    expect(deviceMismatchMessage(const {}), startsWith('هذا الحساب مقترن بجهاز آخر'));
+    expect(
+      deviceMismatchMessage(const {}),
+      startsWith('هذا الحساب مقترن بجهاز آخر'),
+    );
     expect(deviceMismatchMessage(const {}), isNot(contains('كلّم المشرف')));
   });
 }

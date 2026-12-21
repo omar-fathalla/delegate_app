@@ -19,6 +19,8 @@
  */
 "use strict";
 
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {randomBytes} = require("crypto");
@@ -518,16 +520,15 @@ async function main() {
   }
   args.project = project;
 
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) {
-    admin.initializeApp({
+  if (!getApps().length) {
+    initializeApp({
       projectId: project,
       serviceAccountId: project === "tashil-dev"
         ? "firebase-adminsdk-fbsvc@tashil-dev.iam.gserviceaccount.com"
         : undefined,
     });
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const L = args.revert ? null : loadLogic();
 
   const result = args.revert ? await runRevert(db, args) : await runBackfill(db, L, args);

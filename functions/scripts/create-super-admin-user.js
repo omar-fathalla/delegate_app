@@ -24,7 +24,8 @@
  * Uses Application Default Credentials only when --apply is passed.
  */
 
-const admin = require("firebase-admin");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 
 const DEFAULT_PHONE = "01508899965";
 const DEFAULT_DISPLAY_NAME = "Omar Fathalla";
@@ -136,8 +137,8 @@ async function main() {
   console.log("This script does not create a Firebase Auth user.");
   if (!apply) return;
 
-  if (admin.apps.length === 0) admin.initializeApp();
-  await admin.firestore().collection("users").doc(uid).set(doc, {merge: true});
+  if (getApps().length === 0) initializeApp();
+  await getFirestore().collection("users").doc(uid).set(doc, {merge: true});
   console.log(`updated users/${uid}`);
 }
 

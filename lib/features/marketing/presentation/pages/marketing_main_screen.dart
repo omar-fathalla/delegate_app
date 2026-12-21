@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_home_screen.dart';
 import 'package:delegate_app/features/marketing/presentation/pages/marketing_promotion_home_screen.dart';
@@ -208,12 +209,12 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
         child: Row(
           children: [
             Icon(icon, size: 20, color: color),
-            const SizedBox(width: 12),
+            const SizedBox(width: TashilSpacing.md),
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  fontSize: 13.5,
+                // TAS-958: menu text role from the theme, not fontSize.
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w500,
                   color: color,
                 ),
@@ -279,7 +280,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
           buildPopupItem(
             value: 'profile',
             icon: Icons.person_rounded,
-            title: 'الملف الشخصي',
+            title: l10n.profile,
           ),
           buildPopupItem(
             value: 'search',
@@ -290,7 +291,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             buildPopupItem(
               value: 'photo_report',
               icon: Icons.collections_rounded,
-              title: 'تقارير الصور الميدانية',
+              title: l10n.marketingMenuFieldPhotoReports,
             ),
           if (!isPromotionOnly)
             buildPopupItem(
@@ -303,7 +304,7 @@ class _MarketingMainScreenState extends State<MarketingMainScreen> {
             buildPopupItem(
               value: 'penalties',
               icon: Icons.gavel_rounded,
-              title: 'المخالفات والغرامات',
+              title: l10n.adminPenaltiesTitle,
               color: colorScheme.error,
             ),
           buildPopupItem(

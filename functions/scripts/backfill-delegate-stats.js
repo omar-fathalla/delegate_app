@@ -27,6 +27,8 @@
  */
 "use strict";
 
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {FieldPath, FieldValue, getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {parseArgs: parseCommonArgs, assertTarget} = require("./p0-common");
@@ -91,7 +93,6 @@ async function computeAll(db, L, pageSize) {
   let scanned = 0;
   let skipped = 0;
   let last = null;
-  const {FieldPath} = require("firebase-admin").firestore;
   for (;;) {
     let q = db.collectionGroup("delegates")
       .select("status", "city", "position", "documents", "organizationUID", "companyUID")
@@ -175,8 +176,7 @@ async function run(db, L, args, log = console.log) {
   };
 
   if (args.apply) {
-    const admin = require("firebase-admin");
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     const writer = db.bulkWriter();
     for (const t of targets) {
       if (t.existing && L.sameStats(t.existing, t.stats)) continue;
@@ -209,9 +209,8 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = assertTarget(args);
   const L = loadLogic();
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: project});
-  await run(admin.firestore(), L, {...args, project});
+  if (!getApps().length) initializeApp({projectId: project});
+  await run(getFirestore(), L, {...args, project});
 }
 
 if (require.main === module) {

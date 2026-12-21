@@ -42,8 +42,9 @@ void main() {
 
   test('should create penalty in the repository', () async {
     // Arrange
-    when(() => mockPenaltyRepository.createPenalty(any()))
-        .thenAnswer((_) async => const Right(unit));
+    when(
+      () => mockPenaltyRepository.createPenalty(any()),
+    ).thenAnswer((_) async => const Right(unit));
 
     // Act
     final result = await usecase(tPenaltyEntity);

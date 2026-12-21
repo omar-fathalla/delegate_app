@@ -79,17 +79,17 @@ class PrivateLabelDay extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        organizationUID,
-        companyUID,
-        delegateUid,
-        delegateName,
-        date,
-        month,
-        type,
-        auditsCount,
-        rejectedCount,
-        branchNames,
-        isLocalOnly,
-      ];
+    id,
+    organizationUID,
+    companyUID,
+    delegateUid,
+    delegateName,
+    date,
+    month,
+    type,
+    auditsCount,
+    rejectedCount,
+    branchNames,
+    isLocalOnly,
+  ];
 }

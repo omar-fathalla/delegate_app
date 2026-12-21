@@ -78,8 +78,10 @@ void main() {
       }, 'x');
       final cached2 = jsonDecode(jsonEncode(dated.toLocalJson()));
       expect(
-        DelegateModel.fromJson(Map<String, dynamic>.from(cached2), 'x')
-            .birthDate,
+        DelegateModel.fromJson(
+          Map<String, dynamic>.from(cached2),
+          'x',
+        ).birthDate,
         DateTime(1993, 7, 30),
       );
     });

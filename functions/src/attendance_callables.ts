@@ -28,7 +28,8 @@
  *   functions:tashil-mobile-notifications:delegateCheckIn,
  *   functions:tashil-mobile-notifications:delegateCheckOut
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {defineSecret} from "firebase-functions/params";
 import {callerDelegateId, callerSelfIds} from "./caller_delegate_id";
@@ -63,7 +64,7 @@ import {
 } from "./attendance_qr_logic";
 import {canonicalStaffRole} from "./staff_claims_sync_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 const RECENT_LIMIT = 20;
 
@@ -102,7 +103,7 @@ function fail(r: Refusal, code: functions.https.FunctionsErrorCode = "failed-pre
 }
 
 function toMs(v: unknown): number | null {
-  if (v instanceof admin.firestore.Timestamp) return v.toMillis();
+  if (v instanceof Timestamp) return v.toMillis();
   return null;
 }
 
@@ -153,7 +154,7 @@ export const delegateCheckIn = functions
     const input = parsed as CheckInInput;
     const delegateId = callerDelegateId(context.auth?.uid, token);
     const selfIds = callerSelfIds(context.auth?.uid, token);
-    const db = admin.firestore();
+    const db = getFirestore();
 
     const [branch, membershipSnap, chainSnap, chainsSnap] = await Promise.all([
       loadBranch(db, input),
@@ -214,18 +215,18 @@ export const delegateCheckIn = functions
       if (isRefusal(qr)) return qr;
       const decision = decideCheckIn({input, token, membership, chainOrgIds, branch, recent, nowMs: offline ? offline.atMs : nowMs});
       if (!decision.ok) return decision;
-      const serverNow = admin.firestore.FieldValue.serverTimestamp();
+      const serverNow = FieldValue.serverTimestamp();
       tx.create(ref, {
         ...buildCheckInDoc(input, delegateId),
         // TAS-372: server-only marks (the rules refuse them from clients).
         qrCheck: qr.qrCheck,
         ...(qr.qrVersion != null ? {qrVersion: qr.qrVersion} : {}),
         deviceIntegrity,
-        timestamp: offline?.trusted ? admin.firestore.Timestamp.fromMillis(offline.atMs) : serverNow,
+        timestamp: offline?.trusted ? Timestamp.fromMillis(offline.atMs) : serverNow,
         ...(input.offline && offline ? {
           offlineCheckIn: true,
           receivedAt: serverNow,
-          ...offlineFields("", input.offline, offline, (ms) => admin.firestore.Timestamp.fromMillis(ms)),
+          ...offlineFields("", input.offline, offline, (ms) => Timestamp.fromMillis(ms)),
         } : {}),
       });
       return {ok: true as const, already: false, distanceMeters: decision.distanceMeters, offline,
@@ -294,7 +295,7 @@ export const branchAttendanceQr = functions
       functions.logger.error("branchAttendanceQr: ATTENDANCE_QR_KEY is not set");
       throw new functions.https.HttpsError("failed-precondition", "كود الحضور الموقّع مش متاح دلوقتي.");
     }
-    const db = admin.firestore();
+    const db = getFirestore();
     const ref = await branchRef(db, org, branchId);
     if (!ref) throw new functions.https.HttpsError("not-found", "الفرع ده مش موجود.");
 
@@ -306,7 +307,7 @@ export const branchAttendanceQr = functions
         version += 1;
         tx.update(ref, {
           qrVersion: version,
-          qrUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          qrUpdatedAt: FieldValue.serverTimestamp(),
           qrUpdatedBy: context.auth?.uid || "",
         });
       }
@@ -334,7 +335,7 @@ export const delegateCheckOut = functions
     if (isRefusal(parsed)) fail(parsed, "invalid-argument");
     const input = parsed as CheckOutInput;
     const selfIds = callerSelfIds(context.auth?.uid, token);
-    const db = admin.firestore();
+    const db = getFirestore();
     const inRef = db.collection("attendance_logs").doc(input.attendanceId);
     const outRef = db.collection("attendance_logs").doc(`${input.attendanceId}_out`);
 
@@ -354,13 +355,13 @@ export const delegateCheckOut = functions
       if (!decision.ok) return decision;
       if (decision.already) return {ok: true as const, already: true};
       const r = record as Record<string, unknown>;
-      const serverNow = admin.firestore.FieldValue.serverTimestamp();
+      const serverNow = FieldValue.serverTimestamp();
       // TAS-363: an offline check-out counts from its captured time when
       // trusted and after the check-in, else from now.
       const offline: OfflineTime | null = input.offline ?
         decideOfflineTime(input.offline, Date.now(), toMs(r.timestamp)) : null;
-      const now = offline?.trusted ? admin.firestore.Timestamp.fromMillis(offline.atMs) : serverNow;
-      const ts = (ms: number) => admin.firestore.Timestamp.fromMillis(ms);
+      const now = offline?.trusted ? Timestamp.fromMillis(offline.atMs) : serverNow;
+      const ts = (ms: number) => Timestamp.fromMillis(ms);
       const location = {latitude: input.lat, longitude: input.lng};
       const outDoc: Record<string, unknown> = {
         delegateId: r.delegateId ?? r.userId,

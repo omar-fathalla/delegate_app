@@ -21,7 +21,9 @@ class SubmitPrivateLabelAudit
       return Future.value(const Left(ServerFailure('اختار الفرع الأول.')));
     }
     if (params.shelfPrice <= 0) {
-      return Future.value(const Left(ServerFailure('اكتب سعر الرف بشكل صحيح.')));
+      return Future.value(
+        const Left(ServerFailure('اكتب سعر الرف بشكل صحيح.')),
+      );
     }
     if (params.productImagePath.isEmpty || params.priceImagePath.isEmpty) {
       return Future.value(

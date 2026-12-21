@@ -40,13 +40,16 @@ void main() {
     );
   });
 
-  testWidgets('DelegateHomeScreen should build successfully without crashing immediately', (WidgetTester tester) async {
-    // Note: this screen uses FirebaseFirestore.instance directly without dependency injection in its current state.
-    // Full widget testing requires mocking Firebase Core and Firestore instances.
-    
-    // Create the widget but don't pump it if we can't easily mock Firestore without a bunch of setup,
-    // just assert the constructor works.
-    final widget = DelegateHomeScreen(delegate: tDelegate);
-    expect(widget.delegate, equals(tDelegate));
-  });
+  testWidgets(
+    'DelegateHomeScreen should build successfully without crashing immediately',
+    (WidgetTester tester) async {
+      // Note: this screen uses FirebaseFirestore.instance directly without dependency injection in its current state.
+      // Full widget testing requires mocking Firebase Core and Firestore instances.
+
+      // Create the widget but don't pump it if we can't easily mock Firestore without a bunch of setup,
+      // just assert the constructor works.
+      final widget = DelegateHomeScreen(delegate: tDelegate);
+      expect(widget.delegate, equals(tDelegate));
+    },
+  );
 }

@@ -23,39 +23,50 @@ void main() {
     permissionId: 'perm_id',
   );
 
-  test('should call deletePermission on repository and return Right(null) when successful', () async {
-    when(() => mockRepository.deletePermission(
+  test(
+    'should call deletePermission on repository and return Right(null) when successful',
+    () async {
+      when(
+        () => mockRepository.deletePermission(
           organizationUID: any(named: 'organizationUID'),
           companyUID: any(named: 'companyUID'),
           permissionId: any(named: 'permissionId'),
-        )).thenAnswer((_) async => const Right(null));
+        ),
+      ).thenAnswer((_) async => const Right(null));
 
-    final result = await usecase(tParams);
+      final result = await usecase(tParams);
 
-    expect(result, const Right(null));
-    verify(() => mockRepository.deletePermission(
+      expect(result, const Right(null));
+      verify(
+        () => mockRepository.deletePermission(
           organizationUID: 'org_uid',
           companyUID: 'company_uid',
           permissionId: 'perm_id',
-        )).called(1);
-    verifyNoMoreInteractions(mockRepository);
-  });
+        ),
+      ).called(1);
+      verifyNoMoreInteractions(mockRepository);
+    },
+  );
 
   test('should return ServerFailure when repository call fails', () async {
-    when(() => mockRepository.deletePermission(
-          organizationUID: any(named: 'organizationUID'),
-          companyUID: any(named: 'companyUID'),
-          permissionId: any(named: 'permissionId'),
-        )).thenAnswer((_) async => const Left(ServerFailure('Error')));
+    when(
+      () => mockRepository.deletePermission(
+        organizationUID: any(named: 'organizationUID'),
+        companyUID: any(named: 'companyUID'),
+        permissionId: any(named: 'permissionId'),
+      ),
+    ).thenAnswer((_) async => const Left(ServerFailure('Error')));
 
     final result = await usecase(tParams);
 
     expect(result, const Left(ServerFailure('Error')));
-    verify(() => mockRepository.deletePermission(
-          organizationUID: 'org_uid',
-          companyUID: 'company_uid',
-          permissionId: 'perm_id',
-        )).called(1);
+    verify(
+      () => mockRepository.deletePermission(
+        organizationUID: 'org_uid',
+        companyUID: 'company_uid',
+        permissionId: 'perm_id',
+      ),
+    ).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
 }

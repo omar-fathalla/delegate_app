@@ -33,7 +33,10 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
     String? organizationId,
   }) async {
     try {
-      final list = await remoteDataSource.getCompanyPenalties(companyId, organizationId: organizationId);
+      final list = await remoteDataSource.getCompanyPenalties(
+        companyId,
+        organizationId: organizationId,
+      );
       return Right(list);
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
@@ -136,7 +139,9 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } catch (_) {
-      return const Left(ServerFailure('تعذر إرسال الرد على الجزاء. حاول تاني.'));
+      return const Left(
+        ServerFailure('تعذر إرسال الرد على الجزاء. حاول تاني.'),
+      );
     }
   }
 
@@ -193,7 +198,9 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ أثناء جلب إعدادات وبنود الغرامات.'));
+      return const Left(
+        ServerFailure('حدث خطأ أثناء جلب إعدادات وبنود الغرامات.'),
+      );
     }
   }
 
@@ -216,7 +223,10 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
     bool isConfidential,
   ) async {
     try {
-      await remoteDataSource.updatePenaltyRuleConfidentiality(ruleId, isConfidential);
+      await remoteDataSource.updatePenaltyRuleConfidentiality(
+        ruleId,
+        isConfidential,
+      );
       return const Right(unit);
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
@@ -245,8 +255,9 @@ class PenaltyRepositoryImpl implements PenaltyRepository {
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ أثناء استيراد اللائحة الافتراضية.'));
+      return const Left(
+        ServerFailure('حدث خطأ أثناء استيراد اللائحة الافتراضية.'),
+      );
     }
   }
 }
-

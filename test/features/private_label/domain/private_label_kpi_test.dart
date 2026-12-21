@@ -32,7 +32,14 @@ void main() {
       // October 2026 has 31 days; 4 rest days + 27 worked days.
       final days = [
         for (var d = 1; d <= 31; d++)
-          _day(2026, 10, d, type: d % 7 == 0 ? PrivateLabelDayType.rest : PrivateLabelDayType.worked),
+          _day(
+            2026,
+            10,
+            d,
+            type: d % 7 == 0
+                ? PrivateLabelDayType.rest
+                : PrivateLabelDayType.worked,
+          ),
       ];
       final kpi = PrivateLabelKpi.calculate(
         year: 2026,
@@ -51,7 +58,8 @@ void main() {
 
     test('rest days beyond the allowance are not counted', () {
       final days = [
-        for (var d = 1; d <= 6; d++) _day(2026, 10, d, type: PrivateLabelDayType.rest),
+        for (var d = 1; d <= 6; d++)
+          _day(2026, 10, d, type: PrivateLabelDayType.rest),
       ];
       final kpi = PrivateLabelKpi.calculate(
         year: 2026,
@@ -97,7 +105,10 @@ void main() {
       final kpi = PrivateLabelKpi.calculate(
         year: 2026,
         month: 10,
-        days: [_day(2026, 10, 1), _day(2026, 10, 3, type: PrivateLabelDayType.rest)],
+        days: [
+          _day(2026, 10, 1),
+          _day(2026, 10, 3, type: PrivateLabelDayType.rest),
+        ],
         restAllowance: 4,
         today: DateTime(2026, 10, 7, 14),
       );

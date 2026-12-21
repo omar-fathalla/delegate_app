@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {DocumentReference, DocumentSnapshot, FieldValue, Firestore, getFirestore, Query, QueryDocumentSnapshot} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   BATCH_SIZE,
@@ -24,8 +24,8 @@ import {
 } from "./send_staff_notification_logic";
 import {claimBackedCaller} from "./staff_claims";
 
-type Db = admin.firestore.Firestore;
-type Snap = admin.firestore.QueryDocumentSnapshot | admin.firestore.DocumentSnapshot;
+type Db = Firestore;
+type Snap = QueryDocumentSnapshot | DocumentSnapshot;
 
 function fail(d: Denial): never {
   throw new functions.https.HttpsError(d.code, d.message, {reason: d.reason});
@@ -57,7 +57,7 @@ export const sendStaffNotification = functions
       throw new functions.https.HttpsError("unauthenticated", "Sign in required.", {reason: "unauthenticated"});
     }
     try {
-      return await handle(admin.firestore(), context.auth.uid, (context.auth.token || {}) as Record<string, unknown>, data);
+      return await handle(getFirestore(), context.auth.uid, (context.auth.token || {}) as Record<string, unknown>, data);
     } catch (error) {
       if (error instanceof functions.https.HttpsError) throw error;
       console.error("sendStaffNotification failed", (error as Error)?.message);
@@ -149,7 +149,7 @@ async function handle(db: Db, uid: string, token: Record<string, unknown>, data:
     return {sent: 0, broadcastId: null, targetName};
   }
 
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   for (const part of chunk(docs, BATCH_SIZE)) {
     const batch = db.batch();
     for (const d of part) batch.set(db.collection("notifications").doc(), {...d, createdAt: now});
@@ -193,7 +193,7 @@ function senderNameOf(user: Record<string, unknown>): string {
   return "";
 }
 
-async function nameOf(ref: admin.firestore.DocumentReference): Promise<string> {
+async function nameOf(ref: DocumentReference): Promise<string> {
   const snap = await ref.get();
   const d = snap.data() || {};
   const n = d.name ?? d.title;
@@ -210,7 +210,7 @@ function toCandidates(snaps: Snap[]): Candidate[] {
   return out;
 }
 
-async function getDocs(q: admin.firestore.Query): Promise<Snap[]> {
+async function getDocs(q: Query): Promise<Snap[]> {
   const snap = await q.limit(MAX_RECIPIENTS + 1).get();
   if (snap.size > MAX_RECIPIENTS) tooMany();
   return snap.docs;
@@ -249,7 +249,7 @@ async function listCandidates(db: Db, scope: CallerScope, target: NotifyTarget):
   }
 
   const roles = targetRoleSpellings(target.role) || [];
-  let q: admin.firestore.Query = db.collection("users").where("role", "in", roles);
+  let q: Query = db.collection("users").where("role", "in", roles);
   if (scope.kind === "company") q = q.where("companyUID", "==", scope.company);
   else if (scope.kind === "org") q = q.where("organizationUID", "==", scope.org);
   return toCandidates(await getDocs(q));

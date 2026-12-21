@@ -46,35 +46,40 @@ void main() {
     );
   });
 
-  testWidgets('SuperAdminHRSystemScreen renders all 5 HR modules and header banner',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('ar'),
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: SuperAdminHRSystemScreen(delegate: tSuperAdmin),
+  testWidgets(
+    'SuperAdminHRSystemScreen renders all 5 HR modules and header banner',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: SuperAdminHRSystemScreen(delegate: tSuperAdmin),
+          ),
         ),
-      ),
-    );
+      );
 
-    // Verify AppBar and Header
-    expect(find.text('HR System'), findsWidgets);
-    expect(find.text('نظام الموارد البشرية وإدارة شؤون الموظفين'), findsOneWidget);
+      // Verify AppBar and Header
+      expect(find.text('HR System'), findsWidgets);
+      expect(
+        find.text('نظام الموارد البشرية وإدارة شؤون الموظفين'),
+        findsOneWidget,
+      );
 
-    // Verify 5 HR modules
-    expect(find.text('سجل الحضور والانصراف'), findsOneWidget);
-    // TAS-433: the title comes from l10n (liveTrackingTitle).
-    expect(find.text('التتبع المباشر'), findsOneWidget);
-    expect(find.text('طلبات الإجازات والأعذار'), findsOneWidget);
-    expect(find.text('مسير الرواتب والعمولات'), findsOneWidget);
-    expect(find.text('سجل تعديلات الحضور والانصراف'), findsOneWidget);
-  });
+      // Verify 5 HR modules
+      expect(find.text('سجل الحضور والانصراف'), findsOneWidget);
+      // TAS-433: the title comes from l10n (liveTrackingTitle).
+      expect(find.text('التتبع المباشر'), findsOneWidget);
+      expect(find.text('طلبات الإجازات والأعذار'), findsOneWidget);
+      expect(find.text('مسير الرواتب والعمولات'), findsOneWidget);
+      expect(find.text('سجل تعديلات الحضور والانصراف'), findsOneWidget);
+    },
+  );
 }

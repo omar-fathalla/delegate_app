@@ -14,11 +14,18 @@ class CachedPrivateLabelMonth {
   final List<PrivateLabelDayModel> days;
   final int restAllowance;
 
-  const CachedPrivateLabelMonth({required this.days, required this.restAllowance});
+  const CachedPrivateLabelMonth({
+    required this.days,
+    required this.restAllowance,
+  });
 }
 
 abstract class PrivateLabelLocalDataSource {
-  CachedPrivateLabelMonth? getCachedMonth(String organizationUID, String delegateUid, String monthKey);
+  CachedPrivateLabelMonth? getCachedMonth(
+    String organizationUID,
+    String delegateUid,
+    String monthKey,
+  );
 
   Future<void> cacheMonth(
     String organizationUID,
@@ -30,7 +37,10 @@ abstract class PrivateLabelLocalDataSource {
 
   List<PrivateLabelProductModel> getCachedProducts(String organizationUID);
 
-  Future<void> cacheProducts(String organizationUID, List<PrivateLabelProductModel> products);
+  Future<void> cacheProducts(
+    String organizationUID,
+    List<PrivateLabelProductModel> products,
+  );
 
   List<String> getCachedBranches(String organizationUID);
 
@@ -57,18 +67,29 @@ class PrivateLabelLocalDataSourceImpl implements PrivateLabelLocalDataSource {
   PrivateLabelLocalDataSourceImpl({required this.sharedPreferences});
 
   // Per-organization + per-user keys (no cache contamination between sessions).
-  String _monthKey(String org, String uid, String month) => 'pl_month_${org}_${uid}_$month';
+  String _monthKey(String org, String uid, String month) =>
+      'pl_month_${org}_${uid}_$month';
   String _productsKey(String org) => 'pl_products_$org';
   String _branchesKey(String org) => 'pl_branches_$org';
 
   @override
-  CachedPrivateLabelMonth? getCachedMonth(String organizationUID, String delegateUid, String monthKey) {
+  CachedPrivateLabelMonth? getCachedMonth(
+    String organizationUID,
+    String delegateUid,
+    String monthKey,
+  ) {
     try {
-      final raw = sharedPreferences.getString(_monthKey(organizationUID, delegateUid, monthKey));
+      final raw = sharedPreferences.getString(
+        _monthKey(organizationUID, delegateUid, monthKey),
+      );
       if (raw == null) return null;
       final map = json.decode(raw) as Map<String, dynamic>;
       final days = (map['days'] as List<dynamic>? ?? [])
-          .map((e) => PrivateLabelDayModel.fromLocalJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => PrivateLabelDayModel.fromLocalJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
           .where((d) => d.delegateUid == delegateUid)
           .toList();
       final allowance = (map['restAllowance'] as num?)?.toInt() ?? 4;
@@ -101,7 +122,11 @@ class PrivateLabelLocalDataSourceImpl implements PrivateLabelLocalDataSource {
       final raw = sharedPreferences.getString(_productsKey(organizationUID));
       if (raw == null) return const [];
       return (json.decode(raw) as List<dynamic>)
-          .map((e) => PrivateLabelProductModel.fromLocalJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => PrivateLabelProductModel.fromLocalJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
           .toList();
     } catch (_) {
       return const [];
@@ -109,7 +134,10 @@ class PrivateLabelLocalDataSourceImpl implements PrivateLabelLocalDataSource {
   }
 
   @override
-  Future<void> cacheProducts(String organizationUID, List<PrivateLabelProductModel> products) async {
+  Future<void> cacheProducts(
+    String organizationUID,
+    List<PrivateLabelProductModel> products,
+  ) async {
     await sharedPreferences.setString(
       _productsKey(organizationUID),
       json.encode(products.map((p) => p.toLocalJson()).toList()),
@@ -118,11 +146,18 @@ class PrivateLabelLocalDataSourceImpl implements PrivateLabelLocalDataSource {
 
   @override
   List<String> getCachedBranches(String organizationUID) =>
-      sharedPreferences.getStringList(_branchesKey(organizationUID)) ?? const [];
+      sharedPreferences.getStringList(_branchesKey(organizationUID)) ??
+      const [];
 
   @override
-  Future<void> cacheBranches(String organizationUID, List<String> branches) async {
-    await sharedPreferences.setStringList(_branchesKey(organizationUID), branches);
+  Future<void> cacheBranches(
+    String organizationUID,
+    List<String> branches,
+  ) async {
+    await sharedPreferences.setStringList(
+      _branchesKey(organizationUID),
+      branches,
+    );
   }
 
   List<PrivateLabelAuditDraft> _allPending() {
@@ -130,7 +165,11 @@ class PrivateLabelLocalDataSourceImpl implements PrivateLabelLocalDataSource {
     final result = <PrivateLabelAuditDraft>[];
     for (final item in raw) {
       try {
-        result.add(PrivateLabelAuditDraftJson.fromJson(json.decode(item) as Map<String, dynamic>));
+        result.add(
+          PrivateLabelAuditDraftJson.fromJson(
+            json.decode(item) as Map<String, dynamic>,
+          ),
+        );
       } catch (_) {
         // Skip corrupted entries instead of breaking the whole queue.
       }
@@ -141,13 +180,17 @@ class PrivateLabelLocalDataSourceImpl implements PrivateLabelLocalDataSource {
   Future<void> _saveAllPending(List<PrivateLabelAuditDraft> drafts) async {
     await sharedPreferences.setStringList(
       pendingKey,
-      drafts.map((d) => json.encode(PrivateLabelAuditDraftJson.toJson(d))).toList(),
+      drafts
+          .map((d) => json.encode(PrivateLabelAuditDraftJson.toJson(d)))
+          .toList(),
     );
   }
 
   @override
   List<PrivateLabelAuditDraft> getPendingDrafts(String delegateUid) {
-    final list = _allPending().where((d) => d.delegateUid == delegateUid).toList();
+    final list = _allPending()
+        .where((d) => d.delegateUid == delegateUid)
+        .toList();
     list.sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
     return list;
   }

@@ -618,8 +618,9 @@ class _InputsSectionState extends State<InputsSection> {
                 context: context,
                 initialTime: _shiftClose,
                 builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(alwaysUse24HourFormat: _time24),
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(alwaysUse24HourFormat: _time24),
                   child: child!,
                 ),
               ),

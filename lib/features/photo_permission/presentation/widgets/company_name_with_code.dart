@@ -28,8 +28,12 @@ class CompanyNameWithCode extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     String codeLabel(String c) => l10n?.codeLabel(c) ?? 'كود: $c';
-    final effectiveCodeStyle = codeStyle ??
-        Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w500, color: theme.colorScheme.onSurfaceVariant);
+    final effectiveCodeStyle =
+        codeStyle ??
+        Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w500,
+          color: theme.colorScheme.onSurfaceVariant,
+        );
 
     Widget buildTwoLines(String? code) {
       return Column(
@@ -38,7 +42,11 @@ class CompanyNameWithCode extends StatelessWidget {
         children: [
           Text(
             companyName,
-            style: style ?? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            style:
+                style ??
+                theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -103,7 +111,6 @@ class CompanyNameWithCode extends StatelessWidget {
     );
   }
 }
-
 
 String? companyCodeFromData(Map<String, dynamic>? data) {
   if (data == null) return null;

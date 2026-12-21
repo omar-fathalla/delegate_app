@@ -19,37 +19,37 @@ import 'package:mocktail/mocktail.dart';
 class _MockRepo extends Mock implements DelegateSubscriptionRepository {}
 
 Delegate _d(String uid, UserRole role) => Delegate(
-      uid: uid,
-      firstName: 'وهمي',
-      middleName: '',
-      lastName: 'تجريبي',
-      fullName: 'مندوب وهمي',
-      nationalityID: '',
-      motherName: '',
-      city: '',
-      phoneNumber: '01000000901',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      paymentAmount: 0,
-      birthDate: DateTime(1990),
-      organizationUID: 'seed-fake-org',
-      organizationName: 'Fake Org',
-      companyUID: 'seed-fake-co',
-      companyName: 'شركة وهمية',
-      status: DelegateStatus.active,
-      delegatePublicId: '',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026),
-      createdBy: 'seed',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      version: 1,
-      documents: const [],
-      role: role,
-    );
+  uid: uid,
+  firstName: 'وهمي',
+  middleName: '',
+  lastName: 'تجريبي',
+  fullName: 'مندوب وهمي',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000901',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  paymentAmount: 0,
+  birthDate: DateTime(1990),
+  organizationUID: 'seed-fake-org',
+  organizationName: 'Fake Org',
+  companyUID: 'seed-fake-co',
+  companyName: 'شركة وهمية',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: 'seed',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  version: 1,
+  documents: const [],
+  role: role,
+);
 
 Future<void> _pumpOpener(
   WidgetTester tester,
@@ -57,8 +57,9 @@ Future<void> _pumpOpener(
   Future<void> Function(BuildContext) open,
 ) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize =
-      desktop ? const Size(1200, 900) : const Size(400, 900);
+  tester.view.physicalSize = desktop
+      ? const Size(1200, 900)
+      : const Size(400, 900);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
@@ -86,8 +87,10 @@ Future<void> _pumpOpener(
 void _expectInside(Finder sheet, Key key, String message) {
   final error = find.descendant(of: sheet, matching: find.byKey(key));
   expect(error, findsOneWidget);
-  expect(find.descendant(of: sheet, matching: find.text(message)),
-      findsOneWidget);
+  expect(
+    find.descendant(of: sheet, matching: find.text(message)),
+    findsOneWidget,
+  );
   expect(find.text(message), findsOneWidget);
   expect(find.byType(SnackBar), findsNothing);
   expect(sheet, findsOneWidget, reason: 'the sheet stays open');
@@ -107,16 +110,17 @@ void main() {
   tearDown(() => sl.unregister<DelegateSubscriptionRepository>());
 
   for (final desktop in [false, true]) {
-    testWidgets(
-        'delete request refusal shows inside the '
+    testWidgets('delete request refusal shows inside the '
         '${desktop ? 'dialog' : 'modal sheet'} (TAS-1053)', (tester) async {
-      when(() => repo.submitDeleteDelegateRequest(
-            supervisorUid: any(named: 'supervisorUid'),
-            supervisorName: any(named: 'supervisorName'),
-            supervisorPhone: any(named: 'supervisorPhone'),
-            delegate: any(named: 'delegate'),
-            reason: any(named: 'reason'),
-          )).thenAnswer((_) async => const Left(ServerFailure(refusal)));
+      when(
+        () => repo.submitDeleteDelegateRequest(
+          supervisorUid: any(named: 'supervisorUid'),
+          supervisorName: any(named: 'supervisorName'),
+          supervisorPhone: any(named: 'supervisorPhone'),
+          delegate: any(named: 'delegate'),
+          reason: any(named: 'reason'),
+        ),
+      ).thenAnswer((_) async => const Left(ServerFailure(refusal)));
 
       await _pumpOpener(
         tester,
@@ -130,12 +134,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('delete_request_submit')));
       await tester.pumpAndSettle();
 
-      _expectInside(find.byType(DeleteDelegateRequestSheet),
-          const Key('delete_request_error'), refusal);
+      _expectInside(
+        find.byType(DeleteDelegateRequestSheet),
+        const Key('delete_request_error'),
+        refusal,
+      );
     });
 
-    testWidgets(
-        'national ID request failure shows inside the '
+    testWidgets('national ID request failure shows inside the '
         '${desktop ? 'dialog' : 'modal sheet'} (TAS-1053)', (tester) async {
       // No Firebase app in tests: the repository throws, which takes the
       // generic failure path of the sheet.
@@ -154,9 +160,11 @@ void main() {
       await tester.tap(find.text('إرسال الطلب للاعتماد'));
       await tester.pumpAndSettle();
 
-      _expectInside(find.byType(UpdateNationalIdRequestSheet),
-          const Key('national_id_request_error'),
-          'تعذر إرسال الطلب. حاول مرة أخرى.');
+      _expectInside(
+        find.byType(UpdateNationalIdRequestSheet),
+        const Key('national_id_request_error'),
+        'تعذر إرسال الطلب. حاول مرة أخرى.',
+      );
     });
   }
 }

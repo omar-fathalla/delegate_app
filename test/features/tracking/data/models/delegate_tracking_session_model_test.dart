@@ -37,56 +37,65 @@ void main() {
       expect(testModel, isA<DelegateTrackingSession>());
     });
 
-    test('should correctly serialize toJson and parse fromJson with telemetry', () {
-      final json = testModel.toJson();
-      expect(json['delegateId'], 'del_123');
-      expect(json['delegateName'], 'أحمد محمود');
-      expect(json['currentStatus'], 'inside');
-      expect(json['isTrackingEnabled'], true);
-      expect(json['isMockLocationDetected'], false);
-      expect(json['speed'], 35.5);
-      expect(json['batteryLevel'], 82);
-      expect(json['isMoving'], true);
+    test(
+      'should correctly serialize toJson and parse fromJson with telemetry',
+      () {
+        final json = testModel.toJson();
+        expect(json['delegateId'], 'del_123');
+        expect(json['delegateName'], 'أحمد محمود');
+        expect(json['currentStatus'], 'inside');
+        expect(json['isTrackingEnabled'], true);
+        expect(json['isMockLocationDetected'], false);
+        expect(json['speed'], 35.5);
+        expect(json['batteryLevel'], 82);
+        expect(json['isMoving'], true);
 
-      final fromJson =
-          DelegateTrackingSessionModel.fromJson(json, 'del_123');
-      expect(fromJson.delegateId, 'del_123');
-      expect(fromJson.delegateName, 'أحمد محمود');
-      expect(fromJson.currentStatus, TrackingStatus.insideZone);
-      expect(fromJson.isInside, true);
-      expect(fromJson.isOutside, false);
-      expect(fromJson.isOffline, false);
-      expect(fromJson.isMockLocationDetected, false);
-      expect(fromJson.speed, 35.5);
-      expect(fromJson.batteryLevel, 82);
-      expect(fromJson.isMoving, true);
-    });
+        final fromJson = DelegateTrackingSessionModel.fromJson(json, 'del_123');
+        expect(fromJson.delegateId, 'del_123');
+        expect(fromJson.delegateName, 'أحمد محمود');
+        expect(fromJson.currentStatus, TrackingStatus.insideZone);
+        expect(fromJson.isInside, true);
+        expect(fromJson.isOutside, false);
+        expect(fromJson.isOffline, false);
+        expect(fromJson.isMockLocationDetected, false);
+        expect(fromJson.speed, 35.5);
+        expect(fromJson.batteryLevel, 82);
+        expect(fromJson.isMoving, true);
+      },
+    );
 
-    test('should handle outside, offline, and mock location statuses correctly', () {
-      final outsideJson = {
-        'delegateId': 'del_2',
-        'delegateName': 'سيد علي',
-        'currentStatus': 'outside',
-        'isTrackingEnabled': true,
-        'isMockLocationDetected': true,
-      };
-      final modelOutside =
-          DelegateTrackingSessionModel.fromJson(outsideJson, 'del_2');
-      expect(modelOutside.currentStatus, TrackingStatus.outsideZone);
-      expect(modelOutside.isOutside, true);
-      expect(modelOutside.isMockLocationDetected, true);
+    test(
+      'should handle outside, offline, and mock location statuses correctly',
+      () {
+        final outsideJson = {
+          'delegateId': 'del_2',
+          'delegateName': 'سيد علي',
+          'currentStatus': 'outside',
+          'isTrackingEnabled': true,
+          'isMockLocationDetected': true,
+        };
+        final modelOutside = DelegateTrackingSessionModel.fromJson(
+          outsideJson,
+          'del_2',
+        );
+        expect(modelOutside.currentStatus, TrackingStatus.outsideZone);
+        expect(modelOutside.isOutside, true);
+        expect(modelOutside.isMockLocationDetected, true);
 
-      final offlineJson = {
-        'delegateId': 'del_3',
-        'delegateName': 'محمود فوزي',
-        'currentStatus': 'offline',
-        'isOnline': false,
-      };
-      final modelOffline =
-          DelegateTrackingSessionModel.fromJson(offlineJson, 'del_3');
-      expect(modelOffline.currentStatus, TrackingStatus.offline);
-      expect(modelOffline.isOffline, true);
-    });
+        final offlineJson = {
+          'delegateId': 'del_3',
+          'delegateName': 'محمود فوزي',
+          'currentStatus': 'offline',
+          'isOnline': false,
+        };
+        final modelOffline = DelegateTrackingSessionModel.fromJson(
+          offlineJson,
+          'del_3',
+        );
+        expect(modelOffline.currentStatus, TrackingStatus.offline);
+        expect(modelOffline.isOffline, true);
+      },
+    );
 
     test('should calculate grace period accurately', () {
       final exitTime = DateTime.now().subtract(const Duration(minutes: 1));
@@ -112,29 +121,45 @@ void main() {
       expect(graceModel.remainingGraceSeconds > 0, true);
       expect(graceModel.remainingGraceSeconds <= 180, true);
     });
-    test('maps checked_out (and variants) to TrackingStatus.checkedOut, never inside', () {
-      for (final raw in ['checked_out', 'checked-out', 'checkout', 'CHECKED_OUT']) {
-        final model = DelegateTrackingSessionModel.fromJson({
-          'delegateId': 'del_out',
-          'delegateName': 'أسماء',
-          'currentStatus': raw,
-          'checkInTime': '2026-11-06T08:00:00.000Z',
-          'checkOutTime': '2026-11-06T21:08:00.000Z',
-        }, 'del_out');
-        expect(model.currentStatus, TrackingStatus.checkedOut, reason: raw);
-        expect(model.isInside, isFalse, reason: raw);
-        expect(model.isOutside, isFalse, reason: raw);
-        expect(model.checkOutTime, isNotNull, reason: raw);
-      }
-    });
+    test(
+      'maps checked_out (and variants) to TrackingStatus.checkedOut, never inside',
+      () {
+        for (final raw in [
+          'checked_out',
+          'checked-out',
+          'checkout',
+          'CHECKED_OUT',
+        ]) {
+          final model = DelegateTrackingSessionModel.fromJson({
+            'delegateId': 'del_out',
+            'delegateName': 'أسماء',
+            'currentStatus': raw,
+            'checkInTime': '2026-11-06T08:00:00.000Z',
+            'checkOutTime': '2026-11-06T21:08:00.000Z',
+          }, 'del_out');
+          expect(model.currentStatus, TrackingStatus.checkedOut, reason: raw);
+          expect(model.isInside, isFalse, reason: raw);
+          expect(model.isOutside, isFalse, reason: raw);
+          expect(model.checkOutTime, isNotNull, reason: raw);
+        }
+      },
+    );
 
     test('maps forgot_signature and suspended without treating as inside', () {
-      for (final raw in ['forgot_signature', 'forgot-checkout', 'نسيان_توقيع']) {
+      for (final raw in [
+        'forgot_signature',
+        'forgot-checkout',
+        'نسيان_توقيع',
+      ]) {
         final model = DelegateTrackingSessionModel.fromJson({
           'delegateId': 'del_f',
           'currentStatus': raw,
         }, 'del_f');
-        expect(model.currentStatus, TrackingStatus.forgotSignature, reason: raw);
+        expect(
+          model.currentStatus,
+          TrackingStatus.forgotSignature,
+          reason: raw,
+        );
         expect(model.isInside, isTrue, reason: raw);
       }
       final suspended = DelegateTrackingSessionModel.fromJson({
@@ -175,6 +200,5 @@ void main() {
       );
       expect(model.toJson()['currentStatus'], 'checked_out');
     });
-
   });
 }

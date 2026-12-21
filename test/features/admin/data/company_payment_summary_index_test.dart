@@ -30,8 +30,12 @@ void main() {
       return head.containsAll(filters) && tail.containsAll(summed);
     });
 
-    expect(match, isNotEmpty,
-        reason: 'paidSummary would fail with FAILED_PRECONDITION and the '
-            'page would show «تعذّر حساب المدفوع» (TAS-839)');
+    expect(
+      match,
+      isNotEmpty,
+      reason:
+          'paidSummary would fail with FAILED_PRECONDITION and the '
+          'page would show «تعذّر حساب المدفوع» (TAS-839)',
+    );
   });
 }

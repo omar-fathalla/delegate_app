@@ -52,15 +52,12 @@ void main() {
     });
 
     test('fromQrMap prefers branchId when present', () {
-      final ref = AttendanceBranchRef.fromQrMap(
-        {
-          'type': 'attendance',
-          'branch': 'شيراتون',
-          'branchId': 'branch_sheraton_1',
-          'organizationUID': 'org_chain_a',
-        },
-        delegateOrganizationUID: 'fallback_org',
-      );
+      final ref = AttendanceBranchRef.fromQrMap({
+        'type': 'attendance',
+        'branch': 'شيراتون',
+        'branchId': 'branch_sheraton_1',
+        'organizationUID': 'org_chain_a',
+      }, delegateOrganizationUID: 'fallback_org');
       expect(ref.branchId, 'branch_sheraton_1');
       expect(ref.branchOrganizationUID, 'org_chain_a');
       expect(ref.branchName, 'شيراتون');

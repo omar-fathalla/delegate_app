@@ -49,32 +49,36 @@ void main() {
   );
 
   test('should request PhotoPermission from repository', () async {
-    when(() => mockRepository.requestPermission(
-          organizationUID: any(named: 'organizationUID'),
-          companyUID: any(named: 'companyUID'),
-          companyName: any(named: 'companyName'),
-          companyCode: any(named: 'companyCode'),
-          branchIds: any(named: 'branchIds'),
-          branchNames: any(named: 'branchNames'),
-          startDate: any(named: 'startDate'),
-          endDate: any(named: 'endDate'),
-          requestedBy: any(named: 'requestedBy'),
-        )).thenAnswer((_) async => Right(tModel));
+    when(
+      () => mockRepository.requestPermission(
+        organizationUID: any(named: 'organizationUID'),
+        companyUID: any(named: 'companyUID'),
+        companyName: any(named: 'companyName'),
+        companyCode: any(named: 'companyCode'),
+        branchIds: any(named: 'branchIds'),
+        branchNames: any(named: 'branchNames'),
+        startDate: any(named: 'startDate'),
+        endDate: any(named: 'endDate'),
+        requestedBy: any(named: 'requestedBy'),
+      ),
+    ).thenAnswer((_) async => Right(tModel));
 
     final result = await usecase(tParams);
 
     expect(result, Right<Failure, PhotoPermission>(tModel));
-    verify(() => mockRepository.requestPermission(
-          organizationUID: 'org_uid',
-          companyUID: 'company_uid',
-          companyName: 'Company',
-          companyCode: 123,
-          branchIds: const ['b1'],
-          branchNames: const ['Branch 1'],
-          startDate: tDate,
-          endDate: tDate,
-          requestedBy: 'user_1',
-        )).called(1);
+    verify(
+      () => mockRepository.requestPermission(
+        organizationUID: 'org_uid',
+        companyUID: 'company_uid',
+        companyName: 'Company',
+        companyCode: 123,
+        branchIds: const ['b1'],
+        branchNames: const ['Branch 1'],
+        startDate: tDate,
+        endDate: tDate,
+        requestedBy: 'user_1',
+      ),
+    ).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
 }

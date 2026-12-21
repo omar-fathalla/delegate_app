@@ -56,7 +56,8 @@ class PrivateLabelReviewState extends Equatable {
   });
 
   static bool isPriceIssue(PrivateLabelAudit a) =>
-      a.hasPriceMismatch || a.reviewStatus == PrivateLabelReviewStatus.priceIssue;
+      a.hasPriceMismatch ||
+      a.reviewStatus == PrivateLabelReviewStatus.priceIssue;
 
   int countFor(PrivateLabelReviewFilter f) => _apply(f).length;
 
@@ -89,7 +90,9 @@ class PrivateLabelReviewState extends Equatable {
 
     if (selectedProduct != null && selectedProduct!.trim().isNotEmpty) {
       final p = selectedProduct!.trim().toLowerCase();
-      list = list.where((a) => a.productName.trim().toLowerCase() == p).toList();
+      list = list
+          .where((a) => a.productName.trim().toLowerCase() == p)
+          .toList();
     }
 
     if (selectedMarketer != null && selectedMarketer!.trim().isNotEmpty) {
@@ -142,7 +145,9 @@ class PrivateLabelReviewState extends Equatable {
   int countForProduct(String? productName) {
     if (productName == null || productName.trim().isEmpty) return audits.length;
     final lower = productName.trim().toLowerCase();
-    return audits.where((a) => a.productName.trim().toLowerCase() == lower).length;
+    return audits
+        .where((a) => a.productName.trim().toLowerCase() == lower)
+        .length;
   }
 
   /// All unique marketer names from loaded audits.
@@ -199,27 +204,32 @@ class PrivateLabelReviewState extends Equatable {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       feedback: feedback ?? this.feedback,
       branches: branches ?? this.branches,
-      selectedBranch: clearSelectedBranch ? null : (selectedBranch ?? this.selectedBranch),
-      selectedProduct: clearSelectedProduct ? null : (selectedProduct ?? this.selectedProduct),
-      selectedMarketer: clearSelectedMarketer ? null : (selectedMarketer ?? this.selectedMarketer),
+      selectedBranch: clearSelectedBranch
+          ? null
+          : (selectedBranch ?? this.selectedBranch),
+      selectedProduct: clearSelectedProduct
+          ? null
+          : (selectedProduct ?? this.selectedProduct),
+      selectedMarketer: clearSelectedMarketer
+          ? null
+          : (selectedMarketer ?? this.selectedMarketer),
     );
   }
 
   @override
   List<Object?> get props => [
-        status,
-        date,
-        audits,
-        filter,
-        products,
-        savingAuditId,
-        isSavingProduct,
-        errorMessage,
-        feedback,
-        branches,
-        selectedBranch,
-        selectedProduct,
-        selectedMarketer,
-      ];
+    status,
+    date,
+    audits,
+    filter,
+    products,
+    savingAuditId,
+    isSavingProduct,
+    errorMessage,
+    feedback,
+    branches,
+    selectedBranch,
+    selectedProduct,
+    selectedMarketer,
+  ];
 }
-

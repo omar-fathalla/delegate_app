@@ -77,7 +77,8 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     }
 
     final role = event.userRole ?? _currentUserRole;
-    final isDelegate = role != null &&
+    final isDelegate =
+        role != null &&
         role.toLowerCase().contains('delegate') &&
         !role.toLowerCase().contains('supervisor') &&
         !role.toLowerCase().contains('admin');
@@ -91,16 +92,19 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
         if (cachedList.isNotEmpty) {
           if (isDelegate) {
             cachedList = cachedList.where((n) {
-              final isAttendance = n.type == 'attendance_check_in' ||
+              final isAttendance =
+                  n.type == 'attendance_check_in' ||
                   n.type == 'attendance_check_out';
               return !isAttendance;
             }).toList();
           }
           cachedList = cachedList
-              .where((n) => !shouldHideNotificationForAccountAge(
-                    notificationCreatedAt: n.createdAt,
-                    sessionCreatedAt: createdAt,
-                  ))
+              .where(
+                (n) => !shouldHideNotificationForAccountAge(
+                  notificationCreatedAt: n.createdAt,
+                  sessionCreatedAt: createdAt,
+                ),
+              )
               .toList();
 
           if (cachedList.isNotEmpty) {
@@ -169,7 +173,8 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
             organizationId: event.organizationId,
             phoneNumber: event.phoneNumber,
             userRole: event.userRole ?? _currentUserRole,
-            accountCreatedAt: event.accountCreatedAt ?? _currentAccountCreatedAt,
+            accountCreatedAt:
+                event.accountCreatedAt ?? _currentAccountCreatedAt,
           ),
         ).listen((count) {
           add(UnreadCountUpdated(count));
@@ -186,7 +191,9 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     if (state is NotificationLoaded) {
       emit((state as NotificationLoaded).copyWith(unreadCount: event.count));
     } else {
-      emit(NotificationLoaded(notifications: const [], unreadCount: event.count));
+      emit(
+        NotificationLoaded(notifications: const [], unreadCount: event.count),
+      );
     }
   }
 
@@ -217,7 +224,9 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     MarkAllAsRead event,
     Emitter<NotificationState> emit,
   ) async {
-    final before = state is NotificationLoaded ? state as NotificationLoaded : null;
+    final before = state is NotificationLoaded
+        ? state as NotificationLoaded
+        : null;
     final unreadBefore = _currentUnreadCount;
     final ids = event.notificationIds.toSet();
 
@@ -242,33 +251,30 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
       ),
     );
 
-    result.fold(
-      (_) {
-        // Put back only what this tap changed, on the list as it is now (a
-        // delete or a reload may have happened meanwhile).
-        final current = state;
-        if (current is! NotificationLoaded) {
-          _currentUnreadCount = unreadBefore;
-          return;
-        }
-        final original = {
-          for (final n in before?.notifications ?? const <NotificationEntity>[])
-            if (!n.isRead && ids.contains(n.id)) n.id: n,
-        };
-        final restored = current.notifications
-            .map((n) => original[n.id] ?? n)
-            .toList();
-        _currentUnreadCount = restored.where((n) => !n.isRead).length;
-        emit(
-          NotificationLoaded(
-            notifications: restored,
-            unreadCount: _currentUnreadCount,
-            markAllReadFailureId: ++_deleteResultSeq,
-          ),
-        );
-      },
-      (_) {},
-    );
+    result.fold((_) {
+      // Put back only what this tap changed, on the list as it is now (a
+      // delete or a reload may have happened meanwhile).
+      final current = state;
+      if (current is! NotificationLoaded) {
+        _currentUnreadCount = unreadBefore;
+        return;
+      }
+      final original = {
+        for (final n in before?.notifications ?? const <NotificationEntity>[])
+          if (!n.isRead && ids.contains(n.id)) n.id: n,
+      };
+      final restored = current.notifications
+          .map((n) => original[n.id] ?? n)
+          .toList();
+      _currentUnreadCount = restored.where((n) => !n.isRead).length;
+      emit(
+        NotificationLoaded(
+          notifications: restored,
+          unreadCount: _currentUnreadCount,
+          markAllReadFailureId: ++_deleteResultSeq,
+        ),
+      );
+    }, (_) {});
   }
 
   static NotificationEntity _readCopy(NotificationEntity n) => n.isRead
@@ -305,12 +311,11 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
   NotificationDeleteResult _deleteResult(
     NotificationDeleteKind kind, {
     required bool succeeded,
-  }) =>
-      NotificationDeleteResult(
-        id: ++_deleteResultSeq,
-        kind: kind,
-        succeeded: succeeded,
-      );
+  }) => NotificationDeleteResult(
+    id: ++_deleteResultSeq,
+    kind: kind,
+    succeeded: succeeded,
+  );
 
   // TAS-661: optimistic removal, then the real result. On failure the card
   // goes back to where it was (and the unread count with it); the outcome is
@@ -340,8 +345,9 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
       final currentList = (state as NotificationLoaded).notifications;
       removedAt = currentList.indexWhere((n) => n.id == event.notificationId);
       if (removedAt >= 0) removed = currentList[removedAt];
-      final updatedList =
-          currentList.where((n) => n.id != event.notificationId).toList();
+      final updatedList = currentList
+          .where((n) => n.id != event.notificationId)
+          .toList();
       emit(
         (state as NotificationLoaded).copyWith(
           notifications: updatedList,
@@ -391,7 +397,9 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     DeleteAllNotificationsRequested event,
     Emitter<NotificationState> emit,
   ) async {
-    final before = state is NotificationLoaded ? state as NotificationLoaded : null;
+    final before = state is NotificationLoaded
+        ? state as NotificationLoaded
+        : null;
     final unreadBefore = _currentUnreadCount;
 
     // 1. Instant Optimistic UI Clear (0 ms)

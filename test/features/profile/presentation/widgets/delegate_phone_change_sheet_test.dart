@@ -66,67 +66,95 @@ class _FakeOtp implements PhoneChangeOtp {
   void cancel() => cancelled = true;
 }
 
-Future<void> _openAndFill(WidgetTester tester, {String phone = '01000000002'}) async {
+Future<void> _openAndFill(
+  WidgetTester tester, {
+  String phone = '01000000002',
+}) async {
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
-  await tester.enterText(find.byKey(const Key('phone_change_new_phone')), phone);
-  await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+  await tester.enterText(
+    find.byKey(const Key('phone_change_new_phone')),
+    phone,
+  );
+  await tester.enterText(
+    find.byKey(const Key('phone_change_national_id')),
+    '29001010000001',
+  );
 }
 
-String _codeText(WidgetTester tester) =>
-    tester.widget<TextField>(find.byKey(const Key('phone_change_code'))).controller!.text;
+String _codeText(WidgetTester tester) => tester
+    .widget<TextField>(find.byKey(const Key('phone_change_code')))
+    .controller!
+    .text;
 
 bool _primaryEnabled(WidgetTester tester) =>
-    tester.widget<InkWell>(find.byKey(const Key('phone_change_primary'))).onTap != null;
+    tester
+        .widget<InkWell>(find.byKey(const Key('phone_change_primary')))
+        .onTap !=
+    null;
 
 Widget _host(Widget sheet, void Function(Object?) onResult) => MaterialApp(
-      locale: const Locale('ar'),
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: Center(
-            child: TextButton(
-              onPressed: () async {
-                final r = await showModalBottomSheet<String>(
-                  context: context,
-                  isScrollControlled: true,
-                  builder: (_) => sheet,
-                );
-                onResult(r);
-              },
-              child: const Text('open'),
-            ),
-          ),
+  locale: const Locale('ar'),
+  localizationsDelegates: appLocalizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Builder(
+    builder: (context) => Scaffold(
+      body: Center(
+        child: TextButton(
+          onPressed: () async {
+            final r = await showModalBottomSheet<String>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => sheet,
+            );
+            onResult(r);
+          },
+          child: const Text('open'),
         ),
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
   testWidgets('sends the code to the new number and confirms', (tester) async {
     final calls = <String>[];
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      calls.add(name);
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      return {'phoneNumber': '01000000002'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        calls.add(name);
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        return {'phoneNumber': '01000000002'};
+      },
+    );
     final otp = _FakeOtp();
     Object? result;
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (r) => result = r,
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (r) => result = r,
+      ),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
-    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '01000000002',
+    );
+    await tester.enterText(
+      find.byKey(const Key('phone_change_national_id')),
+      '29001010000001',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(otp.sentTo, '+201000000002');
     expect(find.byKey(const Key('phone_change_code')), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '123456');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '123456',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(otp.confirmed, '123456');
@@ -136,15 +164,29 @@ void main() {
 
   testWidgets('shows the server reason and stays on the form', (tester) async {
     final api = DelegatePhoneChangeApi(
-        call: (name, data) async => throw const PhoneChangeException(PhoneChangeFailure.phoneTaken));
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: _FakeOtp(), refreshToken: () async {}),
-      (_) {},
-    ));
+      call: (name, data) async =>
+          throw const PhoneChangeException(PhoneChangeFailure.phoneTaken),
+    );
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(
+          api: api,
+          otp: _FakeOtp(),
+          refreshToken: () async {},
+        ),
+        (_) {},
+      ),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
-    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '01000000002',
+    );
+    await tester.enterText(
+      find.byKey(const Key('phone_change_national_id')),
+      '29001010000001',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('phone_change_error')), findsOneWidget);
@@ -153,19 +195,32 @@ void main() {
   });
 
   testWidgets('a wrong code shows the wrong-code message', (tester) async {
-    final api = DelegatePhoneChangeApi(call: (name, data) async => {'e164': '+201000000002'});
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async => {'e164': '+201000000002'},
+    );
     final otp = _FakeOtp()..failWith = 'invalid-verification-code';
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
-    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '01000000002',
+    );
+    await tester.enterText(
+      find.byKey(const Key('phone_change_national_id')),
+      '29001010000001',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '000000');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '000000',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.text('الكود غلط. اتأكد منه وجرّب تاني.'), findsOneWidget);
@@ -177,15 +232,19 @@ void main() {
   testWidgets('a failed first send stays on the form and retries without a '
       'second server request', (tester) async {
     final calls = <String>[];
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      calls.add(name);
-      return {'e164': '+201000000002'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        calls.add(name);
+        return {'e164': '+201000000002'};
+      },
+    );
     final otp = _FakeOtp()..sendFailWith = 'too-many-requests';
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
@@ -205,43 +264,56 @@ void main() {
     expect(find.byKey(const Key('phone_change_code')), findsOneWidget);
   });
 
-  testWidgets('a changed number after a failed send asks the server again',
-      (tester) async {
+  testWidgets('a changed number after a failed send asks the server again', (
+    tester,
+  ) async {
     final requested = <String>[];
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      requested.add(data['newPhone'] as String);
-      return {'e164': '+2${data['newPhone']}'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        requested.add(data['newPhone'] as String);
+        return {'e164': '+2${data['newPhone']}'};
+      },
+    );
     final otp = _FakeOtp()..sendFailWith = 'invalid-phone-number';
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
 
     otp.sendFailWith = null;
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000003');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '01000000003',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(requested, ['01000000002', '01000000003']);
     expect(otp.sentTo, '+201000000003');
   });
 
-  testWidgets('a failed resend stays on the code step and can resend',
-      (tester) async {
+  testWidgets('a failed resend stays on the code step and can resend', (
+    tester,
+  ) async {
     final calls = <String>[];
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      calls.add(name);
-      return {'e164': '+201000000002'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        calls.add(name);
+        return {'e164': '+201000000002'};
+      },
+    );
     final otp = _FakeOtp();
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
@@ -262,21 +334,27 @@ void main() {
 
   // TAS-929: instant verification and a tapped «تأكيد» share one server
   // confirm, and the buttons are off while it runs.
-  testWidgets('instant verification confirms once and blocks the buttons',
-      (tester) async {
+  testWidgets('instant verification confirms once and blocks the buttons', (
+    tester,
+  ) async {
     final confirm = Completer<Map<String, dynamic>>();
     var confirms = 0;
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      confirms++;
-      return confirm.future;
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        confirms++;
+        return confirm.future;
+      },
+    );
     final otp = _FakeOtp()..autoVerify = true;
     Object? result;
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (r) => result = r,
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (r) => result = r,
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pump();
@@ -284,7 +362,10 @@ void main() {
 
     expect(confirms, 1);
     expect(_primaryEnabled(tester), isFalse);
-    await tester.tap(find.byKey(const Key('phone_change_primary')), warnIfMissed: false);
+    await tester.tap(
+      find.byKey(const Key('phone_change_primary')),
+      warnIfMissed: false,
+    );
     // TAS-928: the number is on Auth, so the secondary button is «إلغاء»
     // (off while the confirm runs), not «إعادة الإرسال».
     expect(find.text('إعادة إرسال الكود'), findsNothing);
@@ -303,18 +384,23 @@ void main() {
   testWidgets('a failed confirm after instant verification shows the reason, '
       'ends busy and «تأكيد» retries', (tester) async {
     var confirms = 0;
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      confirms++;
-      if (confirms == 1) throw StateError('network');
-      return {'phoneNumber': '01000000002'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        confirms++;
+        if (confirms == 1) throw StateError('network');
+        return {'phoneNumber': '01000000002'};
+      },
+    );
     final otp = _FakeOtp()..autoVerify = true;
     Object? result;
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (r) => result = r,
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (r) => result = r,
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
@@ -333,20 +419,28 @@ void main() {
   testWidgets('an expired request sends the delegate back to the form and the '
       'next send asks the server again', (tester) async {
     final calls = <String>[];
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      calls.add(name);
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      throw const PhoneChangeException(PhoneChangeFailure.expired);
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        calls.add(name);
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        throw const PhoneChangeException(PhoneChangeFailure.expired);
+      },
+    );
     final otp = _FakeOtp();
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '123456');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '123456',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
@@ -366,29 +460,44 @@ void main() {
   testWidgets('after the number is applied a failed confirm turns resend into '
       'إلغاء and «تأكيد» retries', (tester) async {
     var confirms = 0;
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      confirms++;
-      if (confirms == 1) throw StateError('network');
-      return {'phoneNumber': '01000000002'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        confirms++;
+        if (confirms == 1) throw StateError('network');
+        return {'phoneNumber': '01000000002'};
+      },
+    );
     final otp = _FakeOtp();
     Object? result;
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (r) => result = r,
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (r) => result = r,
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '123456');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '123456',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('phone_change_error')), findsOneWidget);
 
-    expect(find.text('إعادة إرسال الكود'), findsNothing,
-        reason: 'resend is off once the number is applied');
-    expect(find.text('إلغاء'), findsOneWidget, reason: 'the delegate can still leave');
+    expect(
+      find.text('إعادة إرسال الكود'),
+      findsNothing,
+      reason: 'resend is off once the number is applied',
+    );
+    expect(
+      find.text('إلغاء'),
+      findsOneWidget,
+      reason: 'the delegate can still leave',
+    );
     expect(otp.sends, [false]);
 
     await tester.tap(find.byKey(const Key('phone_change_primary')));
@@ -418,60 +527,80 @@ void main() {
     when(() => auth.currentUser).thenReturn(user);
     when(() => user.providerData).thenReturn(const []);
     when(() => user.linkWithCredential(any())).thenAnswer((inv) async {
-      linked.add((inv.positionalArguments.first as PhoneAuthCredential).verificationId);
+      linked.add(
+        (inv.positionalArguments.first as PhoneAuthCredential).verificationId,
+      );
       return _FakeUserCredential();
     });
     var sendNo = 0;
-    when(() => auth.verifyPhoneNumber(
-          phoneNumber: any(named: 'phoneNumber'),
-          timeout: any(named: 'timeout'),
-          forceResendingToken: any(named: 'forceResendingToken'),
-          verificationCompleted: any(named: 'verificationCompleted'),
-          verificationFailed: any(named: 'verificationFailed'),
-          codeSent: any(named: 'codeSent'),
-          codeAutoRetrievalTimeout: any(named: 'codeAutoRetrievalTimeout'),
-        )).thenAnswer((inv) async {
+    when(
+      () => auth.verifyPhoneNumber(
+        phoneNumber: any(named: 'phoneNumber'),
+        timeout: any(named: 'timeout'),
+        forceResendingToken: any(named: 'forceResendingToken'),
+        verificationCompleted: any(named: 'verificationCompleted'),
+        verificationFailed: any(named: 'verificationFailed'),
+        codeSent: any(named: 'codeSent'),
+        codeAutoRetrievalTimeout: any(named: 'codeAutoRetrievalTimeout'),
+      ),
+    ).thenAnswer((inv) async {
       sendNo++;
       final sent = inv.namedArguments[#codeSent] as PhoneCodeSent;
       sent(sendNo == 1 ? 'id-a' : 'id-b', sendNo);
     });
 
     var confirms = 0;
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') {
-        return {'e164': '+20${(data as Map)['newPhone'].toString().substring(1)}'};
-      }
-      confirms++;
-      if (confirms == 1) throw const PhoneChangeException(PhoneChangeFailure.expired);
-      // The server checks that Auth has the pending number (B).
-      if (linked.last != 'id-b') {
-        throw const PhoneChangeException(PhoneChangeFailure.notVerified);
-      }
-      return {'phoneNumber': '01000000003'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange') {
+          return {
+            'e164': '+20${(data as Map)['newPhone'].toString().substring(1)}',
+          };
+        }
+        confirms++;
+        if (confirms == 1)
+          throw const PhoneChangeException(PhoneChangeFailure.expired);
+        // The server checks that Auth has the pending number (B).
+        if (linked.last != 'id-b') {
+          throw const PhoneChangeException(PhoneChangeFailure.notVerified);
+        }
+        return {'phoneNumber': '01000000003'};
+      },
+    );
     Object? result;
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(
-        api: api,
-        otp: FirebasePhoneChangeOtp(PhoneChangeOtpClient(auth)),
-        refreshToken: () async {},
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(
+          api: api,
+          otp: FirebasePhoneChangeOtp(PhoneChangeOtpClient(auth)),
+          refreshToken: () async {},
+        ),
+        (r) => result = r,
       ),
-      (r) => result = r,
-    ));
+    );
     await _openAndFill(tester, phone: '01000000002');
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '111111');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '111111',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000003');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '01000000003',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     // TAS-1025: the code typed for A is gone (enterText below would hide it).
     expect(_codeText(tester), isEmpty);
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '222222');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '222222',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
 
@@ -483,20 +612,27 @@ void main() {
   testWidgets('an instant verification after the sheet closed still confirms '
       'on the server', (tester) async {
     final calls = <String>[];
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      calls.add(name);
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      return {'phoneNumber': '01000000002'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        calls.add(name);
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        return {'phoneNumber': '01000000002'};
+      },
+    );
     final otp = _LateOtp();
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.byKey(const Key('phone_change_code')))).pop();
+    Navigator.of(
+      tester.element(find.byKey(const Key('phone_change_code'))),
+    ).pop();
     await tester.pumpAndSettle();
 
     otp.autoVerified!();
@@ -507,25 +643,41 @@ void main() {
   testWidgets('a confirm after the sheet closed puts the number on the '
       'session and saved copies (TAS-1024)', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final local = AuthLocalDataSourceImpl(sharedPreferences: await SharedPreferences.getInstance());
-    final me = DelegateModel.fromJson(
-        {'uid': 'd1', 'phoneNumber': '01000000001', 'nationalityID': '29001010000001'}, 'd1');
+    final local = AuthLocalDataSourceImpl(
+      sharedPreferences: await SharedPreferences.getInstance(),
+    );
+    final me = DelegateModel.fromJson({
+      'uid': 'd1',
+      'phoneNumber': '01000000001',
+      'nationalityID': '29001010000001',
+    }, 'd1');
     CurrentSession.set(me);
     addTearDown(CurrentSession.clear);
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      return {'phoneNumber': '01000000002'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        return {'phoneNumber': '01000000002'};
+      },
+    );
     final otp = _LateOtp();
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(
-          api: api, otp: otp, refreshToken: () async {}, localData: () => local),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(
+          api: api,
+          otp: otp,
+          refreshToken: () async {},
+          localData: () => local,
+        ),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    Navigator.of(tester.element(find.byKey(const Key('phone_change_code')))).pop();
+    Navigator.of(
+      tester.element(find.byKey(const Key('phone_change_code'))),
+    ).pop();
     await tester.pumpAndSettle();
 
     otp.autoVerified!();
@@ -534,32 +686,46 @@ void main() {
   });
 
   testWidgets('closing the sheet cancels the OTP client', (tester) async {
-    final api = DelegatePhoneChangeApi(call: (name, data) async => {'e164': '+201000000002'});
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async => {'e164': '+201000000002'},
+    );
     final otp = _FakeOtp();
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(otp.cancelled, isFalse);
 
-    Navigator.of(tester.element(find.byKey(const Key('phone_change_code')))).pop();
+    Navigator.of(
+      tester.element(find.byKey(const Key('phone_change_code'))),
+    ).pop();
     await tester.pumpAndSettle();
     expect(otp.cancelled, isTrue);
   });
 
   testWidgets('picking the UAE sends a 05 number', (tester) async {
     Map<String, dynamic>? sent;
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      sent = data;
-      return {'e164': '+971501234567'};
-    });
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: _FakeOtp(), refreshToken: () async {}),
-      (_) {},
-    ));
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        sent = data;
+        return {'e164': '+971501234567'};
+      },
+    );
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(
+          api: api,
+          otp: _FakeOtp(),
+          refreshToken: () async {},
+        ),
+        (_) {},
+      ),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('+20'), findsOneWidget);
@@ -568,8 +734,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('phone_country_uae')));
     await tester.pumpAndSettle();
     expect(find.text('+971'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '501234567');
-    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '501234567',
+    );
+    await tester.enterText(
+      find.byKey(const Key('phone_change_national_id')),
+      '29001010000001',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(sent?['newPhone'], '0501234567');
@@ -579,14 +751,16 @@ void main() {
   // not MaterialLocalizations' «الإلغاء».
   testWidgets('the cancel button says إلغاء', (tester) async {
     final api = DelegatePhoneChangeApi(call: (name, data) async => {});
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(
-        api: api,
-        otp: _FakeOtp(),
-        refreshToken: () async {},
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(
+          api: api,
+          otp: _FakeOtp(),
+          refreshToken: () async {},
+        ),
+        (_) {},
       ),
-      (_) {},
-    ));
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('إلغاء'), findsOneWidget);
@@ -594,23 +768,36 @@ void main() {
   });
 
   // TAS-746: digits start on the left in Arabic and English.
-  testWidgets('phone, ID and code fields are LTR and left-aligned', (tester) async {
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      return {'phoneNumber': '01000000002'};
-    });
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: _FakeOtp(), refreshToken: () async {}),
-      (_) {},
-    ));
+  testWidgets('phone, ID and code fields are LTR and left-aligned', (
+    tester,
+  ) async {
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        return {'phoneNumber': '01000000002'};
+      },
+    );
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(
+          api: api,
+          otp: _FakeOtp(),
+          refreshToken: () async {},
+        ),
+        (_) {},
+      ),
+    );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
     void expectLeftLtr(String key) {
-      final field = tester.widget<EditableText>(find.descendant(
-        of: find.byKey(Key(key)),
-        matching: find.byType(EditableText),
-      ));
+      final field = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byKey(Key(key)),
+          matching: find.byType(EditableText),
+        ),
+      );
       expect(field.textDirection, TextDirection.ltr, reason: key);
       expect(field.textAlign, TextAlign.left, reason: key);
     }
@@ -618,8 +805,14 @@ void main() {
     expectLeftLtr('phone_change_new_phone');
     expectLeftLtr('phone_change_national_id');
 
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000002');
-    await tester.enterText(find.byKey(const Key('phone_change_national_id')), '29001010000001');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '01000000002',
+    );
+    await tester.enterText(
+      find.byKey(const Key('phone_change_national_id')),
+      '29001010000001',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expectLeftLtr('phone_change_code');
@@ -627,24 +820,35 @@ void main() {
 
   // TAS-1024: a refresh keeps the custom token's old phones claim, so the
   // sheet asks for a fresh session and signs in with it.
-  Future<void> confirmFlow(WidgetTester tester, DelegatePhoneChangeSheet sheet,
-      void Function(Object?) onResult) async {
+  Future<void> confirmFlow(
+    WidgetTester tester,
+    DelegatePhoneChangeSheet sheet,
+    void Function(Object?) onResult,
+  ) async {
     await tester.pumpWidget(_host(sheet, onResult));
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '123456');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '123456',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('asks for a new session and signs in with its token', (tester) async {
+  testWidgets('asks for a new session and signs in with its token', (
+    tester,
+  ) async {
     Map<String, dynamic>? confirmData;
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-      confirmData = data;
-      return {'phoneNumber': '01000000002', 'sessionToken': 'tok-1'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange')
+          return {'e164': '+201000000002'};
+        confirmData = data;
+        return {'phoneNumber': '01000000002', 'sessionToken': 'tok-1'};
+      },
+    );
     final renewed = <String>[];
     var refreshed = 0;
     Object? result;
@@ -665,12 +869,20 @@ void main() {
   });
 
   testWidgets('without a session token, or when signing in with it fails, '
-      'it refreshes the token and still closes with the new number', (tester) async {
+      'it refreshes the token and still closes with the new number', (
+    tester,
+  ) async {
     for (final withToken in [false, true]) {
-      final api = DelegatePhoneChangeApi(call: (name, data) async {
-        if (name == 'requestDelegatePhoneChange') return {'e164': '+201000000002'};
-        return {'phoneNumber': '01000000002', if (withToken) 'sessionToken': 'tok-1'};
-      });
+      final api = DelegatePhoneChangeApi(
+        call: (name, data) async {
+          if (name == 'requestDelegatePhoneChange')
+            return {'e164': '+201000000002'};
+          return {
+            'phoneNumber': '01000000002',
+            if (withToken) 'sessionToken': 'tok-1',
+          };
+        },
+      );
       var refreshed = 0;
       Object? result;
       await confirmFlow(
@@ -689,55 +901,128 @@ void main() {
     }
   });
 
+  testWidgets(
+    'TAS-1036: revoked and the new session failed: tells the delegate '
+    'to sign in again; revoked with a new session: no message',
+    (tester) async {
+      for (final renewFails in [true, false]) {
+        final api = DelegatePhoneChangeApi(
+          call: (name, data) async {
+            if (name == 'requestDelegatePhoneChange')
+              return {'e164': '+201000000002'};
+            return {
+              'phoneNumber': '01000000002',
+              'sessionToken': 'tok',
+              'revoked': true,
+            };
+          },
+        );
+        await confirmFlow(
+          tester,
+          DelegatePhoneChangeSheet(
+            key: ValueKey(renewFails),
+            api: api,
+            otp: _FakeOtp(),
+            refreshToken: () async {},
+            renewSession: (_) async {
+              if (renewFails) throw Exception('sign-in failed');
+            },
+          ),
+          (_) {},
+        );
+        expect(
+          find.textContaining('هتخرج دلوقتي، ادخل تاني بالرقم الجديد'),
+          renewFails ? findsOneWidget : findsNothing,
+          reason: 'renewFails=$renewFails',
+        );
+        ScaffoldMessenger.of(
+          tester.element(find.text('open')),
+        ).removeCurrentSnackBar();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets('no_profile shows the sign-in-again message', (tester) async {
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      throw FirebaseFunctionsException(
-          message: 'x', code: 'failed-precondition', details: {'reason': 'no_profile'});
-    });
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: _FakeOtp(), refreshToken: () async {}),
-      (_) {},
-    ));
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        throw FirebaseFunctionsException(
+          message: 'x',
+          code: 'failed-precondition',
+          details: {'reason': 'no_profile'},
+        );
+      },
+    );
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(
+          api: api,
+          otp: _FakeOtp(),
+          refreshToken: () async {},
+        ),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('اخرج وادخل تاني بالرقم الجديد'), findsOneWidget);
+    expect(
+      find.textContaining('اخرج وادخل تاني بالرقم الجديد'),
+      findsOneWidget,
+    );
   });
 
   // TAS-1025: after `expired` the sheet goes back to the form; the code step
   // for the next number starts with an empty code field.
-  testWidgets('expired, then a new number: the code field is empty',
-      (tester) async {
+  testWidgets('expired, then a new number: the code field is empty', (
+    tester,
+  ) async {
     var confirms = 0;
-    final api = DelegatePhoneChangeApi(call: (name, data) async {
-      if (name == 'requestDelegatePhoneChange') {
-        return {'e164': '+20${(data as Map)['newPhone'].toString().substring(1)}'};
-      }
-      confirms++;
-      if (confirms == 1) throw const PhoneChangeException(PhoneChangeFailure.expired);
-      return {'phoneNumber': '01000000003'};
-    });
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async {
+        if (name == 'requestDelegatePhoneChange') {
+          return {
+            'e164': '+20${(data as Map)['newPhone'].toString().substring(1)}',
+          };
+        }
+        confirms++;
+        if (confirms == 1)
+          throw const PhoneChangeException(PhoneChangeFailure.expired);
+        return {'phoneNumber': '01000000003'};
+      },
+    );
     final otp = _FakeOtp();
     Object? result;
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (r) => result = r,
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (r) => result = r,
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '111111');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '111111',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('phone_change_new_phone')), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('phone_change_new_phone')), '01000000003');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_new_phone')),
+      '01000000003',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(otp.sentTo, '+201000000003');
     expect(_codeText(tester), isEmpty);
 
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '222222');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '222222',
+    );
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
     expect(otp.confirmed, '222222');
@@ -746,16 +1031,23 @@ void main() {
 
   // TAS-1025 (Grok note 2): a resent SMS carries a new code too.
   testWidgets('a resend clears the typed code', (tester) async {
-    final api = DelegatePhoneChangeApi(call: (name, data) async => {'e164': '+201000000002'});
+    final api = DelegatePhoneChangeApi(
+      call: (name, data) async => {'e164': '+201000000002'},
+    );
     final otp = _FakeOtp();
-    await tester.pumpWidget(_host(
-      DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
-      (_) {},
-    ));
+    await tester.pumpWidget(
+      _host(
+        DelegatePhoneChangeSheet(api: api, otp: otp, refreshToken: () async {}),
+        (_) {},
+      ),
+    );
     await _openAndFill(tester);
     await tester.tap(find.byKey(const Key('phone_change_primary')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('phone_change_code')), '111111');
+    await tester.enterText(
+      find.byKey(const Key('phone_change_code')),
+      '111111',
+    );
     await tester.tap(find.text('إعادة إرسال الكود'));
     await tester.pumpAndSettle();
     expect(otp.sends, [false, true]);

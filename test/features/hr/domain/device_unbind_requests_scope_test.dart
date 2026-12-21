@@ -6,12 +6,15 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-DeviceUnbindRequestsScope _scope(UserRole role, {String org = '', String co = ''}) =>
-    DeviceUnbindRequestsScope.forRole(
-      role: role,
-      organizationUID: org,
-      companyUID: co,
-    );
+DeviceUnbindRequestsScope _scope(
+  UserRole role, {
+  String org = '',
+  String co = '',
+}) => DeviceUnbindRequestsScope.forRole(
+  role: role,
+  organizationUID: org,
+  companyUID: co,
+);
 
 void main() {
   group('DeviceUnbindRequestsScope.forRole', () {
@@ -59,40 +62,60 @@ void main() {
     final db = FakeFirebaseFirestore();
     final col = db.collection('device_unbind_requests');
     await col.add({
-      'organizationUID': 'o1', 'companyUID': 'c1', 'delegateUid': 'a', 'status': 'pending',
+      'organizationUID': 'o1',
+      'companyUID': 'c1',
+      'delegateUid': 'a',
+      'status': 'pending',
       'scopeKeys': ['co:c1', 'org:o1'],
     });
     await col.add({
-      'organizationUID': 'o1', 'companyUID': 'c2', 'delegateUid': 'b', 'status': 'approved',
+      'organizationUID': 'o1',
+      'companyUID': 'c2',
+      'delegateUid': 'b',
+      'status': 'approved',
       'scopeKeys': ['co:c2', 'org:o1'],
     });
     await col.add({
-      'organizationUID': 'o2', 'companyUID': 'c3', 'delegateUid': 'c', 'status': 'pending',
+      'organizationUID': 'o2',
+      'companyUID': 'c3',
+      'delegateUid': 'c',
+      'status': 'pending',
       'scopeKeys': ['co:c3', 'org:o2'],
     });
     // TAS-738: primary chain o2, also in o1 / c1.
     await col.add({
-      'organizationUID': 'o2', 'companyUID': 'c3', 'delegateUid': 'm', 'status': 'pending',
+      'organizationUID': 'o2',
+      'companyUID': 'c3',
+      'delegateUid': 'm',
+      'status': 'pending',
       'scopeKeys': ['co:c1', 'co:c3', 'org:o1', 'org:o2'],
     });
 
-    Future<Set<String>> uids(DeviceUnbindRequestsScope s, {bool pending = false}) async =>
-        (await (pending ? s.pending(col) : s.apply(col))!.get())
-            .docs
-            .map((d) => d.data()['delegateUid'] as String)
-            .toSet();
+    Future<Set<String>> uids(
+      DeviceUnbindRequestsScope s, {
+      bool pending = false,
+    }) async => (await (pending ? s.pending(col) : s.apply(col))!.get()).docs
+        .map((d) => d.data()['delegateUid'] as String)
+        .toSet();
 
-    expect(await uids(_scope(UserRole.organizationAdmin, org: 'o1')), {'a', 'b', 'm'});
+    expect(await uids(_scope(UserRole.organizationAdmin, org: 'o1')), {
+      'a',
+      'b',
+      'm',
+    });
     expect(
       await uids(_scope(UserRole.organizationAdmin, org: 'o1', co: 'c2')),
       {'b'},
     );
     expect(await uids(_scope(UserRole.hr, org: 'o1', co: 'c1')), {'a', 'm'});
-    expect(await uids(_scope(UserRole.organizationAdmin, org: 'o2')), {'c', 'm'});
+    expect(await uids(_scope(UserRole.organizationAdmin, org: 'o2')), {
+      'c',
+      'm',
+    });
     expect(await uids(_scope(UserRole.superAdmin)), {'a', 'b', 'c', 'm'});
-    expect(
-      await uids(DeviceUnbindRequestsScope.company('c1'), pending: true),
-      {'a', 'm'},
-    );
+    expect(await uids(DeviceUnbindRequestsScope.company('c1'), pending: true), {
+      'a',
+      'm',
+    });
   });
 }

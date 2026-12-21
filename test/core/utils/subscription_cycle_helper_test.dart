@@ -6,17 +6,22 @@ void main() {
     setUp(SubscriptionCycleHelper.resetConfigForTest);
     tearDown(SubscriptionCycleHelper.resetConfigForTest);
 
-    test('isWithinSubscriptionGrace matches server Jan/Jul 1–15 rule (TAS-558)', () {
-      bool g(int m, int d) =>
-          SubscriptionCycleHelper.isWithinSubscriptionGrace(DateTime(2027, m, d, 12));
-      expect(g(1, 1), isTrue);
-      expect(g(1, 15), isTrue);
-      expect(g(1, 16), isFalse);
-      expect(g(7, 1), isTrue);
-      expect(g(7, 15), isTrue);
-      expect(g(7, 16), isFalse);
-      expect(g(3, 1), isFalse);
-    });
+    test(
+      'isWithinSubscriptionGrace matches server Jan/Jul 1–15 rule (TAS-558)',
+      () {
+        bool g(int m, int d) =>
+            SubscriptionCycleHelper.isWithinSubscriptionGrace(
+              DateTime(2027, m, d, 12),
+            );
+        expect(g(1, 1), isTrue);
+        expect(g(1, 15), isTrue);
+        expect(g(1, 16), isFalse);
+        expect(g(7, 1), isTrue);
+        expect(g(7, 15), isTrue);
+        expect(g(7, 16), isFalse);
+        expect(g(3, 1), isFalse);
+      },
+    );
 
     test('getCycleCode returns correct H1 and H2 codes', () {
       final h1Date = DateTime(2026, 3, 15);
@@ -209,16 +214,20 @@ void main() {
     );
 
     test('nowOverride is used when the date argument is omitted', () {
-      SubscriptionCycleHelper.nowOverride = () => DateTime.utc(2026, 12, 31, 21, 59, 59);
+      SubscriptionCycleHelper.nowOverride = () =>
+          DateTime.utc(2026, 12, 31, 21, 59, 59);
       expect(SubscriptionCycleHelper.isFreePromotionActive(), isTrue);
-      SubscriptionCycleHelper.nowOverride = () => DateTime.utc(2026, 12, 31, 22);
+      SubscriptionCycleHelper.nowOverride = () =>
+          DateTime.utc(2026, 12, 31, 22);
       expect(SubscriptionCycleHelper.isFreePromotionActive(), isFalse);
     });
 
     test('applyConfig moves the last free Cairo day', () {
       SubscriptionCycleHelper.applyConfig(freePromotionLastDay: '2026-11-30');
       expect(
-        SubscriptionCycleHelper.isFreePromotionActive(DateTime(2026, 11, 30, 23, 59, 59)),
+        SubscriptionCycleHelper.isFreePromotionActive(
+          DateTime(2026, 11, 30, 23, 59, 59),
+        ),
         isTrue,
       );
       expect(
@@ -655,5 +664,89 @@ void main() {
         );
       },
     );
+  });
+
+  // TAS-939: one display value for the last free day, from config.
+  group('free promotion display date', () {
+    setUp(SubscriptionCycleHelper.resetConfigForTest);
+    tearDown(SubscriptionCycleHelper.resetConfigForTest);
+
+    final dec2026 = DateTime(2026, 12, 20);
+    final feb2027 = DateTime(2027, 2, 1);
+
+    test('default config gives 31/12 (no year) and 31/12/2026 in full', () {
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayShort(dec2026),
+        '31/12',
+      );
+      expect(SubscriptionCycleHelper.freePromotionLastDayFull, '31/12/2026');
+      expect(
+        SubscriptionCycleHelper.freePromotionEndsWithCurrentYear(dec2026),
+        isTrue,
+      );
+    });
+
+    test('a past promotion year is never shown in the short form', () {
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayShort(feb2027),
+        '31/12',
+      );
+    });
+
+    test('a config in a later year adds the year, padded Latin digits', () {
+      SubscriptionCycleHelper.applyConfig(freePromotionLastDay: '2027-03-31');
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayShort(dec2026),
+        '31/03/2027',
+      );
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayShort(feb2027),
+        '31/03',
+      );
+      expect(SubscriptionCycleHelper.freePromotionLastDayFull, '31/03/2027');
+      expect(
+        SubscriptionCycleHelper.freePromotionEndsWithCurrentYear(dec2026),
+        isFalse,
+      );
+      SubscriptionCycleHelper.applyConfig(freePromotionLastDay: '2027-01-05');
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayShort(feb2027),
+        '05/01',
+      );
+    });
+
+    test('31/12 of a later year is not "the end of this year"', () {
+      SubscriptionCycleHelper.applyConfig(freePromotionLastDay: '2027-12-31');
+      expect(
+        SubscriptionCycleHelper.freePromotionEndsWithCurrentYear(dec2026),
+        isFalse,
+      );
+      expect(
+        SubscriptionCycleHelper.freePromotionEndsWithCurrentYear(feb2027),
+        isTrue,
+      );
+    });
+
+    test('invalid or missing config falls back to 31/12', () {
+      SubscriptionCycleHelper.applyConfig(freePromotionLastDay: 'soon');
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayShort(dec2026),
+        '31/12',
+      );
+      SubscriptionCycleHelper.applyConfig();
+      expect(
+        SubscriptionCycleHelper.freePromotionLastDayShort(dec2026),
+        '31/12',
+      );
+    });
+
+    test('the clock comes from nowOverride when no date is passed', () {
+      SubscriptionCycleHelper.applyConfig(freePromotionLastDay: '2027-03-31');
+      SubscriptionCycleHelper.nowOverride = () =>
+          DateTime.utc(2026, 12, 20, 10);
+      expect(SubscriptionCycleHelper.freePromotionLastDayShort(), '31/03/2027');
+      SubscriptionCycleHelper.nowOverride = () => DateTime.utc(2027, 1, 10, 10);
+      expect(SubscriptionCycleHelper.freePromotionLastDayShort(), '31/03');
+    });
   });
 }

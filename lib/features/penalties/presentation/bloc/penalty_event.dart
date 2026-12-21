@@ -17,11 +17,11 @@ class LoadDelegatePenaltiesEvent extends PenaltyEvent {
 
   @override
   List<Object?> get props => [
-        delegate.uid,
-        delegate.companyUID,
-        delegate.phoneNumber,
-        delegate.fullName,
-      ];
+    delegate.uid,
+    delegate.companyUID,
+    delegate.phoneNumber,
+    delegate.fullName,
+  ];
 }
 
 class LoadCompanyPenaltiesEvent extends PenaltyEvent {
@@ -100,9 +100,13 @@ class UpdatePenaltyRequestedEvent extends PenaltyEvent {
   List<Object?> get props => [penalty, newEvidenceFilesToUpload];
 }
 
-
 /// TAS-365: what a respondToPenalty call does.
-enum PenaltyResponseAction { acknowledge, dispute, upholdDispute, cancelPenalty }
+enum PenaltyResponseAction {
+  acknowledge,
+  dispute,
+  upholdDispute,
+  cancelPenalty,
+}
 
 /// TAS-365: the delegate acknowledges / disputes its penalty, or a super
 /// admin / chain admin decides a dispute.

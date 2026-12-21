@@ -1,5 +1,7 @@
 import * as functions from "firebase-functions/v1";
-import * as admin from "firebase-admin";
+import {initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
+import {getMessaging} from "firebase-admin/messaging";
 import {photoPermissionNotifyUserIds, photoReviewNotifyTarget} from "./photo_permission_notify_logic";
 import {pushDataFor} from "./notification_push_logic";
 import {
@@ -14,8 +16,10 @@ import {
   supervisorBroadcastCompany,
   supervisorRecipientUids,
 } from "./supervisor_broadcast_push";
+import {needsServerText} from "./delegate_alert_text_logic";
+import {serverGeofenceText} from "./delegate_alert_text";
 
-admin.initializeApp();
+initializeApp();
 
 export {onTaskCreated, onTaskUpdated} from "./task_notify";
 export {onPenaltyCreated} from "./penalty_notify";
@@ -42,7 +46,7 @@ export const onPhotoPermissionCreated = functions.firestore
         return null;
       }
 
-      const usersCol = admin.firestore().collection("users");
+      const usersCol = getFirestore().collection("users");
       const orgRoleQuery = usersCol
         .where("organizationUID", "==", organizationId)
         .where("role", "in", [
@@ -88,9 +92,9 @@ export const onPhotoPermissionCreated = functions.firestore
 
       // TAS-34: chunks of 450 (a Firestore batch holds at most 500 writes).
       for (let i = 0; i < targetUserIds.length; i += 450) {
-      const batch = admin.firestore().batch();
+      const batch = getFirestore().batch();
       for (const userId of targetUserIds.slice(i, i + 450)) {
-        const notificationRef = admin.firestore().collection("notifications").doc();
+        const notificationRef = getFirestore().collection("notifications").doc();
         batch.set(notificationRef, {
           delegateUid: userId,
           organizationId,
@@ -100,7 +104,7 @@ export const onPhotoPermissionCreated = functions.firestore
           type: "photo_permission",
           permissionId,
           isRead: false,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
       }
 
@@ -154,9 +158,9 @@ export const onPhotoPermissionUpdated = functions.firestore
         notificationBody = `تم رفض طلب إذن التصوير لشركة ${after.companyName || ""}`;
       }
 
-      const batch = admin.firestore().batch();
+      const batch = getFirestore().batch();
       
-      const notificationRef = admin.firestore().collection("notifications").doc();
+      const notificationRef = getFirestore().collection("notifications").doc();
       batch.set(notificationRef, {
         delegateUid: requestedBy,
         organizationId,
@@ -166,7 +170,7 @@ export const onPhotoPermissionUpdated = functions.firestore
         type: "photo_permission",
         permissionId,
         isRead: false,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
       });
 
       // TAS-34: pushed once by onNotificationCreated.
@@ -186,16 +190,25 @@ export const onNotificationCreated = functions.firestore
   .document("notifications/{notificationId}")
   .onCreate(async (snap, context) => {
     const notification = snap.data();
-    const { delegateUid, title, body, organizationId, companyId, type, phoneNumber, taskId } = notification;
+    const { delegateUid, organizationId, companyId, type, phoneNumber, taskId } = notification;
+    let { title, body } = notification;
     // organizationId / companyId / type / taskId are still read below for
     // the broadcast branches; single-recipient data comes from pushDataFor.
+
+    // TAS-1066: a delegate's geofence alert gets the server's words, never
+    // the phone's (a modified app could fake the fake-GPS warning).
+    if (needsServerText(notification)) {
+      const text = await serverGeofenceText(getFirestore(), snap.ref, notification);
+      title = text.title;
+      body = text.body;
+    }
 
     if (!title || !body) return null;
 
     try {
       if (delegateUid === "all") {
         // Broadcast push notification to topic 'app_updates'
-        await admin.messaging().send({
+        await getMessaging().send({
           topic: "app_updates",
           notification: { title, body },
           android: {
@@ -226,11 +239,11 @@ export const onNotificationCreated = functions.firestore
         // each supervisor's / company admin's own token.
         const co = supervisorBroadcastCompany(delegateUid);
         const org = String(organizationId || notification.organizationUID || "").trim();
-        const db = admin.firestore();
+        const db = getFirestore();
         const uids = supervisorRecipientUids(await loadSupervisorSources(db, co));
         const recipients = await tokensForUsers(db, uids);
         if (recipients.length > 0) {
-          await sendMulticastAndPrune(db, admin.messaging(), recipients, {
+          await sendMulticastAndPrune(db, getMessaging(), recipients, {
             notification: {title, body},
             android: {
               priority: "high",
@@ -250,14 +263,14 @@ export const onNotificationCreated = functions.firestore
         let recipientUid = delegateUid;
 
         // Try direct token lookup (TAS-258: all devices + legacy doc)
-        let targets: UserToken[] = await tokensForUser(admin.firestore(), recipientUid);
+        let targets: UserToken[] = await tokensForUser(getFirestore(), recipientUid);
 
         // If not found and phone number is provided or delegateUid is phone-based, resolve user
         if (targets.length === 0 && (phoneNumber || recipientUid.startsWith("phone_"))) {
           const rawPhone = phoneNumber || recipientUid.replace("phone_", "");
           const cleanPhone = rawPhone.replace(/\D/g, "");
 
-          const usersSnap = await admin.firestore()
+          const usersSnap = await getFirestore()
             .collection("users")
             .where("phone", "==", rawPhone)
             .limit(1)
@@ -265,9 +278,9 @@ export const onNotificationCreated = functions.firestore
 
           if (!usersSnap.empty) {
             recipientUid = usersSnap.docs[0].id;
-            targets = await tokensForUser(admin.firestore(), recipientUid);
+            targets = await tokensForUser(getFirestore(), recipientUid);
           } else if (cleanPhone.length >= 9) {
-            const delegatesSnap = await admin.firestore()
+            const delegatesSnap = await getFirestore()
               .collectionGroup("delegates")
               .where("phone", "==", rawPhone)
               .limit(1)
@@ -275,13 +288,13 @@ export const onNotificationCreated = functions.firestore
 
             if (!delegatesSnap.empty) {
               recipientUid = delegatesSnap.docs[0].data().uid || delegatesSnap.docs[0].id;
-              targets = await tokensForUser(admin.firestore(), recipientUid);
+              targets = await tokensForUser(getFirestore(), recipientUid);
             }
           }
         }
 
         if (targets.length > 0) {
-          const delivered = await sendToUserTokens(admin.firestore(), admin.messaging(), targets, {
+          const delivered = await sendToUserTokens(getFirestore(), getMessaging(), targets, {
             notification: { title, body },
             android: {
               priority: "high",
@@ -353,6 +366,8 @@ export {approveDelegateDeleteRequest, onDeleteDelegateRequestCreated} from "./de
 export {deleteDelegateFromAllChains} from "./delete_delegate_all_chains";
 // TAS-711: «يخصم من الشركة» (super admin approval + the company balance).
 export {approveCompanyDeductionRequest, settleCompanyBalance} from "./company_deduction";
+// TAS-984: the super admin's «محتاج مراجعة» queue in the subscription financial report.
+export {listNeedsReviewRequests, resolveNeedsReviewRequest} from "./needs_review";
 export {getCompanySubscriptionTerms, verifyFreeChainRequest} from "./free_chain";
 export {ensureStorageUploadIntent} from "./storage_upload_intent";
 export {

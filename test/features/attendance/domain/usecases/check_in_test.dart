@@ -271,16 +271,21 @@ void main() {
       branchId: tBranchName,
       currentHistory: history,
     );
-    DelegateProblemFailure problemOf(Either<Failure, Attendance> r) =>
-        r.fold((f) => f as DelegateProblemFailure, (_) => fail('expected a failure'));
+    DelegateProblemFailure problemOf(Either<Failure, Attendance> r) => r.fold(
+      (f) => f as DelegateProblemFailure,
+      (_) => fail('expected a failure'),
+    );
 
-    test('still checked in elsewhere -> activeElsewhere with the branch', () async {
-      final r = await useCase(params([log('a', 'OtherBranch')]));
-      final p = problemOf(r);
-      expect(p.problem, DelegateMessage.activeElsewhere);
-      expect(p.args['branch'], isNotEmpty);
-      expect(p, isA<ServerFailure>());
-    });
+    test(
+      'still checked in elsewhere -> activeElsewhere with the branch',
+      () async {
+        final r = await useCase(params([log('a', 'OtherBranch')]));
+        final p = problemOf(r);
+        expect(p.problem, DelegateMessage.activeElsewhere);
+        expect(p.args['branch'], isNotEmpty);
+        expect(p, isA<ServerFailure>());
+      },
+    );
 
     test('already checked in here -> alreadyCheckedIn', () async {
       final r = await useCase(params([log('a', tBranchName)]));

@@ -17,7 +17,7 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let cd;
 let jobs;
@@ -88,7 +88,7 @@ test.before(async () => {
   cd = require("../../functions/lib/company_deduction.js");
   jobs = require("../../functions/lib/subscription_jobs.js");
   tx = require("../../functions/lib/delegate_approval_tx.js");
-  db = admin.firestore();
+  db = getFirestore();
   await db.doc("users/sup").set({role: "supervisor", organizationUID: "o1", organizationName: "Chain One",
     companyUID: "c1", fullName: "Fake Sup"});
   await db.doc("organizations/o1").set({name: "Org o1", code: "O1"});

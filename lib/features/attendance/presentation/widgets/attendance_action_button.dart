@@ -66,7 +66,9 @@ class AttendanceActionButton extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      isCheckedIn ? Symbols.exit_to_app_rounded : Symbols.touch_app_rounded,
+                      isCheckedIn
+                          ? Symbols.exit_to_app_rounded
+                          : Symbols.touch_app_rounded,
                       size: 40,
                       color: isCheckedIn
                           ? theme.colorScheme.secondary

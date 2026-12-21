@@ -10,20 +10,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _doc([Map<String, dynamic> extra = const {}]) => {
-      'delegateId': 'seed-fake-del',
-      'delegateName': 'مندوب تجريبي',
-      'companyUID': 'c1',
-      'organizationUID': 'o1',
-      'branchId': 'b1',
-      'branchLat': 30.0544,
-      'branchLng': 31.2357,
-      'geofenceRadius': 100,
-      'currentStatus': 'inside',
-      'currentDistanceMeters': 0,
-      'lastLatitude': 30.0544,
-      'lastLongitude': 31.2357,
-      ...extra,
-    };
+  'delegateId': 'seed-fake-del',
+  'delegateName': 'مندوب تجريبي',
+  'companyUID': 'c1',
+  'organizationUID': 'o1',
+  'branchId': 'b1',
+  'branchLat': 30.0544,
+  'branchLng': 31.2357,
+  'geofenceRadius': 100,
+  'currentStatus': 'inside',
+  'currentDistanceMeters': 0,
+  'lastLatitude': 30.0544,
+  'lastLongitude': 31.2357,
+  ...extra,
+};
 
 DelegateTrackingSession _parse([Map<String, dynamic> extra = const {}]) =>
     DelegateTrackingSessionModel.fromJson(_doc(extra), 'seed-fake-del');
@@ -94,48 +94,69 @@ void main() {
     });
   });
 
-  testWidgets('status pill uses the verified distance; chip shows on mismatch',
-      (tester) async {
-    final flagged = _parse({
-      'verifiedStatus': 'outside',
-      'verifiedDistanceMeters': 400,
-      'statusMismatch': true,
-    }).preferServerVerdict();
-    final clean = _parse({
-      'verifiedStatus': 'inside',
-      'verifiedDistanceMeters': 30,
-    }).preferServerVerdict();
+  testWidgets(
+    'status pill uses the verified distance; chip shows on mismatch',
+    (tester) async {
+      final flagged = _parse({
+        'verifiedStatus': 'outside',
+        'verifiedDistanceMeters': 400,
+        'statusMismatch': true,
+      }).preferServerVerdict();
+      final clean = _parse({
+        'verifiedStatus': 'inside',
+        'verifiedDistanceMeters': 30,
+      }).preferServerVerdict();
 
-    late ColorScheme cs;
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('ar'),
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: Builder(builder: (context) {
-              cs = Theme.of(context).colorScheme;
-              return Column(
-                children: [
-                  TrackingMismatchChip(session: flagged),
-                  TrackingMismatchChip(session: clean),
-                  TrackingMismatchChip(session: flagged, compact: true),
-                ],
-              );
-            }),
+      late ColorScheme cs;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  cs = Theme.of(context).colorScheme;
+                  return Column(
+                    children: [
+                      TrackingMismatchChip(session: flagged),
+                      TrackingMismatchChip(session: clean),
+                      TrackingMismatchChip(session: flagged, compact: true),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.byKey(const ValueKey('tracking-mismatch-chip')), findsNWidgets(2));
-    expect(find.text('موقع غير مطابق'), findsOneWidget);
-    expect(find.byIcon(Icons.gpp_maybe_rounded), findsNWidgets(2));
+      expect(
+        find.byKey(const ValueKey('tracking-mismatch-chip')),
+        findsNWidgets(2),
+      );
+      expect(find.text('موقع غير مطابق'), findsOneWidget);
+      expect(find.byIcon(Icons.gpp_maybe_rounded), findsNWidgets(2));
 
-    // 400 m from a 100 m branch: "خارج (+300م)", not the app's "داخل (0م)".
-    expect(TrackingGeofenceStatus.resolve(flagged, cs, lookupAppLocalizations(const Locale('ar'))).title, 'خارج (+300م)');
-    expect(TrackingGeofenceStatus.resolve(clean, cs, lookupAppLocalizations(const Locale('ar'))).title, 'داخل (30م)');
-  });
+      // 400 m from a 100 m branch: "خارج (+300م)", not the app's "داخل (0م)".
+      expect(
+        TrackingGeofenceStatus.resolve(
+          flagged,
+          cs,
+          lookupAppLocalizations(const Locale('ar')),
+        ).title,
+        'خارج (+300م)',
+      );
+      expect(
+        TrackingGeofenceStatus.resolve(
+          clean,
+          cs,
+          lookupAppLocalizations(const Locale('ar')),
+        ).title,
+        'داخل (30م)',
+      );
+    },
+  );
 }

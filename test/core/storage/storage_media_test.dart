@@ -23,8 +23,14 @@ void main() {
 
   group('StorageMediaRef.isStoragePath', () {
     test('object paths and gs:// are Storage paths', () {
-      expect(StorageMediaRef.isStoragePath('feedback_screenshots/a.jpg'), isTrue);
-      expect(StorageMediaRef.isStoragePath('penalties/co/evidence/p/1_a.pdf'), isTrue);
+      expect(
+        StorageMediaRef.isStoragePath('feedback_screenshots/a.jpg'),
+        isTrue,
+      );
+      expect(
+        StorageMediaRef.isStoragePath('penalties/co/evidence/p/1_a.pdf'),
+        isTrue,
+      );
       expect(StorageMediaRef.isStoragePath('gs://bucket/a/b.jpg'), isTrue);
     });
 
@@ -58,9 +64,14 @@ void main() {
   });
 
   test('pathFromDownloadUrl decodes the object path', () {
-    expect(StorageMediaRef.pathFromDownloadUrl(_legacyUrl),
-        'leave_attachments/co1/d1/1_a.jpg');
-    expect(StorageMediaRef.pathFromDownloadUrl('https://cdn.example/x.jpg'), isNull);
+    expect(
+      StorageMediaRef.pathFromDownloadUrl(_legacyUrl),
+      'leave_attachments/co1/d1/1_a.jpg',
+    );
+    expect(
+      StorageMediaRef.pathFromDownloadUrl('https://cdn.example/x.jpg'),
+      isNull,
+    );
     expect(StorageMediaRef.pathFromDownloadUrl('a/b.jpg'), isNull);
   });
 
@@ -81,50 +92,69 @@ void main() {
     test('an unparsable URL gives null instead of throwing', () {
       final storage = _MockStorage();
       when(() => storage.refFromURL(any())).thenThrow(ArgumentError('bad'));
-      expect(StorageMediaRef.refFor(storage, 'https://cdn.example/x.jpg'), isNull);
+      expect(
+        StorageMediaRef.refFor(storage, 'https://cdn.example/x.jpg'),
+        isNull,
+      );
     });
   });
 
   group('StorageMediaResolver', () {
-    test('URLs, local files and assets pass through without a lookup', () async {
-      var calls = 0;
-      final r = StorageMediaResolver(downloadUrlFor: (_) async {
-        calls++;
-        return 'never';
-      });
-      expect(await r.resolve(_legacyUrl), _legacyUrl);
-      expect(await r.resolve('/data/x.jpg'), '/data/x.jpg');
-      expect(await r.resolve('assets/a.jpg'), 'assets/a.jpg');
-      expect(await r.resolve(''), isNull);
-      expect(await r.resolve(null), isNull);
-      expect(calls, 0);
-    });
+    test(
+      'URLs, local files and assets pass through without a lookup',
+      () async {
+        var calls = 0;
+        final r = StorageMediaResolver(
+          downloadUrlFor: (_) async {
+            calls++;
+            return 'never';
+          },
+        );
+        expect(await r.resolve(_legacyUrl), _legacyUrl);
+        expect(await r.resolve('/data/x.jpg'), '/data/x.jpg');
+        expect(await r.resolve('assets/a.jpg'), 'assets/a.jpg');
+        expect(await r.resolve(''), isNull);
+        expect(await r.resolve(null), isNull);
+        expect(calls, 0);
+      },
+    );
 
-    test('a path is resolved once and cached; concurrent calls share it', () async {
-      var calls = 0;
-      final gate = Completer<String>();
-      final r = StorageMediaResolver(downloadUrlFor: (p) {
-        calls++;
-        return gate.future;
-      });
-      final a = r.resolve('a/b.jpg');
-      final b = r.resolve('a/b.jpg');
-      gate.complete('https://signed/a');
-      expect(await a, 'https://signed/a');
-      expect(await b, 'https://signed/a');
-      expect(await r.resolve('a/b.jpg'), 'https://signed/a');
-      expect(r.cachedUrl('a/b.jpg'), 'https://signed/a');
-      expect(calls, 1);
-    });
+    test(
+      'a path is resolved once and cached; concurrent calls share it',
+      () async {
+        var calls = 0;
+        final gate = Completer<String>();
+        final r = StorageMediaResolver(
+          downloadUrlFor: (p) {
+            calls++;
+            return gate.future;
+          },
+        );
+        final a = r.resolve('a/b.jpg');
+        final b = r.resolve('a/b.jpg');
+        gate.complete('https://signed/a');
+        expect(await a, 'https://signed/a');
+        expect(await b, 'https://signed/a');
+        expect(await r.resolve('a/b.jpg'), 'https://signed/a');
+        expect(r.cachedUrl('a/b.jpg'), 'https://signed/a');
+        expect(calls, 1);
+      },
+    );
 
     test('a failure is not cached, so the next call retries', () async {
       var calls = 0;
-      final r = StorageMediaResolver(downloadUrlFor: (p) async {
-        calls++;
-        if (calls == 1) throw FirebaseException(plugin: 'storage', code: 'unauthorized');
-        return 'https://signed/ok';
-      });
-      await expectLater(r.resolve('a/b.jpg'), throwsA(isA<FirebaseException>()));
+      final r = StorageMediaResolver(
+        downloadUrlFor: (p) async {
+          calls++;
+          if (calls == 1)
+            throw FirebaseException(plugin: 'storage', code: 'unauthorized');
+          return 'https://signed/ok';
+        },
+      );
+      await expectLater(
+        r.resolve('a/b.jpg'),
+        throwsA(isA<FirebaseException>()),
+      );
       expect(r.cachedUrl('a/b.jpg'), isNull);
       expect(await r.tryResolve('a/b.jpg'), 'https://signed/ok');
       expect(calls, 2);
@@ -132,10 +162,12 @@ void main() {
 
     test('a denied path falls back to the URL its doc also carried', () async {
       var calls = 0;
-      final r = StorageMediaResolver(downloadUrlFor: (_) async {
-        calls++;
-        throw FirebaseException(plugin: 'storage', code: 'unauthorized');
-      });
+      final r = StorageMediaResolver(
+        downloadUrlFor: (_) async {
+          calls++;
+          throw FirebaseException(plugin: 'storage', code: 'unauthorized');
+        },
+      );
       expect(StorageMediaRef.pick(path: 'x/y.jpg', url: _legacyUrl), 'x/y.jpg');
       expect(await r.resolve('x/y.jpg'), _legacyUrl);
       expect(await r.resolve('x/y.jpg'), _legacyUrl);
@@ -143,7 +175,9 @@ void main() {
     });
 
     test('an allowed path is used even when a legacy URL exists', () async {
-      final r = StorageMediaResolver(downloadUrlFor: (p) async => 'https://signed/$p');
+      final r = StorageMediaResolver(
+        downloadUrlFor: (p) async => 'https://signed/$p',
+      );
       StorageMediaRef.pick(path: 'x/y.jpg', url: _legacyUrl);
       expect(await r.resolve('x/y.jpg'), 'https://signed/x/y.jpg');
     });

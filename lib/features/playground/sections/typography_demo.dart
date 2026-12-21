@@ -245,8 +245,9 @@ class _EditorialDemoState extends State<_EditorialDemo> {
             ),
             Text(
               'الهدف ${_target.toStringAsFixed(0)} ج.م',
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: s.onPrimaryContainer),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: s.onPrimaryContainer),
             ),
             const SizedBox(height: TashilSpacing.sm),
             FilledButton.tonal(

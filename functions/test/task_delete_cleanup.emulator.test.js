@@ -6,14 +6,15 @@
  *
  *   npm run test:rules:tas533-task-delete-notifications
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 function init() {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas533"});
-  return {admin, db: admin.firestore()};
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas533"});
+  return {db: getFirestore()};
 }
 
 async function seedNotifications(db, n, data) {

@@ -85,8 +85,9 @@ class SideSheetPanel extends StatelessWidget {
                   header: true,
                   child: Text(
                     title,
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),

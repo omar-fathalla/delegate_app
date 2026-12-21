@@ -8,13 +8,19 @@ void main() {
   group('androidIds', () {
     test('ANDROID_ID becomes the device id, Build.ID the legacy id', () {
       expect(
-        DeviceBindingService.androidIds(androidId: 'abc123', buildId: 'TP1A.220624.014'),
+        DeviceBindingService.androidIds(
+          androidId: 'abc123',
+          buildId: 'TP1A.220624.014',
+        ),
         {'deviceId': 'aid_abc123', 'legacyDeviceId': 'TP1A.220624.014'},
       );
     });
     test('no ANDROID_ID keeps Build.ID as the device id', () {
       expect(
-        DeviceBindingService.androidIds(androidId: '', buildId: 'TP1A.220624.014'),
+        DeviceBindingService.androidIds(
+          androidId: '',
+          buildId: 'TP1A.220624.014',
+        ),
         {'deviceId': 'TP1A.220624.014', 'legacyDeviceId': ''},
       );
     });
@@ -22,21 +28,51 @@ void main() {
 
   group('isSameDevice', () {
     test('new binding matches the new id', () {
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: 'aid_abc123', currentDeviceId: 'aid_abc123', legacyDeviceId: 'TP1A'), isTrue);
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: 'aid_abc123',
+          currentDeviceId: 'aid_abc123',
+          legacyDeviceId: 'TP1A',
+        ),
+        isTrue,
+      );
     });
     test('old Build.ID binding matches through the legacy id', () {
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: 'TP1A.220624.014', currentDeviceId: 'aid_abc123', legacyDeviceId: 'TP1A.220624.014'), isTrue);
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: 'TP1A.220624.014',
+          currentDeviceId: 'aid_abc123',
+          legacyDeviceId: 'TP1A.220624.014',
+        ),
+        isTrue,
+      );
     });
     test('another phone does not match', () {
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: 'aid_other', currentDeviceId: 'aid_abc123', legacyDeviceId: 'aid_other'), isFalse);
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: 'UP1A.231005.007', currentDeviceId: 'aid_abc123', legacyDeviceId: 'TP1A.220624.014'), isFalse);
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: 'aid_other',
+          currentDeviceId: 'aid_abc123',
+          legacyDeviceId: 'aid_other',
+        ),
+        isFalse,
+      );
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: 'UP1A.231005.007',
+          currentDeviceId: 'aid_abc123',
+          legacyDeviceId: 'TP1A.220624.014',
+        ),
+        isFalse,
+      );
     });
     test('an empty binding is not a match', () {
-      expect(DeviceBindingService.isSameDevice(boundDeviceId: '', currentDeviceId: 'aid_abc123'), isFalse);
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: '',
+          currentDeviceId: 'aid_abc123',
+        ),
+        isFalse,
+      );
     });
   });
 
@@ -52,24 +88,30 @@ void main() {
         readKeychain: () async => ikc,
         writeKeychain: (_) async => writes++,
       );
-      expect(ids, {'deviceId': ikc, 'legacyDeviceId': 'NEW-IDFV-AFTER-REINSTALL'});
+      expect(ids, {
+        'deviceId': ikc,
+        'legacyDeviceId': 'NEW-IDFV-AFTER-REINSTALL',
+      });
       expect(writes, 0);
     });
 
-    test('no stored id: writes ikc_<IDFV> once and uses it after read-back', () async {
-      String? store;
-      final written = <String>[];
-      final ids = await DeviceBindingService.iosIds(
-        identifierForVendor: idfv,
-        readKeychain: () async => store,
-        writeKeychain: (v) async {
-          written.add(v);
-          store = v;
-        },
-      );
-      expect(ids, {'deviceId': ikc, 'legacyDeviceId': idfv});
-      expect(written, [ikc]);
-    });
+    test(
+      'no stored id: writes ikc_<IDFV> once and uses it after read-back',
+      () async {
+        String? store;
+        final written = <String>[];
+        final ids = await DeviceBindingService.iosIds(
+          identifierForVendor: idfv,
+          readKeychain: () async => store,
+          writeKeychain: (v) async {
+            written.add(v);
+            store = v;
+          },
+        );
+        expect(ids, {'deviceId': ikc, 'legacyDeviceId': idfv});
+        expect(written, [ikc]);
+      },
+    );
 
     test('read error: IDFV only, nothing written', () async {
       var writes = 0;
@@ -114,33 +156,87 @@ void main() {
     const idfv = '6F1C2D3E-4A5B-4C6D-8E9F-0A1B2C3D4E5F';
     const ikc = 'ikc_$idfv';
 
-    test('IDFV binding matches through the legacy IDFV until the server moves it', () {
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: idfv, currentDeviceId: ikc, legacyDeviceId: idfv), isTrue);
-    });
+    test(
+      'IDFV binding matches through the legacy IDFV until the server moves it',
+      () {
+        expect(
+          DeviceBindingService.isSameDevice(
+            boundDeviceId: idfv,
+            currentDeviceId: ikc,
+            legacyDeviceId: idfv,
+          ),
+          isTrue,
+        );
+      },
+    );
     test('ikc_ binding matches the ikc_ id after a reinstall', () {
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: ikc, currentDeviceId: ikc, legacyDeviceId: 'NEW-IDFV'), isTrue);
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: ikc,
+          currentDeviceId: ikc,
+          legacyDeviceId: 'NEW-IDFV',
+        ),
+        isTrue,
+      );
     });
-    test('ikc_ binding matches the IDFV it was made from (Keychain error, old build)', () {
-      expect(DeviceBindingService.isSameDevice(boundDeviceId: ikc, currentDeviceId: idfv), isTrue);
-    });
-    test('IDFV binding matches an ikc_ id made from it on an earlier install', () {
-      // Bound to A, Keychain still holds ikc_A, reinstall gave a new IDFV B.
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: idfv, currentDeviceId: ikc, legacyDeviceId: 'B0B0B0B0-1111-4222-8333-444455556666'), isTrue);
-    });
+    test(
+      'ikc_ binding matches the IDFV it was made from (Keychain error, old build)',
+      () {
+        expect(
+          DeviceBindingService.isSameDevice(
+            boundDeviceId: ikc,
+            currentDeviceId: idfv,
+          ),
+          isTrue,
+        );
+      },
+    );
+    test(
+      'IDFV binding matches an ikc_ id made from it on an earlier install',
+      () {
+        // Bound to A, Keychain still holds ikc_A, reinstall gave a new IDFV B.
+        expect(
+          DeviceBindingService.isSameDevice(
+            boundDeviceId: idfv,
+            currentDeviceId: ikc,
+            legacyDeviceId: 'B0B0B0B0-1111-4222-8333-444455556666',
+          ),
+          isTrue,
+        );
+      },
+    );
     test('only a plain IDFV binding matches that way', () {
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: 'aid_x', currentDeviceId: 'ikc_aid_x'), isFalse);
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: 'uuid_$idfv', currentDeviceId: 'ikc_uuid_$idfv'), isFalse);
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: 'aid_x',
+          currentDeviceId: 'ikc_aid_x',
+        ),
+        isFalse,
+      );
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: 'uuid_$idfv',
+          currentDeviceId: 'ikc_uuid_$idfv',
+        ),
+        isFalse,
+      );
     });
     test('an ikc_ binding is never matched through the legacy id', () {
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: ikc, currentDeviceId: 'ikc_other', legacyDeviceId: ikc), isFalse);
-      expect(DeviceBindingService.isSameDevice(
-          boundDeviceId: ikc, currentDeviceId: 'OTHER-IDFV'), isFalse);
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: ikc,
+          currentDeviceId: 'ikc_other',
+          legacyDeviceId: ikc,
+        ),
+        isFalse,
+      );
+      expect(
+        DeviceBindingService.isSameDevice(
+          boundDeviceId: ikc,
+          currentDeviceId: 'OTHER-IDFV',
+        ),
+        isFalse,
+      );
     });
   });
 }

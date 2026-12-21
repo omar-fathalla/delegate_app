@@ -535,7 +535,7 @@ test("cli dry-run prints the plan and apply refuses foreign credentials before i
   await assert.rejects(
     () => main(["--project", "tashil-dev", "--apply"], {}, {
       lookupCredentialProject: async () => "practice-firebase-72df1",
-      admin: {initializeApp() { initialized = true; }},
+      initializeApp: () => { initialized = true; },
     }),
     /production/,
   );

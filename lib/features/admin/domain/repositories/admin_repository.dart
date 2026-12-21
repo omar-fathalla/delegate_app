@@ -46,7 +46,10 @@ abstract class AdminRepository {
     String organizationUID,
     String companyUID,
   );
-  Future<Either<Failure, List<AdminUser>>> getMarketingEmployees({String companyUID = '', String organizationUID = ''});
+  Future<Either<Failure, List<AdminUser>>> getMarketingEmployees({
+    String companyUID = '',
+    String organizationUID = '',
+  });
   Future<Either<Failure, Unit>> updateMarketingEmployee(AdminUser employee);
   Future<Either<Failure, Unit>> deleteMarketingEmployee(String employeeId);
   Future<Either<Failure, Unit>> suspendMarketingEmployee(
@@ -54,4 +57,3 @@ abstract class AdminRepository {
     bool suspend,
   );
 }
-

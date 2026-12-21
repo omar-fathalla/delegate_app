@@ -19,14 +19,21 @@ void main() {
     expect(await commitInChunks<String>(db, const [], (b, _) {}), 0);
   });
 
-  test('penaltiesWithTitle filters by company for a company editor only', () async {
-    final db = FakeFirebaseFirestore();
-    await db.doc('penalties/a').set({'title': 'تأخير', 'companyId': 'c1'});
-    await db.doc('penalties/b').set({'title': 'تأخير', 'companyId': 'c2'});
-    await db.doc('penalties/c').set({'title': 'غياب', 'companyId': 'c1'});
-    final scoped = await penaltiesWithTitle(db, ' تأخير ', companyUID: 'c1').get();
-    expect(scoped.docs.map((d) => d.id), ['a']);
-    final global = await penaltiesWithTitle(db, 'تأخير').get();
-    expect(global.docs.map((d) => d.id).toSet(), {'a', 'b'});
-  });
+  test(
+    'penaltiesWithTitle filters by company for a company editor only',
+    () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('penalties/a').set({'title': 'تأخير', 'companyId': 'c1'});
+      await db.doc('penalties/b').set({'title': 'تأخير', 'companyId': 'c2'});
+      await db.doc('penalties/c').set({'title': 'غياب', 'companyId': 'c1'});
+      final scoped = await penaltiesWithTitle(
+        db,
+        ' تأخير ',
+        companyUID: 'c1',
+      ).get();
+      expect(scoped.docs.map((d) => d.id), ['a']);
+      final global = await penaltiesWithTitle(db, 'تأخير').get();
+      expect(global.docs.map((d) => d.id).toSet(), {'a', 'b'});
+    },
+  );
 }

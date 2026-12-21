@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/design/widgets/text_fields.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -310,16 +311,23 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
     }
     // TAS-963: no duplicate-chain warning here. Any duplicate chain comes
     // from a delegate doc or a pending request, which stopped above, and no
-    // `max` is passed, so `selection.warningAr` is always null at this point.
+    // `max` is passed, so nothing is skipped or dropped at this point
+    // (TAS-1058 removed the unused Arabic `warningAr`).
     if (!selection.canSubmit) {
-      AppSnackBar.showError(context, AppLocalizations.of(context)!.adfAlreadyInCompany);
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.adfAlreadyInCompany,
+      );
       return;
     }
     final selectedOrgUID = selection.primaryUid!;
     final selectedOrgName = selection.primaryName!;
 
     if (_profileImage == null) {
-      AppSnackBar.showError(context, AppLocalizations.of(context)!.adfUploadProfilePhoto);
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.adfUploadProfilePhoto,
+      );
       return;
     }
 
@@ -341,7 +349,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         return;
       }
       if (_isReceiptCodeValid == false) {
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCodeUsed);
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(context)!.subFailReceiptCodeUsed,
+        );
         return;
       }
       if (_receiptImage == null) {
@@ -375,7 +386,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       if (checkResult.isLeft()) {
         if (!mounted) return;
         setState(() => _isSubmitting = false);
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCheckFailed);
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(context)!.subFailReceiptCheckFailed,
+        );
         return;
       }
       final isUsed = checkResult.fold((_) => false, (used) => used);
@@ -385,7 +399,10 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
           _isSubmitting = false;
           _isReceiptCodeValid = false;
         });
-        AppSnackBar.showError(context, AppLocalizations.of(context)!.subFailReceiptCodeUsed);
+        AppSnackBar.showError(
+          context,
+          AppLocalizations.of(context)!.subFailReceiptCodeUsed,
+        );
         return;
       }
     }
@@ -490,7 +507,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                 ],
               ),
               content: Text(
-                AppLocalizations.of(context)!.adfCheckoutFailedBody(checkoutError!),
+                AppLocalizations.of(
+                  context,
+                )!.adfCheckoutFailedBody(checkoutError!),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               actions: [
@@ -628,69 +647,83 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       body: _isLoadingOrgs
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 1. Subscription Cycle Info Card
-                      _buildCycleBanner(colorScheme),
-                      const SizedBox(height: 16),
+              // TAS-960: the submit button ends the page, with no FAB or
+              // navigation bar under it; a snackbar that stays (TAS-593)
+              // would cover it without the clearance.
+              child: SnackBarClearance(
+                builder: (context, clearance) => SingleChildScrollView(
+                  key: const ValueKey('add_delegate_mobile_scroll'),
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    16,
+                    12,
+                    16,
+                    12 + clearance,
+                  ),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 1. Subscription Cycle Info Card
+                        _buildCycleBanner(colorScheme),
+                        const SizedBox(height: 16),
 
-                      // 2. Select Organization Section
-                      _buildOrganizationSelector(colorScheme),
-                      const SizedBox(height: 16),
+                        // 2. Select Organization Section
+                        _buildOrganizationSelector(colorScheme),
+                        const SizedBox(height: 16),
 
-                      // 3. Personal Information
-                      _buildSectionHeader(
-                        AppLocalizations.of(context)!.adfPersonalSection,
-                        Icons.badge_rounded,
-                      ),
-                      const SizedBox(height: 8),
-                      _buildPersonalInfoCard(colorScheme),
-                      const SizedBox(height: 16),
+                        // 3. Personal Information
+                        _buildSectionHeader(
+                          AppLocalizations.of(context)!.adfPersonalSection,
+                          Icons.badge_rounded,
+                        ),
+                        const SizedBox(height: 8),
+                        _buildPersonalInfoCard(colorScheme),
+                        const SizedBox(height: 16),
 
-                      // 4. Documents & Photos Upload
-                      _buildSectionHeader(
-                        AppLocalizations.of(context)!.adfDocumentsSection,
-                        Icons.upload_file_rounded,
-                      ),
-                      const SizedBox(height: 8),
-                      _buildDocumentsCard(colorScheme),
-                      const SizedBox(height: 16),
+                        // 4. Documents & Photos Upload
+                        _buildSectionHeader(
+                          AppLocalizations.of(context)!.adfDocumentsSection,
+                          Icons.upload_file_rounded,
+                        ),
+                        const SizedBox(height: 8),
+                        _buildDocumentsCard(colorScheme),
+                        const SizedBox(height: 16),
 
-                      // 5. Payment Method & Subscription
-                      _buildSectionHeader(
+                        // 5. Payment Method & Subscription
+                        _buildSectionHeader(
+                          _isFreePromotion
+                              ? AppLocalizations.of(
+                                  context,
+                                )!.adfPromoSectionTitle(
+                                  SubscriptionCycleHelper.freePromotionLastDayShort(),
+                                )
+                              : _isFreeChain
+                              ? AppLocalizations.of(
+                                  context,
+                                )!.adfFreeChainSectionTitle
+                              : _paidSectionTitle,
+                          _isFree
+                              ? Icons.card_giftcard_rounded
+                              : Symbols.payments_rounded,
+                        ),
+                        const SizedBox(height: 8),
                         _isFreePromotion
-                            ? AppLocalizations.of(context)!.adfPromoSectionTitle
+                            ? _buildFreePromotionCard(colorScheme)
                             : _isFreeChain
-                            ? AppLocalizations.of(context)!.adfFreeChainSectionTitle
-                            : _paidSectionTitle,
-                        _isFree
-                            ? Icons.card_giftcard_rounded
-                            : Symbols.payments_rounded,
-                      ),
-                      const SizedBox(height: 8),
-                      _isFreePromotion
-                          ? _buildFreePromotionCard(colorScheme)
-                          : _isFreeChain
-                          ? const AddDelegateFreeChainCard()
-                          : _buildPaymobCard(colorScheme),
-                      const SizedBox(height: 24),
+                            ? const AddDelegateFreeChainCard()
+                            : _buildPaymobCard(colorScheme),
+                        const SizedBox(height: 24),
 
-                      // 6. Submit Button
-                      AddDelegateSubmitButton(
-                        isFree: _isFree,
-                        isBusy: _isSubmitting || _submitSucceeded,
-                        onSubmit: _termsLoaded ? _submit : null,
-                      ),
-                      const SizedBox(height: 48),
-                    ],
+                        // 6. Submit Button
+                        AddDelegateSubmitButton(
+                          isFree: _isFree,
+                          isBusy: _isSubmitting || _submitSucceeded,
+                          onSubmit: _termsLoaded ? _submit : null,
+                        ),
+                        const SizedBox(height: 48),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -709,12 +742,13 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       AppLocalizations.of(context)!.adfBaseChainMissing;
 
   /// «الاشتراك والدفع (N أشهر - X ج.م)», one key with placeholders (TAS-925).
-  String get _paidSectionTitle => AppLocalizations.of(context)!.adfPaidSectionTitle(
-    '${SubscriptionCycleHelper.getRemainingMonthsInCycle()}',
-    SubscriptionCycleHelper.formatEgp(
-      SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID),
-    ),
-  );
+  String get _paidSectionTitle =>
+      AppLocalizations.of(context)!.adfPaidSectionTitle(
+        '${SubscriptionCycleHelper.getRemainingMonthsInCycle()}',
+        SubscriptionCycleHelper.formatEgp(
+          SubscriptionCycleHelper.getProratedSubscriptionFee(null, _companyUID),
+        ),
+      );
 
   /// TAS-254: replaces the chain picker. The delegate is registered under the
   /// base chain and linked to every company chain automatically.
@@ -793,8 +827,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       label: label,
       isRequired: true,
       textInputAction: TextInputAction.next,
-      validator: (v) =>
-          (v == null || v.trim().isEmpty) ? AppLocalizations.of(context)!.prsRequired : null,
+      validator: (v) => (v == null || v.trim().isEmpty)
+          ? AppLocalizations.of(context)!.prsRequired
+          : null,
     );
   }
 
@@ -813,7 +848,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
       leadingIcon: Icons.phone_android_rounded,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       validator: (v) {
-        if (v == null || v.trim().isEmpty) return AppLocalizations.of(context)!.adfEnterPhone;
+        if (v == null || v.trim().isEmpty)
+          return AppLocalizations.of(context)!.adfEnterPhone;
         if (!RegExp(r'^01[0125][0-9]{8}$').hasMatch(v.trim())) {
           return AppLocalizations.of(context)!.adfInvalidPhone;
         }
@@ -841,7 +877,8 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
         LengthLimitingTextInputFormatter(delegateIdMaxDigits),
       ],
       validator: (v) {
-        if (v == null || v.trim().isEmpty) return AppLocalizations.of(context)!.adfEnterNationalId;
+        if (v == null || v.trim().isEmpty)
+          return AppLocalizations.of(context)!.adfEnterNationalId;
         if (!isValidDelegateId(v)) {
           return AppLocalizations.of(context)!.adfInvalidNationalId;
         }
@@ -1230,8 +1267,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                         AppLocalizations.of(context)!.hrShellDelegatesTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     Icon(
@@ -1247,8 +1285,9 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                         l10n!.addDelegate,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: colorScheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
@@ -1381,16 +1420,24 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
             ),
             SizedBox(
               width: summaryWidth,
-              child: SingleChildScrollView(
-                key: const ValueKey('add_delegate_summary_scroll'),
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 20, 24, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildCycleBanner(colorScheme),
-                    const SizedBox(height: 16),
-                    _buildSummaryPanel(colorScheme),
-                  ],
+              // TAS-960: the summary ends with the submit button.
+              child: SnackBarClearance(
+                builder: (context, clearance) => SingleChildScrollView(
+                  key: const ValueKey('add_delegate_summary_scroll'),
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    12,
+                    20,
+                    24,
+                    32 + clearance,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildCycleBanner(colorScheme),
+                      const SizedBox(height: 16),
+                      _buildSummaryPanel(colorScheme),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1529,14 +1576,18 @@ class _AddDelegateFormScreenState extends State<AddDelegateFormScreen>
                 ),
                 AddDelegateSummaryLine(
                   label: AppLocalizations.of(context)!.adfSummaryPhotos,
-                  value: AppLocalizations.of(context)!.adfPhotosCount(images, 3),
+                  value: AppLocalizations.of(
+                    context,
+                  )!.adfPhotosCount(images, 3),
                 ),
                 const Divider(height: 20),
                 AddDelegateSummaryLine(
                   label: AppLocalizations.of(context)!.adfSubscriptionCost,
                   value: _isFree
                       ? AppLocalizations.of(context)!.adfFreeZero
-                      : AppLocalizations.of(context)!.amountEgp(SubscriptionCycleHelper.formatEgp(fee)),
+                      : AppLocalizations.of(
+                          context,
+                        )!.amountEgp(SubscriptionCycleHelper.formatEgp(fee)),
                   emphasize: true,
                 ),
                 const SizedBox(height: 16),

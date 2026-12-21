@@ -7,6 +7,8 @@
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore \
  *     --project demo-tas818 "node --test functions/test/national_id_update_dash.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -20,10 +22,9 @@ const UAE_B = "784199000818182";
 
 test("national ID update accepts the dashed Emirates ID and stores digits only",
   {skip: !live}, async () => {
-    const admin = require("firebase-admin");
-    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas818"});
+    if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas818"});
     const {submitNationalIdUpdate, reviewNationalIdUpdate} = require("../lib/delegate_profile_edit");
-    const db = admin.firestore();
+    const db = getFirestore();
 
     const delPath = (uid) => `organizations/${ORG}/companies/${CO}/delegates/${uid}`;
     const seedDelegate = async (uid, nid) => {

@@ -14,7 +14,9 @@
  *   functions:tashil-mobile-notifications:onTaskProofWritten
  * Never deploy suspendExpiredSubscriptions with this function.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
+import {getStorage} from "firebase-admin/storage";
 import * as functions from "firebase-functions/v1";
 import {callerDelegateId} from "./caller_delegate_id";
 import {
@@ -28,7 +30,7 @@ import {
 import {claimBackedCaller} from "./staff_claims";
 import {deleteTaskNotifications, deleteTaskProofs} from "./task_delete_cleanup";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 const opts = {timeoutSeconds: 30, memory: "256MB" as const};
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -52,7 +54,7 @@ async function stripDownloadTokens(file: any): Promise<void> {
 }
 
 async function readProofBytes(imagePath: string): Promise<{contentType: string; data: string}> {
-  const bucket = admin.storage().bucket();
+  const bucket = getStorage().bucket();
   const file = bucket.file(imagePath);
   const [exists] = await file.exists();
   if (!exists) fail("not-found", "image_not_found");
@@ -112,7 +114,7 @@ export const getTaskProofImage = functions
     const organizationId = str(p.organizationId) || str(p.organizationUID);
     if (!taskId || !organizationId) fail("invalid-argument", "task_required");
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const taskSnap = await db.doc(`organizations/${organizationId}/tasks/${taskId}`).get();
     if (!taskSnap.exists) fail("not-found", "task_not_found");
     const task = (taskSnap.data() || {}) as Record<string, unknown>;
@@ -166,13 +168,13 @@ export const onTaskDeleted = functions
     const orgId = str(context.params.orgId);
     const taskId = str(context.params.taskId);
     try {
-      const n = await deleteTaskNotifications(admin.firestore(), orgId, taskId);
+      const n = await deleteTaskNotifications(getFirestore(), orgId, taskId);
       if (n > 0) functions.logger.info("task notifications deleted", {taskId, count: n});
     } catch (err) {
       functions.logger.warn("task notifications delete failed", {taskId, err: String(err)});
     }
     try {
-      await deleteTaskProofs(snap.ref, () => admin.storage().bucket(),
+      await deleteTaskProofs(snap.ref, () => getStorage().bucket(),
         (msg, data) => functions.logger.warn(msg, {taskId, ...data}));
     } catch (err) {
       functions.logger.warn("task proofs delete failed", {taskId, err: String(err)});
@@ -195,7 +197,7 @@ export const onTaskProofWritten = functions
     const uid = str(context.params.uploaderUid);
     const orgId = str(context.params.orgId);
     const companyId = str(data.companyUID);
-    const db = admin.firestore();
+    const db = getFirestore();
     const userSnap = await db.collection("users").doc(uid).get();
     let delegate: Record<string, unknown> | null = null;
     if (orgId && companyId && !companyId.includes("/")) {
@@ -213,6 +215,6 @@ export const onTaskProofWritten = functions
       if (current === name) return;
       await change.after.ref.update({uploadedByName: name});
     } else if (current !== null) {
-      await change.after.ref.update({uploadedByName: admin.firestore.FieldValue.delete()});
+      await change.after.ref.update({uploadedByName: FieldValue.delete()});
     }
   });

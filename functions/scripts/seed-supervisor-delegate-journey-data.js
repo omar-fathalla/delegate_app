@@ -21,6 +21,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {GeoPoint, getFirestore, Timestamp} = require("firebase-admin/firestore");
 const PROJECT = "tashil-dev";
 const ORG = "seed-fake-hr-org";
 const CO = "seed-fake-co-beta";
@@ -40,10 +42,9 @@ async function main() {
     console.log(`dry run: would write 2 field photos in ${CO} for ${SUPERVISOR}'s report`);
     return;
   }
-  const admin = require("firebase-admin");
-  admin.initializeApp({ projectId: PROJECT });
-  const db = admin.firestore();
-  const T = admin.firestore.Timestamp;
+  initializeApp({ projectId: PROJECT });
+  const db = getFirestore();
+  const T = Timestamp;
   const now = new Date();
   const at = (h) => {
     const d = new Date(now);
@@ -78,7 +79,7 @@ async function main() {
       monthKey: now.toISOString().slice(0, 7), delegateName: name, delegateUID: uid,
       companyName: "Fake Company Beta", companyUID: CO, organizationUID: ORG,
       photoUrl: tmpl?.photoUrl ?? "", capturedAt: at(h), comment: "صورة تجريبية TAS-415",
-      location: new admin.firestore.GeoPoint(0, 0), ...tag,
+      location: new GeoPoint(0, 0), ...tag,
     });
     console.log(`photo ${id}`);
   }

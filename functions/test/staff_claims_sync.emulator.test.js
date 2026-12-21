@@ -6,6 +6,9 @@
  *   (bash scripts/emulators_exec.sh --only auth,firestore --project demo-tas23-claims \
  *      "node --test functions/test/staff_claims_sync.emulator.test.js")
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -18,11 +21,10 @@ const CO = "seed-fake-tas23-co";
 const CO2 = "seed-fake-tas23-co2";
 
 test("sync trigger: grants only with membership, revokes on removal, never touches global or delegate claims", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
   const {applyStaffClaimSync} = require("../lib/staff_claims_sync");
-  const db = admin.firestore();
-  const auth = admin.auth();
+  const db = getFirestore();
+  const auth = getAuth();
   const mk = async (uid, claims) => {
     await auth.createUser({uid, email: `${uid}@tashil-dev.test`}).catch(() => undefined);
     await auth.setCustomUserClaims(uid, claims || null);
@@ -82,11 +84,10 @@ test("sync trigger: grants only with membership, revokes on removal, never touch
 });
 
 test("backfill: dry-run changes nothing, --apply sets confirmed rows with a backup, --rollback restores", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
   const {run} = require("../scripts/backfill_staff_claims");
-  const db = admin.firestore();
-  const auth = admin.auth();
+  const db = getFirestore();
+  const auth = getAuth();
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "tas23-claims-"));
   const project = process.env.GCLOUD_PROJECT || "demo-tas23-claims";
   const user = async (uid, doc, claims) => {
@@ -106,17 +107,17 @@ test("backfill: dry-run changes nothing, --apply sets confirmed rows with a back
   fs.writeFileSync(allowFile, JSON.stringify(["bf-acc"]));
 
   const quiet = () => undefined;
-  await assert.rejects(run(["--apply"], {admin, log: quiet}), /--project/);
-  await assert.rejects(run(["--project", "practice-firebase-72df1"], {admin, log: quiet}), /allow-prod-project/);
+  await assert.rejects(run(["--apply"], {log: quiet}), /--project/);
+  await assert.rejects(run(["--project", "practice-firebase-72df1"], {log: quiet}), /allow-prod-project/);
 
-  const dry = await run(["--project", project, "--out", out, "--allow-file", allowFile], {admin, log: quiet});
+  const dry = await run(["--project", project, "--out", out, "--allow-file", allowFile], {log: quiet});
   const act = Object.fromEntries(dry.rows.filter((r) => r.uid.startsWith("bf-")).map((r) => [r.uid, r.action]));
   assert.deepEqual(act, {"bf-hr": "set", "bf-mkt": "set", "bf-forged": "manual", "bf-acc": "set", "bf-oa": "set"});
   assert.deepEqual((await auth.getUser("bf-hr")).customClaims || {}, {}, "dry-run writes nothing");
   const report = fs.readFileSync(dry.reportFile, "utf8");
   assert.ok(!report.includes("@"), "no emails in the report");
 
-  const res = await run(["--project", project, "--out", out, "--allow-file", allowFile, "--apply"], {admin, log: quiet});
+  const res = await run(["--project", project, "--out", out, "--allow-file", allowFile, "--apply"], {log: quiet});
   assert.equal(res.verified, res.done);
   assert.deepEqual((await auth.getUser("bf-hr")).customClaims, {role: "hr", orgId: ORG, organizationId: ORG, companyId: CO});
   assert.deepEqual((await auth.getUser("bf-mkt")).customClaims, {role: "marketing", orgId: ORG, organizationId: ORG, companyId: ""});
@@ -126,12 +127,12 @@ test("backfill: dry-run changes nothing, --apply sets confirmed rows with a back
   assert.deepEqual((await auth.getUser("bf-del")).customClaims, {role: "delegate"});
 
   // A second dry-run is clean for the applied rows.
-  const again = await run(["--project", project, "--out", out, "--allow-file", allowFile], {admin, log: quiet});
+  const again = await run(["--project", project, "--out", out, "--allow-file", allowFile], {log: quiet});
   assert.equal(again.rows.filter((r) => r.uid.startsWith("bf-") && r.action === "set").length, 0);
 
   // Rollback: conflict on a changed account unless --force, others restored.
   await auth.setCustomUserClaims("bf-mkt", {role: "marketing", orgId: ORG, organizationId: ORG, companyId: "", changed: true});
-  const rb = await run(["--project", project, "--out", out, "--rollback", res.backupFile], {admin, log: quiet});
+  const rb = await run(["--project", project, "--out", out, "--rollback", res.backupFile], {log: quiet});
   assert.equal(rb.conflicts, 1);
   assert.deepEqual((await auth.getUser("bf-hr")).customClaims || {}, {});
   assert.deepEqual((await auth.getUser("bf-oa")).customClaims, {role: "organization-admin", organizationId: ORG, x: 1});
@@ -139,10 +140,9 @@ test("backfill: dry-run changes nothing, --apply sets confirmed rows with a back
 });
 
 test("payments: org-admin claim pays inside its own chain, other chain and unknown company denied", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
   const {previewSubscriptionQuote} = require("../lib/paymob_subscription");
-  const db = admin.firestore();
+  const db = getFirestore();
   await db.doc(`organizations/${ORG}/companies/${CO}`).set({name: "fake co"});
   await db.doc("organizations/seed-fake-tas23-org2/companies/seed-fake-tas23-x").set({name: "other chain co"});
   await db.doc("users/pay-oa").set({role: "organization-admin", organizationUID: ORG});

@@ -106,10 +106,7 @@ void main() {
       expect(delegate.role, UserRole.accountant);
       expect(DelegateModel.roleToString(delegate.role), 'accountant');
 
-      final jsonAccounting = {
-        ...jsonAccountant,
-        "role": "accounting",
-      };
+      final jsonAccounting = {...jsonAccountant, "role": "accounting"};
       final delegate2 = DelegateModel.fromJson(jsonAccounting, "acc_123");
       expect(delegate2.role, UserRole.accountant);
     });
@@ -130,44 +127,52 @@ void main() {
       expect(delegate.role, UserRole.hr);
       expect(DelegateModel.roleToString(delegate.role), 'hr');
 
-      final jsonCompanyHR = {
-        ...jsonHR,
-        "role": "company-hr",
-      };
+      final jsonCompanyHR = {...jsonHR, "role": "company-hr"};
       final delegate2 = DelegateModel.fromJson(jsonCompanyHR, "hr_123");
       expect(delegate2.role, UserRole.hr);
 
-      final jsonCompanyHRUnderscore = {
-        ...jsonHR,
-        "role": "company_hr",
-      };
-      final delegate3 = DelegateModel.fromJson(jsonCompanyHRUnderscore, "hr_123");
+      final jsonCompanyHRUnderscore = {...jsonHR, "role": "company_hr"};
+      final delegate3 = DelegateModel.fromJson(
+        jsonCompanyHRUnderscore,
+        "hr_123",
+      );
       expect(delegate3.role, UserRole.hr);
     });
 
-    test('serializes superAdmin as super-admin and parses both legacy forms', () {
-      expect(DelegateModel.roleToString(UserRole.superAdmin), 'super-admin');
+    test(
+      'serializes superAdmin as super-admin and parses both legacy forms',
+      () {
+        expect(DelegateModel.roleToString(UserRole.superAdmin), 'super-admin');
 
-      final base = {
-        'firstName': 'Omar',
-        'middleName': '',
-        'lastName': 'Admin',
-        'fullName': 'Omar Admin',
-        'phoneNumber': '01000000000',
-        'birthDate': '2026-01-01T00:00:00.000',
-        'createdAt': '2026-01-01T00:00:00.000',
-      };
+        final base = {
+          'firstName': 'Omar',
+          'middleName': '',
+          'lastName': 'Admin',
+          'fullName': 'Omar Admin',
+          'phoneNumber': '01000000000',
+          'birthDate': '2026-01-01T00:00:00.000',
+          'createdAt': '2026-01-01T00:00:00.000',
+        };
 
-      for (final raw in ['super-admin', 'super_admin', 'superadmin', 'Super-Admin']) {
-        final parsed = DelegateModel.fromJson({...base, 'role': raw}, 'sa');
-        expect(parsed.role, UserRole.superAdmin, reason: raw);
-      }
+        for (final raw in [
+          'super-admin',
+          'super_admin',
+          'superadmin',
+          'Super-Admin',
+        ]) {
+          final parsed = DelegateModel.fromJson({...base, 'role': raw}, 'sa');
+          expect(parsed.role, UserRole.superAdmin, reason: raw);
+        }
 
-      final legacy = DelegateModel.fromJson({...base, 'role': 'super_admin'}, 'sa');
-      expect(legacy.toLocalJson()['role'], 'super-admin');
-      final roundTrip = DelegateModel.fromJson(legacy.toLocalJson(), 'sa');
-      expect(roundTrip.role, UserRole.superAdmin);
-      expect(DelegateModel.roleToString(roundTrip.role), 'super-admin');
-    });
+        final legacy = DelegateModel.fromJson({
+          ...base,
+          'role': 'super_admin',
+        }, 'sa');
+        expect(legacy.toLocalJson()['role'], 'super-admin');
+        final roundTrip = DelegateModel.fromJson(legacy.toLocalJson(), 'sa');
+        expect(roundTrip.role, UserRole.superAdmin);
+        expect(DelegateModel.roleToString(roundTrip.role), 'super-admin');
+      },
+    );
   });
 }

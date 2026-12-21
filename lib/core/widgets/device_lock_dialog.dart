@@ -173,7 +173,8 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
       );
       // TAS-736 review: false is also «the lookup failed», so «sent» is
       // said only for a new request or one that is really pending.
-      final sent = created ||
+      final sent =
+          created ||
           await DeviceBindingService.hasPendingUnbindRequest(
             widget.delegate!.uid,
           );
@@ -458,13 +459,10 @@ class _DeviceLockDialogState extends State<DeviceLockDialog> {
               else if (_isChecking)
                 const SizedBox(
                   height: 48,
-                  child: Center(child: LoadingIndicator(size: 32)),
+                  child: Center(child: TashilLoadingIndicator(size: 32)),
                 )
               else
-                SizedBox(
-                  width: double.infinity,
-                  child: _unbindButton(),
-                ),
+                SizedBox(width: double.infinity, child: _unbindButton()),
             ],
           ),
         ),

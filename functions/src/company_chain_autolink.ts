@@ -20,9 +20,9 @@
  * functions:tashil-mobile-notifications:autoLinkOnUserStatus,
  * functions:tashil-mobile-notifications:reconcileCompanyChainLinksDaily
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {DocumentReference, DocumentSnapshot, FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {
   ChainInfo,
   Coverage,
@@ -48,9 +48,9 @@ import {
   coveredUids,
 } from "./subscription_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 const BATCH_LIMIT = 400;
 const GET_ALL_LIMIT = 100;
 const CREATE_PARALLEL = 25;
@@ -83,8 +83,8 @@ export interface ReconcileResult {
   goneBeforeWrite: number;
 }
 
-async function getAll(db: Db, refs: admin.firestore.DocumentReference[]) {
-  const out: admin.firestore.DocumentSnapshot[] = [];
+async function getAll(db: Db, refs: DocumentReference[]) {
+  const out: DocumentSnapshot[] = [];
   for (const part of chunks(refs, GET_ALL_LIMIT)) {
     if (part.length) out.push(...await db.getAll(...part));
   }
@@ -178,7 +178,7 @@ export async function reconcileCompanyChainLinks(
   if (chains.length === 0) return res;
 
   const byUid = new Map<string, DelegateCopy[]>();
-  const add = (orgId: string, snap: admin.firestore.DocumentSnapshot) => {
+  const add = (orgId: string, snap: DocumentSnapshot) => {
     if (!snap.exists) return;
     const data = (snap.data() || {}) as Data;
     const uid = str(data.uid) || snap.id;
@@ -203,9 +203,9 @@ export async function reconcileCompanyChainLinks(
   });
   const cov = await loadCoverage(db, opts.now ?? new Date());
 
-  const creates: Array<{uid: string; entry: PlannedWrite; ref: admin.firestore.DocumentReference; data: Data}> = [];
+  const creates: Array<{uid: string; entry: PlannedWrite; ref: DocumentReference; data: Data}> = [];
   // Merges on existing copies and users docs, written after the re-read below.
-  const merges: Array<{uid: string; kind: "copy" | "user"; ref: admin.firestore.DocumentReference; data: Data}> = [];
+  const merges: Array<{uid: string; kind: "copy" | "user"; ref: DocumentReference; data: Data}> = [];
   const ts = FieldValue.serverTimestamp();
 
   for (const uid of uids) {
@@ -330,7 +330,7 @@ export const autoLinkOnCompanyJoin = functions
   .runWith({timeoutSeconds: 300, memory: "512MB"})
   .firestore.document("organizations/{orgId}/companies/{companyId}")
   .onCreate(async (_snap, context) => {
-    const res = await reconcileCompanyChainLinks(admin.firestore(), String(context.params.companyId));
+    const res = await reconcileCompanyChainLinks(getFirestore(), String(context.params.companyId));
     functions.logger.info("autoLinkOnCompanyJoin", {orgId: context.params.orgId, ...res});
     return null;
   });
@@ -344,7 +344,7 @@ export const autoLinkOnDelegateWrite = functions
     const after = change.after.exists ? (change.after.data() as Data) : null;
     if (!delegateWriteNeedsReconcile(before, after)) return null;
     const uid = str(after?.uid) || String(context.params.uid);
-    const res = await reconcileCompanyChainLinks(admin.firestore(), String(context.params.companyId), {onlyUid: uid});
+    const res = await reconcileCompanyChainLinks(getFirestore(), String(context.params.companyId), {onlyUid: uid});
     if (res.created || res.goneBeforeWrite) {
       // TAS-1020: which write started this run, and when.
       functions.logger.info("autoLinkOnDelegateWrite", {
@@ -365,7 +365,7 @@ export const autoLinkOnUserStatus = functions
     if (str(a.status) === str(b.status) || str(a.status) !== "active") return null;
     const co = str(a.companyUID);
     if (!co) return null;
-    await reconcileCompanyChainLinks(admin.firestore(), co, {onlyUid: String(context.params.uid)});
+    await reconcileCompanyChainLinks(getFirestore(), co, {onlyUid: String(context.params.uid)});
     return null;
   });
 
@@ -381,7 +381,7 @@ export const reconcileCompanyChainLinksDaily = functions
   .pubsub.schedule("30 1 * * *")
   .timeZone(TIME_ZONE)
   .onRun(async () => {
-    const db = admin.firestore();
+    const db = getFirestore();
     let created = 0;
     for (const co of await allCompanyUids(db)) {
       try {

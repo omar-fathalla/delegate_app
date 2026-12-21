@@ -8,6 +8,7 @@ import 'package:delegate_app/features/admin/presentation/bloc/manage_admins_bloc
 import 'package:delegate_app/features/admin/presentation/widgets/admin_header.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class ManageAdminsScreen extends StatelessWidget {
   const ManageAdminsScreen({super.key});
 
@@ -30,7 +31,8 @@ class _ManageAdminsView extends StatefulWidget {
 class _ManageAdminsViewState extends State<_ManageAdminsView> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedStatusFilter = 'all'; // 'all', 'active', 'suspended'
-  String _selectedRoleFilter = 'all'; // 'all', 'technical_support', 'super_admin', 'organization_admin', 'company_admin', 'marketing', 'supervisor'
+  String _selectedRoleFilter =
+      'all'; // 'all', 'technical_support', 'super_admin', 'organization_admin', 'company_admin', 'marketing', 'supervisor'
 
   @override
   void dispose() {
@@ -38,7 +40,13 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
     super.dispose();
   }
 
-  static (String label, IconData icon, Color Function(ColorScheme) bgColor, Color Function(ColorScheme) fgColor) getRoleInfo(String rawRole, bool isArabic) {
+  static (
+    String label,
+    IconData icon,
+    Color Function(ColorScheme) bgColor,
+    Color Function(ColorScheme) fgColor,
+  )
+  getRoleInfo(String rawRole, bool isArabic) {
     final norm = rawRole.toLowerCase().replaceAll('-', '_');
     if (norm.contains('technical') || norm.contains('support')) {
       return (
@@ -260,7 +268,8 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
                               label: Text(isArabic ? 'نشط' : 'Active'),
                               selected: _selectedStatusFilter == 'active',
                               onSelected: (_) => setState(
-                                  () => _selectedStatusFilter = 'active'),
+                                () => _selectedStatusFilter = 'active',
+                              ),
                               selectedColor: colorScheme.primaryContainer,
                               checkmarkColor: colorScheme.primary,
                             ),
@@ -269,7 +278,8 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
                               label: Text(l10n.suspended),
                               selected: _selectedStatusFilter == 'suspended',
                               onSelected: (_) => setState(
-                                  () => _selectedStatusFilter = 'suspended'),
+                                () => _selectedStatusFilter = 'suspended',
+                              ),
                               selectedColor: colorScheme.errorContainer,
                               checkmarkColor: colorScheme.error,
                             ),
@@ -284,22 +294,31 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
                         child: Row(
                           children: [
                             FilterChip(
-                              label: Text(isArabic ? 'جميع الأدوار' : 'All Roles'),
+                              label: Text(
+                                isArabic ? 'جميع الأدوار' : 'All Roles',
+                              ),
                               selected: _selectedRoleFilter == 'all',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'all'),
+                              onSelected: (_) =>
+                                  setState(() => _selectedRoleFilter = 'all'),
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
                               avatar: Icon(
                                 Icons.support_agent_rounded,
                                 size: 16,
-                                color: _selectedRoleFilter == 'technical_support'
+                                color:
+                                    _selectedRoleFilter == 'technical_support'
                                     ? colorScheme.onTertiaryContainer
                                     : colorScheme.tertiary,
                               ),
-                              label: Text(isArabic ? 'الدعم الفني' : 'Technical Support'),
-                              selected: _selectedRoleFilter == 'technical_support',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'technical_support'),
+                              label: Text(
+                                isArabic ? 'الدعم الفني' : 'Technical Support',
+                              ),
+                              selected:
+                                  _selectedRoleFilter == 'technical_support',
+                              onSelected: (_) => setState(
+                                () => _selectedRoleFilter = 'technical_support',
+                              ),
                               selectedColor: colorScheme.tertiaryContainer,
                               checkmarkColor: colorScheme.onTertiaryContainer,
                             ),
@@ -312,9 +331,13 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
                                     ? colorScheme.onPrimaryContainer
                                     : colorScheme.primary,
                               ),
-                              label: Text(isArabic ? 'المشرف العام' : 'Super Admin'),
+                              label: Text(
+                                isArabic ? 'المشرف العام' : 'Super Admin',
+                              ),
                               selected: _selectedRoleFilter == 'super_admin',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'super_admin'),
+                              onSelected: (_) => setState(
+                                () => _selectedRoleFilter = 'super_admin',
+                              ),
                               selectedColor: colorScheme.primaryContainer,
                               checkmarkColor: colorScheme.primary,
                             ),
@@ -323,43 +346,66 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
                               avatar: Icon(
                                 Icons.corporate_fare_rounded,
                                 size: 16,
-                                color: _selectedRoleFilter == 'organization_admin'
+                                color:
+                                    _selectedRoleFilter == 'organization_admin'
                                     ? colorScheme.onSecondaryContainer
                                     : colorScheme.secondary,
                               ),
                               label: Text(isArabic ? 'مدير عام' : 'Org Admin'),
-                              selected: _selectedRoleFilter == 'organization_admin',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'organization_admin'),
+                              selected:
+                                  _selectedRoleFilter == 'organization_admin',
+                              onSelected: (_) => setState(
+                                () =>
+                                    _selectedRoleFilter = 'organization_admin',
+                              ),
                               selectedColor: colorScheme.secondaryContainer,
                               checkmarkColor: colorScheme.secondary,
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
-                              avatar: const Icon(Icons.business_rounded, size: 16),
-                              label: Text(isArabic ? 'مشرف شركة' : 'Company Admin'),
+                              avatar: const Icon(
+                                Icons.business_rounded,
+                                size: 16,
+                              ),
+                              label: Text(
+                                isArabic ? 'مشرف شركة' : 'Company Admin',
+                              ),
                               selected: _selectedRoleFilter == 'company_admin',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'company_admin'),
+                              onSelected: (_) => setState(
+                                () => _selectedRoleFilter = 'company_admin',
+                              ),
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
-                              avatar: const Icon(Icons.campaign_rounded, size: 16),
+                              avatar: const Icon(
+                                Icons.campaign_rounded,
+                                size: 16,
+                              ),
                               label: Text(isArabic ? 'تسويق' : 'Marketing'),
                               selected: _selectedRoleFilter == 'marketing',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'marketing'),
+                              onSelected: (_) => setState(
+                                () => _selectedRoleFilter = 'marketing',
+                              ),
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
-                              avatar: const Icon(Icons.supervisor_account_rounded, size: 16),
+                              avatar: const Icon(
+                                Icons.supervisor_account_rounded,
+                                size: 16,
+                              ),
                               label: Text(isArabic ? 'مشرف' : 'Supervisor'),
                               selected: _selectedRoleFilter == 'supervisor',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'supervisor'),
+                              onSelected: (_) => setState(
+                                () => _selectedRoleFilter = 'supervisor',
+                              ),
                             ),
                             const SizedBox(width: 8),
                             FilterChip(
                               avatar: const Icon(Icons.badge_rounded, size: 16),
                               label: Text(isArabic ? 'موارد بشرية (HR)' : 'HR'),
                               selected: _selectedRoleFilter == 'hr',
-                              onSelected: (_) => setState(() => _selectedRoleFilter = 'hr'),
+                              onSelected: (_) =>
+                                  setState(() => _selectedRoleFilter = 'hr'),
                             ),
                           ],
                         ),
@@ -420,229 +466,249 @@ class _ManageAdminsViewState extends State<_ManageAdminsView> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                                Icon(
-                                  isSearchingOrFiltering
-                                      ? Icons.search_off_rounded
-                                      : Icons.admin_panel_settings_rounded,
-                                  size: 64,
-                                  color: colorScheme.onSurfaceVariant.withValues(
-                                    alpha: 0.5,
-                                  ),
+                              Icon(
+                                isSearchingOrFiltering
+                                    ? Icons.search_off_rounded
+                                    : Icons.admin_panel_settings_rounded,
+                                size: 64,
+                                color: colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.5,
                                 ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  isSearchingOrFiltering
-                                      ? (isArabic
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                isSearchingOrFiltering
+                                    ? (isArabic
                                           ? 'لا توجد نتائج تطابق البحث أو الفلتر'
                                           : 'No matching admins found')
-                                      : l10n.noAdminsFound,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
+                                    : l10n.noAdminsFound,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: colorScheme.onSurfaceVariant,
                                 ),
-                              ],
-                            ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            itemCount: filteredAdmins.length,
-                            itemBuilder: (context, index) {
-                              final admin = filteredAdmins[index];
-                              return _AdminCard(admin: admin);
-                            },
-                          ),
-                  ),
-                ],
-              );
-            }
-
-            return const SizedBox.shrink();
-          },
-        ),
-      );
-    }
-  }
-
-  class _AdminCard extends StatelessWidget {
-    final AdminUser admin;
-    const _AdminCard({required this.admin});
-
-    @override
-    Widget build(BuildContext context) {
-      final colorScheme = Theme.of(context).colorScheme;
-      final l10n = AppLocalizations.of(context)!;
-      final isArabic = localeProvider.isArabic;
-      final isSuspended = !admin.isActive;
-      final bloc = context.read<ManageAdminsBloc>();
-      final roleInfo = _ManageAdminsViewState.getRoleInfo(admin.role, isArabic);
-
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        elevation: 0,
-        color: isSuspended
-            ? colorScheme.errorContainer.withValues(alpha: 0.25)
-            : colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: isSuspended
-                ? colorScheme.error.withValues(alpha: 0.3)
-                : colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: isSuspended
-                    ? colorScheme.error.withValues(alpha: 0.15)
-                    : roleInfo.$3(colorScheme),
-                child: Icon(
-                  isSuspended ? Icons.person_off_rounded : roleInfo.$2,
-                  color: isSuspended
-                      ? colorScheme.error
-                      : roleInfo.$4(colorScheme),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            admin.displayName,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSurface,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (isSuspended) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.error.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              l10n.suspended,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.error,
                               ),
-                            ),
+                            ],
                           ),
-                          const SizedBox(width: 6),
-                        ],
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          itemCount: filteredAdmins.length,
+                          itemBuilder: (context, index) {
+                            final admin = filteredAdmins[index];
+                            return _AdminCard(admin: admin);
+                          },
+                        ),
+                ),
+              ],
+            );
+          }
+
+          return const SizedBox.shrink();
+        },
+      ),
+    );
+  }
+}
+
+class _AdminCard extends StatelessWidget {
+  final AdminUser admin;
+  const _AdminCard({required this.admin});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final isArabic = localeProvider.isArabic;
+    final isSuspended = !admin.isActive;
+    final bloc = context.read<ManageAdminsBloc>();
+    final roleInfo = _ManageAdminsViewState.getRoleInfo(admin.role, isArabic);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: isSuspended
+          ? colorScheme.errorContainer.withValues(alpha: 0.25)
+          : colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isSuspended
+              ? colorScheme.error.withValues(alpha: 0.3)
+              : colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: isSuspended
+                  ? colorScheme.error.withValues(alpha: 0.15)
+                  : roleInfo.$3(colorScheme),
+              child: Icon(
+                isSuspended ? Icons.person_off_rounded : roleInfo.$2,
+                color: isSuspended
+                    ? colorScheme.error
+                    : roleInfo.$4(colorScheme),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          admin.displayName,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.onSurface,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isSuspended) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: roleInfo.$3(colorScheme).withValues(alpha: isSuspended ? 0.35 : 0.9),
+                            color: colorScheme.error.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: roleInfo.$4(colorScheme).withValues(alpha: 0.25),
-                              width: 0.6,
+                          ),
+                          child: Text(
+                            l10n.suspended,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.error,
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(roleInfo.$2, size: 11, color: roleInfo.$4(colorScheme)),
-                              const SizedBox(width: 4),
-                              Text(
-                                roleInfo.$1,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: roleInfo.$4(colorScheme),
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
+                        const SizedBox(width: 6),
                       ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      admin.phoneNumber,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (admin.email.isNotEmpty) ...[
-                      const SizedBox(height: 1),
-                      Text(
-                        admin.email,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.7,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: roleInfo
+                              .$3(colorScheme)
+                              .withValues(alpha: isSuspended ? 0.35 : 0.9),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: roleInfo
+                                .$4(colorScheme)
+                                .withValues(alpha: 0.25),
+                            width: 0.6,
                           ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              roleInfo.$2,
+                              size: 11,
+                              color: roleInfo.$4(colorScheme),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              roleInfo.$1,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: roleInfo.$4(colorScheme),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 4),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.edit_rounded, size: 18, color: colorScheme.primary),
-                    tooltip: l10n.editAdmin,
-                    onPressed: () => _showEditDialog(context, bloc),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      isSuspended ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                      size: 18,
-                      color: isSuspended ? colorScheme.primary : colorScheme.error,
+                  const SizedBox(height: 2),
+                  Text(
+                    admin.phoneNumber,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onSurfaceVariant,
                     ),
-                    tooltip: isSuspended ? l10n.activateAdmin : l10n.suspendAdmin,
-                    onPressed: () => bloc.add(
-                      SuspendAdminRequested(
-                        adminId: admin.uid,
-                        suspend: !isSuspended,
+                  ),
+                  if (admin.email.isNotEmpty) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      admin.email,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.7,
+                        ),
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.delete_outline_rounded, size: 18, color: colorScheme.error),
-                    tooltip: l10n.deleteAdmin,
-                    onPressed: () => _showDeleteConfirmation(context, bloc),
-                  ),
+                  ],
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 4),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.edit_rounded,
+                    size: 18,
+                    color: colorScheme.primary,
+                  ),
+                  tooltip: l10n.editAdmin,
+                  onPressed: () => _showEditDialog(context, bloc),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    isSuspended
+                        ? Icons.play_arrow_rounded
+                        : Icons.pause_rounded,
+                    size: 18,
+                    color: isSuspended
+                        ? colorScheme.primary
+                        : colorScheme.error,
+                  ),
+                  tooltip: isSuspended ? l10n.activateAdmin : l10n.suspendAdmin,
+                  onPressed: () => bloc.add(
+                    SuspendAdminRequested(
+                      adminId: admin.uid,
+                      suspend: !isSuspended,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: colorScheme.error,
+                  ),
+                  tooltip: l10n.deleteAdmin,
+                  onPressed: () => _showDeleteConfirmation(context, bloc),
+                ),
+              ],
+            ),
+          ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
   void _showEditDialog(BuildContext context, ManageAdminsBloc bloc) {
     final l10n = AppLocalizations.of(context)!;

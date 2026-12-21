@@ -95,14 +95,13 @@ class _DeleteDelegateRequestSheetState
     if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    result.fold(
-      (failure) => setState(() => _error = failure.message),
-      (requestId) {
-        final sent = AppLocalizations.of(context)!.delDlgSent;
-        Navigator.of(context).pop(true);
-        AppSnackBar.showSuccess(context, sent);
-      },
-    );
+    result.fold((failure) => setState(() => _error = failure.message), (
+      requestId,
+    ) {
+      final sent = AppLocalizations.of(context)!.delDlgSent;
+      Navigator.of(context).pop(true);
+      AppSnackBar.showSuccess(context, sent);
+    });
   }
 
   @override

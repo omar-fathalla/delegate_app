@@ -19,7 +19,10 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<CapturedPhotoViewerAction?> openAndTap(WidgetTester tester, Key? key) async {
+  Future<CapturedPhotoViewerAction?> openAndTap(
+    WidgetTester tester,
+    Key? key,
+  ) async {
     CapturedPhotoViewerAction? result;
     var closed = false;
     await tester.pumpWidget(
@@ -45,7 +48,10 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('captured_photo_viewer_image')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('captured_photo_viewer_image')),
+      findsOneWidget,
+    );
     expect(find.text('صورة 2'), findsOneWidget);
     expect(find.text('إعادة الالتقاط'), findsOneWidget);
 

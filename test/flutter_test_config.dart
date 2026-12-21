@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart' show FontWeight;
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 
 /// Max share of differing pixels a golden may have and still pass (TAS-195).
 ///
@@ -20,6 +21,9 @@ const double kGoldenDiffTolerance = 0.005;
 /// Runs before every test file in `test/`. Only affects `matchesGoldenFile`,
 /// i.e. the golden tests (tag `golden`, see dart_test.yaml).
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  // TAS-850: tracking code under test behaves as for a delegate who gave GPS
+  // consent; the consent tests reset this to null.
+  EmployeeConsentGate.debugAllowTracking = true;
   await _preloadCairoFonts();
   final current = goldenFileComparator;
   if (current is LocalFileComparator) {

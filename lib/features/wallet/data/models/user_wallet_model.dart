@@ -119,7 +119,10 @@ class WalletTransactionModel extends WalletTransactionEntity {
     return WalletTransactionModel.fromMap(data, doc.id);
   }
 
-  factory WalletTransactionModel.fromMap(Map<String, dynamic> map, String docId) {
+  factory WalletTransactionModel.fromMap(
+    Map<String, dynamic> map,
+    String docId,
+  ) {
     DateTime created = DateTime.now();
     if (map['createdAt'] != null) {
       if (map['createdAt'] is Timestamp) {

@@ -48,7 +48,7 @@ void main() {
       paymentAmount: 0,
       version: 1,
       documents: const [],
-    )
+    ),
   ];
 
   const tParams = GetCompanyDelegatesParams(
@@ -56,23 +56,25 @@ void main() {
     companyUID: 'comp1',
   );
 
-  test(
-    'should get company delegates via repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.getCompanyDelegates(any(), any()))
-          .thenAnswer((_) async => Right(CompanyDelegatesResult(delegates: tDelegates)));
-      
-      // act
-      final result = await usecase(tParams);
-      
-      // assert
-      expect(result, Right(CompanyDelegatesResult(delegates: tDelegates)));
-      verify(() => mockAdminRepository.getCompanyDelegates(
-            tParams.organizationUID,
-            tParams.companyUID,
-          )).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
-    },
-  );
+  test('should get company delegates via repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.getCompanyDelegates(any(), any()),
+    ).thenAnswer(
+      (_) async => Right(CompanyDelegatesResult(delegates: tDelegates)),
+    );
+
+    // act
+    final result = await usecase(tParams);
+
+    // assert
+    expect(result, Right(CompanyDelegatesResult(delegates: tDelegates)));
+    verify(
+      () => mockAdminRepository.getCompanyDelegates(
+        tParams.organizationUID,
+        tParams.companyUID,
+      ),
+    ).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
 }

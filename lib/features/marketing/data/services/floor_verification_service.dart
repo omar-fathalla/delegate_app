@@ -15,8 +15,8 @@ class FloorVerificationService extends ChangeNotifier {
   FloorVerificationService({
     required SharedPreferences prefs,
     required FirebaseFirestore firestore,
-  })  : _prefs = prefs,
-        _firestore = firestore;
+  }) : _prefs = prefs,
+       _firestore = firestore;
 
   String _localKey(String dateStr) => 'floor_verifications_$dateStr';
 
@@ -137,10 +137,12 @@ class FloorVerificationService extends ChangeNotifier {
       // Chunk branches by 30 for whereIn query
       final chunks = <List<String>>[];
       for (var i = 0; i < branchNames.length; i += 30) {
-        chunks.add(branchNames.sublist(
-          i,
-          (i + 30 > branchNames.length) ? branchNames.length : i + 30,
-        ));
+        chunks.add(
+          branchNames.sublist(
+            i,
+            (i + 30 > branchNames.length) ? branchNames.length : i + 30,
+          ),
+        );
       }
 
       for (final chunk in chunks) {
@@ -187,8 +189,16 @@ class FloorVerificationService extends ChangeNotifier {
         .catchError((_) {});
   }
 
-  void _deleteFromCloudInBackground(String dateStr, String branchName, String delegateId) {
+  void _deleteFromCloudInBackground(
+    String dateStr,
+    String branchName,
+    String delegateId,
+  ) {
     final docId = '${dateStr}_${branchName}_$delegateId';
-    _firestore.collection(_collectionName).doc(docId).delete().catchError((_) {});
+    _firestore
+        .collection(_collectionName)
+        .doc(docId)
+        .delete()
+        .catchError((_) {});
   }
 }

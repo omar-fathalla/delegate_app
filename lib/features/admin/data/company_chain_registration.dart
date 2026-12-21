@@ -126,7 +126,14 @@ Map<String, dynamic> buildChainCompanyRecord({
 /// approved/active one (keeps that project's convention), else 'active'.
 String chainRecordStatus(Map<String, dynamic>? template) {
   final s = (template?['status'] ?? '').toString().trim();
-  const approved = {'active', 'Active', 'approved', 'Approved', 'ACTIVE', 'APPROVED'};
+  const approved = {
+    'active',
+    'Active',
+    'approved',
+    'Approved',
+    'ACTIVE',
+    'APPROVED',
+  };
   return approved.contains(s) ? s : 'active';
 }
 
@@ -301,13 +308,11 @@ Future<String?> firstInvalidRequestChain({
   required FirebaseFirestore firestore,
   required String companyUID,
   required List<String> orgIds,
-}) async =>
-    (await checkRequestChains(
-      firestore: firestore,
-      companyUID: companyUID,
-      orgIds: orgIds,
-    ))
-        .bad;
+}) async => (await checkRequestChains(
+  firestore: firestore,
+  companyUID: companyUID,
+  orgIds: orgIds,
+)).bad;
 
 /// [firstInvalidRequestChain] plus, from the same reads, the chains the
 /// company is already registered in ([companyIn]).
@@ -330,25 +335,28 @@ Future<({String? bad, Set<String> companyIn})> checkRequestChains({
   ];
   final co = companyUID.trim();
   final freeChains = await loadFreeChainIds(firestore);
-  final results = await Future.wait(ids.map((orgId) async {
-    final org = await firestore.collection('organizations').doc(orgId).get();
-    if (!org.exists) return (bad: true, inChain: false);
-    var inChain = false;
-    if (co.isNotEmpty) {
-      try {
-        inChain = (await org.reference.collection('companies').doc(co).get()).exists;
-      } catch (_) {
-        inChain = false;
+  final results = await Future.wait(
+    ids.map((orgId) async {
+      final org = await firestore.collection('organizations').doc(orgId).get();
+      if (!org.exists) return (bad: true, inChain: false);
+      var inChain = false;
+      if (co.isNotEmpty) {
+        try {
+          inChain = (await org.reference.collection('companies').doc(co).get())
+              .exists;
+        } catch (_) {
+          inChain = false;
+        }
       }
-    }
-    if (freeChains.contains(orgId)) return (bad: false, inChain: inChain);
-    final data = org.data() ?? const <String, dynamic>{};
-    final name = (data['name'] ?? data['title'] ?? orgId).toString();
-    if (isHiddenChain(uid: orgId, name: name) && !inChain) {
-      return (bad: true, inChain: false);
-    }
-    return (bad: false, inChain: inChain);
-  }));
+      if (freeChains.contains(orgId)) return (bad: false, inChain: inChain);
+      final data = org.data() ?? const <String, dynamic>{};
+      final name = (data['name'] ?? data['title'] ?? orgId).toString();
+      if (isHiddenChain(uid: orgId, name: name) && !inChain) {
+        return (bad: true, inChain: false);
+      }
+      return (bad: false, inChain: inChain);
+    }),
+  );
   String? bad;
   final companyIn = <String>{};
   for (var i = 0; i < ids.length; i++) {

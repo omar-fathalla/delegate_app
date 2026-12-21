@@ -85,9 +85,7 @@ void main() {
     return router;
   }
 
-  testWidgets('a tap on the organization does not open the profile', (
-    t,
-  ) async {
+  testWidgets('a tap on the organization does not open the profile', (t) async {
     await pump(t);
     expect(find.byType(ActiveOrganizationLabel), findsOneWidget);
     await t.tap(find.text('Fake Org'));

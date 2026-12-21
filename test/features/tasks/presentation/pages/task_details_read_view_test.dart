@@ -109,7 +109,12 @@ void main() {
   });
 
   testWidgets('on time: no banner', (t) async {
-    await pump(t, t: task(due: future), uid: 'del-1', role: 'delegate');
+    await pump(
+      t,
+      t: task(due: future),
+      uid: 'del-1',
+      role: 'delegate',
+    );
     expect(find.byKey(const Key('task_overdue_banner')), findsNothing);
   });
 
@@ -127,7 +132,12 @@ void main() {
   });
 
   testWidgets('in progress: the assignee gets «done»', (t) async {
-    await pump(t, t: task(due: future), uid: 'del-1', role: 'delegate');
+    await pump(
+      t,
+      t: task(due: future),
+      uid: 'del-1',
+      role: 'delegate',
+    );
     expect(find.byKey(const Key('taskCompleteButton')), findsOneWidget);
     expect(find.byKey(const Key('taskStartButton')), findsNothing);
   });

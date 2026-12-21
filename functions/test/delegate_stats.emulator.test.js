@@ -4,6 +4,8 @@
  *   bash scripts/emulators_exec.sh --only firestore --project demo-tas87 \
  *     "node --test functions/test/delegate_stats.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -12,12 +14,11 @@ const CAIRO = "القاهرة";
 const ORG = "seed-fake-tas87-org";
 
 test("increments, duplicate events, no-op updates, then backfill agrees", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas87"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas87"});
   const {applyDelegateStats} = require("../lib/delegate_stats");
   const L = require("../lib/delegate_stats_logic");
   const {run} = require("../scripts/backfill-delegate-stats");
-  const db = admin.firestore();
+  const db = getFirestore();
   const dp = (co, u) => `organizations/${ORG}/companies/${co}/delegates/${u}`;
   const orgStats = async () => (await db.doc(`organizations/${ORG}/stats/delegates`).get()).data();
   const coStats = async (co) => (await db.doc(`organizations/${ORG}/companies/${co}/stats/delegates`).get()).data();

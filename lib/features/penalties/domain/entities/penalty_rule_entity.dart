@@ -58,14 +58,14 @@ class PenaltyRuleEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        title,
-        defaultFine,
-        repeatedFine,
-        isConfidential,
-        category,
-        createdAt,
-        updatedAt,
-        createdBy,
-      ];
+    id,
+    title,
+    defaultFine,
+    repeatedFine,
+    isConfidential,
+    category,
+    createdAt,
+    updatedAt,
+    createdBy,
+  ];
 }

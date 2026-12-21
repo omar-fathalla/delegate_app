@@ -1,6 +1,7 @@
 // TAS-112: the delegate changes its own phone number. Step 1: new number +
 // national ID (server checks both). Step 2: the code sent to the new number.
 // The server then updates every copy of the delegate.
+import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/core/security/delegate_identity.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
@@ -44,8 +45,12 @@ abstract class PhoneChangeProbe {
 
 class FirebasePhoneChangeOtp implements PhoneChangeOtp, PhoneChangeProbe {
   FirebasePhoneChangeOtp([PhoneChangeOtpClient? client])
-      : _client = client ??
-            PhoneChangeOtpClient(FirebaseAuth.instance, probeAuth: phoneChangeProbeAuth);
+    : _client =
+          client ??
+          PhoneChangeOtpClient(
+            FirebaseAuth.instance,
+            probeAuth: phoneChangeProbeAuth,
+          );
   final PhoneChangeOtpClient _client;
 
   @override
@@ -60,13 +65,12 @@ class FirebasePhoneChangeOtp implements PhoneChangeOtp, PhoneChangeProbe {
     bool resend = false,
     required void Function() onAutoVerified,
     required void Function(String code) onFailed,
-  }) =>
-      _client.sendCode(
-        e164Phone: e164Phone,
-        resend: resend,
-        onAutoVerified: onAutoVerified,
-        onFailed: onFailed,
-      );
+  }) => _client.sendCode(
+    e164Phone: e164Phone,
+    resend: resend,
+    onAutoVerified: onAutoVerified,
+    onFailed: onFailed,
+  );
 
   @override
   Future<void> confirmCode(String smsCode) => _client.confirmCode(smsCode);
@@ -116,7 +120,8 @@ class DelegatePhoneChangeSheet extends StatefulWidget {
   final AuthLocalDataSource Function()? localData;
 
   @override
-  State<DelegatePhoneChangeSheet> createState() => _DelegatePhoneChangeSheetState();
+  State<DelegatePhoneChangeSheet> createState() =>
+      _DelegatePhoneChangeSheetState();
 }
 
 enum _Step { form, code }
@@ -126,12 +131,14 @@ enum _Step { form, code }
 const _requestReuseWindow = Duration(minutes: 10);
 
 class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
-  late final DelegatePhoneChangeApi _api = widget.api ?? DelegatePhoneChangeApi();
+  late final DelegatePhoneChangeApi _api =
+      widget.api ?? DelegatePhoneChangeApi();
   late final PhoneChangeOtp _otp = widget.otp ?? FirebasePhoneChangeOtp();
   PhoneChangeProbe? get _probeOtp {
     final otp = _otp;
     return otp is PhoneChangeProbe ? otp as PhoneChangeProbe : null;
   }
+
   final _phone = TextEditingController();
   final _nationalId = TextEditingController();
   final _code = TextEditingController();
@@ -211,7 +218,8 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
         final newPhone = composePhone(_country, _phone.text);
         final key = '$newPhone|${_nationalId.text}';
         final requestedAt = _requestedAt;
-        final fresh = requestedAt != null &&
+        final fresh =
+            requestedAt != null &&
             DateTime.now().difference(requestedAt) < _requestReuseWindow;
         if (_e164.isEmpty || _requestedFor != key || !fresh) {
           _requestedFor = null;
@@ -288,16 +296,22 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
   @override
   void initState() {
     super.initState();
-    _refreshToken = widget.refreshToken ??
+    _refreshToken =
+        widget.refreshToken ??
         () async => FirebaseAuth.instance.currentUser?.getIdToken(true);
     _local = widget.localData ?? () => di.sl<AuthLocalDataSource>();
-    _renewSession = widget.renewSession ??
+    _renewSession =
+        widget.renewSession ??
         (token) async {
           final auth = FirebaseAuth.instance;
           await auth.signInWithCustomToken(token);
           await DelegateIdentity.refresh(auth);
         };
   }
+
+  /// TAS-1036: the server revoked the old sessions and signing in with the
+  /// new one failed, so this session ends within the hour.
+  bool _mustSignInAgain = false;
 
   Future<String> _confirmAndRenew() async {
     final done = await _api.confirmChange(
@@ -311,12 +325,15 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
         await _renewSession(token);
         renewed = true;
       } catch (e) {
-        // The change is applied; the old session keeps working until the
-        // next sign-in, and the server finds the profile by stored claims.
+        // The change is applied. Without a revoke the old session keeps
+        // working until the next sign-in (the server finds the profile by
+        // stored claims); after one it ends at its first refresh.
         debugPrint('phone change session renew failed: $e');
       }
     }
-    if (!renewed) {
+    _mustSignInAgain = done.revoked && !renewed;
+    // TAS-1036 (Grok): after a revoke a refresh only signs the user out.
+    if (!renewed && !_mustSignInAgain) {
       try {
         await _refreshToken();
       } catch (_) {}
@@ -349,7 +366,14 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     });
     try {
       final phone = await _confirmAndRenew();
-      if (mounted) Navigator.of(context).pop(phone);
+      if (!mounted) return;
+      if (_mustSignInAgain) {
+        // TAS-1036: say it now rather than sign the delegate out by surprise.
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger != null)
+          showTashilSnackBarOn(messenger, l10n.phoneChangeSignInAgain);
+      }
+      Navigator.of(context).pop(phone);
     } on PhoneChangeException catch (e) {
       _finishing = null;
       if (mounted) {
@@ -382,7 +406,9 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
     // «إلغاء» (the delegate is never stuck on the code step).
     final resendOff = _step == _Step.code && _otp.isApplied;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
@@ -390,12 +416,20 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // TAS-355 (C-28): the drag handle comes from the theme.
-            Text(l10n.phoneChangeTitle,
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              l10n.phoneChangeTitle,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
-              _step == _Step.form ? l10n.phoneChangeIntro : l10n.phoneChangeCodeSent(_e164),
-              style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+              _step == _Step.form
+                  ? l10n.phoneChangeIntro
+                  : l10n.phoneChangeCodeSent(_e164),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 20),
             if (_step == _Step.form) ...[
@@ -405,7 +439,10 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
                 keyboardType: TextInputType.phone,
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(11)],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(11),
+                ],
                 decoration: InputDecoration(
                   labelText: l10n.phoneChangeNewPhone,
                   prefixIcon: const Icon(Icons.phone_iphone_rounded),
@@ -452,9 +489,11 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
               ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!,
-                  key: const Key('phone_change_error'),
-                  style: theme.textTheme.bodyMedium?.copyWith(color: cs.error)),
+              Text(
+                _error!,
+                key: const Key('phone_change_error'),
+                style: theme.textTheme.bodyMedium?.copyWith(color: cs.error),
+              ),
             ],
             const SizedBox(height: 20),
             _ActionPair(
@@ -465,12 +504,16 @@ class _DelegatePhoneChangeSheetState extends State<DelegatePhoneChangeSheet> {
               onSecondary: _busy
                   ? null
                   : (_step == _Step.form || resendOff
-                      ? () => Navigator.of(context).pop()
-                      : () => _send(resend: true)),
-              primaryLabel: _step == _Step.form ? l10n.phoneChangeSendCode : l10n.phoneChangeConfirm,
+                        ? () => Navigator.of(context).pop()
+                        : () => _send(resend: true)),
+              primaryLabel: _step == _Step.form
+                  ? l10n.phoneChangeSendCode
+                  : l10n.phoneChangeConfirm,
               primaryKey: const Key('phone_change_primary'),
               busy: _busy,
-              onPrimary: _busy ? null : (_step == _Step.form ? _send : _confirmCode),
+              onPrimary: _busy
+                  ? null
+                  : (_step == _Step.form ? _send : _confirmCode),
             ),
           ],
         ),
@@ -518,7 +561,9 @@ class _ActionPair extends StatelessWidget {
           VerticalDivider(width: 1, thickness: 1, color: cs.outline),
           Expanded(
             child: Material(
-              color: onPrimary == null ? cs.surfaceContainerHighest : cs.primary,
+              color: onPrimary == null
+                  ? cs.surfaceContainerHighest
+                  : cs.primary,
               child: InkWell(
                 key: primaryKey,
                 onTap: onPrimary,
@@ -527,13 +572,20 @@ class _ActionPair extends StatelessWidget {
                       ? SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: cs.onPrimary,
+                          ),
                         )
-                      : Text(primaryLabel,
+                      : Text(
+                          primaryLabel,
                           style: TextStyle(
-                            color: onPrimary == null ? cs.onSurfaceVariant : cs.onPrimary,
+                            color: onPrimary == null
+                                ? cs.onSurfaceVariant
+                                : cs.onPrimary,
                             fontWeight: FontWeight.bold,
-                          )),
+                          ),
+                        ),
                 ),
               ),
             ),

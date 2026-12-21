@@ -20,9 +20,9 @@
  *   functions:tashil-mobile-notifications:reviewDocReuploadRequest
  *   functions:tashil-mobile-notifications:remindPendingDocReuploads
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {
   DOC_REUPLOAD_ALERT_TYPE,
   DOC_REUPLOAD_LOCKS,
@@ -64,7 +64,7 @@ import {
 import {idReviewRestoresActive} from "./supervisor_delegate_doc_reupload_logic";
 import {claimBackedCaller} from "./staff_claims";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 type Tx = FirebaseFirestore.Transaction;
 type Db = FirebaseFirestore.Firestore;
@@ -414,7 +414,7 @@ export function closeFieldsFor(
 }
 
 async function loadReviewer(uid: string, token: unknown) {
-  const snap = await admin.firestore().collection("users").doc(uid).get();
+  const snap = await getFirestore().collection("users").doc(uid).get();
   if (!snap.exists) throw new functions.https.HttpsError("permission-denied", "ليس لديك صلاحية.");
   const d = claimBackedCaller(snap.data(), token);
   if (!isReviewerRole(d.role)) {
@@ -444,7 +444,7 @@ export const reviewDocReuploadRequest = functions
       throw new functions.https.HttpsError("invalid-argument", "سبب الرفض مطلوب.");
     }
     const caller = await loadReviewer(ctx.auth.uid, ctx.auth.token);
-    const db = admin.firestore();
+    const db = getFirestore();
     const at = new Date().toISOString();
     const reqRef = db.collection("delegate_requests").doc(requestId);
 
@@ -575,7 +575,7 @@ export const remindPendingDocReuploads = functions
   .pubsub.schedule("every 60 minutes")
   .timeZone("Africa/Cairo")
   .onRun(async () => {
-    const res = await remindPendingDocReuploadsRun(admin.firestore(), Date.now());
+    const res = await remindPendingDocReuploadsRun(getFirestore(), Date.now());
     functions.logger.info("remindPendingDocReuploads", res);
     return null;
   });

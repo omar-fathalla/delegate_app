@@ -42,10 +42,10 @@ class GetNotificationsParams extends Equatable {
 
   @override
   List<Object?> get props => [
-        delegateUid,
-        organizationId,
-        phoneNumber,
-        userRole,
-        accountCreatedAt,
-      ];
+    delegateUid,
+    organizationId,
+    phoneNumber,
+    userRole,
+    accountCreatedAt,
+  ];
 }

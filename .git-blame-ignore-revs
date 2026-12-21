@@ -1,0 +1,6 @@
+# Commits that only reformat code. git blame skips them when
+# blame.ignoreRevsFile points here (GitHub reads this file by itself):
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# TAS-1056: dart format on lib and test (PR #1161)
+9d1c5cf37bbe4ce34763730d76a62251c0515647

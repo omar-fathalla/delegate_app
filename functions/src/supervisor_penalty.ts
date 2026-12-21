@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {readCompanyCurrency} from "./company_currency";
 import {personName} from "./supervisor_cards_logic";
@@ -41,7 +41,7 @@ export const createSupervisorPenalty = functions
   .https.onCall(async (data: unknown, context) => {
     const token = context.auth?.token as Record<string, unknown> | undefined;
     const uid = context.auth?.uid ?? "";
-    const db = admin.firestore();
+    const db = getFirestore();
     // A delegate token is refused before any read.
     const userSnap = uid && token && String(token.role ?? "").toLowerCase() !== "delegate" ?
       await db.collection("users").doc(uid).get() : undefined;
@@ -94,7 +94,7 @@ export const createSupervisorPenalty = functions
     const ref = request.requestId ?
       db.collection("penalties").doc(penaltyDocIdFor(request.requestId)) :
       db.collection("penalties").doc();
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     // notifyByServerAt == updatedAt: onPenaltyCreated notifies the delegate
     // at once (TAS-365), no old-app notification to wait for.
     const full = {...doc, penaltyId: ref.id, createdAt: now, updatedAt: now, issuedAt: now,

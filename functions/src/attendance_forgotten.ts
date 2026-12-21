@@ -18,7 +18,8 @@
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:markForgottenAttendance
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   RULE_CONFIG_PATH,
@@ -29,10 +30,10 @@ import {
   window,
 } from "./attendance_forgotten_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 function toMs(v: unknown): number | null {
-  return v instanceof admin.firestore.Timestamp ? v.toMillis() : null;
+  return v instanceof Timestamp ? v.toMillis() : null;
 }
 
 /** One run. Exported for the emulator test. */
@@ -50,8 +51,8 @@ export async function markForgottenAttendanceRun(
   if (fromMs > untilMs) return {scanned: 0, marked: 0, ruleFrom: ruleFromIso};
   const snap = await db.collectionGroup("attendance_logs")
     .where("type", "==", "check_in")
-    .where("timestamp", ">=", admin.firestore.Timestamp.fromMillis(fromMs))
-    .where("timestamp", "<=", admin.firestore.Timestamp.fromMillis(untilMs))
+    .where("timestamp", ">=", Timestamp.fromMillis(fromMs))
+    .where("timestamp", "<=", Timestamp.fromMillis(untilMs))
     .get();
 
   let marked = 0;
@@ -64,13 +65,13 @@ export async function markForgottenAttendanceRun(
       if (!fresh.exists || !isForgotten(data, toMs(data?.timestamp), nowMs, ruleFrom)) return false;
       tx.update(d.ref, {
         ...markFields(),
-        missingCheckOutAt: admin.firestore.FieldValue.serverTimestamp(),
+        missingCheckOutAt: FieldValue.serverTimestamp(),
       });
       const n = notificationFor(d.id, data);
       if (n) {
         tx.set(db.collection("notifications").doc(n.id), {
           ...n.doc,
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
       }
       return true;
@@ -86,7 +87,7 @@ export const markForgottenAttendance = functions
   .pubsub.schedule("every 60 minutes")
   .timeZone("Africa/Cairo")
   .onRun(async () => {
-    const res = await markForgottenAttendanceRun(admin.firestore(), Date.now());
+    const res = await markForgottenAttendanceRun(getFirestore(), Date.now());
     if (res.ruleFrom == null) {
       functions.logger.info("markForgottenAttendance: rule off (no system_config/attendance_rules.missingCheckOutRuleFrom), nothing marked", res);
     } else {

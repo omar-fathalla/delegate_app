@@ -71,7 +71,10 @@ void main() {
       ),
     );
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, locale: const Locale('ar'), 
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('ar'),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: BlocProvider<PenaltyBloc>.value(
@@ -85,7 +88,12 @@ void main() {
   }
 
   IconButton pinButton(WidgetTester tester, String tooltip) => tester.widget(
-    find.ancestor(of: find.byTooltip(tooltip), matching: find.byType(IconButton)).first,
+    find
+        .ancestor(
+          of: find.byTooltip(tooltip),
+          matching: find.byType(IconButton),
+        )
+        .first,
   );
 
   testWidgets('violation pin: outlined when not pinned', (tester) async {
@@ -111,14 +119,22 @@ void main() {
     final b = pinButton(tester, tip);
     expect(b.isSelected, isTrue);
     expect(
-      find.descendant(of: find.byTooltip(tip), matching: find.byIcon(Icons.push_pin_rounded)),
+      find.descendant(
+        of: find.byTooltip(tip),
+        matching: find.byIcon(Icons.push_pin_rounded),
+      ),
       findsOneWidget,
     );
     final scheme = Theme.of(tester.element(find.byTooltip(tip))).colorScheme;
     final material = tester.widget<Material>(
       find
           .descendant(
-            of: find.ancestor(of: find.byTooltip(tip), matching: find.byType(IconButton)).first,
+            of: find
+                .ancestor(
+                  of: find.byTooltip(tip),
+                  matching: find.byType(IconButton),
+                )
+                .first,
             matching: find.byType(Material),
           )
           .first,
@@ -127,7 +143,10 @@ void main() {
     // The pin loads after the first build (outlined -> filled): the icon must
     // still get onPrimary, not the outlined button's colour.
     final iconElement = tester.element(
-      find.descendant(of: find.byTooltip(tip), matching: find.byIcon(Icons.push_pin_rounded)),
+      find.descendant(
+        of: find.byTooltip(tip),
+        matching: find.byIcon(Icons.push_pin_rounded),
+      ),
     );
     expect(IconTheme.of(iconElement).color, scheme.onPrimary);
   });

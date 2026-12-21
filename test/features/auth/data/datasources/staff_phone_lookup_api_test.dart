@@ -23,7 +23,9 @@ void main() {
   setUp(() {
     functions = _MockFunctions();
     callable = _MockCallable();
-    when(() => functions.httpsCallable('staffPhoneLookup')).thenReturn(callable);
+    when(
+      () => functions.httpsCallable('staffPhoneLookup'),
+    ).thenReturn(callable);
     api = FirebaseStaffPhoneLookupApi(functions);
   });
 
@@ -65,23 +67,35 @@ void main() {
     expect(await reasonOf(), 'retry');
   });
 
-  test('client-side codes without a server reason name the connection', () async {
-    fails(FirebaseFunctionsException(code: 'unavailable', message: 'x'));
-    expect(await reasonOf(), 'no_network');
-    fails(FirebaseFunctionsException(code: 'deadline-exceeded', message: 'x'));
-    expect(await reasonOf(), 'slow_network');
-    for (final code in ['internal', 'not-found', 'unimplemented', 'unknown']) {
-      fails(FirebaseFunctionsException(code: code, message: 'x'));
-      expect(await reasonOf(), 'retry', reason: code);
-    }
-  });
+  test(
+    'client-side codes without a server reason name the connection',
+    () async {
+      fails(FirebaseFunctionsException(code: 'unavailable', message: 'x'));
+      expect(await reasonOf(), 'no_network');
+      fails(
+        FirebaseFunctionsException(code: 'deadline-exceeded', message: 'x'),
+      );
+      expect(await reasonOf(), 'slow_network');
+      for (final code in [
+        'internal',
+        'not-found',
+        'unimplemented',
+        'unknown',
+      ]) {
+        fails(FirebaseFunctionsException(code: code, message: 'x'));
+        expect(await reasonOf(), 'retry', reason: code);
+      }
+    },
+  );
 
   test('a server "not found" is no staff account', () async {
-    fails(FirebaseFunctionsException(
-      code: 'not-found',
-      message: 'x',
-      details: {'reason': 'not_found'},
-    ));
+    fails(
+      FirebaseFunctionsException(
+        code: 'not-found',
+        message: 'x',
+        details: {'reason': 'not_found'},
+      ),
+    );
     expect(await api.lookup('01500000001'), isNull);
   });
 
@@ -102,9 +116,15 @@ void main() {
       message: 'Unauthenticated',
     );
     fails(refusal);
-    api = FirebaseStaffPhoneLookupApi(functions, authTokenCheck: () async => true);
+    api = FirebaseStaffPhoneLookupApi(
+      functions,
+      authTokenCheck: () async => true,
+    );
     expect(await reasonOf(), 'app_check');
-    api = FirebaseStaffPhoneLookupApi(functions, authTokenCheck: () async => false);
+    api = FirebaseStaffPhoneLookupApi(
+      functions,
+      authTokenCheck: () async => false,
+    );
     expect(await reasonOf(), 'retry');
   });
 }

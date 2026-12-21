@@ -23,6 +23,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {toJson} = require("./doc-backup");
@@ -55,9 +57,8 @@ function onTarget(x, m) {
 async function main() {
   if (argValue("--project") !== PROJECT) throw new Error(`refusing: --project must be ${PROJECT}`);
   const apply = process.argv.includes("--apply");
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: PROJECT});
-  const db = admin.firestore();
+  initializeApp({projectId: PROJECT});
+  const db = getFirestore();
 
   const found = [];
   for (const [id, m] of Object.entries(MOVES)) {
@@ -109,7 +110,7 @@ async function main() {
       longitude: m.longitude,
       location: {latitude: m.latitude, longitude: m.longitude},
       movedFor: "TAS-638",
-      movedAt: admin.firestore.FieldValue.serverTimestamp(),
+      movedAt: FieldValue.serverTimestamp(),
     });
   }
   await batch.commit();

@@ -24,7 +24,10 @@ class PrivateLabelPermissionsModel extends PrivateLabelPermissions {
     return PrivateLabelPermissionsModel.fromMap(doc.id, data);
   }
 
-  factory PrivateLabelPermissionsModel.fromMap(String id, Map<String, dynamic> data) {
+  factory PrivateLabelPermissionsModel.fromMap(
+    String id,
+    Map<String, dynamic> data,
+  ) {
     DateTime? parseDate(dynamic val) {
       if (val == null) return null;
       if (val is Timestamp) return val.toDate();
@@ -35,16 +38,20 @@ class PrivateLabelPermissionsModel extends PrivateLabelPermissions {
 
     return PrivateLabelPermissionsModel(
       userId: id,
-      userName: (data['userName'] ?? data['name'] ?? data['displayName'] ?? '').toString(),
+      userName: (data['userName'] ?? data['name'] ?? data['displayName'] ?? '')
+          .toString(),
       phoneNumber: (data['phoneNumber'] ?? data['phone'] ?? '').toString(),
       userRole: (data['userRole'] ?? data['role'] ?? '').toString(),
-      organizationUID: (data['organizationUID'] ?? data['organizationId'] ?? '').toString(),
+      organizationUID: (data['organizationUID'] ?? data['organizationId'] ?? '')
+          .toString(),
       organizationName: (data['organizationName'] ?? '').toString(),
       companyUID: (data['companyUID'] ?? data['companyId'] ?? '').toString(),
       companyName: (data['companyName'] ?? '').toString(),
       canCapture: data['canCapture'] == true,
-      canViewReports: data['canViewReports'] == true || data['canAccessReport'] == true,
-      canReviewAudit: data['canReviewAudit'] == true || data['canAccessAudit'] == true,
+      canViewReports:
+          data['canViewReports'] == true || data['canAccessReport'] == true,
+      canReviewAudit:
+          data['canReviewAudit'] == true || data['canAccessAudit'] == true,
       updatedAt: parseDate(data['updatedAt']),
       updatedBy: data['updatedBy']?.toString(),
       updatedByName: data['updatedByName']?.toString(),
@@ -66,11 +73,14 @@ class PrivateLabelPermissionsModel extends PrivateLabelPermissions {
       'canReviewAudit': canReviewAudit,
       'updatedAt': FieldValue.serverTimestamp(),
       if (updatedBy != null && updatedBy!.isNotEmpty) 'updatedBy': updatedBy,
-      if (updatedByName != null && updatedByName!.isNotEmpty) 'updatedByName': updatedByName,
+      if (updatedByName != null && updatedByName!.isNotEmpty)
+        'updatedByName': updatedByName,
     };
   }
 
-  factory PrivateLabelPermissionsModel.fromEntity(PrivateLabelPermissions entity) {
+  factory PrivateLabelPermissionsModel.fromEntity(
+    PrivateLabelPermissions entity,
+  ) {
     return PrivateLabelPermissionsModel(
       userId: entity.userId,
       userName: entity.userName,

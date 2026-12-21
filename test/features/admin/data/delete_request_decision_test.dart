@@ -308,61 +308,93 @@ void main() {
           'createdAt': DateTime(2026, 12, day).toIso8601String(),
         }, id);
 
-    test('mergeRequestStreams(tolerateMainDenied): a denied chain query shows the delete requests', () async {
-      final main = StreamController<List<DelegateSubscriptionRequest>>();
-      final extra = StreamController<List<DelegateSubscriptionRequest>>();
-      final out = <List<String>>[];
-      final errors = <Object>[];
-      var done = false;
-      final sub = mergeRequestStreams(main.stream, extra.stream, tolerateMainDenied: true).listen(
-        (l) => out.add(l.map((e) => e.id).toList()),
-        onError: errors.add,
-        onDone: () => done = true,
-      );
-      main.addError(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
-      await main.close(); // Firestore closes a denied listener.
-      extra.add([r('del1', 5)]);
-      await Future<void>.delayed(Duration.zero);
-      expect(errors, isEmpty);
-      expect(out, [
-        ['del1'],
-      ]);
-      expect(done, isFalse, reason: 'still follows the delete requests');
-      extra.add([r('del1', 5), r('del2', 9)]);
-      await Future<void>.delayed(Duration.zero);
-      expect(out.last, ['del2', 'del1']);
-      await extra.close();
-      await Future<void>.delayed(Duration.zero);
-      expect(done, isTrue);
-      await sub.cancel();
-    });
+    test(
+      'mergeRequestStreams(tolerateMainDenied): a denied chain query shows the delete requests',
+      () async {
+        final main = StreamController<List<DelegateSubscriptionRequest>>();
+        final extra = StreamController<List<DelegateSubscriptionRequest>>();
+        final out = <List<String>>[];
+        final errors = <Object>[];
+        var done = false;
+        final sub =
+            mergeRequestStreams(
+              main.stream,
+              extra.stream,
+              tolerateMainDenied: true,
+            ).listen(
+              (l) => out.add(l.map((e) => e.id).toList()),
+              onError: errors.add,
+              onDone: () => done = true,
+            );
+        main.addError(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        );
+        await main.close(); // Firestore closes a denied listener.
+        extra.add([r('del1', 5)]);
+        await Future<void>.delayed(Duration.zero);
+        expect(errors, isEmpty);
+        expect(out, [
+          ['del1'],
+        ]);
+        expect(done, isFalse, reason: 'still follows the delete requests');
+        extra.add([r('del1', 5), r('del2', 9)]);
+        await Future<void>.delayed(Duration.zero);
+        expect(out.last, ['del2', 'del1']);
+        await extra.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(done, isTrue);
+        await sub.cancel();
+      },
+    );
 
-    test('mergeRequestStreams(tolerateMainDenied): another main error still reaches the screen', () async {
-      final main = StreamController<List<DelegateSubscriptionRequest>>();
-      final extra = StreamController<List<DelegateSubscriptionRequest>>();
-      final errors = <Object>[];
-      final sub = mergeRequestStreams(main.stream, extra.stream, tolerateMainDenied: true)
-          .listen((_) {}, onError: errors.add);
-      main.addError(FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'));
-      await Future<void>.delayed(Duration.zero);
-      expect(errors, hasLength(1));
-      await sub.cancel();
-      await main.close();
-      await extra.close();
-    });
+    test(
+      'mergeRequestStreams(tolerateMainDenied): another main error still reaches the screen',
+      () async {
+        final main = StreamController<List<DelegateSubscriptionRequest>>();
+        final extra = StreamController<List<DelegateSubscriptionRequest>>();
+        final errors = <Object>[];
+        final sub = mergeRequestStreams(
+          main.stream,
+          extra.stream,
+          tolerateMainDenied: true,
+        ).listen((_) {}, onError: errors.add);
+        main.addError(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(errors, hasLength(1));
+        await sub.cancel();
+        await main.close();
+        await extra.close();
+      },
+    );
 
-    test('mergeRequestStreams without the flag: a denied chain query is an error (known non-base chain)', () async {
-      final main = StreamController<List<DelegateSubscriptionRequest>>();
-      final extra = StreamController<List<DelegateSubscriptionRequest>>();
-      final errors = <Object>[];
-      final sub = mergeRequestStreams(main.stream, extra.stream).listen((_) {}, onError: errors.add);
-      main.addError(FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'));
-      await Future<void>.delayed(Duration.zero);
-      expect(errors, hasLength(1));
-      await sub.cancel();
-      await main.close();
-      await extra.close();
-    });
+    test(
+      'mergeRequestStreams without the flag: a denied chain query is an error (known non-base chain)',
+      () async {
+        final main = StreamController<List<DelegateSubscriptionRequest>>();
+        final extra = StreamController<List<DelegateSubscriptionRequest>>();
+        final errors = <Object>[];
+        final sub = mergeRequestStreams(
+          main.stream,
+          extra.stream,
+        ).listen((_) {}, onError: errors.add);
+        main.addError(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(errors, hasLength(1));
+        await sub.cancel();
+        await main.close();
+        await extra.close();
+      },
+    );
   });
 
   group('approve / reject buttons', () {
@@ -415,13 +447,14 @@ void main() {
     // base chain when it does not hold the delegate) gets no buttons; the
     // server would refuse it with org_not_approver.
     for (final org in ['base', '']) {
-      testWidgets('chain admin of "$org" not in deleteApproverOrgUids only waits', (
-        t,
-      ) async {
-        await pump(t, UserRole.organizationAdmin, viewerOrg: org);
-        expect(find.text('اعتماد الحذف النهائي'), findsNothing);
-        expect(find.text('رفض طلب الحذف'), findsNothing);
-      });
+      testWidgets(
+        'chain admin of "$org" not in deleteApproverOrgUids only waits',
+        (t) async {
+          await pump(t, UserRole.organizationAdmin, viewerOrg: org);
+          expect(find.text('اعتماد الحذف النهائي'), findsNothing);
+          expect(find.text('رفض طلب الحذف'), findsNothing);
+        },
+      );
     }
 
     // code-review: a request sent before the trigger was deployed has no
