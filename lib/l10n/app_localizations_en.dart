@@ -12650,4 +12650,98 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mpHomeGuidanceTasks =>
       'Assign precise tasks to branch marketing specialists with store locations & requirements.';
+
+  @override
+  String get needsReviewTab => 'Needs review';
+
+  @override
+  String get needsReviewEmpty => 'No paid requests need review.';
+
+  @override
+  String get needsReviewLoadError =>
+      'Could not load the requests that need review.';
+
+  @override
+  String get needsReviewRefunded => 'Refunded';
+
+  @override
+  String get needsReviewCredit => 'Transfer to balance';
+
+  @override
+  String get needsReviewCancel => 'Cancel';
+
+  @override
+  String get needsReviewDone => 'Decision recorded.';
+
+  @override
+  String get needsReviewFailed => 'Could not record the decision.';
+
+  @override
+  String get needsReviewNoAction =>
+      'No refund here: this request is handled from the requests screen.';
+
+  @override
+  String get needsReviewConfirmRefundTitle => 'Record the refund?';
+
+  @override
+  String needsReviewConfirmRefundBody(String amount) {
+    return '$amount went back to the payer outside the app. Nothing is paid from here: only the decision is recorded.';
+  }
+
+  @override
+  String get needsReviewConfirmCreditTitle => 'Keep it as company credit?';
+
+  @override
+  String needsReviewConfirmCreditBody(String amount, String company) {
+    return '$amount is added to the credit of $company. Nothing is paid from here.';
+  }
+
+  @override
+  String needsReviewDelegates(int count) {
+    return '$count delegates';
+  }
+
+  @override
+  String get needsReviewMethodPaymob => 'Paymob';
+
+  @override
+  String get needsReviewMethodInstaPay => 'InstaPay';
+
+  @override
+  String get needsReviewMethodCompanyDeduction => 'Company deduction';
+
+  @override
+  String get needsReviewReasonAfterReversal => 'Paid again after a refund';
+
+  @override
+  String get needsReviewReasonReversed => 'Refunded by Paymob';
+
+  @override
+  String get needsReviewReasonDuplicate => 'Paid twice';
+
+  @override
+  String get needsReviewReasonRejected => 'Rejected after payment';
+
+  @override
+  String get needsReviewReasonCoverage => 'Already covered by another request';
+
+  @override
+  String get needsReviewReasonDelegateDeleted =>
+      'Delegate deleted after payment';
+
+  @override
+  String get needsReviewReasonLateEvent =>
+      'Late Paymob event on a paid request';
+
+  @override
+  String get needsReviewReasonApplyFailed => 'Subscription not applied';
+
+  @override
+  String get needsReviewReasonAutoApprove => 'Auto-approval stopped';
+
+  @override
+  String get needsReviewReasonSuperseded => 'Payment on an old checkout';
+
+  @override
+  String get needsReviewReasonUnknown => 'Needs review';
 }

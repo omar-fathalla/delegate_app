@@ -364,6 +364,8 @@ export {approveDelegateDeleteRequest, onDeleteDelegateRequestCreated} from "./de
 export {deleteDelegateFromAllChains} from "./delete_delegate_all_chains";
 // TAS-711: «يخصم من الشركة» (super admin approval + the company balance).
 export {approveCompanyDeductionRequest, settleCompanyBalance} from "./company_deduction";
+// TAS-984: the super admin's «محتاج مراجعة» queue in the subscription financial report.
+export {listNeedsReviewRequests, resolveNeedsReviewRequest} from "./needs_review";
 export {getCompanySubscriptionTerms, verifyFreeChainRequest} from "./free_chain";
 export {ensureStorageUploadIntent} from "./storage_upload_intent";
 export {
