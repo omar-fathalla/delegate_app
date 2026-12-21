@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
+import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_widgets.dart';
 import 'package:delegate_app/core/services/analytics_events.dart';
 import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/core/l10n/full_day_date.dart';
@@ -105,6 +107,67 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   int? _completedCount;
 
   bool get _isShared => TaskCompletions.isShared(_task.assignedTo);
+
+  /// TAS-1105: the step whose tick is being saved.
+  String? _checklistBusy;
+
+  /// TAS-1105: the sender's steps while editing (null = untouched).
+  List<TaskChecklistItem>? _editChecklist;
+  bool? _editRequireAll;
+
+  /// TAS-1105: the assigned delegate ticks steps of its own (one-delegate)
+  /// task until it is done or cancelled. Staff only read them.
+  bool get _canTickChecklist =>
+      !widget.isAdmin &&
+      !_isShared &&
+      _task.hasChecklist &&
+      _currentStatus != TaskStatus.completed &&
+      _currentStatus != TaskStatus.cancelled &&
+      (_viewerId ?? '').isNotEmpty;
+
+  /// TAS-1105: «تم» waits for every step when the sender asked for it.
+  bool get _checklistBlocksDone =>
+      !widget.isAdmin && !_task.checklistAllowsDone;
+
+  int get _checklistLeft => _task.checklist.where((i) => !i.isCompleted).length;
+
+  Future<void> _toggleChecklistItem(TaskChecklistItem item, bool done) async {
+    final by = _viewerId;
+    if (by == null || by.isEmpty || _checklistBusy != null) return;
+    final before = _task;
+    setState(() {
+      _checklistBusy = item.id;
+      _task = _task.copyWith(
+        checklist: [
+          for (final i in _task.checklist)
+            if (i.id != item.id)
+              i
+            else if (done)
+              i.copyWith(completedAt: DateTime.now(), completedBy: by)
+            else
+              i.copyWith(clearCompletion: true),
+        ],
+      );
+    });
+    try {
+      await _proofs.setChecklistItemDone(
+        organizationId: widget.organizationId,
+        taskId: _task.uid,
+        itemId: item.id,
+        done: done,
+        by: by,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _task = _task.copyWith(checklist: before.checklist));
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.taskChecklistSaveFailed,
+      );
+    } finally {
+      if (mounted) setState(() => _checklistBusy = null);
+    }
+  }
 
   TaskCompletions? get _completions {
     final debug = TaskDetailsScreen.debugCompletions;
@@ -349,6 +412,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
 
   void _beginEditing() {
     _editPaths = List<String>.from(_task.resolvedImagePaths);
+    _editChecklist = null;
+    _editRequireAll = null;
     _sessionUploads.clear();
     _editSaved = false;
     _isEditing = true;
@@ -368,6 +433,19 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       }
     }
     if (!context.mounted) return;
+    // TAS-1105: no «تم» before every step when the sender asked for it
+    // (the rules refuse it too). Covers every path that sets the status.
+    if (!widget.isAdmin &&
+        _currentStatus == TaskStatus.completed &&
+        _task.status != TaskStatus.completed &&
+        !_task.checklistAllowsDone) {
+      setState(() => _currentStatus = _task.status);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.taskChecklistStepsLeft(_checklistLeft),
+      );
+      return;
+    }
     final original = _task.resolvedImagePaths;
     // Only the sender's edit form (_beginEditing) fills _editPaths. Outside
     // it (a delegate's «ابدأ» / «تم» / notes / proof save) the empty list
@@ -377,8 +455,17 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     // (Maha, task «سموحة», JZ7JH6, 2026-12-21).
     final imageChanged =
         _isEditing && _editPaths.join('\n') != original.join('\n');
+    final newChecklist = _editChecklist == null
+        ? null
+        : normalizeChecklist(_editChecklist!);
+    final checklistChanged =
+        _isSender &&
+        ((newChecklist != null && !_sameSteps(newChecklist, _task.checklist)) ||
+            (_editRequireAll != null &&
+                _editRequireAll != _task.requireAllChecklistItems));
     final contentChanged =
         imageChanged ||
+        checklistChanged ||
         _titleController.text != _task.title ||
         _descriptionController.text != _task.description;
     var base = _task;
@@ -392,6 +479,25 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           clearImageUrl: true,
         );
       }
+    }
+    if (checklistChanged) {
+      final steps = newChecklist ?? _task.checklist;
+      final done = {for (final i in _task.checklist) i.id: i};
+      base = base.copyWith(
+        // Keep the delegate's ticks on steps that stay.
+        checklist: [
+          for (final i in steps)
+            done[i.id] == null
+                ? i
+                : i.copyWith(
+                    completedAt: done[i.id]!.completedAt,
+                    completedBy: done[i.id]!.completedBy,
+                  ),
+        ],
+        requireAllChecklistItems:
+            steps.isNotEmpty &&
+            (_editRequireAll ?? _task.requireAllChecklistItems),
+      );
     }
     if (contentChanged) base = base.copyWith(editedAt: DateTime.now());
     final updatedTask = base.copyWith(
@@ -435,6 +541,14 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         AppLocalizations.of(context)!.taskUpdatedSuccessfully,
       );
     }
+  }
+
+  static bool _sameSteps(List<TaskChecklistItem> a, List<TaskChecklistItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id || a[i].title != b[i].title) return false;
+    }
+    return true;
   }
 
   /// TAS-411: the task as it was before the delegate's last save, put back
@@ -797,6 +911,14 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
               organizationId: widget.organizationId,
             ),
           ],
+          if (_task.hasChecklist) ...[
+            const SizedBox(height: TashilSpacing.lg),
+            TaskChecklistCard(
+              items: _task.checklist,
+              busyItemId: _checklistBusy,
+              onToggle: _canTickChecklist ? _toggleChecklistItem : null,
+            ),
+          ],
           const SizedBox(height: TashilSpacing.lg),
           Card.filled(
             key: const Key('task_facts'),
@@ -850,6 +972,8 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
               ),
           ],
           const SizedBox(height: TashilSpacing.xl),
+          if (next == TaskStatus.completed && _checklistBlocksDone)
+            TaskChecklistBlockedHint(left: _checklistLeft),
           if (next != null)
             FilledButton.icon(
               key: Key(
@@ -857,7 +981,9 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                     ? 'taskCompleteButton'
                     : 'taskStartButton',
               ),
-              onPressed: _proofUploading
+              onPressed:
+                  _proofUploading ||
+                      (next == TaskStatus.completed && _checklistBlocksDone)
                   ? null
                   : () {
                       // TAS-368 (message 6.1): proof first when required.
@@ -979,6 +1105,17 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                       ),
                     ),
             ),
+            if (_isEditing && _isSender && !_isShared) ...[
+              const SizedBox(height: TashilSpacing.md),
+              TaskChecklistEditor(
+                initial: _task.checklist,
+                requireAll: _task.requireAllChecklistItems,
+                onChanged: (items, requireAll) {
+                  _editChecklist = items;
+                  _editRequireAll = requireAll;
+                },
+              ),
+            ],
             if (_isEditing && _isSender) ...[
               const SizedBox(height: TashilSpacing.md),
               TaskImagePickerList(

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
 import 'package:delegate_app/features/tasks/domain/task_image_paths.dart';
 import 'package:equatable/equatable.dart';
 
@@ -41,6 +42,21 @@ class TaskEntity extends Equatable {
   /// tasks = false. The rules enforce it on shared-task completions.
   final bool proofRequired;
 
+  /// TAS-1105: ordered steps (max [kMaxTaskChecklistItems]). Empty on tasks
+  /// without steps, which behave as before.
+  final List<TaskChecklistItem> checklist;
+
+  /// TAS-1105: «تم» only once every step is checked (the rules enforce it).
+  final bool requireAllChecklistItems;
+
+  bool get hasChecklist => checklist.isNotEmpty;
+
+  /// Whether the delegate may mark the task done now.
+  bool get checklistAllowsDone => checklistAllowsCompletion(
+    items: checklist,
+    requireAll: requireAllChecklistItems,
+  );
+
   /// Paths to show or edit, from [imagePaths] or the legacy [imagePath].
   List<String> get resolvedImagePaths =>
       resolveTaskImagePaths(imagePath: imagePath, imagePaths: imagePaths);
@@ -71,6 +87,8 @@ class TaskEntity extends Equatable {
     this.imagePaths = const [],
     this.editedAt,
     this.proofRequired = false,
+    this.checklist = const [],
+    this.requireAllChecklistItems = false,
   });
 
   TaskEntity copyWith({
@@ -94,6 +112,8 @@ class TaskEntity extends Equatable {
     List<String>? imagePaths,
     DateTime? editedAt,
     bool? proofRequired,
+    List<TaskChecklistItem>? checklist,
+    bool? requireAllChecklistItems,
     bool clearImage = false,
     bool clearImageUrl = false,
   }) {
@@ -120,6 +140,9 @@ class TaskEntity extends Equatable {
       imagePaths: clearImage ? const [] : (imagePaths ?? this.imagePaths),
       editedAt: editedAt ?? this.editedAt,
       proofRequired: proofRequired ?? this.proofRequired,
+      checklist: checklist ?? this.checklist,
+      requireAllChecklistItems:
+          requireAllChecklistItems ?? this.requireAllChecklistItems,
     );
   }
 
@@ -145,5 +168,7 @@ class TaskEntity extends Equatable {
     imagePaths,
     editedAt,
     proofRequired,
+    checklist,
+    requireAllChecklistItems,
   ];
 }

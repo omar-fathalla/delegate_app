@@ -1,3 +1,6 @@
+import 'package:delegate_app/features/tasks/data/datasources/task_completions.dart';
+import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
+import 'package:delegate_app/features/tasks/presentation/widgets/task_checklist_widgets.dart';
 import 'package:delegate_app/features/tasks/data/services/task_image_storage.dart';
 import 'package:delegate_app/features/tasks/presentation/widgets/task_image_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +49,10 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   /// TAS-368: the recipient must attach a proof photo before «تم».
   bool _proofRequired = false;
   bool _createSubmitted = false;
+
+  /// TAS-1105: steps (only for a task sent to one delegate).
+  List<TaskChecklistItem> _checklist = const [];
+  bool _requireAllSteps = false;
 
   @override
   void initState() {
@@ -487,6 +494,22 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                           secondary: const Icon(Icons.photo_camera_rounded),
                           title: Text(l10n.taskProofRequiredOption),
                         ),
+                        const SizedBox(height: 16),
+                        TaskChecklistEditor(
+                          key: ValueKey(
+                            'create_task_checklist_'
+                            '${TaskCompletions.isShared(_selectedAssignedTo)}',
+                          ),
+                          initial: _checklist,
+                          requireAll: _requireAllSteps,
+                          enabled: !TaskCompletions.isShared(
+                            _selectedAssignedTo,
+                          ),
+                          onChanged: (items, requireAll) {
+                            _checklist = items;
+                            _requireAllSteps = requireAll;
+                          },
+                        ),
                         const SizedBox(height: 32),
                         BlocBuilder<CreateTaskBloc, CreateTaskState>(
                           builder: (context, state) {
@@ -523,6 +546,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                                                 : _images.first,
                                             imagePaths: _images,
                                             proofRequired: _proofRequired,
+                                            checklist: _checklist,
+                                            requireAllChecklistItems:
+                                                _requireAllSteps,
                                           ),
                                         );
                                       }

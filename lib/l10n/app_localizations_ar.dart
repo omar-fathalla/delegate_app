@@ -12642,6 +12642,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get needsReviewReasonUnknown => 'محتاج مراجعة';
 
   @override
+<<<<<<< HEAD
   String get regTitle => 'طلب تعديل حضور';
 
   @override
@@ -12813,4 +12814,65 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get regEmptyDelegate => 'لا توجد طلبات تعديل حضور بعد';
+=======
+  String get taskChecklistTitle => 'الخطوات الفرعية';
+
+  @override
+  String taskChecklistCount(int count) {
+    return '$count من 20 خطوة';
+  }
+
+  @override
+  String get taskChecklistAddStep => 'إضافة خطوة';
+
+  @override
+  String taskChecklistStepLabel(int number) {
+    return 'الخطوة $number';
+  }
+
+  @override
+  String get taskChecklistRemoveStep => 'حذف الخطوة';
+
+  @override
+  String get taskChecklistReorderStep => 'اسحب لتغيير الترتيب';
+
+  @override
+  String get taskChecklistRequireAll => 'لازم كل الخطوات تخلص قبل «تم»';
+
+  @override
+  String get taskChecklistRequireAllHint =>
+      'المندوب مش هيقدر ينهي المهمة غير لما يعلّم كل الخطوات';
+
+  @override
+  String taskChecklistDoneAt(String time) {
+    return 'اتعملت $time';
+  }
+
+  @override
+  String taskChecklistStepsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'فاضل $count خطوة. علّم كل الخطوات علشان تقدر تنهي المهمة',
+      few: 'فاضل $count خطوات. علّم كل الخطوات علشان تقدر تنهي المهمة',
+      two: 'فاضل خطوتين. علّم كل الخطوات علشان تقدر تنهي المهمة',
+      one: 'فاضل خطوة واحدة. علّم كل الخطوات علشان تقدر تنهي المهمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskChecklistSharedHint => 'الخطوات للمهام اللي رايحة لمندوب واحد';
+
+  @override
+  String get taskChecklistMaxReached => '20 خطوة بالكتير';
+
+  @override
+  String get taskChecklistSaveFailed => 'الخطوة ماتحفظتش. جرّب تاني';
+
+  @override
+  String taskChecklistProgressLabel(int done, int total) {
+    return '$done من $total خطوات خلصت';
+  }
+>>>>>>> origin/dev
 }

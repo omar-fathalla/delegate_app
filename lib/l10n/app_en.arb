@@ -11659,6 +11659,7 @@
   "@needsReviewReasonSuperseded": {"description": "TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonSuperseded)."},
   "needsReviewReasonUnknown": "Needs review",
   "@needsReviewReasonUnknown": {"description": "TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonUnknown)."},
+<<<<<<< HEAD
   "regTitle": "Attendance correction",
   "@regTitle": {"description": "TAS-1104: attendance correction request (regTitle)."},
   "regSend": "Send request",
@@ -11769,4 +11770,34 @@
   "@regTabHrLog": {"description": "TAS-1104: attendance correction request (regTabHrLog)."},
   "regEmptyDelegate": "No attendance correction requests yet",
   "@regEmptyDelegate": {"description": "TAS-1104: attendance correction request (regEmptyDelegate)."}
+=======
+  "taskChecklistTitle": "Checklist",
+  "@taskChecklistTitle": {"description": "TAS-1105: task checklist."},
+  "taskChecklistCount": "{count} of 20 steps",
+  "@taskChecklistCount": {"description": "TAS-1105: task checklist.", "placeholders": {"count": {"type": "int"}}},
+  "taskChecklistAddStep": "Add step",
+  "@taskChecklistAddStep": {"description": "TAS-1105: task checklist."},
+  "taskChecklistStepLabel": "Step {number}",
+  "@taskChecklistStepLabel": {"description": "TAS-1105: task checklist.", "placeholders": {"number": {"type": "int"}}},
+  "taskChecklistRemoveStep": "Remove step",
+  "@taskChecklistRemoveStep": {"description": "TAS-1105: task checklist."},
+  "taskChecklistReorderStep": "Drag to reorder",
+  "@taskChecklistReorderStep": {"description": "TAS-1105: task checklist."},
+  "taskChecklistRequireAll": "All steps before «Done»",
+  "@taskChecklistRequireAll": {"description": "TAS-1105: task checklist."},
+  "taskChecklistRequireAllHint": "The delegate can finish the task only after checking every step",
+  "@taskChecklistRequireAllHint": {"description": "TAS-1105: task checklist."},
+  "taskChecklistDoneAt": "Done {time}",
+  "@taskChecklistDoneAt": {"description": "TAS-1105: task checklist.", "placeholders": {"time": {"type": "String"}}},
+  "taskChecklistStepsLeft": "{count, plural, =1{1 step left. Check every step to finish the task} other{{count} steps left. Check every step to finish the task}}",
+  "@taskChecklistStepsLeft": {"description": "TAS-1105: task checklist.", "placeholders": {"count": {"type": "int"}}},
+  "taskChecklistSharedHint": "Steps are for tasks sent to one delegate",
+  "@taskChecklistSharedHint": {"description": "TAS-1105: task checklist."},
+  "taskChecklistMaxReached": "20 steps at most",
+  "@taskChecklistMaxReached": {"description": "TAS-1105: task checklist."},
+  "taskChecklistSaveFailed": "The step was not saved. Try again",
+  "@taskChecklistSaveFailed": {"description": "TAS-1105: task checklist."},
+  "taskChecklistProgressLabel": "{done} of {total} steps done",
+  "@taskChecklistProgressLabel": {"description": "TAS-1105: task checklist.", "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}}
+>>>>>>> origin/dev
 }

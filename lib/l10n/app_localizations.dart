@@ -21293,6 +21293,7 @@ abstract class AppLocalizations {
   /// **'Needs review'**
   String get needsReviewReasonUnknown;
 
+<<<<<<< HEAD
   /// TAS-1104: attendance correction request (regTitle).
   ///
   /// In en, this message translates to:
@@ -21622,6 +21623,91 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No attendance correction requests yet'**
   String get regEmptyDelegate;
+=======
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get taskChecklistTitle;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of 20 steps'**
+  String taskChecklistCount(int count);
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Add step'**
+  String get taskChecklistAddStep;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {number}'**
+  String taskChecklistStepLabel(int number);
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove step'**
+  String get taskChecklistRemoveStep;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get taskChecklistReorderStep;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'All steps before «Done»'**
+  String get taskChecklistRequireAll;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'The delegate can finish the task only after checking every step'**
+  String get taskChecklistRequireAllHint;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Done {time}'**
+  String taskChecklistDoneAt(String time);
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step left. Check every step to finish the task} other{{count} steps left. Check every step to finish the task}}'**
+  String taskChecklistStepsLeft(int count);
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps are for tasks sent to one delegate'**
+  String get taskChecklistSharedHint;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'20 steps at most'**
+  String get taskChecklistMaxReached;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'The step was not saved. Try again'**
+  String get taskChecklistSaveFailed;
+
+  /// TAS-1105: task checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} steps done'**
+  String taskChecklistProgressLabel(int done, int total);
+>>>>>>> origin/dev
 }
 
 class _AppLocalizationsDelegate

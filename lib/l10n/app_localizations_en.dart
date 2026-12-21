@@ -12750,6 +12750,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get needsReviewReasonUnknown => 'Needs review';
 
   @override
+<<<<<<< HEAD
   String get regTitle => 'Attendance correction';
 
   @override
@@ -12922,4 +12923,64 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get regEmptyDelegate => 'No attendance correction requests yet';
+=======
+  String get taskChecklistTitle => 'Checklist';
+
+  @override
+  String taskChecklistCount(int count) {
+    return '$count of 20 steps';
+  }
+
+  @override
+  String get taskChecklistAddStep => 'Add step';
+
+  @override
+  String taskChecklistStepLabel(int number) {
+    return 'Step $number';
+  }
+
+  @override
+  String get taskChecklistRemoveStep => 'Remove step';
+
+  @override
+  String get taskChecklistReorderStep => 'Drag to reorder';
+
+  @override
+  String get taskChecklistRequireAll => 'All steps before «Done»';
+
+  @override
+  String get taskChecklistRequireAllHint =>
+      'The delegate can finish the task only after checking every step';
+
+  @override
+  String taskChecklistDoneAt(String time) {
+    return 'Done $time';
+  }
+
+  @override
+  String taskChecklistStepsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps left. Check every step to finish the task',
+      one: '1 step left. Check every step to finish the task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskChecklistSharedHint =>
+      'Steps are for tasks sent to one delegate';
+
+  @override
+  String get taskChecklistMaxReached => '20 steps at most';
+
+  @override
+  String get taskChecklistSaveFailed => 'The step was not saved. Try again';
+
+  @override
+  String taskChecklistProgressLabel(int done, int total) {
+    return '$done of $total steps done';
+  }
+>>>>>>> origin/dev
 }

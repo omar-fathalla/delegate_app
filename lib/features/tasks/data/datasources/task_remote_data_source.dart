@@ -47,6 +47,17 @@ abstract class TaskRemoteDataSource {
   );
   Future<void> updateTask(String organizationId, TaskModel task);
 
+  /// TAS-1105: the assigned delegate ticks ([done]) or unticks one step.
+  /// Writes only `checklistDone.<itemId>` (server time, [by]) and
+  /// `checklistLastItem`, the shape the rules accept.
+  Future<void> setChecklistItemDone({
+    required String organizationId,
+    required String taskId,
+    required String itemId,
+    required bool done,
+    required String by,
+  });
+
   Future<void> deleteTask(String organizationId, String taskId);
   Future<TaskProof?> getTaskProof(
     String organizationId,
@@ -309,6 +320,30 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
         data['imagePaths'] = newPaths;
       }
     }
+    if (task.editedAt != null) {
+      // TAS-1105: the sender saved its content. Ticks of removed steps go,
+      // and a task left with no steps drops the checklist fields (the rules
+      // only let a delegate tick ids that are still in `checklistIds`).
+      final keep = {for (final item in task.checklist) item.id};
+      final before = await ref.get();
+      final beforeData = before.data() as Map<String, dynamic>?;
+      final done = beforeData?['checklistDone'];
+      if (task.checklist.isEmpty) {
+        if (beforeData?.containsKey('checklist') ?? false) {
+          data['checklist'] = FieldValue.delete();
+          data['checklistIds'] = FieldValue.delete();
+          data['requireAllChecklistItems'] = FieldValue.delete();
+          data['checklistDone'] = FieldValue.delete();
+          data['checklistLastItem'] = FieldValue.delete();
+        }
+      } else if (done is Map) {
+        for (final key in done.keys) {
+          if (key is String && !keep.contains(key)) {
+            data['checklistDone.$key'] = FieldValue.delete();
+          }
+        }
+      }
+    }
     await ref.update(data);
     final savedPaths = resolveTaskImagePaths(
       imagePath: task.imagePath,
@@ -321,6 +356,27 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
         await _deleteImageQuietly(oldPath);
       }
     }
+  }
+
+  @override
+  Future<void> setChecklistItemDone({
+    required String organizationId,
+    required String taskId,
+    required String itemId,
+    required bool done,
+    required String by,
+  }) async {
+    await _taskCollection(organizationId)
+        .doc(taskId)
+        .update(
+          TaskModel.checklistDoneUpdate(
+            itemId: itemId,
+            done: done,
+            by: by,
+            at: FieldValue.serverTimestamp(),
+            deleteSentinel: FieldValue.delete(),
+          ),
+        );
   }
 
   TaskProof _proofFromDoc(DocumentSnapshot snap) {
