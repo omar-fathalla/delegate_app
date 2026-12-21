@@ -6084,7 +6084,7 @@
   "sadNoFeedback": "لا توجد مقترحات أو شكاوى مسجلة حتى الآن",
   "sadWelcome": "أهلاً بك، {name}",
   "sadDelegatesCount": "{count, plural, other{{count} مندوب}}",
-  "sadStatsLoadFailed": "فشل تحميل الإحصائيات: {error}",
+  "sadStatsLoadFailed": "فشل تحميل الإحصائيات",
   "ppActionRequestCanceled": "تم إلغاء طلب التصوير.",
   "ppActionRequestCancelFailed": "تعذّر إلغاء طلب التصوير. جرّب تاني.",
   "ppActionPermissionDeleteFailed": "تعذّر حذف إذن التصوير. جرّب تاني.",

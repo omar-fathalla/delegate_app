@@ -12459,9 +12459,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String sadStatsLoadFailed(String error) {
-    return 'فشل تحميل الإحصائيات: $error';
-  }
+  String get sadStatsLoadFailed => 'فشل تحميل الإحصائيات';
 
   @override
   String get ppActionRequestCanceled => 'تم إلغاء طلب التصوير.';
