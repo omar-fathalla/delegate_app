@@ -5708,10 +5708,6 @@
       }
     }
   },
-  "hrShellLoginPortalBadge": "HR Portal",
-  "hrShellLoginAppSubtitle": "Delegate & Operations App",
-  "hrShellSelectOrganization": "Select organization",
-  "hrShellMultipleOrganizations": "You are registered in more than one organization. Choose one to continue.",
   "hrShellTimeAm": "AM",
   "hrShellTimePm": "PM",
   "hrShellTodayAttendance": "Today's attendance",

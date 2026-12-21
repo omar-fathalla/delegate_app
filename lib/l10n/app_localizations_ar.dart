@@ -6960,19 +6960,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get hrShellLoginPortalBadge => 'بوابة الموارد البشرية (HR Portal)';
-
-  @override
-  String get hrShellLoginAppSubtitle => 'تطبيق المندوب وإدارة العمليات';
-
-  @override
-  String get hrShellSelectOrganization => 'اختر المنظمة';
-
-  @override
-  String get hrShellMultipleOrganizations =>
-      'أنت مسجل في أكثر من منظمة. اختر للمتابعة.';
-
-  @override
   String get hrShellTimeAm => 'ص';
 
   @override
