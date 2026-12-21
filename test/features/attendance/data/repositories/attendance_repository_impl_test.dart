@@ -1464,5 +1464,140 @@ void main() {
       expect(mockRemote.sentOffline.length, 2);
       expect(mockQueue.pendingCount('u1'), 0);
     });
+
+    // --- TAS-983: a pass that stops on the network keeps what it sent ---
+    group('TAS-983: sent records stay in the offline history', () {
+      late AttendanceLocalDataSourceImpl realLocal;
+      late AttendanceRepositoryImpl repo;
+
+      setUp(() {
+        realLocal = AttendanceLocalDataSourceImpl(sharedPreferences: prefs);
+        repo = AttendanceRepositoryImpl(
+          remoteDataSource: mockRemote,
+          localDataSource: realLocal,
+          offlineQueue: mockQueue,
+          branchCache: branchCache,
+          captureTime: () => time,
+          hasConnection: () async => online,
+          newId: () => 'key-${++ids}-0000',
+        );
+      });
+
+      Future<void> queueInOutIn() async {
+        Future<void> inAt(int hour) async {
+          time = OfflineTimeCapture(
+            atMs: DateTime(2026, 11, 28, hour).millisecondsSinceEpoch,
+            trusted: true,
+            syncedAtMs: DateTime(2026, 11, 28, 7).millisecondsSinceEpoch,
+          );
+          await repo.checkIn(
+            'u1',
+            30.0449,
+            31.2357,
+            companyId: 'c1',
+            organizationId: 'org1',
+            deviceInfo: 'test',
+            branchName: 'فرع تجريبي',
+            branchId: 'b1',
+            branchOrganizationUID: 'org1',
+          );
+        }
+
+        await inAt(9);
+        time = OfflineTimeCapture(
+          atMs: DateTime(2026, 11, 28, 12).millisecondsSinceEpoch,
+          trusted: true,
+          syncedAtMs: DateTime(2026, 11, 28, 7).millisecondsSinceEpoch,
+        );
+        await repo.checkOut(
+          'key-1-0000',
+          30.0444,
+          31.2357,
+          userId: 'u1',
+          organizationId: 'org1',
+        );
+        await inAt(13);
+        expect(mockQueue.pendingCount('u1'), 3);
+      }
+
+      Future<List<Attendance>> offlineTab() async {
+        online = false;
+        final page = await repo.getHistoryPaginated('u1', '');
+        return page.getOrElse(() => throw 'left').items;
+      }
+
+      test('inA, outA sent, inB stops on the network: offline reload shows '
+          'A as sent (with its check-out) and B as waiting', () async {
+        await queueInOutIn();
+        online = true;
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          if (++calls == 3) throw const ServerFailure('unavailable');
+        };
+        final r = await repo.syncPendingAttendance(userId: 'u1');
+        expect(r, const Left(OfflineSyncStopped(sent: 2)));
+
+        final items = await offlineTab();
+        expect(items.map((i) => i.id), ['key-2-0000', 'key-1-0000']);
+        final a = items.firstWhere((i) => i.id == 'key-1-0000');
+        expect(a.isSynced, isTrue);
+        expect(a.checkOutTime, DateTime(2026, 11, 28, 12));
+        final b = items.firstWhere((i) => i.id == 'key-2-0000');
+        expect(b.isSynced, isFalse);
+        // The home screen reads the organization key: A is there too.
+        final home = await realLocal.getLastAttendanceHistory('org1', 'u1');
+        expect(home.single.id, 'key-1-0000');
+        expect(home.single.checkOutTime, DateTime(2026, 11, 28, 12));
+      });
+
+      test(
+        'no duplicates after the next pass and the online overwrite',
+        () async {
+          await queueInOutIn();
+          online = true;
+          var calls = 0;
+          mockRemote.sendOfflineActionStub = (a) async {
+            if (++calls == 3) throw const ServerFailure('unavailable');
+          };
+          await repo.syncPendingAttendance(userId: 'u1');
+          mockRemote.sendOfflineActionStub = null;
+          final second = await repo.syncPendingAttendance(userId: 'u1');
+          expect(second, const Right(AttendanceSyncOutcome(sent: 1)));
+
+          var items = await offlineTab();
+          expect(items.map((i) => i.id), ['key-2-0000', 'key-1-0000']);
+          expect(items.every((i) => i.isSynced), isTrue);
+
+          // A record cached twice by id stays one record.
+          await realLocal.cacheAttendance(
+            (items.last as AttendanceModel),
+            '',
+            'u1',
+          );
+          items = await offlineTab();
+          expect(items.length, 2);
+        },
+      );
+
+      test('check-in sent, its check-out still queued: offline reload shows '
+          'the check-in sent and the check-out waiting', () async {
+        await queueInOutIn();
+        online = true;
+        var calls = 0;
+        mockRemote.sendOfflineActionStub = (a) async {
+          if (++calls == 2) throw const ServerFailure('unavailable');
+        };
+        final r = await repo.syncPendingAttendance(userId: 'u1');
+        expect(r, const Left(OfflineSyncStopped(sent: 1)));
+
+        final items = await offlineTab();
+        final a = items.firstWhere((i) => i.id == 'key-1-0000');
+        // Check-out still waiting: merged from the queue, not synced.
+        expect(a.checkOutTime, DateTime(2026, 11, 28, 12));
+        expect(a.isSynced, isFalse);
+        expect(items.where((i) => i.id == 'key-1-0000').length, 1);
+        expect(items.any((i) => i.id == 'key-2-0000'), isTrue);
+      });
+    });
   });
 }
