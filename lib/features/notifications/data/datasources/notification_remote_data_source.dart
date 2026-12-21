@@ -376,12 +376,18 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
         // 4. Parallel Company and Role broadcast queries
         final roleQueries = <Future<QuerySnapshot>>[];
         if (userCompanyId != null && userCompanyId.isNotEmpty) {
-          roleQueries.add(
-            _collection
-                .where('delegateUid', isEqualTo: 'company_$userCompanyId')
-                .limit(30)
-                .get(),
-          );
+          // TAS-1092: company_<co> carries penalty summaries for company
+          // staff (HR, company admin / supervisor, accountant); a delegate
+          // never reads it and the rules refuse a delegate token. Not
+          // limited to isSupervisorOrAdmin: that leaves out hr / accountant.
+          if (!isDelegate) {
+            roleQueries.add(
+              _collection
+                  .where('delegateUid', isEqualTo: 'company_$userCompanyId')
+                  .limit(30)
+                  .get(),
+            );
+          }
           // Only supervisors and admins receive supervisor-specific and all_company_supervisors broadcasts
           if (isSupervisorOrAdmin) {
             roleQueries.add(

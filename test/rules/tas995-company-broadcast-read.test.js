@@ -45,6 +45,9 @@ before(async () => {
       delegateUid: `company_${CO}`, companyUID: CO, companyId: CO, title: "Fake company broadcast",
       type: "general", isRead: false, readBy: [], fake: true,
     });
+    await setDoc(doc(db, "notifications/tas1092-dlg-co"), {
+      delegateUid: `delegates_${CO}`, companyId: CO, title: "Fake delegates broadcast", type: "general", fake: true,
+    });
     await setDoc(doc(db, "notifications/tas995-co2"), {
       delegateUid: `company_${CO2}`, companyUID: CO2, companyId: CO2, title: "Fake other company", type: "general", fake: true,
     });
@@ -75,6 +78,25 @@ describe("TAS-995: company broadcast company_<co> list query", () => {
     assertSucceeds(updateDoc(doc(staff("hr"), "notifications/tas995-co"), {readBy: arrayUnion("hr")})));
   test("DENY hr sets the doc-wide isRead on the shared broadcast", () =>
     assertDeniedByRule(updateDoc(doc(staff("hr"), "notifications/tas995-co"), {isRead: true})));
-  // Delegate tokens keep their old path; their list of company_<co> is a
-  // separate finding (refused by the budget on dev too), not covered here.
+});
+
+// TAS-1092: company_<co> holds penalty summaries for company staff
+// (penalty_remote_data_source.dart, confidential penalties included), so a
+// delegate token never reads it, its own company or another. Before the fix
+// the delegate list and get ran canReadNotificationGeneral into the
+// 1000-expression budget (refused by the budget, not by a rule).
+const dlgToken = (id, co) => as(`dlg-${id}`, {
+  role: "delegate", delegateId: id, delegateIds: [id], orgId: O1, companyId: co,
+  phones: [], firebase: {sign_in_provider: "custom"},
+});
+describe("TAS-1092: delegate token on company_<co>", () => {
+  for (const [label, co] of [["same company", CO], ["other company", CO2]]) {
+    test(`DENY delegate (${label}) lists company_<co> by rule`, () =>
+      assertDeniedByRule(listCo(dlgToken("d1", co), CO)));
+    test(`DENY delegate (${label}) gets the company_<co> doc by rule`, () =>
+      assertDeniedByRule(getDoc(doc(dlgToken("d1", co), "notifications/tas995-co"))));
+  }
+  test("ALLOW delegate still lists its company's delegates_<co> broadcast", () =>
+    assertSucceeds(getDocs(query(collection(dlgToken("d1", CO), "notifications"),
+      where("delegateUid", "==", `delegates_${CO}`), limit(30)))));
 });

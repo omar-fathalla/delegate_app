@@ -1896,7 +1896,13 @@ return signedIn() && (resource.data.get('delegateUid', '') in ['all', 'delegates
 ? (isCompanyBroadcastTarget()
 ? canReadCompanyBroadcastStaff(userRole())
 : canReadNotificationStaff(userRole()))
+: isDelegate()
+? canReadDelegatesCompanyBroadcast()
 : canReadNotificationGeneral());
+}
+function canReadDelegatesCompanyBroadcast() {
+return !isPrivilegedStaffAlert()
+&& delegateInCompany(resource.data.delegateUid.replace('^delegates_', ''));
 }
 function isCompanyBroadcastTarget() {
 let t = resource.data.get('delegateUid', '');
@@ -1931,7 +1937,6 @@ return p is string && p != '' && resource.data.get('phoneNumber', '') == p;
 }
 function canReadNotificationGeneral() {
 let co = callerCompany();
-let dlg = isDelegate();
 let cs = isCompanyScopedStaff();
 let csc = companyScoped();
 let r = userRole();
@@ -1941,8 +1946,6 @@ isGlobalStaff()
 !isPrivilegedStaffAlert() && (
 resource.data.get('delegateUid', '') == 'all'
 || resource.data.get('delegateUid', '') == 'delegates'
-|| (dlg && resource.data.get('delegateUid', '') == 'delegates_' + co)
-|| (dlg && resource.data.get('delegateUid', '') == 'company_' + co)
 || (cs && resource.data.delegateUid == 'company_' + co)
 || (cs && resource.data.delegateUid == 'supervisor_' + co)
 || (cs && resource.data.delegateUid == 'all_company_supervisors' && csc)
@@ -2057,7 +2060,7 @@ allow read: if canReadCompanySupervisorBroadcast();
 function delegateTokenBroadcastTarget() {
 let t = resource.data.get('delegateUid', '');
 return t is string && (t in ['all', 'delegates']
-|| t.matches('^(delegates_|company_).+'));
+|| t.matches('^delegates_.+'));
 }
 allow read: if (staffToken() || delegateTokenBroadcastTarget()) && canReadNotification();
 allow create: if canCreateNotification();
