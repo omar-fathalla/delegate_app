@@ -11,6 +11,11 @@ class PhotoPermissionInitial extends PhotoPermissionState {}
 
 class PhotoPermissionLoading extends PhotoPermissionState {}
 
+/// TAS-978: a permission request is on its way. Not a list load: screens
+/// keep the list they show (no spinner). It also sits between two results,
+/// so a second failure with the same text still reaches the listener.
+class PhotoPermissionRequestInProgress extends PhotoPermissionState {}
+
 class PhotoPermissionUploadInProgress extends PhotoPermissionState {}
 
 class PhotoPermissionsLoaded extends PhotoPermissionState {
@@ -122,10 +127,18 @@ class PhotoPermissionActionFailure extends PhotoPermissionState {
   /// (TAS-1065). Null keeps [message].
   final PhotoPermissionActionResult? action;
 
-  const PhotoPermissionActionFailure({required this.message, this.action});
+  /// TAS-978: set when the server was not reached, so screens show the
+  /// network line in the app language instead of the Arabic [message].
+  final ServerUnreachableReason? unreachable;
+
+  const PhotoPermissionActionFailure({
+    required this.message,
+    this.action,
+    this.unreachable,
+  });
 
   @override
-  List<Object?> get props => [message, action];
+  List<Object?> get props => [message, action, unreachable];
 }
 
 class PhotoDeleteSuccess extends PhotoPermissionState {}

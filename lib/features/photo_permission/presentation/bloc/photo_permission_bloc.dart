@@ -241,7 +241,8 @@ class PhotoPermissionBloc
     RequestPermissionRequested event,
     Emitter<PhotoPermissionState> emit,
   ) async {
-    emit(PhotoPermissionLoading());
+    // TAS-978: not PhotoPermissionLoading: the screens keep their list.
+    emit(PhotoPermissionRequestInProgress());
     final result = await requestPhotoPermission(
       RequestPhotoPermissionParams(
         organizationUID: event.organizationUID,
@@ -258,10 +259,21 @@ class PhotoPermissionBloc
     );
     result.fold(
       (failure) => emit(
-        PhotoPermissionError(
-          message: failure.message,
-          alreadyExists: failure is PhotoPermissionExistsFailure,
-        ),
+        failure is PhotoPermissionExistsFailure
+            // TAS-856: snackbar plus a reload of the list.
+            ? PhotoPermissionError(
+                message: failure.message,
+                alreadyExists: true,
+              )
+            // TAS-978: any other refusal is a snackbar over the list, never
+            // the full error view.
+            : PhotoPermissionActionFailure(
+                message: failure.message,
+                action: PhotoPermissionActionResult.requested,
+                unreachable: failure is ServerUnreachableFailure
+                    ? failure.reason
+                    : null,
+              ),
       ),
       // TAS-856: no text here; with `requested` the screens show their own
       // translated line (photoReqSent).
