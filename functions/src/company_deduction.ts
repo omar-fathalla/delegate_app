@@ -22,9 +22,8 @@
  * Deploy: functions:tashil-mobile-notifications:approveCompanyDeductionRequest,
  *         functions:tashil-mobile-notifications:settleCompanyBalance
  */
-import * as admin from "firebase-admin";
+import {DocumentData, FieldValue, Firestore, getFirestore, Timestamp, Transaction} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {approverRoleFromClaims, reasonMessage} from "./approve_delegate_documents_logic";
 import {ApprovalError, ApprovalExtras} from "./delegate_approval_tx";
 import {Blocked, approveNewDelegateOnServer, runAutoApproveFollowUps} from "./paymob_auto_approve";
@@ -48,7 +47,7 @@ import {
 } from "./subscription_logic";
 import {requestTypeOf} from "./request_type";
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 type Data = Record<string, unknown>;
 
 const opts = {timeoutSeconds: 120, memory: "256MB" as const};
@@ -117,7 +116,7 @@ function billingItems(requestId: string, data: Data, quote: Quote): BillingInput
 export function companyDeductionExtras(
   db: Db,
   input: {requestId: string; quote: Quote; billing: BillingInput; now: Date},
-): (tx: admin.firestore.Transaction, req: admin.firestore.DocumentData) => Promise<ApprovalExtras> {
+): (tx: Transaction, req: DocumentData) => Promise<ApprovalExtras> {
   return async (tx, req) => {
     if (!isCompanyDeduction(req)) throw new DeductionError("not_company_deduction");
     if (str(req.paymentStatus) === "paid") throw new DeductionError("not_payable");
@@ -411,7 +410,7 @@ export const approveCompanyDeductionRequest = functions
     if (!requestId || requestId.includes("/")) {
       throw new functions.https.HttpsError("invalid-argument", "بيانات الطلب غير مكتملة.", {reason: "bad_request_id"});
     }
-    const db = admin.firestore();
+    const db = getFirestore();
     try {
       return await approveCompanyDeduction(db, requestId, {uid, name: await callerName(db, uid)});
     } catch (e) {
@@ -458,7 +457,7 @@ export const settleCompanyBalance = functions
       throw new functions.https.HttpsError("invalid-argument", "بيانات التحصيل غير مكتملة.", {reason: "bad_input"});
     }
     const note = str(d.note).slice(0, 300);
-    const db = admin.firestore();
+    const db = getFirestore();
     try {
       const r = await settleCompanyBalanceTx(db, {companyUID, expectedBalanceCents: expected, note},
         {uid, name: await callerName(db, uid)});

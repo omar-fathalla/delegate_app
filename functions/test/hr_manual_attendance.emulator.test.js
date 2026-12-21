@@ -4,6 +4,8 @@
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore \
  *     --project demo-tas395 "node --test functions/test/hr_manual_attendance.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -13,10 +15,9 @@ const CO = "seed-fake-tas395-co";
 const H = 3600 * 1000;
 
 test("HR adds a manual session; others and bad input are refused", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas395"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas395"});
   const {hrAddManualAttendance} = require("../lib/hr_manual_attendance");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   await db.doc(`organizations/${ORG}/branches/b1`).set({name: "Fake Alpha", organizationUID: ORG});
   await db.doc(`organizations/${ORG}/companies/${CO}/delegates/d1`).set({status: "active"});
@@ -101,7 +102,7 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
     ctx("adm1"))), "day_has_session");
   // A real session left open the evening before 12 Nov: refused (open_session).
   await db.doc("attendance_logs/tas395-open").set({delegateId: "d1", type: "check_in", companyId: CO,
-    timestamp: admin.firestore.Timestamp.fromMillis(Date.UTC(2026, 10, 11, 19))});
+    timestamp: Timestamp.fromMillis(Date.UTC(2026, 10, 11, 19))});
   assert.equal(await reasonOf(hrAddManualAttendance.run(req({day: "2026-11-12"}), ctx("adm1"))), "open_session");
   // The next day by the company admin, and a later day by a super admin: accepted.
   assert.equal((await hrAddManualAttendance.run(req({day: "2026-11-13", checkOutMinutes: 15 * 60}),
@@ -109,7 +110,7 @@ test("HR adds a manual session; others and bad input are refused", {skip: !live}
   assert.equal((await hrAddManualAttendance.run(req({day: "2026-11-14", branchId: ""}), ctx("sa1"))).ok, true);
   assert.equal((await db.collection("attendance_logs").where("delegateId", "==", "d1").get()).size, 7);
 
-  const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
+  const ts = (ms) => Timestamp.fromMillis(ms);
   // A legacy record keyed by userId only, in this company (payroll counts it): refused.
   await db.doc("attendance_logs/tas395-legacy").set({userId: "d1", type: "check_in", companyId: CO,
     timestamp: ts(Date.UTC(2026, 10, 16, 6)), checkOutTime: ts(Date.UTC(2026, 10, 16, 9))});

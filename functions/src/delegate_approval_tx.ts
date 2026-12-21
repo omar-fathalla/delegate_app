@@ -21,7 +21,7 @@
  * returns the extra writes plus fields for the request and the activated
  * delegate docs (the billing of a company_deduction approval).
  */
-import * as admin from "firebase-admin";
+import {DocumentData, DocumentReference, Firestore, Transaction, UpdateData} from "firebase-admin/firestore";
 import {FieldValue} from "firebase-admin/firestore";
 import {
   ApproverRole,
@@ -43,7 +43,7 @@ import {
 } from "./approve_delegate_documents_logic";
 import {requestTypeOf} from "./request_type";
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 
 export type ApprovalActor =
   | {kind: "staff"; role: ApproverRole; uid: string}
@@ -53,8 +53,8 @@ export type ApprovalActor =
 /** TAS-711: what beforeWrites adds to the approval (see the file header). */
 export interface ApprovalExtras {
   write: () => void;
-  requestFields: admin.firestore.UpdateData<admin.firestore.DocumentData>;
-  delegateFields: admin.firestore.UpdateData<admin.firestore.DocumentData>;
+  requestFields: UpdateData<DocumentData>;
+  delegateFields: UpdateData<DocumentData>;
 }
 
 /** A refused approval: reason (approve_delegate_documents_logic reasons) + context. */
@@ -85,13 +85,13 @@ function fail(reason: string, extra: Record<string, unknown> = {}): never {
  */
 export async function approveRequestTx(
   db: Db,
-  tx: admin.firestore.Transaction,
+  tx: Transaction,
   input: {
     requestId: string;
     organizationUIDs: string[];
     reviewerName: string;
     actor: ApprovalActor;
-    beforeWrites?: (tx: admin.firestore.Transaction, req: admin.firestore.DocumentData) => Promise<ApprovalExtras>;
+    beforeWrites?: (tx: Transaction, req: DocumentData) => Promise<ApprovalExtras>;
   },
 ): Promise<ApprovalResult> {
   const {requestId, organizationUIDs, reviewerName, actor} = input;
@@ -154,7 +154,7 @@ export async function approveRequestTx(
       (ownSnap?.docs ?? []).filter((d) => !targetPaths.has(d.ref.path)).map((d) => d.data() || {}),
       requestNid)
     : requestNid;
-  const updates: Array<[admin.firestore.DocumentReference, admin.firestore.UpdateData<admin.firestore.DocumentData>]> = [];
+  const updates: Array<[DocumentReference, UpdateData<DocumentData>]> = [];
   let flipped = 0;
   let stamped = 0;
   const stampPaths = new Set<string>();
@@ -176,7 +176,7 @@ export async function approveRequestTx(
     if (!subscriptionBound(requestId, req, d)) fail("subscription_mismatch", {organizationUID: org});
     flipped += plan.flipped;
     const bound = boundProfileFields(req, nationalId, d, urls);
-    const u: admin.firestore.UpdateData<admin.firestore.DocumentData> = {
+    const u: UpdateData<DocumentData> = {
       ...bound.set,
       ...plan.update,
       updatedAt: FieldValue.serverTimestamp(),

@@ -8,7 +8,9 @@
 const {test, before, after} = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("crypto");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getAuth} = require("../../functions/node_modules/firebase-admin/lib/auth");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 const PHONE = "01011113333";
 const NID = "29002021234567";
@@ -19,13 +21,13 @@ const PATH = `organizations/o1/companies/c1/delegates/${ID}`;
 let fn; let fs; let auth;
 before(async () => {
   fn = require("../../functions/lib/index.js");
-  fs = admin.firestore(); auth = admin.auth();
+  fs = getFirestore(); auth = getAuth();
   await fs.doc("organizations/o1").set({name: "O1"});
   await fs.doc("organizations/o1/companies/c1").set({name: "C1"});
   await fs.doc(PATH).set({uid: ID, phoneNumber: PHONE, nationalityID: NID, organizationUID: "o1",
     companyUID: "c1", status: "active", fullName: "E2E dlg Delegate"});
 });
-after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 async function login(payload) {
   try {

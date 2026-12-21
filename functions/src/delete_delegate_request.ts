@@ -24,7 +24,9 @@
  *   functions:tashil-mobile-notifications:onDeleteDelegateRequestCreated
  *   functions:tashil-mobile-notifications:approveDelegateDeleteRequest
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {getAuth} from "firebase-admin/auth";
+import {DocumentReference, FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   DeleteApprover,
@@ -46,10 +48,9 @@ import {
   RequestNotification,
 } from "./delete_delegate_request_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
-type Db = admin.firestore.Firestore;
-const FieldValue = admin.firestore.FieldValue;
+type Db = Firestore;
 
 const CODE_FOR: Record<string, functions.https.FunctionsErrorCode> = {
   not_approver: "permission-denied",
@@ -73,9 +74,9 @@ export async function findCompanyDelegateCopies(
   db: Db,
   uid: string,
   companyUid: string,
-): Promise<admin.firestore.DocumentReference[]> {
+): Promise<DocumentReference[]> {
   if (!uid || !companyUid) return [];
-  const found = new Map<string, admin.firestore.DocumentReference>();
+  const found = new Map<string, DocumentReference>();
   const orgs = await db.collection("organizations").select().get();
   const refs = orgs.docs.map((o) =>
     db.doc(`organizations/${o.id}/companies/${companyUid}/delegates/${uid}`));
@@ -130,7 +131,7 @@ export const onDeleteDelegateRequestCreated = functions
     if (!isDeleteRequest(req) || String(req.status ?? "") !== "pending") return null;
     if (req.deleteCheck != null) return null;
     const requestId = String(context.params.requestId);
-    const db = admin.firestore();
+    const db = getFirestore();
     const uid = deleteTargetUid(req, requestId);
     const copies = await findCompanyDelegateCopies(db, uid, requestCompanyUid(req));
     const orgs = copies.length ? approverOrgsFromCopies(copies.map((r) => r.path)) : [];
@@ -181,7 +182,7 @@ async function knownDelegateCompanies(db: Db, uid: string): Promise<string[]> {
   const u = (await db.collection("users").doc(uid).get()).data() || {};
   add(u.companyUID); add(u.companyId); add(u.companyIds);
   try {
-    const claims = (await admin.auth().getUser(uid)).customClaims || {};
+    const claims = (await getAuth().getUser(uid)).customClaims || {};
     add(claims.companyId); add(claims.companyIds);
   } catch (e) {
     // No auth user (or no access): the users doc is enough.
@@ -280,7 +281,7 @@ export const approveDelegateDeleteRequest = functions
     }
     const {requestId, approve, reason} = parsed.value;
     const callerUid = ctx.auth.uid;
-    const db = admin.firestore();
+    const db = getFirestore();
     const reqRef = db.collection("delegate_requests").doc(requestId);
 
     const snap = await reqRef.get();

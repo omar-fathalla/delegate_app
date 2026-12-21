@@ -42,6 +42,9 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore} = require("firebase-admin/firestore");
 
 const PROD = "practice-firebase-72df1";
 
@@ -76,12 +79,12 @@ function checkProject(o) {
   }
 }
 
-async function rollback(admin, o, log) {
+async function rollback(o, log) {
   const rows = JSON.parse(fs.readFileSync(o.rollback, "utf8"));
   if (rows.project && rows.project !== o.project) throw new Error(`backup is for ${rows.project}, not ${o.project}`);
   let restored = 0; let conflicts = 0;
   for (const r of rows.rows || rows) {
-    const u = await admin.auth().getUser(r.uid).catch(() => null);
+    const u = await getAuth().getUser(r.uid).catch(() => null);
     if (!u) { log(`  missing ${mask(r.uid)}`); continue; }
     const now = u.customClaims || {};
     if (r.after && JSON.stringify(now) !== JSON.stringify(r.after) && !o.force) {
@@ -89,7 +92,7 @@ async function rollback(admin, o, log) {
       log(`  conflict ${mask(r.uid)}: claims changed since the apply (use --force to restore anyway)`);
       continue;
     }
-    await admin.auth().setCustomUserClaims(r.uid, r.before && Object.keys(r.before).length ? r.before : null);
+    await getAuth().setCustomUserClaims(r.uid, r.before && Object.keys(r.before).length ? r.before : null);
     restored++;
   }
   log(`rolled back ${restored} accounts, conflicts ${conflicts}, from ${path.basename(o.rollback)}`);
@@ -100,14 +103,13 @@ async function run(argv, deps = {}) {
   const o = parseArgs(argv);
   checkProject(o);
   const log = deps.log || ((m) => { if (!o.quiet) console.log(m); });
-  const admin = deps.admin || require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: o.project});
+  if (!getApps().length) initializeApp({projectId: o.project});
   const L = require("../lib/staff_claims_sync_logic");
-  const db = admin.firestore();
+  const db = getFirestore();
   fs.mkdirSync(o.out, {recursive: true, mode: 0o700});
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 
-  if (o.rollback) return rollback(admin, o, log);
+  if (o.rollback) return rollback(o, log);
   log(`project: ${o.project}   mode: ${o.apply ? "APPLY (writes claims)" : "DRY-RUN (read only)"}`);
 
   const allow = new Set(o.allowFile ? JSON.parse(fs.readFileSync(o.allowFile, "utf8")) : []);
@@ -118,7 +120,7 @@ async function run(argv, deps = {}) {
 
   const authUsers = new Map();
   for (let i = 0; i < staff.length; i += 100) {
-    const res = await admin.auth().getUsers(staff.slice(i, i + 100).map((d) => ({uid: d.id})));
+    const res = await getAuth().getUsers(staff.slice(i, i + 100).map((d) => ({uid: d.id})));
     res.users.forEach((u) => authUsers.set(u.uid, u));
   }
 
@@ -180,10 +182,10 @@ async function run(argv, deps = {}) {
   let done = 0;
   for (const r of toSet) {
     // Fresh read right before the write, so nothing set meanwhile is lost.
-    const before = (await admin.auth().getUser(r.uid)).customClaims || {};
+    const before = (await getAuth().getUser(r.uid)).customClaims || {};
     const after = L.mergeStaffClaims(before, r.want);
     backup.rows.push({uid: r.uid, before, after});
-    await admin.auth().setCustomUserClaims(r.uid, after);
+    await getAuth().setCustomUserClaims(r.uid, after);
     done++;
   }
   const backupFile = path.join(o.out, `backup-claims-${o.project}-${stamp}.json`);
@@ -191,7 +193,7 @@ async function run(argv, deps = {}) {
 
   let verified = 0;
   for (const r of toSet) {
-    const c = (await admin.auth().getUser(r.uid)).customClaims || {};
+    const c = (await getAuth().getUser(r.uid)).customClaims || {};
     if (L.claimsWritten(c, r.want)) verified++;
   }
   log(`\nAPPLIED: ${done} accounts, read back OK: ${verified}/${toSet.length}`);

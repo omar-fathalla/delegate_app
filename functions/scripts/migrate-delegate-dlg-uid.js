@@ -39,6 +39,9 @@
  */
 "use strict";
 
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const common = require("./p0-common");
@@ -219,10 +222,9 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   args.project = common.assertTarget(args);
   const L = loadLogic();
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: args.project});
-  const db = admin.firestore();
-  const auth = admin.auth();
+  if (!getApps().length) initializeApp({projectId: args.project});
+  const db = getFirestore();
+  const auth = getAuth();
   if (args.revert) await revert(args, db, auth);
   else await migrate(args, db, auth, L);
 }

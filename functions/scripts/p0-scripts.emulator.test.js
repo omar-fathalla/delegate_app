@@ -5,7 +5,9 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("firebase-admin");
+const {deleteApp, getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {GeoPoint, getFirestore, Timestamp} = require("firebase-admin/firestore");
 const common = require("./p0-common");
 const {purge} = require("./purge-password-fields");
 const {run} = require("./revoke-and-force-reset");
@@ -38,8 +40,8 @@ test("guards: allow-list, normalized; prod and look-alikes refused", () => {
 });
 
 test("purge, revoke+reset and role counts on emulators", {skip: !live}, async () => {
-  admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore(); const auth = admin.auth();
+  initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore(); const auth = getAuth();
   await auth.createUser({uid: "sa", email: "sa@e.test"});
   await auth.createUser({uid: "hr", email: "hr@e.test"});
   await db.doc("users/sa").set({role: "super-admin", email: "sa@e.test", password: "x"});
@@ -63,7 +65,7 @@ test("purge, revoke+reset and role counts on emulators", {skip: !live}, async ()
   assert.equal((await db.collection("mail").get()).size, 1);
 
   assert.deepEqual(await counts(db), {total: 3, byRole: {"super-admin": 1, "hr": 1, "delegate": 1}});
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(getApps().map((a) => deleteApp(a)));
 });
 
 // TAS-224: penalty organizationId backfill.
@@ -80,8 +82,8 @@ test("penalty org resolution: branch first, unique company, never a guess", () =
 });
 
 test("penalty org backfill on the emulator: dry run writes nothing, apply fills only the gap", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   await db.doc("organizations/oA/companies/c1").set({name: "fake"});
   await db.doc("organizations/oA/companies/cM").set({name: "fake"});
   await db.doc("organizations/oB/companies/cM").set({name: "fake"});
@@ -124,8 +126,8 @@ test("users company resolution: one company only, field roles only", () => {
 });
 
 test("users company backfill on the emulator: dry run writes nothing, apply fills only the gap", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   await db.doc("organizations/oA/companies/c1/delegates/u-fill").set({fullName: "fake"});
   await db.doc("organizations/oA/companies/c1/delegates/u-multi").set({fullName: "fake"});
   await db.doc("organizations/oA/companies/c2/delegates/u-multi").set({fullName: "fake"});
@@ -166,12 +168,12 @@ test("delegate date classification: only docs with no date get createdAt", () =>
 });
 
 test("delegate createdAt backfill on the emulator: dry run writes nothing, apply uses createTime", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   const base = "organizations/oD/companies/cD/delegates";
   await db.doc(`${base}/d-none`).set({fullName: "fake"});
   await db.doc(`${base}/d-upload`).set({fullName: "fake", documents: [{uploadedAt: "2020-01-01T00:00:00.000"}]});
-  const keep = admin.firestore.Timestamp.fromDate(new Date("2024-05-05T00:00:00Z"));
+  const keep = Timestamp.fromDate(new Date("2024-05-05T00:00:00Z"));
   await db.doc(`${base}/d-keep`).set({fullName: "fake", createdAt: keep});
   await db.doc(`${base}/d-hired`).set({fullName: "fake", hiredAt: "2024-01-01"});
   await db.doc("delegates/top-level").set({fullName: "fake"});
@@ -186,9 +188,9 @@ test("delegate createdAt backfill on the emulator: dry run writes nothing, apply
   assert.ok(dry.noDate >= 1 && dry.fromUploadedAt >= 1);
   assert.equal(run.updated, dry.noDate + dry.fromUploadedAt);
   const none = await db.doc(`${base}/d-none`).get();
-  assert.ok(none.get("createdAt") instanceof admin.firestore.Timestamp);
+  assert.ok(none.get("createdAt") instanceof Timestamp);
   assert.equal(none.get("createdAt").toMillis(), none.createTime.toMillis());
-  assert.ok((await db.doc(`${base}/d-upload`).get()).get("createdAt") instanceof admin.firestore.Timestamp);
+  assert.ok((await db.doc(`${base}/d-upload`).get()).get("createdAt") instanceof Timestamp);
   assert.equal((await db.doc(`${base}/d-keep`).get()).get("createdAt").toMillis(), keep.toMillis());
   assert.equal((await db.doc(`${base}/d-hired`).get()).get("createdAt"), undefined);
   assert.equal((await db.doc("delegates/top-level").get()).get("createdAt"), undefined);
@@ -214,10 +216,10 @@ test("ghost classification: identity, then state, else ghost; field lists match 
 });
 
 test("ghost cleanup on the emulator: dry run deletes nothing, apply backs up then deletes ghosts only", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   const base = "organizations/oG/companies/cG/delegates";
-  await db.doc(`${base}/g-1`).set({boundDeviceId: "dev1", createdAt: admin.firestore.Timestamp.now()});
+  await db.doc(`${base}/g-1`).set({boundDeviceId: "dev1", createdAt: Timestamp.now()});
   await db.doc(`${base}/g-2`).set({deviceModel: "M31"});
   await db.doc(`${base}/real`).set({fullName: "Fake", status: "active"});
   await db.doc(`${base}/state`).set({status: "pending", boundDeviceId: "d"});
@@ -247,11 +249,11 @@ test("ghost cleanup on the emulator: dry run deletes nothing, apply backs up the
 
 // TAS-440: per-doc guarded delete, honest counts, rollback.
 test("ghost cleanup: a doc changed after the read is skipped and counted; rollback restores without overwriting", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   const base = "organizations/oR/companies/cR/delegates";
-  const ts = admin.firestore.Timestamp.fromMillis(1700000000000);
-  await db.doc(`${base}/r-1`).set({boundDeviceId: "d1", createdAt: ts, loc: new admin.firestore.GeoPoint(30, 31)});
+  const ts = Timestamp.fromMillis(1700000000000);
+  await db.doc(`${base}/r-1`).set({boundDeviceId: "d1", createdAt: ts, loc: new GeoPoint(30, 31)});
   await db.doc(`${base}/r-2`).set({boundDeviceId: "d2"});
   const [s1, s2] = await Promise.all([db.doc(`${base}/r-1`).get(), db.doc(`${base}/r-2`).get()]);
   await db.doc(`${base}/r-2`).update({boundDeviceId: "d2b"}); // changed after the read
@@ -299,9 +301,9 @@ test("roleless users classification: allow-list, photo vs delegate doc, roles ke
 });
 
 test("roleless users cleanup on the emulator: dry run, backup, delete only safe docs, rollback", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
-  const now = admin.firestore.Timestamp.now();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
+  const now = Timestamp.now();
   const del = (co, id, data) => db.doc(`organizations/oU/companies/${co}/delegates/${id}`).set(data);
   await del("c1", "u-match", {fullName: "A", photoURL: "https://x/a"});
   await del("c1", "u-docs", {fullName: "B", documents: [{documentKey: "personalPhoto", documentURL: "https://x/b"}]});
@@ -366,8 +368,8 @@ test("ghost classification by live copies: none, live with uid, live without uid
 });
 
 test("ghost cleanup on the emulator: live copy without uid is kept; related docs backed up; rollback only what this run deleted", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   const fs = require("fs"); const p = require("path"); const os = require("os");
   const A = "organizations/oL/companies/cA/delegates"; const B = "organizations/oL/companies/cB/delegates";
   await db.doc(`${A}/moved`).set({fullName: "Moved", phoneNumber: "010", status: "active"}); // live, no uid
@@ -407,8 +409,8 @@ test("ghost cleanup on the emulator: live copy without uid is kept; related docs
 });
 
 test("guarded delete: a doc someone else deleted first is alreadyGone and rollback does not bring it back", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   const fs = require("fs"); const p = require("path"); const os = require("os");
   const base = "organizations/oN/companies/cN/delegates";
   await db.doc(`${base}/n-1`).set({boundDeviceId: "a"});
@@ -429,8 +431,8 @@ test("guarded delete: a doc someone else deleted first is alreadyGone and rollba
 // TAS-440 follow-ups (Grok 13:43): related only for deleted ghosts, non-nested
 // live copies, a failed log append.
 test("ghost follow-ups: related restored only for deleted ghosts; non-nested live copy keeps the ghost; log failure is reported", {skip: !live}, async () => {
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-p0-scripts"});
+  const db = getFirestore();
   const fs = require("fs"); const p = require("path"); const os = require("os");
   const B = "organizations/oF/companies/cF/delegates";
   // Non-nested live copy without uid: its nested ghost is kept.

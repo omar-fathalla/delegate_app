@@ -23,7 +23,8 @@
  * Deploy (named only, tashil-dev first):
  *   functions:tashil-mobile-notifications:deleteDelegateFromAllChains
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {DocumentReference, DocumentSnapshot, FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   deleteAllChainsCaller,
@@ -35,10 +36,10 @@ import {
   requestToDelete,
 } from "./delete_delegate_all_chains_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
-type Db = admin.firestore.Firestore;
-type Ref = admin.firestore.DocumentReference;
+type Db = Firestore;
+type Ref = DocumentReference;
 const GET_ALL_LIMIT = 300;
 
 const CODE_FOR: Record<string, functions.https.FunctionsErrorCode> = {
@@ -54,8 +55,8 @@ function fail(reason: string): never {
     deleteAllChainsMessage(reason), {reason});
 }
 
-async function getAll(db: Db, refs: Ref[]): Promise<admin.firestore.DocumentSnapshot[]> {
-  const out: admin.firestore.DocumentSnapshot[] = [];
+async function getAll(db: Db, refs: Ref[]): Promise<DocumentSnapshot[]> {
+  const out: DocumentSnapshot[] = [];
   for (let i = 0; i < refs.length; i += GET_ALL_LIMIT) {
     const part = refs.slice(i, i + GET_ALL_LIMIT);
     if (part.length) out.push(...await db.getAll(...part));
@@ -94,7 +95,7 @@ export const deleteDelegateFromAllChains = functions
     const caller = deleteAllChainsCaller(ctx.auth.token, organizationUID);
     if (!caller) fail("not_allowed");
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const [orgSnap, companySnap, ownCopy] = await Promise.all([
       db.doc(`organizations/${organizationUID}`).get(),
       db.doc(`organizations/${organizationUID}/companies/${companyUID}`).get(),
@@ -132,7 +133,7 @@ export const deleteDelegateFromAllChains = functions
     const callerName = callerDoc.displayName ?? callerDoc.fullName ?? callerDoc.name;
     const message = deletedDelegateMessage(
       String(delegate.fullName ?? "").trim(), String(delegate.delegatePublicId ?? "").trim(), reason);
-    const ts = admin.firestore.FieldValue.serverTimestamp();
+    const ts = FieldValue.serverTimestamp();
     batch.set(db.collection(`organizations/${organizationUID}/companies/${companyUID}/notifications`).doc(), {
       message,
       organizationId: organizationUID,

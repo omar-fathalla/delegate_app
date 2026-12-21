@@ -1,4 +1,5 @@
-import * as admin from "firebase-admin";
+import {getAuth} from "firebase-admin/auth";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import {appCheckEnforced, logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {DelegatePhoneLinkError, ensureDelegatePhone, moveDelegatePhone, storeDelegateClaims} from "./ensure_auth_user";
@@ -322,15 +323,15 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   await persistDelegateSession({
     delegateId: decision.primary.id,
     bytes: fitted.bytes,
-    writeMembership: () => admin.firestore()
+    writeMembership: () => getFirestore()
       .collection(DELEGATE_MEMBERSHIPS_COLLECTION)
       .doc(decision.primary.id)
       .set({
         ...buildDelegateMembership(profiles, ids),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
         source: "delegateLoginV2",
       }),
-    storeClaims: () => storeDelegateClaims(admin.auth(), uid, claims),
+    storeClaims: () => storeDelegateClaims(getAuth(), uid, claims),
   });
   const siblingUid = uid === legacyUid ? delegateAuthUid(decision.primary.id, DLG_UID_SCHEME) : legacyUid;
   // TAS-896: the app runs the phone step when the server enforces OTP or the
@@ -344,7 +345,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
     // TAS-541: the OTP-linked phone follows the account this build uses, both
     // ways (dlg_ build after a legacy one, and an older build after dlg_).
     try {
-      await moveDelegatePhone(admin.auth(), siblingUid, uid);
+      await moveDelegatePhone(getAuth(), siblingUid, uid);
     } catch (error) {
       console.error("delegateLoginV2 phone move failed", decision.primary.id);
     }
@@ -354,7 +355,7 @@ async function handleDelegateLogin(data: unknown): Promise<{ token: string; dele
   // token of this session and win over setCustomUserClaims (a phone change
   // never reached it). storeDelegateClaims ran above (persistDelegateSession),
   // so the session reads the stored claims and later changes on refresh.
-  const token = await admin.auth().createCustomToken(uid);
+  const token = await getAuth().createCustomToken(uid);
   // TAS-807: only after the token exists (a failed token clears nothing).
   // Best effort, never throws: a failed clear does not fail the sign-in.
   // With OTP on, this runs before the OTP step; the app decides by the
@@ -390,7 +391,7 @@ async function mismatchContact(
   const fallback = {supervisorName: primary.supervisorName, supervisorPhone: primary.supervisorPhone};
   if (!primary.companyId) return fallback;
   try {
-    const users = admin.firestore().collection("users");
+    const users = getFirestore().collection("users");
     const [byUid, byId] = await Promise.all([
       // Staff roles only: delegates live in users too, and a big company
       // would fill the limit with them (Grok review). The limit is a guard.
@@ -429,7 +430,7 @@ async function prepareOtpStep(
   delegateId: string,
 ): Promise<void> {
   try {
-    const result = await ensureDelegatePhone(admin.auth(), uid, [siblingUid], phoneToE164(phone));
+    const result = await ensureDelegatePhone(getAuth(), uid, [siblingUid], phoneToE164(phone));
     if (result !== "already") console.log("delegateLoginV2 otp phone", {delegateId, result});
   } catch (error) {
     const reason = error instanceof DelegatePhoneLinkError ? error.reason : "otp_phone_unavailable";
@@ -444,12 +445,12 @@ async function prepareOtpStep(
   }
   const nowMs = Date.now();
   try {
-    await admin.firestore().collection(DELEGATE_OTP_SESSIONS).doc(uid).set({
+    await getFirestore().collection(DELEGATE_OTP_SESSIONS).doc(uid).set({
       uid,
       delegateId,
       deviceId,
-      createdAt: admin.firestore.Timestamp.fromMillis(nowMs),
-      expiresAt: admin.firestore.Timestamp.fromMillis(nowMs + OTP_SESSION_TTL_MS),
+      createdAt: Timestamp.fromMillis(nowMs),
+      expiresAt: Timestamp.fromMillis(nowMs + OTP_SESSION_TTL_MS),
       consumedAuthTime: null,
     });
   } catch (error) {
@@ -464,7 +465,7 @@ async function prepareOtpStep(
 
 async function readOtpEnforcementEnabled(): Promise<boolean> {
   try {
-    const snap = await admin.firestore().doc(OTP_ENFORCEMENT_DOC).get();
+    const snap = await getFirestore().doc(OTP_ENFORCEMENT_DOC).get();
     return parseOtpEnforcementEnabled(snap.exists ? snap.data() : null);
   } catch (error) {
     console.error("delegateLoginV2 otp enforcement read failed");
@@ -479,15 +480,15 @@ async function readOtpEnforcementEnabled(): Promise<boolean> {
  */
 async function recordIdCollision(id: string, candidates: DelegateCandidate[]): Promise<void> {
   try {
-    const snap = await admin.firestore().collectionGroup("delegates").where("uid", "==", id).get();
+    const snap = await getFirestore().collectionGroup("delegates").where("uid", "==", id).get();
     const paths = Array.from(new Set(
       snap.docs.map((d) => d.ref.path).concat(candidates.filter((c) => c.id === id && c.path).map((c) => c.path as string)),
     )).sort();
-    await admin.firestore().collection("delegate_id_collisions").doc(id).set({
+    await getFirestore().collection("delegate_id_collisions").doc(id).set({
       delegateId: id,
       paths,
-      lastRefusedAt: admin.firestore.FieldValue.serverTimestamp(),
-      refusals: admin.firestore.FieldValue.increment(1),
+      lastRefusedAt: FieldValue.serverTimestamp(),
+      refusals: FieldValue.increment(1),
     }, { merge: true });
   } catch (error) {
     console.error("delegateLoginV2 collision record failed", id);
@@ -502,8 +503,8 @@ const LOGIN_IP_MAX = 40;
 
 async function enforceLoginIpWindow(ip: string): Promise<void> {
   if (!ip) return;
-  const ref = admin.firestore().collection(LOGIN_IP_COLLECTION).doc(rateLimitDocId(`ip:${ip}`));
-  const next = await admin.firestore().runTransaction(async (tx) => {
+  const ref = getFirestore().collection(LOGIN_IP_COLLECTION).doc(rateLimitDocId(`ip:${ip}`));
+  const next = await getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const d = snap.data() || {};
     const state = snap.exists ? {
@@ -513,8 +514,8 @@ async function enforceLoginIpWindow(ip: string): Promise<void> {
     const n = ipWindowNext(state, Date.now(), IP_WINDOW_MS, LOGIN_IP_MAX);
     tx.set(ref, {
       count: n.count,
-      windowStart: admin.firestore.Timestamp.fromMillis(n.windowStartMs),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      windowStart: Timestamp.fromMillis(n.windowStartMs),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     return n;
   });
@@ -528,7 +529,7 @@ async function enforceLoginIpWindow(ip: string): Promise<void> {
 }
 
 async function readLock(phoneKey: string): Promise<{ locked: boolean; retryAfterSeconds: number }> {
-  const snap = await admin.firestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).get();
+  const snap = await getFirestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).get();
   if (!snap.exists) return { locked: false, retryAfterSeconds: 0 };
   const data = snap.data() || {};
   return lockStatus(
@@ -542,8 +543,8 @@ async function readLock(phoneKey: string): Promise<{ locked: boolean; retryAfter
 }
 
 async function writeFailure(phoneKey: string): Promise<void> {
-  const ref = admin.firestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey);
-  await admin.firestore().runTransaction(async (tx) => {
+  const ref = getFirestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey);
+  await getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data() || {};
     const now = Date.now();
@@ -557,13 +558,13 @@ async function writeFailure(phoneKey: string): Promise<void> {
     );
     const payload: Record<string, unknown> = {
       failCount: next.failCount,
-      windowStart: admin.firestore.Timestamp.fromMillis(next.windowStartMs),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      windowStart: Timestamp.fromMillis(next.windowStartMs),
+      updatedAt: FieldValue.serverTimestamp(),
     };
     if (next.lockedUntilMs > 0) {
-      payload.lockedUntil = admin.firestore.Timestamp.fromMillis(next.lockedUntilMs);
+      payload.lockedUntil = Timestamp.fromMillis(next.lockedUntilMs);
     } else {
-      payload.lockedUntil = admin.firestore.FieldValue.delete();
+      payload.lockedUntil = FieldValue.delete();
     }
     tx.set(ref, payload, { merge: true });
   });
@@ -572,11 +573,11 @@ async function writeFailure(phoneKey: string): Promise<void> {
 async function clearFailures(phoneKey: string): Promise<void> {
   const now = Date.now();
   const cleared = clearedRateLimit(now);
-  await admin.firestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).set({
+  await getFirestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).set({
     failCount: cleared.failCount,
-    windowStart: admin.firestore.Timestamp.fromMillis(cleared.windowStartMs),
-    lockedUntil: admin.firestore.FieldValue.delete(),
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    windowStart: Timestamp.fromMillis(cleared.windowStartMs),
+    lockedUntil: FieldValue.delete(),
+    updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
 }
 
@@ -599,7 +600,7 @@ async function enforceDeviceBinding(input: {
   { action: "mismatch"; requestCreatedAtMs: number } |
   { action: "profile_missing" }
 > {
-  const db = admin.firestore();
+  const db = getFirestore();
   const bindingRef = db.collection(DEVICE_BINDINGS).doc(input.uid);
   const queried = await loadOpenUnbindRequests(input.profiles.map((profile) => profile.id));
   // TAS-507: the login's own request has a fixed id, read in the transaction.
@@ -677,12 +678,12 @@ async function enforceDeviceBinding(input: {
         delete payload.reason;
         tx.set(requestRef, payload, { merge: true });
       } else {
-        tx.create(requestRef, { ...payload, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+        tx.create(requestRef, { ...payload, createdAt: FieldValue.serverTimestamp() });
       }
       return { ...decision, requestCreatedAtMs: pending?.createdAtMs ?? Date.now() };
     }
 
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     const payload: Record<string, unknown> = {
       deviceId: decision.deviceId,
       delegateId: input.primary.id,
@@ -749,7 +750,7 @@ async function loadOpenUnbindRequests(
   try {
     // TAS-507: filter by status in the query. Closed requests no longer push
     // an open one past the limit. Old random-id requests are found too.
-    const snap = await admin.firestore()
+    const snap = await getFirestore()
       .collection(UNBIND_REQUESTS)
       .where("delegateUid", "in", ids)
       .where("status", "in", ["pending", "approved"])
@@ -801,7 +802,7 @@ function pendingUnbindPayload(input: {
     requestedDeviceModel: input.requestedDeviceModel,
     status: "pending",
     reason: "طلب تغيير الجهاز من تسجيل الدخول",
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
   };
 }
 
@@ -811,7 +812,7 @@ async function mirrorBoundDevice(
   deviceModel: string,
   firstBind: boolean,
 ): Promise<void> {
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   await Promise.all(profiles.map(async (profile) => {
     if (!profile.path) return;
     const update: Record<string, unknown> = {
@@ -824,7 +825,7 @@ async function mirrorBoundDevice(
     try {
       // update(), not set(merge): a link doc deleted meanwhile must stay
       // deleted. set(merge) would re-create it as a nameless ghost.
-      await admin.firestore().doc(profile.path).update(update);
+      await getFirestore().doc(profile.path).update(update);
     } catch (error) {
       const code = (error as { code?: unknown })?.code;
       if (code === 5 || code === "not-found") {

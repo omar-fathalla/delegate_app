@@ -5,7 +5,7 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {getFirestore, Timestamp} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let auto;
 let jobs;
@@ -49,7 +49,7 @@ test.before(async () => {
   assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "run under the Firestore emulator");
   auto = require("../../functions/lib/paymob_auto_approve.js");
   jobs = require("../../functions/lib/subscription_jobs.js");
-  db = admin.firestore();
+  db = getFirestore();
   // Supervisor of c1 whose own chain (o5) is not a request chain: supervisor copy.
   await db.doc("users/sup").set({role: "supervisor", organizationUID: "o5", organizationName: "Sup Chain",
     companyUID: "c1", fullName: "Fake Sup"});
@@ -333,12 +333,12 @@ test("point 4: the sweep empties the queue of requests it may not approve", asyn
   // A late orgCompanyCheck older than an hour leaves the queue too.
   const old = "tas586-queue-old";
   await seedRequest(old, {orgCompanyCheck: "pending", needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
-    paidAt: admin.firestore.Timestamp.fromDate(new Date(Date.now() - 2 * 60 * 60 * 1000))});
+    paidAt: Timestamp.fromDate(new Date(Date.now() - 2 * 60 * 60 * 1000))});
   await auto.sweepPaymobAutoApprovals(db);
   assert.equal((await db.doc(`delegate_requests/${old}`).get()).get("autoApproveQueue"), undefined);
   const fresh = "tas586-queue-fresh";
   await seedRequest(fresh, {orgCompanyCheck: "pending", needsReview: true, autoApproveBlocked: "org_company_check_not_ok",
-    paidAt: admin.firestore.Timestamp.fromDate(new Date())});
+    paidAt: Timestamp.fromDate(new Date())});
   await auto.sweepPaymobAutoApprovals(db);
   assert.equal((await db.doc(`delegate_requests/${fresh}`).get()).get("autoApproveQueue"), "pending");
 });

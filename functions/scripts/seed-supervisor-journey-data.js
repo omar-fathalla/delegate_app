@@ -41,6 +41,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const {execFileSync} = require("child_process");
 
 const PROJECT = "tashil-dev";
@@ -104,9 +106,8 @@ async function main() {
   if (argValue("--project") !== PROJECT) {
     throw new Error(`refusing: --project must be ${PROJECT}`);
   }
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: PROJECT});
-  const db = admin.firestore();
+  initializeApp({projectId: PROJECT});
+  const db = getFirestore();
 
   if (process.argv.includes("--check")) {
     await check(db, Number(argValue("--check")));
@@ -120,7 +121,7 @@ async function main() {
     if (!deployed(fn)) throw new Error(`${fn} is not deployed on ${PROJECT}`);
   }
 
-  const T = admin.firestore.Timestamp;
+  const T = Timestamp;
   const now = new Date();
   const dayAt = (n, h) => {
     const d = new Date(now.getTime() + n * 86400000);

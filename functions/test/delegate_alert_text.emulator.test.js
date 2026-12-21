@@ -4,6 +4,8 @@
  *
  *   npm run test:e2e:tas1066-alert-text
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -12,11 +14,10 @@ const ORG = "seed-fake-tas1066-org";
 const CO = "seed-fake-tas1066-co";
 
 test("forged geofence alert text is replaced on the doc", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1066"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1066"});
   const {serverGeofenceText} = require("../lib/delegate_alert_text");
   const {GEOFENCE_TITLES} = require("../lib/delegate_alert_text_logic");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   await db.doc(`organizations/${ORG}/companies/${CO}/delegates/d1`).set({fullName: "مندوب وهمي ١"});
 

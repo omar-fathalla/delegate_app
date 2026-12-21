@@ -5,6 +5,8 @@
  *     --project demo-tas501 "node --test --test-concurrency=1 functions/test/delegate_public_id_backfill.emulator.test.js"
  *   (or: npm run test:scripts:tas501)
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -23,9 +25,8 @@ test("(هـ) guards: prod needs the allow flag even for the dry run", () => {
 });
 
 test("backfill script and trigger on the emulator", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas501"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas501"});
+  const db = getFirestore();
   const logic = require("../lib/delegate_public_id_logic");
   const identity = require("../lib/delegate_identity");
   const fns = require("../lib/delegate_public_id");

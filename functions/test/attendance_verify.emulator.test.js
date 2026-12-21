@@ -6,6 +6,8 @@
  *   npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore \
  *     --project demo-tas361 "node --test functions/test/attendance_verify.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -13,10 +15,9 @@ const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 const ORG = "seed-fake-tas361-org";
 
 test("check-in, outside check-out, loop guard, root branch fallback", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas361"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas361"});
   const {applyAttendanceVerification} = require("../lib/attendance_verify");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   await db.doc(`organizations/${ORG}/branches/b1`)
     .set({name: "fake", location: {latitude: 30.0444, longitude: 31.2357}, geofenceRadius: 100});
@@ -36,7 +37,7 @@ test("check-in, outside check-out, loop guard, root branch fallback", {skip: !li
   assert.equal(await applyAttendanceVerification(db, ref, checkIn, doc), null);
 
   // Check-out ~222 m away: flagged, not rejected.
-  await ref.update({checkOutTime: admin.firestore.FieldValue.serverTimestamp(),
+  await ref.update({checkOutTime: FieldValue.serverTimestamp(),
     checkOutLocation: {latitude: 30.0464, longitude: 31.2357}});
   const afterOut = (await ref.get()).data();
   const w2 = await applyAttendanceVerification(db, ref, doc, afterOut);

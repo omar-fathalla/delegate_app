@@ -8,6 +8,8 @@
  *
  *   npm run test:e2e:tas1074-request-owner
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -21,11 +23,10 @@ const OTHER = "29001010107403";
 
 test("national ID update of a delegate leaves another person's new_delegate request alone",
   {skip: !live}, async () => {
-    const admin = require("firebase-admin");
-    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1074"});
+    if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1074"});
     const {submitNationalIdUpdate, reviewNationalIdUpdate, editDelegateProfile} =
       require("../lib/delegate_profile_edit");
-    const db = admin.firestore();
+    const db = getFirestore();
     const common = {organizationUID: ORG, companyUID: CO, companyName: "Fake 1074"};
 
     await db.doc(`organizations/${ORG}/companies/${CO}/delegates/${DLG}`).set({

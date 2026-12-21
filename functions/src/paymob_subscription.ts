@@ -19,7 +19,8 @@
  * - any other project (tashil-dev, emulator, unknown): test only. Live keys,
  *   PAYMOB_MODE=live and the live integration IDs are refused.
  */
-import * as admin from "firebase-admin";
+import {getApp, getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, Firestore, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {defineSecret} from "firebase-functions/params";
 import {
@@ -35,7 +36,7 @@ import {notifyPaymobSupersededPaymentRefund, PaymobMessaging} from "./paymob_sup
 import {claimBackedCaller} from "./staff_claims";
 import {recordCheckoutAttempt, recordStaleAttemptTransaction} from "./payment_history";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 const opts = {timeoutSeconds: 60, memory: "256MB" as const};
 const EGYPT_BASE = "https://accept.paymob.com";
@@ -132,7 +133,7 @@ const PAYMOB_SECRETS = [PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET
 
 /** Project id with no fallback: an empty id never becomes tashil-dev. */
 export function currentProjectId(): string {
-  return str(admin.app().options.projectId) ||
+  return str(getApp().options.projectId) ||
     str(process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT);
 }
 
@@ -271,7 +272,7 @@ const RENEWAL_ROLES = new Set([
 ]);
 
 async function assertCallerMayPay(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   uid: string,
   token: unknown,
   request: Record<string, unknown>,
@@ -336,7 +337,7 @@ export function billingFromRequest(
 
 /** The paying company's document, or {} when it cannot be found. */
 async function payingCompany(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   request: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const org = str(request.organizationUID || request.organizationId);
@@ -442,7 +443,7 @@ export const createSubscriptionCheckout = functions
     if (!requestId) fail("invalid-argument", "request_id_required", "معرّف طلب التجديد مطلوب.");
     // Authz first: a signed-in user who cannot pay this request must not
     // learn whether Paymob is configured.
-    const db = admin.firestore();
+    const db = getFirestore();
     const snap = await db.collection("delegate_requests").doc(requestId).get();
     if (!snap.exists) fail("not-found", "not_found", "طلب التجديد غير موجود.");
     const req = (snap.data() || {}) as Record<string, unknown>;
@@ -505,8 +506,8 @@ export const createSubscriptionCheckout = functions
       periodCode: quote.periodCode,
       remainingMonths: quote.remainingMonths,
       items: quote.items.map((i) => ({uid: i.uid, fee: i.fee})),
-      quotedAt: admin.firestore.Timestamp.fromDate(now),
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      quotedAt: Timestamp.fromDate(now),
+      createdAt: FieldValue.serverTimestamp(),
     };
     // TAS-591: one transaction reads the request, points paymobCheckout at
     // the new attempt, writes the attempt doc, and writes the company history
@@ -522,7 +523,7 @@ export const createSubscriptionCheckout = functions
       now,
       requestUpdate: {
         paymobCheckout: attemptPayload,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       },
       attemptDoc: {path: CHECKOUT_ATTEMPTS, data: attemptPayload},
     });
@@ -551,7 +552,7 @@ export const previewSubscriptionQuote = functions
     const raw = Array.isArray(body.uids) ? body.uids : [];
     const uids = raw.map((v) => str(v)).filter(Boolean);
     if (uids.length === 0) fail("invalid-argument", "no_delegates", "اختر مندوباً واحداً على الأقل.");
-    const db = admin.firestore();
+    const db = getFirestore();
     // Authz against a synthetic request in the same company.
     await assertCallerMayPay(db, context.auth.uid, context.auth.token, {
       companyUID,
@@ -586,7 +587,7 @@ export const reconcileSubscriptionPayments = functions
     if (!context.auth || context.auth.token.firebase?.sign_in_provider === "anonymous") {
       fail("unauthenticated", "sign_in_required");
     }
-    const db = admin.firestore();
+    const db = getFirestore();
     const snap = await db.collection("users").doc(context.auth.uid).get();
     // TAS-23: role from the token claims, not the users doc.
     const role = str(claimBackedCaller(snap.data(), context.auth.token).role);
@@ -628,7 +629,7 @@ export function isPaymobIntegrationAllowed(
 
 /** Company label on delegate_requests, else organizations/{org}/companies/{id}. */
 export async function resolveCompanyNameFromRequest(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   data: Record<string, unknown>,
 ): Promise<string> {
   const fromReq = str(data.companyName) || str(data.company_name);
@@ -643,7 +644,7 @@ export async function resolveCompanyNameFromRequest(
 }
 
 async function recordSupersededPayment(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   p: {
     txId: string;
     requestId: string;
@@ -695,8 +696,8 @@ async function recordSupersededPayment(
       companyUID: p.companyUID,
       organizationUID: p.organizationUID,
       ...details,
-      paidAt: admin.firestore.Timestamp.fromDate(p.paidAt),
-      receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+      paidAt: Timestamp.fromDate(p.paidAt),
+      receivedAt: FieldValue.serverTimestamp(),
     });
     return false;
   });
@@ -738,7 +739,7 @@ export type PaymobAttemptRoute =
  * Legacy refs (bare requestId) bypass attempt checks.
  */
 export async function routePaymobAttemptBeforeApply(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   p: {
     requestId: string;
     webhookAttemptId: string;
@@ -799,7 +800,7 @@ export async function handlePaymobWebhook(opts: {
   obj: Record<string, unknown>;
   hmac: string;
   hmacSecret: string;
-  db: admin.firestore.Firestore;
+  db: Firestore;
   integrationIds?: number[];
   messaging?: PaymobMessaging;
   now?: Date;
@@ -947,7 +948,7 @@ export function paymobReversal(obj: Record<string, unknown>):
 
 /** A superseded payment that Paymob refunded no longer needs a refund. */
 async function closeSupersededRefund(
-  db: admin.firestore.Firestore, parentTxId: string, kind: string, reversalTxId: string,
+  db: Firestore, parentTxId: string, kind: string, reversalTxId: string,
 ): Promise<void> {
   if (!parentTxId) return;
   const ref = db.collection(SUPERSEDED_PAYMENTS).doc(parentTxId);
@@ -955,7 +956,7 @@ async function closeSupersededRefund(
   if (!snap.exists || snap.get("needs_refund") !== true) return;
   await ref.update({
     needs_refund: false,
-    refundedBy: {transactionId: reversalTxId, kind, at: admin.firestore.FieldValue.serverTimestamp()},
+    refundedBy: {transactionId: reversalTxId, kind, at: FieldValue.serverTimestamp()},
   });
 }
 
@@ -988,7 +989,7 @@ export const paymobSubscriptionWebhook = functions
         hmac,
         hmacSecret: env.hmacSecret,
         integrationIds: env.integrationIds,
-        db: admin.firestore(),
+        db: getFirestore(),
       });
       res.status(result.status).json({ok: result.status === 200, outcome: result.outcome});
     } catch (e) {

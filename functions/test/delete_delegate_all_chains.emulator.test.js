@@ -8,6 +8,8 @@
  *
  *   npm run test:e2e:tas1020-delete-all-chains
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -27,11 +29,10 @@ const claims = {
 };
 
 test("delete from all chains, then no reconcile brings the delegate back", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1020"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1020"});
   const {deleteDelegateFromAllChains} = require("../lib/delete_delegate_all_chains");
   const {reconcileCompanyChainLinks} = require("../lib/company_chain_autolink");
-  const db = admin.firestore();
+  const db = getFirestore();
   const call = (uid, data) => deleteDelegateFromAllChains.run(data, {auth: {uid, token: claims[uid]}});
   const path = (org, uid, co = CO) => `organizations/${org}/companies/${co}/delegates/${uid}`;
   const exists = async (p) => (await db.doc(p).get()).exists;

@@ -4,15 +4,16 @@
  *
  *   npm run test:rules:tas371-decisions
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("one notification per decision, none without the marker", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas371"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas371"});
   const {notifyDecision} = require("../lib/request_decision_notify");
-  const db = admin.firestore();
+  const db = getFirestore();
   const pending = {status: "pending", delegateUid: "d1", organizationUID: "o1", companyUID: "c1"};
   const approved = {...pending, status: "approved", notifyByServer: true, resolvedByName: "HR"};
 

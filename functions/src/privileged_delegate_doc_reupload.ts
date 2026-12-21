@@ -4,9 +4,9 @@
  *
  * Deploy: functions:tashil-mobile-notifications:privilegedReuploadDelegateDocument
  */
-import * as admin from "firebase-admin";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
+import {getStorage} from "firebase-admin/storage";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {holdsMode} from "./holds";
 import {periodCodeAt} from "./billing_cycle";
 import {
@@ -81,7 +81,7 @@ export function refusal(
 }
 
 async function loadCaller(uid: string, token: unknown) {
-  const snap = await admin.firestore().collection("users").doc(uid).get();
+  const snap = await getFirestore().collection("users").doc(uid).get();
   if (!snap.exists) {
     throw refusal("permission-denied", "تعذر التحقق من صلاحيات المستخدم.", "caller_not_found");
   }
@@ -91,7 +91,7 @@ async function loadCaller(uid: string, token: unknown) {
 }
 
 async function assertStorageObjectExists(objectPath: string) {
-  const bucket = admin.storage().bucket();
+  const bucket = getStorage().bucket();
   const file = bucket.file(objectPath);
   try {
     await file.getMetadata();
@@ -141,7 +141,7 @@ export const privilegedReuploadDelegateDocument = functions
     }
 
     const caller = await loadCaller(ctx.auth.uid, ctx.auth.token);
-    const db = admin.firestore();
+    const db = getFirestore();
     const delegateRef = db
       .collection("organizations")
       .doc(organizationUID)
@@ -316,7 +316,7 @@ export const privilegedReuploadDelegateDocument = functions
       };
     }
 
-    const defaultBucket = admin.storage().bucket().name;
+    const defaultBucket = getStorage().bucket().name;
     const resolved = resolveReuploadObject(
       newUrl,
       newPath,

@@ -16,9 +16,8 @@
  *
  * Deploy: functions:tashil-mobile-notifications:supervisorReuploadDelegateDocument
  */
-import * as admin from "firebase-admin";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue} from "firebase-admin/firestore";
 import {
   SUPERVISOR_ID_REUPLOAD_REASON,
   decideSupervisorDocReupload,
@@ -52,7 +51,7 @@ function str(v: unknown): string {
 }
 
 async function loadCaller(uid: string, token: unknown) {
-  const snap = await admin.firestore().collection("users").doc(uid).get();
+  const snap = await getFirestore().collection("users").doc(uid).get();
   if (!snap.exists) throw new functions.https.HttpsError("permission-denied", "caller_not_staff");
   // TAS-23: role and scope from the token claims, not the users doc.
   const d = claimBackedCaller(snap.data(), token);
@@ -98,7 +97,7 @@ export const supervisorReuploadDelegateDocument = functions
       throw new functions.https.HttpsError("permission-denied", "out_of_scope");
     }
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const delegateRef = db
       .collection("organizations")
       .doc(callerOrg)

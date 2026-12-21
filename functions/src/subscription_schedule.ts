@@ -1,4 +1,5 @@
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {getFirestore} from "firebase-admin/firestore";
 import {sweepPaymobAutoApprovals} from "./paymob_auto_approve";
 import {finishUnfinishedCompanyDeductions} from "./company_deduction";
 import * as functions from "firebase-functions/v1";
@@ -11,7 +12,7 @@ import {
 import {TIME_ZONE, checkoutTtlMs} from "./subscription_logic";
 import {closeOpenHistoryForRequest, expireStaleHistoryAttempts} from "./payment_history";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 /**
  * 00:05 Cairo every day. After each period end, unpaid app-added delegates
@@ -32,7 +33,7 @@ export const suspendExpiredSubscriptions = functions
   .pubsub.schedule("5 0 * * *")
   .timeZone(TIME_ZONE)
   .onRun(async () => {
-    await runSubscriptionSuspension(admin.firestore(), new Date());
+    await runSubscriptionSuspension(getFirestore(), new Date());
     return null;
   });
 
@@ -54,7 +55,7 @@ export const remindSupervisorsBeforeSubscriptionPeriodEnd = functions
   .pubsub.schedule("8 0 * * *")
   .timeZone(TIME_ZONE)
   .onRun(async () => {
-    const res = await runSubscriptionReminders(admin.firestore(), new Date());
+    const res = await runSubscriptionReminders(getFirestore(), new Date());
     console.log(JSON.stringify({event: "remind_supervisors_subscription", ...res}));
     return null;
   });
@@ -73,10 +74,10 @@ export const expireAbandonedSubscriptionRenewals = functions
   .timeZone(TIME_ZONE)
   .onRun(async () => {
     const now = new Date();
-    const res = await expireAbandonedRenewals(admin.firestore(), now);
+    const res = await expireAbandonedRenewals(getFirestore(), now);
     // TAS-591: also close open history attempts of any request type
     // (new_delegate checkouts never reach the renewal-only expiry).
-    const historyExpired = await expireStaleHistoryAttempts(admin.firestore(), now, checkoutTtlMs());
+    const historyExpired = await expireStaleHistoryAttempts(getFirestore(), now, checkoutTtlMs());
     console.log(JSON.stringify({event: "expire_abandoned_renewals", ...res, historyExpired}));
     return null;
   });
@@ -91,13 +92,13 @@ export const finalizeSubscriptionRenewalOnStatus = functions
   .onUpdate(async (change) => {
     const before = (change.before.data() || {}) as Record<string, unknown>;
     const after = (change.after.data() || {}) as Record<string, unknown>;
-    await finalizeRenewalOnStatusChange(admin.firestore(), change.after.id, before, after);
+    await finalizeRenewalOnStatusChange(getFirestore(), change.after.id, before, after);
     // TAS-591: a rejected / cancelled request (any type, new_delegate too)
     // closes its open payment-history attempt. Paid ones are never touched.
     const status = String(after.status || "");
     if ((status === "rejected" || status === "cancelled") && String(before.status || "") !== status) {
       await closeOpenHistoryForRequest(
-        admin.firestore(),
+        getFirestore(),
         change.after.id,
         status === "rejected" ? "staff_rejected" : "cancelled",
       );
@@ -116,11 +117,11 @@ export const reconcileSubscriptionPaymentsScheduled = functions
   .pubsub.schedule("every 15 minutes")
   .timeZone(TIME_ZONE)
   .onRun(async () => {
-    const res = await expireAbandonedRenewals(admin.firestore(), new Date());
+    const res = await expireAbandonedRenewals(getFirestore(), new Date());
     // TAS-586: finish Paymob auto-approvals a crash or a late orgCompanyCheck left behind.
-    const auto = await sweepPaymobAutoApprovals(admin.firestore(), new Date());
+    const auto = await sweepPaymobAutoApprovals(getFirestore(), new Date());
     // TAS-711 (Grok point 1): finish company_deduction approvals whose apply crashed.
-    const companyDeduction = await finishUnfinishedCompanyDeductions(admin.firestore(), new Date());
+    const companyDeduction = await finishUnfinishedCompanyDeductions(getFirestore(), new Date());
     console.log(JSON.stringify({event: "reconcile_subscription_payments", ...res, autoApprove: auto,
       companyDeductionFinished: companyDeduction}));
     return null;

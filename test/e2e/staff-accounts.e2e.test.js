@@ -5,7 +5,9 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getAuth} = require("../../functions/node_modules/firebase-admin/lib/auth");
+const {getFirestore, Timestamp} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let fn; let db;
 // TAS-23: the callables read the caller role and scope from the token claims.
@@ -21,7 +23,7 @@ const ctx = (uid, extra = {}) => ({auth: {uid, token: {firebase: {sign_in_provid
 test.before(async () => {
   process.env.STAFF_CREATE_ENABLED = "true";
   fn = require("../../functions/lib/index.js");
-  db = admin.firestore();
+  db = getFirestore();
   await db.doc("organizations/o1").set({name: "O"});
   await db.doc("organizations/o1/companies/c1").set({name: "C"});
   await db.doc("users/sa").set({role: "super-admin"});
@@ -30,7 +32,7 @@ test.before(async () => {
   await db.doc("users/hr2").set({role: "hr", organizationUID: "o1", companyUID: "c1"});
   await db.doc("users/del").set({role: "delegate", organizationUID: "o1", companyUID: "c1"});
 });
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 async function code(p) { try { await p; return "ok"; } catch (e) { return e.details?.reason || e.code; } }
 
@@ -38,7 +40,7 @@ test("super-admin creates staff: Auth user with no password, no password in Fire
   const r = await fn.createStaffUser.run({email: "New.HR@Example.com", phoneNumber: "01234567890",
     displayName: "HR", role: "hr", organizationUID: "o1", companyUID: "c1"}, ctx("sa"));
   assert.deepEqual(Object.keys(r), ["uid"]);
-  const u = await admin.auth().getUser(r.uid);
+  const u = await getAuth().getUser(r.uid);
   assert.equal(u.email, "new.hr@example.com");
   assert.equal(u.passwordHash, undefined);
   const doc = (await db.doc(`users/${r.uid}`).get()).data();
@@ -90,9 +92,9 @@ test("kill switch: disabled by default", async () => {
 });
 
 test("claimInvite: the invite link proves the email (TAS-68); claims once", async () => {
-  const exp = admin.firestore.Timestamp.fromMillis(Date.now() + 86400000);
+  const exp = Timestamp.fromMillis(Date.now() + 86400000);
   // TAS-686: claimInvite checks the caller's account still exists.
-  for (const uid of ["u1", "u2", "u3"]) await admin.auth().createUser({uid});
+  for (const uid of ["u1", "u2", "u3"]) await getAuth().createUser({uid});
   await db.doc("invites/i1").set({email: "inv@e.com", roleToAssign: "company-admin", organizationId: "o1",
     companyId: "c1", companyName: "C", status: "pending", expiresAt: exp, invitedByUid: "sa"});
   // TAS-68: finish-signup signs up with a password, so the email is not verified yet.
@@ -118,22 +120,22 @@ test("claimInvite: the invite link proves the email (TAS-68); claims once", asyn
 });
 
 test("registerInvitedAdmin (TAS-17): creates the invite's own account server-side, never touches an existing one", async () => {
-  const exp = admin.firestore.Timestamp.fromMillis(Date.now() + 86400000);
+  const exp = Timestamp.fromMillis(Date.now() + 86400000);
   await db.doc("invites/r1").set({status: "pending", email: "Reg.Admin@E.com", roleToAssign: "company-admin",
     organizationId: "o1", companyId: "c1", expiresAt: exp});
   await db.doc("invites/r2").set({status: "claimed", email: "r2@e.com", roleToAssign: "company-admin",
     organizationId: "o1", companyId: "c1", expiresAt: exp, claimedByUid: "x"});
   await db.doc("invites/r3").set({status: "pending", email: "r3@e.com", roleToAssign: "company-admin",
-    organizationId: "o1", companyId: "c1", expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() - 1000)});
+    organizationId: "o1", companyId: "c1", expiresAt: Timestamp.fromMillis(Date.now() - 1000)});
   const anon = {rawRequest: {headers: {}}};
   // No sign-in needed; the account gets the invite's email, nothing from the caller.
   const r = await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Passw0rd!x", displayName: "Reg",
     email: "attacker@e.com"}, anon);
   assert.deepEqual(r, {created: true});
-  const u = await admin.auth().getUserByEmail("reg.admin@e.com");
+  const u = await getAuth().getUserByEmail("reg.admin@e.com");
   assert.equal(u.displayName, "Reg");
   assert.ok(u.passwordHash !== undefined || u.providerData.some((p) => p.providerId === "password"));
-  await assert.rejects(admin.auth().getUserByEmail("attacker@e.com"));
+  await assert.rejects(getAuth().getUserByEmail("attacker@e.com"));
   // No role, no claims, no users doc: claimInvite still does that part.
   assert.equal(u.customClaims, undefined);
   assert.equal((await db.doc(`users/${u.uid}`).get()).exists, false);
@@ -141,45 +143,45 @@ test("registerInvitedAdmin (TAS-17): creates the invite's own account server-sid
   // deleted and made again under a new uid, so no old session keeps working.
   assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Other-pass-1"}, anon),
     {created: true, replaced: true});
-  await assert.rejects(admin.auth().getUser(u.uid));
-  const fresh = await admin.auth().getUserByEmail("reg.admin@e.com");
+  await assert.rejects(getAuth().getUser(u.uid));
+  const fresh = await getAuth().getUserByEmail("reg.admin@e.com");
   assert.notEqual(fresh.uid, u.uid);
   // An account that already has claims (claimInvite ran): untouched, page signs in instead.
-  await admin.auth().setCustomUserClaims(fresh.uid, {role: "company-admin", orgId: "o1", companyId: "c1"});
-  const before = (await admin.auth().getUser(fresh.uid)).tokensValidAfterTime;
+  await getAuth().setCustomUserClaims(fresh.uid, {role: "company-admin", orgId: "o1", companyId: "c1"});
+  const before = (await getAuth().getUser(fresh.uid)).tokensValidAfterTime;
   assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r1", password: "Third-pass-1"}, anon), {created: false});
-  const after = await admin.auth().getUser(fresh.uid);
+  const after = await getAuth().getUser(fresh.uid);
   assert.equal(after.tokensValidAfterTime, before);
   assert.equal(after.customClaims.role, "company-admin");
   // An account with a users doc is never replaced, even with no claims.
   await db.doc("invites/r4").set({status: "pending", email: "r4@e.com", roleToAssign: "company-admin",
     organizationId: "o1", companyId: "c1", expiresAt: exp});
-  const r4 = await admin.auth().createUser({email: "r4@e.com", password: "First-pass-1"});
+  const r4 = await getAuth().createUser({email: "r4@e.com", password: "First-pass-1"});
   await db.doc(`users/${r4.uid}`).set({role: "hr", organizationUID: "o1", companyUID: "c1"});
   assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r4", password: "Other-pass-1"}, anon), {created: false});
-  assert.equal((await admin.auth().getUserByEmail("r4@e.com")).uid, r4.uid);
+  assert.equal((await getAuth().getUserByEmail("r4@e.com")).uid, r4.uid);
   // TAS-686 (prod 12-05): an old-web admin with no claims and no users/{uid}
   // is never replaced: its invite was claimed / it has a members doc ...
   await db.doc("invites/r5old").set({status: "claimed", email: "r5@e.com", roleToAssign: "company-admin",
     organizationId: "o1", companyId: "c1", expiresAt: exp, claimedByUid: "someone"});
   await db.doc("invites/r5").set({status: "pending", email: "r5@e.com", roleToAssign: "company-admin",
     organizationId: "o1", companyId: "c1", expiresAt: exp});
-  const r5 = await admin.auth().createUser({email: "r5@e.com", password: "First-pass-1"});
+  const r5 = await getAuth().createUser({email: "r5@e.com", password: "First-pass-1"});
   assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r5", password: "Other-pass-1"}, anon), {created: false});
-  assert.equal((await admin.auth().getUserByEmail("r5@e.com")).uid, r5.uid);
+  assert.equal((await getAuth().getUserByEmail("r5@e.com")).uid, r5.uid);
   await db.doc("invites/r6").set({status: "pending", email: "r6@e.com", roleToAssign: "company-admin",
     organizationId: "o1", companyId: "c1", expiresAt: exp});
-  const r6 = await admin.auth().createUser({email: "r6@e.com", password: "First-pass-1"});
+  const r6 = await getAuth().createUser({email: "r6@e.com", password: "First-pass-1"});
   await db.doc(`organizations/o1/companies/c1/members/${r6.uid}`).set({role: "company-admin", status: "active"});
   assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r6", password: "Other-pass-1"}, anon), {created: false});
-  assert.equal((await admin.auth().getUserByEmail("r6@e.com")).uid, r6.uid);
+  assert.equal((await getAuth().getUserByEmail("r6@e.com")).uid, r6.uid);
   // ... or a users doc under another id carries its email.
   await db.doc("invites/r7").set({status: "pending", email: "r7@e.com", roleToAssign: "company-admin",
     organizationId: "o1", companyId: "c1", expiresAt: exp});
-  const r7 = await admin.auth().createUser({email: "r7@e.com", password: "First-pass-1"});
+  const r7 = await getAuth().createUser({email: "r7@e.com", password: "First-pass-1"});
   await db.doc("users/r7-other-id").set({email: "r7@e.com", role: "company-admin"});
   assert.deepEqual(await fn.registerInvitedAdmin.run({inviteId: "r7", password: "Other-pass-1"}, anon), {created: false});
-  assert.equal((await admin.auth().getUserByEmail("r7@e.com")).uid, r7.uid);
+  assert.equal((await getAuth().getUserByEmail("r7@e.com")).uid, r7.uid);
   // TAS-686: claimInvite with the token of the replaced (deleted) uid is refused.
   assert.equal(await code(fn.claimInvite.run({inviteId: "r1", displayName: "Reg"},
     ctx(u.uid, {email: "reg.admin@e.com"}))), "account_gone");

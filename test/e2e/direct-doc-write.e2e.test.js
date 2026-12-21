@@ -11,7 +11,9 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
+const {getStorage} = require("../../functions/node_modules/firebase-admin/lib/storage");
 
 let fn;
 let handleDirect;
@@ -131,7 +133,7 @@ async function lockOf(uid) {
 
 /** The privileged upload checks the Storage object: every object exists here. */
 function patchStorageExists() {
-  const storage = admin.storage();
+  const storage = getStorage();
   const origBucket = storage.bucket.bind(storage);
   storage.bucket = (name) => {
     const bucket = origBucket(name);
@@ -151,7 +153,7 @@ test.before(async () => {
   fn = require("../../functions/lib/index.js");
   patchStorageExists();
   handleDirect = require("../../functions/lib/direct_doc_write.js").handleDirectDocWrite;
-  db = admin.firestore();
+  db = getFirestore();
   for (const o of ["o1", "o2"]) {
     await db.doc(`organizations/${o}`).set({name: o});
     await db.doc(`organizations/${o}/companies/c1`).set({name: "C1"});
@@ -165,10 +167,10 @@ test.before(async () => {
 test.after(async () => {
   // The next file of the same npm script shares this emulator: leave it empty
   // (its reminder test counts every pending request).
-  const project = admin.app().options.projectId || process.env.GCLOUD_PROJECT;
+  const project = getApp().options.projectId || process.env.GCLOUD_PROJECT;
   await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${project}/databases/(default)/documents`,
     {method: "DELETE"});
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(getApps().map((a) => deleteApp(a)));
 });
 
 test("a delegate with two copies changes its photo: one request, one alert each, stays active", async () => {
@@ -448,7 +450,7 @@ test("a super admin upload replaces the pending photo on every copy and closes t
   await twoCopies("e15");
   for (const ev of await clientWrite([p1("e15"), p2("e15")], "personalPhoto", "p-e15")) await fire(ev, "e15");
   const [req] = await openRequests("e15");
-  const bucket = admin.storage().bucket().name;
+  const bucket = getStorage().bucket().name;
   const url = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/delegate_documents%2Fe15%2Fpersonal_sa.jpg?alt=media`;
   await fn.privilegedReuploadDelegateDocument.run(
     {uid: "e15", organizationUID: "o1", companyUID: "c1", docType: "personalPhoto", newUrl: url}, ctx("sa"));

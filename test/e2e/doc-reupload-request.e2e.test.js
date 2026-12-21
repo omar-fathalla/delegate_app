@@ -6,7 +6,9 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
+const {getStorage} = require("../../functions/node_modules/firebase-admin/lib/storage");
 
 let fn;
 let remindRun;
@@ -47,7 +49,7 @@ const active = (uid) => ({
 });
 
 function patchStorageExists() {
-  const storage = admin.storage();
+  const storage = getStorage();
   const origBucket = storage.bucket.bind(storage);
   storage.bucket = (name) => {
     const bucket = origBucket(name);
@@ -98,8 +100,8 @@ test.before(async () => {
   fn = require("../../functions/lib/index.js");
   remindRun = require("../../functions/lib/doc_reupload_request.js").remindPendingDocReuploadsRun;
   patchStorageExists();
-  db = admin.firestore();
-  BUCKET = admin.storage().bucket().name;
+  db = getFirestore();
+  BUCKET = getStorage().bucket().name;
   await db.doc("organizations/o1").set({name: "O1"});
   await db.doc("organizations/o1/companies/c1").set({name: "C1"});
   await db.doc("users/sup").set({role: "supervisor", organizationUID: "o1", companyUID: "c1", name: "Sami"});
@@ -108,7 +110,7 @@ test.before(async () => {
   await db.doc("users/ca").set({role: "admin", organizationUID: "o1", companyUID: "c1"});
 });
 
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 test("ID front opens one request and alerts each super admin and technical support once", async () => {
   await db.doc(delPath("d1")).set(active("d1"));
