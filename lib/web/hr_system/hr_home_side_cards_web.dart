@@ -245,12 +245,14 @@ class HrCardTitle extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          // TAS-1098: the trailing action is never wider than half the row, so
-          // a big text size on 360dp never pushes the title past the card. It
-          // keeps its own width (and its place at the end) when it fits.
+          // TAS-1098: the trailing action is never wider than what the icon
+          // leaves, so a big text size on 360dp never pushes the row past the
+          // card. It keeps its own width (and its place at the end) when it fits.
           if (trailing case final t?)
             ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, box.maxWidth - fontSize - 15),
+              ),
               child: t,
             ),
         ],
