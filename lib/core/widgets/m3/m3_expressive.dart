@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -31,156 +32,11 @@ class M3DirIcon extends StatelessWidget {
 
 // ───────────────────────── Loading ─────────────────────────
 
-/// M3 Expressive TashilLoadingIndicator (no Flutter API yet): 38dp shape inside a
-/// 48dp container, morphing between rounded polygons every 650ms with a
-/// 0.6/200 spring while rotating. Reduced motion → static circular indicator.
-class M3LoadingIndicator extends StatefulWidget {
-  const M3LoadingIndicator({super.key, this.contained = false, this.color});
-  final bool contained;
-  final Color? color;
-  @override
-  State<M3LoadingIndicator> createState() => _M3LoadingIndicatorState();
-}
-
-class _M3LoadingIndicatorState extends State<M3LoadingIndicator>
-    with TickerProviderStateMixin {
-  // (lobes, amplitude) — circle-ish, soft-burst, pentagon, pill-ish, cookie...
-  static const _shapes = <(int, double)>[
-    (8, 0.10),
-    (4, 0.16),
-    (5, 0.12),
-    (2, 0.18),
-    (9, 0.08),
-    (6, 0.12),
-    (3, 0.14),
-  ];
-  static final _spring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 200,
-    ratio: 0.6,
-  );
-  late final AnimationController _rot = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 4666),
-  );
-  late final AnimationController _morph = AnimationController.unbounded(
-    vsync: this,
-  );
-  Timer? _timer;
-  int _from = 0;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (M3Motion.reduced(context)) {
-      _rot.stop();
-      _timer?.cancel();
-      _timer = null;
-    } else if (_timer == null) {
-      _rot.repeat();
-      _timer = Timer.periodic(const Duration(milliseconds: 650), (_) {
-        if (!mounted) return;
-        _from = (_from + 1) % _shapes.length;
-        _morph.value = 0;
-        _morph.animateWith(SpringSimulation(_spring, 0, 1, 0));
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _rot.dispose();
-    _morph.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final color =
-        widget.color ?? (widget.contained ? cs.onPrimaryContainer : cs.primary);
-    Widget child;
-    if (M3Motion.reduced(context)) {
-      child = SizedBox(
-        width: 32,
-        height: 32,
-        child: CircularProgressIndicator(strokeWidth: 4, color: color),
-      );
-    } else {
-      child = AnimatedBuilder(
-        animation: Listenable.merge([_rot, _morph]),
-        builder: (_, _) {
-          final a = _shapes[_from];
-          final b = _shapes[(_from + 1) % _shapes.length];
-          return CustomPaint(
-            size: const Size.square(38),
-            painter: _MorphPainter(
-              a: a,
-              b: b,
-              t: _morph.value,
-              rotation: _rot.value * 2 * math.pi + _morph.value * math.pi / 2,
-              color: color,
-            ),
-          );
-        },
-      );
-    }
-    return Semantics(
-      label: 'Loading',
-      child: Container(
-        width: 48,
-        height: 48,
-        alignment: Alignment.center,
-        decoration: widget.contained
-            ? BoxDecoration(color: cs.primaryContainer, shape: BoxShape.circle)
-            : null,
-        child: child,
-      ),
-    );
-  }
-}
-
-class _MorphPainter extends CustomPainter {
-  _MorphPainter({
-    required this.a,
-    required this.b,
-    required this.t,
-    required this.rotation,
-    required this.color,
-  });
-  final (int, double) a, b;
-  final double t, rotation;
-  final Color color;
-
-  double _r(double th, (int, double) s) => 1 + s.$2 * math.cos(s.$1 * th);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final base = size.width / 2 / 1.18;
-    final path = Path();
-    const n = 120;
-    for (var i = 0; i <= n; i++) {
-      final th = i / n * 2 * math.pi;
-      final r = base * (_r(th, a) * (1 - t) + _r(th, b) * t);
-      final p =
-          c + Offset(math.cos(th + rotation), math.sin(th + rotation)) * r;
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-    }
-    canvas.drawPath(path..close(), Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_MorphPainter o) =>
-      o.t != t || o.rotation != rotation || o.a != a || o.color != color;
-}
-
 /// Shows [child] only after [delay] (400ms) so fast loads never flash.
 class M3DelayedLoading extends StatefulWidget {
   const M3DelayedLoading({
     super.key,
-    this.child = const M3LoadingIndicator(),
+    this.child = const TashilLoadingIndicator(),
     this.delay = const Duration(milliseconds: 400),
   });
   final Widget child;
