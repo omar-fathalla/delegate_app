@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   isValidDelegateNationalId,
@@ -205,7 +205,7 @@ async function notifyPrivileged(
         requestId: opts.requestId,
         targetDelegateUid: opts.delegateUid,
       }),
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
   }
   await batch.commit();
@@ -220,7 +220,7 @@ function writeAudits(
     const ref = db.collection(AUDIT).doc();
     batch.set(ref, {
       ...rec,
-      at: admin.firestore.FieldValue.serverTimestamp(),
+      at: FieldValue.serverTimestamp(),
     });
   }
 }
@@ -237,7 +237,7 @@ export const editDelegateProfile = functions
   .runWith({timeoutSeconds: 60, memory: "256MB"})
   .https.onCall(async (data: unknown, context) => {
     const uid = requireAuth(context);
-    const db = admin.firestore();
+    const db = getFirestore();
     const caller = await loadCaller(db, uid, context.auth?.token);
     if (!canCallEditDelegateProfile(caller.role)) {
       throw new functions.https.HttpsError("permission-denied", "غير مسموح.");
@@ -328,7 +328,7 @@ export const editDelegateProfile = functions
     const batch = db.batch();
     for (const t of editable) {
       const patch = applyProfileFields(t.data as Record<string, unknown>, fields);
-      patch.updatedAt = admin.firestore.FieldValue.serverTimestamp();
+      patch.updatedAt = FieldValue.serverTimestamp();
       batch.update(t.ref, asUpdate(patch));
     }
     writeAudits(batch, db, audits);
@@ -339,7 +339,7 @@ export const editDelegateProfile = functions
       if (userSnap.exists) {
         batch.update(userRef, asUpdate({
           ...userSync,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         }));
       }
     }
@@ -377,7 +377,7 @@ export const submitNationalIdUpdate = functions
   .runWith({timeoutSeconds: 30, memory: "256MB"})
   .https.onCall(async (data: unknown, context) => {
     const uid = requireAuth(context);
-    const db = admin.firestore();
+    const db = getFirestore();
     const caller = await loadCaller(db, uid, context.auth?.token);
     if (!canCallEditDelegateProfile(caller.role)) {
       throw new functions.https.HttpsError("permission-denied", "غير مسموح.");
@@ -469,7 +469,7 @@ export const submitNationalIdUpdate = functions
       fee: 0,
       remainingMonths: 0,
       createdAt: new Date().toISOString(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
 
     await notifyPrivileged(db, {
@@ -500,7 +500,7 @@ export const submitNationalIdUpdate = functions
         source: "national_id_submission",
         requestId: docRef.id,
       }),
-      at: admin.firestore.FieldValue.serverTimestamp(),
+      at: FieldValue.serverTimestamp(),
     });
 
     return {ok: true, requestId: docRef.id};
@@ -517,7 +517,7 @@ export const reviewNationalIdUpdate = functions
   .runWith({timeoutSeconds: 60, memory: "256MB"})
   .https.onCall(async (data: unknown, context) => {
     const uid = requireAuth(context);
-    const db = admin.firestore();
+    const db = getFirestore();
     const caller = await loadCaller(db, uid, context.auth?.token);
     if (!isReviewerRole(caller.role)) {
       throw new functions.https.HttpsError("permission-denied", "الاعتماد متاح للإدارة العليا والدعم الفني فقط.");
@@ -594,9 +594,9 @@ export const reviewNationalIdUpdate = functions
           status: "rejected",
           reviewedBy: uid,
           reviewedByName: caller.name,
-          reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+          reviewedAt: FieldValue.serverTimestamp(),
           rejectionReason,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         });
         tx.set(db.collection(AUDIT).doc(), {
           ...auditDoc({
@@ -614,7 +614,7 @@ export const reviewNationalIdUpdate = functions
             source: "national_id_rejection",
             requestId,
           }),
-          at: admin.firestore.FieldValue.serverTimestamp(),
+          at: FieldValue.serverTimestamp(),
         });
         if (supervisorUid) {
           tx.set(db.collection("notifications").doc(), {
@@ -630,7 +630,7 @@ export const reviewNationalIdUpdate = functions
               rejectionReason,
               reviewerRole: caller.role,
             }),
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            createdAt: FieldValue.serverTimestamp(),
           });
         }
         return {ok: true, status: "rejected" as const, updated: 0};
@@ -696,13 +696,13 @@ export const reviewNationalIdUpdate = functions
       for (const live of [...matchingDelegates, ...openRequests]) {
         tx.update(live.ref, asUpdate({
           ...nidPatch,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         }));
       }
       if (userSnap.exists) {
         tx.update(userRef, asUpdate({
           ...nidPatch,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
         }));
       }
       tx.update(reqRef, {
@@ -710,11 +710,11 @@ export const reviewNationalIdUpdate = functions
         ...nidPatch,
         reviewedBy: uid,
         reviewedByName: caller.name,
-        reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+        reviewedAt: FieldValue.serverTimestamp(),
         approvedBy: uid,
         approvedByName: caller.name,
-        approvedAt: admin.firestore.FieldValue.serverTimestamp(),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        approvedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       });
       tx.set(db.collection(AUDIT).doc(), {
         ...auditDoc({
@@ -732,7 +732,7 @@ export const reviewNationalIdUpdate = functions
           source: "national_id_approval",
           requestId,
         }),
-        at: admin.firestore.FieldValue.serverTimestamp(),
+        at: FieldValue.serverTimestamp(),
       });
       if (supervisorUid) {
         tx.set(db.collection("notifications").doc(), {
@@ -747,7 +747,7 @@ export const reviewNationalIdUpdate = functions
             targetDelegateUid: delegateUid,
             reviewerRole: caller.role,
           }),
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
       }
       return {ok: true, status: "approved" as const, updated: matchingDelegates.length + openRequests.length};

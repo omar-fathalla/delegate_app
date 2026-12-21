@@ -41,6 +41,8 @@
  */
 "use strict";
 
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {randomBytes} = require("crypto");
@@ -324,9 +326,8 @@ function newRunId() {
 async function main(argv) {
   const args = parseArgs(argv);
   args.project = common.assertTarget(args);
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: args.project});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: args.project});
+  const db = getFirestore();
   const runId = newRunId();
 
   if (args.revert) {

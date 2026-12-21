@@ -4,6 +4,8 @@
  *     --project demo-tas914 "node --test --test-concurrency=1 functions/scripts/tas914-close-orphan-requests.emulator.test.js"
  *   (or: npm run test:scripts:tas914)
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -26,12 +28,11 @@ test("guards: prod needs the allow flag; apply needs the reviewed ids file", () 
 });
 
 test("dry run writes nothing; apply closes only reviewed orphans, once, like the trigger", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas914"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas914"});
+  const db = getFirestore();
   const {dryRun, applyReviewed} = require("./tas914-close-orphan-requests");
   const {checkDelegateDuplicate} = require("../lib/check_delegate_duplicate");
-  const FV = admin.firestore.FieldValue;
+  const FV = FieldValue;
 
   const dele = (org, co, id, data) => db.doc(`organizations/${org}/companies/${co}/delegates/${id}`).set(data);
   const req = (id, data) => db.doc(`delegate_requests/${id}`).set({companyUID: CO, organizationUID: ORG, ...data});

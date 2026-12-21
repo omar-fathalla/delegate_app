@@ -9,6 +9,8 @@
  *
  *   npm run test:e2e:tas666-delete-request
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -30,10 +32,9 @@ const claims = {
 };
 
 test("delete requests: approver chains, decision, cleanup and resume", {skip: !live}, async (t) => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas666"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas666"});
   const {approveDelegateDeleteRequest, onDeleteDelegateRequestCreated} = require("../lib/delete_delegate_request");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   const call = (uid, data) => approveDelegateDeleteRequest.run(data, {auth: {uid, token: claims[uid]}});
   const rejects = async (p, code, reason) => {

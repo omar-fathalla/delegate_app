@@ -11,15 +11,16 @@
  *
  *   firebase deploy --project <id> --only functions:tashil-mobile-notifications:respondToPenalty
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {callerDelegateIds} from "./supervisor_penalty_logic";
 import {isDenial, NOW, parseRespondInput, planResponse} from "./respond_to_penalty_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 function withServerTime(update: Record<string, unknown>): Record<string, unknown> {
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(update)) out[k] = v === NOW ? now : v;
   return out;
@@ -35,7 +36,7 @@ export const respondToPenalty = functions
     if (isDenial(input)) {
       throw new functions.https.HttpsError(input.code, input.message, {reason: input.reason});
     }
-    const db = admin.firestore();
+    const db = getFirestore();
     const ref = db.collection("penalties").doc(input.penaltyId);
     let name = "";
     if (input.action === "resolve") {

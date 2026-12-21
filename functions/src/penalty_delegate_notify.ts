@@ -9,7 +9,8 @@
  *   functions:tashil-mobile-notifications:onPenaltyCreated
  *   functions:tashil-mobile-notifications:onPenaltyUpdated
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   changeMarkedForServer,
@@ -22,7 +23,7 @@ import {
 import {CompanyCurrency, penaltyCurrency} from "./company_currency";
 import {toMillis} from "./respond_to_penalty_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 type Doc = Record<string, unknown> | undefined | null;
 
@@ -38,7 +39,7 @@ async function createOnce(db: FirebaseFirestore.Firestore, id: string,
   try {
     await db.collection("notifications").doc(id).create({
       ...doc,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
     return true;
   } catch (e) {
@@ -144,9 +145,9 @@ export const onPenaltyUpdated = functions.firestore
     const before = change.before.data();
     const after = change.after.data();
     if (String(before?.status || "") === String(after?.status || "")) return;
-    const db = admin.firestore();
+    const db = getFirestore();
     if (needsIssuedAt(before, after)) {
-      await change.after.ref.update({issuedAt: admin.firestore.Timestamp.fromMillis(Date.parse(context.timestamp))});
+      await change.after.ref.update({issuedAt: Timestamp.fromMillis(Date.parse(context.timestamp))});
     }
     const res = await notifyPenaltyChange(db, penaltyId, before, after, {eventMs: Date.parse(context.timestamp)});
     functions.logger.info("onPenaltyUpdated", {penaltyId, from: before?.status, to: after?.status, ...res});

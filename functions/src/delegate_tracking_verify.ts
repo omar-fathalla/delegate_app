@@ -18,7 +18,8 @@
  * Deploy (named only, tashil-dev first, prod with the release):
  *   functions:tashil-mobile-notifications:onDelegateTrackingWritten
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   TrackingInputs,
@@ -43,7 +44,7 @@ import {
 } from "./delegate_tracking_mock_logic";
 import {zoneFor} from "./company_zone_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 // The ids come from the delegate's own write. One with "/" is not a doc id
 // (.doc() would throw on every retry), so it matches nothing.
@@ -105,7 +106,7 @@ export async function applyTrackingVerification(
     if (!fresh.exists || !sameInputs(trackingInputs(fresh.data()), inputs)) return false;
     tx.update(ref, {
       ...verdict,
-      verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+      verifiedAt: FieldValue.serverTimestamp(),
     });
     return true;
   });
@@ -185,7 +186,7 @@ export async function applyMockAlert(
       return "already_alerted" as MockAlertResult;
     }
     tx.set(db.collection("notifications").doc(docId),
-      mockNotification(alert, admin.firestore.FieldValue.serverTimestamp()));
+      mockNotification(alert, FieldValue.serverTimestamp()));
     tx.set(db.collection("security_audit_logs").doc(docId), mockAuditLog(alert, {
       latitude: typeof after.lastLatitude === "number" ? after.lastLatitude : null,
       longitude: typeof after.lastLongitude === "number" ? after.lastLongitude : null,
@@ -236,7 +237,7 @@ export async function handleTrackingWrite(
 export const onDelegateTrackingWritten = functions.runWith({failurePolicy: true}).firestore
   .document("delegate_tracking/{delegateId}")
   .onWrite(async (change, context) => {
-    await handleTrackingWrite(admin.firestore(), {
+    await handleTrackingWrite(getFirestore(), {
       delegateId: context.params.delegateId as string,
       ref: change.after.ref,
       before: change.before.exists ? (change.before.data() || {}) : null,

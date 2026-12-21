@@ -1,4 +1,5 @@
 import 'package:delegate_app/core/error/failures.dart';
+import 'package:delegate_app/core/l10n/app_language.dart';
 import 'package:delegate_app/features/auth/domain/current_session.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -60,15 +61,19 @@ const kFirestoreUnreachableCodes = {
 
 /// The message [throwFirestoreFailure] shows for a code in
 /// [kFirestoreUnreachableCodes], or null for any other code.
+///
+/// TAS-1093: in the app language ([appLanguageCode]), so every screen that
+/// shows `failure.message` reads English in English. The Arabic is the same
+/// text as before, character for character (`app_ar.arb`).
 String? firestoreUnreachableMessage(String code) {
-  switch (code) {
-    case 'unavailable':
-    case 'network-request-failed':
-      return 'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.';
-    case 'deadline-exceeded':
-      return 'استغرق الاتصال بالخادم وقتاً أطول من المعتاد. يرجى التحقق من جودة الشبكة وإعادة المحاولة.';
-  }
-  return null;
+  final reason = firestoreUnreachableReason(code);
+  if (reason == null) return null;
+  final l10n = appLanguageL10n();
+  return switch (reason) {
+    ServerUnreachableReason.network => l10n.serverUnreachableNetwork,
+    ServerUnreachableReason.deadline => l10n.serverUnreachableDeadline,
+    ServerUnreachableReason.timeout => l10n.serverUnreachableTimeout,
+  };
 }
 
 /// TAS-978: the [ServerUnreachableReason] for a code in
@@ -116,11 +121,11 @@ Never throwFirestoreFailure(FirebaseException e, String message) {
   throw CodedServerFailure('$message$codeDetails', e.code);
 }
 
-Never throwTimeoutFailure([
-  String message = 'انتهت مهلة الاتصال بالخادم. يرجى التحقق من الإنترنت.',
-]) {
+/// TAS-1093: with no [message], the text is in the app language
+/// (`serverUnreachableTimeout`).
+Never throwTimeoutFailure([String? message]) {
   throw ServerUnreachableFailure(
-    message,
+    message ?? appLanguageL10n().serverUnreachableTimeout,
     reason: ServerUnreachableReason.timeout,
   );
 }

@@ -3,6 +3,8 @@
  *   unit:     cd functions && npm run build && node --test test/backfill_delegate_uid.test.js
  *   emulator: npm run test:scripts:tas540   (repo root)
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../scripts/backfill-delegate-uid");
@@ -90,9 +92,8 @@ test("checkApply: --expect must match; prod needs it; open impact needs --accept
 });
 
 test("emulator: dry run writes nothing, apply writes, second run writes nothing, revert; readers and public id follow", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas540"});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas540"});
+  const db = getFirestore();
   const {syncFolderReaders} = require("../lib/storage_folder_readers");
   const {enforceSinglePublicId} = require("../lib/delegate_public_id");
   const id = "seed-fake-tas540-old";

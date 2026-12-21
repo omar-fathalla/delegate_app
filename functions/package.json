@@ -17,8 +17,7 @@
   },
   "main": "lib/index.js",
   "dependencies": {
-    "firebase-admin": "^13.5.0",
-    "firebase-admin-14": "npm:firebase-admin@^14.7.0",
+    "firebase-admin": "^14.7.0",
     "firebase-functions": "^7.4.0"
   },
   "devDependencies": {

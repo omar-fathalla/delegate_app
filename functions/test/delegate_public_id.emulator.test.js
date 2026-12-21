@@ -4,15 +4,16 @@
  *   bash scripts/emulators_exec.sh --only firestore --project demo-tas246 \
  *     "node --test functions/test/delegate_public_id.emulator.test.js"
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("several chains, several codes -> oldest everywhere; no code -> one new code", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas246"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas246"});
   const {enforceSinglePublicId} = require("../lib/delegate_public_id");
-  const db = admin.firestore();
+  const db = getFirestore();
   const p = (org, uid) => `organizations/${org}/companies/CO/delegates/${uid}`;
   const base = {companyUID: "CO", fullName: "تجربة", status: "active"};
   await db.doc(p("A", "u1")).set({...base, uid: "u1", delegatePublicId: "DEL-6389"});

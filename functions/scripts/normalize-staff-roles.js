@@ -67,6 +67,9 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 
 const PROD = "practice-firebase-72df1";
 const BY = "TAS-318";
@@ -151,10 +154,10 @@ const bump = (m, k) => { m[k] = (m[k] || 0) + 1; };
 const label = (v) => (v === undefined ? "<missing>" : JSON.stringify(v));
 
 /** Auth custom claims per uid (missing account or no claims: absent). */
-async function authClaims(admin, uids) {
+async function authClaims(uids) {
   const out = new Map();
   for (let i = 0; i < uids.length; i += 100) {
-    const res = await admin.auth().getUsers(uids.slice(i, i + 100).map((uid) => ({uid})));
+    const res = await getAuth().getUsers(uids.slice(i, i + 100).map((uid) => ({uid})));
     for (const u of res.users) {
       if (u.customClaims && typeof u.customClaims === "object") out.set(u.uid, u.customClaims);
     }
@@ -285,8 +288,8 @@ async function memberSpellings(db) {
  * deps.beforeWrite(row) runs right before each write (tests use it to change
  * a doc after the read).
  */
-async function applyRows(admin, db, rows, deps = {}, done = []) {
-  const FV = admin.firestore.FieldValue;
+async function applyRows(db, rows, deps = {}, done = []) {
+  const FV = FieldValue;
   let skippedChanged = 0;
   for (const r of rows) {
     if (deps.beforeWrite) await deps.beforeWrite(r);
@@ -308,8 +311,8 @@ async function applyRows(admin, db, rows, deps = {}, done = []) {
 }
 
 /** Put roleBefore back where the doc still holds what the apply wrote. */
-async function revertRows(admin, db, rows) {
-  const FV = admin.firestore.FieldValue;
+async function revertRows(db, rows) {
+  const FV = FieldValue;
   let restored = 0; let conflicts = 0; let missing = 0;
   for (const r of rows) {
     const ref = db.doc(r.path);
@@ -332,20 +335,19 @@ async function run(argv, deps = {}) {
   const o = parseArgs(argv);
   checkProject(o);
   const log = deps.log || ((m) => { if (!o.quiet) console.log(m); });
-  const admin = deps.admin || require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: o.project});
-  const db = admin.firestore();
+  if (!getApps().length) initializeApp({projectId: o.project});
+  const db = getFirestore();
 
   if (o.revert) {
     const file = JSON.parse(fs.readFileSync(o.revert, "utf8"));
     if (file.project !== o.project) throw new Error(`backup is for ${file.project}, not ${o.project}`);
-    const res = await revertRows(admin, db, file.rows);
+    const res = await revertRows(db, file.rows);
     log(`${o.project}: reverted ${res.restored}, conflicts ${res.conflicts}, missing ${res.missing}`);
     return res;
   }
 
   log(`project: ${o.project}   mode: ${o.apply ? "APPLY (writes users.role)" : "DRY-RUN (read only)"}`);
-  const claimsOf = deps.claimsOf || ((uids) => authClaims(admin, uids));
+  const claimsOf = deps.claimsOf || ((uids) => authClaims(uids));
   const sum = (m) => Object.values(m).reduce((a, b) => a + b, 0);
   const p = await plan(db, claimsOf, memberRole, {includeFake: o.includeFake});
   log(`users: ${p.total}   to change: ${p.rows.length}   already fine: ${p.unchanged}   unknown: ` +
@@ -383,7 +385,7 @@ async function run(argv, deps = {}) {
   const done = [];
   let res;
   try {
-    res = await applyRows(admin, db, p.rows, deps, done);
+    res = await applyRows(db, p.rows, deps, done);
   } finally {
     // Keep only the docs actually written, also when a write failed mid-run.
     fs.writeFileSync(backup, JSON.stringify({project: o.project, at: stamp,

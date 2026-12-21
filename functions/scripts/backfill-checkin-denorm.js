@@ -15,7 +15,8 @@
 
 const fs = require("fs");
 const path = require("path");
-const admin = require("firebase-admin");
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 
 function parseArgs(argv) {
   const out = {
@@ -60,14 +61,14 @@ function parseDay(s, endExclusive) {
   if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
     const dt = new Date(s);
     if (Number.isNaN(dt.getTime())) throw new Error(`Bad ISO datetime ${s}`);
-    return admin.firestore.Timestamp.fromDate(dt);
+    return Timestamp.fromDate(dt);
   }
   // YYYY-MM-DD interpreted as UTC midnight; endExclusive → next UTC day
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) throw new Error(`Bad date ${s}; expected YYYY-MM-DD or ISO datetime`);
   const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   if (endExclusive) dt.setUTCDate(dt.getUTCDate() + 1);
-  return admin.firestore.Timestamp.fromDate(dt);
+  return Timestamp.fromDate(dt);
 }
 
 function sleep(ms) {
@@ -156,7 +157,7 @@ function stripOverwrite(data, patch) {
   const out = {...patch};
   for (const k of Object.keys(out)) {
     const cur = data[k];
-    if (k === "checkOutTime" && cur instanceof admin.firestore.Timestamp) delete out[k];
+    if (k === "checkOutTime" && cur instanceof Timestamp) delete out[k];
     else if (k === "checkOutLocation" && cur) delete out[k];
     else if (typeof cur === "string" && cur.trim().length > 0) delete out[k];
     else if (isNonEmpty(cur) && k === "checkOutDocId") delete out[k];
@@ -239,7 +240,7 @@ async function loadCheckoutIndexes(db, collection, pageSize, orgFilter, fromTs, 
 
   async function* checkoutSource() {
     if (fromTs && toTs) {
-      const toExpanded = admin.firestore.Timestamp.fromMillis(toTs.toMillis() + 36 * 3600 * 1000);
+      const toExpanded = Timestamp.fromMillis(toTs.toMillis() + 36 * 3600 * 1000);
       try {
         for await (const doc of streamByTimestampRange(
           db, collection, fromTs, toExpanded, pageSize, orgFilter,
@@ -261,7 +262,7 @@ async function loadCheckoutIndexes(db, collection, pageSize, orgFilter, fromTs, 
     if (str(d.type) && str(d.type) !== "check_out") continue;
     if (fromTs || toTs) {
       const toExpanded = toTs
-        ? admin.firestore.Timestamp.fromMillis(toTs.toMillis() + 36 * 3600 * 1000)
+        ? Timestamp.fromMillis(toTs.toMillis() + 36 * 3600 * 1000)
         : null;
       if (!inDateRange(d, fromTs, toExpanded)) continue;
     }
@@ -317,7 +318,7 @@ function findCheckout(checkInId, data, indexes) {
 function neededCheckoutPatch(data, out) {
   if (!out) return {};
   const patch = {};
-  if (!(data.checkOutTime instanceof admin.firestore.Timestamp) && out.timestamp) {
+  if (!(data.checkOutTime instanceof Timestamp) && out.timestamp) {
     patch.checkOutTime = out.timestamp;
   }
   if (!isNonEmpty(data.checkOutDocId)) patch.checkOutDocId = out.id;
@@ -342,10 +343,10 @@ async function main() {
     process.exit(2);
   }
 
-  if (admin.apps.length === 0) {
-    admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "practice-firebase-72df1"});
+  if (getApps().length === 0) {
+    initializeApp({projectId: process.env.GCLOUD_PROJECT || "practice-firebase-72df1"});
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   db.settings({ignoreUndefinedProperties: true});
 
   const fromIsDateOnly = opts.from && /^\d{4}-\d{2}-\d{2}$/.test(opts.from);
@@ -459,7 +460,7 @@ async function main() {
 
     let checkoutPatch = {};
     const needsCheckout =
-      !(data.checkOutTime instanceof admin.firestore.Timestamp) ||
+      !(data.checkOutTime instanceof Timestamp) ||
       !isNonEmpty(data.checkOutDocId) ||
       !data.checkOutLocation;
     if (needsCheckout) {

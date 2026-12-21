@@ -1,7 +1,7 @@
-import * as admin from "firebase-admin";
+import {getAuth} from "firebase-admin/auth";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import {appCheckEnforced, logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
-import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {
   createdAtMillis,
   lockStatus,
@@ -72,12 +72,12 @@ const GENERIC_RESPONSE = {ok: true};
  */
 async function ensureAuthUser(email: string, displayName: string, docId: string): Promise<string> {
   try {
-    return (await admin.auth().getUserByEmail(email)).uid;
+    return (await getAuth().getUserByEmail(email)).uid;
   } catch (error) {
     const code = (error as {code?: string}).code;
     if (code !== "auth/user-not-found") throw error;
     // No password is set here; the user picks one from the link.
-    const user = await admin.auth().createUser({uid: docId, email, displayName: displayName || undefined, emailVerified: false});
+    const user = await getAuth().createUser({uid: docId, email, displayName: displayName || undefined, emailVerified: false});
     return user.uid;
   }
 }
@@ -85,7 +85,7 @@ async function ensureAuthUser(email: string, displayName: string, docId: string)
 async function queueEmail(variant: PasswordEmailVariant, email: string, displayName: string, authUid: string): Promise<void> {
   const token = newSetupToken();
   const now = Date.now();
-  await admin.firestore().collection(SETUP_TOKEN_COLLECTION).doc(hashSetupToken(token)).set({
+  await getFirestore().collection(SETUP_TOKEN_COLLECTION).doc(hashSetupToken(token)).set({
     uid: authUid,
     email,
     variant,
@@ -97,7 +97,7 @@ async function queueEmail(variant: PasswordEmailVariant, email: string, displayN
     variant, displayName, link,
     logoUrl: process.env.PASSWORD_EMAIL_LOGO_URL || DEFAULT_LOGO_URL,
   });
-  await admin.firestore().collection("mail").add({
+  await getFirestore().collection("mail").add({
     to: [email],
     message: {subject: msg.subject, html: msg.html, text: msg.text},
     meta: {type: `staff_password_${variant}`, createdAt: FieldValue.serverTimestamp()},
@@ -141,7 +141,7 @@ export const sendStaffPasswordSetupEmail = functions
     const callerLimit = await countInWindow(
       passwordEmailLimitKey("caller", context.auth.uid), PASSWORD_SETUP_MAX_PER_CALLER);
     if (!callerLimit.allowed) throw rateLimited(callerLimit.retryAfterSeconds);
-    const snap = await admin.firestore().collection("users").doc(userId).get();
+    const snap = await getFirestore().collection("users").doc(userId).get();
     const user = snap.data() as Record<string, unknown> | undefined;
     if (!user || !isStaffRole(user.role)) {
       throw new functions.https.HttpsError("not-found", "Staff user not found.");
@@ -164,7 +164,7 @@ export const sendStaffPasswordSetupEmail = functions
   });
 
 async function callerRoleOf(uid: string, email: string | undefined, emailVerified: boolean): Promise<string> {
-  const db = admin.firestore();
+  const db = getFirestore();
   return resolveCallerRole(uid, email, emailVerified, {
     getRoleByUid: async (id) => {
       const byId = await db.collection("users").doc(id).get();
@@ -218,7 +218,7 @@ export const requestStaffPasswordReset = functions
       }
       let authUid: string;
       try {
-        authUid = (await admin.auth().getUserByEmail(profile.email)).uid;
+        authUid = (await getAuth().getUserByEmail(profile.email)).uid;
       } catch {
         console.log("requestStaffPasswordReset: no auth account", {uid: profile.uid});
         return GENERIC_RESPONSE;
@@ -254,7 +254,7 @@ export const completeStaffPasswordSetup = functions
       await countRequest(key);
       return {ok: false, reason: "invalid"};
     }
-    const ref = admin.firestore().collection(SETUP_TOKEN_COLLECTION).doc(hashSetupToken(token));
+    const ref = getFirestore().collection(SETUP_TOKEN_COLLECTION).doc(hashSetupToken(token));
     const stateOf = (d: Record<string, unknown> | undefined) => tokenState(d ? {
       usedAtMs: createdAtMillis(d.usedAt) ?? null,
       expiresAtMs: createdAtMillis(d.expiresAt) ?? null,
@@ -270,7 +270,7 @@ export const completeStaffPasswordSetup = functions
     if (problem) throw new functions.https.HttpsError("invalid-argument", "Bad password.", {reason: problem});
 
     // Claim the token atomically so it can only be used once.
-    const claim = await admin.firestore().runTransaction(async (tx) => {
+    const claim = await getFirestore().runTransaction(async (tx) => {
       const snap = await tx.get(ref);
       const d = snap.data();
       const st = stateOf(d);
@@ -283,7 +283,7 @@ export const completeStaffPasswordSetup = functions
       return {ok: false, reason: claim.st === "missing" ? "invalid" : "expired"};
     }
     try {
-      await admin.auth().updateUser(claim.uid, {password: payload.newPassword as string});
+      await getAuth().updateUser(claim.uid, {password: payload.newPassword as string});
     } catch (error) {
       // Release the token so the user can retry with a different password.
       await ref.update({usedAt: FieldValue.delete()});
@@ -297,7 +297,7 @@ export const completeStaffPasswordSetup = functions
     // TAS-40: a new password ends every older session (stolen refresh
     // tokens included). Best effort: the password is already changed.
     try {
-      await admin.auth().revokeRefreshTokens(claim.uid);
+      await getAuth().revokeRefreshTokens(claim.uid);
     } catch (error) {
       console.error("completeStaffPasswordSetup revoke failed", {code: (error as {code?: string}).code || ""});
     }
@@ -308,7 +308,7 @@ export const completeStaffPasswordSetup = functions
 async function findStaff(phone: string): Promise<PublicStaffProfile | null> {
   const variants = phoneQueryVariants(phone);
   if (variants.length === 0) return null;
-  const users = admin.firestore().collection("users");
+  const users = getFirestore().collection("users");
   let docs = (await users.where("phoneNumber", "in", variants).limit(10).get()).docs;
   if (docs.length === 0) docs = (await users.where("phone", "in", variants).limit(10).get()).docs;
   const profiles: PublicStaffProfile[] = [];
@@ -320,7 +320,7 @@ async function findStaff(phone: string): Promise<PublicStaffProfile | null> {
 }
 
 async function readLock(key: string): Promise<{locked: boolean}> {
-  const snap = await admin.firestore().collection(RESET_RATE_COLLECTION).doc(key).get();
+  const snap = await getFirestore().collection(RESET_RATE_COLLECTION).doc(key).get();
   if (!snap.exists) return {locked: false};
   const d = snap.data() || {};
   return lockStatus({
@@ -332,8 +332,8 @@ async function readLock(key: string): Promise<{locked: boolean}> {
 
 /** Every request counts (success or not), reusing the login rate-limit math. */
 async function countRequest(key: string): Promise<void> {
-  const ref = admin.firestore().collection(RESET_RATE_COLLECTION).doc(key);
-  await admin.firestore().runTransaction(async (tx) => {
+  const ref = getFirestore().collection(RESET_RATE_COLLECTION).doc(key);
+  await getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const d = snap.data() || {};
     const next = recordFailedAttempt(snap.exists ? {
@@ -369,8 +369,8 @@ async function countInWindow(
   max: number,
 ): Promise<{allowed: boolean; retryAfterSeconds: number}> {
   if (!docId) return {allowed: true, retryAfterSeconds: 0};
-  const ref = admin.firestore().collection(PASSWORD_EMAIL_LIMIT_COLLECTION).doc(docId);
-  return admin.firestore().runTransaction(async (tx) => {
+  const ref = getFirestore().collection(PASSWORD_EMAIL_LIMIT_COLLECTION).doc(docId);
+  return getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const d = snap.data() || {};
     const state = snap.exists ? {

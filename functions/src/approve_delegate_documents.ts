@@ -27,7 +27,7 @@
  *
  * Deploy: functions:tashil-mobile-notifications:approveDelegateDocuments
  */
-import * as admin from "firebase-admin";
+import {getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {approverRoleFromClaims, parseInput, reasonMessage} from "./approve_delegate_documents_logic";
 import {ApprovalError, approveRequestTx} from "./delegate_approval_tx";
@@ -64,7 +64,7 @@ export const approveDelegateDocuments = functions
     }
     const {requestId, organizationUIDs} = parsed.value;
     const callerUid = ctx.auth.uid;
-    const db = admin.firestore();
+    const db = getFirestore();
 
     let reviewerName = parsed.value.reviewerName;
     if (!reviewerName) {

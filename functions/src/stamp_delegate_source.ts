@@ -6,7 +6,7 @@
  * Do not deploy suspendExpiredSubscriptions with this function.
  */
 import * as functions from "firebase-functions/v1";
-import * as admin from "firebase-admin";
+import {getFirestore} from "firebase-admin/firestore";
 import {FieldValue} from "firebase-admin/firestore";
 import {
   inferChainOrigin,
@@ -47,7 +47,7 @@ async function loadEvidence(uid: string, self: ChainEvidence): Promise<{
   webCreates: WebCreateEvidence[];
   supervisorOrgId: string;
 }> {
-  const db = admin.firestore();
+  const db = getFirestore();
   const reqSnap = await db.collection("delegate_requests").doc(uid).get();
   let appRequestById: RequestEvidence | null = null;
   if (reqSnap.exists) {

@@ -17,6 +17,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../helpers/server_unreachable_failures.dart';
+
 /// TAS-978: on the supervisor «photo permissions» screen a request that
 /// fails offline is a snackbar over the list, in the app language: the
 /// list stays (no spinner, no error view). A refused duplicate still shows
@@ -215,4 +217,36 @@ void main() {
       () => bloc.add(any(that: isA<LoadPermissionsRequested>())),
     ).called(1);
   });
+  // TAS-1093: a PhotoPermissionError carries the data layer's «server not
+  // reached» text (the bloc emits `failure.message`), in the app language.
+  for (final locale in const [Locale('en'), Locale('ar')]) {
+    testWidgets(
+      '${locale.languageCode}: offline PhotoPermissionError text (TAS-1093)',
+      (t) async {
+        if (locale.languageCode == 'en') useAppLanguage('en');
+        await pump(t, locale);
+        await emit(
+          t,
+          PhotoPermissionError(
+            message: firestoreUnreachableFailure('deadline-exceeded').message,
+          ),
+        );
+        const arabic =
+            'استغرق الاتصال بالخادم وقتاً أطول من المعتاد. يرجى التحقق من '
+            'جودة الشبكة وإعادة المحاولة.';
+        if (locale.languageCode == 'en') {
+          expect(
+            find.text(
+              'The server took longer than usual to respond. Check your '
+              'network and try again.',
+            ),
+            findsWidgets,
+          );
+          expect(find.text(arabic), findsNothing);
+        } else {
+          expect(find.text(arabic), findsWidgets);
+        }
+      },
+    );
+  }
 }

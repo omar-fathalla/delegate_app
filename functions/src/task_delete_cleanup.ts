@@ -3,7 +3,7 @@
  * task_proof_access.ts. Each step is separate so one failing does not stop
  * the other.
  */
-import type * as admin from "firebase-admin";
+import type {DocumentReference, Firestore} from "firebase-admin/firestore";
 import {taskProofPathsFrom} from "./task_proof_access_logic";
 
 export const NOTIFICATION_PAGE = 400;
@@ -18,7 +18,7 @@ type Warn = (msg: string, data?: Record<string, unknown>) => void;
  * index needed. Safe to run twice. Returns the number deleted.
  */
 export async function deleteTaskNotifications(
-  db: admin.firestore.Firestore,
+  db: Firestore,
   orgId: string,
   taskId: string,
   pageSize: number = NOTIFICATION_PAGE,
@@ -46,7 +46,7 @@ export async function deleteTaskNotifications(
  * Returns the number of proofs docs seen.
  */
 export async function deleteTaskProofs(
-  taskRef: admin.firestore.DocumentReference,
+  taskRef: DocumentReference,
   getBucket: () => {file: (path: string) => {delete: () => Promise<unknown>}},
   warn: Warn,
 ): Promise<number> {

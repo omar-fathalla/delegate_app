@@ -5,16 +5,17 @@
  *
  *   npm run test:rules:tas447-readers
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("read lists follow the copies, placeholders and the request", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
   const {syncFolderReaders} = require("../lib/storage_folder_readers");
   const {claimIntentCompany} = require("../lib/storage_upload_intent");
-  const db = admin.firestore();
+  const db = getFirestore();
   const F = "tas447-d1";
   const copy = (o, c) => db.doc(`organizations/${o}/companies/${c}/delegates/${F}`);
   const intent = () => db.doc(`storage_upload_intents/${F}`).get().then((s) => s.data() || {});
@@ -90,10 +91,9 @@ test("read lists follow the copies, placeholders and the request", {skip: !live}
 });
 
 test("a free-chain change is re-synced page by page (big chain, resumable)", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
   const {processReaderJobPage, READER_JOB_PAGE} = require("../lib/storage_folder_readers");
-  const db = admin.firestore();
+  const db = getFirestore();
   const ORG = "tas447-big";
   const N = 1000;
   for (let k = 0; k < N; k += 400) {
@@ -123,10 +123,9 @@ test("a free-chain change is re-synced page by page (big chain, resumable)", {sk
 });
 
 test("TAS-494: one retry path; a failing folder is recorded; duplicate runs count once", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas447"});
   const {processReaderJobPage, queueFreeChainJobs, PAGE_RETRY_WINDOW_MS} = require("../lib/storage_folder_readers");
-  const db = admin.firestore();
+  const db = getFirestore();
   const ORG = "tas494-o";
   for (const id of ["t494-a", "t494-b", "t494-c"]) {
     await db.doc(`delegate_requests/${id}`).set({organizationUID: ORG, companyUID: "co"});

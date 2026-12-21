@@ -1,4 +1,5 @@
-import * as admin from "firebase-admin";
+import {getAuth} from "firebase-admin/auth";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {phoneQueryVariants} from "./delegate_login_logic";
 import {
@@ -38,17 +39,17 @@ export const updateOwnStaffContact = functions
     const req = parseContactRequest(data);
     if (isDenial(req)) fail(req);
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const userRef = db.collection("users").doc(uid);
     const snap = await userRef.get();
     const denied = callerAllowed(context.auth.token?.role, snap.exists ? snap.data() : undefined);
     if (denied) fail(denied);
 
     if (req.field === "email") {
-      const authUser = await admin.auth().getUser(uid);
+      const authUser = await getAuth().getUser(uid);
       const patch = emailPatch(authUser.email);
       if (isDenial(patch)) fail(patch);
-      await userRef.set({...patch, updatedAt: admin.firestore.FieldValue.serverTimestamp()}, {merge: true});
+      await userRef.set({...patch, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
       return {ok: true, field: "email", email: patch.email};
     }
 
@@ -67,7 +68,7 @@ export const updateOwnStaffContact = functions
     }
     await userRef.set({
       phoneNumber: phone,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     }, {merge: true});
     functions.logger.info("staff_contact_updated", {uid, field: "phone"});
     return {ok: true, field: "phone", phoneNumber: phone};

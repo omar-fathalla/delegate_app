@@ -29,7 +29,8 @@
  * Deploy (named only, tashil-dev first, prod with the release that calls it):
  *   functions:tashil-mobile-notifications:requestPhotoPermission
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore, Timestamp} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {callerDelegateId} from "./caller_delegate_id";
 import {DELEGATE_MEMBERSHIPS_COLLECTION} from "./delegate_login_logic";
@@ -54,7 +55,7 @@ import {
   rootBranchInChain,
 } from "./photo_permission_request_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 export const PHOTO_PERMISSION_LOCKS = "photo_permission_locks";
 
@@ -99,7 +100,7 @@ export const requestPhotoPermission = functions
     const input = parsed as PhotoRequestInput;
     const org = input.organizationUID;
     const co = input.companyUID;
-    const db = admin.firestore();
+    const db = getFirestore();
 
     const tokenDelegateId = callerDelegateId(uid, token);
     const isDelegate = isDelegateRoleToken(token);
@@ -165,11 +166,11 @@ export const requestPhotoPermission = functions
         if (existing.docs.some((d) => permissionBlocksNewRequest(d.data(), nowMs))) {
           fail(refusePhotoRequest("photo_permission_exists"), "already-exists");
         }
-        const now = admin.firestore.FieldValue.serverTimestamp();
+        const now = FieldValue.serverTimestamp();
         tx.create(permRef, {
           ...fields,
-          startDate: admin.firestore.Timestamp.fromMillis(input.startMs),
-          endDate: admin.firestore.Timestamp.fromMillis(input.endMs),
+          startDate: Timestamp.fromMillis(input.startMs),
+          endDate: Timestamp.fromMillis(input.endMs),
           createdAt: now,
           updatedAt: now,
         });

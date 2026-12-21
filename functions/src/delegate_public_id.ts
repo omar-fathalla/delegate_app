@@ -12,7 +12,8 @@
  * Deploy: functions:tashil-mobile-notifications:enforceSingleDelegatePublicId,
  *   functions:tashil-mobile-notifications:enforceSingleDelegatePublicIdOnUser
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {
   Copy,
@@ -27,9 +28,9 @@ import {
 } from "./delegate_public_id_logic";
 import {companyChains} from "./company_chain_autolink";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 
 const companyOf = (path: string): string => path.split("/")[3] || "";
 
@@ -122,7 +123,7 @@ export const enforceSingleDelegatePublicId = functions
     if (!publicIdCheckNeeded(before, after)) return null;
     const docId = String(context.params.uid);
     const uid = (typeof after?.uid === "string" && after.uid.trim()) || docId;
-    const res = await enforceSinglePublicId(admin.firestore(), uid, {
+    const res = await enforceSinglePublicId(getFirestore(), uid, {
       docId,
       companyIds: [String(context.params.companyId || "")],
       extraPaths: [change.after.ref.path],
@@ -143,7 +144,7 @@ export const enforceSingleDelegatePublicIdOnUser = functions
     if (!userPublicIdCheckNeeded(before, after)) return null;
     const uid = String(context.params.uid);
     // TAS-501: companyId comes from users/{uid}.companyUID inside the load.
-    const res = await enforceSinglePublicId(admin.firestore(), uid);
+    const res = await enforceSinglePublicId(getFirestore(), uid);
     if (res.written) functions.logger.info("enforceSingleDelegatePublicIdOnUser", {uid, ...res});
     if (res.collisions.length) functions.logger.warn("enforceSingleDelegatePublicIdOnUser collisions", {uid, paths: res.collisions});
     return null;

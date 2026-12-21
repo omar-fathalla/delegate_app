@@ -30,6 +30,8 @@
  *
  * Output: counts, chain ids, months and doc ids only (no people or devices).
  */
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {execFileSync} = require("child_process");
@@ -148,9 +150,8 @@ function initDb(args) {
     });
     return new Firestore({projectId: args.project, authClient});
   }
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: args.project});
-  return admin.firestore();
+  initializeApp({projectId: args.project});
+  return getFirestore();
 }
 
 /** Commits a batch with lastUpdateTime preconditions; per-doc retry on failure. */

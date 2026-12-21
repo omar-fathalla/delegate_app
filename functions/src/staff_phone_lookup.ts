@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {FieldValue, getFirestore, QueryDocumentSnapshot, Timestamp} from "firebase-admin/firestore";
 import {appCheckEnforced, logAppCheck} from "./app_check_log";
 import * as functions from "firebase-functions/v1";
 import {
@@ -139,9 +139,9 @@ async function findStaff(phone: string): Promise<PublicStaffProfile | null> {
 async function queryUsers(
   field: string,
   variants: string[],
-): Promise<admin.firestore.QueryDocumentSnapshot[]> {
+): Promise<QueryDocumentSnapshot[]> {
   try {
-    const snap = await admin.firestore().collection("users").where(field, "in", variants).limit(10).get();
+    const snap = await getFirestore().collection("users").where(field, "in", variants).limit(10).get();
     return snap.docs;
   } catch (error) {
     console.error("staffPhoneLookup query failed", field, describeQueryError(error));
@@ -151,8 +151,8 @@ async function queryUsers(
 
 async function enforceIpWindow(ip: string): Promise<void> {
   if (!ip) return;
-  const ref = admin.firestore().collection(IP_LIMIT_COLLECTION).doc(rateLimitDocId(`ip:${ip}`));
-  const next = await admin.firestore().runTransaction(async (tx) => {
+  const ref = getFirestore().collection(IP_LIMIT_COLLECTION).doc(rateLimitDocId(`ip:${ip}`));
+  const next = await getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const d = snap.data() || {};
     const state = snap.exists ? {
@@ -162,8 +162,8 @@ async function enforceIpWindow(ip: string): Promise<void> {
     const n = ipWindowNext(state, Date.now());
     tx.set(ref, {
       count: n.count,
-      windowStart: admin.firestore.Timestamp.fromMillis(n.windowStartMs),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      windowStart: Timestamp.fromMillis(n.windowStartMs),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     return n;
   });
@@ -177,7 +177,7 @@ async function enforceIpWindow(ip: string): Promise<void> {
 }
 
 async function readLock(phoneKey: string): Promise<{ locked: boolean; retryAfterSeconds: number }> {
-  const snap = await admin.firestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).get();
+  const snap = await getFirestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).get();
   if (!snap.exists) return { locked: false, retryAfterSeconds: 0 };
   const data = snap.data() || {};
   return lockStatus(
@@ -191,8 +191,8 @@ async function readLock(phoneKey: string): Promise<{ locked: boolean; retryAfter
 }
 
 async function writeFailure(phoneKey: string): Promise<void> {
-  const ref = admin.firestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey);
-  await admin.firestore().runTransaction(async (tx) => {
+  const ref = getFirestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey);
+  await getFirestore().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data() || {};
     const next = recordFailedAttempt(
@@ -205,13 +205,13 @@ async function writeFailure(phoneKey: string): Promise<void> {
     );
     const payload: Record<string, unknown> = {
       failCount: next.failCount,
-      windowStart: admin.firestore.Timestamp.fromMillis(next.windowStartMs),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      windowStart: Timestamp.fromMillis(next.windowStartMs),
+      updatedAt: FieldValue.serverTimestamp(),
     };
     if (next.lockedUntilMs > 0) {
-      payload.lockedUntil = admin.firestore.Timestamp.fromMillis(next.lockedUntilMs);
+      payload.lockedUntil = Timestamp.fromMillis(next.lockedUntilMs);
     } else {
-      payload.lockedUntil = admin.firestore.FieldValue.delete();
+      payload.lockedUntil = FieldValue.delete();
     }
     tx.set(ref, payload, { merge: true });
   });
@@ -219,10 +219,10 @@ async function writeFailure(phoneKey: string): Promise<void> {
 
 async function clearFailures(phoneKey: string): Promise<void> {
   const cleared = clearedRateLimit(Date.now());
-  await admin.firestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).set({
+  await getFirestore().collection(RATE_LIMIT_COLLECTION).doc(phoneKey).set({
     failCount: cleared.failCount,
-    windowStart: admin.firestore.Timestamp.fromMillis(cleared.windowStartMs),
-    lockedUntil: admin.firestore.FieldValue.delete(),
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    windowStart: Timestamp.fromMillis(cleared.windowStartMs),
+    lockedUntil: FieldValue.delete(),
+    updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
 }

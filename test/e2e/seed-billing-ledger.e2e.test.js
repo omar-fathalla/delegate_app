@@ -7,7 +7,8 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 let db;
 let C;
@@ -23,7 +24,7 @@ test.before(async () => {
   require("../../functions/lib/index.js");
   C = require("../../functions/lib/billing_counter.js");
   S = require("../../functions/scripts/seed-billing-ledger.js");
-  db = admin.firestore();
+  db = getFirestore();
   await db.doc("config/subscriptions").set({freeChainOrgUids: ["sfat"]});
   await db.doc("organizations/s1").set({name: "s1"});
   await db.doc("organizations/s1/companies/sc1").set({name: "sc1", type: "Product", totalApprovedDelegates: 0, deferredPayment: 0});
@@ -47,7 +48,7 @@ test.before(async () => {
 });
 test.after(async () => {
   fs.rmSync(rollback, {force: true});
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(getApps().map((a) => deleteApp(a)));
 });
 
 test("(م) dry run writes nothing and counts each group and skip", async () => {
