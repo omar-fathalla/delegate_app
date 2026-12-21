@@ -2854,15 +2854,32 @@ service cloud.firestore {
     // and never changes or goes away (it is the trace of a paid day). A later
     // correction of that session is a new adjustment log; the other logs keep
     // their current rules.
+    // TAS-1104: a `regularization` log (an approved attendance correction
+    // request, reviewAttendanceRegularization) is server-only too.
     match /attendance_adjustment_logs/{logId} {
+      function serverOnly(d) {
+        return d.get('type', '') in ['manual_entry', 'regularization'];
+      }
       allow read: if signedIn() && (isGlobalStaff() || (isCompanyScopedStaff() && companyScoped()) || (isOrgScopedStaff() && orgScoped()));
-      allow create: if signedIn() && request.resource.data.get('type', '') != 'manual_entry'
+      allow create: if signedIn() && !serverOnly(request.resource.data)
         && (isGlobalStaff() || (isCompanyScopedStaff() && incomingCompanyScoped()) || (isOrgScopedStaff() && incomingOrgScoped()));
-      allow update: if resource.data.get('type', '') != 'manual_entry'
-        && request.resource.data.get('type', '') != 'manual_entry'
+      allow update: if !serverOnly(resource.data) && !serverOnly(request.resource.data)
         && (isGlobalStaff() || (isHR() && companyScoped()));
-      allow delete: if resource.data.get('type', '') != 'manual_entry'
+      allow delete: if !serverOnly(resource.data)
         && (isGlobalStaff() || (isHR() && companyScoped()));
+    }
+
+    // TAS-1104: attendance correction requests. Written only by the
+    // submit / review / cancel callables (attendance_regularization.ts).
+    // The delegate reads its own; the company's staff read the company's
+    // (the same company roles as the adjustment logs above).
+    match /attendance_regularization_requests/{requestId} {
+      allow read: if signedIn() && (ownsDelegateId(resource.data.delegateUID) || isGlobalStaff()
+        || (isCompanyScopedStaff() && companyScoped()));
+      allow write: if false;
+    }
+    match /attendance_regularization_locks/{lockId} {
+      allow read, write: if false;
     }
 
     // ==================== MOBILE: BRANCHES, NOTIFICATIONS, TOKENS ====================

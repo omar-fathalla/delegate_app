@@ -16,6 +16,9 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_regularization_panel.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/attendance_regularization_widgets.dart';
+import 'package:delegate_app/features/hr/data/attendance_regularization.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -270,6 +273,10 @@ class HRAttendanceAdjustmentsScreen extends StatefulWidget {
   @visibleForTesting
   static FirebaseFirestore Function()? debugFirestore;
 
+  /// Tests swap in a fake for the correction requests (TAS-1104).
+  @visibleForTesting
+  static AttendanceRegularizationApi? debugRegularizationApi;
+
   @override
   State<HRAttendanceAdjustmentsScreen> createState() =>
       _HRAttendanceAdjustmentsScreenState();
@@ -432,6 +439,43 @@ class _HRAttendanceAdjustmentsScreenState
     }
   }
 
+  /// TAS-1104 (mockup): «طلبات التعديل» and «سجل التعديلات» tabs for a
+  /// company; without a company (super admin) the log stays alone.
+  AttendanceRegularizationApi? get _regApi =>
+      HRAttendanceAdjustmentsScreen.debugRegularizationApi ??
+      (HRAttendanceAdjustmentsScreen.debugFirestore == null
+          ? null
+          : FirebaseAttendanceRegularizationApi(
+              firestore: HRAttendanceAdjustmentsScreen.debugFirestore!(),
+            ));
+
+  late final Stream<int> _pendingCorrections =
+      (_regApi ?? FirebaseAttendanceRegularizationApi())
+          .watchCompany(widget.hrDelegate.companyUID)
+          .map((l) => l.where((r) => r.isPending).length);
+
+  Widget _withCorrections(Widget log) {
+    if (widget.hrDelegate.companyUID.isEmpty) return log;
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    return RegularizationTabs(
+      correctionsLabel: _l10n.regTabHrRequests,
+      otherLabel: _l10n.regTabHrLog,
+      pendingCount: _pendingCorrections,
+      corrections: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: isWide ? 24 : 16,
+          vertical: 16,
+        ),
+        child: HrRegularizationPanel(
+          hrDelegate: widget.hrDelegate,
+          api: _regApi,
+          showHeader: false,
+        ),
+      ),
+      other: log,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -488,112 +532,114 @@ class _HRAttendanceAdjustmentsScreenState
               elevation: 0,
             )
           : null,
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        // A new key on retry drops the old error and listens again.
-        key: ValueKey(_loadAttempt),
-        stream: query.snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            // Same pattern as the detail log's error state (TAS-120): a
-            // readable Arabic message, never the raw Firebase text.
-            return HrEmptyState(
-              key: const Key('hr_adjustments_error'),
-              icon: Icons.error_outline_rounded,
-              title: _l10n.hrLeaveAdjLoadFailed,
-              message: hrAdjustmentsLoadErrorMessage(_l10n, snapshot.error!),
-              action: FilledButton.tonal(
-                key: const Key('hr_adjustments_retry'),
-                onPressed: () => setState(() => _loadAttempt++),
-                child: Text(_l10n.retry),
-              ),
+      body: _withCorrections(
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          // A new key on retry drops the old error and listens again.
+          key: ValueKey(_loadAttempt),
+          stream: query.snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              // Same pattern as the detail log's error state (TAS-120): a
+              // readable Arabic message, never the raw Firebase text.
+              return HrEmptyState(
+                key: const Key('hr_adjustments_error'),
+                icon: Icons.error_outline_rounded,
+                title: _l10n.hrLeaveAdjLoadFailed,
+                message: hrAdjustmentsLoadErrorMessage(_l10n, snapshot.error!),
+                action: FilledButton.tonal(
+                  key: const Key('hr_adjustments_retry'),
+                  onPressed: () => setState(() => _loadAttempt++),
+                  child: Text(_l10n.retry),
+                ),
+              );
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final allDocs = snapshot.data?.docs ?? [];
+            final allRecords = allDocs
+                .map((doc) => AttendanceAdjustmentRecord.fromFirestore(doc))
+                .toList();
+
+            // Sort descending by adjustedAt
+            allRecords.sort((a, b) => b.adjustedAt.compareTo(a.adjustedAt));
+
+            final filteredRecords = _filterRecords(allRecords);
+
+            // Calculate unique reasons for dropdown
+            final distinctReasons = <String>{};
+            for (final r in allRecords) {
+              if (r.reason.isNotEmpty) distinctReasons.add(r.reason);
+            }
+
+            // KPI calculations
+            final now = DateTime.now();
+            final todayCount = allRecords
+                .where(
+                  (r) =>
+                      r.adjustedAt.year == now.year &&
+                      r.adjustedAt.month == now.month &&
+                      r.adjustedAt.day == now.day,
+                )
+                .length;
+            final thisMonthCount = allRecords
+                .where(
+                  (r) =>
+                      r.adjustedAt.year == now.year &&
+                      r.adjustedAt.month == now.month,
+                )
+                .length;
+            final uniqueDelegatesCount = allRecords
+                .map((r) => r.delegateUID)
+                .toSet()
+                .length;
+
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWide ? 24 : 16,
+                    vertical: 16,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      // 1. KPI Summary Cards
+                      _buildKpiSection(
+                        totalCount: allRecords.length,
+                        thisMonthCount: thisMonthCount,
+                        todayCount: todayCount,
+                        uniqueDelegatesCount: uniqueDelegatesCount,
+                        colorScheme: colorScheme,
+                        isWide: isWide,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 2. Search & Filter Bar
+                      _buildFilterControls(
+                        distinctReasons: distinctReasons,
+                        recordCount: filteredRecords.length,
+                        onExport: () => _exportToCSV(filteredRecords),
+                        colorScheme: colorScheme,
+                        isWide: isWide,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 3. Records Table or Empty State
+                      if (filteredRecords.isEmpty)
+                        _buildEmptyState(colorScheme)
+                      else if (isWide)
+                        _buildDesktopTable(filteredRecords, colorScheme)
+                      else
+                        _buildMobileList(filteredRecords, colorScheme),
+                    ]),
+                  ),
+                ),
+              ],
             );
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final allDocs = snapshot.data?.docs ?? [];
-          final allRecords = allDocs
-              .map((doc) => AttendanceAdjustmentRecord.fromFirestore(doc))
-              .toList();
-
-          // Sort descending by adjustedAt
-          allRecords.sort((a, b) => b.adjustedAt.compareTo(a.adjustedAt));
-
-          final filteredRecords = _filterRecords(allRecords);
-
-          // Calculate unique reasons for dropdown
-          final distinctReasons = <String>{};
-          for (final r in allRecords) {
-            if (r.reason.isNotEmpty) distinctReasons.add(r.reason);
-          }
-
-          // KPI calculations
-          final now = DateTime.now();
-          final todayCount = allRecords
-              .where(
-                (r) =>
-                    r.adjustedAt.year == now.year &&
-                    r.adjustedAt.month == now.month &&
-                    r.adjustedAt.day == now.day,
-              )
-              .length;
-          final thisMonthCount = allRecords
-              .where(
-                (r) =>
-                    r.adjustedAt.year == now.year &&
-                    r.adjustedAt.month == now.month,
-              )
-              .length;
-          final uniqueDelegatesCount = allRecords
-              .map((r) => r.delegateUID)
-              .toSet()
-              .length;
-
-          return CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isWide ? 24 : 16,
-                  vertical: 16,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    // 1. KPI Summary Cards
-                    _buildKpiSection(
-                      totalCount: allRecords.length,
-                      thisMonthCount: thisMonthCount,
-                      todayCount: todayCount,
-                      uniqueDelegatesCount: uniqueDelegatesCount,
-                      colorScheme: colorScheme,
-                      isWide: isWide,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 2. Search & Filter Bar
-                    _buildFilterControls(
-                      distinctReasons: distinctReasons,
-                      recordCount: filteredRecords.length,
-                      onExport: () => _exportToCSV(filteredRecords),
-                      colorScheme: colorScheme,
-                      isWide: isWide,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 3. Records Table or Empty State
-                    if (filteredRecords.isEmpty)
-                      _buildEmptyState(colorScheme)
-                    else if (isWide)
-                      _buildDesktopTable(filteredRecords, colorScheme)
-                    else
-                      _buildMobileList(filteredRecords, colorScheme),
-                  ]),
-                ),
-              ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
