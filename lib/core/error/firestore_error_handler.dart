@@ -71,6 +71,16 @@ String? firestoreUnreachableMessage(String code) {
   return null;
 }
 
+/// TAS-978: the [ServerUnreachableReason] for a code in
+/// [kFirestoreUnreachableCodes], or null for any other code.
+ServerUnreachableReason? firestoreUnreachableReason(String code) =>
+    switch (code) {
+      'unavailable' ||
+      'network-request-failed' => ServerUnreachableReason.network,
+      'deadline-exceeded' => ServerUnreachableReason.deadline,
+      _ => null,
+    };
+
 /// Handles Firestore-related exceptions and throws the appropriate [ServerFailure].
 ///
 /// Call this in a catch clause to convert [FirebaseException] and
@@ -94,7 +104,13 @@ Never throwFirestoreFailure(FirebaseException e, String message) {
     throw CodedServerFailure('$message (خطأ في الصلاحيات)', e.code);
   }
   final unreachable = firestoreUnreachableMessage(e.code);
-  if (unreachable != null) throw ServerFailure(unreachable);
+  if (unreachable != null) {
+    // TAS-978: same Arabic text, plus the reason for screens to translate.
+    throw ServerUnreachableFailure(
+      unreachable,
+      reason: firestoreUnreachableReason(e.code)!,
+    );
+  }
   final codeDetails = e.code.isNotEmpty ? ' [رمز الخطأ: ${e.code}]' : '';
   // TAS-554: the code travels with the failure (photo queue retry limit).
   throw CodedServerFailure('$message$codeDetails', e.code);
@@ -103,7 +119,10 @@ Never throwFirestoreFailure(FirebaseException e, String message) {
 Never throwTimeoutFailure([
   String message = 'انتهت مهلة الاتصال بالخادم. يرجى التحقق من الإنترنت.',
 ]) {
-  throw ServerFailure(message);
+  throw ServerUnreachableFailure(
+    message,
+    reason: ServerUnreachableReason.timeout,
+  );
 }
 
 Never throwUnexpectedFailure([String message = 'حدث خطأ غير متوقع.']) {
