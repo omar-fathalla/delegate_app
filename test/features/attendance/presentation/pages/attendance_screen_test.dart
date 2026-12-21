@@ -33,6 +33,8 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:delegate_app/core/l10n/full_day_date.dart';
 import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
+import '../../../../helpers/server_unreachable_failures.dart';
+
 /// TAS-832: noon of today's date. Sessions built from it stay on today and in
 /// this month at any hour, unlike "now - x hours", which falls in the previous
 /// day (or month) when CI runs just after midnight UTC.
@@ -737,6 +739,47 @@ void main() {
     await settle(tester);
     expect(find.byKey(const ValueKey('attendance_load_error')), findsNothing);
   });
+
+  // TAS-1093: offline, the month load error is the data layer's «server
+  // not reached» text, in the app language (Arabic unchanged).
+  for (final lang in const ['en', 'ar']) {
+    testWidgets('viewOnly: offline month error in $lang (TAS-1093)', (
+      WidgetTester tester,
+    ) async {
+      if (lang == 'en') useAppLanguage('en');
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      mockAttendanceRepository.monthFailure = firestoreUnreachableFailure();
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(lang),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AttendanceScreen(delegate: _viewedDelegate(), viewOnly: true),
+        ),
+      );
+      await settle(tester);
+
+      expect(
+        find.byKey(const ValueKey('attendance_load_error')),
+        findsOneWidget,
+      );
+      const arabic =
+          'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. يرجى التحقق من الشبكة.';
+      if (lang == 'en') {
+        expect(
+          find.text(
+            'No internet connection, or the server is temporarily '
+            'unavailable. Check your network.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(arabic), findsNothing);
+      } else {
+        expect(find.text(arabic), findsOneWidget);
+      }
+      mockAttendanceRepository.monthFailure = null;
+    });
+  }
 
   testWidgets('viewOnly: history load failure shows error + retry (TAS-689)', (
     WidgetTester tester,

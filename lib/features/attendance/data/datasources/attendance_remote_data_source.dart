@@ -1073,7 +1073,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في البحث عن جلسة الحضور النشطة.');
     } on TimeoutException {
-      throwTimeoutFailure('انتهت مهلة الاتصال بالخادم.');
+      // TAS-1093: the default text, in the app language.
+      throwTimeoutFailure();
     } catch (_) {
       throwUnexpectedFailure();
     }
