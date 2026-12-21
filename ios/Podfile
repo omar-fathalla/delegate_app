@@ -4,7 +4,9 @@ platform :ios, '15.0'
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
-# Native Firebase iOS SDK version for FlutterFire CocoaPods resolution (firebase_core 4.15.2 → 12.19.3).
+# Native Firebase iOS SDK version for FlutterFire CocoaPods resolution. firebase_core 5.3.0
+# still pins 12.19.3 for CocoaPods (the last firebase-ios-sdk published there); its
+# Swift packages use 13.x (TAS-1068).
 $FirebaseSDKVersion = '12.19.3'
 
 # TAS-683: Firebase Analytics without the IDFA / AdSupport variant (no advertising id).
