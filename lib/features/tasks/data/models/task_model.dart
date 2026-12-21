@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
 import 'package:delegate_app/features/tasks/domain/task_image_paths.dart';
 
@@ -24,6 +25,8 @@ class TaskModel extends TaskEntity {
     super.imagePaths,
     super.editedAt,
     super.proofRequired,
+    super.checklist,
+    super.requireAllChecklistItems,
   });
 
   factory TaskModel.fromFirestore(DocumentSnapshot doc) {
@@ -53,6 +56,11 @@ class TaskModel extends TaskEntity {
           ? (data['editedAt'] as Timestamp).toDate()
           : null,
       proofRequired: data['proofRequired'] == true,
+      checklist: checklistFromFirestore(
+        data['checklist'],
+        data['checklistDone'],
+      ),
+      requireAllChecklistItems: data['requireAllChecklistItems'] == true,
     );
   }
 
@@ -90,7 +98,72 @@ class TaskModel extends TaskEntity {
       if (editedAt != null) 'editedAt': Timestamp.fromDate(editedAt!),
       // TAS-368: only when set, so a delegate's whole-doc save never adds it.
       if (proofRequired) 'proofRequired': true,
+      // TAS-1105: the sender's steps, only when there are any, so a task
+      // without steps keeps its old shape. The delegate's ticks live in
+      // `checklistDone` and are written only by [checklistDoneUpdate]; a
+      // whole-doc save never sends them (the rules check one key a write).
+      if (checklist.isNotEmpty) ...{
+        'checklist': [
+          for (final item in checklist) {'id': item.id, 'title': item.title},
+        ],
+        'checklistIds': [for (final item in checklist) item.id],
+        'requireAllChecklistItems': requireAllChecklistItems,
+      },
     };
+  }
+
+  /// TAS-1105: the update that ticks ([done]) or unticks one step: one key of
+  /// `checklistDone` plus `checklistLastItem`, which the rules read to know
+  /// which key changed. [at] is a server timestamp sentinel in the app.
+  static Map<String, dynamic> checklistDoneUpdate({
+    required String itemId,
+    required bool done,
+    required String by,
+    required Object at,
+    required Object deleteSentinel,
+  }) {
+    return {
+      'checklistDone.$itemId': done ? {'at': at, 'by': by} : deleteSentinel,
+      'checklistLastItem': itemId,
+    };
+  }
+
+  /// Steps from `checklist` with their ticks from `checklistDone`. Bad
+  /// entries (no id, no title, wrong type) are skipped; never throws.
+  static List<TaskChecklistItem> checklistFromFirestore(
+    dynamic raw,
+    dynamic doneRaw,
+  ) {
+    if (raw is! List) return const [];
+    final done = doneRaw is Map ? doneRaw : const {};
+    final out = <TaskChecklistItem>[];
+    final seen = <String>{};
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final id = entry['id'];
+      final title = entry['title'];
+      if (id is! String || id.isEmpty || title is! String) continue;
+      if (!seen.add(id)) continue;
+      final tick = done[id];
+      DateTime? at;
+      String? by;
+      if (tick is Map) {
+        final rawAt = tick['at'];
+        if (rawAt is Timestamp) at = rawAt.toDate();
+        final rawBy = tick['by'];
+        if (rawBy is String) by = rawBy;
+      }
+      out.add(
+        TaskChecklistItem(
+          id: id,
+          title: title,
+          completedAt: at,
+          completedBy: by,
+        ),
+      );
+      if (out.length == kMaxTaskChecklistItems) break;
+    }
+    return out;
   }
 
   static TaskPriority _priorityFromString(String? priority) {
@@ -151,6 +224,8 @@ class TaskModel extends TaskEntity {
       imagePaths: entity.imagePaths,
       editedAt: entity.editedAt,
       proofRequired: entity.proofRequired,
+      checklist: entity.checklist,
+      requireAllChecklistItems: entity.requireAllChecklistItems,
     );
   }
 }

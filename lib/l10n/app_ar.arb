@@ -6149,5 +6149,19 @@
   "needsReviewReasonApplyFailed": "الاشتراك ماتطبّقش",
   "needsReviewReasonAutoApprove": "الموافقة التلقائية وقفت",
   "needsReviewReasonSuperseded": "دفع على محاولة قديمة",
-  "needsReviewReasonUnknown": "محتاج مراجعة"
+  "needsReviewReasonUnknown": "محتاج مراجعة",
+  "taskChecklistTitle": "الخطوات الفرعية",
+  "taskChecklistCount": "{count} من 20 خطوة",
+  "taskChecklistAddStep": "إضافة خطوة",
+  "taskChecklistStepLabel": "الخطوة {number}",
+  "taskChecklistRemoveStep": "حذف الخطوة",
+  "taskChecklistReorderStep": "اسحب لتغيير الترتيب",
+  "taskChecklistRequireAll": "لازم كل الخطوات تخلص قبل «تم»",
+  "taskChecklistRequireAllHint": "المندوب مش هيقدر ينهي المهمة غير لما يعلّم كل الخطوات",
+  "taskChecklistDoneAt": "اتعملت {time}",
+  "taskChecklistStepsLeft": "{count, plural, =1{فاضل خطوة واحدة. علّم كل الخطوات علشان تقدر تنهي المهمة} =2{فاضل خطوتين. علّم كل الخطوات علشان تقدر تنهي المهمة} few{فاضل {count} خطوات. علّم كل الخطوات علشان تقدر تنهي المهمة} other{فاضل {count} خطوة. علّم كل الخطوات علشان تقدر تنهي المهمة}}",
+  "taskChecklistSharedHint": "الخطوات للمهام اللي رايحة لمندوب واحد",
+  "taskChecklistMaxReached": "20 خطوة بالكتير",
+  "taskChecklistSaveFailed": "الخطوة ماتحفظتش. جرّب تاني",
+  "taskChecklistProgressLabel": "{done} من {total} خطوات خلصت"
 }

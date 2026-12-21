@@ -1899,7 +1899,8 @@ service cloud.firestore {
             : 0;
         }
         function taskSenderKeys() {
-          return ['title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt'];
+          return ['title', 'description', 'imageUrl', 'imagePath', 'imagePaths', 'editedAt',
+            'checklist', 'checklistIds', 'requireAllChecklistItems'];
         }
         function taskTouchesSenderKeys() {
           return request.resource.data.diff(resource.data).affectedKeys().hasAny(taskSenderKeys());
@@ -1993,11 +1994,36 @@ service cloud.firestore {
         }
         // TAS-368: a delegate never cancels (that is the sender's call) and
         // never names someone else as the one who finished it.
+        // TAS-1105: a delegate ticks one step a write: one key of
+        // checklistDone (named by checklistLastItem, an id the sender put in
+        // checklistIds), set to {at: now, by: itself} or removed.
+        function taskChecklistTickOk(ch) {
+          let d = request.resource.data;
+          let ids = resource.data.get('checklistIds', []);
+          let k = d.get('checklistLastItem', '');
+          let done = d.get('checklistDone', {});
+          return !ch.hasAny(['checklistDone', 'checklistLastItem'])
+            || (k in ids && done.keys().hasOnly(ids)
+              && done.diff(resource.data.get('checklistDone', {})).affectedKeys().hasOnly([k])
+              && (!(k in done) || (done[k].keys().hasOnly(['at', 'by'])
+                && done[k].at == request.time && ownsDelegateId(done[k].by))));
+        }
+        // TAS-1105: «تم» waits for every step when the sender asked for it.
+        function taskChecklistAllowsDone() {
+          let d = request.resource.data;
+          return d.get('requireAllChecklistItems', false) != true
+            || d.get('status', '') != 'completed'
+            || resource.data.get('status', '') == 'completed'
+            || d.get('checklistDone', {}).keys().hasAll(d.get('checklistIds', []));
+        }
         function taskDelegateCanUpdate() {
           let ch = request.resource.data.diff(resource.data).affectedKeys();
           return taskDelegateTarget()
             && taskKeepsSender()
-            && ch.hasOnly(['status', 'notes', 'completedAt', 'completedBy'])
+            && ch.hasOnly(['status', 'notes', 'completedAt', 'completedBy',
+              'checklistDone', 'checklistLastItem'])
+            && taskChecklistTickOk(ch)
+            && taskChecklistAllowsDone()
             // The app's whole-doc save sends completedBy: null; a name is not allowed.
             && (!ch.hasAny(['completedBy']) || request.resource.data.completedBy == null)
             && (!ch.hasAny(['status'])
@@ -2033,7 +2059,10 @@ service cloud.firestore {
         );
         allow create: if signedIn()
           && taskStaffScope(request.resource.data.get('companyId', '')) > 0
-          && incomingTaskImageOk();
+          && incomingTaskImageOk()
+          // TAS-1105: at most 20 steps, and no ticks on a new task.
+          && request.resource.data.get('checklistIds', []).size() <= 20
+          && !('checklistDone' in request.resource.data);
         // Staff keep status/priority edits; message content and the image
         // only by the sender (global staff keep moderation access).
         // Delegates: status/notes only, never the sender's content.

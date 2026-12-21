@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/tasks/data/datasources/task_completions.dart';
+import 'package:delegate_app/features/tasks/domain/entities/task_checklist.dart';
 import 'package:delegate_app/features/admin/domain/usecases/get_company_delegates.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:delegate_app/features/tasks/domain/entities/task_entity.dart';
@@ -57,6 +59,10 @@ class CreateTaskBloc extends Bloc<CreateTaskEvent, CreateTaskState> {
       imagePath: event.imagePath,
       imagePaths: event.imagePaths,
       proofRequired: event.proofRequired,
+      checklist: TaskCompletions.isShared(event.assignedTo)
+          ? const []
+          : normalizeChecklist(event.checklist),
+      requireAllChecklistItems: event.requireAllChecklistItems,
     );
 
     final result = await createTask(event.organizationId, task);

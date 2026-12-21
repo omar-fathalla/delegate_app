@@ -139,6 +139,7 @@
     "test:rules:tas363-offline-attendance": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas363 \"node --test functions/test/attendance_offline.emulator.test.js\"",
     "test:rules:tas527": "bash scripts/emulators_exec.sh --only firestore --project demo-tas527 \"node --test test/rules/tas527-deleted-task-read.test.js\"",
     "test:rules:tas368-completions": "bash scripts/emulators_exec.sh --only firestore --project demo-tas368 \"node --test test/rules/tas368-task-completions.test.js\"",
+    "test:rules:tas1105-checklist": "bash scripts/emulators_exec.sh --only firestore --project demo-tas1105 \"node --test test/rules/tas1105-task-checklist.test.js\"",
     "test:rules:tas369-photos": "bash scripts/emulators_exec.sh --only firestore --project demo-tas369 \"node --test test/rules/tas369-captured-photos-create.test.js\"",
     "test:rules:tas397-branch-reports": "bash scripts/emulators_exec.sh --only firestore --project demo-tas397 \"node --test test/rules/tas397-branch-location-reports.test.js\"",
     "test:functions:tas318-roles": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore,auth --project demo-tas318 \"node --test functions/test/normalize_staff_roles.emulator.test.js\"",
