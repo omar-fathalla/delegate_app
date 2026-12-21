@@ -91,24 +91,9 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
   @override
   Future<TaskModel> createTask(String organizationId, TaskModel task) async {
     final docRef = _taskCollection(organizationId).doc();
-    final taskWithId = TaskModel(
-      uid: docRef.id,
-      title: task.title,
-      description: task.description,
-      priority: task.priority,
-      status: task.status,
-      assignedTo: task.assignedTo,
-      assignedToName: task.assignedToName,
-      companyId: task.companyId,
-      createdBy: task.createdBy,
-      createdByName: task.createdByName,
-      dueDate: task.dueDate,
-      createdAt: task.createdAt,
-      imageUrl: task.imageUrl,
-      imagePath: task.imagePath,
-      imagePaths: task.imagePaths,
-      proofRequired: task.proofRequired,
-    );
+    // TAS-1105: copy every field of [task] (checklist included); a field
+    // list here once dropped the checklist steps on create.
+    final taskWithId = TaskModel.fromEntity(task.copyWith(uid: docRef.id));
     await docRef.set(taskWithId.toFirestore());
     return taskWithId;
   }

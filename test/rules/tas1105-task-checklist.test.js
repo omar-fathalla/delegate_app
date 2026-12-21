@@ -133,3 +133,37 @@ describe("the sender owns the steps (TAS-1105)", () => {
     await assertSucceeds(updateDoc(doc(asStaff("sup"), task("e1")), edit));
   });
 });
+
+// TAS-1109 (Grok review of TAS-1105): staff never forge a tick, and the
+// ticks freeze once the task is done or cancelled.
+describe("ticks belong to the delegate, and freeze when the task ends (TAS-1109)", () => {
+  const now = Timestamp.fromDate(new Date(2026, 11, 22));
+  test("staff never add or change a tick, nor checklistLastItem", async () => {
+    await seed("s1", withSteps({checklistDone: {sa: {at: now, by: "del-1"}}}));
+    for (const uid of ["sup", "sup2"]) {
+      const db = asStaff(uid);
+      await assertFails(updateDoc(doc(db, task("s1")), tick("sb", "del-1")));
+      await assertFails(updateDoc(doc(db, task("s1")), {"checklistDone.sa": {at: serverTimestamp(), by: "del-1"}}));
+      await assertFails(updateDoc(doc(db, task("s1")), {checklistLastItem: "sb"}));
+    }
+    // Staff still move the status of a task with ticks.
+    await assertSucceeds(updateDoc(doc(asStaff("sup2"), task("s1")), {status: "inProgress"}));
+  });
+  test("the sender drops the ticks of the steps it removed", async () => {
+    await seed("s2", withSteps({checklistDone: {sa: {at: now, by: "del-1"}, sc: {at: now, by: "del-1"}}}));
+    await assertSucceeds(updateDoc(doc(asStaff("sup"), task("s2")), {
+      checklist: STEPS.slice(0, 2), checklistIds: IDS.slice(0, 2), "checklistDone.sc": deleteField(),
+    }));
+  });
+  test("no tick or untick on a completed or cancelled task", async () => {
+    const all = {sa: {at: now, by: "del-1"}, sb: {at: now, by: "del-1"}, sc: {at: now, by: "del-1"}};
+    await seed("s3", withSteps({status: "completed", checklistDone: all}));
+    await assertFails(updateDoc(doc(asDel("del-1"), task("s3")), untick("sa")));
+    await seed("s4", withSteps({status: "cancelled"}));
+    await assertFails(updateDoc(doc(asDel("del-1"), task("s4")), tick("sa")));
+  });
+  test("checklistLastItem alone, with no tick change, is refused", async () => {
+    await seed("s5", withSteps());
+    await assertFails(updateDoc(doc(asDel("del-1"), task("s5")), {checklistLastItem: "sa"}));
+  });
+});
