@@ -6150,7 +6150,6 @@
   "needsReviewReasonAutoApprove": "الموافقة التلقائية وقفت",
   "needsReviewReasonSuperseded": "دفع على محاولة قديمة",
   "needsReviewReasonUnknown": "محتاج مراجعة",
-<<<<<<< HEAD
   "regTitle": "طلب تعديل حضور",
   "regSend": "إرسال الطلب",
   "regDay": "اليوم",
@@ -6205,8 +6204,7 @@
   "regTabLeaves": "الإجازات والأعذار",
   "regTabHrRequests": "طلبات التعديل",
   "regTabHrLog": "سجل التعديلات",
-  "regEmptyDelegate": "لا توجد طلبات تعديل حضور بعد"
-=======
+  "regEmptyDelegate": "لا توجد طلبات تعديل حضور بعد",
   "taskChecklistTitle": "الخطوات الفرعية",
   "taskChecklistCount": "{count} من 20 خطوة",
   "taskChecklistAddStep": "إضافة خطوة",
@@ -6221,5 +6219,4 @@
   "taskChecklistMaxReached": "20 خطوة بالكتير",
   "taskChecklistSaveFailed": "الخطوة ماتحفظتش. جرّب تاني",
   "taskChecklistProgressLabel": "{done} من {total} خطوات خلصت"
->>>>>>> origin/dev
 }

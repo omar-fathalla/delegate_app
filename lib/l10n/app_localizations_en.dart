@@ -12750,7 +12750,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get needsReviewReasonUnknown => 'Needs review';
 
   @override
-<<<<<<< HEAD
   String get regTitle => 'Attendance correction';
 
   @override
@@ -12923,7 +12922,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get regEmptyDelegate => 'No attendance correction requests yet';
-=======
+
+  @override
   String get taskChecklistTitle => 'Checklist';
 
   @override
@@ -12982,5 +12982,4 @@ class AppLocalizationsEn extends AppLocalizations {
   String taskChecklistProgressLabel(int done, int total) {
     return '$done of $total steps done';
   }
->>>>>>> origin/dev
 }

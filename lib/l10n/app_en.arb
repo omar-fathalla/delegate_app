@@ -11659,7 +11659,6 @@
   "@needsReviewReasonSuperseded": {"description": "TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonSuperseded)."},
   "needsReviewReasonUnknown": "Needs review",
   "@needsReviewReasonUnknown": {"description": "TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonUnknown)."},
-<<<<<<< HEAD
   "regTitle": "Attendance correction",
   "@regTitle": {"description": "TAS-1104: attendance correction request (regTitle)."},
   "regSend": "Send request",
@@ -11769,8 +11768,7 @@
   "regTabHrLog": "Adjustments log",
   "@regTabHrLog": {"description": "TAS-1104: attendance correction request (regTabHrLog)."},
   "regEmptyDelegate": "No attendance correction requests yet",
-  "@regEmptyDelegate": {"description": "TAS-1104: attendance correction request (regEmptyDelegate)."}
-=======
+  "@regEmptyDelegate": {"description": "TAS-1104: attendance correction request (regEmptyDelegate)."},
   "taskChecklistTitle": "Checklist",
   "@taskChecklistTitle": {"description": "TAS-1105: task checklist."},
   "taskChecklistCount": "{count} of 20 steps",
@@ -11799,5 +11797,4 @@
   "@taskChecklistSaveFailed": {"description": "TAS-1105: task checklist."},
   "taskChecklistProgressLabel": "{done} of {total} steps done",
   "@taskChecklistProgressLabel": {"description": "TAS-1105: task checklist.", "placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}}
->>>>>>> origin/dev
 }

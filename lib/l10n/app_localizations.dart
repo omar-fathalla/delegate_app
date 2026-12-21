@@ -21293,7 +21293,6 @@ abstract class AppLocalizations {
   /// **'Needs review'**
   String get needsReviewReasonUnknown;
 
-<<<<<<< HEAD
   /// TAS-1104: attendance correction request (regTitle).
   ///
   /// In en, this message translates to:
@@ -21623,7 +21622,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No attendance correction requests yet'**
   String get regEmptyDelegate;
-=======
+
   /// TAS-1105: task checklist.
   ///
   /// In en, this message translates to:
@@ -21707,7 +21706,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{done} of {total} steps done'**
   String taskChecklistProgressLabel(int done, int total);
->>>>>>> origin/dev
 }
 
 class _AppLocalizationsDelegate
