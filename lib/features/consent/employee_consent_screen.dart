@@ -3,6 +3,7 @@
 // check-in. Text comes from the ARB keys `employeeConsent*`.
 import 'dart:async';
 
+import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
@@ -572,7 +573,7 @@ class EmployeeConsentSettingsPage extends StatelessWidget {
         valueListenable: EmployeeConsentService.instance.state,
         builder: (context, record, _) {
           final status = record?.allowsGps ?? false
-              ? l10n.employeeConsentStatusGiven(record!.version)
+              ? l10n.employeeConsentStatusGiven(Bidi.ltr(record!.version))
               : (record?.allowsApp ?? false)
               ? l10n.employeeConsentStatusNoGps
               : l10n.employeeConsentStatusNone;

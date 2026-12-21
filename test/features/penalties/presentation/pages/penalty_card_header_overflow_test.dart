@@ -171,6 +171,9 @@ void main() {
   const cases = <(String, double, double)>[
     ('360dp', 360, 1),
     ('320dp text x1.3', 320, 1.3),
+    // TAS-1085: chain admin, English, 360dp with 200% text overflowed 88px.
+    ('360dp text x2.0', 360, 2.0),
+    ('360dp text x1.5', 360, 1.5),
   ];
 
   for (final (label, width, scale) in cases) {

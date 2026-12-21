@@ -65,6 +65,45 @@ class _AddBranchView extends StatefulWidget {
   State<_AddBranchView> createState() => _AddBranchViewState();
 }
 
+/// The organization picker's list: `{'uid', 'name'}` maps sorted by name.
+///
+/// TAS-1088: the maps are typed `<String, dynamic>` on purpose. A plain
+/// `{'uid': id, 'name': name}` literal made a `List<Map<String, String>>`,
+/// and the old `firstWhere(..., orElse: () => {})` on it threw a TypeError
+/// whenever the screen opened with a chain already chosen. The catch showed
+/// that as the «could not load the organizations» banner.
+@visibleForTesting
+List<Map<String, dynamic>> addBranchOrganizations(
+  Iterable<DocumentSnapshot<Map<String, dynamic>>> docs,
+) {
+  final orgs = <Map<String, dynamic>>[
+    for (final doc in docs)
+      <String, dynamic>{
+        'uid': doc.id,
+        'name':
+            doc.data()?['name'] as String? ??
+            doc.data()?['title'] as String? ??
+            doc.data()?['orgName'] as String? ??
+            doc.id,
+      },
+  ];
+  orgs.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+  return orgs;
+}
+
+/// The name of [uid] in [organizations], or null (unknown or no uid).
+@visibleForTesting
+String? addBranchOrganizationName(
+  List<Map<String, dynamic>> organizations,
+  String? uid,
+) {
+  if (uid == null) return null;
+  for (final org in organizations) {
+    if (org['uid'] == uid) return org['name'] as String?;
+  }
+  return null;
+}
+
 class _AddBranchViewState extends State<_AddBranchView> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -114,47 +153,24 @@ class _AddBranchViewState extends State<_AddBranchView> {
       _selectedActionPoint = _initialLocation; // Pin is immediately visible!
       _fetchInitialLocation();
     }
-    _loadOrganizations();
+    _loadOrganizations(retry: false);
   }
 
-  Future<void> _loadOrganizations() async {
-    setState(() {
-      _isLoadingOrgs = true;
-      _organizationsLoadFailed = false;
-    });
+  Future<void> _loadOrganizations({bool retry = true}) async {
+    // From initState the flags already say «loading» (no setState there).
+    if (retry) {
+      setState(() {
+        _isLoadingOrgs = true;
+        _organizationsLoadFailed = false;
+      });
+    }
+    QuerySnapshot<Map<String, dynamic>> snapshot;
     try {
-      final snapshot = await FirebaseFirestore.instance
+      snapshot = await FirebaseFirestore.instance
           .collection('organizations')
           .get();
-      if (!mounted) return;
-      final orgs = snapshot.docs.map((doc) {
-        final data = doc.data();
-        final name =
-            data['name'] as String? ??
-            data['title'] as String? ??
-            data['orgName'] as String? ??
-            doc.id;
-        return {'uid': doc.id, 'name': name};
-      }).toList();
-
-      orgs.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-
-      setState(() {
-        _organizations = orgs;
-        _isLoadingOrgs = false;
-        _organizationsLoadFailed = false;
-
-        if (_selectedOrgUID != null) {
-          final found = _organizations.firstWhere(
-            (o) => o['uid'] == _selectedOrgUID,
-            orElse: () => {},
-          );
-          if (found.isNotEmpty) {
-            _selectedOrgName = found['name'] as String?;
-          }
-        }
-      });
     } catch (e, st) {
+      // Only a failed read is «could not load the organizations».
       debugPrint('AddBranchScreen: _loadOrganizations failed: $e\n$st');
       if (mounted) {
         setState(() {
@@ -162,7 +178,19 @@ class _AddBranchViewState extends State<_AddBranchView> {
           _organizationsLoadFailed = true;
         });
       }
+      return;
     }
+    if (!mounted) return;
+    // TAS-1088: built outside the try, so a code error is no longer shown
+    // as a network failure (it hid a TypeError, see addBranchOrganizations).
+    final orgs = addBranchOrganizations(snapshot.docs);
+    setState(() {
+      _organizations = orgs;
+      _isLoadingOrgs = false;
+      _organizationsLoadFailed = false;
+      _selectedOrgName =
+          addBranchOrganizationName(orgs, _selectedOrgUID) ?? _selectedOrgName;
+    });
   }
 
   @override
@@ -657,7 +685,7 @@ class _AddBranchViewState extends State<_AddBranchView> {
                                   ),
                                 ),
                                 TextButton(
-                                  onPressed: _loadOrganizations,
+                                  onPressed: () => _loadOrganizations(),
                                   child: Text(l10n.retry),
                                 ),
                               ],

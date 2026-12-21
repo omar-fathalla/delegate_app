@@ -67,9 +67,12 @@ final _records = [
 ];
 
 final _log = <String>[];
-HRAttendanceViewData _data() => HRAttendanceViewData(
+HRAttendanceViewData _data({
+  String? errorMessage,
+  Future<void> Function()? onReload,
+}) => HRAttendanceViewData(
   isLoading: false,
-  errorMessage: null,
+  errorMessage: errorMessage,
   selectedDate: _day,
   isToday: false,
   statusFilter: 'all',
@@ -85,6 +88,7 @@ HRAttendanceViewData _data() => HRAttendanceViewData(
   onChainChanged: (v) => _log.add('chain:$v'),
   onBranchChanged: (v) => _log.add('branch:$v'),
   onRefresh: () async => _log.add('refresh'),
+  onReload: onReload,
 );
 
 Future<void> _fonts() async {
@@ -241,5 +245,53 @@ void main() {
       find.byType(AttendanceDesktopTableWeb),
       'goldens/attendance_desktop_1600_dark.png',
     );
+  });
+
+  // TAS-996: the web error screen had no way out; «تحديث» only reloads the
+  // day, so a delegates / full-load error stayed until a page reload.
+  group('error screen retry (TAS-996)', () {
+    testWidgets('retry calls onReload, not onRefresh', (t) async {
+      _log.clear();
+      await _pump(
+        t,
+        const Size(1280, 800),
+        AppTheme.lightTheme(),
+        AttendanceDesktopTableWeb(
+          data: _data(
+            errorMessage: 'تعذّر تحميل المناديب',
+            onReload: () async => _log.add('reload'),
+          ),
+        ),
+      );
+      expect(find.text('تعذّر تحميل المناديب'), findsOneWidget);
+      final retry = find.widgetWithText(FilledButton, 'إعادة المحاولة');
+      expect(retry, findsOneWidget);
+      await t.tap(retry);
+      await t.pump();
+      expect(_log, ['reload']);
+    });
+
+    testWidgets('no retry button without onReload', (t) async {
+      await _pump(
+        t,
+        const Size(1280, 800),
+        AppTheme.lightTheme(),
+        AttendanceDesktopTableWeb(data: _data(errorMessage: 'خطأ')),
+      );
+      expect(find.text('خطأ'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('no retry button when there is no error', (t) async {
+      await _pump(
+        t,
+        const Size(1280, 800),
+        AppTheme.lightTheme(),
+        AttendanceDesktopTableWeb(
+          data: _data(onReload: () async => _log.add('reload')),
+        ),
+      );
+      expect(find.widgetWithText(FilledButton, 'إعادة المحاولة'), findsNothing);
+    });
   });
 }
