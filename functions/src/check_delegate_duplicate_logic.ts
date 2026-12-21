@@ -1,6 +1,6 @@
 /** Cross-company national ID / phone uniqueness. A delegate belongs to one company only. */
 
-import {requestTypeValue} from "./request_type";
+import {isSelfRegistrationRequest, requestTypeValue} from "./request_type";
 
 export type DuplicateReason = "same_company" | "another_company";
 export type DuplicateField = "nationalId" | "phoneNumber";
@@ -178,14 +178,27 @@ export function identityMatchSkipReason(input: {
   return null;
 }
 
-/** True when a request or delegate document is the same person as excludeUid. */
+/** Which collection a duplicate-check hit came from. */
+export type DuplicateDocKind = "delegate" | "request";
+
+/**
+ * True when a request or delegate document is the same person as excludeUid.
+ * TAS-1081: a new_delegate (self-registration) request, a missing requestType
+ * included, is about its own doc id only (TAS-1022 / TAS-1074), so its
+ * existingDelegateUid / delegateUid / uid never make it "the same delegate".
+ * A delegate document has no requestType, so the caller says which kind it is.
+ */
 export function isSameDelegateRecord(
-  data: {uid?: unknown; existingDelegateUid?: unknown; delegateUid?: unknown},
+  data: {uid?: unknown; existingDelegateUid?: unknown; delegateUid?: unknown; requestType?: unknown},
   docId: string,
   excludeUid?: string,
+  kind: DuplicateDocKind = "delegate",
 ): boolean {
   const ex = String(excludeUid || "").trim();
   if (!ex) return false;
+  if (kind === "request" && isSelfRegistrationRequest(data as Record<string, unknown>)) {
+    return docId === ex;
+  }
   return docId === ex
     || String(data.uid || "").trim() === ex
     || String(data.existingDelegateUid || "").trim() === ex
@@ -199,13 +212,14 @@ export function isSameDelegateRecord(
 export function isExcludableDelegateRecord(
   data: {
     uid?: unknown; existingDelegateUid?: unknown; delegateUid?: unknown;
-    companyUID?: unknown; companyId?: unknown;
+    companyUID?: unknown; companyId?: unknown; requestType?: unknown;
   },
   docId: string,
   excludeUid: string | undefined,
   callerCompanyUID: string,
+  kind: DuplicateDocKind = "delegate",
 ): boolean {
-  if (!isSameDelegateRecord(data, docId, excludeUid)) return false;
+  if (!isSameDelegateRecord(data, docId, excludeUid, kind)) return false;
   const hitCo = String(data.companyUID || data.companyId || "").trim();
   const caller = String(callerCompanyUID || "").trim();
   return !!caller && hitCo === caller;
