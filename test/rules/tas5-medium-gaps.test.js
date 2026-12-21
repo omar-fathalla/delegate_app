@@ -97,8 +97,9 @@ describe("TAS-56 photo creates", () => {
       organizationUID: ORG, companyUID: CO, delegateUID: "d1",
     }));
   });
-  test("the delegate still creates one in its own company", async () => {
-    await assertSucceeds(setDoc(doc(delegate(), `organizations/${ORG}/companies/${CO}/photo_permissions/p-ok`), {
+  // TAS-918: no direct create; requestPhotoPermission writes it.
+  test("the delegate cannot create one directly, even in its own company (TAS-918)", async () => {
+    await assertDeniedByRule(setDoc(doc(delegate(), `organizations/${ORG}/companies/${CO}/photo_permissions/p-ok`), {
       // TAS-910: requestedBy is the creator.
       organizationUID: ORG, companyUID: CO, delegateUID: "d1", status: "pending", requestedBy: "d1",
     }));

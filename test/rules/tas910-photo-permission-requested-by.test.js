@@ -5,6 +5,8 @@
  * and 'phone_<n>'. Before, any creator in scope could write any value.
  * Staff: requestedBy == auth uid. Delegate token: one of its own ids
  * (delegateId claim, delegateIds, or the TAS-719 membership doc).
+ * TAS-918: the direct create is closed for everyone (requests come from
+ * the requestPhotoPermission callable), so every create here is refused.
  * Fake data only.
  *
  * npm run test:rules:tas910
@@ -12,7 +14,7 @@
 const {describe, test, before, after} = require("node:test");
 const {readFileSync} = require("fs");
 const {resolve} = require("path");
-const {initializeTestEnvironment, assertSucceeds, assertDeniedByRule} = require("./_rules_testing");
+const {initializeTestEnvironment, assertDeniedByRule} = require("./_rules_testing");
 const {doc, setDoc, Timestamp} = require("firebase/firestore");
 
 const ORG = "seed-fake-tas910-org";
@@ -89,8 +91,8 @@ describe("TAS-910 photo permission requestedBy is the creator", () => {
     ["trimmed-claims delegate (membership doc)", () => trimmed(), "d-trim"],
   ];
   for (const [name, db, own] of cases) {
-    test(`${name}: own id works`, async () => {
-      await assertSucceeds(setDoc(permRef(db()), shape(own)));
+    test(`${name}: own id is refused too (TAS-918)`, async () => {
+      await assertDeniedByRule(setDoc(permRef(db()), shape(own)));
     });
     test(`${name}: a forged or missing requestedBy is refused`, async () => {
       for (const v of forged) await assertDeniedByRule(setDoc(permRef(db()), shape(v)));
@@ -99,15 +101,15 @@ describe("TAS-910 photo permission requestedBy is the creator", () => {
   }
 
   test("multi-chain delegate: any of its own profile ids works, others not", async () => {
-    await assertSucceeds(setDoc(permRef(multi()), shape("d-m1")));
-    await assertSucceeds(setDoc(permRef(multi()), shape("d-m2")));
-    await assertSucceeds(setDoc(permRef(multi()), shape("auth-m")));
+    await assertDeniedByRule(setDoc(permRef(multi()), shape("d-m1")));
+    await assertDeniedByRule(setDoc(permRef(multi()), shape("d-m2")));
+    await assertDeniedByRule(setDoc(permRef(multi()), shape("auth-m")));
     await assertDeniedByRule(setDoc(permRef(multi()), shape("d1")));
     await assertDeniedByRule(setDoc(permRef(multi()), shape("all")));
   });
 
   test("trimmed-claims delegate: its second id from the membership doc works", async () => {
-    await assertSucceeds(setDoc(permRef(trimmed()), shape("d-trim-2")));
+    await assertDeniedByRule(setDoc(permRef(trimmed()), shape("d-trim-2")));
     await assertDeniedByRule(setDoc(permRef(trimmed()), shape("d1")));
   });
 

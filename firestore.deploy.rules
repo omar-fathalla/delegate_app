@@ -1020,22 +1020,12 @@ get(/databases/$(database)/documents/users/$(request.auth.uid)).data,
 orgId, compId);
 }
 allow read: if signedIn() && callerCompany() != '' && callerCompany() == compId;
-function photoCreateDataOk(orgId, compId) {
-let d = request.resource.data;
-return d.get('status', '') == 'pending'
-&& d.get('approvedBy', null) == null
-&& !d.keys().hasAny(['approvedAt', 'approvedByName', 'rejectedBy',
-'rejectedAt', 'reviewedBy', 'reviewedAt', 'rejectionReason'])
-&& d.get('companyUID', '') == compId
-&& d.get('organizationUID', '') == orgId;
-}
+allow create: if false;
 function photoRequesterOk(rb) {
 return staffToken()
 ? (rb == request.auth.uid && staffTargetOk(orgId, compId, true))
 : (delegateInOrg(orgId) && delegateInCompany(compId) && ownsDelegateId(rb));
 }
-allow create: if signedIn() && photoCreateDataOk(orgId, compId)
-&& photoRequesterOk(request.resource.data.get('requestedBy', ''));
 allow update: if signedIn() && (
 photoScheduleEditOnNested(orgId, compId)
 || photoPromotionReviewOnNested(orgId, compId)
