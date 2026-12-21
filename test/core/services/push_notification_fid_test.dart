@@ -14,6 +14,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Messaging extends Mock implements FirebaseMessaging {}
 
@@ -43,6 +44,7 @@ void main() {
       (await db.doc('fcm_tokens/$uid/devices/dev-a').get()).data();
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     WebRuntimePolicy.debugIsWebOverride = false;
     db = FakeFirebaseFirestore();
     messaging = _Messaging();
@@ -118,5 +120,31 @@ void main() {
 
     expect(await device('u1'), isNull);
     expect((await device('u2'))?['fid'], 'fid-1');
+  });
+
+  // TAS-1096: onRegistered fires only when the install (re)registers. On an
+  // app restart it stays silent, so the FID saved last time is written again.
+  test(
+    'app restart: no onRegistered event, the last FID is saved again',
+    () async {
+      await service().initialize('u1');
+      await pumpEventQueue();
+      // The doc disappears (pruned, or the first write failed).
+      await db.doc('fcm_tokens/u1/devices/dev-a').delete();
+
+      // New process: FCM already registered, register() reports nothing.
+      when(() => messaging.register()).thenAnswer((_) async {});
+      await service().initialize('u1');
+      await pumpEventQueue();
+
+      expect((await device('u1'))?['fid'], 'fid-1');
+    },
+  );
+
+  test('never registered before: nothing is saved without an event', () async {
+    when(() => messaging.register()).thenAnswer((_) async {});
+    await service().initialize('u1');
+    await pumpEventQueue();
+    expect(await device('u1'), isNull);
   });
 }

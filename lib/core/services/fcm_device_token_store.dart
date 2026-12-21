@@ -24,13 +24,21 @@ class FcmDeviceTokenStore {
     required FirebaseFirestore firestore,
     required Future<String> Function() deviceId,
     required String platform,
+    Future<SharedPreferences> Function()? prefs,
   }) : _firestore = firestore,
        _deviceId = deviceId,
-       _platform = platform;
+       _platform = platform,
+       _prefs = prefs ?? SharedPreferences.getInstance;
 
   final FirebaseFirestore _firestore;
   final Future<String> Function() _deviceId;
   final String _platform;
+  final Future<SharedPreferences> Function() _prefs;
+
+  /// TAS-1096: the last FID FCM reported for this install. `onRegistered`
+  /// fires only when the install (re)registers, not on every app start, so
+  /// the service saves this one again on every start.
+  static const String lastFidKey = 'fcm_last_installation_id';
 
   /// This install saved a FID in this session, so its device doc is in the
   /// new format even when it cannot be read on logout.
@@ -52,6 +60,10 @@ class FcmDeviceTokenStore {
   Future<void> save(String uid, String fid) async {
     if (uid.isEmpty || fid.isEmpty) return;
     _savedFid = true;
+    await _guard('remember fid', () async {
+      final p = await _prefs();
+      if (p.getString(lastFidKey) != fid) await p.setString(lastFidKey, fid);
+    });
     await _guard('save device fid', () async {
       final id = await _deviceId();
       if (id.isEmpty) return;
@@ -73,6 +85,18 @@ class FcmDeviceTokenStore {
       final old = oldToken;
       if (old != null) await _deleteLegacyIfHolds(uid, old);
     });
+  }
+
+  /// The FID this install last saved, or null (never registered, or the app
+  /// data was cleared: then FCM reports a new one through `onRegistered`).
+  Future<String?> lastFid() async {
+    try {
+      final v = (await _prefs()).getString(lastFidKey);
+      return v == null || v.isEmpty ? null : v;
+    } catch (e) {
+      debugPrint('FCM: read last fid error: $e');
+      return null;
+    }
   }
 
   /// Logout: deletes only this device's doc. The legacy doc is deleted only

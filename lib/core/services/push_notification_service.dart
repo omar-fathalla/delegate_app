@@ -131,6 +131,17 @@ class PushNotificationService {
     } catch (e) {
       debugPrint('FCM: register error: $e');
     }
+    // TAS-1096: onRegistered does not fire when this install is already
+    // registered (an app restart), so save the FID it reported last time
+    // again: this restores a device doc that was removed or never written.
+    try {
+      final known = await _tokens.lastFid();
+      if (known != null && _initializedUid == delegateUid) {
+        await _saveFid(delegateUid, known);
+      }
+    } catch (e) {
+      debugPrint('FCM: last fid save error: $e');
+    }
 
     // 7. Subscribe to app_updates topic safely with timeout
     try {

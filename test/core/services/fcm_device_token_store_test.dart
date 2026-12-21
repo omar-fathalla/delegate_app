@@ -20,7 +20,10 @@ void main() {
   Future<Map<String, dynamic>?> read(String path) async =>
       (await db.doc(path).get()).data();
 
-  setUp(() => db = FakeFirebaseFirestore());
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    db = FakeFirebaseFirestore();
+  });
 
   test('save writes only this device doc, with the FID', () async {
     await store('dev-a').save('u1', 'fid-a');
@@ -138,6 +141,15 @@ void main() {
     await a.save('u1', '');
     await a.clear('');
     expect((await db.collection('fcm_tokens').get()).docs, isEmpty);
+  });
+
+  test('TAS-1096: save remembers the FID for the next app start', () async {
+    final a = store('dev-a');
+    expect(await a.lastFid(), isNull);
+    await a.save('u1', 'fid-a');
+    expect(await a.lastFid(), 'fid-a');
+    await a.save('u1', 'fid-a2');
+    expect(await store('dev-a').lastFid(), 'fid-a2');
   });
 
   test('install id is random once, then stable', () async {
