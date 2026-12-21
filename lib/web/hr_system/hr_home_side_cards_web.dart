@@ -244,7 +244,9 @@ class HrCardTitle extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        ?trailing,
+        // TAS-1098: the trailing action may shrink too, so a big text size on
+        // 360dp never pushes the title row past the card.
+        if (trailing case final t?) Flexible(child: t),
       ],
     );
   }

@@ -8023,6 +8023,12 @@ abstract class AppLocalizations {
   /// **'another location'**
   String get attCliOtherBranch;
 
+  /// TAS-1098: first line of a check-in cell when the check-in was yesterday; the time is on the line under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get hrAttFromYesterdayLine;
+
   /// No description provided for @hrAttFromYesterday.
   ///
   /// In en, this message translates to:

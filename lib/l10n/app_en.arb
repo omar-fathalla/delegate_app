@@ -3970,6 +3970,10 @@
   "attCliNoInternet": "No internet connection (offline mode)",
   "attCliLoadHistoryFailed": "Couldn't load attendance history.",
   "attCliOtherBranch": "another location",
+  "hrAttFromYesterdayLine": "Yesterday",
+  "@hrAttFromYesterdayLine": {
+    "description": "TAS-1098: first line of a check-in cell when the check-in was yesterday; the time is on the line under it."
+  },
   "hrAttFromYesterday": "Yesterday {time}",
   "@hrAttFromYesterday": {
     "placeholders": {

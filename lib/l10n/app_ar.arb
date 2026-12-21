@@ -2998,6 +2998,7 @@
   "attCliNoInternet": "لا يوجد اتصال بالإنترنت (وضع عدم الاتصال)",
   "attCliLoadHistoryFailed": "فشل في تحميل سجل الحضور.",
   "attCliOtherBranch": "آخر",
+  "hrAttFromYesterdayLine": "من الأمس",
   "hrAttFromYesterday": "من الأمس {time}",
   "hrAttExcuseAbsence": "عذر غياب",
   "hrAttLeaveApproved": "إجازة معتمدة",
