@@ -142,15 +142,15 @@ class PrivateLabelKpi extends Equatable {
 
   @override
   List<Object?> get props => [
-        year,
-        month,
-        daysInMonth,
-        elapsedDays,
-        achievedDays,
-        restDaysUsed,
-        restAllowance,
-        missedDays,
-        todayStatus,
-        todayAuditsCount,
-      ];
+    year,
+    month,
+    daysInMonth,
+    elapsedDays,
+    achievedDays,
+    restDaysUsed,
+    restAllowance,
+    missedDays,
+    todayStatus,
+    todayAuditsCount,
+  ];
 }

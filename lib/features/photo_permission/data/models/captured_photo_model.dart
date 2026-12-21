@@ -35,8 +35,8 @@ class CapturedPhotoModel extends CapturedPhoto {
       companyCode: data['companyCode'] != null
           ? int.tryParse(data['companyCode'].toString())
           : (data['companyCodeInOrg'] != null
-              ? int.tryParse(data['companyCodeInOrg'].toString())
-              : null),
+                ? int.tryParse(data['companyCodeInOrg'].toString())
+                : null),
       branchId: data['branchId']?.toString() ?? '',
       branchName: data['branchName']?.toString() ?? '',
       delegateUID: data['delegateUID']?.toString() ?? '',
@@ -54,7 +54,8 @@ class CapturedPhotoModel extends CapturedPhoto {
   }
 
   Map<String, dynamic> toFirestore() {
-    final monthKey = '${capturedAt.year}-${capturedAt.month.toString().padLeft(2, '0')}';
+    final monthKey =
+        '${capturedAt.year}-${capturedAt.month.toString().padLeft(2, '0')}';
     return {
       'permissionId': permissionId,
       'organizationUID': organizationUID,

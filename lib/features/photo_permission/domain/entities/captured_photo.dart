@@ -37,20 +37,20 @@ class CapturedPhoto extends Equatable {
 
   @override
   List<Object?> get props => [
-        uid,
-        permissionId,
-        organizationUID,
-        companyUID,
-        companyName,
-        companyCode,
-        branchId,
-        branchName,
-        delegateUID,
-        delegateName,
-        photoUrl,
-        comment,
-        latitude,
-        longitude,
-        capturedAt,
-      ];
+    uid,
+    permissionId,
+    organizationUID,
+    companyUID,
+    companyName,
+    companyCode,
+    branchId,
+    branchName,
+    delegateUID,
+    delegateName,
+    photoUrl,
+    comment,
+    latitude,
+    longitude,
+    capturedAt,
+  ];
 }

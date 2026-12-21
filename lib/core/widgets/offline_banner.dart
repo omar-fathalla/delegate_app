@@ -52,38 +52,53 @@ class _OfflineBannerState extends State<OfflineBanner> {
                     top: false,
                     bottom: false,
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        8,
+                        8,
+                        8,
+                      ),
                       child: Row(
                         children: [
-                          Icon(Symbols.cloud_off_rounded,
-                              color: cs.onSecondaryContainer),
+                          Icon(
+                            Symbols.cloud_off_rounded,
+                            color: cs.onSecondaryContainer,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: ValueListenableBuilder<DateTime?>(
                               valueListenable: _status.lastOnlineAt,
                               builder: (context, at, _) {
-                                final locale =
-                                    Localizations.localeOf(context).toString();
+                                final locale = Localizations.localeOf(
+                                  context,
+                                ).toString();
                                 final sub = at == null
                                     ? l10n.offlineNoSyncYet
                                     : l10n.offlineLastSync(
-                                        DateFormat.jm(locale).format(at));
+                                        DateFormat.jm(locale).format(at),
+                                      );
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(l10n.offlineBannerTitle,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleSmall
-                                            ?.copyWith(
-                                                color: cs.onSecondaryContainer)),
-                                    Text(sub,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                                color: cs.onSecondaryContainer)),
+                                    Text(
+                                      l10n.offlineBannerTitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            color: cs.onSecondaryContainer,
+                                          ),
+                                    ),
+                                    Text(
+                                      sub,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: cs.onSecondaryContainer,
+                                          ),
+                                    ),
                                   ],
                                 );
                               },

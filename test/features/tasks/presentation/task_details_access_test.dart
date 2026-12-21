@@ -17,15 +17,18 @@ void main() {
     }
   });
 
-  test('delegates, branch marketing, hr and accountants open it as recipients', () {
-    const recipients = [
-      UserRole.delegate,
-      UserRole.marketing,
-      UserRole.hr,
-      UserRole.accountant,
-    ];
-    for (final role in recipients) {
-      expect(taskNotificationOpensAsAdmin(role), isFalse, reason: role.name);
-    }
-  });
+  test(
+    'delegates, branch marketing, hr and accountants open it as recipients',
+    () {
+      const recipients = [
+        UserRole.delegate,
+        UserRole.marketing,
+        UserRole.hr,
+        UserRole.accountant,
+      ];
+      for (final role in recipients) {
+        expect(taskNotificationOpensAsAdmin(role), isFalse, reason: role.name);
+      }
+    },
+  );
 }

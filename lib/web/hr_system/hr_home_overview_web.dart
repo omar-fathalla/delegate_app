@@ -7,7 +7,6 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
@@ -58,6 +57,10 @@ class HrHomeOverviewData {
   /// Chain names with a pending company «طلب ضم سلسلة».
   final List<String> pendingChainRequests;
 
+  /// TAS-974: the day [records] belong to, so a check-in from the day before
+  /// says «من الأمس». Null (test data) compares with the clock.
+  final DateTime? recordsDay;
+
   const HrHomeOverviewData({
     required this.delegate,
     required this.isLoading,
@@ -68,6 +71,7 @@ class HrHomeOverviewData {
     this.unreadNotifications = 0,
     this.isFreePromotion = false,
     this.pendingChainRequests = const [],
+    this.recordsDay,
   });
 }
 
@@ -78,6 +82,7 @@ class HrHomeOverviewActions {
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenAttendanceLog;
   final VoidCallback onOpenDelegates;
+
   /// Null hides «إضافة مندوب» (HR users, TAS-74).
   final VoidCallback? onAddDelegate;
   final VoidCallback onHowToLink;
@@ -202,6 +207,7 @@ class HrHomeOverviewWeb extends StatelessWidget {
               isLoading: view.isLoading,
               errorMessage: view.errorMessage,
               records: view.allRecords,
+              recordsDay: view.recordsDay ?? view.selectedDate,
               chains: view.chains.toList()..sort(),
               branchesByName: view.branchesByName,
               unreadNotifications: _UnreadNotifications.countOf(context),
@@ -359,9 +365,8 @@ class _UnreadNotifications extends StatefulWidget {
     return scope?.count ?? 0;
   }
 
-  static _UnreadNotificationsState? of(BuildContext context) => context
-      .getInheritedWidgetOfExactType<_UnreadNotificationsScope>()
-      ?.state;
+  static _UnreadNotificationsState? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_UnreadNotificationsScope>()?.state;
 
   @override
   State<_UnreadNotifications> createState() => _UnreadNotificationsState();
@@ -587,6 +592,7 @@ class _HrHomeOverviewViewState extends State<HrHomeOverviewView> {
           showTable: showTable,
           errorMessage: widget.data.errorMessage,
           now: now,
+          recordsDay: widget.data.recordsDay ?? now,
           branches: widget.data.branchesByName,
           chains: widget.data.chains,
           presence: _presence,
@@ -784,7 +790,9 @@ class _AbsentList extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
           child: HrCardTitle(
             icon: Icons.person_off_outlined,
-            text: AppLocalizations.of(context)!.hrShellAbsentToday(absent.length),
+            text: AppLocalizations.of(
+              context,
+            )!.hrShellAbsentToday(absent.length),
           ),
         ),
         Flexible(
@@ -862,7 +870,9 @@ class _AbsentList extends StatelessWidget {
                       shape: const RoundedRectangleBorder(),
                       minimumSize: const Size.fromHeight(48),
                     ),
-                    child: Text(AppLocalizations.of(context)!.hrShellViewDelegates),
+                    child: Text(
+                      AppLocalizations.of(context)!.hrShellViewDelegates,
+                    ),
                   ),
                 ),
               ],

@@ -179,8 +179,9 @@ class _DelegateLeavesAndRequestsScreenState
                     widget.delegate.companyName.isNotEmpty
                         ? widget.delegate.companyName
                         : widget.delegate.organizationName,
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -229,7 +230,8 @@ class _DelegateLeavesAndRequestsScreenState
                 if (byStatus != 0) return byStatus;
                 final aTime = when(a);
                 final bTime = when(b);
-                if (aTime != null && bTime != null) return bTime.compareTo(aTime);
+                if (aTime != null && bTime != null)
+                  return bTime.compareTo(aTime);
                 return 0;
               });
 
@@ -252,8 +254,11 @@ class _DelegateLeavesAndRequestsScreenState
                     allLeaves,
                     currentYear,
                   );
-              final remainingBalance = (_annualLeaveQuota - usedLeaveDaysThisYear)
-                  .clamp(0, _annualLeaveQuota);
+              final remainingBalance =
+                  (_annualLeaveQuota - usedLeaveDaysThisYear).clamp(
+                    0,
+                    _annualLeaveQuota,
+                  );
               _currentRemainingBalance = remainingBalance;
 
               // فلترة القائمة حسب التبويب
@@ -330,8 +335,9 @@ class _DelegateLeavesAndRequestsScreenState
                               Text(
                                 _selectedStatusFilter == 'all'
                                     ? AppLocalizations.of(context)!.reqEmptyAll
-                                    : AppLocalizations.of(context)!
-                                          .reqEmptyFilter,
+                                    : AppLocalizations.of(
+                                        context,
+                                      )!.reqEmptyFilter,
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w600,
@@ -367,7 +373,10 @@ class _DelegateLeavesAndRequestsScreenState
                           96,
                         ),
                         sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate((context, index) {
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
                             final req = filteredLeaves[index];
                             return _buildRequestCard(
                               req: req,
@@ -489,8 +498,9 @@ class _DelegateLeavesAndRequestsScreenState
     ),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.labelMedium
-          ?.copyWith(color: onContainer),
+      style: Theme.of(
+        context,
+      ).textTheme.labelMedium?.copyWith(color: onContainer),
     ),
   );
 
@@ -924,7 +934,10 @@ class _DelegateLeavesAndRequestsScreenState
 
       showTashilSnackBarOn(messenger, l10n.requestCancelled);
     } catch (e, st) {
-      showTashilSnackBarOn(messenger, l10n.cancelRequestFailed(reportProblemCode(e, st, 'cancelRequest')));
+      showTashilSnackBarOn(
+        messenger,
+        l10n.cancelRequestFailed(reportProblemCode(e, st, 'cancelRequest')),
+      );
     }
   }
 
@@ -1250,7 +1263,12 @@ class _DelegateLeavesAndRequestsScreenState
             } catch (e, st) {
               setDlgState(() => isSubmitting = false);
               if (context.mounted) {
-                showTashilSnackBar(context, l10n.sendRequestFailed(reportProblemCode(e, st, 'sendRequest')));
+                showTashilSnackBar(
+                  context,
+                  l10n.sendRequestFailed(
+                    reportProblemCode(e, st, 'sendRequest'),
+                  ),
+                );
               }
             }
           }

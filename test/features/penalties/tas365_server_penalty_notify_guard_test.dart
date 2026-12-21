@@ -19,7 +19,9 @@ void main() {
 
   test('status changes carry the server marker', () {
     final src = File(path).readAsStringSync();
-    expect(src.contains("'notifyByServerAt': FieldValue.serverTimestamp()"),
-        isTrue);
+    expect(
+      src.contains("'notifyByServerAt': FieldValue.serverTimestamp()"),
+      isTrue,
+    );
   });
 }

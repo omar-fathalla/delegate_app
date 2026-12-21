@@ -43,23 +43,34 @@ void main() {
   );
 
   test('should search companies from the repository', () async {
-    when(() => mockRepository.searchCompanyByName(
-          organizationUID: tOrganizationUID,
-          companyName: tCompanyName,
-          limit: 20,
-          startAfterDoc: null,
-        )).thenAnswer((_) async => Right(tCompanyResponse));
+    when(
+      () => mockRepository.searchCompanyByName(
+        organizationUID: tOrganizationUID,
+        companyName: tCompanyName,
+        limit: 20,
+        startAfterDoc: null,
+      ),
+    ).thenAnswer((_) async => Right(tCompanyResponse));
 
-    final result = await usecase(SearchCompanyByCodeParams(
-        organizationUID: tOrganizationUID, companyName: tCompanyName));
+    final result = await usecase(
+      SearchCompanyByCodeParams(
+        organizationUID: tOrganizationUID,
+        companyName: tCompanyName,
+      ),
+    );
 
-    expect(result, Right<Failure, PaginationResponse<Company>>(tCompanyResponse));
-    verify(() => mockRepository.searchCompanyByName(
-          organizationUID: tOrganizationUID,
-          companyName: tCompanyName,
-          limit: 20,
-          startAfterDoc: null,
-        )).called(1);
+    expect(
+      result,
+      Right<Failure, PaginationResponse<Company>>(tCompanyResponse),
+    );
+    verify(
+      () => mockRepository.searchCompanyByName(
+        organizationUID: tOrganizationUID,
+        companyName: tCompanyName,
+        limit: 20,
+        startAfterDoc: null,
+      ),
+    ).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
 }

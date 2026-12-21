@@ -8,8 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// MainActivity must accept it or a tap on the push opens nothing.
 void main() {
   test('MainActivity accepts FLUTTER_NOTIFICATION_CLICK', () {
-    final manifest =
-        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
     final activity = RegExp(
       r'<activity[^>]*android:name="\.MainActivity"[\s\S]*?</activity>',
     ).firstMatch(manifest);

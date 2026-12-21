@@ -11,7 +11,12 @@ void main() {
     expect(parseListGlobalNotifyStaffUsers(null), isEmpty);
     expect(parseListGlobalNotifyStaffUsers('x'), isEmpty);
     final rows = parseListGlobalNotifyStaffUsers([
-      {'uid': 'sa1', 'phoneNumber': '010', 'role': 'super-admin', 'password': 'x'},
+      {
+        'uid': 'sa1',
+        'phoneNumber': '010',
+        'role': 'super-admin',
+        'password': 'x',
+      },
       {'phoneNumber': '011'},
       'not-a-map',
       {'uid': '  ', 'role': 'technical_support'},

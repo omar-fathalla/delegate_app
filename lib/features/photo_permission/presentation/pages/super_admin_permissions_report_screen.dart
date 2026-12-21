@@ -9,6 +9,7 @@ import '../bloc/photo_permission_bloc.dart';
 import '../../domain/entities/photo_permission.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 bool _isGlobalReportViewer(Delegate d) =>
     d.role == UserRole.superAdmin || d.role == UserRole.technicalSupport;
 
@@ -46,11 +47,11 @@ class _SuperAdminPermissionsReportScreenState
 
   void _loadData() {
     context.read<PhotoPermissionBloc>().add(
-          LoadPermissionsRequested(
-            organizationUID: reportOrgScope(widget.delegate),
-            companyUID: reportCompanyScope(widget.delegate),
-          ),
-        );
+      LoadPermissionsRequested(
+        organizationUID: reportOrgScope(widget.delegate),
+        companyUID: reportCompanyScope(widget.delegate),
+      ),
+    );
   }
 
   Future<void> _fetchCompanyCodes(List<PhotoPermission> permissions) async {
@@ -81,9 +82,13 @@ class _SuperAdminPermissionsReportScreenState
               .doc(p.companyUID)
               .get();
           final data = compDoc.data();
-          final rawCode = data?['code'] ?? data?['companyCodeInOrg'] ?? data?['companyCode'];
-          _companyCodes[p.companyUID] =
-              rawCode != null ? int.tryParse(rawCode.toString()) : null;
+          final rawCode =
+              data?['code'] ??
+              data?['companyCodeInOrg'] ??
+              data?['companyCode'];
+          _companyCodes[p.companyUID] = rawCode != null
+              ? int.tryParse(rawCode.toString())
+              : null;
         } catch (_) {
           _companyCodes[p.companyUID] = null;
         } finally {
@@ -101,11 +106,16 @@ class _SuperAdminPermissionsReportScreenState
     try {
       // UTF-8 BOM to make Arabic characters load correctly in Excel
       final csvHeader = '\uFEFFاسم الشركة,كود الشركة,قيمة الاشتراك الشهري\n';
-      final csvRows = activePermissions.map((p) {
-        final name = p.companyName.replaceAll(',', ' ');
-        final code = _companyCodes[p.companyUID]?.toString() ?? p.companyCode?.toString() ?? '-';
-        return '$name,$code,500';
-      }).join('\n');
+      final csvRows = activePermissions
+          .map((p) {
+            final name = p.companyName.replaceAll(',', ' ');
+            final code =
+                _companyCodes[p.companyUID]?.toString() ??
+                p.companyCode?.toString() ??
+                '-';
+            return '$name,$code,500';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
 
@@ -115,19 +125,19 @@ class _SuperAdminPermissionsReportScreenState
 
       if (mounted) {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'تقرير فواتير أذونات التصوير للشركات',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'تقرير فواتير أذونات التصوير للشركات');
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.');
+        showTashilSnackBar(
+          context,
+          'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.',
+        );
       }
     }
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -193,7 +203,8 @@ class _SuperAdminPermissionsReportScreenState
           if (state is PhotoPermissionsLoaded) {
             // Filter by organization UID (if not global super admin) and approved status
             final filtered = state.permissions.where((p) {
-              final matchesOrg = widget.delegate.organizationUID.isEmpty ||
+              final matchesOrg =
+                  widget.delegate.organizationUID.isEmpty ||
                   p.organizationUID == widget.delegate.organizationUID;
               return matchesOrg && p.status.toLowerCase() == 'approved';
             }).toList();
@@ -221,7 +232,10 @@ class _SuperAdminPermissionsReportScreenState
                     const SizedBox(height: 16),
                     Text(
                       'لا توجد شركات لديها أذونات تصوير نشطة حالياً.',
-                      style: TextStyle(fontSize: 16, color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -255,10 +269,11 @@ class _SuperAdminPermissionsReportScreenState
                                 const SizedBox(height: 8),
                                 Text(
                                   '${activePermissions.length}',
-                                  style: theme.textTheme.headlineMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onPrimaryContainer,
-                                  ),
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.onPrimaryContainer,
+                                      ),
                                 ),
                               ],
                             ),
@@ -283,10 +298,11 @@ class _SuperAdminPermissionsReportScreenState
                                 const SizedBox(height: 8),
                                 Text(
                                   '$totalBilling',
-                                  style: theme.textTheme.headlineMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: colorScheme.onSecondaryContainer,
-                                  ),
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: colorScheme.onSecondaryContainer,
+                                      ),
                                 ),
                               ],
                             ),
@@ -310,7 +326,10 @@ class _SuperAdminPermissionsReportScreenState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: 12.0,
+                          ),
                           color: colorScheme.surfaceContainerHighest,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -322,7 +341,8 @@ class _SuperAdminPermissionsReportScreenState
                                 ),
                               ),
                               IconButton.filled(
-                                onPressed: () => _exportToCSV(activePermissions),
+                                onPressed: () =>
+                                    _exportToCSV(activePermissions),
                                 icon: const Icon(Icons.file_download_rounded),
                                 tooltip: 'تصدير Excel',
                               ),
@@ -358,8 +378,12 @@ class _SuperAdminPermissionsReportScreenState
                                   DataCell(Text(p.companyName)),
                                   DataCell(
                                     Text(
-                                      _companyCodes[p.companyUID]?.toString() ?? p.companyCode?.toString() ?? '-',
-                                      style: const TextStyle(fontFamily: 'monospace'),
+                                      _companyCodes[p.companyUID]?.toString() ??
+                                          p.companyCode?.toString() ??
+                                          '-',
+                                      style: const TextStyle(
+                                        fontFamily: 'monospace',
+                                      ),
                                     ),
                                   ),
                                   DataCell(

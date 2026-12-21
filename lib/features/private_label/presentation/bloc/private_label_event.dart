@@ -26,8 +26,13 @@ final class PrivateLabelStarted extends PrivateLabelEvent {
   });
 
   @override
-  List<Object?> get props =>
-      [organizationUID, companyUID, delegateUid, delegateName, loadDetails];
+  List<Object?> get props => [
+    organizationUID,
+    companyUID,
+    delegateUid,
+    delegateName,
+    loadDetails,
+  ];
 }
 
 final class PrivateLabelRefreshRequested extends PrivateLabelEvent {

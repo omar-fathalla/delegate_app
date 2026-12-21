@@ -23,32 +23,42 @@ void main() {
 
     test('doc already holds this open check-in: keep', () {
       expect(
-        trackingSessionSeedFor({'checkInTime': Timestamp.fromDate(today)}, today),
+        trackingSessionSeedFor({
+          'checkInTime': Timestamp.fromDate(today),
+        }, today),
         TrackingSessionSeed.keep,
       );
       // Written a few seconds apart on check-in.
       expect(
-        trackingSessionSeedFor(
-          {'checkInTime': Timestamp.fromDate(today.subtract(const Duration(seconds: 20)))},
-          today,
-        ),
+        trackingSessionSeedFor({
+          'checkInTime': Timestamp.fromDate(
+            today.subtract(const Duration(seconds: 20)),
+          ),
+        }, today),
         TrackingSessionSeed.keep,
       );
     });
 
     test('older shift, checked out, or no check-in time: refresh', () {
       expect(
-        trackingSessionSeedFor({'checkInTime': Timestamp.fromDate(yesterday)}, today),
+        trackingSessionSeedFor({
+          'checkInTime': Timestamp.fromDate(yesterday),
+        }, today),
         TrackingSessionSeed.refresh,
       );
       expect(
         trackingSessionSeedFor({
           'checkInTime': Timestamp.fromDate(today),
-          'checkOutTime': Timestamp.fromDate(today.add(const Duration(hours: 2))),
+          'checkOutTime': Timestamp.fromDate(
+            today.add(const Duration(hours: 2)),
+          ),
         }, today),
         TrackingSessionSeed.refresh,
       );
-      expect(trackingSessionSeedFor({'delegateName': 'x'}, today), TrackingSessionSeed.refresh);
+      expect(
+        trackingSessionSeedFor({'delegateName': 'x'}, today),
+        TrackingSessionSeed.refresh,
+      );
     });
   });
 
@@ -59,33 +69,38 @@ void main() {
       DateTime? checkIn,
       DateTime? serverNow,
     }) => DelegateTrackingSession(
-          delegateId: 'd',
-          delegateName: 'n',
-          delegatePhone: '',
-          companyId: 'c',
-          organizationId: 'o',
-          branchId: 'b',
-          branchName: 'b',
-          branchLat: 0,
-          branchLng: 0,
-          geofenceRadius: 100,
-          isTrackingEnabled: true,
-          currentStatus: TrackingStatus.insideZone,
-          currentDistanceMeters: 0,
-          lastUpdated: serverNow ?? today,
-          checkInTime: checkIn ?? today,
-          isMockLocationDetected: flag,
-          mockDetectedAt: at,
-        );
+      delegateId: 'd',
+      delegateName: 'n',
+      delegatePhone: '',
+      companyId: 'c',
+      organizationId: 'o',
+      branchId: 'b',
+      branchName: 'b',
+      branchLat: 0,
+      branchLng: 0,
+      geofenceRadius: 100,
+      isTrackingEnabled: true,
+      currentStatus: TrackingStatus.insideZone,
+      currentDistanceMeters: 0,
+      lastUpdated: serverNow ?? today,
+      checkInTime: checkIn ?? today,
+      isMockLocationDetected: flag,
+      mockDetectedAt: at,
+    );
 
-    test('no flag: mark', () => expect(shouldMarkMockLocation(s(flag: false)), isTrue));
+    test(
+      'no flag: mark',
+      () => expect(shouldMarkMockLocation(s(flag: false)), isTrue),
+    );
     test('flag from an older shift or with no time: mark again', () {
       expect(shouldMarkMockLocation(s(flag: true, at: yesterday)), isTrue);
       expect(shouldMarkMockLocation(s(flag: true)), isTrue);
     });
     test('flag already marked this shift: no second alert', () {
       expect(
-        shouldMarkMockLocation(s(flag: true, at: today.add(const Duration(minutes: 5)))),
+        shouldMarkMockLocation(
+          s(flag: true, at: today.add(const Duration(minutes: 5))),
+        ),
         isFalse,
       );
     });
@@ -94,21 +109,25 @@ void main() {
       // by the server, so it is still "before the check-in".
       final serverNow = today.add(const Duration(minutes: 1));
       expect(
-        shouldMarkMockLocation(s(
-          flag: true,
-          at: today,
-          checkIn: today.add(const Duration(hours: 2)),
-          serverNow: serverNow,
-        )),
+        shouldMarkMockLocation(
+          s(
+            flag: true,
+            at: today,
+            checkIn: today.add(const Duration(hours: 2)),
+            serverNow: serverNow,
+          ),
+        ),
         isFalse,
       );
       // Under a minute of clock difference is not a new shift either.
       expect(
-        shouldMarkMockLocation(s(
-          flag: true,
-          at: yesterday,
-          checkIn: yesterday.add(const Duration(seconds: 30)),
-        )),
+        shouldMarkMockLocation(
+          s(
+            flag: true,
+            at: yesterday,
+            checkIn: yesterday.add(const Duration(seconds: 30)),
+          ),
+        ),
         isFalse,
       );
     });
@@ -117,37 +136,40 @@ void main() {
   group('initializeTrackingSession / clearMockLocationFlag', () {
     late FakeFirebaseFirestore db;
     late DelegateTrackingService service;
-    DocumentReference<Map<String, dynamic>> doc() => db.collection('delegate_tracking').doc('del_1');
+    DocumentReference<Map<String, dynamic>> doc() =>
+        db.collection('delegate_tracking').doc('del_1');
 
     Future<void> init(DateTime checkIn) => service.initializeTrackingSession(
-          delegateId: 'del_1',
-          delegateName: 'اسم جديد',
-          delegatePhone: '01000000000',
-          companyId: 'comp_1',
-          organizationId: 'org_1',
-          branchId: 'br_1',
-          branchName: 'فرع',
-          branchLat: 30,
-          branchLng: 31,
-          geofenceRadius: 100,
-          currentLat: 30,
-          currentLng: 31,
-          checkInTime: checkIn,
-        );
+      delegateId: 'del_1',
+      delegateName: 'اسم جديد',
+      delegatePhone: '01000000000',
+      companyId: 'comp_1',
+      organizationId: 'org_1',
+      branchId: 'br_1',
+      branchName: 'فرع',
+      branchLat: 30,
+      branchLng: 31,
+      geofenceRadius: 100,
+      currentLat: 30,
+      currentLng: 31,
+      checkInTime: checkIn,
+    );
 
     Map<String, dynamic> existing(DateTime checkIn, {DateTime? checkOut}) => {
-          'delegateId': 'del_1',
-          'delegateName': 'اسم قديم',
-          'companyId': 'comp_1',
-          'organizationId': 'org_1',
-          'branchName': 'فرع قديم',
-          'isTrackingEnabled': false,
-          'isMockLocationDetected': true,
-          'mockDetectedAt': Timestamp.fromDate(checkIn.add(const Duration(minutes: 10))),
-          'currentStatus': checkOut == null ? 'outside' : 'checked_out',
-          'checkInTime': Timestamp.fromDate(checkIn),
-          'checkOutTime': ?(checkOut == null ? null : Timestamp.fromDate(checkOut)),
-        };
+      'delegateId': 'del_1',
+      'delegateName': 'اسم قديم',
+      'companyId': 'comp_1',
+      'organizationId': 'org_1',
+      'branchName': 'فرع قديم',
+      'isTrackingEnabled': false,
+      'isMockLocationDetected': true,
+      'mockDetectedAt': Timestamp.fromDate(
+        checkIn.add(const Duration(minutes: 10)),
+      ),
+      'currentStatus': checkOut == null ? 'outside' : 'checked_out',
+      'checkInTime': Timestamp.fromDate(checkIn),
+      'checkOutTime': ?(checkOut == null ? null : Timestamp.fromDate(checkOut)),
+    };
 
     setUp(() {
       db = FakeFirebaseFirestore();
@@ -165,21 +187,29 @@ void main() {
       expect(d['delegateName'], 'اسم جديد');
     });
 
-    test('same shift: the pause and the flag stay, only names change', () async {
-      await doc().set(existing(today));
-      await init(today);
-      final d = (await doc().get()).data()!;
-      expect(d['isTrackingEnabled'], isFalse);
-      expect(d['isMockLocationDetected'], isTrue);
-      expect(d['currentStatus'], 'outside');
-      expect(d['branchName'], 'فرع قديم');
-      expect(d['delegateName'], 'اسم جديد');
-      expect(await doc().collection('breadcrumbs').get().then((s) => s.docs), isEmpty);
-    });
+    test(
+      'same shift: the pause and the flag stay, only names change',
+      () async {
+        await doc().set(existing(today));
+        await init(today);
+        final d = (await doc().get()).data()!;
+        expect(d['isTrackingEnabled'], isFalse);
+        expect(d['isMockLocationDetected'], isTrue);
+        expect(d['currentStatus'], 'outside');
+        expect(d['branchName'], 'فرع قديم');
+        expect(d['delegateName'], 'اسم جديد');
+        expect(
+          await doc().collection('breadcrumbs').get().then((s) => s.docs),
+          isEmpty,
+        );
+      },
+    );
 
     test('older shift: new session, the pause and the flag kept', () async {
       // The pause lasts until the supervisor resumes it (TAS-707 decision).
-      await doc().set(existing(yesterday, checkOut: yesterday.add(const Duration(hours: 8))));
+      await doc().set(
+        existing(yesterday, checkOut: yesterday.add(const Duration(hours: 8))),
+      );
       await init(today);
       final d = (await doc().get()).data()!;
       expect(d['isTrackingEnabled'], isFalse);
@@ -191,24 +221,27 @@ void main() {
 
     // TAS-713: the alert itself is the server's (onDelegateTrackingWritten),
     // fired by this new mockDetectedAt.
-    test('a new shift with an old flag marks it again (new mockDetectedAt)', () async {
-      await doc().set({
-        ...existing(yesterday),
-        'isTrackingEnabled': true,
-        'checkInTime': Timestamp.fromDate(today),
-        'lastUpdated': Timestamp.fromDate(today),
-        'mockDetectedAt': Timestamp.fromDate(yesterday),
-      });
-      await service.updateLocationAndCheckGeofence(
-        delegateId: 'del_1',
-        currentLat: 30,
-        currentLng: 31,
-        isMocked: true,
-      );
-      expect((await db.collection('notifications').get()).docs, isEmpty);
-      final at = (await doc().get()).data()!['mockDetectedAt'] as Timestamp;
-      expect(at.toDate().isAfter(today), isTrue);
-    });
+    test(
+      'a new shift with an old flag marks it again (new mockDetectedAt)',
+      () async {
+        await doc().set({
+          ...existing(yesterday),
+          'isTrackingEnabled': true,
+          'checkInTime': Timestamp.fromDate(today),
+          'lastUpdated': Timestamp.fromDate(today),
+          'mockDetectedAt': Timestamp.fromDate(yesterday),
+        });
+        await service.updateLocationAndCheckGeofence(
+          delegateId: 'del_1',
+          currentLat: 30,
+          currentLng: 31,
+          isMocked: true,
+        );
+        expect((await db.collection('notifications').get()).docs, isEmpty);
+        final at = (await doc().get()).data()!['mockDetectedAt'] as Timestamp;
+        expect(at.toDate().isAfter(today), isTrue);
+      },
+    );
 
     test('same shift, flag already marked: no second alert', () async {
       await doc().set({
@@ -226,8 +259,10 @@ void main() {
     });
 
     test('supervisor clears the flag and an audit log is written', () async {
-      await doc().set(DelegateTrackingSessionModel.fromJson(existing(today), 'del_1').toJson()
-        ..['isMockLocationDetected'] = true);
+      await doc().set(
+        DelegateTrackingSessionModel.fromJson(existing(today), 'del_1').toJson()
+          ..['isMockLocationDetected'] = true,
+      );
       await service.clearMockLocationFlag(
         delegateId: 'del_1',
         supervisorId: 'hr_1',
@@ -263,7 +298,10 @@ void main() {
         'lastUpdated': Timestamp.fromDate(today),
       });
       service.debugBeforeStatusTransaction = () async =>
-          throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+          throw FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'unavailable',
+          );
       for (var i = 0; i < 3; i++) {
         await service.updateLocationAndCheckGeofence(
           delegateId: 'del_1',

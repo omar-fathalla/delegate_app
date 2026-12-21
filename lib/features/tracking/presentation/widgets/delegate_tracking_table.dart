@@ -16,7 +16,7 @@ import 'tracking_mismatch_chip.dart';
 class DelegateTrackingTable extends StatelessWidget {
   final List<DelegateTrackingSession> sessions;
   final void Function(DelegateTrackingSession session, bool enabled)
-      onToggleTracking;
+  onToggleTracking;
   final Future<void> Function(DelegateTrackingSession session) onRefreshPing;
   final void Function(DelegateTrackingSession session)? onSelectDelegate;
 
@@ -94,7 +94,10 @@ class DelegateTrackingTable extends StatelessWidget {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
-      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltCallFailedShort);
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.ltCallFailedShort,
+      );
     }
   }
 
@@ -108,21 +111,31 @@ class DelegateTrackingTable extends StatelessWidget {
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltWhatsAppFailedShort);
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.ltWhatsAppFailedShort,
+      );
     }
   }
 
   Future<void> _openMap(BuildContext context, double lat, double lng) async {
     if (lat == 0.0 && lng == 0.0) {
-      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltNoCoordinates);
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.ltNoCoordinates,
+      );
       return;
     }
-    final uri =
-        Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+    );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (context.mounted) {
-      AppSnackBar.showError(context, AppLocalizations.of(context)!.ltMapsFailedShort);
+      AppSnackBar.showError(
+        context,
+        AppLocalizations.of(context)!.ltMapsFailedShort,
+      );
     }
   }
 
@@ -183,7 +196,8 @@ class DelegateTrackingTable extends StatelessWidget {
                       ? () => onSelectDelegate!(session)
                       : null,
                   onRefreshPing: () => onRefreshPing(session),
-                  formatLastUpdated: (time) => _formatLastUpdated(context, time),
+                  formatLastUpdated: (time) =>
+                      _formatLastUpdated(context, time),
                   getBatteryColor: _getBatteryColor,
                 );
               }),
@@ -198,8 +212,10 @@ class DelegateTrackingTable extends StatelessWidget {
             children: [
               // Swipe hint for mobile
               Padding(
-                padding:
-                    const EdgeInsetsDirectional.only(bottom: 8.0, start: 4.0),
+                padding: const EdgeInsetsDirectional.only(
+                  bottom: 8.0,
+                  start: 4.0,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -343,10 +359,7 @@ class DelegateTrackingTable extends StatelessWidget {
     required bool isNarrow,
     required Widget child,
   }) {
-    return Expanded(
-      flex: flex,
-      child: child,
-    );
+    return Expanded(flex: flex, child: child);
   }
 
   Widget _headerTitle({
@@ -375,8 +388,11 @@ class DelegateTrackingTable extends StatelessWidget {
     );
   }
 
-  Widget _headerText(String text, ColorScheme colorScheme,
-      {TextAlign textAlign = TextAlign.start}) {
+  Widget _headerText(
+    String text,
+    ColorScheme colorScheme, {
+    TextAlign textAlign = TextAlign.start,
+  }) {
     return Text(
       text,
       textAlign: textAlign,
@@ -434,23 +450,28 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
     final session = widget.session;
     final colorScheme = widget.colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final geofenceStatus =
-        TrackingGeofenceStatus.resolve(session, colorScheme, l10n);
+    final geofenceStatus = TrackingGeofenceStatus.resolve(
+      session,
+      colorScheme,
+      l10n,
+    );
     final statusColor = geofenceStatus.color;
     final statusBgColor = geofenceStatus.backgroundColor;
     final statusTitle = geofenceStatus.title;
     final statusIcon = geofenceStatus.icon;
 
     final checkInStr = session.checkInTime != null
-        ? DateFormat('hh:mm a', Localizations.localeOf(context).languageCode)
-            .format(session.checkInTime!)
+        ? DateFormat(
+            'hh:mm a',
+            Localizations.localeOf(context).languageCode,
+          ).format(session.checkInTime!)
         : l10n.ltPresent;
 
     final rowBgColor = _isHovered
         ? colorScheme.primary.withValues(alpha: 0.05)
         : (widget.index.isEven
-            ? colorScheme.surface
-            : colorScheme.surfaceContainerLowest);
+              ? colorScheme.surface
+              : colorScheme.surfaceContainerLowest);
 
     final isMoving = session.isMoving == true;
     final speed = session.speed ?? 0.0;
@@ -464,10 +485,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
         decoration: BoxDecoration(
           color: rowBgColor,
           border: BorderDirectional(
-            start: BorderSide(
-              color: statusColor,
-              width: 3.5,
-            ),
+            start: BorderSide(color: statusColor, width: 3.5),
             bottom: widget.isLast
                 ? BorderSide.none
                 : BorderSide(
@@ -582,7 +600,9 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                   Expanded(
                     child: Text(
                       session.branchName.isNotEmpty
-                          ? BranchDisplayCache.instance.displayName(session.branchName)
+                          ? BranchDisplayCache.instance.displayName(
+                              session.branchName,
+                            )
                           : l10n.ltUnspecified,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -605,7 +625,10 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(8),
@@ -645,8 +668,10 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                   children: [
                     Flexible(
                       child: Container(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: statusBgColor,
                           borderRadius: BorderRadius.circular(10),
@@ -698,13 +723,16 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                   borderRadius: BorderRadius.circular(12),
                   child: AnimatedContainer(
                     duration: AppMotionDurations.short2,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: session.isTrackingEnabled
                           ? colorScheme.primaryContainer.withValues(alpha: 0.55)
-                          : colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.45),
+                          : colorScheme.surfaceContainerHighest.withValues(
+                              alpha: 0.45,
+                            ),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: session.isTrackingEnabled
@@ -726,7 +754,9 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          session.isTrackingEnabled ? l10n.ltTrackingOn : l10n.ltStopped,
+                          session.isTrackingEnabled
+                              ? l10n.ltTrackingOn
+                              : l10n.ltStopped,
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.bold,
@@ -785,7 +815,9 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                       ),
                       const SizedBox(width: 2),
                       Text(
-                        isMoving ? l10n.ltSpeedKmh('${speed.toInt()}') : l10n.ltStopped,
+                        isMoving
+                            ? l10n.ltSpeedKmh('${speed.toInt()}')
+                            : l10n.ltStopped,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
@@ -803,16 +835,18 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
                       Icon(
                         Icons.schedule_rounded,
                         size: 11,
-                        color:
-                            colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
                       const SizedBox(width: 3),
                       Text(
                         widget.formatLastUpdated(session.lastUpdated),
                         style: TextStyle(
                           fontSize: 10,
-                          color: colorScheme.onSurfaceVariant
-                              .withValues(alpha: 0.8),
+                          color: colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                     ],
@@ -890,9 +924,7 @@ class _DelegateTableRowState extends State<_DelegateTableRow> {
             color: color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Center(
-            child: Icon(icon, size: 13, color: color),
-          ),
+          child: Center(child: Icon(icon, size: 13, color: color)),
         ),
       ),
     );

@@ -30,8 +30,9 @@ void main() {
       );
 
       for (var i = 0; i < PlaygroundScreen.tabs.length; i++) {
-        DefaultTabController.of(tester.element(find.byType(TabBarView).first))
-            .animateTo(i);
+        DefaultTabController.of(
+          tester.element(find.byType(TabBarView).first),
+        ).animateTo(i);
         await _settle(tester);
         // Scroll the whole tab so every section is built and laid out.
         // The section list of the tab that is on screen.
@@ -48,8 +49,9 @@ void main() {
             .toList();
         expect(lists, isNotEmpty, reason: 'tab $i has a section list');
         expect(
-          DefaultTabController.of(tester.element(find.byType(TabBarView).first))
-              .index,
+          DefaultTabController.of(
+            tester.element(find.byType(TabBarView).first),
+          ).index,
           i,
         );
         final position = tester

@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 class DashboardSummary extends Equatable {
   final int totalDelegates;
   final int checkedInToday;
+
   /// Delegates not checked in and not on leave (TAS-739).
   final int absentToday;
 
@@ -21,10 +22,10 @@ class DashboardSummary extends Equatable {
 
   @override
   List<Object?> get props => [
-        totalDelegates,
-        checkedInToday,
-        absentToday,
-        onLeaveToday,
-        totalCompanies,
-      ];
+    totalDelegates,
+    checkedInToday,
+    absentToday,
+    onLeaveToday,
+    totalCompanies,
+  ];
 }

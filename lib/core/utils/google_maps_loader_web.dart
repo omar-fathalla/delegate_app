@@ -29,7 +29,8 @@ void _ensureScriptInjected() {
 
     script.setProperty(
       'src'.toJS,
-      'https://maps.googleapis.com/maps/api/js?key=${AppEnv.mapsJsApiKey}&libraries=drawing,marker'.toJS,
+      'https://maps.googleapis.com/maps/api/js?key=${AppEnv.mapsJsApiKey}&libraries=drawing,marker'
+          .toJS,
     );
     script.setProperty('async'.toJS, true.toJS);
     script.setProperty('defer'.toJS, true.toJS);
@@ -79,7 +80,6 @@ bool isGoogleMapsAvailable() {
   }
 }
 
-
 /// Retry after a failed load: replace the Maps <script> with a fresh copy that
 /// uses the same src (same key) already in the page, so the browser fetches it
 /// again. No-op when Maps is already available or no script tag exists.
@@ -88,10 +88,12 @@ void reloadGoogleMapsScript() {
   try {
     final doc = globalContext.getProperty('document'.toJS) as JSObject?;
     if (doc == null) return;
-    final old = doc.callMethod(
-      'querySelector'.toJS,
-      'script[src*="maps.googleapis.com/maps/api/js"]'.toJS,
-    ) as JSObject?;
+    final old =
+        doc.callMethod(
+              'querySelector'.toJS,
+              'script[src*="maps.googleapis.com/maps/api/js"]'.toJS,
+            )
+            as JSObject?;
     if (old == null) {
       _scriptInjected = false;
       _ensureScriptInjected();

@@ -8,7 +8,8 @@ import 'package:flutter/widgets.dart';
 ///
 /// The app assigns [onResumeRefresh] at startup (TrustedTime sync + config
 /// reload). This file must not import `injection_container.dart`.
-mixin PromoClockBinding<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
+mixin PromoClockBinding<T extends StatefulWidget>
+    on State<T>, WidgetsBindingObserver {
   /// App-level hook set from DI. Tests may leave this null.
   static Future<void> Function()? onResumeRefresh;
 
@@ -56,7 +57,11 @@ mixin PromoClockBinding<T extends StatefulWidget> on State<T>, WidgetsBindingObs
     _promoMidnightTimer?.cancel();
     final now = SubscriptionCycleHelper.currentTime();
     final cairo = SubscriptionCycleHelper.cairoTime(now);
-    final nextMidnight = DateTime(cairo.year, cairo.month, cairo.day).add(const Duration(days: 1));
+    final nextMidnight = DateTime(
+      cairo.year,
+      cairo.month,
+      cairo.day,
+    ).add(const Duration(days: 1));
     var wait = nextMidnight.difference(cairo) + const Duration(seconds: 1);
     if (wait.isNegative || wait.inMilliseconds < 1) {
       wait = const Duration(seconds: 1);

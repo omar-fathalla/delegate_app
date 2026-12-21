@@ -416,8 +416,9 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
       request.requestType == 'delete_delegate' &&
       (!request.deleteChecked ||
           (viewerOrganizationUID.trim().isNotEmpty &&
-              request.deleteApproverOrgUids
-                  .contains(viewerOrganizationUID.trim())));
+              request.deleteApproverOrgUids.contains(
+                viewerOrganizationUID.trim(),
+              )));
 
   bool get _canDecide => _isStaff || _isDeleteReviewer;
 
@@ -427,12 +428,14 @@ class SubscriptionRequestPendingActions extends StatelessWidget {
 
   /// TAS-711: «يخصم من الشركة» (registration or renewal) is approved by
   /// the super admin only; technical support only rejects or waits.
-  bool get _showApprove => _isDeleteReviewer || (_byCompany
-      ? role == UserRole.superAdmin
-      : _isStaff &&
-      !request.isAwaitingPaymobPayment &&
-      !request.isRenewalRequest &&
-      request.docReuploadApprovable);
+  bool get _showApprove =>
+      _isDeleteReviewer ||
+      (_byCompany
+          ? role == UserRole.superAdmin
+          : _isStaff &&
+                !request.isAwaitingPaymobPayment &&
+                !request.isRenewalRequest &&
+                request.docReuploadApprovable);
 
   bool get _showReject => _canDecide;
 
@@ -755,14 +758,23 @@ class RequestPayNowButton extends StatefulWidget {
   /// The clock (tests move it on).
   final DateTime Function() now;
 
-  static const Set<UserRole> payerRoles = {UserRole.admin, UserRole.hr, UserRole.organizationAdmin};
+  static const Set<UserRole> payerRoles = {
+    UserRole.admin,
+    UserRole.hr,
+    UserRole.organizationAdmin,
+  };
 
   /// Shown when it can pay now, or (TAS-616) disabled while a checkout
   /// opened less than an hour ago may still be paid.
-  static bool visibleFor(DelegateSubscriptionRequest request, UserRole role, [DateTime? now]) {
+  static bool visibleFor(
+    DelegateSubscriptionRequest request,
+    UserRole role, [
+    DateTime? now,
+  ]) {
     final t = now ?? DateTime.now();
     return payerRoles.contains(role) &&
-        (request.canStartPaymobPaymentAt(t) || request.openCheckoutUntil(t) != null);
+        (request.canStartPaymobPaymentAt(t) ||
+            request.openCheckoutUntil(t) != null);
   }
 
   @override
@@ -826,12 +838,16 @@ class _RequestPayNowButtonState extends State<RequestPayNowButton> {
       key: Key('request_pay_${widget.request.id}'),
       onPressed: (_busy || openUntil != null) ? null : _pay,
       icon: _busy
-          ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
           : const Icon(Icons.payments_rounded, size: 16),
       label: Text(l10n.dsrPayNow),
     );
     if (openUntil == null) return button;
-    final hhmm = '${openUntil.hour.toString().padLeft(2, '0')}:${openUntil.minute.toString().padLeft(2, '0')}';
+    final hhmm =
+        '${openUntil.hour.toString().padLeft(2, '0')}:${openUntil.minute.toString().padLeft(2, '0')}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

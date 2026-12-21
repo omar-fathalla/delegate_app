@@ -11,6 +11,7 @@ import 'package:delegate_app/features/admin/presentation/bloc/manage_marketing_b
 import 'package:delegate_app/features/admin/presentation/widgets/admin_header.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class ManageMarketingScreen extends StatelessWidget {
   /// TAS-73: whose users to list (empty for global staff).
   final MarketingEmployeesScope scope;
@@ -23,8 +24,9 @@ class ManageMarketingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => di.sl<ManageMarketingBloc>()
-        ..add(LoadMarketingEmployeesRequested(scope: scope)),
+      create: (_) =>
+          di.sl<ManageMarketingBloc>()
+            ..add(LoadMarketingEmployeesRequested(scope: scope)),
       child: const _ManageMarketingView(),
     );
   }
@@ -57,32 +59,36 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
         .collection('organizations')
         .snapshots()
         .listen((snapshot) {
-      if (!mounted) return;
-      final map = <String, String>{};
-      final options = <_OrgOption>[];
+          if (!mounted) return;
+          final map = <String, String>{};
+          final options = <_OrgOption>[];
 
-      for (final doc in snapshot.docs) {
-        final data = doc.data() as Map<String, dynamic>? ?? {};
-        final uid = (data['uid'] ?? data['organizationUID'] ?? doc.id).toString().trim();
-        final name = (data['name'] ?? data['title'] ?? '').toString().trim();
+          for (final doc in snapshot.docs) {
+            final data = doc.data() as Map<String, dynamic>? ?? {};
+            final uid = (data['uid'] ?? data['organizationUID'] ?? doc.id)
+                .toString()
+                .trim();
+            final name = (data['name'] ?? data['title'] ?? '')
+                .toString()
+                .trim();
 
-        if (name.isNotEmpty) {
-          map[doc.id] = name;
-          if (uid.isNotEmpty) {
-            map[uid] = name;
+            if (name.isNotEmpty) {
+              map[doc.id] = name;
+              if (uid.isNotEmpty) {
+                map[uid] = name;
+              }
+              final actualUid = uid.isNotEmpty ? uid : doc.id;
+              options.add(_OrgOption(uid: actualUid, name: name));
+            }
           }
-          final actualUid = uid.isNotEmpty ? uid : doc.id;
-          options.add(_OrgOption(uid: actualUid, name: name));
-        }
-      }
 
-      options.sort((a, b) => a.name.compareTo(b.name));
+          options.sort((a, b) => a.name.compareTo(b.name));
 
-      setState(() {
-        _organizationNamesMap = map;
-        _liveOrganizations = options;
-      });
-    }, onError: (_) {});
+          setState(() {
+            _organizationNamesMap = map;
+            _liveOrganizations = options;
+          });
+        }, onError: (_) {});
   }
 
   @override
@@ -100,24 +106,32 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
     });
   }
 
-  List<AdminUser> _filterEmployees(List<AdminUser> employees, BuildContext context) {
+  List<AdminUser> _filterEmployees(
+    List<AdminUser> employees,
+    BuildContext context,
+  ) {
     final query = _searchController.text.trim().toLowerCase();
     return employees.where((e) {
       final roleInfo = _getRoleInfo(context, e.role);
-      final orgName = (e.organizationName != null && e.organizationName!.isNotEmpty)
+      final orgName =
+          (e.organizationName != null && e.organizationName!.isNotEmpty)
           ? e.organizationName!
           : (_organizationNamesMap[e.organizationUID] ?? '');
       final matchesPhone = e.phoneNumber.toLowerCase().contains(query);
       final matchesName = e.displayName.toLowerCase().contains(query);
       final matchesEmail = e.email.toLowerCase().contains(query);
-      final matchesRoleQuery = e.role.toLowerCase().contains(query) ||
+      final matchesRoleQuery =
+          e.role.toLowerCase().contains(query) ||
           roleInfo.label.toLowerCase().contains(query);
-      final matchesOrgQuery = (e.organizationUID?.toLowerCase().contains(query) ?? false) ||
+      final matchesOrgQuery =
+          (e.organizationUID?.toLowerCase().contains(query) ?? false) ||
           orgName.toLowerCase().contains(query);
-      final matchesCompanyQuery = (e.companyUID?.toLowerCase().contains(query) ?? false) ||
+      final matchesCompanyQuery =
+          (e.companyUID?.toLowerCase().contains(query) ?? false) ||
           (e.companyName?.toLowerCase().contains(query) ?? false);
 
-      final matchesQuery = query.isEmpty ||
+      final matchesQuery =
+          query.isEmpty ||
           matchesPhone ||
           matchesName ||
           matchesEmail ||
@@ -125,7 +139,8 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
           matchesOrgQuery ||
           matchesCompanyQuery;
 
-      final matchesOrg = _selectedOrganizationUID == null ||
+      final matchesOrg =
+          _selectedOrganizationUID == null ||
           e.organizationUID == _selectedOrganizationUID;
 
       final matchesRole = _matchesRole(e.role, _selectedRoleFilter);
@@ -142,7 +157,8 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
     for (final e in employees) {
       final uid = e.organizationUID?.trim();
       if (uid != null && uid.isNotEmpty && !map.containsKey(uid)) {
-        final name = (e.organizationName != null && e.organizationName!.isNotEmpty)
+        final name =
+            (e.organizationName != null && e.organizationName!.isNotEmpty)
             ? e.organizationName!.trim()
             : null;
         if (name != null && name.isNotEmpty) {
@@ -170,9 +186,9 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
             icon: const Icon(Icons.refresh_rounded),
             tooltip: isArabic ? 'تحديث البيانات' : 'Refresh Data',
             onPressed: () {
-              context
-                  .read<ManageMarketingBloc>()
-                  .add(const LoadMarketingEmployeesRequested());
+              context.read<ManageMarketingBloc>().add(
+                const LoadMarketingEmployeesRequested(),
+              );
             },
           ),
         ],
@@ -258,33 +274,35 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: () async {
-                      context
-                          .read<ManageMarketingBloc>()
-                          .add(const LoadMarketingEmployeesRequested());
+                      context.read<ManageMarketingBloc>().add(
+                        const LoadMarketingEmployeesRequested(),
+                      );
                     },
                     child: filteredEmployees.isEmpty
                         ? LayoutBuilder(
                             builder: (context, constraints) =>
                                 SingleChildScrollView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: constraints.maxHeight,
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: constraints.maxHeight,
+                                    ),
+                                    child: _EmptyView(
+                                      isFiltering:
+                                          _searchController.text.isNotEmpty ||
+                                          _selectedOrganizationUID != null ||
+                                          _selectedRoleFilter != 'all',
+                                      allEmpty: allEmployees.isEmpty,
+                                      onResetFilters: _resetFilters,
+                                      onRefresh: () {
+                                        context.read<ManageMarketingBloc>().add(
+                                          const LoadMarketingEmployeesRequested(),
+                                        );
+                                      },
+                                    ),
+                                  ),
                                 ),
-                                child: _EmptyView(
-                                  isFiltering: _searchController.text.isNotEmpty ||
-                                      _selectedOrganizationUID != null ||
-                                      _selectedRoleFilter != 'all',
-                                  allEmpty: allEmployees.isEmpty,
-                                  onResetFilters: _resetFilters,
-                                  onRefresh: () {
-                                    context
-                                        .read<ManageMarketingBloc>()
-                                        .add(const LoadMarketingEmployeesRequested());
-                                  },
-                                ),
-                              ),
-                            ),
                           )
                         : ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),
@@ -301,7 +319,9 @@ class _ManageMarketingViewState extends State<_ManageMarketingView> {
                               final employee = filteredEmployees[index];
                               return _EmployeeCard(
                                 employee: employee,
-                                resolvedOrgName: _organizationNamesMap[employee.organizationUID],
+                                resolvedOrgName:
+                                    _organizationNamesMap[employee
+                                        .organizationUID],
                               );
                             },
                           ),
@@ -350,10 +370,16 @@ class _RoleInfo {
 
 bool _matchesRole(String userRole, String selectedFilter) {
   if (selectedFilter == 'all') return true;
-  final norm = userRole.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
+  final norm = userRole
+      .toLowerCase()
+      .trim()
+      .replaceAll('-', '_')
+      .replaceAll(' ', '_');
   switch (selectedFilter) {
     case 'super_admin':
-      return norm == 'super_admin' || norm == 'superadmin' || norm.contains('super');
+      return norm == 'super_admin' ||
+          norm == 'superadmin' ||
+          norm.contains('super');
     case 'technical_support':
       return norm == 'technical_support' ||
           norm == 'technicalsupport' ||
@@ -396,14 +422,23 @@ bool _matchesRole(String userRole, String selectedFilter) {
           norm.contains('delegate') ||
           norm.contains('promoter');
     default:
-      return norm == selectedFilter.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
+      return norm ==
+          selectedFilter
+              .toLowerCase()
+              .trim()
+              .replaceAll('-', '_')
+              .replaceAll(' ', '_');
   }
 }
 
 _RoleInfo _getRoleInfo(BuildContext context, String role) {
   final isArabic = localeProvider.isArabic;
   final colorScheme = Theme.of(context).colorScheme;
-  final norm = role.toLowerCase().trim().replaceAll('-', '_').replaceAll(' ', '_');
+  final norm = role
+      .toLowerCase()
+      .trim()
+      .replaceAll('-', '_')
+      .replaceAll(' ', '_');
 
   if (norm.contains('tech') || norm.contains('support')) {
     return _RoleInfo(
@@ -544,7 +579,9 @@ class _SearchFilterBar extends StatelessWidget {
       ),
       _RoleDropdownItem(
         key: 'organization_admin',
-        label: isArabic ? 'مدير عام (Organization Admin)' : 'Organization Admin',
+        label: isArabic
+            ? 'مدير عام (Organization Admin)'
+            : 'Organization Admin',
         icon: Icons.corporate_fare_rounded,
       ),
       _RoleDropdownItem(
@@ -579,7 +616,8 @@ class _SearchFilterBar extends StatelessWidget {
       ),
     ];
 
-    final hasActiveFilters = searchController.text.isNotEmpty ||
+    final hasActiveFilters =
+        searchController.text.isNotEmpty ||
         selectedRoleFilter != 'all' ||
         selectedOrganizationUID != null;
 
@@ -606,8 +644,7 @@ class _SearchFilterBar extends StatelessWidget {
                 : 'Search by username, name, or phone...',
             elevation: WidgetStateProperty.all(0),
             backgroundColor: WidgetStateProperty.all(
-              theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.4),
+              theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
             ),
             leading: const Icon(Icons.search_rounded),
             trailing: searchController.text.isNotEmpty
@@ -650,8 +687,13 @@ class _SearchFilterBar extends StatelessWidget {
                 color: colorScheme.primary,
               ),
               filled: true,
-              fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.35,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
@@ -666,10 +708,7 @@ class _SearchFilterBar extends StatelessWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: colorScheme.primary,
-                  width: 1.5,
-                ),
+                borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
               ),
             ),
             items: roleOptions.map((opt) {
@@ -682,7 +721,9 @@ class _SearchFilterBar extends StatelessWidget {
                     Icon(
                       opt.icon,
                       size: 18,
-                      color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                      color: isSelected
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -691,8 +732,12 @@ class _SearchFilterBar extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: isSelected
+                              ? colorScheme.primary
+                              : colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -734,8 +779,13 @@ class _SearchFilterBar extends StatelessWidget {
                   color: colorScheme.primary,
                 ),
                 filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                fillColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(
@@ -841,7 +891,10 @@ class _SearchFilterBar extends StatelessWidget {
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     foregroundColor: colorScheme.error,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                   ),
                 ),
               ],
@@ -887,14 +940,13 @@ class _EmptyView extends StatelessWidget {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.5),
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                allEmpty
-                    ? Icons.campaign_rounded
-                    : Icons.search_off_rounded,
+                allEmpty ? Icons.campaign_rounded : Icons.search_off_rounded,
                 size: 40,
                 color: theme.colorScheme.outline,
               ),
@@ -934,7 +986,11 @@ class _EmptyView extends StatelessWidget {
               TextButton.icon(
                 onPressed: onRefresh,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(isArabic ? 'تحديث البيانات من السيرفر' : 'Refresh from Server'),
+                label: Text(
+                  isArabic
+                      ? 'تحديث البيانات من السيرفر'
+                      : 'Refresh from Server',
+                ),
               ),
             ],
           ],
@@ -952,10 +1008,7 @@ class _EmployeeCard extends StatelessWidget {
   final AdminUser employee;
   final String? resolvedOrgName;
 
-  const _EmployeeCard({
-    required this.employee,
-    this.resolvedOrgName,
-  });
+  const _EmployeeCard({required this.employee, this.resolvedOrgName});
 
   @override
   Widget build(BuildContext context) {
@@ -964,12 +1017,13 @@ class _EmployeeCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final isSuspended = !employee.isActive;
     final roleInfo = _getRoleInfo(context, employee.role);
-    final orgDisplay = (employee.organizationName != null &&
+    final orgDisplay =
+        (employee.organizationName != null &&
             employee.organizationName!.isNotEmpty)
         ? employee.organizationName!
         : (resolvedOrgName != null && resolvedOrgName!.isNotEmpty)
-            ? resolvedOrgName!
-            : '';
+        ? resolvedOrgName!
+        : '';
 
     return Card(
       elevation: 0,
@@ -1021,8 +1075,8 @@ class _EmployeeCard extends StatelessWidget {
                             employee.displayName.isNotEmpty
                                 ? employee.displayName
                                 : (employee.email.isNotEmpty
-                                    ? employee.email
-                                    : employee.phoneNumber),
+                                      ? employee.email
+                                      : employee.phoneNumber),
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: colorScheme.onSurface,
@@ -1079,8 +1133,9 @@ class _EmployeeCard extends StatelessWidget {
                             Icon(
                               Icons.email_rounded,
                               size: 14,
-                              color: colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.7),
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.7,
+                              ),
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -1156,7 +1211,11 @@ class _EmployeeCard extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: l10n.editMarketingEmployee,
-                  icon: Icon(Icons.edit_rounded, color: colorScheme.primary, size: 20),
+                  icon: Icon(
+                    Icons.edit_rounded,
+                    color: colorScheme.primary,
+                    size: 20,
+                  ),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     final bloc = context.read<ManageMarketingBloc>();
@@ -1185,14 +1244,21 @@ class _EmployeeCard extends StatelessWidget {
                         suspend: !isSuspended,
                       ),
                     );
-                    showTashilSnackBar(context, isSuspended
-                              ? l10n.employeeActivated
-                              : l10n.employeeSuspended);
+                    showTashilSnackBar(
+                      context,
+                      isSuspended
+                          ? l10n.employeeActivated
+                          : l10n.employeeSuspended,
+                    );
                   },
                 ),
                 IconButton(
                   tooltip: l10n.deleteMarketingEmployee,
-                  icon: Icon(Icons.delete_rounded, color: colorScheme.error, size: 20),
+                  icon: Icon(
+                    Icons.delete_rounded,
+                    color: colorScheme.error,
+                    size: 20,
+                  ),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     final bloc = context.read<ManageMarketingBloc>();
@@ -1331,10 +1397,7 @@ class _EmployeeCard extends StatelessWidget {
     );
   }
 
-  void _showDeleteConfirmation(
-    BuildContext context,
-    ManageMarketingBloc bloc,
-  ) {
+  void _showDeleteConfirmation(BuildContext context, ManageMarketingBloc bloc) {
     final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -1342,11 +1405,7 @@ class _EmployeeCard extends StatelessWidget {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          icon: Icon(
-            Icons.warning_rounded,
-            color: colorScheme.error,
-            size: 40,
-          ),
+          icon: Icon(Icons.warning_rounded, color: colorScheme.error, size: 40),
           title: Text(l10n.deleteMarketingEmployee),
           content: Text(l10n.deleteMarketingEmployeeConfirmation),
           actions: [
@@ -1355,14 +1414,11 @@ class _EmployeeCard extends StatelessWidget {
               child: Text(l10n.cancel),
             ),
             FilledButton(
-              style:
-                  FilledButton.styleFrom(backgroundColor: colorScheme.error),
+              style: FilledButton.styleFrom(backgroundColor: colorScheme.error),
               onPressed: () {
                 Navigator.pop(dialogContext);
                 bloc.add(
-                  DeleteMarketingEmployeeRequested(
-                    employeeId: employee.uid,
-                  ),
+                  DeleteMarketingEmployeeRequested(employeeId: employee.uid),
                 );
                 showTashilSnackBar(context, l10n.employeeDeleted);
               },

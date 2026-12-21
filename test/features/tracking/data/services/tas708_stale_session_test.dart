@@ -62,7 +62,9 @@ void main() {
 
   Future<DelegateTrackingEngine> started({DateTime? checkIn}) async {
     final e = engine();
-    unawaited(e.startTrackingSession(delegateId: 'd1', shiftCheckInTime: checkIn));
+    unawaited(
+      e.startTrackingSession(delegateId: 'd1', shiftCheckInTime: checkIn),
+    );
     await pumpEventQueue();
     return e;
   }
@@ -126,7 +128,9 @@ void main() {
     final e = await started(checkIn: checkIn);
     now = now.add(const Duration(minutes: 10));
     expect(e.isStaleAt(now), isTrue);
-    unawaited(e.restartTrackingSession(delegateId: 'd1', shiftCheckInTime: checkIn));
+    unawaited(
+      e.restartTrackingSession(delegateId: 'd1', shiftCheckInTime: checkIn),
+    );
     await pumpEventQueue();
     expect(geo.streams, 2);
     expect(e.isTracking, isTrue);
@@ -158,11 +162,13 @@ void main() {
     e.stopTrackingSession();
   });
 
-  test('location denied: the session ends, so a later resume tries again',
-      () async {
-    geo.permission = LocationPermission.deniedForever;
-    final e = await started();
-    expect(e.isTracking, isFalse);
-    expect(geo.streams, 0);
-  });
+  test(
+    'location denied: the session ends, so a later resume tries again',
+    () async {
+      geo.permission = LocationPermission.deniedForever;
+      final e = await started();
+      expect(e.isTracking, isFalse);
+      expect(geo.streams, 0);
+    },
+  );
 }

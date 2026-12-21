@@ -110,8 +110,9 @@ class SyncStatusLabel extends StatelessWidget {
           const SizedBox(width: TashilSpacing.xs),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -447,4 +448,3 @@ class _Key extends StatelessWidget {
           );
   }
 }
-

@@ -17,7 +17,11 @@ concurrency:
 
 jobs:
   deploy-ios:
-    runs-on: macos-latest
+    # TAS-1051: from April 2027 App Store Connect takes only builds made with
+    # the iOS 27 SDK (Xcode 27+); 1.16.0 (85) got ITMS-90725 for iOS 26.5.
+    # macos-latest (macOS 26) has Xcode 26.x only; GitHub ships Xcode 27 as
+    # its own image, label xcode-27 (actions/runner-images #15397).
+    runs-on: xcode-27
     
     steps:
       # TAS-675: a TestFlight upload is a prod (ENV=prod) store build, so it
@@ -39,7 +43,7 @@ jobs:
           cache: true
 
       - name: 📦 Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: 🔍 Run tests
         run: flutter test
@@ -48,6 +52,17 @@ jobs:
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+
+      # TAS-1051: stop here rather than build (and maybe upload) with an SDK
+      # App Store Connect refuses from April 2027.
+      - name: 🍎 Check the iOS SDK is 27 or newer
+        run: |
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "Xcode: $(xcodebuild -version | head -1), iOS SDK: $sdk"
+          if [ "${sdk%%.*}" -lt 27 ]; then
+            echo "❌ iOS SDK $sdk is older than 27 (ITMS-90725). Use a runner with Xcode 27+."
+            exit 1
+          fi
 
       # TAS-751: Flutter 3.50.1 keeps dev_dependencies in iOS release builds,
       # so patrol would ship in the store ipa. Remove it from this checkout

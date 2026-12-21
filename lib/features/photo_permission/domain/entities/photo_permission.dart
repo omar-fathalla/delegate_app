@@ -39,21 +39,21 @@ class PhotoPermission extends Equatable {
 
   @override
   List<Object?> get props => [
-        uid,
-        organizationUID,
-        companyUID,
-        companyName,
-        companyCode,
-        branchIds,
-        branchNames,
-        startDate,
-        endDate,
-        status,
-        requestedBy,
-        approvedBy,
-        createdAt,
-        updatedAt,
-        isSupervisorEnabled,
-        department,
-      ];
+    uid,
+    organizationUID,
+    companyUID,
+    companyName,
+    companyCode,
+    branchIds,
+    branchNames,
+    startDate,
+    endDate,
+    status,
+    requestedBy,
+    approvedBy,
+    createdAt,
+    updatedAt,
+    isSupervisorEnabled,
+    department,
+  ];
 }

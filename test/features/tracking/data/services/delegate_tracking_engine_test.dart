@@ -610,50 +610,55 @@ void main() {
     });
   });
 
-  test('TAS-716: the deferred request gets its ping when the throttle ends',
-      () {
-    fakeAsync((async) {
-      final checkIn = DateTime.utc(2026, 12, 7, 9);
-      final geo = _SlowPermissionGeolocator();
-      GeolocatorPlatform.instance = geo;
-      final db = FakeFirebaseFirestore();
-      final doc = db.collection('delegate_tracking').doc('d1');
-      doc.set({
-        'currentStatus': 'inside',
-        'checkInTime': Timestamp.fromDate(checkIn),
-      });
-      async.flushMicrotasks();
-      final engine = DelegateTrackingEngine(
-        trackingService: DelegateTrackingService(firestore: db),
-        firestore: db,
-      );
-      engine.startTrackingSession(delegateId: 'd1', shiftCheckInTime: checkIn);
-      geo.permission.complete(LocationPermission.whileInUse);
-      async.flushMicrotasks();
-      final atStart = geo.currentPositionCalls;
+  test(
+    'TAS-716: the deferred request gets its ping when the throttle ends',
+    () {
+      fakeAsync((async) {
+        final checkIn = DateTime.utc(2026, 12, 7, 9);
+        final geo = _SlowPermissionGeolocator();
+        GeolocatorPlatform.instance = geo;
+        final db = FakeFirebaseFirestore();
+        final doc = db.collection('delegate_tracking').doc('d1');
+        doc.set({
+          'currentStatus': 'inside',
+          'checkInTime': Timestamp.fromDate(checkIn),
+        });
+        async.flushMicrotasks();
+        final engine = DelegateTrackingEngine(
+          trackingService: DelegateTrackingService(firestore: db),
+          firestore: db,
+        );
+        engine.startTrackingSession(
+          delegateId: 'd1',
+          shiftCheckInTime: checkIn,
+        );
+        geo.permission.complete(LocationPermission.whileInUse);
+        async.flushMicrotasks();
+        final atStart = geo.currentPositionCalls;
 
-      doc.update({
-        'pingRequestedAt': Timestamp.fromDate(
-          checkIn.add(const Duration(hours: 1)),
-        ),
-      });
-      async.flushMicrotasks();
-      expect(geo.currentPositionCalls, atStart + 1);
+        doc.update({
+          'pingRequestedAt': Timestamp.fromDate(
+            checkIn.add(const Duration(hours: 1)),
+          ),
+        });
+        async.flushMicrotasks();
+        expect(geo.currentPositionCalls, atStart + 1);
 
-      async.elapse(const Duration(seconds: 5));
-      doc.update({
-        'pingRequestedAt': Timestamp.fromDate(
-          checkIn.add(const Duration(hours: 1, seconds: 5)),
-        ),
-      });
-      async.flushMicrotasks();
-      expect(geo.currentPositionCalls, atStart + 1);
-      expect(engine.hasDeferredPing, isTrue);
+        async.elapse(const Duration(seconds: 5));
+        doc.update({
+          'pingRequestedAt': Timestamp.fromDate(
+            checkIn.add(const Duration(hours: 1, seconds: 5)),
+          ),
+        });
+        async.flushMicrotasks();
+        expect(geo.currentPositionCalls, atStart + 1);
+        expect(engine.hasDeferredPing, isTrue);
 
-      async.elapse(pingRequestThrottle);
-      expect(geo.currentPositionCalls, atStart + 2);
-      expect(engine.hasDeferredPing, isFalse);
-      engine.stopTrackingSession();
-    });
-  });
+        async.elapse(pingRequestThrottle);
+        expect(geo.currentPositionCalls, atStart + 2);
+        expect(engine.hasDeferredPing, isFalse);
+        engine.stopTrackingSession();
+      });
+    },
+  );
 }

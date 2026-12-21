@@ -7,6 +7,11 @@
  * covered by one collection-group query (type + timestamp window); the open
  * ones are picked in code because Firestore cannot query a missing field.
  *
+ * Gate (2026-12-18): nothing is marked until
+ * `system_config/attendance_rules.missingCheckOutRuleFrom` (the same date the
+ * app uses for the zero-hours rule) is set, and check-ins that started before
+ * it are never marked or notified.
+ *
  * Idempotent: a transaction re-checks the record before writing, and the
  * notification id is fixed (missing_checkout_<checkInId>).
  *
@@ -15,7 +20,14 @@
  */
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
-import {isForgotten, markFields, notificationFor, window} from "./attendance_forgotten_logic";
+import {
+  RULE_CONFIG_PATH,
+  isForgotten,
+  markFields,
+  notificationFor,
+  ruleFromMs,
+  window,
+} from "./attendance_forgotten_logic";
 
 if (admin.apps.length === 0) admin.initializeApp();
 
@@ -27,8 +39,15 @@ function toMs(v: unknown): number | null {
 export async function markForgottenAttendanceRun(
   db: FirebaseFirestore.Firestore,
   nowMs: number,
-): Promise<{scanned: number; marked: number}> {
-  const {fromMs, toMs: untilMs} = window(nowMs);
+): Promise<{scanned: number; marked: number; ruleFrom: string | null}> {
+  const ruleFrom = ruleFromMs((await db.doc(RULE_CONFIG_PATH).get()).data());
+  if (ruleFrom == null) {
+    // Rule off (no start date): mark and notify nobody.
+    return {scanned: 0, marked: 0, ruleFrom: null};
+  }
+  const {fromMs, toMs: untilMs} = window(nowMs, ruleFrom);
+  const ruleFromIso = new Date(ruleFrom).toISOString();
+  if (fromMs > untilMs) return {scanned: 0, marked: 0, ruleFrom: ruleFromIso};
   const snap = await db.collectionGroup("attendance_logs")
     .where("type", "==", "check_in")
     .where("timestamp", ">=", admin.firestore.Timestamp.fromMillis(fromMs))
@@ -37,12 +56,12 @@ export async function markForgottenAttendanceRun(
 
   let marked = 0;
   for (const d of snap.docs) {
-    if (!isForgotten(d.data(), toMs(d.data().timestamp), nowMs)) continue;
+    if (!isForgotten(d.data(), toMs(d.data().timestamp), nowMs, ruleFrom)) continue;
     const done = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(d.ref);
       const data = fresh.data();
       // Closed meanwhile (delegate, HR, or an old app build): leave it.
-      if (!fresh.exists || !isForgotten(data, toMs(data?.timestamp), nowMs)) return false;
+      if (!fresh.exists || !isForgotten(data, toMs(data?.timestamp), nowMs, ruleFrom)) return false;
       tx.update(d.ref, {
         ...markFields(),
         missingCheckOutAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -58,7 +77,7 @@ export async function markForgottenAttendanceRun(
     });
     if (done) marked++;
   }
-  return {scanned: snap.size, marked};
+  return {scanned: snap.size, marked, ruleFrom: ruleFromIso};
 }
 
 export const markForgottenAttendance = functions
@@ -68,6 +87,10 @@ export const markForgottenAttendance = functions
   .timeZone("Africa/Cairo")
   .onRun(async () => {
     const res = await markForgottenAttendanceRun(admin.firestore(), Date.now());
-    functions.logger.info("markForgottenAttendance", res);
+    if (res.ruleFrom == null) {
+      functions.logger.info("markForgottenAttendance: rule off (no system_config/attendance_rules.missingCheckOutRuleFrom), nothing marked", res);
+    } else {
+      functions.logger.info("markForgottenAttendance", res);
+    }
     return null;
   });

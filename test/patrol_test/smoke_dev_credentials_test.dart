@@ -38,7 +38,10 @@ void main() {
   test('delegateFromEnvironment exposes fake national ID default', () {
     final creds = SmokeDevPatrolCredentials.delegateFromEnvironment();
     expect(creds.phone, SmokeDevPatrolCredentials.defaultDelegatePhone);
-    expect(creds.nationalId, SmokeDevPatrolCredentials.defaultDelegateNationalId);
+    expect(
+      creds.nationalId,
+      SmokeDevPatrolCredentials.defaultDelegateNationalId,
+    );
     expect(creds.hasDelegateNationalId, isTrue);
   });
 }

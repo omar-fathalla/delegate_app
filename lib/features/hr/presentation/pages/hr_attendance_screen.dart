@@ -59,9 +59,9 @@ class _HRAttendanceScreenState extends State<HRAttendanceScreen> {
                   if (widget.hrDelegate.companyName.isNotEmpty)
                     Text(
                       widget.hrDelegate.companyName,
-                      style: HrFont.labelSmallOf(context)?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
+                      style: HrFont.labelSmallOf(
+                        context,
+                      )?.copyWith(color: colorScheme.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -88,9 +88,7 @@ class _HRAttendanceScreenState extends State<HRAttendanceScreen> {
               ],
             )
           : null,
-      body: HRAttendanceTab(
-        hrDelegate: widget.hrDelegate,
-      ),
+      body: HRAttendanceTab(hrDelegate: widget.hrDelegate),
     );
   }
 }

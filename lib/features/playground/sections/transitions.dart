@@ -279,8 +279,9 @@ class _ForwardBackwardDemo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     void push(BuildContext context, int step) {
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => _FlowStep(step: step)));
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => _FlowStep(step: step)));
     }
 
     return FilledButton.icon(

@@ -24,7 +24,13 @@ class LoadAdminTasksRequested extends AdminTasksEvent {
   });
 
   @override
-  List<Object?> get props => [organizationId, companyId, status, adminId, adminRoleName];
+  List<Object?> get props => [
+    organizationId,
+    companyId,
+    status,
+    adminId,
+    adminRoleName,
+  ];
 }
 
 class LoadMoreAdminTasksRequested extends AdminTasksEvent {
@@ -41,7 +47,12 @@ class LoadMoreAdminTasksRequested extends AdminTasksEvent {
   });
 
   @override
-  List<Object?> get props => [organizationId, companyId, adminId, adminRoleName];
+  List<Object?> get props => [
+    organizationId,
+    companyId,
+    adminId,
+    adminRoleName,
+  ];
 }
 
 class StatusFilterChanged extends AdminTasksEvent {
@@ -60,7 +71,13 @@ class StatusFilterChanged extends AdminTasksEvent {
   });
 
   @override
-  List<Object?> get props => [organizationId, companyId, status, adminId, adminRoleName];
+  List<Object?> get props => [
+    organizationId,
+    companyId,
+    status,
+    adminId,
+    adminRoleName,
+  ];
 }
 
 class AdminTaskStatusUpdateRequested extends AdminTasksEvent {

@@ -31,29 +31,24 @@ String arabicServerTextOr(
 }
 
 String? _reasonText(AppLocalizations l10n, String reason) => switch (reason) {
-      SubscriptionDecisionReason.renewalAutoApproved => l10n.dsrFailRenewalAuto,
-      SubscriptionDecisionReason.paymentNotSettled =>
-        l10n.dsrFailPaymentNotSettled,
-      SubscriptionDecisionReason.chainUnavailable =>
-        l10n.dsrFailChainUnavailable,
-      SubscriptionDecisionReason.addOrgNeedsSubscription =>
-        l10n.dsrFailAddOrgNeedsSubscription,
-      SubscriptionDecisionReason.registerCompanyDenied =>
-        l10n.dsrFailRegisterCompanyDenied,
-      SubscriptionDecisionReason.approvalDenied => l10n.dsrFailApprovalDenied,
-      SubscriptionDecisionReason.addOrgStaleId => l10n.dsrFailAddOrgStaleId,
-      SubscriptionDecisionReason.followUpRetryFailed =>
-        l10n.dsrFailFollowUpRetry,
-      SubscriptionDecisionReason.approveFailed => l10n.dsrFailApprove,
-      SubscriptionDecisionReason.rejectFailed => l10n.dsrFailReject,
-      SubscriptionDecisionReason.companyDeductionFailed =>
-        l10n.dsrFailCompanyDeduction,
-      SubscriptionDecisionReason.deleteFailed => l10n.dsrFailDelete,
-      SubscriptionDecisionReason.deleteRejectFailed =>
-        l10n.dsrFailDeleteReject,
-      SubscriptionDecisionReason.receiptCodeTaken =>
-        l10n.subFailReceiptCodeUsed,
-      SubscriptionDecisionReason.receiptCheckFailed =>
-        l10n.subFailReceiptCheckFailed,
-      _ => null,
-    };
+  SubscriptionDecisionReason.renewalAutoApproved => l10n.dsrFailRenewalAuto,
+  SubscriptionDecisionReason.paymentNotSettled => l10n.dsrFailPaymentNotSettled,
+  SubscriptionDecisionReason.chainUnavailable => l10n.dsrFailChainUnavailable,
+  SubscriptionDecisionReason.addOrgNeedsSubscription =>
+    l10n.dsrFailAddOrgNeedsSubscription,
+  SubscriptionDecisionReason.registerCompanyDenied =>
+    l10n.dsrFailRegisterCompanyDenied,
+  SubscriptionDecisionReason.approvalDenied => l10n.dsrFailApprovalDenied,
+  SubscriptionDecisionReason.addOrgStaleId => l10n.dsrFailAddOrgStaleId,
+  SubscriptionDecisionReason.followUpRetryFailed => l10n.dsrFailFollowUpRetry,
+  SubscriptionDecisionReason.approveFailed => l10n.dsrFailApprove,
+  SubscriptionDecisionReason.rejectFailed => l10n.dsrFailReject,
+  SubscriptionDecisionReason.companyDeductionFailed =>
+    l10n.dsrFailCompanyDeduction,
+  SubscriptionDecisionReason.deleteFailed => l10n.dsrFailDelete,
+  SubscriptionDecisionReason.deleteRejectFailed => l10n.dsrFailDeleteReject,
+  SubscriptionDecisionReason.receiptCodeTaken => l10n.subFailReceiptCodeUsed,
+  SubscriptionDecisionReason.receiptCheckFailed =>
+    l10n.subFailReceiptCheckFailed,
+  _ => null,
+};

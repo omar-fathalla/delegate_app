@@ -15,7 +15,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
   });
 
   @override
-  Future<List<NotificationEntity>> getCachedNotifications(String delegateUid) async {
+  Future<List<NotificationEntity>> getCachedNotifications(
+    String delegateUid,
+  ) async {
     if (localDataSource == null) return [];
     try {
       return await localDataSource!.getCachedNotifications(delegateUid);
@@ -46,7 +48,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
       return Right(notifications);
     } catch (e) {
       if (localDataSource != null) {
-        final cached = await localDataSource!.getCachedNotifications(delegateUid);
+        final cached = await localDataSource!.getCachedNotifications(
+          delegateUid,
+        );
         if (cached.isNotEmpty) {
           return Right(cached);
         }
@@ -116,7 +120,10 @@ class NotificationRepositoryImpl implements NotificationRepository {
       // (server ack, or queued offline), so a refusal leaves it as it was.
       await remoteDataSource.deleteNotificationForUser(notificationId, userUid);
       if (localDataSource != null) {
-        await localDataSource!.deleteNotificationInCache(userUid, notificationId);
+        await localDataSource!.deleteNotificationInCache(
+          userUid,
+          notificationId,
+        );
       }
       return const Right(null);
     } catch (e) {

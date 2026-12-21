@@ -41,7 +41,9 @@ void main() {
     expect(devOrganizationCardFinder('Other chain'), findsNothing);
   });
 
-  testWidgets('screen description names the sheet and its chains', (tester) async {
+  testWidgets('screen description names the sheet and its chains', (
+    tester,
+  ) async {
     await pumpSheet(tester);
     expect(tester.any(devOrganizationSelectorFinder()), isTrue);
     expect(devVisibleOrganizationNames(tester), [
@@ -55,7 +57,9 @@ void main() {
     expect(text, isNot(contains('dialog open')));
   });
 
-  testWidgets('screen description without a sheet lists texts only', (tester) async {
+  testWidgets('screen description without a sheet lists texts only', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: Text('تسجيل الدخول'))),
     );

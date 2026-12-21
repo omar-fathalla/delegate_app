@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/services/push_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
+import 'package:delegate_app/config/routes/role_route_guard.dart';
 import 'package:delegate_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/core/services/app_version_gate.dart';
@@ -70,17 +71,13 @@ final appRouter = GoRouter(
   routes: [
     GoRoute(
       path: '/',
-      pageBuilder: (context, state) => AppMotionPage.fade(
-        state: state,
-        child: const SplashScreen(),
-      ),
+      pageBuilder: (context, state) =>
+          AppMotionPage.fade(state: state, child: const SplashScreen()),
     ),
     GoRoute(
       path: AppVersionGate.routePath,
-      pageBuilder: (context, state) => AppMotionPage.fade(
-        state: state,
-        child: const UpdateRequiredScreen(),
-      ),
+      pageBuilder: (context, state) =>
+          AppMotionPage.fade(state: state, child: const UpdateRequiredScreen()),
     ),
     GoRoute(
       path: '/login',
@@ -107,7 +104,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/home',
       pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        final delegate = state.extra is Delegate
+            ? state.extra as Delegate
+            : null;
         if (delegate == null) {
           return AppMotionPage.fadeThrough(
             state: state,
@@ -123,7 +122,9 @@ final appRouter = GoRouter(
         return AppMotionPage.fadeThrough(
           state: state,
           child: delegateHomeShell(
-            key: ValueKey('${delegate.uid}_${delegate.organizationUID}_${delegate.companyUID}'),
+            key: ValueKey(
+              '${delegate.uid}_${delegate.organizationUID}_${delegate.companyUID}',
+            ),
             delegate: delegate,
           ),
         );
@@ -132,7 +133,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/admin/home',
       pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        final delegate = state.extra is Delegate
+            ? state.extra as Delegate
+            : null;
         // Web desktop shell page (`?p=`); kept across the splash after a reload.
         final page = state.uri.queryParameters['p'];
         if (delegate == null) {
@@ -160,7 +163,10 @@ final appRouter = GoRouter(
           // Web-only desktop shell (>= 840dp); mobile/narrow keep AdminMainScreen.
           child: Builder(
             builder: (context) {
-              final useShell = AdminDesktopShellRouting.shouldUse(context, delegate);
+              final useShell = AdminDesktopShellRouting.shouldUse(
+                context,
+                delegate,
+              );
               final initial = AdminDesktopShellRouting.takeInitialPage(
                 signedIn: true,
                 useShell: useShell,
@@ -179,7 +185,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/marketing/home',
       pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        final delegate = state.extra is Delegate
+            ? state.extra as Delegate
+            : null;
         if (delegate == null) {
           return AppMotionPage.fadeThrough(
             state: state,
@@ -195,7 +203,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/accountant/home',
       pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        final delegate = state.extra is Delegate
+            ? state.extra as Delegate
+            : null;
         if (delegate == null) {
           return AppMotionPage.fadeThrough(
             state: state,
@@ -229,7 +239,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/hr/delegate-attendance',
       pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        final delegate = state.extra is Delegate
+            ? state.extra as Delegate
+            : null;
         if (delegate == null) {
           return AppMotionPage.fadeThrough(
             state: state,
@@ -297,7 +309,9 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/settings',
       pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        final delegate = state.extra is Delegate
+            ? state.extra as Delegate
+            : null;
         if (delegate == null) {
           return AppMotionPage.sharedAxis(
             state: state,
@@ -306,10 +320,7 @@ final appRouter = GoRouter(
         }
         return AppMotionPage.sharedAxis(
           state: state,
-          child: SettingsScreen(
-            delegate: delegate,
-            showAppBar: true,
-          ),
+          child: SettingsScreen(delegate: delegate, showAppBar: true),
         );
       },
     ),
@@ -356,7 +367,11 @@ final appRouter = GoRouter(
           state: state,
           child: BlocProvider(
             create: (_) => di.sl<AdminFeedbackBloc>(),
-            child: const AdminFeedbacksScreen(),
+            // TAS-1000: a typed address opens it only for its role.
+            child: RoleGuardedRoute(
+              allowed: adminFeedbacksRouteRoles,
+              child: (_) => const AdminFeedbacksScreen(),
+            ),
           ),
         );
       },
@@ -367,24 +382,24 @@ final appRouter = GoRouter(
         final organizationUID = state.extra as String?;
         return AppMotionPage.sharedAxis(
           state: state,
-          child: CompanySearchScreen(organizationUID: organizationUID),
+          // TAS-1000: a typed address opens it only for its roles.
+          child: RoleGuardedRoute(
+            allowed: companySearchRouteRoles,
+            child: (_) => CompanySearchScreen(organizationUID: organizationUID),
+          ),
         );
       },
     ),
-    GoRoute(
-      path: '/marketing/search',
-      pageBuilder: (context, state) {
-        final organizationUID = state.extra as String?;
-        return AppMotionPage.sharedAxis(
-          state: state,
-          child: marketingSearchShell(organizationUID: organizationUID),
-        );
-      },
-    ),
+    // TAS-1000: no `/marketing/search` route. Every entry opens the search
+    // with Navigator.push, so the route only served a typed address, which
+    // reached delegate search and the profile delete for any role. An old
+    // link now shows RouteNotFoundScreen (TAS-359).
     GoRoute(
       path: '/user-profile',
       pageBuilder: (context, state) {
-        final delegate = state.extra is Delegate ? state.extra as Delegate : null;
+        final delegate = state.extra is Delegate
+            ? state.extra as Delegate
+            : null;
         return AppMotionPage.sharedAxis(
           state: state,
           child: UserProfileScreen(delegate: delegate),
@@ -399,10 +414,7 @@ final appRouter = GoRouter(
           state: state,
           child: BlocProvider(
             create: (_) => di.sl<ProfileBloc>(),
-            child: ProfileScreen(
-              delegate: delegate,
-              showBackButton: true,
-            ),
+            child: ProfileScreen(delegate: delegate, showBackButton: true),
           ),
         );
       },

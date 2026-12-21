@@ -6,9 +6,10 @@ import 'package:equatable/equatable.dart';
 
 List<String> _stringList(dynamic raw) {
   if (raw is! List) return const [];
-  return [for (final e in raw) e.toString().trim()].where((e) => e.isNotEmpty).toList();
+  return [
+    for (final e in raw) e.toString().trim(),
+  ].where((e) => e.isNotEmpty).toList();
 }
-
 
 String _trimmed(Object? v) => v is String ? v.trim() : '';
 
@@ -17,11 +18,11 @@ String _trimmed(Object? v) => v is String ? v.trim() : '';
 const kRequestTypeDocReupload = 'doc_reupload';
 
 String docReuploadDocLabel(String key) => switch (key) {
-      'nationalityId' => 'البطاقة',
-      'personalPhoto' => 'الصورة الشخصية',
-      'paymentReceipt' => 'إيصال الدفع',
-      _ => key,
-    };
+  'nationalityId' => 'البطاقة',
+  'personalPhoto' => 'الصورة الشخصية',
+  'paymentReceipt' => 'إيصال الدفع',
+  _ => key,
+};
 
 /// TAS-838: [docReuploadDocLabel] in the app language. The Arabic texts are
 /// the same as [docReuploadDocLabel] (kept for the web and older code).
@@ -44,10 +45,13 @@ enum SubscriptionPaymentMethod {
   instaPay,
   branchReceipt,
   freePromotion,
+
   /// Online payment through Paymob (the only paid method from 2027).
   paymob,
+
   /// No charge: e.g. adding a chain (one subscription covers all chains).
   notRequired,
+
   /// TAS-727: the company is only in free chains (e.g. the base chain).
   /// The server (verifyFreeChainRequest) checks it and waives or rejects.
   freeChain,
@@ -97,61 +101,79 @@ extension SubscriptionPaymentMethodX on SubscriptionPaymentMethod {
 /// The Arabic getters stay as they are for the web and the notifications.
 extension SubscriptionPaymentMethodL10n on SubscriptionPaymentMethod {
   String localizedName(AppLocalizations l10n) => switch (this) {
-        SubscriptionPaymentMethod.companyDeduction => l10n.dsrPmCompanyDeduction,
-        SubscriptionPaymentMethod.instaPay => l10n.dsrPmInstaPay,
-        SubscriptionPaymentMethod.branchReceipt => l10n.dsrPmBranchReceipt,
-        SubscriptionPaymentMethod.freePromotion => l10n.dsrPmFreePromotion,
-        SubscriptionPaymentMethod.paymob => l10n.dsrPmPaymob,
-        SubscriptionPaymentMethod.notRequired => l10n.dsrPmNotRequired,
-        SubscriptionPaymentMethod.freeChain => l10n.dsrPmFreeChain,
-      };
+    SubscriptionPaymentMethod.companyDeduction => l10n.dsrPmCompanyDeduction,
+    SubscriptionPaymentMethod.instaPay => l10n.dsrPmInstaPay,
+    SubscriptionPaymentMethod.branchReceipt => l10n.dsrPmBranchReceipt,
+    SubscriptionPaymentMethod.freePromotion => l10n.dsrPmFreePromotion,
+    SubscriptionPaymentMethod.paymob => l10n.dsrPmPaymob,
+    SubscriptionPaymentMethod.notRequired => l10n.dsrPmNotRequired,
+    SubscriptionPaymentMethod.freeChain => l10n.dsrPmFreeChain,
+  };
 }
 
-enum SubscriptionRequestStatus { pending, approved, rejected, cancelled, expired }
+enum SubscriptionRequestStatus {
+  pending,
+  approved,
+  rejected,
+  cancelled,
+  expired,
+}
 
 /// Payment state of a request. Only the server (verified Paymob webhook)
 /// may set [paid]; firestore.rules deny it from clients.
 /// TAS-586: [refunded] / [voided] are set by the server when Paymob returns
 /// the money of a paid request (the delegates are suspended, the coverage is
 /// released). Never settled.
-enum SubscriptionPaymentStatus { pending, paid, failed, waived, notRequired, expired, refunded, voided }
+enum SubscriptionPaymentStatus {
+  pending,
+  paid,
+  failed,
+  waived,
+  notRequired,
+  expired,
+  refunded,
+  voided,
+}
 
 extension SubscriptionPaymentStatusX on SubscriptionPaymentStatus {
   String get wire => switch (this) {
-        SubscriptionPaymentStatus.pending => 'pending',
-        SubscriptionPaymentStatus.paid => 'paid',
-        SubscriptionPaymentStatus.failed => 'failed',
-        SubscriptionPaymentStatus.waived => 'waived',
-        SubscriptionPaymentStatus.notRequired => 'not_required',
-        SubscriptionPaymentStatus.expired => 'expired',
-        SubscriptionPaymentStatus.refunded => 'refunded',
-        SubscriptionPaymentStatus.voided => 'voided',
-      };
+    SubscriptionPaymentStatus.pending => 'pending',
+    SubscriptionPaymentStatus.paid => 'paid',
+    SubscriptionPaymentStatus.failed => 'failed',
+    SubscriptionPaymentStatus.waived => 'waived',
+    SubscriptionPaymentStatus.notRequired => 'not_required',
+    SubscriptionPaymentStatus.expired => 'expired',
+    SubscriptionPaymentStatus.refunded => 'refunded',
+    SubscriptionPaymentStatus.voided => 'voided',
+  };
 
   String get arabicLabel => switch (this) {
-        SubscriptionPaymentStatus.pending => 'بانتظار الدفع',
-        SubscriptionPaymentStatus.paid => 'مدفوع',
-        SubscriptionPaymentStatus.failed => 'فشل الدفع',
-        SubscriptionPaymentStatus.waived => 'مجاني (سجل 2026)',
-        SubscriptionPaymentStatus.notRequired => 'بدون رسوم',
-        SubscriptionPaymentStatus.expired => 'منتهية',
-        SubscriptionPaymentStatus.refunded => 'تم استرداد الدفع',
-        SubscriptionPaymentStatus.voided => 'تم إلغاء الدفع',
-      };
+    SubscriptionPaymentStatus.pending => 'بانتظار الدفع',
+    SubscriptionPaymentStatus.paid => 'مدفوع',
+    SubscriptionPaymentStatus.failed => 'فشل الدفع',
+    SubscriptionPaymentStatus.waived => 'مجاني (سجل 2026)',
+    SubscriptionPaymentStatus.notRequired => 'بدون رسوم',
+    SubscriptionPaymentStatus.expired => 'منتهية',
+    SubscriptionPaymentStatus.refunded => 'تم استرداد الدفع',
+    SubscriptionPaymentStatus.voided => 'تم إلغاء الدفع',
+  };
 
   /// TAS-838: [arabicLabel] in the app language (same Arabic text).
   String localizedLabel(AppLocalizations l10n) => switch (this) {
-        SubscriptionPaymentStatus.pending => l10n.dsrPsPending,
-        SubscriptionPaymentStatus.paid => l10n.dsrPsPaid,
-        SubscriptionPaymentStatus.failed => l10n.dsrPsFailed,
-        SubscriptionPaymentStatus.waived => l10n.dsrPsWaived,
-        SubscriptionPaymentStatus.notRequired => l10n.dsrPsNotRequired,
-        SubscriptionPaymentStatus.expired => l10n.dsrPsExpired,
-        SubscriptionPaymentStatus.refunded => l10n.dsrPsRefunded,
-        SubscriptionPaymentStatus.voided => l10n.dsrPsVoided,
-      };
+    SubscriptionPaymentStatus.pending => l10n.dsrPsPending,
+    SubscriptionPaymentStatus.paid => l10n.dsrPsPaid,
+    SubscriptionPaymentStatus.failed => l10n.dsrPsFailed,
+    SubscriptionPaymentStatus.waived => l10n.dsrPsWaived,
+    SubscriptionPaymentStatus.notRequired => l10n.dsrPsNotRequired,
+    SubscriptionPaymentStatus.expired => l10n.dsrPsExpired,
+    SubscriptionPaymentStatus.refunded => l10n.dsrPsRefunded,
+    SubscriptionPaymentStatus.voided => l10n.dsrPsVoided,
+  };
 
-  static SubscriptionPaymentStatus parse(dynamic v, {SubscriptionPaymentStatus fallback = SubscriptionPaymentStatus.pending}) {
+  static SubscriptionPaymentStatus parse(
+    dynamic v, {
+    SubscriptionPaymentStatus fallback = SubscriptionPaymentStatus.pending,
+  }) {
     switch (v?.toString().trim()) {
       case 'paid':
         return SubscriptionPaymentStatus.paid;
@@ -181,15 +203,23 @@ class RenewalItem extends Equatable {
   final String fullName;
   final double fee;
 
-  const RenewalItem({required this.uid, required this.fullName, required this.fee});
+  const RenewalItem({
+    required this.uid,
+    required this.fullName,
+    required this.fee,
+  });
 
-  Map<String, dynamic> toMap() => {'uid': uid, 'fullName': fullName, 'fee': fee};
+  Map<String, dynamic> toMap() => {
+    'uid': uid,
+    'fullName': fullName,
+    'fee': fee,
+  };
 
   factory RenewalItem.fromMap(Map<String, dynamic> m) => RenewalItem(
-        uid: (m['uid'] ?? '').toString(),
-        fullName: (m['fullName'] ?? '').toString(),
-        fee: (m['fee'] as num?)?.toDouble() ?? 0.0,
-      );
+    uid: (m['uid'] ?? '').toString(),
+    fullName: (m['fullName'] ?? '').toString(),
+    fee: (m['fee'] as num?)?.toDouble() ?? 0.0,
+  );
 
   @override
   List<Object?> get props => [uid, fullName, fee];
@@ -209,9 +239,11 @@ class DelegateSubscriptionRequest extends Equatable {
   final String companyName;
   final String organizationUID;
   final String organizationName;
+
   /// All selected chains (legacy docs may omit this; use [resolvedOrganizationUIDs]).
   final List<String> organizationUIDs;
   final List<String> organizationNames;
+
   /// Chains the client skipped because the person was already registered there.
   final List<String> skippedDuplicateOrgUIDs;
   final String firstName;
@@ -221,9 +253,11 @@ class DelegateSubscriptionRequest extends Equatable {
   final String phoneNumber;
   final String nationalId;
   final String proposedNationalId;
+
   /// TAS-534: documents a `doc_reupload` request waits on
   /// (`nationalityId`, `personalPhoto`, `paymentReceipt`).
   final List<String> docKeys;
+
   /// TAS-534 review: ISO time of the last file added to a `doc_reupload`
   /// request. Sent back on review so a newer, unseen file is not approved.
   final String lastUploadAt;
@@ -345,9 +379,11 @@ class DelegateSubscriptionRequest extends Equatable {
       'companyName': companyName,
       'organizationUID': organizationUID,
       'organizationName': organizationName,
-      if (resolvedOrganizationUIDs.isNotEmpty) 'organizationUIDs': resolvedOrganizationUIDs,
+      if (resolvedOrganizationUIDs.isNotEmpty)
+        'organizationUIDs': resolvedOrganizationUIDs,
       if (organizationNames.isNotEmpty) 'organizationNames': organizationNames,
-      if (skippedDuplicateOrgUIDs.isNotEmpty) 'skippedDuplicateOrgUIDs': skippedDuplicateOrgUIDs,
+      if (skippedDuplicateOrgUIDs.isNotEmpty)
+        'skippedDuplicateOrgUIDs': skippedDuplicateOrgUIDs,
       'firstName': firstName,
       'secondName': secondName,
       'thirdName': thirdName,
@@ -394,16 +430,23 @@ class DelegateSubscriptionRequest extends Equatable {
       'periodCode': subscriptionCycle,
       'amountDue': fee,
       'paymentStatus': paymentStatus.wire,
-      if (coveredDelegateUids.isNotEmpty) 'coveredDelegateUids': coveredDelegateUids,
+      if (coveredDelegateUids.isNotEmpty)
+        'coveredDelegateUids': coveredDelegateUids,
       if (items.isNotEmpty) 'items': items.map((i) => i.toMap()).toList(),
     };
   }
 
-  factory DelegateSubscriptionRequest.fromMap(Map<String, dynamic> map, String docId) {
+  factory DelegateSubscriptionRequest.fromMap(
+    Map<String, dynamic> map,
+    String docId,
+  ) {
     SubscriptionPaymentMethod parsePaymentMethod(dynamic val) {
-      if (val == 'company_deduction') return SubscriptionPaymentMethod.companyDeduction;
-      if (val == 'instapay' || val == 'insta_pay') return SubscriptionPaymentMethod.instaPay;
-      if (val == 'free_promotion' || val == 'free') return SubscriptionPaymentMethod.freePromotion;
+      if (val == 'company_deduction')
+        return SubscriptionPaymentMethod.companyDeduction;
+      if (val == 'instapay' || val == 'insta_pay')
+        return SubscriptionPaymentMethod.instaPay;
+      if (val == 'free_promotion' || val == 'free')
+        return SubscriptionPaymentMethod.freePromotion;
       if (val == 'paymob') return SubscriptionPaymentMethod.paymob;
       if (val == 'not_required') return SubscriptionPaymentMethod.notRequired;
       if (val == 'free_chain') return SubscriptionPaymentMethod.freeChain;
@@ -445,7 +488,8 @@ class DelegateSubscriptionRequest extends Equatable {
       firstName: map['firstName'] ?? '',
       secondName: map['secondName'] ?? '',
       thirdName: map['thirdName'] ?? '',
-      fullName: map['fullName'] ??
+      fullName:
+          map['fullName'] ??
           '${map['firstName'] ?? ''} ${map['secondName'] ?? ''} ${map['thirdName'] ?? ''}'
               .trim(),
       phoneNumber: map['phoneNumber'] ?? '',
@@ -478,21 +522,33 @@ class DelegateSubscriptionRequest extends Equatable {
       rejectionReason: map['rejectionReason'],
       reviewedBy: map['reviewedBy'],
       // TAS-726: renewals are written in UTC; show event times in local time.
-      reviewedAt: map['reviewedAt'] != null ? parseDate(map['reviewedAt']).toLocal() : null,
+      reviewedAt: map['reviewedAt'] != null
+          ? parseDate(map['reviewedAt']).toLocal()
+          : null,
       createdAt: parseDate(map['createdAt']).toLocal(),
       // Legacy requests have no paymentStatus: they were free (2026) or settled manually.
-      paymentStatus: SubscriptionPaymentStatusX.parse(map['paymentStatus'],
-          fallback: SubscriptionPaymentStatus.waived),
-      coveredDelegateUids: (map['coveredDelegateUids'] as List?)?.map((e) => e.toString()).toList() ?? const [],
-      items: (map['items'] as List?)
+      paymentStatus: SubscriptionPaymentStatusX.parse(
+        map['paymentStatus'],
+        fallback: SubscriptionPaymentStatus.waived,
+      ),
+      coveredDelegateUids:
+          (map['coveredDelegateUids'] as List?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      items:
+          (map['items'] as List?)
               ?.whereType<Map>()
               .map((e) => RenewalItem.fromMap(Map<String, dynamic>.from(e)))
               .toList() ??
           const [],
-      paymobTransactionId: (map['paymob'] is Map) ? (map['paymob']['transactionId'])?.toString() : null,
+      paymobTransactionId: (map['paymob'] is Map)
+          ? (map['paymob']['transactionId'])?.toString()
+          : null,
       paymentError: map['paymentError'] as String?,
       paymobCheckoutAt: _checkoutAt(map['paymobCheckout']),
-      autoApproveBlockedText: (map['autoApproveBlockedText'] as String?)?.trim(),
+      autoApproveBlockedText: (map['autoApproveBlockedText'] as String?)
+          ?.trim(),
     );
   }
 
@@ -555,7 +611,8 @@ class DelegateSubscriptionRequest extends Equatable {
       organizationName: organizationName ?? this.organizationName,
       organizationUIDs: organizationUIDs ?? this.organizationUIDs,
       organizationNames: organizationNames ?? this.organizationNames,
-      skippedDuplicateOrgUIDs: skippedDuplicateOrgUIDs ?? this.skippedDuplicateOrgUIDs,
+      skippedDuplicateOrgUIDs:
+          skippedDuplicateOrgUIDs ?? this.skippedDuplicateOrgUIDs,
       firstName: firstName ?? this.firstName,
       secondName: secondName ?? this.secondName,
       thirdName: thirdName ?? this.thirdName,
@@ -585,7 +642,8 @@ class DelegateSubscriptionRequest extends Equatable {
       existingDelegateUid: existingDelegateUid ?? this.existingDelegateUid,
       deleteApproverOrgUids: deleteApproverOrgUids,
       deleteChecked: deleteChecked,
-      currentOrganizationName: currentOrganizationName ?? this.currentOrganizationName,
+      currentOrganizationName:
+          currentOrganizationName ?? this.currentOrganizationName,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       reviewedBy: reviewedBy ?? this.reviewedBy,
       reviewedAt: reviewedAt ?? this.reviewedAt,
@@ -601,13 +659,15 @@ class DelegateSubscriptionRequest extends Equatable {
   }
 
   List<String> get resolvedOrganizationUIDs => resolveOrganizationUIDs(
-        organizationUID: organizationUID,
-        organizationUIDs: organizationUIDs,
-      );
+    organizationUID: organizationUID,
+    organizationUIDs: organizationUIDs,
+  );
 
   String nameForOrganization(String uid) {
     final i = organizationUIDs.indexOf(uid);
-    if (i >= 0 && i < organizationNames.length && organizationNames[i].trim().isNotEmpty) {
+    if (i >= 0 &&
+        i < organizationNames.length &&
+        organizationNames[i].trim().isNotEmpty) {
       return organizationNames[i].trim();
     }
     if (uid == organizationUID && organizationName.trim().isNotEmpty) {
@@ -624,17 +684,16 @@ class DelegateSubscriptionRequest extends Equatable {
   bool get isDocReuploadRequest => requestType == kRequestTypeDocReupload;
 
   /// Arabic names of the documents a `doc_reupload` request waits on.
-  String get docReuploadLabel => docKeys.isEmpty
-      ? 'مستندات'
-      : docKeys.map(docReuploadDocLabel).join(' و');
+  String get docReuploadLabel =>
+      docKeys.isEmpty ? 'مستندات' : docKeys.map(docReuploadDocLabel).join(' و');
 
   /// TAS-744: payment state as shown on the card. A request waived because the
   /// company belongs to the free (base) chain says so, not «سجل 2026».
   String get paymentStatusLabel =>
       paymentStatus == SubscriptionPaymentStatus.waived &&
-              paymentMethod == SubscriptionPaymentMethod.freeChain
-          ? SubscriptionPaymentMethod.freeChain.displayName
-          : paymentStatus.arabicLabel;
+          paymentMethod == SubscriptionPaymentMethod.freeChain
+      ? SubscriptionPaymentMethod.freeChain.displayName
+      : paymentStatus.arabicLabel;
 
   /// TAS-726: header line of a renewal card. «يُعتمد تلقائياً بعد الدفع» is
   /// only true for a Paymob renewal still waiting for its payment; a
@@ -645,7 +704,8 @@ class DelegateSubscriptionRequest extends Equatable {
     if (isAwaitingCompanyDeductionApproval) {
       return '$head • يخصم من الشركة • بانتظار موافقة السوبر أدمن';
     }
-    if (isAwaitingPaymobPayment && status == SubscriptionRequestStatus.pending) {
+    if (isAwaitingPaymobPayment &&
+        status == SubscriptionRequestStatus.pending) {
       return '$head • $paymentStatusLabel • يُعتمد تلقائياً بعد الدفع';
     }
     return '$head • $paymentStatusLabel';
@@ -655,15 +715,15 @@ class DelegateSubscriptionRequest extends Equatable {
   String localizedDocReuploadLabel(AppLocalizations l10n) => docKeys.isEmpty
       ? l10n.dsrDocsGeneric
       : docKeys
-          .map((k) => localizedDocReuploadDocLabel(l10n, k))
-          .reduce(l10n.dsrDocsJoinPair);
+            .map((k) => localizedDocReuploadDocLabel(l10n, k))
+            .reduce(l10n.dsrDocsJoinPair);
 
   /// TAS-838: [paymentStatusLabel] in the app language.
   String localizedPaymentStatusLabel(AppLocalizations l10n) =>
       paymentStatus == SubscriptionPaymentStatus.waived &&
-              paymentMethod == SubscriptionPaymentMethod.freeChain
-          ? SubscriptionPaymentMethod.freeChain.localizedName(l10n)
-          : paymentStatus.localizedLabel(l10n);
+          paymentMethod == SubscriptionPaymentMethod.freeChain
+      ? SubscriptionPaymentMethod.freeChain.localizedName(l10n)
+      : paymentStatus.localizedLabel(l10n);
 
   /// TAS-838: [renewalCardHeadline] in the app language (same Arabic text).
   String localizedRenewalHeadline(AppLocalizations l10n) {
@@ -672,7 +732,8 @@ class DelegateSubscriptionRequest extends Equatable {
       return '$head • ${l10n.dsrRenewalCompanyDeductionTail}';
     }
     final payment = localizedPaymentStatusLabel(l10n);
-    if (isAwaitingPaymobPayment && status == SubscriptionRequestStatus.pending) {
+    if (isAwaitingPaymobPayment &&
+        status == SubscriptionRequestStatus.pending) {
       return '$head • $payment • ${l10n.dsrRenewalAutoTail}';
     }
     return '$head • $payment';
@@ -703,7 +764,8 @@ class DelegateSubscriptionRequest extends Equatable {
   /// TAS-616: until when a checkout opened less than an hour ago may still be
   /// paid (the pay-now button waits until then), or null.
   DateTime? openCheckoutUntil(DateTime now) {
-    if (!_paymobPayable || paymentStatus != SubscriptionPaymentStatus.pending) return null;
+    if (!_paymobPayable || paymentStatus != SubscriptionPaymentStatus.pending)
+      return null;
     final at = paymobCheckoutAt;
     if (at == null) return null;
     final until = at.add(paymobCheckoutTtl);
@@ -740,9 +802,13 @@ class DelegateSubscriptionRequest extends Equatable {
   String get profileImageDisplay =>
       StorageMediaRef.pickFresh(path: profileImagePath, url: profileImageUrl);
   String get nationalIdFrontDisplay => StorageMediaRef.pickFresh(
-      path: nationalIdFrontPath, url: nationalIdFrontUrl);
+    path: nationalIdFrontPath,
+    url: nationalIdFrontUrl,
+  );
   String get nationalIdBackDisplay => StorageMediaRef.pickFresh(
-      path: nationalIdBackPath, url: nationalIdBackUrl);
+    path: nationalIdBackPath,
+    url: nationalIdBackUrl,
+  );
   String get receiptImageDisplay =>
       StorageMediaRef.pickFresh(path: receiptImagePath, url: receiptImageUrl);
 
@@ -761,33 +827,33 @@ class DelegateSubscriptionRequest extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        supervisorUid,
-        companyUID,
-        organizationUID,
-        organizationUIDs,
-        skippedDuplicateOrgUIDs,
-        phoneNumber,
-        nationalId,
-        proposedNationalId,
-        docKeys,
-        lastUploadAt,
-        paymentMethod,
-        receiptCode,
-        subscriptionCycle,
-        fee,
-        remainingMonths,
-        status,
-        requestType,
-        existingDelegateUid,
-        deleteApproverOrgUids,
-        deleteChecked,
-        currentOrganizationName,
-        createdAt,
-        paymentStatus,
-        coveredDelegateUids,
-        items,
-      ];
+    id,
+    supervisorUid,
+    companyUID,
+    organizationUID,
+    organizationUIDs,
+    skippedDuplicateOrgUIDs,
+    phoneNumber,
+    nationalId,
+    proposedNationalId,
+    docKeys,
+    lastUploadAt,
+    paymentMethod,
+    receiptCode,
+    subscriptionCycle,
+    fee,
+    remainingMonths,
+    status,
+    requestType,
+    existingDelegateUid,
+    deleteApproverOrgUids,
+    deleteChecked,
+    currentOrganizationName,
+    createdAt,
+    paymentStatus,
+    coveredDelegateUids,
+    items,
+  ];
 }
 
 /// `paymobCheckout.createdAt` (Firestore Timestamp or ISO string), or null.

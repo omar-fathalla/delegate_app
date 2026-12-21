@@ -37,17 +37,17 @@ class HrTableCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-        flex: column.flex,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: kHrTableCellPadding),
-          child: Align(
-            alignment: column.center
-                ? Alignment.center
-                : AlignmentDirectional.centerStart,
-            child: child,
-          ),
-        ),
-      );
+    flex: column.flex,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: kHrTableCellPadding),
+      child: Align(
+        alignment: column.center
+            ? Alignment.center
+            : AlignmentDirectional.centerStart,
+        child: child,
+      ),
+    ),
+  );
 }
 
 /// Outlined card that holds a table. Scrolls sideways below [minWidth].
@@ -95,8 +95,9 @@ class _HrTableCardState extends State<HrTableCard> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final available = constraints.maxWidth;
-          final width =
-              available > widget.minWidth ? available : widget.minWidth;
+          final width = available > widget.minWidth
+              ? available
+              : widget.minWidth;
           final table = SizedBox(
             width: width,
             child: widget.builder(context, width),
@@ -200,12 +201,10 @@ class HrTableDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Divider(
-        height: 1,
-        thickness: 1,
-        color: Theme.of(context).colorScheme.outlineVariant.withValues(
-              alpha: 0.5,
-            ),
-      );
+    height: 1,
+    thickness: 1,
+    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+  );
 }
 
 /// Status tone for [HrStatusChip].
@@ -236,30 +235,30 @@ class HrStatusChip extends StatelessWidget {
     final status = HrStatusColors.of(context);
     final (bg, fg, defaultIcon) = switch (tone) {
       HrStatusTone.success => (
-          status.successContainer,
-          status.onSuccessContainer,
-          Icons.check_circle_rounded,
-        ),
+        status.successContainer,
+        status.onSuccessContainer,
+        Icons.check_circle_rounded,
+      ),
       HrStatusTone.warning => (
-          status.warningContainer,
-          status.onWarningContainer,
-          Icons.schedule_rounded,
-        ),
+        status.warningContainer,
+        status.onWarningContainer,
+        Icons.schedule_rounded,
+      ),
       HrStatusTone.danger => (
-          status.dangerContainer,
-          status.onDangerContainer,
-          Icons.error_rounded,
-        ),
+        status.dangerContainer,
+        status.onDangerContainer,
+        Icons.error_rounded,
+      ),
       HrStatusTone.info => (
-          status.infoContainer,
-          status.onInfoContainer,
-          Icons.info_outline_rounded,
-        ),
+        status.infoContainer,
+        status.onInfoContainer,
+        Icons.info_outline_rounded,
+      ),
       HrStatusTone.neutral => (
-          colorScheme.surfaceContainerHighest,
-          colorScheme.onSurfaceVariant,
-          Icons.remove_circle_outline_rounded,
-        ),
+        colorScheme.surfaceContainerHighest,
+        colorScheme.onSurfaceVariant,
+        Icons.remove_circle_outline_rounded,
+      ),
     };
     return Container(
       height: 28,

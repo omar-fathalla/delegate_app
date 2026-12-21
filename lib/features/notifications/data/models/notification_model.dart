@@ -47,14 +47,24 @@ class NotificationModel extends NotificationEntity {
   /// Maps internal user role strings to standard human-readable Arabic labels.
   static String formatSenderRoleArabic(String? role) {
     if (role == null || role.trim().isEmpty) return 'النظام';
-    final r = role.toLowerCase().replaceAll('-', '_').replaceAll(' ', '_').trim();
+    final r = role
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_')
+        .trim();
     if (r.contains('supervis')) return 'مشرف الشركة';
     if (r.contains('super')) return 'سوبر أدمن';
     if (r.contains('org') || r == 'organization_admin') return 'مسؤول المنظمة';
-    if (r.contains('branch') || r == 'branches_marketing' || r == 'branches_marketing_manager') {
+    if (r.contains('branch') ||
+        r == 'branches_marketing' ||
+        r == 'branches_marketing_manager') {
       return 'مسؤول تسويق الفروع';
     }
-    if (r == 'marketing_promotion' || r == 'marketingpromotion' || r == 'promotion_marketing' || r == 'promotionmarketing') return 'مسؤول تسويق العروض';
+    if (r == 'marketing_promotion' ||
+        r == 'marketingpromotion' ||
+        r == 'promotion_marketing' ||
+        r == 'promotionmarketing')
+      return 'مسؤول تسويق العروض';
     if (r.contains('market')) return 'مسؤول التسويق';
     if (r.contains('support') || r.contains('tech')) return 'الدعم الفني';
     if (r == 'company_admin' || r == 'admin') return 'مشرف الشركة';
@@ -114,19 +124,23 @@ class NotificationModel extends NotificationEntity {
     final notifType = (data['type'] ?? 'general').toString();
 
     // 1. Direct sender resolution from stored fields
-    String? senderName = (data['senderName'] ??
-            data['createdByName'] ??
-            data['authorName'] ??
-            data['reviewerName'] ??
-            data['approvedByName'] ??
-            data['supervisorName'] ??
-            data['sender']) as String?;
+    String? senderName =
+        (data['senderName'] ??
+                data['createdByName'] ??
+                data['authorName'] ??
+                data['reviewerName'] ??
+                data['approvedByName'] ??
+                data['supervisorName'] ??
+                data['sender'])
+            as String?;
 
-    String? senderRole = (data['senderRole'] ??
-            data['creatorRole'] ??
-            data['createdByUserRole'] ??
-            data['role'] ??
-            data['senderType']) as String?;
+    String? senderRole =
+        (data['senderRole'] ??
+                data['creatorRole'] ??
+                data['createdByUserRole'] ??
+                data['role'] ??
+                data['senderType'])
+            as String?;
 
     // 2. Backward compatibility & smart regex inference from raw body/title
     if (senderName == null || senderName.trim().isEmpty) {
@@ -140,7 +154,9 @@ class NotificationModel extends NotificationEntity {
 
       // Check "من قبل (Mohamed Fadl)" or "من قبل Mohamed Fadl"
       if (senderName == null || senderName.isEmpty) {
-        final matchBy = RegExp(r'من قبل\s+\(?([^\)\.\n]+)\)?').firstMatch(rawBody);
+        final matchBy = RegExp(
+          r'من قبل\s+\(?([^\)\.\n]+)\)?',
+        ).firstMatch(rawBody);
         if (matchBy != null) {
           senderName = matchBy.group(1)?.trim();
         }
@@ -148,7 +164,9 @@ class NotificationModel extends NotificationEntity {
 
       // Check "قام المشرف فلان"
       if (senderName == null || senderName.isEmpty) {
-        final matchSup = RegExp(r'قام المشرف\s+([^\(]+?)\s*(?:\(|\b)').firstMatch(rawBody);
+        final matchSup = RegExp(
+          r'قام المشرف\s+([^\(]+?)\s*(?:\(|\b)',
+        ).firstMatch(rawBody);
         if (matchSup != null) {
           senderName = matchSup.group(1)?.trim();
           senderRole ??= 'supervisor';
@@ -157,7 +175,9 @@ class NotificationModel extends NotificationEntity {
 
       // Check "قام المندوب فلان"
       if (senderName == null || senderName.isEmpty) {
-        final matchDel = RegExp(r'قام المندوب\s+([^\s]+(?:\s+[^\s]+)?)\s+').firstMatch(rawBody);
+        final matchDel = RegExp(
+          r'قام المندوب\s+([^\s]+(?:\s+[^\s]+)?)\s+',
+        ).firstMatch(rawBody);
         if (matchDel != null) {
           senderName = matchDel.group(1)?.trim();
           senderRole ??= 'delegate';
@@ -177,7 +197,8 @@ class NotificationModel extends NotificationEntity {
           (notifType == 'attendance_check_in' ||
               notifType == 'attendance_check_out' ||
               data['attendanceType'] != null)) {
-        senderName = (data['targetDelegateName'] ?? data['delegateName']) as String?;
+        senderName =
+            (data['targetDelegateName'] ?? data['delegateName']) as String?;
         senderRole ??= 'delegate';
       }
 
@@ -208,7 +229,8 @@ class NotificationModel extends NotificationEntity {
           notifType == 'support_direct' ||
           notifType == 'technical_support_broadcast') {
         senderRole = 'technicalSupport';
-      } else if (rawTitle.contains('مخالفة') || rawTitle.contains('إضافة مندوب')) {
+      } else if (rawTitle.contains('مخالفة') ||
+          rawTitle.contains('إضافة مندوب')) {
         senderRole = 'supervisor';
       } else {
         senderRole = 'system';
@@ -314,4 +336,3 @@ class NotificationModel extends NotificationEntity {
     );
   }
 }
-

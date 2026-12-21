@@ -43,18 +43,22 @@ void main() {
   );
 
   test('should get list of PhotoPermission from repository', () async {
-    when(() => mockRepository.getPermissions(
-          organizationUID: any(named: 'organizationUID'),
-          companyUID: any(named: 'companyUID'),
-        )).thenAnswer((_) async => Right(tModels));
+    when(
+      () => mockRepository.getPermissions(
+        organizationUID: any(named: 'organizationUID'),
+        companyUID: any(named: 'companyUID'),
+      ),
+    ).thenAnswer((_) async => Right(tModels));
 
     final result = await usecase(tParams);
 
     expect(result, Right<Failure, List<PhotoPermission>>(tModels));
-    verify(() => mockRepository.getPermissions(
-          organizationUID: 'org_uid',
-          companyUID: 'company_uid',
-        )).called(1);
+    verify(
+      () => mockRepository.getPermissions(
+        organizationUID: 'org_uid',
+        companyUID: 'company_uid',
+      ),
+    ).called(1);
     verifyNoMoreInteractions(mockRepository);
   });
 }

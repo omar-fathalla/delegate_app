@@ -35,30 +35,37 @@ void main() {
 
   // TAS-896: the phone step of the delegate login could not be prepared.
   for (final locale in const [Locale('ar'), Locale('en')]) {
-    test('localizedAuthError knows the TAS-896 codes (${locale.languageCode})',
-        () async {
-      final l = await AppLocalizations.delegate.load(locale);
-      String text(String code) =>
-          localizedAuthError(l, message: 'fallback', code: code);
-      expect(text('phone_linked_elsewhere'), l.loginOtpPhoneLinkedElsewhere);
-      expect(text('otp_phone_unavailable'), l.loginOtpPhoneUnavailable);
-      expect(text('phone_linked_elsewhere'), isNot(text('otp_phone_unavailable')));
-    });
+    test(
+      'localizedAuthError knows the TAS-896 codes (${locale.languageCode})',
+      () async {
+        final l = await AppLocalizations.delegate.load(locale);
+        String text(String code) =>
+            localizedAuthError(l, message: 'fallback', code: code);
+        expect(text('phone_linked_elsewhere'), l.loginOtpPhoneLinkedElsewhere);
+        expect(text('otp_phone_unavailable'), l.loginOtpPhoneUnavailable);
+        expect(
+          text('phone_linked_elsewhere'),
+          isNot(text('otp_phone_unavailable')),
+        );
+      },
+    );
   }
 
   // TAS-1035: an App Check refusal has its own words, different from wrong
   // data, from «try again» and from the fallback message.
   for (final locale in const [Locale('ar'), Locale('en')]) {
-    test('localizedAuthError knows app_check (${locale.languageCode})',
-        () async {
-      final l = await AppLocalizations.delegate.load(locale);
-      String text(String code) =>
-          localizedAuthError(l, message: 'fallback', code: code);
-      expect(text('app_check'), l.appCheckRejected);
-      expect(text('app_check'), isNot('fallback'));
-      expect(text('app_check'), isNot(text('invalid_credentials')));
-      expect(text('app_check'), isNot(text('unavailable')));
-    });
+    test(
+      'localizedAuthError knows app_check (${locale.languageCode})',
+      () async {
+        final l = await AppLocalizations.delegate.load(locale);
+        String text(String code) =>
+            localizedAuthError(l, message: 'fallback', code: code);
+        expect(text('app_check'), l.appCheckRejected);
+        expect(text('app_check'), isNot('fallback'));
+        expect(text('app_check'), isNot(text('invalid_credentials')));
+        expect(text('app_check'), isNot(text('unavailable')));
+      },
+    );
   }
 
   // TAS-1035: the data-layer fallback text is the Arabic ARB text.

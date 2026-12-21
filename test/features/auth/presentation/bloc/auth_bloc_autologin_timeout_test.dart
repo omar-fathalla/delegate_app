@@ -83,16 +83,15 @@ void main() {
   AuthBloc build({
     required Future<SessionVerificationResult> Function(Delegate) session,
     Future<DeviceVerificationResult> Function(Delegate)? device,
-  }) =>
-      AuthBloc(
-        loginUseCase: MockLogin(),
-        checkAutoLoginUseCase: checkAutoLogin,
-        logoutUseCase: logout,
-        cacheDelegateUseCase: MockCacheDelegate(),
-        cacheAllDelegatesUseCase: MockCacheAllDelegates(),
-        sessionCheck: session,
-        deviceCheck: device ?? (_) async => _ok,
-      );
+  }) => AuthBloc(
+    loginUseCase: MockLogin(),
+    checkAutoLoginUseCase: checkAutoLogin,
+    logoutUseCase: logout,
+    cacheDelegateUseCase: MockCacheDelegate(),
+    cacheAllDelegatesUseCase: MockCacheAllDelegates(),
+    sessionCheck: session,
+    deviceCheck: device ?? (_) async => _ok,
+  );
 
   Future<List<AuthState>> run(AuthBloc bloc) async {
     final states = <AuthState>[];
@@ -106,8 +105,9 @@ void main() {
 
   group('auto-login timeout fallback', () {
     test('hung session check keeps cached session, no logout', () async {
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) async => Right(tDelegate));
       final bloc = build(
         session: (_) => Completer<SessionVerificationResult>().future,
       );
@@ -117,8 +117,9 @@ void main() {
     });
 
     test('hung device check keeps cached session, no logout', () async {
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) async => Right(tDelegate));
       final bloc = build(
         session: (_) async => const SessionVerificationResult.valid(),
         device: (_) => Completer<DeviceVerificationResult>().future,
@@ -129,9 +130,9 @@ void main() {
     });
 
     test('hung cache read with no delegate goes to Unauthenticated', () async {
-      when(() => checkAutoLogin(any())).thenAnswer(
-        (_) => Completer<Either<Failure, Delegate?>>().future,
-      );
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) => Completer<Either<Failure, Delegate?>>().future);
       final bloc = build(
         session: (_) async => const SessionVerificationResult.valid(),
       );
@@ -141,8 +142,9 @@ void main() {
     });
 
     test('late invalid result after timeout does not log out', () async {
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) async => Right(tDelegate));
       final bloc = build(
         session: (_) async {
           await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -155,8 +157,9 @@ void main() {
     });
 
     test('fast invalid session still logs out (unchanged)', () async {
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) async => Right(tDelegate));
       final bloc = build(
         session: (_) async =>
             const SessionVerificationResult.invalid(reason: 'r'),
@@ -168,58 +171,64 @@ void main() {
   });
 
   group('cancel and concurrency', () {
-    test('AutoLoginCancelled clears session; late result never authenticates',
-        () async {
-      AuthBloc.autoLoginTimeout = const Duration(seconds: 5);
-      final gate = Completer<SessionVerificationResult>();
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
-      final bloc = build(session: (_) => gate.future);
-      final states = <AuthState>[];
-      final sub = bloc.stream.listen(states.add);
-      bloc.add(CheckAutoLoginRequested());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      bloc.add(const AutoLoginCancelled());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      gate.complete(const SessionVerificationResult.valid());
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      await sub.cancel();
-      await bloc.close();
-      expect(states.last, const AuthUnauthenticated());
-      expect(states.whereType<AuthAuthenticated>(), isEmpty);
-      verify(() => logout(any())).called(1);
-    });
+    test(
+      'AutoLoginCancelled clears session; late result never authenticates',
+      () async {
+        AuthBloc.autoLoginTimeout = const Duration(seconds: 5);
+        final gate = Completer<SessionVerificationResult>();
+        when(
+          () => checkAutoLogin(any()),
+        ).thenAnswer((_) async => Right(tDelegate));
+        final bloc = build(session: (_) => gate.future);
+        final states = <AuthState>[];
+        final sub = bloc.stream.listen(states.add);
+        bloc.add(CheckAutoLoginRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        bloc.add(const AutoLoginCancelled());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        gate.complete(const SessionVerificationResult.valid());
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await sub.cancel();
+        await bloc.close();
+        expect(states.last, const AuthUnauthenticated());
+        expect(states.whereType<AuthAuthenticated>(), isEmpty);
+        verify(() => logout(any())).called(1);
+      },
+    );
 
-    test('retry while in flight runs only the latest check (restartable)',
-        () async {
-      AuthBloc.autoLoginTimeout = const Duration(seconds: 5);
-      final first = Completer<SessionVerificationResult>();
-      var calls = 0;
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
-      final bloc = build(
-        session: (_) {
-          calls++;
-          return calls == 1
-              ? first.future
-              : Future.value(const SessionVerificationResult.valid());
-        },
-      );
-      final states = <AuthState>[];
-      final sub = bloc.stream.listen(states.add);
-      bloc.add(CheckAutoLoginRequested());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      bloc.add(CheckAutoLoginRequested());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      // Stale first run resolves "invalid" late: must not log out or emit.
-      first.complete(const SessionVerificationResult.invalid(reason: 'late'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      await sub.cancel();
-      await bloc.close();
-      expect(states.whereType<AuthAuthenticated>().length, 1);
-      expect(states.last, AuthAuthenticated(delegate: tDelegate));
-      verifyNever(() => logout(any()));
-    });
+    test(
+      'retry while in flight runs only the latest check (restartable)',
+      () async {
+        AuthBloc.autoLoginTimeout = const Duration(seconds: 5);
+        final first = Completer<SessionVerificationResult>();
+        var calls = 0;
+        when(
+          () => checkAutoLogin(any()),
+        ).thenAnswer((_) async => Right(tDelegate));
+        final bloc = build(
+          session: (_) {
+            calls++;
+            return calls == 1
+                ? first.future
+                : Future.value(const SessionVerificationResult.valid());
+          },
+        );
+        final states = <AuthState>[];
+        final sub = bloc.stream.listen(states.add);
+        bloc.add(CheckAutoLoginRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        bloc.add(CheckAutoLoginRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        // Stale first run resolves "invalid" late: must not log out or emit.
+        first.complete(const SessionVerificationResult.invalid(reason: 'late'));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await sub.cancel();
+        await bloc.close();
+        expect(states.whereType<AuthAuthenticated>().length, 1);
+        expect(states.last, AuthAuthenticated(delegate: tDelegate));
+        verifyNever(() => logout(any()));
+      },
+    );
   });
 
   test('cancelled run never calls the device check', () async {

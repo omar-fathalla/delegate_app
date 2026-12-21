@@ -16,7 +16,9 @@ class SecurityAuditService {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 3);
       final request = await client.getUrl(Uri.parse('https://ipapi.co/json/'));
-      final response = await request.close().timeout(const Duration(seconds: 4));
+      final response = await request.close().timeout(
+        const Duration(seconds: 4),
+      );
       if (response.statusCode == 200) {
         final body = await response.transform(utf8.decoder).join();
         final data = jsonDecode(body) as Map<String, dynamic>;
@@ -50,17 +52,18 @@ class SecurityAuditService {
       try {
         final client = HttpClient();
         client.connectionTimeout = const Duration(seconds: 3);
-        final request = await client.getUrl(Uri.parse('https://api.ipify.org?format=json'));
-        final response = await request.close().timeout(const Duration(seconds: 3));
+        final request = await client.getUrl(
+          Uri.parse('https://api.ipify.org?format=json'),
+        );
+        final response = await request.close().timeout(
+          const Duration(seconds: 3),
+        );
         if (response.statusCode == 200) {
           final body = await response.transform(utf8.decoder).join();
           final data = jsonDecode(body) as Map<String, dynamic>;
           client.close();
           final ip = data['ip']?.toString() ?? '';
-          return {
-            'ip': ip,
-            'networkLocation': ip.isNotEmpty ? 'IP: $ip' : '',
-          };
+          return {'ip': ip, 'networkLocation': ip.isNotEmpty ? 'IP: $ip' : ''};
         }
         client.close();
       } catch (_) {}
@@ -102,7 +105,8 @@ class SecurityAuditService {
 
           for (final doc in branchDocs) {
             final bData = doc.data();
-            final bName = (bData['branchName'] as String?) ??
+            final bName =
+                (bData['branchName'] as String?) ??
                 (bData['name'] as String?) ??
                 (bData['title'] as String?) ??
                 doc.id;
@@ -113,7 +117,8 @@ class SecurityAuditService {
             if (bData['location'] is Map) {
               bLat = (bData['location']['latitude'] as num?)?.toDouble();
               bLng = (bData['location']['longitude'] as num?)?.toDouble();
-            } else if (bData['latitude'] != null && bData['longitude'] != null) {
+            } else if (bData['latitude'] != null &&
+                bData['longitude'] != null) {
               bLat = (bData['latitude'] as num?)?.toDouble();
               bLng = (bData['longitude'] as num?)?.toDouble();
             }
@@ -172,7 +177,9 @@ class SecurityAuditService {
         'status': 'pending_review',
       });
 
-      debugPrint('Security audit logged: Fake GPS attempt by ${delegate.fullName} on $deviceModel (Resolved Branch: $resolvedBranchName, Action: $actionType)');
+      debugPrint(
+        'Security audit logged: Fake GPS attempt by ${delegate.fullName} on $deviceModel (Resolved Branch: $resolvedBranchName, Action: $actionType)',
+      );
     } catch (e) {
       debugPrint('Error logging security audit: $e');
     }

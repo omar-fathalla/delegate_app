@@ -18,7 +18,11 @@ void main() {
   });
 
   test('marketing and org-admin are scoped to their org', () {
-    for (final role in [UserRole.marketingPromotion, UserRole.organizationAdmin, UserRole.marketing]) {
+    for (final role in [
+      UserRole.marketingPromotion,
+      UserRole.organizationAdmin,
+      UserRole.marketing,
+    ]) {
       final scope = PhotoPermissionQueryScope.forRole(
         role: role,
         organizationUID: 'o1',

@@ -26,7 +26,12 @@ enum LocationFailureKind {
   weakSignal,
 
   /// Any other error while reading the position.
-  error;
+  error,
+
+  /// The delegate has not agreed to GPS use at work yet (TAS-850), so the
+  /// app reads no position at all (TAS-1082). Not a GPS problem: the zone
+  /// card asks for the consent instead of showing the help card.
+  consentMissing;
 
   bool get isPermission =>
       this == permissionDenied || this == permissionDeniedForever;

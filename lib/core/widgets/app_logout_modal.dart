@@ -20,6 +20,7 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_offline_queue.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Logout confirmation (TAS-350, m3-kit C-27): a basic M3 [AlertDialog]
 /// opened with [showTashilDialog] on every window size and for every role.
 ///
@@ -63,9 +64,10 @@ class AppLogoutModal {
     if (isWeb) return;
     try {
       if (!sl.isRegistered<SyncManager>()) return;
-      await sl<SyncManager>()
-          .refreshPendingCount()
-          .timeout(const Duration(seconds: 2), onTimeout: () {});
+      await sl<SyncManager>().refreshPendingCount().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
     } catch (_) {}
   }
 }
@@ -156,7 +158,12 @@ class _LogoutDialogState extends State<_LogoutDialog> {
         setState(() {
           _isLoggingOut = false;
         });
-        showTashilSnackBar(context, AppLocalizations.of(context)!.logoutFailed(reportProblemCode(e, st, 'logout')));
+        showTashilSnackBar(
+          context,
+          AppLocalizations.of(
+            context,
+          )!.logoutFailed(reportProblemCode(e, st, 'logout')),
+        );
       }
     }
   }
@@ -197,7 +204,7 @@ class _LogoutDialogState extends State<_LogoutDialog> {
           ),
           tashilMaestroDevSemantics(
             identifier: 'tashil_logout_confirm_button',
-            label: 'تأكيد تسجيل الخروج',
+            label: AppLocalizations.of(context)!.logoutConfirmSemantics,
             button: true,
             child: TextButton(
               style: TextButton.styleFrom(foregroundColor: cs.error),

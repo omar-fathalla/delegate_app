@@ -21,10 +21,15 @@ class SubmitFeedbackScreen extends StatefulWidget {
   /// the title and the back button (TAS-157).
   final bool showAppBar;
 
+  /// Text the field starts with (TAS-850: «طلب بياناتي» from the privacy
+  /// settings). Empty by default.
+  final String initialContent;
+
   const SubmitFeedbackScreen({
     super.key,
     required this.delegate,
     this.showAppBar = true,
+    this.initialContent = '',
   });
 
   @override
@@ -33,7 +38,9 @@ class SubmitFeedbackScreen extends StatefulWidget {
 
 class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _contentController = TextEditingController();
+  late final _contentController = TextEditingController(
+    text: widget.initialContent,
+  );
   FeedbackType _selectedType = FeedbackType.featureRequest;
   File? _selectedImage;
   final ImagePicker _picker = ImagePicker();
@@ -102,140 +109,157 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
         child: BlocBuilder<FeedbackBloc, FeedbackState>(
           builder: (context, state) {
             if (state is FeedbackSubmitting) {
-              return const Center(child: LoadingIndicator());
+              return const Center(child: TashilLoadingIndicator());
             }
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(TashilSpacing.page),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // TAS-358: intro on a filled card with the card-icon
-                    // rule (primary + onPrimary).
-                    Card.filled(
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(TashilSpacing.lg),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(TashilSpacing.sm),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
-                                shape: BoxShape.circle,
+            // TAS-960: the send button ends the page, with no FAB or
+            // navigation bar under it (route on mobile, inner page of the
+            // HR shell on the web); a snackbar that stays (TAS-593) would
+            // cover it without the clearance.
+            return SnackBarClearance(
+              builder: (context, clearance) => SingleChildScrollView(
+                key: const Key('submit_feedback_scroll'),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  TashilSpacing.page,
+                  TashilSpacing.page,
+                  TashilSpacing.page,
+                  TashilSpacing.page + clearance,
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // TAS-358: intro on a filled card with the card-icon
+                      // rule (primary + onPrimary).
+                      Card.filled(
+                        margin: EdgeInsets.zero,
+                        child: Padding(
+                          padding: const EdgeInsets.all(TashilSpacing.lg),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(TashilSpacing.sm),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.lightbulb_outline,
+                                  color: theme.colorScheme.onPrimary,
+                                ),
                               ),
-                              child: Icon(
-                                Icons.lightbulb_outline,
-                                color: theme.colorScheme.onPrimary,
+                              const SizedBox(width: TashilSpacing.md),
+                              Expanded(
+                                child: Text(
+                                  AppLocalizations.of(context)!.feedbackIntro,
+                                  style: theme.textTheme.bodyLarge,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: TashilSpacing.xl),
+
+                      // TAS-358 (C-11): one type, single-select FilterChips.
+                      Text(
+                        AppLocalizations.of(context)!.feedbackType,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: TashilSpacing.sm),
+                      Wrap(
+                        spacing: TashilSpacing.sm,
+                        runSpacing: TashilSpacing.sm,
+                        children: FeedbackType.values.map((type) {
+                          return FilterChip(
+                            key: ValueKey('feedback_type_${type.name}'),
+                            avatar: Icon(_feedbackIcon(type)),
+                            label: Text(_feedbackLabel(context, type)),
+                            selected: _selectedType == type,
+                            onSelected: (_) =>
+                                setState(() => _selectedType = type),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: TashilSpacing.xl),
+
+                      // TAS-358 (C-08): outlined from the theme, with a label.
+                      TextFormField(
+                        key: const Key('feedback_message'),
+                        controller: _contentController,
+                        maxLines: 8,
+                        maxLength: 1000,
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.yourMessage,
+                          hintText: AppLocalizations.of(context)!.feedbackHint,
+                          alignLabelWithHint: true,
+                        ),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return AppLocalizations.of(context)!.enterMessage;
+                          }
+                          if (value.trim().length < 10) {
+                            return AppLocalizations.of(
+                              context,
+                            )!.messageTooShort;
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: TashilSpacing.xl),
+
+                      // إرفاق صورة
+                      Text(
+                        AppLocalizations.of(context)!.screenshotOptional,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: TashilSpacing.sm),
+                      if (_selectedImage != null)
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                TashilRadius.medium,
+                              ),
+                              child: Image.file(
+                                _selectedImage!,
+                                height: 200,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
                               ),
                             ),
-                            const SizedBox(width: TashilSpacing.md),
-                            Expanded(
-                              child: Text(
-                                AppLocalizations.of(context)!.feedbackIntro,
-                                style: theme.textTheme.bodyLarge,
+                            PositionedDirectional(
+                              top: TashilSpacing.sm,
+                              end: TashilSpacing.sm,
+                              child: IconButton.filledTonal(
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).deleteButtonTooltip,
+                                onPressed: _removeImage,
+                                icon: const Icon(Icons.close),
                               ),
                             ),
                           ],
+                        )
+                      else
+                        OutlinedButton.icon(
+                          onPressed: _pickImage,
+                          icon: const Icon(Icons.add_photo_alternate),
+                          label: Text(
+                            AppLocalizations.of(context)!.chooseImage,
+                          ),
                         ),
+                      const SizedBox(height: TashilSpacing.xxl),
+
+                      // زر الإرسال
+                      FilledButton.icon(
+                        onPressed: _submitFeedback,
+                        icon: const Icon(Icons.send),
+                        label: Text(AppLocalizations.of(context)!.sendAction),
                       ),
-                    ),
-                    const SizedBox(height: TashilSpacing.xl),
-
-                    // TAS-358 (C-11): one type, single-select FilterChips.
-                    Text(
-                      AppLocalizations.of(context)!.feedbackType,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: TashilSpacing.sm),
-                    Wrap(
-                      spacing: TashilSpacing.sm,
-                      runSpacing: TashilSpacing.sm,
-                      children: FeedbackType.values.map((type) {
-                        return FilterChip(
-                          key: ValueKey('feedback_type_${type.name}'),
-                          avatar: Icon(_feedbackIcon(type)),
-                          label: Text(_feedbackLabel(context, type)),
-                          selected: _selectedType == type,
-                          onSelected: (_) =>
-                              setState(() => _selectedType = type),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: TashilSpacing.xl),
-
-                    // TAS-358 (C-08): outlined from the theme, with a label.
-                    TextFormField(
-                      key: const Key('feedback_message'),
-                      controller: _contentController,
-                      maxLines: 8,
-                      maxLength: 1000,
-                      decoration: InputDecoration(
-                        labelText: AppLocalizations.of(context)!.yourMessage,
-                        hintText: AppLocalizations.of(context)!.feedbackHint,
-                        alignLabelWithHint: true,
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return AppLocalizations.of(context)!.enterMessage;
-                        }
-                        if (value.trim().length < 10) {
-                          return AppLocalizations.of(context)!.messageTooShort;
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: TashilSpacing.xl),
-
-                    // إرفاق صورة
-                    Text(
-                      AppLocalizations.of(context)!.screenshotOptional,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: TashilSpacing.sm),
-                    if (_selectedImage != null)
-                      Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              TashilRadius.medium,
-                            ),
-                            child: Image.file(
-                              _selectedImage!,
-                              height: 200,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          PositionedDirectional(
-                            top: TashilSpacing.sm,
-                            end: TashilSpacing.sm,
-                            child: IconButton.filledTonal(
-                              tooltip: MaterialLocalizations.of(context)
-                                  .deleteButtonTooltip,
-                              onPressed: _removeImage,
-                              icon: const Icon(Icons.close),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      OutlinedButton.icon(
-                        onPressed: _pickImage,
-                        icon: const Icon(Icons.add_photo_alternate),
-                        label: Text(AppLocalizations.of(context)!.chooseImage),
-                      ),
-                    const SizedBox(height: TashilSpacing.xxl),
-
-                    // زر الإرسال
-                    FilledButton.icon(
-                      onPressed: _submitFeedback,
-                      icon: const Icon(Icons.send),
-                      label: Text(AppLocalizations.of(context)!.sendAction),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
@@ -250,10 +274,7 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
   /// two ways back are unchanged: the router on mobile, the shell's inner
   /// navigator on the web.
   void _onSubmitted(BuildContext context) {
-    showTashilSnackBar(
-      context,
-      AppLocalizations.of(context)!.feedbackReceived,
-    );
+    showTashilSnackBar(context, AppLocalizations.of(context)!.feedbackReceived);
     if (widget.showAppBar) {
       context.pop();
     } else {
@@ -262,12 +283,12 @@ class _SubmitFeedbackScreenState extends State<SubmitFeedbackScreen> {
   }
 
   IconData _feedbackIcon(FeedbackType t) => switch (t) {
-        FeedbackType.featureRequest => Symbols.lightbulb_rounded,
-        FeedbackType.bugReport => Symbols.bug_report_rounded,
-        FeedbackType.generalQuestion => Symbols.help_rounded,
-        FeedbackType.improvement => Symbols.star_rounded,
-        FeedbackType.other => Symbols.edit_note_rounded,
-      };
+    FeedbackType.featureRequest => Symbols.lightbulb_rounded,
+    FeedbackType.bugReport => Symbols.bug_report_rounded,
+    FeedbackType.generalQuestion => Symbols.help_rounded,
+    FeedbackType.improvement => Symbols.star_rounded,
+    FeedbackType.other => Symbols.edit_note_rounded,
+  };
 
   String _feedbackLabel(BuildContext context, FeedbackType t) {
     final l10n = AppLocalizations.of(context)!;

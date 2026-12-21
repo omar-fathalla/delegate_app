@@ -109,9 +109,13 @@ void main() {
 
   test('TAS-451 review: Arabic data-source text is kept as is', () async {
     final ds = MockProfileRemoteDataSource()
-      ..getDelegateProfileStub = (_) => throw ServerException('ليس لديك صلاحية الوصول');
+      ..getDelegateProfileStub = (_) =>
+          throw ServerException('ليس لديك صلاحية الوصول');
     final repo = ProfileRepositoryImpl(remoteDataSource: ds);
     final result = await repo.getDelegateProfile('u1');
-    expect(((result as Left).value as ServerFailure).message, 'ليس لديك صلاحية الوصول');
+    expect(
+      ((result as Left).value as ServerFailure).message,
+      'ليس لديك صلاحية الوصول',
+    );
   });
 }

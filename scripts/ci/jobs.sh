@@ -75,6 +75,8 @@ job_analyze() {
   flutter pub get --enforce-lockfile
   # Fails only on errors; warnings/infos are reported but don't fail the job.
   flutter analyze --no-fatal-warnings --no-fatal-infos
+  # TAS-1084: same as ci.yml, the changed Dart files must be formatted.
+  bash scripts/ci/dart_format_changed.sh "${CI_FORMAT_BASE:-origin/dev}"
 }
 
 job_test() {
@@ -96,6 +98,13 @@ job_p0-scripts() {
     npm ci
     bash ../scripts/emulators_exec.sh --only auth,firestore --project demo-p0-scripts \
       "node --test scripts/p0-scripts.emulator.test.js"
+    # TAS-914: the orphan delegate_requests script (needs functions/lib).
+    npm run build
+    bash ../scripts/emulators_exec.sh --only firestore,auth --project demo-tas914 \
+      "node --test --test-concurrency=1 scripts/tas914-close-orphan-requests.emulator.test.js"
+    # TAS-501: delegatePublicId backfill script + trigger (functions/lib built above).
+    bash ../scripts/emulators_exec.sh --only firestore --project demo-tas501 \
+      "node --test --test-concurrency=1 test/delegate_public_id_backfill.emulator.test.js test/delegate_public_id.emulator.test.js"
   )
 }
 
@@ -135,10 +144,32 @@ job_functions() {
 job_rules() {
   npm install --no-audit --no-fund
   npm --prefix functions ci
+  ci_run_rules_suites $(ci_rules_all_scripts)
+}
+
+# TAS-1044: every suite the rules job runs, in one list. ci.yml splits it into
+# shards that run side by side: on GitHub-hosted runners (repo public) the
+# 139 suites one after another took 36-41 min and hit the 40 min timeout.
+ci_rules_all_scripts() {
+  ci_rules_scripts
+  ci_rules_e2e_scripts
+}
+
+# TAS-1044: shard <i> of <n> (1-based), round robin over ci_rules_all_scripts,
+# so the shards are disjoint and together run every suite.
+ci_rules_shard_scripts() {
+  local i=$1 n=$2 k=0 s
+  for s in $(ci_rules_all_scripts); do
+    if [ $((k % n + 1)) -eq "$i" ]; then echo "$s"; fi
+    k=$((k + 1))
+  done
+}
+
+ci_run_rules_suites() {
   local s
-  for s in $(ci_rules_scripts) $(ci_rules_e2e_scripts); do
+  for s in "$@"; do
     echo "::group::npm run $s"
-    npm run "$s"
+    npm run "$s" || { echo "::endgroup::"; echo "FAILED: npm run $s" >&2; return 1; }
     echo "::endgroup::"
   done
 }
@@ -280,7 +311,10 @@ ci_jobs_for_paths() {
       # Node-only tests under test/: no Flutter jobs for them.
       test/rules/* | test/e2e/*) add rules ;;
       test/scripts/*) add emulator-ports ;;
-      .github/* | scripts/ci/* | scripts/local_ci.sh | package.json | package-lock.json)
+      # TAS-1072: only ci.yml changes what CI runs. Other workflows
+      # (deploy-ios.yml, android-release.yml, ...) and the rest of .github/
+      # run outside ci.yml: guards only, like docs.
+      .github/workflows/ci.yml | scripts/ci/* | scripts/local_ci.sh | package.json | package-lock.json)
         add $CI_JOBS_GITHUB ;;
       lib/* | test/* | pubspec.yaml | pubspec.lock | l10n.yaml | analysis_options.yaml | assets/*)
         add analyze test build-web ;;

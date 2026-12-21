@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -31,141 +32,13 @@ class M3DirIcon extends StatelessWidget {
 
 // ───────────────────────── Loading ─────────────────────────
 
-/// M3 Expressive LoadingIndicator (no Flutter API yet): 38dp shape inside a
-/// 48dp container, morphing between rounded polygons every 650ms with a
-/// 0.6/200 spring while rotating. Reduced motion → static circular indicator.
-class M3LoadingIndicator extends StatefulWidget {
-  const M3LoadingIndicator({super.key, this.contained = false, this.color});
-  final bool contained;
-  final Color? color;
-  @override
-  State<M3LoadingIndicator> createState() => _M3LoadingIndicatorState();
-}
-
-class _M3LoadingIndicatorState extends State<M3LoadingIndicator>
-    with TickerProviderStateMixin {
-  // (lobes, amplitude) — circle-ish, soft-burst, pentagon, pill-ish, cookie...
-  static const _shapes = <(int, double)>[
-    (8, 0.10), (4, 0.16), (5, 0.12), (2, 0.18), (9, 0.08), (6, 0.12), (3, 0.14)
-  ];
-  static final _spring =
-      SpringDescription.withDampingRatio(mass: 1, stiffness: 200, ratio: 0.6);
-  late final AnimationController _rot = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 4666));
-  late final AnimationController _morph = AnimationController.unbounded(vsync: this);
-  Timer? _timer;
-  int _from = 0;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (M3Motion.reduced(context)) {
-      _rot.stop();
-      _timer?.cancel();
-      _timer = null;
-    } else if (_timer == null) {
-      _rot.repeat();
-      _timer = Timer.periodic(const Duration(milliseconds: 650), (_) {
-        if (!mounted) return;
-        _from = (_from + 1) % _shapes.length;
-        _morph.value = 0;
-        _morph.animateWith(SpringSimulation(_spring, 0, 1, 0));
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _rot.dispose();
-    _morph.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final color = widget.color ??
-        (widget.contained ? cs.onPrimaryContainer : cs.primary);
-    Widget child;
-    if (M3Motion.reduced(context)) {
-      child = SizedBox(
-          width: 32,
-          height: 32,
-          child: CircularProgressIndicator(strokeWidth: 4, color: color));
-    } else {
-      child = AnimatedBuilder(
-        animation: Listenable.merge([_rot, _morph]),
-        builder: (_, _) {
-          final a = _shapes[_from];
-          final b = _shapes[(_from + 1) % _shapes.length];
-          return CustomPaint(
-            size: const Size.square(38),
-            painter: _MorphPainter(
-              a: a,
-              b: b,
-              t: _morph.value,
-              rotation: _rot.value * 2 * math.pi + _morph.value * math.pi / 2,
-              color: color,
-            ),
-          );
-        },
-      );
-    }
-    return Semantics(
-      label: 'Loading',
-      child: Container(
-        width: 48,
-        height: 48,
-        alignment: Alignment.center,
-        decoration: widget.contained
-            ? BoxDecoration(color: cs.primaryContainer, shape: BoxShape.circle)
-            : null,
-        child: child,
-      ),
-    );
-  }
-}
-
-class _MorphPainter extends CustomPainter {
-  _MorphPainter(
-      {required this.a,
-      required this.b,
-      required this.t,
-      required this.rotation,
-      required this.color});
-  final (int, double) a, b;
-  final double t, rotation;
-  final Color color;
-
-  double _r(double th, (int, double) s) => 1 + s.$2 * math.cos(s.$1 * th);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final base = size.width / 2 / 1.18;
-    final path = Path();
-    const n = 120;
-    for (var i = 0; i <= n; i++) {
-      final th = i / n * 2 * math.pi;
-      final r = base * (_r(th, a) * (1 - t) + _r(th, b) * t);
-      final p = c + Offset(math.cos(th + rotation), math.sin(th + rotation)) * r;
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-    }
-    canvas.drawPath(path..close(), Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_MorphPainter o) =>
-      o.t != t || o.rotation != rotation || o.a != a || o.color != color;
-}
-
 /// Shows [child] only after [delay] (400ms) so fast loads never flash.
 class M3DelayedLoading extends StatefulWidget {
-  const M3DelayedLoading(
-      {super.key,
-      this.child = const M3LoadingIndicator(),
-      this.delay = const Duration(milliseconds: 400)});
+  const M3DelayedLoading({
+    super.key,
+    this.child = const TashilLoadingIndicator(),
+    this.delay = const Duration(milliseconds: 400),
+  });
   final Widget child;
   final Duration delay;
   @override
@@ -191,11 +64,11 @@ class _M3DelayedLoadingState extends State<M3DelayedLoading> {
 
   @override
   Widget build(BuildContext context) => AnimatedOpacity(
-        opacity: _show ? 1 : 0,
-        duration: M3Motion.short4,
-        curve: M3Motion.standard,
-        child: _show ? widget.child : const SizedBox(width: 48, height: 48),
-      );
+    opacity: _show ? 1 : 0,
+    duration: M3Motion.short4,
+    curve: M3Motion.standard,
+    child: _show ? widget.child : const SizedBox(width: 48, height: 48),
+  );
 }
 
 /// Wavy linear progress (M3 Expressive): 4dp wavy active indicator, 4dp gap,
@@ -211,8 +84,9 @@ class M3WavyLinearProgress extends StatefulWidget {
 class _M3WavyLinearProgressState extends State<M3WavyLinearProgress>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1750))
-    ..repeat();
+    vsync: this,
+    duration: const Duration(milliseconds: 1750),
+  )..repeat();
   @override
   void dispose() {
     _c.dispose();
@@ -254,12 +128,13 @@ class _M3WavyLinearProgressState extends State<M3WavyLinearProgress>
 }
 
 class _WavyPainter extends CustomPainter {
-  _WavyPainter(
-      {required this.phase,
-      required this.value,
-      required this.rtl,
-      required this.active,
-      required this.track});
+  _WavyPainter({
+    required this.phase,
+    required this.value,
+    required this.rtl,
+    required this.active,
+    required this.track,
+  });
   final double phase;
   final double? value;
   final bool rtl;
@@ -280,7 +155,9 @@ class _WavyPainter extends CustomPainter {
     } else {
       // two-phase head/tail like M3 indeterminate
       final h = Curves.easeInOut.transform((phase * 1.2).clamp(0.0, 1.0));
-      final tl = Curves.easeInOut.transform(((phase - 0.2) * 1.25).clamp(0.0, 1.0));
+      final tl = Curves.easeInOut.transform(
+        ((phase - 0.2) * 1.25).clamp(0.0, 1.0),
+      );
       end = size.width * h;
       start = size.width * tl;
     }
@@ -295,15 +172,25 @@ class _WavyPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     // track segments (around the active part, separated by the gap)
     if (start - gap > stroke / 2) {
-      canvas.drawLine(Offset(stroke / 2, cy), Offset(start - gap - stroke, cy), tp);
+      canvas.drawLine(
+        Offset(stroke / 2, cy),
+        Offset(start - gap - stroke, cy),
+        tp,
+      );
     }
     if (end + gap + stroke < size.width - stroke / 2) {
       canvas.drawLine(
-          Offset(end + gap + stroke, cy), Offset(size.width - stroke * 2, cy), tp);
+        Offset(end + gap + stroke, cy),
+        Offset(size.width - stroke * 2, cy),
+        tp,
+      );
     }
     // stop indicator dot at the end
     canvas.drawCircle(
-        Offset(size.width - stroke / 2, cy), stroke / 2, Paint()..color = active);
+      Offset(size.width - stroke / 2, cy),
+      stroke / 2,
+      Paint()..color = active,
+    );
     if (end - start > 1) {
       final path = Path();
       for (var x = start; x <= end; x += 1) {
@@ -354,8 +241,10 @@ class M3PressScale extends StatefulWidget {
 
 class _M3PressScaleState extends State<M3PressScale>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _s =
-      AnimationController.unbounded(vsync: this, value: 1);
+  late final AnimationController _s = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
   void _to(double v) {
     if (M3Motion.reduced(context)) return;
     _s.animateWith(SpringSimulation(M3Motion.spatialFast, _s.value, v, 0));
@@ -369,17 +258,15 @@ class _M3PressScaleState extends State<M3PressScale>
 
   @override
   Widget build(BuildContext context) => Listener(
-        onPointerDown: (_) => _to(widget.scale),
-        onPointerUp: (_) => _to(1),
-        onPointerCancel: (_) => _to(1),
-        child: ScaleTransition(scale: _s, child: widget.child),
-      );
+    onPointerDown: (_) => _to(widget.scale),
+    onPointerUp: (_) => _to(1),
+    onPointerCancel: (_) => _to(1),
+    child: ScaleTransition(scale: _s, child: widget.child),
+  );
 }
 
 /// Button label style that never clips Cairo (see recorded pitfall).
-TextStyle m3ButtonLabel(BuildContext c) => Theme.of(c)
-    .textTheme
-    .labelLarge!
+TextStyle m3ButtonLabel(BuildContext c) => Theme.of(c).textTheme.labelLarge!
     .copyWith(fontWeight: FontWeight.w600, fontSize: 14, height: 1.4);
 
 /// Extended FAB: primaryContainer, 56dp, 16dp radius, press-scale.
@@ -436,12 +323,13 @@ mixin ExtendedFabScroll<T extends StatefulWidget> on State<T> {
 
 /// Filled button with in-button loading (spinner replaces label, width kept).
 class M3LoadingButton extends StatelessWidget {
-  const M3LoadingButton(
-      {super.key,
-      required this.label,
-      required this.onPressed,
-      this.loading = false,
-      this.icon});
+  const M3LoadingButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.loading = false,
+    this.icon,
+  });
   final String label;
   final VoidCallback? onPressed;
   final bool loading;
@@ -465,11 +353,21 @@ class M3LoadingButton extends StatelessWidget {
                   width: 20,
                   height: 20,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: cs.onSurface.withValues(alpha: .6)))
-              : Row(key: const ValueKey('t'), mainAxisSize: MainAxisSize.min, children: [
-                  if (icon != null) ...[Icon(icon, size: 18), const SizedBox(width: 8)],
-                  Text(label),
-                ]),
+                    strokeWidth: 2.5,
+                    color: cs.onSurface.withValues(alpha: .6),
+                  ),
+                )
+              : Row(
+                  key: const ValueKey('t'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 18),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(label),
+                  ],
+                ),
         ),
       ),
     );
@@ -486,8 +384,10 @@ class M3AnimatedCheck extends StatefulWidget {
 
 class _M3AnimatedCheckState extends State<M3AnimatedCheck>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: M3Motion.long2);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: M3Motion.long2,
+  );
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -510,13 +410,25 @@ class _M3AnimatedCheckState extends State<M3AnimatedCheck>
     return AnimatedBuilder(
       animation: _c,
       builder: (_, _) {
-        final s = const Interval(0, .6, curve: Curves.elasticOut).transform(_c.value);
-        final d = const Interval(.35, 1, curve: M3Motion.standard).transform(_c.value);
+        final s = const Interval(
+          0,
+          .6,
+          curve: Curves.elasticOut,
+        ).transform(_c.value);
+        final d = const Interval(
+          .35,
+          1,
+          curve: M3Motion.standard,
+        ).transform(_c.value);
         return Transform.scale(
           scale: s,
           child: CustomPaint(
             size: Size.square(widget.size),
-            painter: _CheckPainter(d, cs.primaryContainer, cs.onPrimaryContainer),
+            painter: _CheckPainter(
+              d,
+              cs.primaryContainer,
+              cs.onPrimaryContainer,
+            ),
           ),
         );
       },
@@ -537,13 +449,14 @@ class _CheckPainter extends CustomPainter {
       ..lineTo(s.width * .73, s.height * .36);
     final m = p.computeMetrics().first;
     canvas.drawPath(
-        m.extractPath(0, m.length * t),
-        Paint()
-          ..color = fg
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = s.width * .09
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round);
+      m.extractPath(0, m.length * t),
+      Paint()
+        ..color = fg
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s.width * .09
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override
@@ -559,8 +472,9 @@ Future<void> showM3Success(BuildContext context, String message) {
       content: Text(message, textAlign: TextAlign.center),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(MaterialLocalizations.of(c).okButtonLabel)),
+          onPressed: () => Navigator.pop(c),
+          child: Text(MaterialLocalizations.of(c).okButtonLabel),
+        ),
       ],
     ),
   );
@@ -572,54 +486,65 @@ Future<void> showM3Success(BuildContext context, String message) {
 /// direction end (left in RTL). Reduced motion → 150ms cross-fade.
 class M3SharedAxisRoute<T> extends PageRouteBuilder<T> {
   M3SharedAxisRoute({required WidgetBuilder builder, super.settings})
-      : super(
-          transitionDuration: M3Motion.medium2,
-          reverseTransitionDuration: M3Motion.medium2,
-          pageBuilder: (c, _, _) => builder(c),
-          transitionsBuilder: (c, a, s, child) {
-            if (M3Motion.reduced(c)) {
-              return FadeTransition(
+    : super(
+        transitionDuration: M3Motion.medium2,
+        reverseTransitionDuration: M3Motion.medium2,
+        pageBuilder: (c, _, _) => builder(c),
+        transitionsBuilder: (c, a, s, child) {
+          if (M3Motion.reduced(c)) {
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: a,
+                curve: const Interval(0, .5),
+              ), // 150 of 300
+              child: child,
+            );
+          }
+          final dir = Directionality.of(c) == TextDirection.rtl ? -1.0 : 1.0;
+          Widget slide(
+            Animation<double> anim,
+            double from,
+            double to,
+            Curve curve,
+            Widget w,
+          ) => AnimatedBuilder(
+            animation: anim,
+            builder: (_, w) => Transform.translate(
+              offset: Offset(
+                dir * (from + (to - from) * curve.transform(anim.value)),
+                0,
+              ),
+              child: w,
+            ),
+            child: w,
+          );
+          // enter: +30 → 0 ; when covered by next: 0 → -30
+          return slide(
+            s,
+            0,
+            -30,
+            M3Motion.emphasizedAccel,
+            FadeTransition(
+              opacity: ReverseAnimation(
+                CurvedAnimation(parent: s, curve: const Interval(0, .3)),
+              ),
+              child: slide(
+                a,
+                30,
+                0,
+                M3Motion.emphasizedDecel,
+                FadeTransition(
                   opacity: CurvedAnimation(
-                      parent: a, curve: const Interval(0, .5)), // 150 of 300
-                  child: child);
-            }
-            final dir = Directionality.of(c) == TextDirection.rtl ? -1.0 : 1.0;
-            Widget slide(Animation<double> anim, double from, double to,
-                    Curve curve, Widget w) =>
-                AnimatedBuilder(
-                  animation: anim,
-                  builder: (_, w) => Transform.translate(
-                    offset: Offset(
-                        dir * (from + (to - from) * curve.transform(anim.value)),
-                        0),
-                    child: w,
+                    parent: a,
+                    curve: const Interval(.3, 1),
                   ),
-                  child: w,
-                );
-            // enter: +30 → 0 ; when covered by next: 0 → -30
-            return slide(
-              s,
-              0,
-              -30,
-              M3Motion.emphasizedAccel,
-              FadeTransition(
-                opacity: ReverseAnimation(CurvedAnimation(
-                    parent: s, curve: const Interval(0, .3))),
-                child: slide(
-                  a,
-                  30,
-                  0,
-                  M3Motion.emphasizedDecel,
-                  FadeTransition(
-                    opacity: CurvedAnimation(
-                        parent: a, curve: const Interval(.3, 1)),
-                    child: child,
-                  ),
+                  child: child,
                 ),
               ),
-            );
-          },
-        );
+            ),
+          );
+        },
+      );
 }
 
 /// Container transform (card → details), 500ms emphasized.
@@ -643,14 +568,17 @@ class M3ContainerTransform extends StatelessWidget {
       transitionType: reduced
           ? ContainerTransitionType.fade
           : ContainerTransitionType.fadeThrough,
-      transitionDuration: reduced ? const Duration(milliseconds: 150) : M3Motion.long2,
+      transitionDuration: reduced
+          ? const Duration(milliseconds: 150)
+          : M3Motion.long2,
       closedElevation: 0,
       openElevation: 0,
       closedColor: closedColor ?? cs.surfaceContainer,
       openColor: cs.surface,
       middleColor: cs.surfaceContainer,
-      closedShape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+      closedShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+      ),
       closedBuilder: (c, open) => closedBuilder(c, open),
       openBuilder: (c, _) => openBuilder(c),
     );
@@ -659,12 +587,13 @@ class M3ContainerTransform extends StatelessWidget {
 
 /// Card surface per home_v2: surfaceContainerLow, 16dp radius, no shadow.
 class M3Card extends StatelessWidget {
-  const M3Card(
-      {super.key,
-      required this.child,
-      this.padding = const EdgeInsets.all(16),
-      this.onTap,
-      this.color});
+  const M3Card({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+    this.color,
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;

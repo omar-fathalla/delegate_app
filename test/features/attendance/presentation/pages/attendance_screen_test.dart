@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'package:delegate_app/features/attendance/data/chain_branches_loader.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:delegate_app/l10n/app_localizations_ar.dart';
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:dartz/dartz.dart';
@@ -439,10 +443,12 @@ void main() {
       // TAS-681: the count next to a chain is days, written as days
       // («· 0» read as «not added»).
       final allLabel = tester
-          .widgetList<Text>(find.descendant(
-            of: find.byType(MenuItemButton),
-            matching: find.textContaining('كل السلاسل · '),
-          ))
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(MenuItemButton),
+              matching: find.textContaining('كل السلاسل · '),
+            ),
+          )
           .first
           .data!;
       expect(allLabel, matches(RegExp(r'كل السلاسل · .*(يوم|أيام)')));
@@ -932,6 +938,7 @@ void main() {
       required String chainName,
       required bool viewOnly,
       Locale locale = const Locale('en'),
+      ChainBranchesLoader? branchesLoader,
     }) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
@@ -945,6 +952,7 @@ void main() {
             delegate: _viewedDelegate(organizationName: chainName),
             viewOnly: viewOnly,
             tracking: FakeAttendanceTracking(),
+            branchesLoader: branchesLoader,
           ),
         ),
       );
@@ -982,23 +990,27 @@ void main() {
       expect(find.byKey(const Key('attendance_locating')), findsNothing);
     });
 
-    testWidgets('viewOnly + geofence chain + empty log (Arabic): no zone card', (
-      tester,
-    ) async {
-      mockAttendanceRepository.mockPaginatedItems = const [];
-      await pumpAs(
-        tester,
-        chainName: geofenceChain,
-        viewOnly: true,
-        locale: const Locale('ar'),
-      );
+    testWidgets(
+      'viewOnly + geofence chain + empty log (Arabic): no zone card',
+      (tester) async {
+        mockAttendanceRepository.mockPaginatedItems = const [];
+        await pumpAs(
+          tester,
+          chainName: geofenceChain,
+          viewOnly: true,
+          locale: const Locale('ar'),
+        );
 
-      // The empty state was really built, so the checks below mean something.
-      expect(find.text('لا توجد سجلات حضور'), findsOneWidget);
-      expect(find.text('أنت خارج نطاق العمل'), findsNothing);
-      expect(find.text('أنت خارج نطاق الفروع المعتمدة'), findsNothing);
-      expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
-    });
+        // The empty state was really built, so the checks below mean something.
+        expect(find.text('لا توجد سجلات حضور'), findsOneWidget);
+        expect(find.text('أنت خارج نطاق العمل'), findsNothing);
+        expect(find.text('أنت خارج نطاق الفروع المعتمدة'), findsNothing);
+        expect(
+          find.byKey(const Key('attendance_recheck_button')),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets('the delegate himself still sees the zone section', (
       tester,
@@ -1015,7 +1027,50 @@ void main() {
       // its text are there for the delegate.
       expect(find.text('لا توجد سجلات حضور'), findsOneWidget);
       expect(find.text('أنت خارج نطاق العمل'), findsOneWidget);
-      expect(find.byKey(const Key('attendance_recheck_button')), findsOneWidget);
+      expect(
+        find.byKey(const Key('attendance_recheck_button')),
+        findsOneWidget,
+      );
+    });
+
+    // TAS-1082: before GPS consent no position is read, so the card says
+    // consent is missing and offers the consent screen, never «outside».
+    testWidgets('no GPS consent: consent state, not «outside» (TAS-1082)', (
+      tester,
+    ) async {
+      EmployeeConsentGate.debugAllowTracking = false;
+      AttendanceScreen.debugRunZoneCheckInTests = true;
+      addTearDown(() {
+        EmployeeConsentGate.debugAllowTracking = true;
+        AttendanceScreen.debugRunZoneCheckInTests = false;
+      });
+      mockAttendanceRepository.mockPaginatedItems = const [];
+      // One branch with coordinates, so the tab runs its silent zone check.
+      final db = FakeFirebaseFirestore();
+      await db.doc('branches/b1').set({
+        'branchName': 'Fake Branch Alpha',
+        'latitude': 30.05,
+        'longitude': 31.3,
+        'organizationUID': 'org1',
+      });
+      await pumpAs(
+        tester,
+        chainName: geofenceChain,
+        viewOnly: false,
+        locale: const Locale('ar'),
+        branchesLoader: ChainBranchesLoader(db),
+      );
+
+      final ar = AppLocalizationsAr();
+      expect(find.text(ar.employeeConsentLimitedTitle), findsOneWidget);
+      expect(find.text(ar.employeeConsentGpsPaused), findsWidgets);
+      expect(find.text('أنت خارج نطاق العمل'), findsNothing);
+      expect(find.text(ar.attLocationUnknown), findsNothing);
+      expect(
+        find.byKey(const Key('attendance_consent_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('attendance_recheck_button')), findsNothing);
     });
 
     testWidgets('viewOnly + QR chain + empty log: no «scan the QR» hint', (
@@ -1048,41 +1103,43 @@ void main() {
   // another chain from the status card.
   group('change chain next to the zone status (TAS-681)', () {
     Delegate inChain(String org, String name) => Delegate(
-          uid: 'd-$org',
-          firstName: 'Test',
-          middleName: 'User',
-          lastName: 'Name',
-          fullName: 'Test User Name',
-          nationalityID: '1234567890',
-          motherName: 'Mother Name',
-          city: 'City',
-          phoneNumber: '1234567890',
-          gender: DelegateGender.female,
-          position: DelegatePosition.promoter,
-          birthDate: DateTime(1990, 1, 1),
-          organizationUID: org,
-          organizationName: name,
-          companyUID: 'comp1',
-          companyName: 'Comp Name',
-          status: DelegateStatus.active,
-          delegatePublicId: 'DEL-123',
-          allReceiptCodes: const [],
-          createdAt: DateTime(2020, 1, 1),
-          createdBy: 'admin',
-          hasPendingUpdate: false,
-          isDeductedFromCompany: false,
-          isPrinted: false,
-          isProfileComplete: true,
-          numberOfDocuments: 0,
-          paymentAmount: 0,
-          version: 1,
-          documents: const [],
-        );
+      uid: 'd-$org',
+      firstName: 'Test',
+      middleName: 'User',
+      lastName: 'Name',
+      fullName: 'Test User Name',
+      nationalityID: '1234567890',
+      motherName: 'Mother Name',
+      city: 'City',
+      phoneNumber: '1234567890',
+      gender: DelegateGender.female,
+      position: DelegatePosition.promoter,
+      birthDate: DateTime(1990, 1, 1),
+      organizationUID: org,
+      organizationName: name,
+      companyUID: 'comp1',
+      companyName: 'Comp Name',
+      status: DelegateStatus.active,
+      delegatePublicId: 'DEL-123',
+      allReceiptCodes: const [],
+      createdAt: DateTime(2020, 1, 1),
+      createdBy: 'admin',
+      hasPendingUpdate: false,
+      isDeductedFromCompany: false,
+      isPrinted: false,
+      isProfileComplete: true,
+      numberOfDocuments: 0,
+      paymentAmount: 0,
+      version: 1,
+      documents: const [],
+    );
 
-    Future<void> pumpChains(WidgetTester tester,
-        {required List<Delegate> memberships,
-        VoidCallback? onSwitchChain,
-        FakeAttendanceTracking? tracking}) async {
+    Future<void> pumpChains(
+      WidgetTester tester, {
+      required List<Delegate> memberships,
+      VoidCallback? onSwitchChain,
+      FakeAttendanceTracking? tracking,
+    }) async {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1104,11 +1161,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('several chains: «غيّر السلسلة» opens the picker', (tester) async {
+    testWidgets('several chains: «غيّر السلسلة» opens the picker', (
+      tester,
+    ) async {
       var opened = 0;
       await pumpChains(
         tester,
-        memberships: [inChain('orgB', 'جملة ماركت'), inChain('orgA', 'فتح الله ماركت')],
+        memberships: [
+          inChain('orgB', 'جملة ماركت'),
+          inChain('orgA', 'فتح الله ماركت'),
+        ],
         onSwitchChain: () => opened++,
       );
       final button = find.byKey(const Key('attendance_switch_chain_button'));
@@ -1118,7 +1180,9 @@ void main() {
       expect(opened, 1);
     });
 
-    testWidgets('open shift: no button (the shift would stay open)', (tester) async {
+    testWidgets('open shift: no button (the shift would stay open)', (
+      tester,
+    ) async {
       mockAttendanceRepository.mockPaginatedItems = [
         Attendance(
           id: 'open-1',
@@ -1130,11 +1194,17 @@ void main() {
       ];
       await pumpChains(
         tester,
-        memberships: [inChain('orgB', 'جملة ماركت'), inChain('orgA', 'فتح الله ماركت')],
+        memberships: [
+          inChain('orgB', 'جملة ماركت'),
+          inChain('orgA', 'فتح الله ماركت'),
+        ],
         onSwitchChain: () {},
         tracking: FakeAttendanceTracking(isTracking: true),
       );
-      expect(find.byKey(const Key('attendance_switch_chain_button')), findsNothing);
+      expect(
+        find.byKey(const Key('attendance_switch_chain_button')),
+        findsNothing,
+      );
     });
 
     testWidgets('one chain: no button', (tester) async {
@@ -1143,7 +1213,10 @@ void main() {
         memberships: [inChain('orgB', 'جملة ماركت')],
         onSwitchChain: () {},
       );
-      expect(find.byKey(const Key('attendance_switch_chain_button')), findsNothing);
+      expect(
+        find.byKey(const Key('attendance_switch_chain_button')),
+        findsNothing,
+      );
     });
   });
 }

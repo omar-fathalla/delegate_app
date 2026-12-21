@@ -71,8 +71,9 @@ class _AppPhotoImageState extends State<AppPhotoImage> {
     });
     if (cached != null) return;
 
-    final file =
-        kIsWeb ? null : await PhotoCacheManager.resolveLocalPhotoFile(requested);
+    final file = kIsWeb
+        ? null
+        : await PhotoCacheManager.resolveLocalPhotoFile(requested);
     String? remote;
     if ((file == null || !file.existsSync()) &&
         StorageMediaRef.isStoragePath(requested)) {
@@ -103,9 +104,13 @@ class _AppPhotoImageState extends State<AppPhotoImage> {
 
     Widget content;
     final isAsset = widget.photoUrl.startsWith('assets/');
-    final directNetwork = widget.photoUrl.startsWith('http://') || widget.photoUrl.startsWith('https://');
+    final directNetwork =
+        widget.photoUrl.startsWith('http://') ||
+        widget.photoUrl.startsWith('https://');
     final isNetwork = directNetwork || _resolvedRemoteUrl != null;
-    final networkUrl = directNetwork ? widget.photoUrl : (_resolvedRemoteUrl ?? widget.photoUrl);
+    final networkUrl = directNetwork
+        ? widget.photoUrl
+        : (_resolvedRemoteUrl ?? widget.photoUrl);
     // A Storage path is a stable cache key; its download URL may change.
     final cacheKey = directNetwork ? null : widget.photoUrl;
 
@@ -144,38 +149,39 @@ class _AppPhotoImageState extends State<AppPhotoImage> {
         );
       } else {
         content = CachedNetworkImage(
-        imageUrl: networkUrl,
-        cacheKey: cacheKey,
-        cacheManager: PhotoCacheManager.instance,
-        width: widget.width,
-        height: widget.height,
-        fit: widget.fit,
-        memCacheWidth: widget.isThumbnail ? 350 : null,
-        memCacheHeight: widget.isThumbnail ? 350 : null,
-        maxHeightDiskCache: widget.isThumbnail ? 600 : 1800,
-        maxWidthDiskCache: widget.isThumbnail ? 600 : 1800,
-        placeholder: (context, url) => _loadingSkeleton(),
-        errorWidget: (context, url, error) {
-          // Fallback to basic Image.network in case custom cache manager had a transient issue
-          return Image.network(
-            networkUrl,
-            width: widget.width,
-            height: widget.height,
-            fit: widget.fit,
-            loadingBuilder: (context, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              return _loadingSkeleton();
-            },
-            errorBuilder: (context, error, stackTrace) =>
-                widget.errorWidget ?? _defaultErrorWidget(colorScheme),
-          );
-        },
-      );
+          imageUrl: networkUrl,
+          cacheKey: cacheKey,
+          cacheManager: PhotoCacheManager.instance,
+          width: widget.width,
+          height: widget.height,
+          fit: widget.fit,
+          memCacheWidth: widget.isThumbnail ? 350 : null,
+          memCacheHeight: widget.isThumbnail ? 350 : null,
+          maxHeightDiskCache: widget.isThumbnail ? 600 : 1800,
+          maxWidthDiskCache: widget.isThumbnail ? 600 : 1800,
+          placeholder: (context, url) => _loadingSkeleton(),
+          errorWidget: (context, url, error) {
+            // Fallback to basic Image.network in case custom cache manager had a transient issue
+            return Image.network(
+              networkUrl,
+              width: widget.width,
+              height: widget.height,
+              fit: widget.fit,
+              loadingBuilder: (context, child, loadingProgress) {
+                if (loadingProgress == null) return child;
+                return _loadingSkeleton();
+              },
+              errorBuilder: (context, error, stackTrace) =>
+                  widget.errorWidget ?? _defaultErrorWidget(colorScheme),
+            );
+          },
+        );
       }
     } else {
       if (_isCheckingLocal) {
         content = _loadingSkeleton();
-      } else if (_resolvedLocalFile != null && _resolvedLocalFile!.existsSync()) {
+      } else if (_resolvedLocalFile != null &&
+          _resolvedLocalFile!.existsSync()) {
         content = Image.file(
           _resolvedLocalFile!,
           width: widget.width,
@@ -190,10 +196,7 @@ class _AppPhotoImageState extends State<AppPhotoImage> {
     }
 
     if (widget.borderRadius != null) {
-      return ClipRRect(
-        borderRadius: widget.borderRadius!,
-        child: content,
-      );
+      return ClipRRect(borderRadius: widget.borderRadius!, child: content);
     }
 
     return content;

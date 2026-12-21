@@ -16,12 +16,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockCreatePenaltyUseCase extends Mock implements CreatePenaltyUseCase {}
-class MockGetCompanyPenaltiesUseCase extends Mock implements GetCompanyPenaltiesUseCase {}
-class MockGetDelegatePenaltiesUseCase extends Mock implements GetDelegatePenaltiesUseCase {}
-class MockGetAllPenaltiesUseCase extends Mock implements GetAllPenaltiesUseCase {}
+
+class MockGetCompanyPenaltiesUseCase extends Mock
+    implements GetCompanyPenaltiesUseCase {}
+
+class MockGetDelegatePenaltiesUseCase extends Mock
+    implements GetDelegatePenaltiesUseCase {}
+
+class MockGetAllPenaltiesUseCase extends Mock
+    implements GetAllPenaltiesUseCase {}
+
 class MockPenaltyRepository extends Mock implements PenaltyRepository {}
 
 class FakePenaltyEntity extends Fake implements PenaltyEntity {}
+
 class MockFile extends Mock implements File {}
 
 void main() {
@@ -113,12 +121,14 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyLoadingState, PenaltyLoadedState] with delegate personal totals',
       build: () {
-        when(() => mockGetDelegatePenaltiesUseCase(
-              delegateId: any(named: 'delegateId'),
-              companyId: any(named: 'companyId'),
-              phoneNumber: any(named: 'phoneNumber'),
-              fullName: any(named: 'fullName'),
-            )).thenAnswer((_) async => Right([tPenaltyEntity]));
+        when(
+          () => mockGetDelegatePenaltiesUseCase(
+            delegateId: any(named: 'delegateId'),
+            companyId: any(named: 'companyId'),
+            phoneNumber: any(named: 'phoneNumber'),
+            fullName: any(named: 'fullName'),
+          ),
+        ).thenAnswer((_) async => Right([tPenaltyEntity]));
         return bloc;
       },
       act: (bloc) => bloc.add(LoadDelegatePenaltiesEvent(tDelegate)),
@@ -134,12 +144,14 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyLoadingState, PenaltyErrorState] when fails',
       build: () {
-        when(() => mockGetDelegatePenaltiesUseCase(
-              delegateId: any(named: 'delegateId'),
-              companyId: any(named: 'companyId'),
-              phoneNumber: any(named: 'phoneNumber'),
-              fullName: any(named: 'fullName'),
-            )).thenAnswer((_) async => const Left(ServerFailure('Failed')));
+        when(
+          () => mockGetDelegatePenaltiesUseCase(
+            delegateId: any(named: 'delegateId'),
+            companyId: any(named: 'companyId'),
+            phoneNumber: any(named: 'phoneNumber'),
+            fullName: any(named: 'fullName'),
+          ),
+        ).thenAnswer((_) async => const Left(ServerFailure('Failed')));
         return bloc;
       },
       act: (bloc) => bloc.add(LoadDelegatePenaltiesEvent(tDelegate)),
@@ -154,14 +166,16 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyLoadingState, PenaltyLoadedState] when successful',
       build: () {
-        when(() => mockGetCompanyPenaltiesUseCase(any()))
-            .thenAnswer((_) async => Right([tPenaltyEntity]));
+        when(
+          () => mockGetCompanyPenaltiesUseCase(any()),
+        ).thenAnswer((_) async => Right([tPenaltyEntity]));
         return bloc;
       },
       act: (bloc) => bloc.add(const LoadCompanyPenaltiesEvent('company_123')),
       expect: () => [
         isA<PenaltyLoadingState>(),
-        isA<PenaltyLoadedState>().having((s) => s.penalties, 'penalties', [tPenaltyEntity])
+        isA<PenaltyLoadedState>()
+            .having((s) => s.penalties, 'penalties', [tPenaltyEntity])
             .having((s) => s.totalFineAmount, 'totalFineAmount', 50.0)
             .having((s) => s.deductedAmount, 'deductedAmount', 0.0),
       ],
@@ -170,8 +184,9 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyLoadingState, PenaltyErrorState] when fails',
       build: () {
-        when(() => mockGetCompanyPenaltiesUseCase(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('Error')));
+        when(
+          () => mockGetCompanyPenaltiesUseCase(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('Error')));
         return bloc;
       },
       act: (bloc) => bloc.add(const LoadCompanyPenaltiesEvent('company_123')),
@@ -186,14 +201,16 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyLoadingState, PenaltyLoadedState] when successful',
       build: () {
-        when(() => mockGetAllPenaltiesUseCase())
-            .thenAnswer((_) async => Right([tPenaltyEntity]));
+        when(
+          () => mockGetAllPenaltiesUseCase(),
+        ).thenAnswer((_) async => Right([tPenaltyEntity]));
         return bloc;
       },
       act: (bloc) => bloc.add(LoadAllPenaltiesEvent()),
       expect: () => [
         isA<PenaltyLoadingState>(),
-        isA<PenaltyLoadedState>().having((s) => s.penalties, 'penalties', [tPenaltyEntity])
+        isA<PenaltyLoadedState>()
+            .having((s) => s.penalties, 'penalties', [tPenaltyEntity])
             .having((s) => s.totalFineAmount, 'totalFineAmount', 50.0)
             .having((s) => s.deductedAmount, 'deductedAmount', 0.0),
       ],
@@ -204,21 +221,24 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyLoadingState, PenaltyActionSuccessState] when creation is successful',
       build: () {
-        when(() => mockCreatePenaltyUseCase(any()))
-            .thenAnswer((_) async => const Right(unit));
+        when(
+          () => mockCreatePenaltyUseCase(any()),
+        ).thenAnswer((_) async => const Right(unit));
         return bloc;
       },
-      act: (bloc) => bloc.add(CreatePenaltyRequestedEvent(
-        penalty: tPenaltyEntity,
-        evidenceFilesToUpload: const [],
-      )),
+      act: (bloc) => bloc.add(
+        CreatePenaltyRequestedEvent(
+          penalty: tPenaltyEntity,
+          evidenceFilesToUpload: const [],
+        ),
+      ),
       expect: () => [
         isA<PenaltyLoadingState>(),
         isA<PenaltyActionSuccessState>(),
       ],
       verify: (_) {
         verify(() => mockCreatePenaltyUseCase(any())).called(1);
-      }
+      },
     );
 
     final mockFile = MockFile();
@@ -231,26 +251,38 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should upload files and emit success state',
       build: () {
-        when(() => mockPenaltyRepository.uploadEvidenceFile(
-                file: any(named: 'file'), penaltyId: any(named: 'penaltyId'), companyId: any(named: 'companyId')))
-            .thenAnswer((_) async => const Right(tEvidenceFile));
-        when(() => mockCreatePenaltyUseCase(any()))
-            .thenAnswer((_) async => const Right(unit));
+        when(
+          () => mockPenaltyRepository.uploadEvidenceFile(
+            file: any(named: 'file'),
+            penaltyId: any(named: 'penaltyId'),
+            companyId: any(named: 'companyId'),
+          ),
+        ).thenAnswer((_) async => const Right(tEvidenceFile));
+        when(
+          () => mockCreatePenaltyUseCase(any()),
+        ).thenAnswer((_) async => const Right(unit));
         return bloc;
       },
-      act: (bloc) => bloc.add(CreatePenaltyRequestedEvent(
-        penalty: tPenaltyEntity,
-        evidenceFilesToUpload: [mockFile],
-      )),
+      act: (bloc) => bloc.add(
+        CreatePenaltyRequestedEvent(
+          penalty: tPenaltyEntity,
+          evidenceFilesToUpload: [mockFile],
+        ),
+      ),
       expect: () => [
         isA<PenaltyLoadingState>(),
         isA<PenaltyActionSuccessState>(),
       ],
       verify: (_) {
-        verify(() => mockPenaltyRepository.uploadEvidenceFile(
-            file: any(named: 'file'), penaltyId: any(named: 'penaltyId'), companyId: any(named: 'companyId'))).called(1);
+        verify(
+          () => mockPenaltyRepository.uploadEvidenceFile(
+            file: any(named: 'file'),
+            penaltyId: any(named: 'penaltyId'),
+            companyId: any(named: 'companyId'),
+          ),
+        ).called(1);
         verify(() => mockCreatePenaltyUseCase(any())).called(1);
-      }
+      },
     );
   });
 
@@ -258,41 +290,45 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyActionSuccessState] when status update is successful',
       build: () {
-        when(() => mockPenaltyRepository.updatePenaltyStatus(
-              penaltyId: any(named: 'penaltyId'),
-              status: any(named: 'status'),
-              rejectionReason: any(named: 'rejectionReason'),
-              reviewerName: any(named: 'reviewerName'),
-            )).thenAnswer((_) async => const Right(unit));
+        when(
+          () => mockPenaltyRepository.updatePenaltyStatus(
+            penaltyId: any(named: 'penaltyId'),
+            status: any(named: 'status'),
+            rejectionReason: any(named: 'rejectionReason'),
+            reviewerName: any(named: 'reviewerName'),
+          ),
+        ).thenAnswer((_) async => const Right(unit));
         return bloc;
       },
-      act: (bloc) => bloc.add(const UpdatePenaltyStatusEvent(
-        penaltyId: 'test_id',
-        status: PenaltyStatus.deducted,
-      )),
-      expect: () => [
-        isA<PenaltyActionSuccessState>(),
-      ],
+      act: (bloc) => bloc.add(
+        const UpdatePenaltyStatusEvent(
+          penaltyId: 'test_id',
+          status: PenaltyStatus.deducted,
+        ),
+      ),
+      expect: () => [isA<PenaltyActionSuccessState>()],
     );
 
     blocTest<PenaltyBloc, PenaltyState>(
       'should emit [PenaltyErrorState] when status update fails',
       build: () {
-        when(() => mockPenaltyRepository.updatePenaltyStatus(
-              penaltyId: any(named: 'penaltyId'),
-              status: any(named: 'status'),
-              rejectionReason: any(named: 'rejectionReason'),
-              reviewerName: any(named: 'reviewerName'),
-            )).thenAnswer((_) async => const Left(ServerFailure('Error')));
+        when(
+          () => mockPenaltyRepository.updatePenaltyStatus(
+            penaltyId: any(named: 'penaltyId'),
+            status: any(named: 'status'),
+            rejectionReason: any(named: 'rejectionReason'),
+            reviewerName: any(named: 'reviewerName'),
+          ),
+        ).thenAnswer((_) async => const Left(ServerFailure('Error')));
         return bloc;
       },
-      act: (bloc) => bloc.add(const UpdatePenaltyStatusEvent(
-        penaltyId: 'test_id',
-        status: PenaltyStatus.deducted,
-      )),
-      expect: () => [
-        isA<PenaltyErrorState>(),
-      ],
+      act: (bloc) => bloc.add(
+        const UpdatePenaltyStatusEvent(
+          penaltyId: 'test_id',
+          status: PenaltyStatus.deducted,
+        ),
+      ),
+      expect: () => [isA<PenaltyErrorState>()],
     );
   });
 
@@ -333,11 +369,13 @@ void main() {
     blocTest<PenaltyBloc, PenaltyState>(
       'loads only the user\'s own penalties by uid, company and phone',
       build: () {
-        when(() => mockPenaltyRepository.getOwnPenalties(
-              uid: any(named: 'uid'),
-              companyId: any(named: 'companyId'),
-              phoneNumber: any(named: 'phoneNumber'),
-            )).thenAnswer((_) async => Right([tPenaltyEntity]));
+        when(
+          () => mockPenaltyRepository.getOwnPenalties(
+            uid: any(named: 'uid'),
+            companyId: any(named: 'companyId'),
+            phoneNumber: any(named: 'phoneNumber'),
+          ),
+        ).thenAnswer((_) async => Right([tPenaltyEntity]));
         return bloc;
       },
       act: (bloc) => bloc.add(LoadOwnPenaltiesEvent(tHr)),
@@ -348,27 +386,33 @@ void main() {
             .having((s) => s.totalFineAmount, 'totalFineAmount', 50.0),
       ],
       verify: (_) {
-        verify(() => mockPenaltyRepository.getOwnPenalties(
-              uid: 'seed-fake-hr-006',
-              companyId: 'company_123',
-              phoneNumber: '01000000006',
-            )).called(1);
+        verify(
+          () => mockPenaltyRepository.getOwnPenalties(
+            uid: 'seed-fake-hr-006',
+            companyId: 'company_123',
+            phoneNumber: '01000000006',
+          ),
+        ).called(1);
         verifyNever(() => mockGetAllPenaltiesUseCase());
-        verifyNever(() => mockGetCompanyPenaltiesUseCase(
-              any(),
-              organizationId: any(named: 'organizationId'),
-            ));
+        verifyNever(
+          () => mockGetCompanyPenaltiesUseCase(
+            any(),
+            organizationId: any(named: 'organizationId'),
+          ),
+        );
       },
     );
 
     blocTest<PenaltyBloc, PenaltyState>(
       'emits an error state when the own query fails',
       build: () {
-        when(() => mockPenaltyRepository.getOwnPenalties(
-              uid: any(named: 'uid'),
-              companyId: any(named: 'companyId'),
-              phoneNumber: any(named: 'phoneNumber'),
-            )).thenAnswer((_) async => const Left(ServerFailure('Error')));
+        when(
+          () => mockPenaltyRepository.getOwnPenalties(
+            uid: any(named: 'uid'),
+            companyId: any(named: 'companyId'),
+            phoneNumber: any(named: 'phoneNumber'),
+          ),
+        ).thenAnswer((_) async => const Left(ServerFailure('Error')));
         return bloc;
       },
       act: (bloc) => bloc.add(LoadOwnPenaltiesEvent(tHr)),

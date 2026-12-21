@@ -6,13 +6,16 @@ import 'package:delegate_app/core/usecases/usecase.dart';
 import '../entities/captured_photo.dart';
 import '../repositories/photo_permission_repository.dart';
 
-class UploadCapturedPhoto implements UseCase<CapturedPhoto, UploadCapturedPhotoParams> {
+class UploadCapturedPhoto
+    implements UseCase<CapturedPhoto, UploadCapturedPhotoParams> {
   final PhotoPermissionRepository repository;
 
   UploadCapturedPhoto(this.repository);
 
   @override
-  Future<Either<Failure, CapturedPhoto>> call(UploadCapturedPhotoParams params) {
+  Future<Either<Failure, CapturedPhoto>> call(
+    UploadCapturedPhotoParams params,
+  ) {
     return repository.uploadPhoto(
       organizationUID: params.organizationUID,
       companyUID: params.companyUID,
@@ -88,22 +91,22 @@ class UploadCapturedPhotoParams extends Equatable {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        companyName,
-        companyCode,
-        permissionId,
-        branchId,
-        branchName,
-        delegateUID,
-        delegateName,
-        imageFile,
-        comment,
-        latitude,
-        longitude,
-        capturedAt,
-        timeTrusted,
-        watermarkFailed,
-        photoId,
-      ];
+    organizationUID,
+    companyUID,
+    companyName,
+    companyCode,
+    permissionId,
+    branchId,
+    branchName,
+    delegateUID,
+    delegateName,
+    imageFile,
+    comment,
+    latitude,
+    longitude,
+    capturedAt,
+    timeTrusted,
+    watermarkFailed,
+    photoId,
+  ];
 }

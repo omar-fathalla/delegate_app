@@ -30,21 +30,19 @@ void main() {
       createdAt: DateTime.now(),
       createdBy: 'admin1',
       temporaryPassword: 'temp',
-    )
+    ),
   ];
 
-  test(
-    'should get admins from the repository',
-    () async {
-      // arrange
-      when(() => mockAdminRepository.getAdmins())
-          .thenAnswer((_) async => Right(tAdmins));
-      // act
-      final result = await usecase(NoParams());
-      // assert
-      expect(result, Right(tAdmins));
-      verify(() => mockAdminRepository.getAdmins()).called(1);
-      verifyNoMoreInteractions(mockAdminRepository);
-    },
-  );
+  test('should get admins from the repository', () async {
+    // arrange
+    when(
+      () => mockAdminRepository.getAdmins(),
+    ).thenAnswer((_) async => Right(tAdmins));
+    // act
+    final result = await usecase(NoParams());
+    // assert
+    expect(result, Right(tAdmins));
+    verify(() => mockAdminRepository.getAdmins()).called(1);
+    verifyNoMoreInteractions(mockAdminRepository);
+  });
 }

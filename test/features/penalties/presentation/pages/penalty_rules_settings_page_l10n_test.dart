@@ -338,9 +338,7 @@ void main() {
       for (final scale in const [1.0, 1.3]) {
         final name = '${locale.languageCode}, ${width.toInt()}dp, x$scale';
 
-        testWidgets('rule card keeps delete reachable ($name)', (
-          tester,
-        ) async {
+        testWidgets('rule card keeps delete reachable ($name)', (tester) async {
           await pumpPhone(tester, locale, width: width, textScale: scale);
           expect(tester.takeException(), isNull);
           expect(find.text(l10n.catDataMissing), findsOneWidget);
@@ -361,29 +359,23 @@ void main() {
     }
 
     for (final scale in const [1.0, 1.3]) {
-      testWidgets(
-        'dialog amount labels are not cut at 360dp, x$scale '
-        '(${locale.languageCode})',
-        (tester) async {
-          await pumpPhone(tester, locale, width: 360, textScale: scale);
-          await tester.tap(find.byType(FloatingActionButton));
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          for (final label in [
-            l10n.prsFirstFineLabel,
-            l10n.prsRepeatFineLabel,
-          ]) {
-            final paragraph = tester.renderObject<RenderParagraph>(
-              find.text(label).first,
-            );
-            expect(
-              paragraph.didExceedMaxLines,
-              isFalse,
-              reason: '"$label" is cut',
-            );
-          }
-        },
-      );
+      testWidgets('dialog amount labels are not cut at 360dp, x$scale '
+          '(${locale.languageCode})', (tester) async {
+        await pumpPhone(tester, locale, width: 360, textScale: scale);
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final label in [l10n.prsFirstFineLabel, l10n.prsRepeatFineLabel]) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label).first,
+          );
+          expect(
+            paragraph.didExceedMaxLines,
+            isFalse,
+            reason: '"$label" is cut',
+          );
+        }
+      });
     }
   }
 }

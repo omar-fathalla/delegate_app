@@ -24,12 +24,12 @@ class LoadNotifications extends NotificationEvent {
 
   @override
   List<Object?> get props => [
-        delegateUid,
-        organizationId,
-        phoneNumber,
-        userRole,
-        accountCreatedAt,
-      ];
+    delegateUid,
+    organizationId,
+    phoneNumber,
+    userRole,
+    accountCreatedAt,
+  ];
 }
 
 class SubscribeToUnreadCount extends NotificationEvent {
@@ -49,12 +49,12 @@ class SubscribeToUnreadCount extends NotificationEvent {
 
   @override
   List<Object?> get props => [
-        delegateUid,
-        organizationId,
-        phoneNumber,
-        userRole,
-        accountCreatedAt,
-      ];
+    delegateUid,
+    organizationId,
+    phoneNumber,
+    userRole,
+    accountCreatedAt,
+  ];
 }
 
 class UnreadCountUpdated extends NotificationEvent {
@@ -80,7 +80,12 @@ class MarkAsRead extends NotificationEvent {
   });
 
   @override
-  List<Object?> get props => [notificationId, delegateUid, organizationId, phoneNumber];
+  List<Object?> get props => [
+    notificationId,
+    delegateUid,
+    organizationId,
+    phoneNumber,
+  ];
 }
 
 class MarkAllAsRead extends NotificationEvent {
@@ -100,8 +105,12 @@ class MarkAllAsRead extends NotificationEvent {
   });
 
   @override
-  List<Object?> get props =>
-      [delegateUid, organizationId, phoneNumber, notificationIds];
+  List<Object?> get props => [
+    delegateUid,
+    organizationId,
+    phoneNumber,
+    notificationIds,
+  ];
 }
 
 class DeleteNotificationRequested extends NotificationEvent {
@@ -118,7 +127,12 @@ class DeleteNotificationRequested extends NotificationEvent {
   });
 
   @override
-  List<Object?> get props => [notificationId, delegateUid, organizationId, phoneNumber];
+  List<Object?> get props => [
+    notificationId,
+    delegateUid,
+    organizationId,
+    phoneNumber,
+  ];
 }
 
 class DeleteAllNotificationsRequested extends NotificationEvent {
@@ -135,10 +149,13 @@ class DeleteAllNotificationsRequested extends NotificationEvent {
   });
 
   @override
-  List<Object?> get props => [delegateUid, organizationId, phoneNumber, notificationIds];
+  List<Object?> get props => [
+    delegateUid,
+    organizationId,
+    phoneNumber,
+    notificationIds,
+  ];
 }
-
-
 
 /// TAS-661: the screen showed [NotificationLoaded.deleteResult] with this
 /// id; the bloc clears it so it is not shown again.

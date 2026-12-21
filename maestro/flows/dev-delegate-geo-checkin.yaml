@@ -19,6 +19,18 @@ appId: com.tashil.delegate.dev
 - assertNotVisible: ".*أنت خارج نطاق العمل.*"
 
 - tapOn: "تسجيل الحضور"
+# TAS-1086: the seed «Fake Branch Alpha» is 14 m from «Fake Branch Beta»,
+# so the GPS is inside both and the app asks which branch in a sheet
+# (tiles «<branch>\n<distance>»; the zone card shows the name alone).
+# Wait for the sheet or the result, then pick Beta if asked.
+- extendedWaitUntil:
+    visible: ".*تم تسجيل الحضور بنجاح.*|Fake Branch Beta\\n.*"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Fake Branch Beta\\n.*"
+    commands:
+      - tapOn: "Fake Branch Beta\\n.*"
 - extendedWaitUntil:
     visible: ".*تم تسجيل الحضور بنجاح.*"
     timeout: 60000

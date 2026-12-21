@@ -59,9 +59,9 @@ Future<void> _pump(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(scale),
-        ),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(scale)),
         child: child!,
       ),
       home: Scaffold(
@@ -107,8 +107,11 @@ void main() {
 
         final button = tester.getRect(find.byKey(_button));
         final card = tester.getRect(find.byType(DelegateTrackingCard));
-        expect(button.overlaps(card), isFalse,
-            reason: 'button $button overlaps card $card');
+        expect(
+          button.overlaps(card),
+          isFalse,
+          reason: 'button $button overlaps card $card',
+        );
         expect(button.bottom, lessThanOrEqualTo(card.top));
 
         final controls = tester.getRect(
@@ -117,10 +120,16 @@ void main() {
         final legend = tester.getRect(
           find.byKey(const ValueKey('tracking-map-legend')),
         );
-        expect(button.overlaps(controls), isFalse,
-            reason: 'button $button overlaps controls $controls');
-        expect(button.overlaps(legend), isFalse,
-            reason: 'button $button overlaps legend $legend');
+        expect(
+          button.overlaps(controls),
+          isFalse,
+          reason: 'button $button overlaps controls $controls',
+        );
+        expect(
+          button.overlaps(legend),
+          isFalse,
+          reason: 'button $button overlaps legend $legend',
+        );
 
         await _drain(tester);
       });
@@ -150,8 +159,11 @@ void main() {
           tester.renderObject(find.byType(DelegateTrackingCard)).parent ==
               target;
     });
-    expect(hitColumn, isFalse,
-        reason: 'the button row must not swallow taps meant for the map');
+    expect(
+      hitColumn,
+      isFalse,
+      reason: 'the button row must not swallow taps meant for the map',
+    );
 
     await _drain(tester);
   });

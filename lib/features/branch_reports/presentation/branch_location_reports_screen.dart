@@ -10,6 +10,7 @@ import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
 import 'package:delegate_app/features/branch_reports/domain/branch_location_report.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations.dart';
 
 /// Texts of the reviewer screen (TAS-397).
 abstract final class BranchReportsScreenTexts {
@@ -121,7 +122,9 @@ class BranchLocationReportsScreen extends StatelessWidget {
           );
     if (!showAppBar) return body;
     return Scaffold(
-      appBar: AppBar(title: const Text(BranchReportsScreenTexts.title)),
+      appBar: AppBar(
+        title: Text(AppLocalizations.of(context)!.hrShellBranchReportsTitle),
+      ),
       body: body,
     );
   }
@@ -435,8 +438,9 @@ class BranchReportMapPage extends StatelessWidget {
           radius: report.branchRadius!,
           strokeWidth: 2,
           strokeColor: Theme.of(context).colorScheme.primary,
-          fillColor: Theme.of(context).colorScheme.primary
-              .withValues(alpha: 0.12),
+          fillColor: Theme.of(
+            context,
+          ).colorScheme.primary.withValues(alpha: 0.12),
         ),
     };
     return Scaffold(

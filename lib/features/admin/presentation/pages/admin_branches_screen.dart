@@ -54,19 +54,16 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
             if (!mounted) return;
             final orgs = snapshot.docs.map((doc) {
               final data = doc.data();
-              final name = data['name'] as String? ??
+              final name =
+                  data['name'] as String? ??
                   data['title'] as String? ??
                   data['orgName'] as String? ??
                   doc.id;
-              return {
-                'uid': doc.id,
-                'name': name,
-              };
+              return {'uid': doc.id, 'name': name};
             }).toList();
 
             orgs.sort(
-              (a, b) =>
-                  (a['name'] as String).compareTo(b['name'] as String),
+              (a, b) => (a['name'] as String).compareTo(b['name'] as String),
             );
 
             setState(() {
@@ -136,7 +133,11 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 48,
+                    color: colorScheme.error,
+                  ),
                   const SizedBox(height: 16),
                   Text(state.message, textAlign: TextAlign.center),
                   const SizedBox(height: 16),
@@ -158,21 +159,29 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
           final Map<String, List<BranchModel>> orgBranchesMap = {};
           final List<BranchModel> unassignedBranches = [];
 
-          final knownOrgUIDs = _organizations.map((o) => o['uid'] as String).toSet();
-          final knownOrgNames = _organizations.map((o) => (o['name'] as String).trim().toLowerCase()).toSet();
+          final knownOrgUIDs = _organizations
+              .map((o) => o['uid'] as String)
+              .toSet();
+          final knownOrgNames = _organizations
+              .map((o) => (o['name'] as String).trim().toLowerCase())
+              .toSet();
 
           for (final b in allBranches) {
             if (b.organizationUID != null &&
                 knownOrgUIDs.contains(b.organizationUID)) {
               orgBranchesMap.putIfAbsent(b.organizationUID!, () => []).add(b);
             } else if (b.organizationName != null &&
-                knownOrgNames.contains(b.organizationName!.trim().toLowerCase())) {
+                knownOrgNames.contains(
+                  b.organizationName!.trim().toLowerCase(),
+                )) {
               final matchingOrg = _organizations.firstWhere(
                 (o) =>
                     (o['name'] as String).trim().toLowerCase() ==
                     b.organizationName!.trim().toLowerCase(),
               );
-              orgBranchesMap.putIfAbsent(matchingOrg['uid'] as String, () => []).add(b);
+              orgBranchesMap
+                  .putIfAbsent(matchingOrg['uid'] as String, () => [])
+                  .add(b);
             } else {
               unassignedBranches.add(b);
             }
@@ -185,7 +194,8 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
             return name.contains(_searchQuery.toLowerCase());
           }).toList();
 
-          final bool showUnassignedCard = unassignedBranches.isNotEmpty &&
+          final bool showUnassignedCard =
+              unassignedBranches.isNotEmpty &&
               (_searchQuery.isEmpty ||
                   'فروع عامة غير مصنفة'.contains(_searchQuery.toLowerCase()));
 
@@ -250,7 +260,9 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                             gradient: LinearGradient(
                               colors: [
                                 colorScheme.primaryContainer,
-                                colorScheme.primaryContainer.withValues(alpha: 0.7),
+                                colorScheme.primaryContainer.withValues(
+                                  alpha: 0.7,
+                                ),
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
@@ -265,7 +277,9 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                     Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: colorScheme.primary.withValues(alpha: 0.15),
+                                        color: colorScheme.primary.withValues(
+                                          alpha: 0.15,
+                                        ),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Icon(
@@ -276,14 +290,16 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                     ),
                                     const SizedBox(width: 12),
                                     Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           '${_organizations.length}',
                                           style: GoogleFonts.cairo(
                                             fontSize: 22,
                                             fontWeight: FontWeight.bold,
-                                            color: colorScheme.onPrimaryContainer,
+                                            color:
+                                                colorScheme.onPrimaryContainer,
                                             height: 1.1,
                                           ),
                                         ),
@@ -291,7 +307,8 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                           'منظمة مسجلة',
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: colorScheme.onPrimaryContainer
+                                            color: colorScheme
+                                                .onPrimaryContainer
                                                 .withValues(alpha: 0.8),
                                           ),
                                         ),
@@ -303,7 +320,8 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                               Container(
                                 width: 1,
                                 height: 40,
-                                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.2),
+                                color: colorScheme.onPrimaryContainer
+                                    .withValues(alpha: 0.2),
                               ),
                               Expanded(
                                 child: Padding(
@@ -313,7 +331,9 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                       Container(
                                         padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
-                                          color: colorScheme.primary.withValues(alpha: 0.15),
+                                          color: colorScheme.primary.withValues(
+                                            alpha: 0.15,
+                                          ),
                                           shape: BoxShape.circle,
                                         ),
                                         child: Icon(
@@ -324,14 +344,16 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                       ),
                                       const SizedBox(width: 12),
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             '${allBranches.length}',
                                             style: GoogleFonts.cairo(
                                               fontSize: 22,
                                               fontWeight: FontWeight.bold,
-                                              color: colorScheme.onPrimaryContainer,
+                                              color: colorScheme
+                                                  .onPrimaryContainer,
                                               height: 1.1,
                                             ),
                                           ),
@@ -339,7 +361,8 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                             'إجمالي الفروع',
                                             style: TextStyle(
                                               fontSize: 12,
-                                              color: colorScheme.onPrimaryContainer
+                                              color: colorScheme
+                                                  .onPrimaryContainer
                                                   .withValues(alpha: 0.8),
                                             ),
                                           ),
@@ -379,7 +402,9 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                           Icon(
                             Icons.corporate_fare_rounded,
                             size: 64,
-                            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.5,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -402,7 +427,8 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           // If unassigned card is shown, place it at index 0 or at the end
-                          if (showUnassignedCard && index == filteredOrgs.length) {
+                          if (showUnassignedCard &&
+                              index == filteredOrgs.length) {
                             return _buildUnassignedCard(
                               context,
                               colorScheme,
@@ -424,8 +450,9 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                                 side: BorderSide(
-                                  color: colorScheme.outlineVariant
-                                      .withValues(alpha: 0.4),
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.4,
+                                  ),
                                 ),
                               ),
                               child: InkWell(
@@ -459,8 +486,9 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                         height: 48,
                                         decoration: BoxDecoration(
                                           color: colorScheme.primaryContainer,
-                                          borderRadius:
-                                              BorderRadius.circular(14),
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
                                         ),
                                         child: Icon(
                                           Icons.corporate_fare_rounded,
@@ -487,14 +515,15 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                                vertical: 3,
-                                              ),
+                                                    horizontal: 10,
+                                                    vertical: 3,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: branchCount > 0
-                                                    ? colorScheme.secondaryContainer
+                                                    ? colorScheme
+                                                          .secondaryContainer
                                                     : colorScheme
-                                                        .surfaceContainerHighest,
+                                                          .surfaceContainerHighest,
                                                 borderRadius:
                                                     BorderRadius.circular(12),
                                               ),
@@ -507,9 +536,9 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                                                   fontWeight: FontWeight.w600,
                                                   color: branchCount > 0
                                                       ? colorScheme
-                                                          .onSecondaryContainer
+                                                            .onSecondaryContainer
                                                       : colorScheme
-                                                          .onSurfaceVariant,
+                                                            .onSurfaceVariant,
                                                 ),
                                               ),
                                             ),
@@ -528,7 +557,8 @@ class _AdminBranchesViewState extends State<_AdminBranchesView> {
                             ),
                           );
                         },
-                        childCount: filteredOrgs.length + (showUnassignedCard ? 1 : 0),
+                        childCount:
+                            filteredOrgs.length + (showUnassignedCard ? 1 : 0),
                       ),
                     ),
                   ),

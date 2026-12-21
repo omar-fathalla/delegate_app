@@ -40,7 +40,9 @@ void main() {
     );
   });
 
-  testWidgets('AdminMainScreen should initialize successfully', (WidgetTester tester) async {
+  testWidgets('AdminMainScreen should initialize successfully', (
+    WidgetTester tester,
+  ) async {
     // We only test constructor to avoid full DI container setup for UI tests
     final widget = AdminMainScreen(delegate: tDelegate);
     expect(widget.delegate, equals(tDelegate));

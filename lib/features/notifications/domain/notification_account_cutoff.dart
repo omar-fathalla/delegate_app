@@ -15,8 +15,9 @@ DateTime? notificationAccountCutoff({
   final clock = now ?? DateTime.now();
   DateTime? account = storedAccountCreatedAt;
   if (account == null && sessionCreatedAt != null) {
-    final isRecentLogin =
-        !sessionCreatedAt.isBefore(clock.subtract(recentSessionWindow));
+    final isRecentLogin = !sessionCreatedAt.isBefore(
+      clock.subtract(recentSessionWindow),
+    );
     if (!isRecentLogin) {
       account = sessionCreatedAt;
     }

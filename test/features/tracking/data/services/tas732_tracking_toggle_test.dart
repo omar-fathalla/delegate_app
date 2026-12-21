@@ -15,8 +15,10 @@ void main() {
 
   group('isTrackingEnabled default', () {
     DelegateTrackingSessionModel parse(Map<String, dynamic> extra) =>
-        DelegateTrackingSessionModel.fromJson(
-            {'delegateName': 'fake', ...extra}, 'seed-fake-tas732-d1');
+        DelegateTrackingSessionModel.fromJson({
+          'delegateName': 'fake',
+          ...extra,
+        }, 'seed-fake-tas732-d1');
 
     test('missing or null reads as on', () {
       expect(parse({}).isTrackingEnabled, isTrue);
@@ -49,15 +51,17 @@ void main() {
       service = DelegateTrackingService(
         firestore: db,
         auth: MockFirebaseAuth(
-            signedIn: true, mockUser: MockUser(uid: 'seed-fake-tas732-d1')),
+          signedIn: true,
+          mockUser: MockUser(uid: 'seed-fake-tas732-d1'),
+        ),
       );
     });
 
     Future<void> point() => service.updateLocationAndCheckGeofence(
-          delegateId: 'seed-fake-tas732-d1',
-          currentLat: 30.0001,
-          currentLng: 31.0001,
-        );
+      delegateId: 'seed-fake-tas732-d1',
+      currentLat: 30.0001,
+      currentLng: 31.0001,
+    );
 
     for (final entry in {
       'missing': <String, dynamic>{},
@@ -69,7 +73,10 @@ void main() {
         final d = (await doc().get()).data()!;
         expect(d['currentStatus'], 'inside');
         expect(d['currentDistanceMeters'], isA<num>());
-        expect((await doc().collection('breadcrumbs').get()).docs, hasLength(1));
+        expect(
+          (await doc().collection('breadcrumbs').get()).docs,
+          hasLength(1),
+        );
       });
     }
 
@@ -94,7 +101,9 @@ void main() {
       service = DelegateTrackingService(
         firestore: db,
         auth: MockFirebaseAuth(
-            signedIn: true, mockUser: MockUser(uid: 'seed-fake-tas732-auth')),
+          signedIn: true,
+          mockUser: MockUser(uid: 'seed-fake-tas732-auth'),
+        ),
       );
     });
 
@@ -154,8 +163,10 @@ void main() {
 
   group('trackingAuditScope', () {
     test('company staff log with company and organization', () {
-      expect(trackingAuditScope('co-1', 'org-1'),
-          {'companyUID': 'co-1', 'organizationUID': 'org-1'});
+      expect(trackingAuditScope('co-1', 'org-1'), {
+        'companyUID': 'co-1',
+        'organizationUID': 'org-1',
+      });
     });
 
     test('an organization admin logs with its organization only', () {
@@ -170,13 +181,20 @@ void main() {
   group('isTrackingPermissionDenied', () {
     test('only the rules refusal', () {
       expect(
-          isTrackingPermissionDenied(FirebaseException(
-              plugin: 'cloud_firestore', code: 'permission-denied')),
-          isTrue);
+        isTrackingPermissionDenied(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+        ),
+        isTrue,
+      );
       expect(
-          isTrackingPermissionDenied(
-              FirebaseException(plugin: 'cloud_firestore', code: 'unavailable')),
-          isFalse);
+        isTrackingPermissionDenied(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+        ),
+        isFalse,
+      );
       expect(isTrackingPermissionDenied(Exception('x')), isFalse);
     });
   });

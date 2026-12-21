@@ -11,11 +11,7 @@ class ImageUrlHelper {
   /// Returns a web-safe image URL.
   /// On Web: encodes and routes Firebase/GCS storage URLs through wsrv.nl proxy with optional dimensions.
   /// On Native (iOS/Android/Desktop): returns the original URL untouched.
-  static String getWebSafeUrl(
-    String? originalUrl, {
-    int? width,
-    int? height,
-  }) {
+  static String getWebSafeUrl(String? originalUrl, {int? width, int? height}) {
     if (originalUrl == null) return '';
     final trimmed = originalUrl.trim();
     if (trimmed.isEmpty) return '';
@@ -36,7 +32,8 @@ class ImageUrlHelper {
     }
 
     // Proxy Firebase Storage and Google Cloud Storage URLs to guarantee CORS headers
-    final isStorageUrl = trimmed.contains('firebasestorage.googleapis.com') ||
+    final isStorageUrl =
+        trimmed.contains('firebasestorage.googleapis.com') ||
         trimmed.contains('storage.googleapis.com') ||
         trimmed.contains('firebasestorage.app');
 

@@ -14,77 +14,79 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Delegate _sup() => Delegate(
-      uid: 'sup1',
-      firstName: 'مشرف',
-      middleName: '',
-      lastName: 'شركة',
-      fullName: 'مشرف شركة',
-      nationalityID: '29001010100011',
-      motherName: 'أم',
-      city: 'Cairo',
-      phoneNumber: '01000000011',
-      gender: DelegateGender.male,
-      position: DelegatePosition.supervisor,
-      birthDate: DateTime(1990, 1, 1),
-      organizationUID: 'o1',
-      companyUID: 'c1',
-      organizationName: 'Org',
-      companyName: 'Co',
-      status: DelegateStatus.active,
-      delegatePublicId: 'pub',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026, 1, 1),
-      createdBy: 'sa',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: UserRole.admin,
-    );
+  uid: 'sup1',
+  firstName: 'مشرف',
+  middleName: '',
+  lastName: 'شركة',
+  fullName: 'مشرف شركة',
+  nationalityID: '29001010100011',
+  motherName: 'أم',
+  city: 'Cairo',
+  phoneNumber: '01000000011',
+  gender: DelegateGender.male,
+  position: DelegatePosition.supervisor,
+  birthDate: DateTime(1990, 1, 1),
+  organizationUID: 'o1',
+  companyUID: 'c1',
+  organizationName: 'Org',
+  companyName: 'Co',
+  status: DelegateStatus.active,
+  delegatePublicId: 'pub',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026, 1, 1),
+  createdBy: 'sa',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.admin,
+);
 
 Delegate _del() => Delegate(
-      uid: 'd1',
-      firstName: 'مندوب',
-      middleName: '',
-      lastName: 'تجريبي',
-      fullName: 'مندوب تجريبي',
-      nationalityID: '29001010100022',
-      motherName: 'أم',
-      city: 'Cairo',
-      phoneNumber: '01000000022',
-      gender: DelegateGender.male,
-      position: DelegatePosition.promoter,
-      birthDate: DateTime(1995, 1, 1),
-      organizationUID: 'o1',
-      companyUID: 'c1',
-      organizationName: 'Org',
-      companyName: 'Co',
-      status: DelegateStatus.active,
-      delegatePublicId: 'pubd',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026, 1, 1),
-      createdBy: 'sup1',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: UserRole.delegate,
-    );
+  uid: 'd1',
+  firstName: 'مندوب',
+  middleName: '',
+  lastName: 'تجريبي',
+  fullName: 'مندوب تجريبي',
+  nationalityID: '29001010100022',
+  motherName: 'أم',
+  city: 'Cairo',
+  phoneNumber: '01000000022',
+  gender: DelegateGender.male,
+  position: DelegatePosition.promoter,
+  birthDate: DateTime(1995, 1, 1),
+  organizationUID: 'o1',
+  companyUID: 'c1',
+  organizationName: 'Org',
+  companyName: 'Co',
+  status: DelegateStatus.active,
+  delegatePublicId: 'pubd',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026, 1, 1),
+  createdBy: 'sup1',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.delegate,
+);
 
 class _Picker extends Mock implements ImagePicker {}
 
 // A valid 1x1 PNG, so the preview can decode it.
-final _png1x1 = Uint8List.fromList(base64Decode(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-));
+final _png1x1 = Uint8List.fromList(
+  base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  ),
+);
 
 class _Functions extends Mock implements FirebaseFunctions {}
 
@@ -105,9 +107,7 @@ Future<void> _saveWithRefusedIntent(WidgetTester tester, Locale locale) async {
       source: any(named: 'source'),
       imageQuality: any(named: 'imageQuality'),
     ),
-  ).thenAnswer(
-    (_) async => XFile.fromData(_png1x1, name: 'p.png'),
-  );
+  ).thenAnswer((_) async => XFile.fromData(_png1x1, name: 'p.png'));
   final functions = _Functions();
   final callable = _Callable();
   when(
@@ -127,12 +127,14 @@ Future<void> _saveWithRefusedIntent(WidgetTester tester, Locale locale) async {
     EditDelegateProfileScreen.debugPickerOverride = null;
     EditDelegateProfileScreen.debugRepositoryOverride = null;
   });
-  await tester.pumpWidget(MaterialApp(
-    locale: locale,
-    localizationsDelegates: appLocalizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: locale,
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
+    ),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.byIcon(Icons.add_photo_alternate_rounded).first);
   await tester.pumpAndSettle();
@@ -173,18 +175,22 @@ void main() {
     );
   });
 
-  testWidgets('save button is content-sized, not full width (LOW)', (tester) async {
+  testWidgets('save button is content-sized, not full width (LOW)', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ar'),
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final button = find.widgetWithText(FilledButton, 'حفظ التعديلات');
@@ -194,16 +200,23 @@ void main() {
     expect(buttonWidth, lessThan(screenWidth - 48));
   });
 
-  testWidgets('image preview uses Image.memory, never Image.file (H-1)', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ar'),
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
-    ));
+  testWidgets('image preview uses Image.memory, never Image.file (H-1)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: EditDelegateProfileScreen(supervisor: _sup(), delegate: _del()),
+      ),
+    );
     await tester.pump();
     expect(find.byType(Image), findsNothing); // no local preview until a pick
-    expect(find.byWidgetPredicate((w) => w is Image && w.image is FileImage), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is Image && w.image is FileImage),
+      findsNothing,
+    );
   });
 
   // TAS-640: kit fields (TashilTextFormField) keep the screen's own checks:
@@ -246,7 +259,10 @@ void main() {
     await tester.enterText(field('edit_delegate_phone_field'), '01a2-34');
     await tester.pump();
     expect(
-      tester.widget<TextField>(field('edit_delegate_phone_field')).controller!.text,
+      tester
+          .widget<TextField>(field('edit_delegate_phone_field'))
+          .controller!
+          .text,
       '01234',
     );
     expect(form.validate(), isFalse);

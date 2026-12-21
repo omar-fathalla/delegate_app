@@ -74,7 +74,9 @@ void main() {
         ),
       );
       expect(await api.request('01012345678'), StaffResetOutcome.failed);
-      final api2 = StaffPasswordResetApi(call: (_) async => throw StateError('x'));
+      final api2 = StaffPasswordResetApi(
+        call: (_) async => throw StateError('x'),
+      );
       expect(await api2.request('01012345678'), StaffResetOutcome.failed);
     });
   });

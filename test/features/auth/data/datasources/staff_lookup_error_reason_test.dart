@@ -15,7 +15,12 @@ void main() {
     test('a code without a reason never means fall back', () {
       expect(staffLookupErrorReason('unavailable', null), 'no_network');
       expect(staffLookupErrorReason('deadline-exceeded', null), 'slow_network');
-      for (final code in ['not-found', 'unimplemented', 'internal', 'unknown']) {
+      for (final code in [
+        'not-found',
+        'unimplemented',
+        'internal',
+        'unknown',
+      ]) {
         expect(staffLookupErrorReason(code, null), 'retry', reason: code);
       }
     });

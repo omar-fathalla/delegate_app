@@ -114,109 +114,121 @@ void main() {
       );
     });
 
-    test('1. Strict Multi-Tenant Isolation: Delegate only accesses their company data', () {
-      final mockRequests = [
-        {
-          'id': 'req_1',
-          'companyUID': 'company_al_amal',
-          'delegateUid': 'del_company_a_001',
-          'type': 'annual',
-          'status': 'pending',
-        },
-        {
-          'id': 'req_2',
-          'companyUID': 'company_al_amal',
-          'delegateUid': 'del_company_a_999', // Another delegate in same company
-          'type': 'sick',
-          'status': 'approved',
-        },
-        {
-          'id': 'req_3',
-          'companyUID': delegateCompanyB.companyUID, // Different company
-          'delegateUid': delegateCompanyB.uid,
-          'type': 'delay',
-          'status': 'pending',
-        },
-      ];
+    test(
+      '1. Strict Multi-Tenant Isolation: Delegate only accesses their company data',
+      () {
+        final mockRequests = [
+          {
+            'id': 'req_1',
+            'companyUID': 'company_al_amal',
+            'delegateUid': 'del_company_a_001',
+            'type': 'annual',
+            'status': 'pending',
+          },
+          {
+            'id': 'req_2',
+            'companyUID': 'company_al_amal',
+            'delegateUid':
+                'del_company_a_999', // Another delegate in same company
+            'type': 'sick',
+            'status': 'approved',
+          },
+          {
+            'id': 'req_3',
+            'companyUID': delegateCompanyB.companyUID, // Different company
+            'delegateUid': delegateCompanyB.uid,
+            'type': 'delay',
+            'status': 'pending',
+          },
+        ];
 
-      // Delegate screen filtering logic:
-      final delegateFiltered = mockRequests.where((req) {
-        return req['companyUID'] == delegateCompanyA.companyUID &&
-            req['delegateUid'] == delegateCompanyA.uid;
-      }).toList();
+        // Delegate screen filtering logic:
+        final delegateFiltered = mockRequests.where((req) {
+          return req['companyUID'] == delegateCompanyA.companyUID &&
+              req['delegateUid'] == delegateCompanyA.uid;
+        }).toList();
 
-      expect(delegateFiltered.length, 1);
-      expect(delegateFiltered.first['id'], 'req_1');
-      expect(delegateFiltered.first['companyUID'], 'company_al_amal');
-      expect(delegateFiltered.first['delegateUid'], 'del_company_a_001');
+        expect(delegateFiltered.length, 1);
+        expect(delegateFiltered.first['id'], 'req_1');
+        expect(delegateFiltered.first['companyUID'], 'company_al_amal');
+        expect(delegateFiltered.first['delegateUid'], 'del_company_a_001');
 
-      // Supervisor screen filtering logic:
-      final supervisorFiltered = mockRequests.where((req) {
-        return req['companyUID'] == supervisorCompanyA.companyUID;
-      }).toList();
+        // Supervisor screen filtering logic:
+        final supervisorFiltered = mockRequests.where((req) {
+          return req['companyUID'] == supervisorCompanyA.companyUID;
+        }).toList();
 
-      expect(supervisorFiltered.length, 2);
-      expect(supervisorFiltered.any((r) => r['companyUID'] == 'company_al_safwa'), isFalse);
-    });
+        expect(supervisorFiltered.length, 2);
+        expect(
+          supervisorFiltered.any((r) => r['companyUID'] == 'company_al_safwa'),
+          isFalse,
+        );
+      },
+    );
 
-    test('2. Leave Balance Calculation (Proposal 5): Quota and remaining days', () {
-      const int quota = 21;
-      final currentYear = DateTime.now().year;
+    test(
+      '2. Leave Balance Calculation (Proposal 5): Quota and remaining days',
+      () {
+        const int quota = 21;
+        final currentYear = DateTime.now().year;
 
-      final requests = [
-        {
-          'status': 'approved',
-          'isHourly': false,
-          'daysCount': 4,
-          'year': currentYear,
-        },
-        {
-          'status': 'approved',
-          'isHourly': false,
-          'daysCount': 3,
-          'year': currentYear,
-        },
-        {
-          'status': 'approved',
-          'isHourly': true, // Hourly excuse should NOT deduct from full-day annual quota
-          'hoursCount': 2.0,
-          'daysCount': 0,
-          'year': currentYear,
-        },
-        {
-          'status': 'pending', // Pending should not deduct until approved
-          'isHourly': false,
-          'daysCount': 5,
-          'year': currentYear,
-        },
-        {
-          'status': 'rejected', // Rejected should not deduct
-          'isHourly': false,
-          'daysCount': 2,
-          'year': currentYear,
-        },
-        {
-          'status': 'approved',
-          'isHourly': false,
-          'daysCount': 10,
-          'year': currentYear - 1, // Past year should not deduct from this year
-        },
-      ];
+        final requests = [
+          {
+            'status': 'approved',
+            'isHourly': false,
+            'daysCount': 4,
+            'year': currentYear,
+          },
+          {
+            'status': 'approved',
+            'isHourly': false,
+            'daysCount': 3,
+            'year': currentYear,
+          },
+          {
+            'status': 'approved',
+            'isHourly':
+                true, // Hourly excuse should NOT deduct from full-day annual quota
+            'hoursCount': 2.0,
+            'daysCount': 0,
+            'year': currentYear,
+          },
+          {
+            'status': 'pending', // Pending should not deduct until approved
+            'isHourly': false,
+            'daysCount': 5,
+            'year': currentYear,
+          },
+          {
+            'status': 'rejected', // Rejected should not deduct
+            'isHourly': false,
+            'daysCount': 2,
+            'year': currentYear,
+          },
+          {
+            'status': 'approved',
+            'isHourly': false,
+            'daysCount': 10,
+            'year':
+                currentYear - 1, // Past year should not deduct from this year
+          },
+        ];
 
-      int usedDays = 0;
-      for (final req in requests) {
-        if (req['status'] == 'approved' &&
-            req['isHourly'] == false &&
-            req['year'] == currentYear) {
-          usedDays += (req['daysCount'] as int);
+        int usedDays = 0;
+        for (final req in requests) {
+          if (req['status'] == 'approved' &&
+              req['isHourly'] == false &&
+              req['year'] == currentYear) {
+            usedDays += (req['daysCount'] as int);
+          }
         }
-      }
 
-      final remaining = (quota - usedDays).clamp(0, quota);
+        final remaining = (quota - usedDays).clamp(0, quota);
 
-      expect(usedDays, 7); // 4 + 3 = 7
-      expect(remaining, 14); // 21 - 7 = 14
-    });
+        expect(usedDays, 7); // 4 + 3 = 7
+        expect(remaining, 14); // 21 - 7 = 14
+      },
+    );
 
     test('3. Hourly Excuse vs Full-day Leave computation (Proposal 4)', () {
       // Full-day leave
@@ -239,7 +251,8 @@ void main() {
         'companyUID': delegateCompanyA.companyUID,
         'organizationUID': delegateCompanyA.organizationUID,
         'title': 'طلب إجازة جديد قيد المراجعة',
-        'body': 'قدم المندوب ${delegateCompanyA.fullName} طلباً جديداً يحتاج إلى مراجعتك واعتمادك.',
+        'body':
+            'قدم المندوب ${delegateCompanyA.fullName} طلباً جديداً يحتاج إلى مراجعتك واعتمادك.',
         'type': 'leave_request_submitted',
         'targetRole': 'supervisor',
         'isRead': false,
@@ -257,56 +270,60 @@ void main() {
       final compId = delegateCompanyA.companyUID;
       final delId = delegateCompanyA.uid;
       final timestamp = 1728054000000;
-      final storagePath = 'leave_attachments/$compId/$delId/${timestamp}_medical_report.jpg';
+      final storagePath =
+          'leave_attachments/$compId/$delId/${timestamp}_medical_report.jpg';
 
       expect(storagePath.startsWith('leave_attachments/'), isTrue);
       expect(storagePath.contains(compId), isTrue);
       expect(storagePath.contains(delId), isTrue);
     });
 
-    test('6. Delegate Annual Leave Status & Probation Defaults (Supervisor Control)', () {
-      // New hire defaults: isAnnualLeaveEnabled is false, annualLeaveQuota is 21
-      expect(delegateCompanyA.isAnnualLeaveEnabled, isFalse);
-      expect(delegateCompanyA.annualLeaveQuota, 21);
+    test(
+      '6. Delegate Annual Leave Status & Probation Defaults (Supervisor Control)',
+      () {
+        // New hire defaults: isAnnualLeaveEnabled is false, annualLeaveQuota is 21
+        expect(delegateCompanyA.isAnnualLeaveEnabled, isFalse);
+        expect(delegateCompanyA.annualLeaveQuota, 21);
 
-      // Supervisor enables annual leave upon confirmation
-      final confirmedDelegate = Delegate(
-        uid: delegateCompanyA.uid,
-        firstName: delegateCompanyA.firstName,
-        middleName: delegateCompanyA.middleName,
-        lastName: delegateCompanyA.lastName,
-        fullName: delegateCompanyA.fullName,
-        nationalityID: delegateCompanyA.nationalityID,
-        motherName: delegateCompanyA.motherName,
-        city: delegateCompanyA.city,
-        phoneNumber: delegateCompanyA.phoneNumber,
-        gender: delegateCompanyA.gender,
-        position: delegateCompanyA.position,
-        birthDate: delegateCompanyA.birthDate,
-        organizationUID: delegateCompanyA.organizationUID,
-        organizationName: delegateCompanyA.organizationName,
-        companyUID: delegateCompanyA.companyUID,
-        companyName: delegateCompanyA.companyName,
-        status: delegateCompanyA.status,
-        delegatePublicId: delegateCompanyA.delegatePublicId,
-        allReceiptCodes: delegateCompanyA.allReceiptCodes,
-        createdAt: delegateCompanyA.createdAt,
-        createdBy: delegateCompanyA.createdBy,
-        hasPendingUpdate: false,
-        isDeductedFromCompany: false,
-        isPrinted: false,
-        isProfileComplete: true,
-        numberOfDocuments: 0,
-        paymentAmount: 0,
-        version: 1,
-        documents: const [],
-        isAnnualLeaveEnabled: true,
-        annualLeaveQuota: 21,
-      );
+        // Supervisor enables annual leave upon confirmation
+        final confirmedDelegate = Delegate(
+          uid: delegateCompanyA.uid,
+          firstName: delegateCompanyA.firstName,
+          middleName: delegateCompanyA.middleName,
+          lastName: delegateCompanyA.lastName,
+          fullName: delegateCompanyA.fullName,
+          nationalityID: delegateCompanyA.nationalityID,
+          motherName: delegateCompanyA.motherName,
+          city: delegateCompanyA.city,
+          phoneNumber: delegateCompanyA.phoneNumber,
+          gender: delegateCompanyA.gender,
+          position: delegateCompanyA.position,
+          birthDate: delegateCompanyA.birthDate,
+          organizationUID: delegateCompanyA.organizationUID,
+          organizationName: delegateCompanyA.organizationName,
+          companyUID: delegateCompanyA.companyUID,
+          companyName: delegateCompanyA.companyName,
+          status: delegateCompanyA.status,
+          delegatePublicId: delegateCompanyA.delegatePublicId,
+          allReceiptCodes: delegateCompanyA.allReceiptCodes,
+          createdAt: delegateCompanyA.createdAt,
+          createdBy: delegateCompanyA.createdBy,
+          hasPendingUpdate: false,
+          isDeductedFromCompany: false,
+          isPrinted: false,
+          isProfileComplete: true,
+          numberOfDocuments: 0,
+          paymentAmount: 0,
+          version: 1,
+          documents: const [],
+          isAnnualLeaveEnabled: true,
+          annualLeaveQuota: 21,
+        );
 
-      expect(confirmedDelegate.isAnnualLeaveEnabled, isTrue);
-      expect(confirmedDelegate.annualLeaveQuota, 21);
-    });
+        expect(confirmedDelegate.isAnnualLeaveEnabled, isTrue);
+        expect(confirmedDelegate.annualLeaveQuota, 21);
+      },
+    );
 
     test('7. Probationary Delegate Leave Entitlement (Weekly Off Days Only)', () {
       // In probation: weekly rest days only (4 days per month / 1 day per 7 days)
@@ -317,7 +334,10 @@ void main() {
       expect(weeklyOffDays, 4);
 
       // Annual leave application policy check
-      bool canApplyForAnnualLeave(bool isAnnualLeaveEnabled, String requestType) {
+      bool canApplyForAnnualLeave(
+        bool isAnnualLeaveEnabled,
+        String requestType,
+      ) {
         if (!isAnnualLeaveEnabled && requestType == 'annual') {
           return false;
         }

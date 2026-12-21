@@ -233,11 +233,23 @@ void main() {
         expect(find.text('Anti-Fraud & Security Monitor'), findsOneWidget);
         expect(find.text('Total Attempts'), findsOneWidget);
         // Known stored values are translated, unknown ones shown as stored.
-        expect(find.textContaining('Check-in', findRichText: true), findsWidgets);
-        expect(find.textContaining('Device switch attempt', findRichText: true), findsWidgets);
-        expect(find.textContaining('legacy_check', findRichText: true), findsWidgets);
+        expect(
+          find.textContaining('Check-in', findRichText: true),
+          findsWidgets,
+        );
+        expect(
+          find.textContaining('Device switch attempt', findRichText: true),
+          findsWidgets,
+        );
+        expect(
+          find.textContaining('legacy_check', findRichText: true),
+          findsWidgets,
+        );
         // The «غير محدد» sentinel is shown as its English label.
-        expect(find.textContaining('Not specified', findRichText: true), findsWidgets);
+        expect(
+          find.textContaining('Not specified', findRichText: true),
+          findsWidgets,
+        );
         _expectNoArabic(t);
         expect(t.takeException(), isNull);
       });
@@ -276,7 +288,10 @@ void main() {
       expect(find.text('الفرع: غير محدد'), findsNWidgets(2));
       expect(find.text('الفرع: محاولة تبديل جهاز'), findsOneWidget);
       expect(find.text('تسجيل حضور'), findsOneWidget);
-      expect(find.text('محاولة تسجيل دخول من جهاز غير مصرح به'), findsOneWidget);
+      expect(
+        find.text('محاولة تسجيل دخول من جهاز غير مصرح به'),
+        findsOneWidget,
+      );
       expect(find.text('legacy_check'), findsOneWidget);
       expect(find.text('نوع العملية: '), findsWidgets);
       expect(find.text('الجهاز المستخدم: Pixel 7'), findsWidgets);

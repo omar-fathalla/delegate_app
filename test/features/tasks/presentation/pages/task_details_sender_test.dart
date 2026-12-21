@@ -52,18 +52,25 @@ void main() {
     editedAt: editedAt,
   );
 
-  Future<void> pump(WidgetTester tester, {required bool isAdmin, required String uid, DateTime? editedAt}) {
-    return tester.pumpWidget(MaterialApp(
-      locale: const Locale('en'),
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: TaskDetailsScreen(
-        task: task(editedAt: editedAt),
-        isAdmin: isAdmin,
-        organizationId: 'o1',
-        authUidOverride: uid,
+  Future<void> pump(
+    WidgetTester tester, {
+    required bool isAdmin,
+    required String uid,
+    DateTime? editedAt,
+  }) {
+    return tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TaskDetailsScreen(
+          task: task(editedAt: editedAt),
+          isAdmin: isAdmin,
+          organizationId: 'o1',
+          authUidOverride: uid,
+        ),
       ),
-    ));
+    );
   }
 
   testWidgets('sender sees edit/delete menu', (tester) async {
@@ -79,8 +86,15 @@ void main() {
     expect(find.byKey(const Key('task-more-actions')), findsNothing);
   });
 
-  testWidgets('delegate gets no edit/delete and sees the edited label', (tester) async {
-    await pump(tester, isAdmin: false, uid: 'sup-1', editedAt: DateTime(2026, 11, 2, 9));
+  testWidgets('delegate gets no edit/delete and sees the edited label', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      isAdmin: false,
+      uid: 'sup-1',
+      editedAt: DateTime(2026, 11, 2, 9),
+    );
     expect(find.byKey(const Key('task-more-actions')), findsNothing);
     expect(find.text('Edited'), findsOneWidget);
   });

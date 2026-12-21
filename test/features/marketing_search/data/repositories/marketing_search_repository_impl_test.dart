@@ -23,7 +23,8 @@ void main() {
   setUp(() {
     mockRemoteDataSource = MockMarketingSearchRemoteDataSource();
     repository = MarketingSearchRepositoryImpl(
-        remoteDataSource: mockRemoteDataSource);
+      remoteDataSource: mockRemoteDataSource,
+    );
   });
 
   final tOrganizationUID = 'org_uid';
@@ -43,7 +44,6 @@ void main() {
     delegates: 1,
     deferredPayment: false,
   );
-  
 
   final tDelegate = DelegateModel(
     uid: 'uid_1',
@@ -77,13 +77,11 @@ void main() {
     documents: [],
   );
 
-
   final tCompanyModelResponse = PaginationResponse<CompanyModel>(
     items: [tCompanyModel],
     hasReachedMax: false,
     lastDoc: null,
   );
-
 
   final tDelegateModelResponse = PaginationResponse<DelegateModel>(
     items: [tDelegate],
@@ -93,35 +91,48 @@ void main() {
 
   group('searchCompanyByName', () {
     test('should return list of companies when successful', () async {
-      when(() => mockRemoteDataSource.searchCompanyByName(
-            organizationUID: tOrganizationUID,
-            companyName: tCompanyName,
-            limit: 20,
-            startAfterDoc: null,
-          )).thenAnswer((_) async => tCompanyModelResponse);
+      when(
+        () => mockRemoteDataSource.searchCompanyByName(
+          organizationUID: tOrganizationUID,
+          companyName: tCompanyName,
+          limit: 20,
+          startAfterDoc: null,
+        ),
+      ).thenAnswer((_) async => tCompanyModelResponse);
 
       final result = await repository.searchCompanyByName(
-          organizationUID: tOrganizationUID, companyName: tCompanyName);
+        organizationUID: tOrganizationUID,
+        companyName: tCompanyName,
+      );
 
-      expect(result, Right<Failure, PaginationResponse<Company>>(tCompanyModelResponse));
-      verify(() => mockRemoteDataSource.searchCompanyByName(
-            organizationUID: tOrganizationUID,
-            companyName: tCompanyName,
-            limit: 20,
-            startAfterDoc: null,
-          )).called(1);
+      expect(
+        result,
+        Right<Failure, PaginationResponse<Company>>(tCompanyModelResponse),
+      );
+      verify(
+        () => mockRemoteDataSource.searchCompanyByName(
+          organizationUID: tOrganizationUID,
+          companyName: tCompanyName,
+          limit: 20,
+          startAfterDoc: null,
+        ),
+      ).called(1);
     });
 
     test('should return Left(ServerFailure) on Exception', () async {
-      when(() => mockRemoteDataSource.searchCompanyByName(
-            organizationUID: tOrganizationUID,
-            companyName: tCompanyName,
-            limit: 20,
-            startAfterDoc: null,
-          )).thenThrow(Exception('test'));
+      when(
+        () => mockRemoteDataSource.searchCompanyByName(
+          organizationUID: tOrganizationUID,
+          companyName: tCompanyName,
+          limit: 20,
+          startAfterDoc: null,
+        ),
+      ).thenThrow(Exception('test'));
 
       final result = await repository.searchCompanyByName(
-          organizationUID: tOrganizationUID, companyName: tCompanyName);
+        organizationUID: tOrganizationUID,
+        companyName: tCompanyName,
+      );
 
       expect(result.isLeft(), true);
     });
@@ -129,35 +140,48 @@ void main() {
 
   group('searchDelegateByPhone', () {
     test('should return list of delegates when successful', () async {
-      when(() => mockRemoteDataSource.searchDelegateByPhone(
-            organizationUID: tOrganizationUID,
-            phoneNumber: tPhoneNumber,
-            limit: 20,
-            startAfterDoc: null,
-          )).thenAnswer((_) async => tDelegateModelResponse);
+      when(
+        () => mockRemoteDataSource.searchDelegateByPhone(
+          organizationUID: tOrganizationUID,
+          phoneNumber: tPhoneNumber,
+          limit: 20,
+          startAfterDoc: null,
+        ),
+      ).thenAnswer((_) async => tDelegateModelResponse);
 
       final result = await repository.searchDelegateByPhone(
-          organizationUID: tOrganizationUID, phoneNumber: tPhoneNumber);
+        organizationUID: tOrganizationUID,
+        phoneNumber: tPhoneNumber,
+      );
 
-      expect(result, Right<Failure, PaginationResponse<Delegate>>(tDelegateModelResponse));
-      verify(() => mockRemoteDataSource.searchDelegateByPhone(
-            organizationUID: tOrganizationUID,
-            phoneNumber: tPhoneNumber,
-            limit: 20,
-            startAfterDoc: null,
-          )).called(1);
+      expect(
+        result,
+        Right<Failure, PaginationResponse<Delegate>>(tDelegateModelResponse),
+      );
+      verify(
+        () => mockRemoteDataSource.searchDelegateByPhone(
+          organizationUID: tOrganizationUID,
+          phoneNumber: tPhoneNumber,
+          limit: 20,
+          startAfterDoc: null,
+        ),
+      ).called(1);
     });
 
     test('should return Left(ServerFailure) on Exception', () async {
-      when(() => mockRemoteDataSource.searchDelegateByPhone(
-            organizationUID: tOrganizationUID,
-            phoneNumber: tPhoneNumber,
-            limit: 20,
-            startAfterDoc: null,
-          )).thenThrow(Exception('test'));
+      when(
+        () => mockRemoteDataSource.searchDelegateByPhone(
+          organizationUID: tOrganizationUID,
+          phoneNumber: tPhoneNumber,
+          limit: 20,
+          startAfterDoc: null,
+        ),
+      ).thenThrow(Exception('test'));
 
       final result = await repository.searchDelegateByPhone(
-          organizationUID: tOrganizationUID, phoneNumber: tPhoneNumber);
+        organizationUID: tOrganizationUID,
+        phoneNumber: tPhoneNumber,
+      );
 
       expect(result.isLeft(), true);
     });

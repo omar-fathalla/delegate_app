@@ -81,7 +81,15 @@ class _CompanyPenaltiesSettingsPageState
     super.dispose();
   }
 
-  Future<void> _loadBranchesAndPinned() async {
+  /// Refresh button (TAS-959): reload the list and the branches, keep the
+  /// branches the user picked if they still exist.
+  void _refresh() {
+    setState(() => _isLoadingBranches = true);
+    _loadData();
+    _loadBranchesAndPinned(keepSelection: true);
+  }
+
+  Future<void> _loadBranchesAndPinned({bool keepSelection = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final keyMulti = 'pinned_penalty_branch_ids_${widget.delegate.uid}';
@@ -123,7 +131,14 @@ class _CompanyPenaltiesSettingsPageState
       setState(() {
         _availableBranches = list;
         _pinnedBranchIds = pinnedSet;
-        if (pinnedSet.isNotEmpty) {
+        final kept = keepSelection
+            ? _selectedBranchIds
+                  .where((id) => list.any((b) => b['id'] == id))
+                  .toSet()
+            : <String>{};
+        if (kept.isNotEmpty) {
+          _selectedBranchIds = kept;
+        } else if (pinnedSet.isNotEmpty) {
           _selectedBranchIds = Set.from(pinnedSet);
         } else {
           _selectedBranchIds = {};
@@ -1006,16 +1021,9 @@ class _CompanyPenaltiesSettingsPageState
                                       context,
                                     )!.refreshFinesData,
                                     icon: const Icon(Icons.refresh_rounded),
-                                    onPressed: () {
-                                      _loadData();
-                                      _loadBranchesAndPinned();
-                                      showTashilSnackBar(
-                                        context,
-                                        AppLocalizations.of(
-                                          context,
-                                        )!.finesDataRefreshed,
-                                      );
-                                    },
+                                    // TAS-959: no "refreshed" snackbar: it showed before the load
+                                    // finished. The spinner and the error view show the result.
+                                    onPressed: _refresh,
                                   ),
                                 ],
                               ),
@@ -1240,156 +1248,54 @@ class _CompanyPenaltiesSettingsPageState
                               ],
                             ),
                             const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        isDelegate
-                                            ? AppLocalizations.of(
-                                                context,
-                                              )!.myTotalFines
-                                            : AppLocalizations.of(
-                                                context,
-                                              )!.totalFines,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color:
-                                                  colorScheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        totalLabel,
-                                        style: theme.textTheme.titleLarge
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              // Zero is neutral (F-04).
-                                              color: filteredTotalFines > 0
-                                                  ? colorScheme.onSurface
-                                                  : colorScheme
-                                                        .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
+                            // TAS-1085: one widget for the stats, so on a
+                            // narrow card with large text they stack and
+                            // the amounts stay on one line.
+                            PenaltySummaryStats(
+                              stats: [
+                                PenaltySummaryStat(
+                                  label: isDelegate
+                                      ? AppLocalizations.of(
+                                          context,
+                                        )!.myTotalFines
+                                      : AppLocalizations.of(
+                                          context,
+                                        )!.totalFines,
+                                  value: totalLabel,
+                                  // Zero is neutral (F-04).
+                                  color: filteredTotalFines > 0
+                                      ? colorScheme.onSurface
+                                      : colorScheme.onSurfaceVariant,
                                 ),
-                                Container(
-                                  width: 1,
-                                  height: 40,
-                                  color: colorScheme.outlineVariant,
+                                PenaltySummaryStat(
+                                  label: isDelegate
+                                      ? AppLocalizations.of(
+                                          context,
+                                        )!.deductedFromMe
+                                      : AppLocalizations.of(context)!.deducted,
+                                  value: deductedLabel,
+                                  color: filteredDeducted > 0
+                                      ? colorScheme.onSurface
+                                      : colorScheme.onSurfaceVariant,
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        isDelegate
-                                            ? AppLocalizations.of(
-                                                context,
-                                              )!.deductedFromMe
-                                            : AppLocalizations.of(
-                                                context,
-                                              )!.deducted,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color:
-                                                  colorScheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        deductedLabel,
-                                        style: theme.textTheme.titleLarge
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              color: filteredDeducted > 0
-                                                  ? colorScheme.onSurface
-                                                  : colorScheme
-                                                        .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
+                                if (isDelegate)
+                                  PenaltySummaryStat(
+                                    label: AppLocalizations.of(
+                                      context,
+                                    )!.violationsCountLabel,
+                                    value: '${penalties.length}',
+                                    color: colorScheme.primary,
+                                  )
+                                else if (isOrgAdmin)
+                                  // TAS-1063: the label already says
+                                  // «Companies»: the value is the number.
+                                  PenaltySummaryStat(
+                                    label: AppLocalizations.of(
+                                      context,
+                                    )!.companiesCount,
+                                    value: '${groupedByCompany.keys.length}',
+                                    color: colorScheme.primary,
                                   ),
-                                ),
-                                if (isDelegate) ...[
-                                  Container(
-                                    width: 1,
-                                    height: 40,
-                                    color: colorScheme.outlineVariant,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          AppLocalizations.of(
-                                            context,
-                                          )!.violationsCountLabel,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '${penalties.length}',
-                                          style: theme.textTheme.titleLarge
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: colorScheme.primary,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ] else if (isOrgAdmin) ...[
-                                  Container(
-                                    width: 1,
-                                    height: 40,
-                                    color: colorScheme.outlineVariant,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          AppLocalizations.of(
-                                            context,
-                                          )!.companiesCount,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          AppLocalizations.of(
-                                            context,
-                                          )!.companiesN(
-                                            groupedByCompany.keys.length,
-                                          ),
-                                          style: theme.textTheme.titleLarge
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: colorScheme.primary,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
                               ],
                             ),
                           ],
@@ -1531,11 +1437,144 @@ class _CompanyPenaltiesSettingsPageState
         },
       ),
     );
-    return ShellFab(
-      fab: shellHosted ? fab : null,
-      child: scaffold,
+    return ShellFab(fab: shellHosted ? fab : null, child: scaffold);
+  }
+}
+
+/// One number in the penalties summary card (TAS-1085).
+class PenaltySummaryStat {
+  const PenaltySummaryStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+}
+
+/// The summary card's numbers (total, deducted, count). Side by side with a
+/// divider between them; on a card too narrow for the text size (360dp with
+/// large text) they stack, each label above its value. Values
+/// stay on one line, scaled down whole if they must (TAS-1085: «78,376.00
+/// EGP» broke inside the number, and «Companies» broke mid-word at 200%).
+@visibleForTesting
+class PenaltySummaryStats extends StatelessWidget {
+  const PenaltySummaryStats({super.key, required this.stats});
+
+  final List<PenaltySummaryStat> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final labelStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+    TextStyle? valueStyle(PenaltySummaryStat s) => theme.textTheme.titleLarge
+        ?.copyWith(fontWeight: FontWeight.bold, color: s.color);
+    double widthOf(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: direction,
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    // A column needs its whole value and its longest label word.
+    final needed = [
+      for (final s in stats)
+        [
+          widthOf(s.value, valueStyle(s)),
+          for (final word in s.label.split(' ')) widthOf(word, labelStyle),
+        ].reduce((a, b) => a > b ? a : b),
+    ];
+    Widget value(PenaltySummaryStat s, AlignmentGeometry alignment) =>
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: alignment,
+          child: Text(s.value, maxLines: 1, style: valueStyle(s)),
+        );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Each column: its share after the dividers (1 + 12 between).
+        final column =
+            (constraints.maxWidth - (stats.length - 1) * 13) / stats.length;
+        if (needed.any((w) => w > column)) {
+          return Column(
+            key: const Key('penalty_summary_stats_stacked'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(height: TashilSpacing.sm),
+                Text(stats[i].label, style: labelStyle),
+                const SizedBox(height: TashilSpacing.xs / 2),
+                value(stats[i], AlignmentDirectional.centerStart),
+              ],
+            ],
+          );
+        }
+        return Row(
+          children: [
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) ...[
+                Container(
+                  width: 1,
+                  height: 40,
+                  color: colorScheme.outlineVariant,
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(stats[i].label, style: labelStyle),
+                    const SizedBox(height: 4),
+                    value(stats[i], AlignmentDirectional.centerStart),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
+}
+
+/// The least width the status label and badges keep beside the amount on
+/// one header line (TAS-1085).
+const double _kPenaltyHeaderMinLabelsWidth = 120;
+
+/// TAS-1085: whether the penalty card header needs two lines: the amount
+/// and the arrow (22 + 4) beside the labels would leave them less than
+/// [_kPenaltyHeaderMinLabelsWidth] (English at 360dp with 200% text left
+/// the amount 88px too wide).
+@visibleForTesting
+bool penaltyHeaderNeedsTwoLines(
+  BuildContext context, {
+  required double maxWidth,
+  required String amountText,
+  required TextStyle? amountStyle,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: amountText, style: amountStyle),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final amountWidth = painter.width;
+  painter.dispose();
+  return maxWidth - amountWidth - 22 - 4 - TashilSpacing.sm <
+      _kPenaltyHeaderMinLabelsWidth;
 }
 
 class _PenaltyCard extends StatefulWidget {
@@ -1672,118 +1711,119 @@ class _PenaltyCardState extends State<_PenaltyCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header Row (Compact mode)
-              Row(
-                children: [
+              // TAS-1085: on a narrow card with large text the amount and
+              // the arrow go to their own line, so nothing overflows and the
+              // amount stays whole.
+              LayoutBuilder(
+                builder: (context, constraints) {
                   // TAS-874: status and badges wrap inside the free width, so a
                   // long English status never pushes the amount out of the
                   // card (same pattern as the super admin card,
                   // admin_penalties_list_page.dart).
-                  Expanded(
-                    child: Wrap(
-                      spacing: TashilSpacing.sm,
-                      runSpacing: TashilSpacing.xs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
+                  final labels = Wrap(
+                    spacing: TashilSpacing.sm,
+                    runSpacing: TashilSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        // TAS-357: compact status label, no tint or border.
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: TashilSpacing.sm,
+                          vertical: TashilSpacing.xs / 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface,
+                          borderRadius: BorderRadius.circular(
+                            TashilRadius.small,
+                          ),
+                        ),
+                        child: Text(
+                          widget.penalty.status.localizedName(
+                            AppLocalizations.of(context)!,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ),
+                      if (widget.penalty.isRepeated)
                         Container(
-                          // TAS-357: compact status label, no tint or border.
                           padding: const EdgeInsetsDirectional.symmetric(
                             horizontal: TashilSpacing.sm,
                             vertical: TashilSpacing.xs / 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surface,
-                            borderRadius:
-                                BorderRadius.circular(TashilRadius.small),
+                            color: colorScheme.errorContainer,
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.medium,
+                            ),
+                            border: Border.all(color: colorScheme.error),
                           ),
                           child: Text(
-                            widget.penalty.status
-                                .localizedName(AppLocalizations.of(context)!),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            AppLocalizations.of(context)!.repeatedViolation,
                             style: Theme.of(context).textTheme.labelMedium
                                 ?.copyWith(
-                                  color: statusColor,
+                                  color: colorScheme.onErrorContainer,
                                   fontWeight: FontWeight.bold,
                                 ),
                           ),
                         ),
-                        if (widget.penalty.isRepeated)
-                          Container(
-                            padding: const EdgeInsetsDirectional.symmetric(
-                              horizontal: TashilSpacing.sm,
-                              vertical: TashilSpacing.xs / 2,
+                      if (widget.penalty.isConfidential)
+                        // TAS-357: compact label in the tertiary pair.
+                        Container(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: TashilSpacing.sm,
+                            vertical: TashilSpacing.xs / 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.tertiaryContainer,
+                            borderRadius: BorderRadius.circular(
+                              TashilRadius.small,
                             ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.errorContainer,
-                              borderRadius: BorderRadius.circular(
-                                TashilRadius.medium,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 12,
+                                color: colorScheme.onTertiaryContainer,
                               ),
-                              border: Border.all(color: colorScheme.error),
-                            ),
-                            child: Text(
-                              AppLocalizations.of(context)!.repeatedViolation,
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    color: colorScheme.onErrorContainer,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                          ),
-                        if (widget.penalty.isConfidential)
-                          // TAS-357: compact label in the tertiary pair.
-                          Container(
-                            padding: const EdgeInsetsDirectional.symmetric(
-                              horizontal: TashilSpacing.sm,
-                              vertical: TashilSpacing.xs / 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.tertiaryContainer,
-                              borderRadius:
-                                  BorderRadius.circular(TashilRadius.small),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.lock_rounded,
-                                  size: 12,
-                                  color: colorScheme.onTertiaryContainer,
-                                ),
-                                const SizedBox(width: TashilSpacing.xs),
-                                // TAS-874: shrinks with the Wrap line on a
-                                // narrow card with large text.
-                                Flexible(
-                                  child: Text(
-                                    AppLocalizations.of(context)!.confidential,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: colorScheme.onTertiaryContainer,
-                                    ),
+                              const SizedBox(width: TashilSpacing.xs),
+                              // TAS-874: shrinks with the Wrap line on a
+                              // narrow card with large text.
+                              Flexible(
+                                child: Text(
+                                  AppLocalizations.of(context)!.confidential,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onTertiaryContainer,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                      ],
+                        ),
+                    ],
+                  );
+                  final amountText = Money.formatEgp(
+                    widget.penalty.fineAmount,
+                    currency: widget.currency.label(
+                      AppLocalizations.of(context)!,
                     ),
-                  ),
-                  const SizedBox(width: TashilSpacing.sm),
-                  Text(
-                    Money.formatEgp(
-                      widget.penalty.fineAmount,
-                      currency: widget.currency.label(
-                        AppLocalizations.of(context)!,
-                      ),
-                    ),
-                    // TAS-357 (F-04): an amount is not an error.
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  AnimatedRotation(
+                  );
+                  // TAS-357 (F-04): an amount is not an error.
+                  final amountStyle = theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
+                  );
+                  final amount = Text(amountText, style: amountStyle);
+                  final arrow = AnimatedRotation(
                     turns: _isExpanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 200),
                     child: Icon(
@@ -1791,8 +1831,47 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                       color: colorScheme.onSurfaceVariant,
                       size: 22,
                     ),
-                  ),
-                ],
+                  );
+                  if (!penaltyHeaderNeedsTwoLines(
+                    context,
+                    maxWidth: constraints.maxWidth,
+                    amountText: amountText,
+                    amountStyle: amountStyle,
+                  )) {
+                    return Row(
+                      children: [
+                        Expanded(child: labels),
+                        const SizedBox(width: TashilSpacing.sm),
+                        amount,
+                        const SizedBox(width: 4),
+                        arrow,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      labels,
+                      const SizedBox(height: TashilSpacing.xs),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          // Still too wide for its own line (huge text):
+                          // scaled down whole, never cut.
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: amount,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          arrow,
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 6),
 
@@ -1818,7 +1897,9 @@ class _PenaltyCardState extends State<_PenaltyCard> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    widget.penalty.category.localizedName(AppLocalizations.of(context)!),
+                    widget.penalty.category.localizedName(
+                      AppLocalizations.of(context)!,
+                    ),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.primary,
                       fontWeight: FontWeight.w600,
@@ -2594,9 +2675,7 @@ class _CompanyPenaltiesGroupCardState
                     borderRadius: BorderRadius.circular(TashilRadius.medium),
                   ),
                   child: Text(
-                    AppLocalizations.of(
-                      context,
-                    )!.totalWithValue(totalLabel),
+                    AppLocalizations.of(context)!.totalWithValue(totalLabel),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.error,
                       fontWeight: FontWeight.bold,

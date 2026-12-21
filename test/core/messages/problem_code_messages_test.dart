@@ -23,7 +23,10 @@ void main() {
         l.photosNotSaved(3, 'K7Q2XA'),
       ];
       // TAS-467 review: the photo messages are about space, not the network.
-      expect(l.delegateMsgPhotoUploadFailedBody('K7Q2XA'), isNot(contains(entry.key == 'ar' ? 'النت' : 'internet')));
+      expect(
+        l.delegateMsgPhotoUploadFailedBody('K7Q2XA'),
+        isNot(contains(entry.key == 'ar' ? 'النت' : 'internet')),
+      );
       expect(l.photosNotSaved(1, 'X'), isNot(contains('1 صور')));
       for (final m in messages) {
         expect(m, contains('K7Q2XA'));

@@ -48,10 +48,7 @@ void main() {
     test('legacy log without branchId uses org-scoped name', () {
       final branch = lookupBranchForAttendanceLog(
         branchesByName: map,
-        log: {
-          'branchName': 'مدينتى',
-          'organizationId': 'org_fathalla',
-        },
+        log: {'branchName': 'مدينتى', 'organizationId': 'org_fathalla'},
       );
       expect(branch?.id, 'id_fath_madinaty');
     });

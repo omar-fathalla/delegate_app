@@ -108,9 +108,7 @@ Widget _homeCard({required bool isFree}) {
           ),
         ),
         padding: const EdgeInsets.all(18),
-        child: CompanyExclusiveCardIntro(
-          isFreePromotion: isFree,
-        ),
+        child: CompanyExclusiveCardIntro(isFreePromotion: isFree),
       );
     },
   );

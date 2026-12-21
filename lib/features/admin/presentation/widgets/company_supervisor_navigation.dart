@@ -27,11 +27,11 @@ class SupervisorMenuEntry {
   final int? badge;
 
   TashilDestination get destination => TashilDestination(
-        icon: icon,
-        selectedIcon: selectedIcon,
-        label: label,
-        badge: badge,
-      );
+    icon: icon,
+    selectedIcon: selectedIcon,
+    label: label,
+    badge: badge,
+  );
 }
 
 /// Company supervisor = [UserRole.admin] only (TAS-657). Not
