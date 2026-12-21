@@ -254,6 +254,33 @@ void main() {
       expect(result.length, 1);
       expect(result.first.email, 'admin@test.com');
     });
+
+    test('lists every role createStaffUser stores', () async {
+      // The canonical roles in functions/src/staff_claims_sync_logic.ts.
+      const stored = [
+        'super-admin',
+        'technical_support',
+        'accountant',
+        'organization-admin',
+        'company-admin',
+        'supervisor',
+        'hr',
+        'marketing',
+        'marketing_promotion',
+        'branches_marketing',
+      ];
+      for (final role in stored) {
+        await fakeFirestore.collection('users').add({
+          'role': role,
+          'email': '$role@test.com',
+        });
+      }
+
+      final result = await dataSource.getAdmins();
+      expect(result.map((a) => a.email).toSet(), {
+        for (final role in stored) '$role@test.com',
+      });
+    });
   });
   group(
     'getCompanyDelegates skips ghost docs (no name, phone or national ID)',

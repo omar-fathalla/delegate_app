@@ -238,3 +238,40 @@ export function planBackfill(i: BackfillInput): {action: BackfillAction; want: S
   }
   return {action: "manual", want, reason: "no server membership confirms this role/scope"};
 }
+
+/** What the Auth account behind a deleted staff users doc looks like. */
+export interface LeftoverStaffAuth {
+  /** The users/{uid} doc that was just deleted. */
+  deletedDoc: Data;
+  claims: Data;
+  /** providerData ids: empty until a createStaffUser account sets its password. */
+  providerIds: readonly string[];
+  phoneNumber?: string | null;
+  /** users/{uid} exists again (re-read just before the delete). */
+  profileExists: boolean;
+  /** Another users doc carries this account's email. */
+  emailHasProfile: boolean;
+}
+
+export type KeepAuthReason =
+  "not_staff" | "super_admin" | "delegate_claims" | "phone_or_other_provider" | "profile_exists" | "email_has_profile";
+
+/**
+ * Why the Auth account of a deleted staff users doc is kept, or null when it
+ * is a leftover to delete. The app's «حذف الأدمن» deletes users/{uid} only, so
+ * the Auth account kept the email taken: createStaffUser then refused it
+ * (email_taken) while no admin list could show it.
+ * Kept: anything that is not plainly a staff email account. Super admins are
+ * console-only (TAS-316), a delegate signs in with a custom token / phone.
+ */
+export function keepStaffAuthReason(i: LeftoverStaffAuth): KeepAuthReason | null {
+  const role = canonicalStaffRole((i.deletedDoc || {}).role);
+  if (!role) return "not_staff";
+  const claims = i.claims || {};
+  if (role === "super-admin" || canonicalStaffRole(claims.role) === "super-admin") return "super_admin";
+  if (str(claims.role).toLowerCase() === "delegate" || str(claims.delegateId)) return "delegate_claims";
+  if (str(i.phoneNumber) || i.providerIds.some((p) => p !== "password")) return "phone_or_other_provider";
+  if (i.profileExists) return "profile_exists";
+  if (i.emailHasProfile) return "email_has_profile";
+  return null;
+}

@@ -83,6 +83,43 @@ test("sync trigger: grants only with membership, revokes on removal, never touch
   assert.equal((await sync("ghost", null, forged)).result, "noop");
 });
 
+test("a deleted staff doc deletes its leftover Auth account, so the email can be used again", {skip: !live}, async () => {
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
+  const {deleteLeftoverStaffAuth} = require("../lib/staff_claims_sync");
+  const db = getFirestore();
+  const auth = getAuth();
+  const email = (uid) => `${uid}@tashil-dev.test`;
+  const exists = (uid) => auth.getUser(uid).then(() => true, () => false);
+  const mk = (uid, extra = {}) => auth.createUser({uid, email: email(uid), ...extra});
+  const doc = {role: "branches_marketing", organizationUID: ORG};
+  const clean = (uid, d = doc) => deleteLeftoverStaffAuth(db, auth, uid, d);
+
+  // The app's delete: users/{uid} is gone, the account is not.
+  await mk("left1");
+  assert.deepEqual(await clean("left1"), {deleted: true, reason: ""});
+  await auth.createUser({uid: "left1-new", email: email("left1")});
+  // Again (or after the web's deleteUser): the account is already gone.
+  assert.deepEqual(await clean("left1"), {deleted: false, reason: "no_auth_user"});
+
+  // The doc came back, or another users doc carries the email: kept.
+  await mk("back1");
+  await db.doc("users/back1").set({...doc, email: email("back1")});
+  assert.equal((await clean("back1")).reason, "profile_exists");
+  await mk("moved1");
+  await db.doc("users/moved1-other").set({...doc, email: email("moved1")});
+  assert.equal((await clean("moved1")).reason, "email_has_profile");
+
+  // A delegate and a super admin are never deleted here.
+  await mk("del9");
+  assert.equal((await clean("del9", {role: "delegate"})).reason, "not_staff");
+  await mk("sa9");
+  await auth.setCustomUserClaims("sa9", {role: "super-admin"});
+  assert.equal((await clean("sa9")).reason, "super_admin");
+  await mk("ph9", {phoneNumber: "+201000000009"});
+  assert.equal((await clean("ph9")).reason, "phone_or_other_provider");
+  for (const uid of ["back1", "moved1", "del9", "sa9", "ph9"]) assert.equal(await exists(uid), true, uid);
+});
+
 test("backfill: dry-run changes nothing, --apply sets confirmed rows with a backup, --rollback restores", {skip: !live}, async () => {
   if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas23-claims"});
   const {run} = require("../scripts/backfill_staff_claims");

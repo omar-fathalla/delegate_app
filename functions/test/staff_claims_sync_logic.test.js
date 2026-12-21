@@ -122,6 +122,26 @@ test("backfill plan covers every staff role", () => {
     {claims: {role: "hr", orgId: "o1", organizationId: "o1", companyId: "c1"}}).action, "manual");
 });
 
+test("a deleted staff doc frees its email account; live, delegate, phone and super-admin accounts are kept", () => {
+  const base = {deletedDoc: {role: "branches_marketing"}, claims: {}, providerIds: ["password"],
+    phoneNumber: null, profileExists: false, emailHasProfile: false};
+  const keep = (o) => L.keepStaffAuthReason({...base, ...o});
+  assert.equal(keep({}), null, "left behind by the app's delete");
+  assert.equal(keep({providerIds: []}), null, "never set a password");
+  assert.equal(keep({claims: undefined}), null);
+  assert.equal(keep({claims: {role: "technical_support"}, deletedDoc: {role: "technical_support"}}), null);
+  for (const role of ["delegate", "promoter", "", undefined]) assert.equal(keep({deletedDoc: {role}}), "not_staff");
+  assert.equal(keep({deletedDoc: null}), "not_staff");
+  assert.equal(keep({deletedDoc: {role: "super_admin"}}), "super_admin");
+  assert.equal(keep({claims: {role: "super-admin"}}), "super_admin", "the doc's role is client-writable");
+  assert.equal(keep({claims: {role: "delegate"}}), "delegate_claims");
+  assert.equal(keep({claims: {delegateId: "d1"}}), "delegate_claims");
+  assert.equal(keep({phoneNumber: "+201000000000"}), "phone_or_other_provider");
+  assert.equal(keep({providerIds: ["password", "google.com"]}), "phone_or_other_provider");
+  assert.equal(keep({profileExists: true}), "profile_exists");
+  assert.equal(keep({emailHasProfile: true}), "email_has_profile");
+});
+
 test("the sync trigger is exported and documented with its deploy name", () => {
   const src = require("fs").readFileSync(require("path").join(__dirname, "../src/index.ts"), "utf8");
   assert.match(src, /export \{syncStaffClaimsOnUserWrite\} from "\.\/staff_claims_sync"/);
