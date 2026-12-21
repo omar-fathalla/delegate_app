@@ -21293,6 +21293,336 @@ abstract class AppLocalizations {
   /// **'Needs review'**
   String get needsReviewReasonUnknown;
 
+  /// TAS-1104: attendance correction request (regTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance correction'**
+  String get regTitle;
+
+  /// TAS-1104: attendance correction request (regSend).
+  ///
+  /// In en, this message translates to:
+  /// **'Send request'**
+  String get regSend;
+
+  /// TAS-1104: attendance correction request (regDay).
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get regDay;
+
+  /// TAS-1104: attendance correction request (regDayHelper).
+  ///
+  /// In en, this message translates to:
+  /// **'Within the last 7 days'**
+  String get regDayHelper;
+
+  /// TAS-1104: attendance correction request (regSession).
+  ///
+  /// In en, this message translates to:
+  /// **'Session'**
+  String get regSession;
+
+  /// TAS-1104: attendance correction request (regNoSession).
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance recorded on this day'**
+  String get regNoSession;
+
+  /// TAS-1104: attendance correction request (regNoCheckOut).
+  ///
+  /// In en, this message translates to:
+  /// **'no check-out'**
+  String get regNoCheckOut;
+
+  /// TAS-1104: attendance correction request (regRecordedNow).
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded: {times}'**
+  String regRecordedNow(String times);
+
+  /// TAS-1104: attendance correction request (regCheckIn).
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in time'**
+  String get regCheckIn;
+
+  /// TAS-1104: attendance correction request (regCheckOut).
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out time'**
+  String get regCheckOut;
+
+  /// TAS-1104: attendance correction request (regPickTime).
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time'**
+  String get regPickTime;
+
+  /// TAS-1104: attendance correction request (regReason).
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get regReason;
+
+  /// TAS-1104: attendance correction request (regAttach).
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a photo (optional)'**
+  String get regAttach;
+
+  /// TAS-1104: attendance correction request (regAttachChange).
+  ///
+  /// In en, this message translates to:
+  /// **'Change photo'**
+  String get regAttachChange;
+
+  /// TAS-1104: attendance correction request (regRecorded).
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get regRecorded;
+
+  /// TAS-1104: attendance correction request (regRequested).
+  ///
+  /// In en, this message translates to:
+  /// **'Requested'**
+  String get regRequested;
+
+  /// TAS-1104: attendance correction request (regNothing).
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance'**
+  String get regNothing;
+
+  /// TAS-1104: attendance correction request (regStatusPending).
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get regStatusPending;
+
+  /// TAS-1104: attendance correction request (regStatusApproved).
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get regStatusApproved;
+
+  /// TAS-1104: attendance correction request (regStatusRejected).
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get regStatusRejected;
+
+  /// TAS-1104: attendance correction request (regStatusCancelled).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get regStatusCancelled;
+
+  /// TAS-1104: attendance correction request (regSent).
+  ///
+  /// In en, this message translates to:
+  /// **'Correction request sent'**
+  String get regSent;
+
+  /// TAS-1104: attendance correction request (regFailed).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the request. Try again.'**
+  String get regFailed;
+
+  /// TAS-1104: attendance correction request (regNeedTimes).
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the check-in and check-out times'**
+  String get regNeedTimes;
+
+  /// TAS-1104: attendance correction request (regOutBeforeIn).
+  ///
+  /// In en, this message translates to:
+  /// **'Check-out must be after check-in'**
+  String get regOutBeforeIn;
+
+  /// TAS-1104: attendance correction request (regFuture).
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot request a time that has not come yet'**
+  String get regFuture;
+
+  /// TAS-1104: attendance correction request (regNeedReason).
+  ///
+  /// In en, this message translates to:
+  /// **'Write the reason'**
+  String get regNeedReason;
+
+  /// TAS-1104: attendance correction request (regNoChange).
+  ///
+  /// In en, this message translates to:
+  /// **'The requested times are the recorded ones'**
+  String get regNoChange;
+
+  /// TAS-1104: attendance correction request (regSection).
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance corrections'**
+  String get regSection;
+
+  /// TAS-1104: attendance correction request (regCancel).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel request'**
+  String get regCancel;
+
+  /// TAS-1104: attendance correction request (regCancelConfirm).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this correction request?'**
+  String get regCancelConfirm;
+
+  /// TAS-1104: attendance correction request (regCancelBody).
+  ///
+  /// In en, this message translates to:
+  /// **'You can send a new request for the same day after cancelling.'**
+  String get regCancelBody;
+
+  /// TAS-1104: attendance correction request (regCancelled).
+  ///
+  /// In en, this message translates to:
+  /// **'Request cancelled'**
+  String get regCancelled;
+
+  /// TAS-1104: attendance correction request (regReviewedBy).
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed by {name}'**
+  String regReviewedBy(String name);
+
+  /// TAS-1104: attendance correction request (regRejectNote).
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason: {note}'**
+  String regRejectNote(String note);
+
+  /// TAS-1104: attendance correction request (regApprove).
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get regApprove;
+
+  /// TAS-1104: attendance correction request (regReject).
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get regReject;
+
+  /// TAS-1104: attendance correction request (regRejectTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Reject attendance correction'**
+  String get regRejectTitle;
+
+  /// TAS-1104: attendance correction request (regRejectField).
+  ///
+  /// In en, this message translates to:
+  /// **'Rejection reason'**
+  String get regRejectField;
+
+  /// TAS-1104: attendance correction request (regRejectConfirm).
+  ///
+  /// In en, this message translates to:
+  /// **'Reject request'**
+  String get regRejectConfirm;
+
+  /// TAS-1104: attendance correction request (regApproveTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Approve this attendance correction?'**
+  String get regApproveTitle;
+
+  /// TAS-1104: attendance correction request (regApproveBody).
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s attendance on {day} will be set to the requested times and recorded in the adjustments log.'**
+  String regApproveBody(String name, String day);
+
+  /// TAS-1104: attendance correction request (regApproveConfirm).
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and correct'**
+  String get regApproveConfirm;
+
+  /// TAS-1104: attendance correction request (regApproved).
+  ///
+  /// In en, this message translates to:
+  /// **'Request approved and attendance corrected'**
+  String get regApproved;
+
+  /// TAS-1104: attendance correction request (regRejected).
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected'**
+  String get regRejected;
+
+  /// TAS-1104: attendance correction request (regHrEmpty).
+  ///
+  /// In en, this message translates to:
+  /// **'No requests in this filter'**
+  String get regHrEmpty;
+
+  /// TAS-1104: attendance correction request (regViewAttachment).
+  ///
+  /// In en, this message translates to:
+  /// **'View attachment'**
+  String get regViewAttachment;
+
+  /// TAS-1104: attendance correction request (regAttachmentFailed).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the attachment'**
+  String get regAttachmentFailed;
+
+  /// TAS-1104: attendance correction request (regLoadFailed).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load attendance correction requests'**
+  String get regLoadFailed;
+
+  /// TAS-1104: attendance correction request (regNewRequest).
+  ///
+  /// In en, this message translates to:
+  /// **'Correct attendance'**
+  String get regNewRequest;
+
+  /// TAS-1104: attendance correction request (regTabDelegate).
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance corrections'**
+  String get regTabDelegate;
+
+  /// TAS-1104: attendance correction request (regTabLeaves).
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves and excuses'**
+  String get regTabLeaves;
+
+  /// TAS-1104: attendance correction request (regTabHrRequests).
+  ///
+  /// In en, this message translates to:
+  /// **'Correction requests'**
+  String get regTabHrRequests;
+
+  /// TAS-1104: attendance correction request (regTabHrLog).
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments log'**
+  String get regTabHrLog;
+
+  /// TAS-1104: attendance correction request (regEmptyDelegate).
+  ///
+  /// In en, this message translates to:
+  /// **'No attendance correction requests yet'**
+  String get regEmptyDelegate;
+
   /// TAS-1105: task checklist.
   ///
   /// In en, this message translates to:
