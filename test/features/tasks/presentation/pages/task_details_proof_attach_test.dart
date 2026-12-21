@@ -58,12 +58,13 @@ void main() {
     createdAt: DateTime(2026, 11, 2),
   );
 
-  Future<void> pump(
+  Future<_MockProofs> pump(
     WidgetTester tester, {
     required TaskEntity t,
     required String uid,
     required String role,
     String company = 'c1',
+    String? profileId,
   }) async {
     // TAS-368 added a fact on shared tasks; keep the whole page on screen.
     tester.view.physicalSize = const Size(1080, 4000);
@@ -86,7 +87,7 @@ void main() {
           isAdmin: false,
           organizationId: 'o1',
           authUidOverride: uid,
-          currentUserId: uid,
+          currentUserId: profileId ?? uid,
           currentUserRole: role,
           currentUserCompanyId: company,
           proofSource: proofs,
@@ -94,6 +95,7 @@ void main() {
       ),
     );
     await tester.pump();
+    return proofs;
   }
 
   final attach = find.text('Attach proof');
@@ -155,5 +157,24 @@ void main() {
       role: 'marketingPromotion',
     );
     expect(attach, findsOneWidget);
+  });
+
+  // A delegate in two companies has one profile id per company; the active
+  // company's profile ('prof-2') is not an id the rules take as the caller
+  // (isSelfId: Auth uid or the delegateId claim 'del-1'). The proof doc
+  // must be keyed by the claim, like the uploaded photo path.
+  testWidgets('a second-company profile keys its own proof by the claim id', (
+    tester,
+  ) async {
+    final proofs = await pump(
+      tester,
+      t: task(assignedTo: 'prof-2'),
+      uid: 'del-1',
+      profileId: 'prof-2',
+      role: 'delegate',
+    );
+    expect(attach, findsOneWidget);
+    verify(() => proofs.getTaskProof('o1', 't1', 'del-1')).called(1);
+    verifyNever(() => proofs.getTaskProof(any(), any(), 'prof-2'));
   });
 }

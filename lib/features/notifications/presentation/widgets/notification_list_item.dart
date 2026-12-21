@@ -23,7 +23,7 @@ class NotificationListItem extends StatefulWidget {
 
   /// Test seam: reads a photo permission (default: Firestore).
   final Future<PhotoPermission?> Function(Map<String, dynamic> data)?
-      loadPhotoPermission;
+  loadPhotoPermission;
 
   const NotificationListItem({
     super.key,
@@ -102,23 +102,29 @@ class _NotificationListItemState extends State<NotificationListItem> {
     final isUnread = !widget.notification.isRead;
 
     // Sanitize title, body, and resolve sender info
-    final cleanTitle = NotificationModel.sanitizeText(widget.notification.title);
+    final cleanTitle = NotificationModel.sanitizeText(
+      widget.notification.title,
+    );
     final cleanBody = NotificationModel.sanitizeText(widget.notification.body);
     final rawSenderName = widget.notification.senderName?.trim();
 
-    final displaySenderName = (rawSenderName != null && rawSenderName.isNotEmpty)
+    final displaySenderName =
+        (rawSenderName != null && rawSenderName.isNotEmpty)
         ? NotificationModel.sanitizeText(rawSenderName)
         : l10n.systemAdministration;
 
-    final isTask = widget.notification.type == 'task' &&
+    final isTask =
+        widget.notification.type == 'task' &&
         widget.notification.taskId != null;
     // TAS-584: a photo-permission alert opens its request, like the push.
     final permissionId = widget.notification.permissionId?.trim() ?? '';
-    final isPhotoRequest = widget.notification.type == 'photo_permission' &&
+    final isPhotoRequest =
+        widget.notification.type == 'photo_permission' &&
         permissionId.isNotEmpty &&
         permissionId != 'null' &&
         roleOpensPhotoRequest(widget.delegate.role);
-    final isUpdate = widget.notification.type == 'update' ||
+    final isUpdate =
+        widget.notification.type == 'update' ||
         widget.notification.title.contains('تحديث') ||
         widget.notification.body.contains('تحديث التطبيق');
 
@@ -151,7 +157,9 @@ class _NotificationListItemState extends State<NotificationListItem> {
             const SizedBox(width: TashilSpacing.sm),
             Text(
               l10n.delete,
-              style: tt.labelLarge?.copyWith(color: colorScheme.onErrorContainer),
+              style: tt.labelLarge?.copyWith(
+                color: colorScheme.onErrorContainer,
+              ),
             ),
           ],
         ),
@@ -205,10 +213,15 @@ class _NotificationListItemState extends State<NotificationListItem> {
                               Expanded(
                                 child: Text(
                                   cleanTitle,
-                                  style: (isUnread ? tt.titleSmall : tt.bodyLarge)
-                                      ?.copyWith(color: colorScheme.onSurface),
+                                  style:
+                                      (isUnread ? tt.titleSmall : tt.bodyLarge)
+                                          ?.copyWith(
+                                            color: colorScheme.onSurface,
+                                          ),
                                   maxLines: _isExpanded ? null : 1,
-                                  overflow: _isExpanded ? null : TextOverflow.ellipsis,
+                                  overflow: _isExpanded
+                                      ? null
+                                      : TextOverflow.ellipsis,
                                 ),
                               ),
                               if (isUnread)
@@ -268,7 +281,9 @@ class _NotificationListItemState extends State<NotificationListItem> {
                       builder: (context, controller, _) => IconButton(
                         key: const Key('notificationMenuButton'),
                         icon: const Icon(Icons.more_vert_rounded),
-                        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).showMenuTooltip,
                         onPressed: () => controller.isOpen
                             ? controller.close()
                             : controller.open(),
@@ -331,7 +346,9 @@ class _NotificationListItemState extends State<NotificationListItem> {
                         ),
                       if (isPhotoRequest)
                         FilledButton.tonalIcon(
-                          key: const ValueKey('notification_view_photo_request'),
+                          key: const ValueKey(
+                            'notification_view_photo_request',
+                          ),
                           onPressed: () => _openPhotoRequest(context, l10n),
                           icon: const Icon(Icons.arrow_forward_rounded),
                           label: Text(l10n.viewPhotoRequest),
@@ -341,8 +358,11 @@ class _NotificationListItemState extends State<NotificationListItem> {
                           onPressed: () async {
                             _markAsRead();
                             try {
-                              final prefs = await SharedPreferences.getInstance();
-                              await ReviewService(prefs: prefs).openStoreListing();
+                              final prefs =
+                                  await SharedPreferences.getInstance();
+                              await ReviewService(
+                                prefs: prefs,
+                              ).openStoreListing();
                             } catch (e) {
                               debugPrint('Error opening store listing: $e');
                             }
@@ -360,7 +380,6 @@ class _NotificationListItemState extends State<NotificationListItem> {
       ),
     );
   }
-
 
   /// TAS-584: same screen the push opens, from the in-app list.
   Future<void> _openPhotoRequest(
@@ -467,7 +486,13 @@ class _NotificationListItemState extends State<NotificationListItem> {
 /// 2026-11-27): each family is a role pair, so kinds stay apart at a glance
 /// in both themes and under the user's seed colour.
 class _Kind {
-  const _Kind(this.fill, this.onFill, this.container, this.onContainer, this.label);
+  const _Kind(
+    this.fill,
+    this.onFill,
+    this.container,
+    this.onContainer,
+    this.label,
+  );
   final Color fill;
   final Color onFill;
   final Color container;
@@ -486,8 +511,13 @@ _Kind _kindOf(BuildContext context, String type, AppLocalizations l10n) {
     case 'device_unbind_rejected':
     case 'geofence_violation':
     case 'security_violation':
-      return _Kind(cs.error, cs.onError, cs.errorContainer,
-          cs.onErrorContainer, l10n.notifKindAttention);
+      return _Kind(
+        cs.error,
+        cs.onError,
+        cs.errorContainer,
+        cs.onErrorContainer,
+        l10n.notifKindAttention,
+      );
     // Done in the delegate's favour.
     case 'leave_approved':
     case 'subscription_approved':
@@ -515,15 +545,30 @@ _Kind _kindOf(BuildContext context, String type, AppLocalizations l10n) {
     case 'task':
     case 'photo_permission':
     case 'permission':
-      return _Kind(cs.primary, cs.onPrimary, cs.primaryContainer,
-          cs.onPrimaryContainer, l10n.notifKindWork);
+      return _Kind(
+        cs.primary,
+        cs.onPrimary,
+        cs.primaryContainer,
+        cs.onPrimaryContainer,
+        l10n.notifKindWork,
+      );
     case 'attendance_check_in':
     case 'attendance_check_out':
-      return _Kind(cs.secondary, cs.onSecondary, cs.secondaryContainer,
-          cs.onSecondaryContainer, l10n.notifKindAttendance);
+      return _Kind(
+        cs.secondary,
+        cs.onSecondary,
+        cs.secondaryContainer,
+        cs.onSecondaryContainer,
+        l10n.notifKindAttendance,
+      );
     // News: announcements, updates, support.
     default:
-      return _Kind(cs.tertiary, cs.onTertiary, cs.tertiaryContainer,
-          cs.onTertiaryContainer, l10n.notifKindInfo);
+      return _Kind(
+        cs.tertiary,
+        cs.onTertiary,
+        cs.tertiaryContainer,
+        cs.onTertiaryContainer,
+        l10n.notifKindInfo,
+      );
   }
 }

@@ -6,7 +6,9 @@
  * Deploy: functions:tashil-mobile-notifications:getTaskImage
  * Never deploy suspendExpiredSubscriptions with this function.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
+import {getStorage} from "firebase-admin/storage";
 import * as functions from "firebase-functions/v1";
 import {onObjectFinalized} from "firebase-functions/v2/storage";
 import {defineString} from "firebase-functions/params";
@@ -30,7 +32,7 @@ import {
   taskImagePathsFromTask,
 } from "./task_image_access_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 const opts = {timeoutSeconds: 30, memory: "256MB" as const};
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -182,11 +184,11 @@ export async function upsertTaskImageGrant(
     taskId: str(opts.taskId),
     createdBy: str(opts.createdBy),
     readerUids: readers,
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
   });
 }
 
-// The Admin Storage File typings are not exported as admin.storage.File.
+// The Admin Storage File typings are not exported by firebase-admin/storage.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function stripDownloadTokens(file: any): Promise<void> {
   try {
@@ -270,7 +272,7 @@ export async function syncTaskImageGrants(
 async function readTaskImageBytes(imagePath: string): Promise<{contentType: string; data: string}> {
   const parsed = parseTaskImagePath(imagePath);
   if (!parsed) fail("invalid-argument", "invalid_path");
-  const bucket = admin.storage().bucket();
+  const bucket = getStorage().bucket();
   const file = bucket.file(imagePath);
   const [exists] = await file.exists();
   if (!exists) fail("not-found", "image_not_found");
@@ -305,7 +307,7 @@ export const getTaskImage = functions
     }
 
     if (!organizationId) fail("invalid-argument", "organization_required");
-    const db = admin.firestore();
+    const db = getFirestore();
     const snap = await db
       .collection("organizations").doc(organizationId)
       .collection("tasks").doc(taskId)
@@ -403,7 +405,7 @@ export const onTaskImageFinalize = onObjectFinalized(
     const name = String(event.data?.name || "");
     const bucketName = String(event.data?.bucket || "");
     if (!shouldStripTaskImageDownloadToken(name) || !bucketName) return;
-    const file = admin.storage().bucket(bucketName).file(name);
+    const file = getStorage().bucket(bucketName).file(name);
     await stripDownloadTokens(file);
   },
 );

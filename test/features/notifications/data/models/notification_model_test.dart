@@ -64,50 +64,89 @@ void main() {
   });
 
   group('toFirestore', () {
-    test('should return a JSON map containing the proper data with sender info', () {
-      // Act
-      final result = tNotificationModel.toFirestore();
+    test(
+      'should return a JSON map containing the proper data with sender info',
+      () {
+        // Act
+        final result = tNotificationModel.toFirestore();
 
-      // Assert
-      final expectedMap = {
-        'delegateUid': 'delegate123',
-        'organizationId': 'org123',
-        'companyId': 'company123',
-        'title': 'Test Notification',
-        'body': 'Notification body',
-        'type': 'general',
-        'taskId': 'task123',
-        'penaltyId': null,
-        'permissionId': null,
-        'isRead': false,
-        'read': false,
-        'createdAt': tTimestamp,
-        'deletedBy': const [],
-        'senderName': 'محمد أحمد',
-        'senderRole': 'superAdmin',
-      };
-      expect(result, equals(expectedMap));
-    });
+        // Assert
+        final expectedMap = {
+          'delegateUid': 'delegate123',
+          'organizationId': 'org123',
+          'companyId': 'company123',
+          'title': 'Test Notification',
+          'body': 'Notification body',
+          'type': 'general',
+          'taskId': 'task123',
+          'penaltyId': null,
+          'permissionId': null,
+          'isRead': false,
+          'read': false,
+          'createdAt': tTimestamp,
+          'deletedBy': const [],
+          'senderName': 'محمد أحمد',
+          'senderRole': 'superAdmin',
+        };
+        expect(result, equals(expectedMap));
+      },
+    );
   });
 
   group('role mapping & sanitization', () {
     test('should map English role keys to Arabic correctly', () {
-      expect(NotificationModel.formatSenderRoleArabic('superAdmin'), 'سوبر أدمن');
-      expect(NotificationModel.formatSenderRoleArabic('super-admin'), 'سوبر أدمن');
-      expect(NotificationModel.formatSenderRoleArabic('organizationAdmin'), 'مسؤول المنظمة');
-      expect(NotificationModel.formatSenderRoleArabic('branchesMarketingManager'), 'مسؤول تسويق الفروع');
-      expect(NotificationModel.formatSenderRoleArabic('marketingPromotion'), 'مسؤول تسويق العروض');
-      expect(NotificationModel.formatSenderRoleArabic('marketing_promotion'), 'مسؤول تسويق العروض');
-      expect(NotificationModel.formatSenderRoleArabic('technicalSupport'), 'الدعم الفني');
-      expect(NotificationModel.formatSenderRoleArabic('technical_support'), 'الدعم الفني');
-      expect(NotificationModel.formatSenderRoleArabic('supervisor'), 'مشرف الشركة');
+      expect(
+        NotificationModel.formatSenderRoleArabic('superAdmin'),
+        'سوبر أدمن',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('super-admin'),
+        'سوبر أدمن',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('organizationAdmin'),
+        'مسؤول المنظمة',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('branchesMarketingManager'),
+        'مسؤول تسويق الفروع',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('marketingPromotion'),
+        'مسؤول تسويق العروض',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('marketing_promotion'),
+        'مسؤول تسويق العروض',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('technicalSupport'),
+        'الدعم الفني',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('technical_support'),
+        'الدعم الفني',
+      );
+      expect(
+        NotificationModel.formatSenderRoleArabic('supervisor'),
+        'مشرف الشركة',
+      );
       expect(NotificationModel.formatSenderRoleArabic('delegate'), 'مندوب');
     });
 
     test('should sanitize emojis completely', () {
-      expect(NotificationModel.sanitizeText('✅ اعتماد نهائي للغرامة'), 'اعتماد نهائي للغرامة');
-      expect(NotificationModel.sanitizeText('🚨 تسجيل مخالفة جديدة بحقك'), 'تسجيل مخالفة جديدة بحقك');
-      expect(NotificationModel.sanitizeText('إيداع رصيد في محفظتك 💰'), 'إيداع رصيد في محفظتك');
+      expect(
+        NotificationModel.sanitizeText('✅ اعتماد نهائي للغرامة'),
+        'اعتماد نهائي للغرامة',
+      );
+      expect(
+        NotificationModel.sanitizeText('🚨 تسجيل مخالفة جديدة بحقك'),
+        'تسجيل مخالفة جديدة بحقك',
+      );
+      expect(
+        NotificationModel.sanitizeText('إيداع رصيد في محفظتك 💰'),
+        'إيداع رصيد في محفظتك',
+      );
     });
   });
 }

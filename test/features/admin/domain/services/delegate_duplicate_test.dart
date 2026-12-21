@@ -19,10 +19,7 @@ void main() {
       'duplicate': true,
       'reason': 'another_company',
     });
-    expect(
-      result.message(),
-      'مسجل بالفعل في شركة أخرى. يرجى حذفه منها أولاً.',
-    );
+    expect(result.message(), 'مسجل بالفعل في شركة أخرى. يرجى حذفه منها أولاً.');
   });
 
   test('same_company does not surface another company name', () {

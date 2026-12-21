@@ -7,6 +7,8 @@
  *
  *   npm run test:e2e:tas492-admins
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -21,10 +23,9 @@ const TS = {uid: `${P}-ts`, token: {role: "technical_support"}};
 const SA = {uid: `${P}-sa`, token: {role: "super_admin"}};
 
 test("approveDelegateDocuments: supervisor admin per request chain, nothing partial", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas492"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas492"});
   const {approveDelegateDocuments} = require("../lib/approve_delegate_documents");
-  const db = admin.firestore();
+  const db = getFirestore();
   const call = (data, auth = TS) => approveDelegateDocuments.run(data, {auth, app: {}});
   const company = (org, co = CO) => `organizations/${org}/companies/${co}`;
   const adminDoc = (org, co = CO, sup = SUP) => db.doc(`${company(org, co)}/admins/${sup}`).get();

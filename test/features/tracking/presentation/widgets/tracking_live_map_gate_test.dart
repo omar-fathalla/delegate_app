@@ -17,30 +17,32 @@ void main() {
     googleMapsReloadOverride = null;
   });
 
-  testWidgets('Live Tracking reaches «الخريطة غير متاحة» when Maps is blocked',
-      (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('ar'),
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: TrackingLiveMapView(
-            sessions: const [],
-            onToggleTracking: (_) {},
-            trackingService: DelegateTrackingService(
-              firestore: FakeFirebaseFirestore(),
+  testWidgets(
+    'Live Tracking reaches «الخريطة غير متاحة» when Maps is blocked',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ar'),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: TrackingLiveMapView(
+              sessions: const [],
+              onToggleTracking: (_) {},
+              trackingService: DelegateTrackingService(
+                firestore: FakeFirebaseFirestore(),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    expect(find.textContaining('قيد التحميل'), findsNothing);
-    await tester.pump(const Duration(seconds: 16));
-    await tester.pump();
-    expect(find.text('الخريطة غير متاحة'), findsOneWidget);
-    expect(find.byKey(const Key('maps_gate_retry')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 30)); // drain timers
-  });
+      );
+      await tester.pump();
+      expect(find.textContaining('قيد التحميل'), findsNothing);
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+      expect(find.text('الخريطة غير متاحة'), findsOneWidget);
+      expect(find.byKey(const Key('maps_gate_retry')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30)); // drain timers
+    },
+  );
 }

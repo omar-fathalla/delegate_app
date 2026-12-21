@@ -8,6 +8,7 @@ import 'package:delegate_app/features/feedback/presentation/bloc/admin_feedback_
 import 'package:intl/intl.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// صفحة لوحة التحكم للـ Super Admin لعرض وإدارة جميع المقترحات
 class AdminFeedbacksScreen extends StatefulWidget {
   const AdminFeedbacksScreen({super.key});
@@ -348,11 +349,8 @@ class _AdminFeedbacksScreenState extends State<AdminFeedbacksScreen> {
         child: _FeedbackDetailsSheet(
           feedback: feedback,
           isArabic: isArabic,
-          onDelete: () => _showDeleteConfirmationDialog(
-            context,
-            feedback,
-            isArabic,
-          ),
+          onDelete: () =>
+              _showDeleteConfirmationDialog(context, feedback, isArabic),
         ),
       ),
     );
@@ -396,10 +394,14 @@ class _AdminFeedbacksScreenState extends State<AdminFeedbacksScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.5,
+                  ),
                 ),
               ),
               child: Column(
@@ -407,7 +409,10 @@ class _AdminFeedbacksScreenState extends State<AdminFeedbacksScreen> {
                 children: [
                   Text(
                     '${feedback.type.getLabel(isArabic)} - ${feedback.userName}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -437,11 +442,14 @@ class _AdminFeedbacksScreenState extends State<AdminFeedbacksScreen> {
             onPressed: () {
               Navigator.pop(dialogContext);
               context.read<AdminFeedbackBloc>().add(
-                    DeleteFeedbackEvent(feedback.id ?? ''),
-                  );
-              showTashilSnackBar(context, isArabic
-                        ? 'تم حذف المقترح بنجاح'
-                        : 'Feedback deleted successfully');
+                DeleteFeedbackEvent(feedback.id ?? ''),
+              );
+              showTashilSnackBar(
+                context,
+                isArabic
+                    ? 'تم حذف المقترح بنجاح'
+                    : 'Feedback deleted successfully',
+              );
             },
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
             label: Text(isArabic ? 'تأكيد الحذف' : 'Delete'),
@@ -465,12 +473,18 @@ class _AdminFeedbackCard extends StatelessWidget {
     this.onDelete,
   });
 
-  (Color bg, Color fg) _getStatusColors(ColorScheme colorScheme, FeedbackStatus status) {
+  (Color bg, Color fg) _getStatusColors(
+    ColorScheme colorScheme,
+    FeedbackStatus status,
+  ) {
     switch (status) {
       case FeedbackStatus.pending:
         return (colorScheme.tertiaryContainer, colorScheme.onTertiaryContainer);
       case FeedbackStatus.reviewed:
-        return (colorScheme.secondaryContainer, colorScheme.onSecondaryContainer);
+        return (
+          colorScheme.secondaryContainer,
+          colorScheme.onSecondaryContainer,
+        );
       case FeedbackStatus.inProgress:
         return (colorScheme.primaryContainer, colorScheme.onPrimaryContainer);
       case FeedbackStatus.resolved:
@@ -499,7 +513,10 @@ class _AdminFeedbackCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dateFormat = DateFormat('dd/MM/yyyy - HH:mm');
-    final (statusBg, statusFg) = _getStatusColors(theme.colorScheme, feedback.status);
+    final (statusBg, statusFg) = _getStatusColors(
+      theme.colorScheme,
+      feedback.status,
+    );
 
     return Card(
       elevation: 0,
@@ -847,7 +864,9 @@ class _FeedbackDetailsSheetState extends State<_FeedbackDetailsSheet> {
                               ),
                               style: OutlinedButton.styleFrom(
                                 side: BorderSide(
-                                  color: theme.colorScheme.error.withValues(alpha: 0.6),
+                                  color: theme.colorScheme.error.withValues(
+                                    alpha: 0.6,
+                                  ),
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
@@ -874,16 +893,23 @@ class _FeedbackDetailsSheetState extends State<_FeedbackDetailsSheet> {
                                   ),
                                 );
                                 Navigator.pop(context);
-                                showTashilSnackBar(context, widget.isArabic
-                                          ? 'تم تحديث المقترح بنجاح'
-                                          : 'Feedback updated successfully');
+                                showTashilSnackBar(
+                                  context,
+                                  widget.isArabic
+                                      ? 'تم تحديث المقترح بنجاح'
+                                      : 'Feedback updated successfully',
+                                );
                               },
                               icon: const Icon(Icons.save_rounded),
                               label: Text(
-                                widget.isArabic ? 'حفظ التغييرات' : 'Save Changes',
+                                widget.isArabic
+                                    ? 'حفظ التغييرات'
+                                    : 'Save Changes',
                               ),
                               style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),

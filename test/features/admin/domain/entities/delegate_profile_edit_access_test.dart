@@ -3,7 +3,8 @@ import 'package:delegate_app/features/admin/domain/entities/delegate_subscriptio
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-DelegateSubscriptionRequest _pendingNewDelegate() => DelegateSubscriptionRequest(
+DelegateSubscriptionRequest _pendingNewDelegate() =>
+    DelegateSubscriptionRequest(
       id: 'r1',
       supervisorUid: 'sup',
       supervisorName: 'مشرف',
@@ -128,17 +129,22 @@ void main() {
     );
   });
 
-  test('national-ID update requests are not editable from the profile screen', () {
-    final req = _pendingNewDelegate().copyWith(requestType: 'update_national_id');
-    expect(
-      canSupervisorEditSubscriptionRequest(
-        req,
-        role: UserRole.admin,
-        callerCompanyUID: 'c1',
-      ),
-      isFalse,
-    );
-  });
+  test(
+    'national-ID update requests are not editable from the profile screen',
+    () {
+      final req = _pendingNewDelegate().copyWith(
+        requestType: 'update_national_id',
+      );
+      expect(
+        canSupervisorEditSubscriptionRequest(
+          req,
+          role: UserRole.admin,
+          callerCompanyUID: 'c1',
+        ),
+        isFalse,
+      );
+    },
+  );
 
   test('HR cannot edit a pending subscription request profile', () {
     expect(

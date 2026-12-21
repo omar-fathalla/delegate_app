@@ -273,8 +273,11 @@ void main() {
         'الخصومات',
         'الصافي',
       ]) {
-        expect(find.byKey(Key('payroll_col_$title')), findsOneWidget,
-            reason: title);
+        expect(
+          find.byKey(Key('payroll_col_$title')),
+          findsOneWidget,
+          reason: title,
+        );
       }
       expect(find.byType(HrTableRow), findsNWidgets(2));
       // Name sub-line carries the role and the phone.
@@ -292,8 +295,10 @@ void main() {
       final pill = t.widget<Container>(
         find.byKey(const Key('payroll_net_fake-d1')),
       );
-      expect((pill.decoration! as BoxDecoration).color,
-          status.successContainer);
+      expect(
+        (pill.decoration! as BoxDecoration).color,
+        status.successContainer,
+      );
       final label = t.widget<Text>(
         find.descendant(
           of: find.byKey(const Key('payroll_net_fake-d1')),
@@ -301,12 +306,16 @@ void main() {
         ),
       );
       expect(label.style!.color, status.onSuccessContainer);
-      expect(label.style!.fontFeatures,
-          contains(const FontFeature.tabularFigures()));
+      expect(
+        label.style!.fontFeatures,
+        contains(const FontFeature.tabularFigures()),
+      );
       expect(label.data, endsWith('ج.م'));
     });
 
-    testWidgets('deductions: minus sign and neutral when greater than 0', (t) async {
+    testWidgets('deductions: minus sign and neutral when greater than 0', (
+      t,
+    ) async {
       await _pump(t);
       final ctx = t.element(find.byKey(const Key('payroll_web_body')));
       final scheme = Theme.of(ctx).colorScheme;
@@ -349,7 +358,9 @@ void main() {
       final bridge = HrWebHeaderBridge();
       await _pump(t, bridge: bridge);
       expect(
-        t.widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2'))).data,
+        t
+            .widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2')))
+            .data,
         '0 ج.م',
       );
 
@@ -366,7 +377,9 @@ void main() {
       await t.runAsync(reload!);
       await t.pumpAndSettle();
       expect(
-        t.widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2'))).data,
+        t
+            .widget<Text>(find.byKey(const Key('payroll_deductions_fake-d2')))
+            .data,
         '\u2066\u2212150\u2069 ج.م',
       );
 

@@ -15,6 +15,8 @@
  * tashil-dev only unless a later written go passes --allow-prod-project.
  * Does not deploy anything. Counts only in stdout; no personal data.
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const fs = require("fs");
 const path = require("path");
 const {
@@ -50,15 +52,14 @@ function previousOf(data) {
 
 /** Build the write that puts a doc back to its pre-backfill fields. */
 function planRestore(previous) {
-  const admin = require("firebase-admin");
   const patch = {};
   if (!previous || previous.organizationUIDs === null || previous.organizationUIDs === undefined) {
-    patch.organizationUIDs = admin.firestore.FieldValue.delete();
+    patch.organizationUIDs = FieldValue.delete();
   } else {
     patch.organizationUIDs = previous.organizationUIDs;
   }
   if (!previous || previous.organizationNames === null || previous.organizationNames === undefined) {
-    patch.organizationNames = admin.firestore.FieldValue.delete();
+    patch.organizationNames = FieldValue.delete();
   } else {
     patch.organizationNames = previous.organizationNames;
   }
@@ -67,7 +68,7 @@ function planRestore(previous) {
 
 function isDeleteSentinel(value) {
   return !!(value && typeof value === "object" && typeof value.isEqual === "function" &&
-    value.isEqual(require("firebase-admin").firestore.FieldValue.delete()));
+    value.isEqual(FieldValue.delete()));
 }
 
 function valuesEqual(a, b) {
@@ -370,9 +371,8 @@ async function main() {
     }
   }
 
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) {
-    admin.initializeApp({
+  if (!getApps().length) {
+    initializeApp({
       projectId: project,
       serviceAccountId: project === "tashil-dev"
         ? "firebase-adminsdk-fbsvc@tashil-dev.iam.gserviceaccount.com"
@@ -380,8 +380,8 @@ async function main() {
     });
   }
   const report = parsed.restore
-    ? await restore(admin.firestore(), parsed)
-    : await run(admin.firestore(), parsed);
+    ? await restore(getFirestore(), parsed)
+    : await run(getFirestore(), parsed);
   persistReport(report, false);
   console.log(JSON.stringify(report.counts, null, 2));
   console.log(`mode=${report.mode} runId=${report.runId} project=${project}`);

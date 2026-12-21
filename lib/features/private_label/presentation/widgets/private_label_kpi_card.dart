@@ -57,7 +57,11 @@ class PrivateLabelKpiCard extends StatelessWidget {
                   color: cs.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.sell_rounded, size: 20, color: cs.onPrimaryContainer),
+                child: Icon(
+                  Icons.sell_rounded,
+                  size: 20,
+                  color: cs.onPrimaryContainer,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -73,7 +77,9 @@ class PrivateLabelKpiCard extends StatelessWidget {
                     ),
                     Text(
                       'مؤشر الأداء الشهري (KPI)',
-                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -84,10 +90,16 @@ class PrivateLabelKpiCard extends StatelessWidget {
                   child: SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: cs.primary,
+                    ),
                   ),
                 ),
-              _AnimatedPercent(value: percent, isLoading: isLoading && k == null),
+              _AnimatedPercent(
+                value: percent,
+                isLoading: isLoading && k == null,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -108,7 +120,9 @@ class PrivateLabelKpiCard extends StatelessWidget {
               if (k != null)
                 Text(
                   'إجازات: ${k.restDaysUsed}/${k.restAllowance}',
-                  style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
             ],
           ),
@@ -119,7 +133,8 @@ class PrivateLabelKpiCard extends StatelessWidget {
           if (!compact && k != null) ...[
             const SizedBox(height: 14),
             _StatsRow(kpi: k),
-            if (k.todayStatus == PrivateLabelTodayStatus.pending && onRegisterRestToday != null) ...[
+            if (k.todayStatus == PrivateLabelTodayStatus.pending &&
+                onRegisterRestToday != null) ...[
               const SizedBox(height: 12),
               _RestButton(
                 label: k.remainingRestDays > 0
@@ -129,7 +144,8 @@ class PrivateLabelKpiCard extends StatelessWidget {
                 onPressed: k.remainingRestDays > 0 ? onRegisterRestToday : null,
               ),
             ],
-            if (k.todayStatus == PrivateLabelTodayStatus.rest && onCancelRestToday != null) ...[
+            if (k.todayStatus == PrivateLabelTodayStatus.rest &&
+                onCancelRestToday != null) ...[
               const SizedBox(height: 12),
               _RestButton(
                 label: 'إلغاء إجازة النهارده',
@@ -327,7 +343,9 @@ class _TodayBanner extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ],
@@ -424,7 +442,9 @@ class _Stat extends StatelessWidget {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -437,7 +457,11 @@ class _RestButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onPressed;
 
-  const _RestButton({required this.label, required this.icon, required this.onPressed});
+  const _RestButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {

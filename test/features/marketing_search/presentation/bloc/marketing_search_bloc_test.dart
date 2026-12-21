@@ -13,7 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockSearchCompanyByCode extends Mock implements SearchCompanyByCode {}
+
 class MockSearchDelegateByPhone extends Mock implements SearchDelegateByPhone {}
+
 class MockSearchDelegateByName extends Mock implements SearchDelegateByName {}
 
 void main() {
@@ -23,12 +25,15 @@ void main() {
   late MockSearchDelegateByName mockSearchDelegateByName;
 
   setUpAll(() {
-    registerFallbackValue(SearchCompanyByCodeParams(
-        organizationUID: 'test', companyName: 'test'));
-    registerFallbackValue(SearchDelegateByPhoneParams(
-        organizationUID: 'test', phoneNumber: 'test'));
-    registerFallbackValue(SearchDelegateByNameParams(
-        organizationUID: 'test', name: 'test'));
+    registerFallbackValue(
+      SearchCompanyByCodeParams(organizationUID: 'test', companyName: 'test'),
+    );
+    registerFallbackValue(
+      SearchDelegateByPhoneParams(organizationUID: 'test', phoneNumber: 'test'),
+    );
+    registerFallbackValue(
+      SearchDelegateByNameParams(organizationUID: 'test', name: 'test'),
+    );
   });
 
   setUp(() {
@@ -77,12 +82,17 @@ void main() {
   blocTest<MarketingSearchBloc, MarketingSearchState>(
     'should emit [MarketingSearchLoading, CompanySearchSuccess] when SearchCompanyRequested is successful',
     build: () {
-      when(() => mockSearchCompanyByCode(any()))
-          .thenAnswer((_) async => Right(tCompanyResponse));
+      when(
+        () => mockSearchCompanyByCode(any()),
+      ).thenAnswer((_) async => Right(tCompanyResponse));
       return bloc;
     },
-    act: (bloc) => bloc.add(SearchCompanyRequested(
-        organizationUID: tOrganizationUID, companyName: tCompanyName)),
+    act: (bloc) => bloc.add(
+      SearchCompanyRequested(
+        organizationUID: tOrganizationUID,
+        companyName: tCompanyName,
+      ),
+    ),
     expect: () => [
       const MarketingSearchLoading(searchType: 'company'),
       CompanySearchSuccess(
@@ -97,12 +107,17 @@ void main() {
   blocTest<MarketingSearchBloc, MarketingSearchState>(
     'should emit [MarketingSearchLoading, MarketingSearchError] when SearchCompanyRequested fails',
     build: () {
-      when(() => mockSearchCompanyByCode(any()))
-          .thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockSearchCompanyByCode(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
       return bloc;
     },
-    act: (bloc) => bloc.add(SearchCompanyRequested(
-        organizationUID: tOrganizationUID, companyName: tCompanyName)),
+    act: (bloc) => bloc.add(
+      SearchCompanyRequested(
+        organizationUID: tOrganizationUID,
+        companyName: tCompanyName,
+      ),
+    ),
     expect: () => [
       const MarketingSearchLoading(searchType: 'company'),
       const MarketingSearchError(message: 'Error'),

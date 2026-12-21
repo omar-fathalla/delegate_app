@@ -33,21 +33,24 @@ void main() {
     createdAt: tDate,
     updatedAt: tDate,
   );
-  
+
   final tPenaltiesList = [tPenaltyEntity];
   const tCompanyId = 'company_123';
 
   test('should get company penalties from the repository', () async {
     // Arrange
-    when(() => mockPenaltyRepository.getCompanyPenalties(any()))
-        .thenAnswer((_) async => Right(tPenaltiesList));
+    when(
+      () => mockPenaltyRepository.getCompanyPenalties(any()),
+    ).thenAnswer((_) async => Right(tPenaltiesList));
 
     // Act
     final result = await usecase(tCompanyId);
 
     // Assert
     expect(result, Right(tPenaltiesList));
-    verify(() => mockPenaltyRepository.getCompanyPenalties(tCompanyId)).called(1);
+    verify(
+      () => mockPenaltyRepository.getCompanyPenalties(tCompanyId),
+    ).called(1);
     verifyNoMoreInteractions(mockPenaltyRepository);
   });
 }

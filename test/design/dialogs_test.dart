@@ -71,9 +71,9 @@ void main() {
     await t.pumpWidget(
       _app(
         (c) => FilledButton(
-          onPressed: () =>
-              Navigator.of(c)
-                  .push(MaterialPageRoute<void>(builder: (_) => const _Form())),
+          onPressed: () => Navigator.of(
+            c,
+          ).push(MaterialPageRoute<void>(builder: (_) => const _Form())),
           child: const Text('open'),
         ),
       ),

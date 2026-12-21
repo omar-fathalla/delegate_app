@@ -14,6 +14,8 @@
  *
  * Options: --collection (default attendance_logs), --page-size (default 1000).
  */
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const PROD = "practice-firebase-72df1";
 const KNOWN_PROJECTS = new Set(["tashil-dev", PROD]);
 
@@ -104,9 +106,8 @@ async function countLegacy(db, args) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: args.project});
-  const result = await countLegacy(admin.firestore(), args);
+  initializeApp({projectId: args.project});
+  const result = await countLegacy(getFirestore(), args);
   console.log(JSON.stringify({project: args.project, collection: args.collection, ...result}, null, 2));
 }
 

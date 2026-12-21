@@ -110,10 +110,11 @@ SuperAdminDelegateStats computeSuperAdminDelegateStats(
     }
 
     if (electronicDoc != null) {
-      final url = (electronicDoc['documentURL']?.toString() ??
-              electronicDoc['secondaryURL']?.toString() ??
-              '')
-          .trim();
+      final url =
+          (electronicDoc['documentURL']?.toString() ??
+                  electronicDoc['secondaryURL']?.toString() ??
+                  '')
+              .trim();
       final status =
           electronicDoc['documentStatus']?.toString().toLowerCase() ?? '';
 

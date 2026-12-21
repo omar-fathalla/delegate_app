@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
@@ -75,15 +76,19 @@ class AuthRepositoryImpl implements AuthRepository {
   ) async {
     try {
       final read = await remoteDataSource.refreshDelegateProfiles(phoneNumber);
-      return Right(DelegateProfilesRefresh(
-        delegates: read.delegates
-            .where((d) =>
-                d.status != DelegateStatus.suspended &&
-                d.status != DelegateStatus.rejected)
-            .toList(),
-        fromServer: read.fromServer,
-        allowedIds: read.allowedIds,
-      ));
+      return Right(
+        DelegateProfilesRefresh(
+          delegates: read.delegates
+              .where(
+                (d) =>
+                    d.status != DelegateStatus.suspended &&
+                    d.status != DelegateStatus.rejected,
+              )
+              .toList(),
+          fromServer: read.fromServer,
+          allowedIds: read.allowedIds,
+        ),
+      );
     } on Failure catch (failure) {
       return Left(failure);
     } catch (e, st) {
@@ -98,7 +103,11 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final delegates = await remoteDataSource.getDelegatesByPhone(phoneNumber);
       if (delegates.isEmpty) {
-        return const Left(AuthFailure('رقم الهاتف غير مسجل في النظام. يرجى مراجعة مشرف شركتك أو الدعم الفني.'));
+        return const Left(
+          AuthFailure(
+            'رقم الهاتف غير مسجل في النظام. يرجى مراجعة مشرف شركتك أو الدعم الفني.',
+          ),
+        );
       }
 
       // Filter out suspended/rejected delegates
@@ -111,7 +120,11 @@ class AuthRepositoryImpl implements AuthRepository {
           .toList();
 
       if (validDelegates.isEmpty) {
-        return const Left(AuthFailure('تم تجميد هذا الحساب من قبل الإدارة. يرجى التواصل مع مسؤول المنظمة.'));
+        return const Left(
+          AuthFailure(
+            'تم تجميد هذا الحساب من قبل الإدارة. يرجى التواصل مع مسؤول المنظمة.',
+          ),
+        );
       }
 
       return Right(validDelegates);
@@ -215,6 +228,10 @@ class AuthRepositoryImpl implements AuthRepository {
         await cleanup(uid).timeout(const Duration(seconds: 15));
       } catch (_) {}
     }
+    // TAS-850: the next delegate on this phone never inherits the consent.
+    try {
+      await EmployeeConsentService.instance.clear();
+    } catch (_) {}
     try {
       await remoteDataSource.signOut().timeout(const Duration(seconds: 2));
     } catch (_) {

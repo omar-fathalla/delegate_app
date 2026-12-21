@@ -57,7 +57,10 @@ void main() {
     });
 
     test('the device-switch placeholder is translated, real names are not', () {
-      expect(auditBranchLabel('محاولة تبديل جهاز', en), 'Device switch attempt');
+      expect(
+        auditBranchLabel('محاولة تبديل جهاز', en),
+        'Device switch attempt',
+      );
       expect(auditBranchLabel('محاولة تبديل جهاز', ar), 'محاولة تبديل جهاز');
       expect(auditBranchLabel('فرع المعادي', en), 'فرع المعادي');
       expect(auditBranchLabel('Maadi', ar), 'Maadi');

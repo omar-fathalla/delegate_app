@@ -24,14 +24,14 @@ class FloorVerificationItem {
   bool get isMissing => status == 'missing';
 
   Map<String, dynamic> toJson() => {
-        'delegateId': delegateId,
-        'branchName': branchName,
-        'date': date,
-        'status': status,
-        'timestamp': timestamp.toIso8601String(),
-        'verifiedBy': verifiedBy,
-        'verifierName': verifierName,
-      };
+    'delegateId': delegateId,
+    'branchName': branchName,
+    'date': date,
+    'status': status,
+    'timestamp': timestamp.toIso8601String(),
+    'verifiedBy': verifiedBy,
+    'verifierName': verifierName,
+  };
 
   factory FloorVerificationItem.fromJson(Map<String, dynamic> json) {
     DateTime parsedTime;

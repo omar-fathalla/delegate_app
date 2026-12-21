@@ -26,7 +26,10 @@ class StorageResolvedImage extends StatefulWidget {
     Widget? error,
   }) {
     if (!StorageMediaRef.isStoragePath(pathOrUrl)) {
-      return Builder(key: key, builder: (context) => builder(context, pathOrUrl));
+      return Builder(
+        key: key,
+        builder: (context) => builder(context, pathOrUrl),
+      );
     }
     return StorageResolvedImage(
       key: key,

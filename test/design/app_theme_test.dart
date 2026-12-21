@@ -40,7 +40,9 @@ void main() {
       expect(TashilColors.seed, AppColorSchemes.seedColors.first);
       expect(
         AppTheme.lightTheme().colorScheme.primary,
-        AppTheme.lightTheme(AppColorSchemes.seedColors.first).colorScheme.primary,
+        AppTheme.lightTheme(
+          AppColorSchemes.seedColors.first,
+        ).colorScheme.primary,
       );
     });
 

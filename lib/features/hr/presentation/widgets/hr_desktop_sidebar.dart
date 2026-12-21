@@ -186,8 +186,7 @@ class HRDesktopSidebar extends StatelessWidget {
       // and still shows the group title only while the labels fit. The
       // «الرئيسية» header is omitted because it repeats the first item.
       if (!(WebRuntimePolicy.isWeb &&
-              sections[i].sectionTitle ==
-                  AppLocalizations.of(context)!.home) &&
+              sections[i].sectionTitle == AppLocalizations.of(context)!.home) &&
           (showLabels || !WebRuntimePolicy.isWeb))
         HrSidebarEntry(
           child: showLabels
@@ -428,7 +427,9 @@ class HRDesktopSidebar extends StatelessWidget {
                         Text(
                           delegate.companyName.isNotEmpty
                               ? delegate.companyName
-                              : AppLocalizations.of(context)!.hrShellPortalTitle,
+                              : AppLocalizations.of(
+                                  context,
+                                )!.hrShellPortalTitle,
                           style: TextStyle(
                             fontSize: HrFont.labelSmall,
                             fontWeight: FontWeight.w600,
@@ -533,42 +534,39 @@ class HRDesktopSidebar extends StatelessWidget {
     Widget? trailing;
     if (badgeCollection != null && trailingBadge) {
       trailing = pendingCount((context, snapshot) {
-          final count = snapshot.data ?? 0;
-          if (count == 0) return const SizedBox.shrink();
-          return Text(
-            '$count',
-            style: TextStyle(
-              fontSize: HrFont.body,
-              fontWeight: FontWeight.w600,
-              color: isSelected ? selectedColor : colorScheme.onSurfaceVariant,
-            ),
-          );
-        },
-      );
+        final count = snapshot.data ?? 0;
+        if (count == 0) return const SizedBox.shrink();
+        return Text(
+          '$count',
+          style: TextStyle(
+            fontSize: HrFont.body,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? selectedColor : colorScheme.onSurfaceVariant,
+          ),
+        );
+      });
     } else if (badgeCollection != null) {
       final status = HrStatusColors.of(context);
       iconWidget = pendingCount((context, snapshot) {
-          final count = snapshot.data ?? 0;
-          return Badge(
-            isLabelVisible: count > 0,
-            label: Text(
-              '$count',
-              style: const TextStyle(
-                fontSize: HrFont.labelSmall,
-                fontWeight: FontWeight.bold,
-              ),
+        final count = snapshot.data ?? 0;
+        return Badge(
+          isLabelVisible: count > 0,
+          label: Text(
+            '$count',
+            style: const TextStyle(
+              fontSize: HrFont.labelSmall,
+              fontWeight: FontWeight.bold,
             ),
-            backgroundColor:
-                item.badgeWarning ? status.warning : status.danger,
-            textColor: item.badgeWarning ? status.onWarning : status.onDanger,
-            child: Icon(
-              isSelected ? item.selectedIcon : item.icon,
-              size: 20,
-              color: iconColor,
-            ),
-          );
-        },
-      );
+          ),
+          backgroundColor: item.badgeWarning ? status.warning : status.danger,
+          textColor: item.badgeWarning ? status.onWarning : status.onDanger,
+          child: Icon(
+            isSelected ? item.selectedIcon : item.icon,
+            size: 20,
+            color: iconColor,
+          ),
+        );
+      });
     }
 
     void open() {
@@ -688,10 +686,7 @@ class HRDesktopSidebar extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  trailing,
-                ],
+                if (trailing != null) ...[const SizedBox(width: 8), trailing],
               ],
             ),
           )

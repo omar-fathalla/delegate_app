@@ -22,6 +22,8 @@ import 'package:delegate_app/features/private_label/presentation/bloc/private_la
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../helpers/server_unreachable_failures.dart';
+
 class _MockRepo extends Mock implements PrivateLabelRepository {}
 
 final _now = DateTime(2026, 10, 7, 14, 22);
@@ -57,7 +59,8 @@ PrivateLabelDay _restDay(int day) {
   );
 }
 
-PrivateLabelAuditDraft _draft({String id = 'd1', double price = 25}) => PrivateLabelAuditDraft(
+PrivateLabelAuditDraft _draft({String id = 'd1', double price = 25}) =>
+    PrivateLabelAuditDraft(
       id: id,
       organizationUID: _org,
       companyUID: '',
@@ -80,38 +83,54 @@ void main() {
   });
 
   PrivateLabelBloc buildBloc() => PrivateLabelBloc(
-        getCachedMonth: GetCachedPrivateLabelMonth(repo),
-        getMonth: GetPrivateLabelMonth(repo),
-        submitAudit: SubmitPrivateLabelAudit(repo),
-        syncPendingAudits: SyncPendingPrivateLabelAudits(repo),
-        getPendingAudits: GetPendingPrivateLabelAudits(repo),
-        registerRestDay: RegisterPrivateLabelRestDay(repo),
-        cancelRestDay: CancelPrivateLabelRestDay(repo),
-        getAudits: GetPrivateLabelAudits(repo),
-        getProducts: GetPrivateLabelProducts(repo),
-        getBranches: GetPrivateLabelBranches(repo),
-        clock: () => _now,
-      );
+    getCachedMonth: GetCachedPrivateLabelMonth(repo),
+    getMonth: GetPrivateLabelMonth(repo),
+    submitAudit: SubmitPrivateLabelAudit(repo),
+    syncPendingAudits: SyncPendingPrivateLabelAudits(repo),
+    getPendingAudits: GetPendingPrivateLabelAudits(repo),
+    registerRestDay: RegisterPrivateLabelRestDay(repo),
+    cancelRestDay: CancelPrivateLabelRestDay(repo),
+    getAudits: GetPrivateLabelAudits(repo),
+    getProducts: GetPrivateLabelProducts(repo),
+    getBranches: GetPrivateLabelBranches(repo),
+    clock: () => _now,
+  );
 
   void stubMonth({
     PrivateLabelMonthData? cached,
     Either<Failure, PrivateLabelMonthData>? fresh,
     List<PrivateLabelAuditDraft> pending = const [],
   }) {
-    when(() => repo.getPendingAudits(any())).thenAnswer((_) async => Right(pending));
-    when(() => repo.getCachedMonth(
-          organizationUID: any(named: 'organizationUID'),
-          delegateUid: any(named: 'delegateUid'),
-          year: any(named: 'year'),
-          month: any(named: 'month'),
-        )).thenAnswer((_) async => Right(cached));
-    when(() => repo.getMonth(
-          organizationUID: any(named: 'organizationUID'),
-          delegateUid: any(named: 'delegateUid'),
-          year: any(named: 'year'),
-          month: any(named: 'month'),
-        )).thenAnswer((_) async =>
-        fresh ?? const Right(PrivateLabelMonthData(year: 2026, month: 10, days: [], restAllowance: 4)));
+    when(
+      () => repo.getPendingAudits(any()),
+    ).thenAnswer((_) async => Right(pending));
+    when(
+      () => repo.getCachedMonth(
+        organizationUID: any(named: 'organizationUID'),
+        delegateUid: any(named: 'delegateUid'),
+        year: any(named: 'year'),
+        month: any(named: 'month'),
+      ),
+    ).thenAnswer((_) async => Right(cached));
+    when(
+      () => repo.getMonth(
+        organizationUID: any(named: 'organizationUID'),
+        delegateUid: any(named: 'delegateUid'),
+        year: any(named: 'year'),
+        month: any(named: 'month'),
+      ),
+    ).thenAnswer(
+      (_) async =>
+          fresh ??
+          const Right(
+            PrivateLabelMonthData(
+              year: 2026,
+              month: 10,
+              days: [],
+              restAllowance: 4,
+            ),
+          ),
+    );
   }
 
   setUp(() {
@@ -131,13 +150,20 @@ void main() {
       'renders cached KPI instantly, then revalidates with server data',
       build: () {
         stubMonth(
-          cached: PrivateLabelMonthData(year: 2026, month: 10, days: [_workedDay(1)], restAllowance: 4),
-          fresh: Right(PrivateLabelMonthData(
+          cached: PrivateLabelMonthData(
             year: 2026,
             month: 10,
-            days: [_workedDay(1), _workedDay(2), _workedDay(7)],
-            restAllowance: 5,
-          )),
+            days: [_workedDay(1)],
+            restAllowance: 4,
+          ),
+          fresh: Right(
+            PrivateLabelMonthData(
+              year: 2026,
+              month: 10,
+              days: [_workedDay(1), _workedDay(2), _workedDay(7)],
+              restAllowance: 5,
+            ),
+          ),
         );
         return buildBloc();
       },
@@ -152,7 +178,11 @@ void main() {
             .having((s) => s.isRefreshing, 'refreshing', false)
             .having((s) => s.restAllowance, 'allowance', 5)
             .having((s) => s.kpi?.achievedDays, 'fresh achieved', 3)
-            .having((s) => s.kpi?.todayStatus, 'today', PrivateLabelTodayStatus.achieved),
+            .having(
+              (s) => s.kpi?.todayStatus,
+              'today',
+              PrivateLabelTodayStatus.achieved,
+            ),
       ],
     );
 
@@ -160,7 +190,12 @@ void main() {
       'keeps cached data and shows info feedback when offline',
       build: () {
         stubMonth(
-          cached: PrivateLabelMonthData(year: 2026, month: 10, days: [_workedDay(3)], restAllowance: 4),
+          cached: PrivateLabelMonthData(
+            year: 2026,
+            month: 10,
+            days: [_workedDay(3)],
+            restAllowance: 4,
+          ),
           fresh: const Left(NetworkFailure('offline')),
         );
         return buildBloc();
@@ -171,15 +206,24 @@ void main() {
         isA<PrivateLabelState>()
             .having((s) => s.status, 'status', PrivateLabelStatus.ready)
             .having((s) => s.kpi?.achievedDays, 'achieved', 1)
-            .having((s) => s.feedback?.type, 'feedback', PrivateLabelFeedbackType.info),
+            .having(
+              (s) => s.feedback?.type,
+              'feedback',
+              PrivateLabelFeedbackType.info,
+            ),
       ],
     );
 
     blocTest<PrivateLabelBloc, PrivateLabelState>(
       'offline drafts count toward today immediately',
       build: () {
-        stubMonth(pending: [_draft()], fresh: const Left(NetworkFailure('offline')));
-        when(() => repo.syncPendingAudits(any())).thenAnswer((_) async => const Left(NetworkFailure('offline')));
+        stubMonth(
+          pending: [_draft()],
+          fresh: const Left(NetworkFailure('offline')),
+        );
+        when(
+          () => repo.syncPendingAudits(any()),
+        ).thenAnswer((_) async => const Left(NetworkFailure('offline')));
         return buildBloc();
       },
       act: (b) => b.add(started),
@@ -203,12 +247,16 @@ void main() {
         b.add(started);
         await Future<void>.delayed(Duration.zero);
         when(() => repo.submitAudit(any())).thenAnswer(
-          (inv) async => Right(PrivateLabelSubmitResult(
-            draft: inv.positionalArguments.first as PrivateLabelAuditDraft,
-            synced: false,
-          )),
+          (inv) async => Right(
+            PrivateLabelSubmitResult(
+              draft: inv.positionalArguments.first as PrivateLabelAuditDraft,
+              synced: false,
+            ),
+          ),
         );
-        when(() => repo.getPendingAudits(any())).thenAnswer((_) async => Right([_draft()]));
+        when(
+          () => repo.getPendingAudits(any()),
+        ).thenAnswer((_) async => Right([_draft()]));
         b.add(PrivateLabelAuditSubmitted(_draft()));
       },
       wait: const Duration(milliseconds: 50),
@@ -249,14 +297,16 @@ void main() {
       wait: const Duration(milliseconds: 50),
       verify: (b) {
         expect(b.state.feedback?.type, PrivateLabelFeedbackType.error);
-        verifyNever(() => repo.registerRestDay(
-              organizationUID: any(named: 'organizationUID'),
-              companyUID: any(named: 'companyUID'),
-              delegateUid: any(named: 'delegateUid'),
-              delegateName: any(named: 'delegateName'),
-              date: any(named: 'date'),
-              restAllowance: any(named: 'restAllowance'),
-            ));
+        verifyNever(
+          () => repo.registerRestDay(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            delegateUid: any(named: 'delegateUid'),
+            delegateName: any(named: 'delegateName'),
+            date: any(named: 'date'),
+            restAllowance: any(named: 'restAllowance'),
+          ),
+        );
       },
     );
 
@@ -264,12 +314,14 @@ void main() {
       'rejects when the monthly allowance is used up',
       build: () {
         stubMonth(
-          fresh: Right(PrivateLabelMonthData(
-            year: 2026,
-            month: 10,
-            days: [_restDay(1), _restDay(2), _restDay(3), _restDay(4)],
-            restAllowance: 4,
-          )),
+          fresh: Right(
+            PrivateLabelMonthData(
+              year: 2026,
+              month: 10,
+              days: [_restDay(1), _restDay(2), _restDay(3), _restDay(4)],
+              restAllowance: 4,
+            ),
+          ),
         );
         return buildBloc();
       },
@@ -289,14 +341,16 @@ void main() {
       'registering today as rest marks it complete and lowers the balance',
       build: () {
         stubMonth();
-        when(() => repo.registerRestDay(
-              organizationUID: any(named: 'organizationUID'),
-              companyUID: any(named: 'companyUID'),
-              delegateUid: any(named: 'delegateUid'),
-              delegateName: any(named: 'delegateName'),
-              date: any(named: 'date'),
-              restAllowance: any(named: 'restAllowance'),
-            )).thenAnswer((_) async => Right(_restDay(7)));
+        when(
+          () => repo.registerRestDay(
+            organizationUID: any(named: 'organizationUID'),
+            companyUID: any(named: 'companyUID'),
+            delegateUid: any(named: 'delegateUid'),
+            delegateName: any(named: 'delegateName'),
+            date: any(named: 'date'),
+            restAllowance: any(named: 'restAllowance'),
+          ),
+        ).thenAnswer((_) async => Right(_restDay(7)));
         return buildBloc();
       },
       act: (b) async {
@@ -311,6 +365,54 @@ void main() {
         expect(b.state.kpi?.completedDays, 1);
         expect(b.state.feedback?.type, PrivateLabelFeedbackType.success);
       },
+    );
+  });
+  // TAS-1093: the private label screen shows `feedback.message` in a
+  // snackbar. Offline, it is the data layer's «server not reached» text, in
+  // the app language (Arabic unchanged).
+  group('server not reached (TAS-1093)', () {
+    void stubCancelOffline() {
+      stubMonth();
+      when(
+        () => repo.cancelRestDay(
+          organizationUID: any(named: 'organizationUID'),
+          delegateUid: any(named: 'delegateUid'),
+          date: any(named: 'date'),
+        ),
+      ).thenAnswer((_) async => Left(firestoreUnreachableFailure()));
+    }
+
+    blocTest<PrivateLabelBloc, PrivateLabelState>(
+      'English: the error feedback is English',
+      setUp: () => useAppLanguage('en'),
+      build: () {
+        stubCancelOffline();
+        return buildBloc();
+      },
+      act: (b) => b.add(const PrivateLabelRestDayCancelled('2026-10-09')),
+      verify: (b) {
+        expect(b.state.feedback?.type, PrivateLabelFeedbackType.error);
+        expect(
+          b.state.feedback?.message,
+          'No internet connection, or the server is temporarily '
+          'unavailable. Check your network.',
+        );
+        expect(arabicLetters.hasMatch(b.state.feedback!.message), isFalse);
+      },
+    );
+
+    blocTest<PrivateLabelBloc, PrivateLabelState>(
+      'Arabic: the error feedback is the same Arabic text',
+      build: () {
+        stubCancelOffline();
+        return buildBloc();
+      },
+      act: (b) => b.add(const PrivateLabelRestDayCancelled('2026-10-09')),
+      verify: (b) => expect(
+        b.state.feedback?.message,
+        'لا يوجد اتصال بالإنترنت أو الخادم غير متاح مؤقتاً. '
+        'يرجى التحقق من الشبكة.',
+      ),
     );
   });
 }

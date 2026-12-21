@@ -15,7 +15,9 @@
  */
 "use strict";
 const path = require("path");
-const admin = require(path.resolve(__dirname, "../../functions/node_modules/firebase-admin"));
+const {initializeApp} = require(path.resolve(__dirname, "../../functions/node_modules/firebase-admin/lib/app"));
+const {getAuth} = require(path.resolve(__dirname, "../../functions/node_modules/firebase-admin/lib/auth"));
+const {getFirestore} = require(path.resolve(__dirname, "../../functions/node_modules/firebase-admin/lib/firestore"));
 const {execSync} = require("child_process");
 
 const PROJECT = "tashil-dev";
@@ -30,8 +32,8 @@ const MULTI_ID = {phone: "01500006741", nationalId: "29001010167401"};
 const NOCLM_ID = {phone: "01500006742", nationalId: "29001010167402"};
 
 // createCustomToken signs with this SA (IAM signBlob) when ADC is a user.
-admin.initializeApp({projectId: PROJECT, serviceAccountId: "firebase-adminsdk-fbsvc@tashil-dev.iam.gserviceaccount.com"});
-const db = admin.firestore();
+initializeApp({projectId: PROJECT, serviceAccountId: "firebase-adminsdk-fbsvc@tashil-dev.iam.gserviceaccount.com"});
+const db = getFirestore();
 
 function apiKey() {
   const token = execSync("gcloud auth print-access-token", {encoding: "utf8"}).trim();
@@ -73,14 +75,14 @@ async function seed() {
     }
   }
   for (const uid of [NOCLM, STRANGER]) {
-    try { await admin.auth().getUser(uid); } catch (_) { await admin.auth().createUser({uid}); }
+    try { await getAuth().getUser(uid); } catch (_) { await getAuth().createUser({uid}); }
   }
   console.log(JSON.stringify({seeded: {chains: CHAINS, delegates: [MULTI, NOCLM], authOnly: [STRANGER]}}));
 }
 
 async function strip() {
-  await admin.auth().setCustomUserClaims(NOCLM, null);
-  await admin.auth().setCustomUserClaims(STRANGER, null);
+  await getAuth().setCustomUserClaims(NOCLM, null);
+  await getAuth().setCustomUserClaims(STRANGER, null);
   console.log(JSON.stringify({stripped: [NOCLM, STRANGER]}));
 }
 
@@ -149,7 +151,7 @@ async function check() {
     {data: {phone: MULTI_ID.phone, nationalId: MULTI_ID.nationalId, deviceId: "tas674-fake-device-0001"}});
   out.loginStatus = login.status;
   if (!login.json || !login.json.result) throw new Error(`login failed ${login.status} ${login.text.slice(0, 200)}`);
-  const stored = (await admin.auth().getUser(MULTI)).customClaims || {};
+  const stored = (await getAuth().getUser(MULTI)).customClaims || {};
   out.storedClaims = {role: stored.role, delegateId: stored.delegateId === MULTI, orgId: stored.orgId,
     hasOrgIds: "orgIds" in stored, hasCompanyIds: "companyIds" in stored,
     bytes: Buffer.byteLength(JSON.stringify(stored))};
@@ -163,16 +165,16 @@ async function check() {
   out.multiPhoto30 = await upload(multiToken, 30, `photo_${MULTI}_${stamp}.jpg`);
   out.multiPhoto0 = await upload(multiToken, 0, `photo_${MULTI}_${stamp}.jpg`);
   // 2) No claims at all (the prod state of 897 users).
-  await admin.auth().setCustomUserClaims(NOCLM, null);
-  const noToken = await idTokenFor(key, await admin.auth().createCustomToken(NOCLM));
+  await getAuth().setCustomUserClaims(NOCLM, null);
+  const noToken = await idTokenFor(key, await getAuth().createCustomToken(NOCLM));
   out.noClaimsToken = {role: claimsOf(noToken).role || null};
   out.noClaimsCheckIn2 = await writeCheckIn(noToken, NOCLM, 2, `seed-fake-tas674-in-n-${stamp}`);
   out.noClaimsCheckOut2 = await writeCheckOut(noToken, NOCLM, 2, `seed-fake-tas674-in-n-${stamp}`);
   out.noClaimsPhoto1 = await upload(noToken, 1, `photo_${NOCLM}_${stamp}.jpg`);
   out.noClaimsOtherChain20 = await writeCheckIn(noToken, NOCLM, 20, `seed-fake-tas674-in-n20-${stamp}`);
   // 3) A stranger with no delegate doc.
-  await admin.auth().setCustomUserClaims(STRANGER, null);
-  const sToken = await idTokenFor(key, await admin.auth().createCustomToken(STRANGER));
+  await getAuth().setCustomUserClaims(STRANGER, null);
+  const sToken = await idTokenFor(key, await getAuth().createCustomToken(STRANGER));
   out.strangerCheckIn = await writeCheckIn(sToken, STRANGER, 2, `seed-fake-tas674-in-s-${stamp}`);
   out.strangerPhoto = await upload(sToken, 1, `photo_${STRANGER}_${stamp}.jpg`);
   console.log(JSON.stringify(out, null, 1));

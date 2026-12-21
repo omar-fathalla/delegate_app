@@ -41,8 +41,10 @@ class PhotoPermissionModel extends PhotoPermission {
       companyCode: data['companyCode'] != null
           ? int.tryParse(data['companyCode'].toString())
           : (data['companyCodeInOrg'] != null
-              ? int.tryParse(data['companyCodeInOrg'].toString())
-              : (data['code'] != null ? int.tryParse(data['code'].toString()) : null)),
+                ? int.tryParse(data['companyCodeInOrg'].toString())
+                : (data['code'] != null
+                      ? int.tryParse(data['code'].toString())
+                      : null)),
       branchIds: List<String>.from(data['branchIds'] as List? ?? []),
       branchNames: List<String>.from(data['branchNames'] as List? ?? []),
       startDate: parseDateTime(data['startDate']),
@@ -73,7 +75,8 @@ class PhotoPermissionModel extends PhotoPermission {
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
       'isSupervisorEnabled': isSupervisorEnabled,
-      if (department != null && department!.isNotEmpty) 'department': department,
+      if (department != null && department!.isNotEmpty)
+        'department': department,
     };
   }
 
@@ -145,8 +148,8 @@ class PhotoPermissionModel extends PhotoPermission {
       'createdAt': createdAt.millisecondsSinceEpoch,
       'updatedAt': updatedAt.millisecondsSinceEpoch,
       'isSupervisorEnabled': isSupervisorEnabled,
-      if (department != null && department!.isNotEmpty) 'department': department,
+      if (department != null && department!.isNotEmpty)
+        'department': department,
     };
   }
 }
-

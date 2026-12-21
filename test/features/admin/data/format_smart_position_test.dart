@@ -11,19 +11,18 @@ void main() {
       String? current,
       String? origin,
       String? base,
-    }) =>
-        base == null
-            ? DelegateSubscriptionRepositoryImpl.formatSmartPosition(
-                allOrgs: orgs,
-                currentOrgName: current,
-                originOrgName: origin,
-              )
-            : DelegateSubscriptionRepositoryImpl.formatSmartPosition(
-                allOrgs: orgs,
-                currentOrgName: current,
-                originOrgName: origin,
-                basePosition: base,
-              );
+    }) => base == null
+        ? DelegateSubscriptionRepositoryImpl.formatSmartPosition(
+            allOrgs: orgs,
+            currentOrgName: current,
+            originOrgName: origin,
+          )
+        : DelegateSubscriptionRepositoryImpl.formatSmartPosition(
+            allOrgs: orgs,
+            currentOrgName: current,
+            originOrgName: origin,
+            basePosition: base,
+          );
 
     test('no chains: Promoter', () {
       expect(fmt(const []), 'Promoter');
@@ -34,17 +33,11 @@ void main() {
     });
 
     test('two chains: no chain name in position', () {
-      expect(
-        fmt(const ['سلسلة أ', 'سلسلة ب'], current: 'سلسلة أ'),
-        'Promoter',
-      );
+      expect(fmt(const ['سلسلة أ', 'سلسلة ب'], current: 'سلسلة أ'), 'Promoter');
     });
 
     test('many chains: Promoter, not "Promoter (X + N سلاسل)"', () {
-      final orgs = [
-        'جملة ماركت',
-        for (var i = 1; i <= 9; i++) 'سلسلة $i',
-      ];
+      final orgs = ['جملة ماركت', for (var i = 1; i <= 9; i++) 'سلسلة $i'];
       expect(fmt(orgs, current: 'سلسلة 1', origin: 'جملة ماركت'), 'Promoter');
       expect(
         fmt(orgs, current: 'جملة ماركت', origin: 'جملة ماركت'),
@@ -64,10 +57,7 @@ void main() {
         fmt(const ['سلسلة أ'], base: 'Promoter (جملة ماركت + 9 سلاسل)'),
         'Promoter',
       );
-      expect(
-        fmt(const [], base: 'Supervisor (مشترك - 3 سلاسل)'),
-        'Supervisor',
-      );
+      expect(fmt(const [], base: 'Supervisor (مشترك - 3 سلاسل)'), 'Supervisor');
       expect(fmt(const [], base: '  Promoter (سلسلة أ، سلسلة ب) '), 'Promoter');
     });
 

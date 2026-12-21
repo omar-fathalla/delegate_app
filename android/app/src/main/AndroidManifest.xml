@@ -92,6 +92,12 @@
         <meta-data
             android:name="google_analytics_automatic_screen_reporting_enabled"
             android:value="false" />
+        <!-- TAS-1090: FCM registers by Firebase Installation ID
+             (FirebaseMessaging.register / onRegistered). With this on,
+             getToken / deleteToken fail, so the app never calls them. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

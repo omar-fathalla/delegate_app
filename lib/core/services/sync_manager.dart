@@ -122,7 +122,8 @@ void Function() watchAppLifecycleResume(void Function() onResume) {
 /// queued (`timestamp`, device clock). TAS-555: a row with neither (should
 /// not happen, `timestamp` is NOT NULL) uses now instead of throwing.
 DateTime pendingPhotoCapturedAt(Map<String, dynamic> row) {
-  final ms = (row['capturedAtMs'] as int?) ??
+  final ms =
+      (row['capturedAtMs'] as int?) ??
       (row['timestamp'] as int?) ??
       DateTime.now().millisecondsSinceEpoch;
   return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
@@ -141,7 +142,9 @@ class SyncManager {
   final PhotoOfflineDataSource offlineDataSource;
   final PhotoPermissionRemoteDataSource remoteDataSource;
   StreamSubscription? _connectivitySubscription;
-  final ValueNotifier<SyncState> statusNotifier = ValueNotifier(const SyncState());
+  final ValueNotifier<SyncState> statusNotifier = ValueNotifier(
+    const SyncState(),
+  );
 
   /// Ids of the signed-in delegate (uid + delegateId claim). Empty = signed
   /// out: nothing is uploaded and the rows wait for their owner (TAS-369).
@@ -246,7 +249,9 @@ class SyncManager {
       // TAS-594 review: the auto-login timeout says signed in from the
       // cached delegate, maybe before Firebase has restored the user.
       try {
-        await _authUsers().firstWhere((u) => u != null).timeout(kSignInUserWait);
+        await _authUsers()
+            .firstWhere((u) => u != null)
+            .timeout(kSignInUserWait);
       } catch (_) {
         return;
       }
@@ -269,7 +274,10 @@ class SyncManager {
     _signedOut = true;
     if (_disposed) return;
     _cancelClaimTimer();
-    statusNotifier.value = statusNotifier.value.copyWith(pendingCount: 0, failedCount: 0);
+    statusNotifier.value = statusNotifier.value.copyWith(
+      pendingCount: 0,
+      failedCount: 0,
+    );
   }
 
   /// TAS-594 review: some paths sign Firebase out without
@@ -304,24 +312,28 @@ class SyncManager {
     DateTime Function()? now,
     Future<String?> Function()? refreshIdentity,
     Stream<Object?> Function()? authUsers,
-  })  : _selfIds = selfIds ?? DelegateIdentity.selfIds,
-        _refreshIdentity = refreshIdentity ?? DelegateIdentity.refresh,
-        _authUsers = authUsers ?? (() => FirebaseAuth.instance.authStateChanges()),
-        _backgroundBudget = backgroundBudget,
-        _newPhotoId = newPhotoId ?? newCapturedPhotoId,
-        _isBackground = isBackground,
-        _now = now ?? DateTime.now {
+  }) : _selfIds = selfIds ?? DelegateIdentity.selfIds,
+       _refreshIdentity = refreshIdentity ?? DelegateIdentity.refresh,
+       _authUsers =
+           authUsers ?? (() => FirebaseAuth.instance.authStateChanges()),
+       _backgroundBudget = backgroundBudget,
+       _newPhotoId = newPhotoId ?? newCapturedPhotoId,
+       _isBackground = isBackground,
+       _now = now ?? DateTime.now {
     refreshPendingCount();
 
     if (!isBackground) {
       // Listen for internet connection restoration when the app is in foreground
-      _connectivitySubscription = (connectivityChanges ?? Connectivity().onConnectivityChanged)
-          .listen((List<ConnectivityResult> results) {
-        if (results.contains(ConnectivityResult.mobile) || results.contains(ConnectivityResult.wifi)) {
-          // TAS-647: not lost when a sync is already running.
-          unawaited(requestSync());
-        }
-      });
+      _connectivitySubscription =
+          (connectivityChanges ?? Connectivity().onConnectivityChanged).listen((
+            List<ConnectivityResult> results,
+          ) {
+            if (results.contains(ConnectivityResult.mobile) ||
+                results.contains(ConnectivityResult.wifi)) {
+              // TAS-647: not lost when a sync is already running.
+              unawaited(requestSync());
+            }
+          });
       // TAS-648: Dart timers do not run while the app is frozen; a claim
       // that ended meanwhile is picked up when the app is back.
       _stopResumeWatch = watchAppResume?.call(() => unawaited(requestSync()));
@@ -369,12 +381,14 @@ class SyncManager {
     });
   }
 
-  bool _ownerSignedIn(Map<String, dynamic> row) => _selfIdsNow().contains(row['delegateUID']);
+  bool _ownerSignedIn(Map<String, dynamic> row) =>
+      _selfIdsNow().contains(row['delegateUID']);
 
   Future<List<Map<String, dynamic>>> _mine() =>
       offlineDataSource.getPendingPhotosForDelegates(_selfIdsNow());
 
-  static int _attempts(Map<String, dynamic> row) => (row['attempts'] as int?) ?? 0;
+  static int _attempts(Map<String, dynamic> row) =>
+      (row['attempts'] as int?) ?? 0;
 
   Future<void> refreshPendingCount() async {
     try {
@@ -383,7 +397,9 @@ class SyncManager {
       if (_disposed) return;
       statusNotifier.value = statusNotifier.value.copyWith(
         pendingCount: pending.length,
-        failedCount: pending.where((r) => _attempts(r) >= kPhotoSyncMaxAttempts).length,
+        failedCount: pending
+            .where((r) => _attempts(r) >= kPhotoSyncMaxAttempts)
+            .length,
       );
     } catch (_) {}
   }
@@ -444,10 +460,14 @@ class SyncManager {
           break;
         }
         try {
-          File? file = await PhotoCacheManager.resolveLocalPhotoFile(photoData['imagePath']);
+          File? file = await PhotoCacheManager.resolveLocalPhotoFile(
+            photoData['imagePath'],
+          );
           file ??= File(photoData['imagePath']);
           if (!await file.exists()) {
-            debugPrint('SyncManager: File not found for pending photo ID $id. Deleting record.');
+            debugPrint(
+              'SyncManager: File not found for pending photo ID $id. Deleting record.',
+            );
             await offlineDataSource.deletePendingPhoto(id);
             completed++;
             statusNotifier.value = statusNotifier.value.copyWith(
@@ -553,7 +573,11 @@ class SyncManager {
           final ownerLeft = counts && !_ownerSignedIn(photoData);
           // Kept for the next try; a non-network error counts toward the limit.
           try {
-            await offlineDataSource.recordFailure(id, '$e', countAttempt: counts && !ownerLeft);
+            await offlineDataSource.recordFailure(
+              id,
+              '$e',
+              countAttempt: counts && !ownerLeft,
+            );
           } catch (_) {}
           if (ownerLeft) break;
           // TAS-641 review: the network is too weak for this photo; its
@@ -570,9 +594,14 @@ class SyncManager {
       if (_isBackground) {
         // TAS-648: a row stays held while its upload still runs, even when
         // this run stopped before reaching it.
-        _stillUploading.removeWhere((_, photoId) => !remoteDataSource.isUploading(photoId));
+        _stillUploading.removeWhere(
+          (_, photoId) => !remoteDataSource.isUploading(photoId),
+        );
         try {
-          await offlineDataSource.releaseClaims('bg', except: _stillUploading.keys.toSet());
+          await offlineDataSource.releaseClaims(
+            'bg',
+            except: _stillUploading.keys.toSet(),
+          );
         } catch (_) {}
       }
       _running = false;
@@ -587,7 +616,9 @@ class SyncManager {
           isSyncing: false,
           syncedCount: 0,
           totalToSync: 0,
-          failedCount: remaining.where((r) => _attempts(r) >= kPhotoSyncMaxAttempts).length,
+          failedCount: remaining
+              .where((r) => _attempts(r) >= kPhotoSyncMaxAttempts)
+              .length,
         );
         if (_rerunRequested) {
           _rerunRequested = false;
@@ -603,7 +634,9 @@ class SyncManager {
     try {
       await file.delete();
     } catch (e) {
-      debugPrint('SyncManager: Failed to delete local image file after sync: $e');
+      debugPrint(
+        'SyncManager: Failed to delete local image file after sync: $e',
+      );
     }
   }
 }

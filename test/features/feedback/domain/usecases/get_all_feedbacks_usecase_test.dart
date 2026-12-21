@@ -19,7 +19,9 @@ void main() {
   final tFeedbackList = <FeedbackEntity>[];
 
   test('should get list of feedbacks from repository', () async {
-    when(() => mockRepository.getAllFeedbacks()).thenAnswer((_) async => Right(tFeedbackList));
+    when(
+      () => mockRepository.getAllFeedbacks(),
+    ).thenAnswer((_) async => Right(tFeedbackList));
 
     final result = await usecase();
 

@@ -170,74 +170,77 @@ class _SubscriptionRenewalScreenState extends State<SubscriptionRenewalScreen>
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
-        final byCompany = method == SubscriptionPaymentMethod.companyDeduction;
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: Column(
-              key: const Key('renewal_confirm_sheet'),
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'ملخص التجديد',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final byCompany =
+              method == SubscriptionPaymentMethod.companyDeduction;
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              child: Column(
+                key: const Key('renewal_confirm_sheet'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'ملخص التجديد',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text('الفترة: $periodTitle'),
-                Text(
-                  'عدد المناديب: ${chosen.length} × ${SubscriptionCycleHelper.formatEgp(fee)} ج.م = ${SubscriptionCycleHelper.formatEgp(total)} ج.م',
-                  key: const Key('renewal_confirm_summary'),
-                ),
-                const SizedBox(height: 12),
-                ButtonGroup<SubscriptionPaymentMethod>(
-                  key: const Key('renewal_payment_method'),
-                  variant: ButtonGroupVariant.connected,
-                  expand: true,
-                  selected: {method},
-                  onSelectionChanged: (v) => setSheet(() => method = v.first),
-                  items: const [
-                    ButtonGroupItem(
-                      key: Key('renewal_payment_paymob'),
-                      value: SubscriptionPaymentMethod.paymob,
-                      label: 'دفع إلكتروني',
-                      icon: Symbols.credit_card_rounded,
-                    ),
-                    ButtonGroupItem(
-                      key: Key('renewal_payment_company'),
-                      value: SubscriptionPaymentMethod.companyDeduction,
-                      label: 'يخصم من الشركة',
-                      icon: Symbols.domain_rounded,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  byCompany
-                      ? 'الطلب يروح للإدارة، ويتجدد المناديب بعد موافقتها، والمبلغ يتضاف على حساب الشركة. لو ماتوافقش عليه قبل يوم 16 من أول شهر في الفترة، المناديب بيتوقفوا لحد الموافقة.'
-                      : 'دفعة واحدة عبر Paymob. المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
-                  key: const Key('renewal_confirm_note'),
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  key: const Key('renewal_confirm_pay'),
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(byCompany ? 'إرسال للإدارة' : 'تأكيد الدفع'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('إلغاء'),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text('الفترة: $periodTitle'),
+                  Text(
+                    'عدد المناديب: ${chosen.length} × ${SubscriptionCycleHelper.formatEgp(fee)} ج.م = ${SubscriptionCycleHelper.formatEgp(total)} ج.م',
+                    key: const Key('renewal_confirm_summary'),
+                  ),
+                  const SizedBox(height: 12),
+                  ButtonGroup<SubscriptionPaymentMethod>(
+                    key: const Key('renewal_payment_method'),
+                    variant: ButtonGroupVariant.connected,
+                    expand: true,
+                    selected: {method},
+                    onSelectionChanged: (v) => setSheet(() => method = v.first),
+                    items: const [
+                      ButtonGroupItem(
+                        key: Key('renewal_payment_paymob'),
+                        value: SubscriptionPaymentMethod.paymob,
+                        label: 'دفع إلكتروني',
+                        icon: Symbols.credit_card_rounded,
+                      ),
+                      ButtonGroupItem(
+                        key: Key('renewal_payment_company'),
+                        value: SubscriptionPaymentMethod.companyDeduction,
+                        label: 'يخصم من الشركة',
+                        icon: Symbols.domain_rounded,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    byCompany
+                        ? 'الطلب يروح للإدارة، ويتجدد المناديب بعد موافقتها، والمبلغ يتضاف على حساب الشركة. لو ماتوافقش عليه قبل يوم 16 من أول شهر في الفترة، المناديب بيتوقفوا لحد الموافقة.'
+                        : 'دفعة واحدة عبر Paymob. المبلغ يحسبه الخادم، ولن يُجدَّد أي مندوب إن فشل الدفع.',
+                    key: const Key('renewal_confirm_note'),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('renewal_confirm_pay'),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(byCompany ? 'إرسال للإدارة' : 'تأكيد الدفع'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('إلغاء'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
     if (confirmed != true || !mounted) return;
     setState(() => _submitting = true);
@@ -939,7 +942,7 @@ class _PeriodBanner extends StatelessWidget {
       // The selected-period isFree flag is false during the advance window,
       // so use the live promo clock. Drop the 2026 sentence after expiry.
       final promoNote = SubscriptionCycleHelper.isFreePromotionActive(now)
-          ? ' ولا تُطبَّق مجانية 2026 على تلك الدورة.'
+          ? ' ولا تُطبَّق مجانية ${SubscriptionCycleHelper.freePromotionLastDay.year} على تلك الدورة.'
           : '';
       final openFor = short.startsWith('ال')
           ? 'ل${short.substring(1)}'
@@ -948,7 +951,8 @@ class _PeriodBanner extends StatelessWidget {
           'التجديد المقدَّم مفتوح $openFor. الرسوم 500 ج.م للمندوب عن الدورة الكاملة.$promoNote '
           'الحد الأقصى ${SubscriptionCycleHelper.maxDelegatesPerRenewal} مندوبًا في طلب واحد.';
     } else if (isFree) {
-      text = 'الاشتراك مجاني حتى 31/12/2026، لا حاجة للتجديد الآن.';
+      text =
+          'الاشتراك مجاني حتى ${SubscriptionCycleHelper.freePromotionLastDayFull}، لا حاجة للتجديد الآن.';
     } else {
       text =
           '$short • متبقٍ $months ${months == 1 ? 'شهر' : 'أشهر'}. '
@@ -1038,7 +1042,8 @@ class _PaymentStatusBanner extends StatelessWidget {
         'فشل الدفع (رفض البطاقة أو 3D Secure أو إلغاء العملية)، ولم يتم تفعيل أي مندوب.',
       ),
       // TAS-586: Paymob returned the money; the delegates are suspended.
-      SubscriptionPaymentStatus.refunded || SubscriptionPaymentStatus.voided => (
+      SubscriptionPaymentStatus.refunded ||
+      SubscriptionPaymentStatus.voided => (
         Icons.undo_rounded,
         cs.error,
         '${status.arabicLabel}، فتم إيقاف المناديب. لتفعيلهم ادفع تجديداً جديداً.',

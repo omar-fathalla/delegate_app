@@ -41,7 +41,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء إرسال طلب إذن التصوير.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء إرسال طلب إذن التصوير.'),
+      );
     }
   }
 
@@ -87,7 +89,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء تعديل حالة الإذن.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء تعديل حالة الإذن.'),
+      );
     }
   }
 
@@ -121,7 +125,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء جلب الأذونات الجارية.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء جلب الأذونات الجارية.'),
+      );
     }
   }
 
@@ -145,7 +151,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء تعديل فروع الإذن.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء تعديل فروع الإذن.'),
+      );
     }
   }
 
@@ -169,7 +177,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء تعديل تاريخ الإذن.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء تعديل تاريخ الإذن.'),
+      );
     }
   }
 
@@ -217,7 +227,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء رفع التقرير الميداني وصورته.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء رفع التقرير الميداني وصورته.'),
+      );
     }
   }
 
@@ -237,7 +249,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء جلب الصور المسجلة.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء جلب الصور المسجلة.'),
+      );
     }
   }
 
@@ -253,7 +267,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء جلب تقرير صور المندوب.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء جلب تقرير صور المندوب.'),
+      );
     }
   }
 
@@ -275,7 +291,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء جلب صور الشركة.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء جلب صور الشركة.'),
+      );
     }
   }
 
@@ -319,7 +337,9 @@ class PhotoPermissionRepositoryImpl implements PhotoPermissionRepository {
     } on Failure catch (f) {
       return Left(f);
     } catch (_) {
-      return const Left(ServerFailure('حدث خطأ غير متوقع أثناء حذف إذن التصوير.'));
+      return const Left(
+        ServerFailure('حدث خطأ غير متوقع أثناء حذف إذن التصوير.'),
+      );
     }
   }
 }

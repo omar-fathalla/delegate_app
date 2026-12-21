@@ -99,6 +99,44 @@ fv_got "$fv_c" >/dev/null && fail "a commit without .fvmrc must stop with an err
 grep -q 'flutter-3\.[0-9]' scripts/local_ci.sh && fail "scripts/local_ci.sh hard-codes a Flutter version again"
 rm -rf "$fv_repo"
 
+# TAS-1072: only ci.yml changes what CI runs; another workflow is guards only.
+[[ "$(printf '.github/workflows/deploy-ios.yml\n' | ci_jobs_for_paths)" == "ios-guards android-guards" ]] \
+  || fail "deploy-ios.yml should need the guards only (got $(printf '.github/workflows/deploy-ios.yml\n' | ci_jobs_for_paths))"
+[[ "$(printf '.github/dependabot.yml\n' | ci_jobs_for_paths)" == "ios-guards android-guards" ]] || fail ".github/ files other than ci.yml should need the guards only"
+[[ "$(printf '.github/workflows/ci.yml\n' | ci_jobs_for_paths)" == "$CI_JOBS_GITHUB" ]] || fail "ci.yml should need every job"
+# ...and ci.yml skips by the same mapping: every job but the guards waits for
+# the "Changes" job and checks its own id in its output.
+for j in analyze test p0-scripts build-web functions rules-shard; do
+  id="$j"; [[ "$j" == rules-shard ]] && id=rules
+  awk -v j="  $j:" '$0==j{f=1;next} f&&/^  [a-z]/{exit} f' .github/workflows/ci.yml \
+    | grep -q "contains(needs.changes.outputs.jobs, ' $id ')" || fail "ci.yml job $j does not skip by the Changes job"
+done
+grep -q "^    name: Changes$" .github/workflows/ci.yml || fail "ci.yml has no Changes job (merge_guard.sh looks for it)"
+
+# TAS-1084: dart format check on the changed Dart files only (needs dart;
+# skipped where it is missing, e.g. the GitHub guards runner).
+if command -v dart >/dev/null 2>&1; then
+  df="$(mktemp -d)"
+  (
+    cd "$df" && git init -q && git config user.email t@t && git config user.name t
+    mkdir -p lib/l10n && printf 'void   old( ){}\n' > lib/old.dart
+    git add -A && git commit -qm base && git branch -q base
+    printf 'void ok() {}\n' > lib/ok.dart
+    printf 'void   gen( ){}\n' > lib/x.g.dart
+    printf 'void   l( ){}\n' > lib/l10n/app_localizations_ar.dart
+    git add -A && git commit -qm formatted
+    bash "$ROOT/scripts/ci/dart_format_changed.sh" base >/dev/null 2>&1 \
+      || { echo "dart_format_changed refused formatted files, generated files or an old unformatted file"; exit 1; }
+    printf 'void   bad( ){}\n' > lib/bad.dart && git add -A && git commit -qm bad
+    bash "$ROOT/scripts/ci/dart_format_changed.sh" base >/dev/null 2>&1 \
+      && { echo "dart_format_changed passed an unformatted changed file"; exit 1; }
+    bash "$ROOT/scripts/ci/dart_format_changed.sh" nosuchbase >/dev/null 2>&1 \
+      && { echo "dart_format_changed passed with a base it cannot diff"; exit 1; }
+    exit 0
+  ) || fail "dart_format_changed.sh (see above)"
+  rm -rf "$df"
+fi
+
 # TAS-988 / TAS-965: merge_guard refuses a PR while its base gained changes
 # that need the same CI jobs and the head does not have them. A fake `gh` on PATH answers from env vars and logs
 # a merge call instead of merging.
@@ -107,6 +145,16 @@ cat > "$mg_dir/gh" <<'FAKE'
 #!/usr/bin/env bash
 case "$*" in
   "pr view"*) echo "abc123 dev OPEN false" ;;
+  *"/check-runs"*"details_url"*)
+    # TAS-1064: which run each check run came from.
+    for n in "Analyze" "Test" "iOS dev config (static)" "Android dev config (static)" \
+      "P0 scripts (emulators)" "Functions lint & test" \
+      "Firestore rules & delegate login e2e (emulators)" "Build web (release)"; do
+      run="${MG_RUN:-77}"; [[ "$n" == "Test" && -n "${MG_TEST_RUN:-}" ]] && run="$MG_TEST_RUN"
+      echo "$n|https://github.com/o/r/actions/runs/$run/job/1"
+    done ;;
+  *"/status"*"tested-base"*) printf '%b' "${MG_TB:-}" ;;
+  *"/commits/hfail/check-runs"*) printf 'success\nfailure\n' ;;
   *"/check-runs"*)
     echo "Changes|completed|success"
     for n in "Analyze" "Test" "iOS dev config (static)" "Android dev config (static)" \
@@ -115,16 +163,24 @@ case "$*" in
       echo "$n|completed|success"
     done ;;
   *"/status"*) : ;;
-  *"/pulls/"*"/files"*) printf '%b' "$MG_PR_FILES" ;;
-  *"/compare/"*) [[ -n "${MG_CMP_FAIL:-}" ]] && exit 1; printf '%b' "$MG_CMP" ;;
+  *"/pulls/42/files"*) printf '%b' "$MG_PR_FILES" ;;
+  # TAS-1079: the merge queue (other PRs' files, label events, holder checks).
+  *"/pulls/"*"/files"*) a="$*"; n="${a#*pulls/}"; n="${n%%/*}"; v="MG_FILES_$n"; printf '%b' "${!v:-lib/core/x.dart\n}" ;;
+  *"/issues/"*"/events"*) a="$*"; n="${a#*issues/}"; n="${n%%/*}"; v="MG_QT_$n"; echo "${!v:-}" ;;
+  "pr list"*) [[ -n "${MG_QLIST_FAIL:-}" ]] && exit 1; printf '%b' "${MG_QLIST:-}" ;;
+  "label create"* | "pr edit"*) echo "$*" >> "$MG_EDIT_LOG" ;;
+  *"/compare/"*)
+    [[ -n "${MG_CMP_FAIL:-}" ]] && exit 1
+    echo "$*" >> "$MG_CMP_LOG"
+    printf '%b' "$MG_CMP" ;;
   "pr merge"*) echo "$*" >> "$MG_LOG" ;;
   *) echo "fake gh: unexpected $*" >&2; exit 2 ;;
 esac
 FAKE
 chmod +x "$mg_dir/gh"
 mg_run() { # <pr files> <compare answer> [fail]
-  : > "$mg_dir/log"
-  PATH="$mg_dir:$PATH" MG_LOG="$mg_dir/log" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
+  : > "$mg_dir/log"; : > "$mg_dir/cmp"; : > "$mg_dir/edit"
+  PATH="$mg_dir:$PATH" MERGE_QUEUE_NOW=100000 MG_EDIT_LOG="$mg_dir/edit" MG_LOG="$mg_dir/log" MG_CMP_LOG="$mg_dir/cmp" MG_PR_FILES="$1" MG_CMP="$2" MG_CMP_FAIL="${3:-}" \
     bash scripts/ci/merge_guard.sh 42 --merge >/dev/null 2>&1
 }
 # (a) rules PR + base changed the rules -> refused, no merge call.
@@ -156,10 +212,88 @@ mg_run 'functions/src/a.ts\n' '1\nfunctions/src/b.ts\n' && fail "merge_guard mer
 mg_run 'lib/a.dart\n' '2\ndocs/x.md\nREADME.md\n' || fail "merge_guard refused a Dart PR behind docs-only changes"
 mg_run 'docs/x.md\n' '1\nlib/x.dart\n' || fail "merge_guard refused a docs-only PR"
 mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard refused a functions PR behind a Dart-only change"
-# (i) a workflow change needs every job, so any code change behind it refuses.
-mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a Dart PR behind a ci.yml change"
+# (i) a workflow change needs every job, so a functions PR behind it refuses;
+# a Dart PR does not (TAS-1064: Dart counts by area, and ci.yml is none).
+mg_run 'functions/src/a.ts\n' '1\n.github/workflows/ci.yml\n' && fail "merge_guard merged a functions PR behind a ci.yml change"
+mg_run 'lib/a.dart\n' '1\n.github/workflows/ci.yml\n' || fail "merge_guard refused a Dart PR behind a ci.yml-only change"
+# TAS-1072: a PR that changes another workflow only is never held back.
+mg_run '.github/workflows/deploy-ios.yml\n' '' fail || fail "merge_guard compared a deploy-ios.yml-only PR"
+mg_run 'functions/src/a.ts\n' '1\n.github/workflows/deploy-ios.yml\n' || fail "merge_guard refused a functions PR behind a deploy-ios.yml change"
+# TAS-1064: Dart by area. Two features apart -> merged; the same feature, or
+# shared code on either side -> refused; l10n only against l10n or shared.
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/features/wallet/b.dart\n' || fail "merge_guard refused a Dart PR behind another feature"
+mg_run 'lib/features/hr/a.dart\n' '1\ntest/features/hr/b_test.dart\n' && fail "merge_guard merged a Dart PR behind the same feature"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/core/x.dart\n' && fail "merge_guard merged a feature PR behind a lib/core change"
+mg_run 'lib/core/x.dart\n' '1\nlib/features/hr/a.dart\n' && fail "merge_guard merged a lib/core PR behind a feature change"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/web/hr_system/x.dart\n' || fail "merge_guard refused a feature PR behind a web-only change"
+mg_run 'lib/web/hr_system/x.dart\n' '1\ntest/web/x_test.dart\n' && fail "merge_guard merged a web PR behind web changes"
+mg_run 'lib/features/hr/a.dart\n' '1\ntest/design/menus_test.dart\n' && fail "merge_guard merged a feature PR behind a test/design change"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/l10n/app_ar.arb\n' || fail "merge_guard refused a feature PR behind an l10n-only change"
+mg_run 'lib/l10n/app_ar.arb\nlib/features/hr/a.dart\n' '1\nlib/l10n/app_en.arb\n' && fail "merge_guard merged an l10n PR behind l10n changes"
+mg_run 'lib/features/hr/a.dart\nfunctions/src/a.ts\n' '1\nlib/features/wallet/b.dart\nfunctions/src/b.ts\n' \
+  && fail "merge_guard merged a functions change behind functions changes in a mixed PR"
 # (j) a docs-only PR is not compared at all (a failing compare does not refuse it).
 mg_run 'docs/x.md\n' '' fail || fail "merge_guard compared a docs-only PR"
+# TAS-1064: compare from the base the PR's GitHub CI tested (status
+# "tested-base"), when every needed job is green from that run.
+TB="$(printf 'b%.0s' $(seq 40))"
+cmp_from() { sed -n 's#.*/compare/\([^.]*\)\.\.\..*#\1#p' "$mg_dir/cmp" | head -1; }
+# (k) status from the same run -> compared from the tested base; dev gained
+# nothing since then -> merged.
+MG_TB="$TB run 77\n" mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "merge_guard refused with a tested base and no newer changes"
+[[ "$(cmp_from)" == "$TB" ]] || fail "merge_guard did not compare from the tested base (got $(cmp_from))"
+# (l) dev gained Dart changes after the tested base -> refused.
+MG_TB="$TB run 77\n" mg_run 'lib/a.dart\n' '1\nlib/x.dart\n' && fail "merge_guard merged a Dart PR behind Dart changes newer than its tested base"
+# (m) no status, a malformed one, or one job from another run (re-run of a
+# new run after dev moved) -> compared from the head.
+mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' >/dev/null; [[ "$(cmp_from)" == "abc123" ]] || fail "no tested-base status: not compared from the head"
+MG_TB="nonsense\n" mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' >/dev/null; [[ "$(cmp_from)" == "abc123" ]] || fail "malformed tested-base: not compared from the head"
+MG_TB="$TB run 77\n" MG_TEST_RUN=78 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' >/dev/null
+[[ "$(cmp_from)" == "abc123" ]] || fail "jobs from two runs: not compared from the head"
+# (n) a needed job green only from local-ci -> compared from the head.
+mg_dir_gh="$mg_dir/gh"; cp "$mg_dir_gh" "$mg_dir/gh.orig"
+sed -i.bak 's/^    for n in "Analyze" "Test" "iOS/    for n in "Analyze" "iOS/' "$mg_dir_gh"
+sed -i.bak 's#^  \*"/status"\*) : ;;#  *"/status"*) echo "local-ci/test|success" ;;#' "$mg_dir_gh"
+MG_TB="$TB run 77\n" mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "merge_guard refused a PR whose Test passed in local-ci"
+[[ "$(cmp_from)" == "abc123" ]] || fail "a job green from local-ci only: not compared from the head"
+mv "$mg_dir/gh.orig" "$mg_dir_gh"
+# TAS-1079: the merge queue. Now = 100000, TTL 120 min; PR 51 holds the label
+# (shared files by default), labeled 10 min ago unless said otherwise.
+Q51="51 false h1\n"
+# (o) a Dart PR behind a valid holder waits, even when up to date.
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'lib/features/hr/a.dart\n' '1\ndocs/x.md\n' \
+  && fail "merge_guard merged a Dart PR while another PR holds the merge queue"
+[[ -s "$mg_dir/log" ]] && fail "merge_guard called gh pr merge while the queue is held"
+grep -q -- "--add-label" "$mg_dir/edit" && fail "a feature-only PR joined the merge queue"
+# (p) PRs without Dart files never wait.
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'docs/x.md\n' '' || fail "merge_guard held back a docs-only PR"
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'functions/src/a.ts\n' '1\nlib/x.dart\n' || fail "merge_guard held back a functions-only PR"
+MG_QLIST="$Q51" MG_QT_51=99400 mg_run 'firestore.rules\n' '1\nlib/x.dart\n' || fail "merge_guard held back a rules-only PR"
+# (q) the holder itself merges; of two holders the older turn goes first, no deadlock.
+MG_QLIST="42 false abc123\n" MG_QT_42=99400 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' || fail "merge_guard refused the queue holder"
+MG_QLIST="42 false abc123\n$Q51" MG_QT_42=99400 MG_QT_51=99700 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' \
+  || fail "merge_guard refused the older of two queue holders"
+MG_QLIST="42 false abc123\n$Q51" MG_QT_42=99700 MG_QT_51=99400 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' \
+  && fail "merge_guard merged the newer of two queue holders first"
+grep -q -- "--add-label" "$mg_dir/edit" && fail "a PR with a valid turn took the label again"
+MG_QLIST="42 false abc123\n$Q51" MG_QT_42=99400 MG_QT_51=99400 mg_run 'pubspec.lock\n' '1\ndocs/x.md\n' \
+  || fail "merge_guard: same turn time, the lower PR number goes first"
+# (r) the lock frees: turn expired, draft, failed check, holder not shared, or the queue unreadable.
+MG_QLIST="$Q51" MG_QT_51=90000 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "an expired turn still holds the queue"
+MG_QLIST="51 true h1\n" MG_QT_51=99400 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "a draft holds the queue"
+MG_QLIST="51 false hfail\n" MG_QT_51=99400 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "a holder with a failed check holds the queue"
+MG_QLIST="$Q51" MG_QT_51=99400 MG_FILES_51='lib/features/x/a.dart\n' mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' \
+  || fail "a holder without shared Dart code holds the queue"
+MG_QLIST="$Q51" MG_QT_51='' mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "a holder with no label event holds the queue"
+MG_QLIST_FAIL=1 mg_run 'lib/a.dart\n' '1\ndocs/x.md\n' || fail "an unreadable queue blocked the merge (the queue is not the safety check)"
+# (s) a shared PR refused for newer Dart changes takes a turn by itself; an
+# expired turn is renewed (label off, then on); a feature PR does not join.
+mg_run 'pubspec.lock\n' '1\nlib/features/hr/x.dart\n' && fail "merge_guard merged a shared PR behind Dart changes"
+grep -q -- "pr edit 42 .*--add-label merge-queue: waiting" "$mg_dir/edit" || fail "a refused shared PR did not join the merge queue"
+MG_QLIST="42 false abc123\n" MG_QT_42=90000 mg_run 'pubspec.lock\n' '1\nlib/x.dart\n' || true
+grep -q -- "--remove-label" "$mg_dir/edit" || fail "an expired turn was not renewed"
+mg_run 'lib/features/hr/a.dart\n' '1\nlib/core/x.dart\n' || true
+[[ -s "$mg_dir/edit" ]] && fail "a feature PR joined the merge queue"
 rm -rf "$mg_dir"
 
 echo "OK test/scripts/ci_tooling_test.sh"

@@ -44,7 +44,8 @@ void main() {
       expect(texts.toSet().length, texts.length);
     }
     for (final f in ForceLogoutFailure.values) {
-      final mentions = forceLogoutFailureText(ar, f).contains('الإنترنت') ||
+      final mentions =
+          forceLogoutFailureText(ar, f).contains('الإنترنت') ||
           forceLogoutFailureText(en, f).toLowerCase().contains('internet');
       expect(mentions, f == ForceLogoutFailure.network, reason: f.name);
     }
@@ -52,29 +53,39 @@ void main() {
 
   test('English has no Arabic letters', () {
     for (final f in ForceLogoutFailure.values) {
-      expect(_arabic.hasMatch(forceLogoutFailureText(en, f)), isFalse,
-          reason: f.name);
+      expect(
+        _arabic.hasMatch(forceLogoutFailureText(en, f)),
+        isFalse,
+        reason: f.name,
+      );
     }
   });
 
   for (final locale in const [Locale('ar'), Locale('en')]) {
-    testWidgets('snackbar shows the reason text (${locale.languageCode})',
-        (tester) async {
+    testWidgets('snackbar shows the reason text (${locale.languageCode})', (
+      tester,
+    ) async {
       late BuildContext ctx;
-      await tester.pumpWidget(MaterialApp(
-        locale: locale,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: Builder(builder: (c) {
-          ctx = c;
-          return const SizedBox();
-        })),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (c) {
+                ctx = c;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
       final l10n = AppLocalizations.of(ctx)!;
       showTashilSnackBar(
         ctx,
@@ -82,9 +93,11 @@ void main() {
       );
       await tester.pump();
       expect(
-        find.text(locale.languageCode == 'ar'
-            ? arExpected[ForceLogoutFailure.serviceMissing]!
-            : en.supDelForceLogoutServiceMissing),
+        find.text(
+          locale.languageCode == 'ar'
+              ? arExpected[ForceLogoutFailure.serviceMissing]!
+              : en.supDelForceLogoutServiceMissing,
+        ),
         findsOneWidget,
       );
     });

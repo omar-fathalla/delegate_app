@@ -3,7 +3,11 @@ import 'package:delegate_app/features/photo_permission/domain/photo_permission_f
 import 'package:delegate_app/features/photo_permission/domain/entities/captured_photo.dart';
 import 'package:delegate_app/features/photo_permission/data/models/captured_photo_model.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_permission_remote_datasource.dart'
-    show kPhotoPutMaxDuration, kPhotoMetadataCap, kPhotoOnlineClaim, PhotoPermissionRemoteDataSource;
+    show
+        kPhotoPutMaxDuration,
+        kPhotoMetadataCap,
+        kPhotoOnlineClaim,
+        PhotoPermissionRemoteDataSource;
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/features/photo_permission/data/datasources/photo_offline_datasource.dart';
 import 'package:get_it/get_it.dart';
@@ -31,33 +35,77 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class MockRequestPhotoPermission extends Mock implements RequestPhotoPermission {}
-class MockApprovePhotoPermission extends Mock implements ApprovePhotoPermission {}
-class MockTogglePhotoPermission extends Mock implements TogglePhotoPermission {}
-class MockGetPhotoPermissions extends Mock implements GetPhotoPermissions {}
-class MockGetOngoingPhotoPermissions extends Mock implements GetOngoingPhotoPermissions {}
-class MockUploadCapturedPhoto extends Mock implements UploadCapturedPhoto {}
-class MockGetCapturedPhotos extends Mock implements GetCapturedPhotos {}
-class MockGetDelegateCapturedPhotos extends Mock implements GetDelegateCapturedPhotos {}
-class MockGetCompanyCapturedPhotos extends Mock implements GetCompanyCapturedPhotos {}
-class MockDeleteCapturedPhoto extends Mock implements DeleteCapturedPhoto {}
-class MockDeletePhotoPermission extends Mock implements DeletePhotoPermission {}
-class MockUpdatePhotoPermissionBranches extends Mock implements UpdatePhotoPermissionBranches {}
-class MockUpdatePhotoPermissionDates extends Mock implements UpdatePhotoPermissionDates {}
+class MockRequestPhotoPermission extends Mock
+    implements RequestPhotoPermission {}
 
-class FakeRequestPhotoPermissionParams extends Fake implements RequestPhotoPermissionParams {}
-class FakeApprovePhotoPermissionParams extends Fake implements ApprovePhotoPermissionParams {}
-class FakeTogglePhotoPermissionParams extends Fake implements TogglePhotoPermissionParams {}
-class FakeGetPhotoPermissionsParams extends Fake implements GetPhotoPermissionsParams {}
-class FakeGetOngoingPhotoPermissionsParams extends Fake implements GetOngoingPhotoPermissionsParams {}
-class FakeUploadCapturedPhotoParams extends Fake implements UploadCapturedPhotoParams {}
-class FakeGetCapturedPhotosParams extends Fake implements GetCapturedPhotosParams {}
-class FakeGetDelegateCapturedPhotosParams extends Fake implements GetDelegateCapturedPhotosParams {}
-class FakeGetCompanyCapturedPhotosParams extends Fake implements GetCompanyCapturedPhotosParams {}
-class FakeDeleteCapturedPhotoParams extends Fake implements DeleteCapturedPhotoParams {}
-class FakeDeletePhotoPermissionParams extends Fake implements DeletePhotoPermissionParams {}
-class FakeUpdatePhotoPermissionBranchesParams extends Fake implements UpdatePhotoPermissionBranchesParams {}
-class FakeUpdatePhotoPermissionDatesParams extends Fake implements UpdatePhotoPermissionDatesParams {}
+class MockApprovePhotoPermission extends Mock
+    implements ApprovePhotoPermission {}
+
+class MockTogglePhotoPermission extends Mock implements TogglePhotoPermission {}
+
+class MockGetPhotoPermissions extends Mock implements GetPhotoPermissions {}
+
+class MockGetOngoingPhotoPermissions extends Mock
+    implements GetOngoingPhotoPermissions {}
+
+class MockUploadCapturedPhoto extends Mock implements UploadCapturedPhoto {}
+
+class MockGetCapturedPhotos extends Mock implements GetCapturedPhotos {}
+
+class MockGetDelegateCapturedPhotos extends Mock
+    implements GetDelegateCapturedPhotos {}
+
+class MockGetCompanyCapturedPhotos extends Mock
+    implements GetCompanyCapturedPhotos {}
+
+class MockDeleteCapturedPhoto extends Mock implements DeleteCapturedPhoto {}
+
+class MockDeletePhotoPermission extends Mock implements DeletePhotoPermission {}
+
+class MockUpdatePhotoPermissionBranches extends Mock
+    implements UpdatePhotoPermissionBranches {}
+
+class MockUpdatePhotoPermissionDates extends Mock
+    implements UpdatePhotoPermissionDates {}
+
+class FakeRequestPhotoPermissionParams extends Fake
+    implements RequestPhotoPermissionParams {}
+
+class FakeApprovePhotoPermissionParams extends Fake
+    implements ApprovePhotoPermissionParams {}
+
+class FakeTogglePhotoPermissionParams extends Fake
+    implements TogglePhotoPermissionParams {}
+
+class FakeGetPhotoPermissionsParams extends Fake
+    implements GetPhotoPermissionsParams {}
+
+class FakeGetOngoingPhotoPermissionsParams extends Fake
+    implements GetOngoingPhotoPermissionsParams {}
+
+class FakeUploadCapturedPhotoParams extends Fake
+    implements UploadCapturedPhotoParams {}
+
+class FakeGetCapturedPhotosParams extends Fake
+    implements GetCapturedPhotosParams {}
+
+class FakeGetDelegateCapturedPhotosParams extends Fake
+    implements GetDelegateCapturedPhotosParams {}
+
+class FakeGetCompanyCapturedPhotosParams extends Fake
+    implements GetCompanyCapturedPhotosParams {}
+
+class FakeDeleteCapturedPhotoParams extends Fake
+    implements DeleteCapturedPhotoParams {}
+
+class FakeDeletePhotoPermissionParams extends Fake
+    implements DeletePhotoPermissionParams {}
+
+class FakeUpdatePhotoPermissionBranchesParams extends Fake
+    implements UpdatePhotoPermissionBranchesParams {}
+
+class FakeUpdatePhotoPermissionDatesParams extends Fake
+    implements UpdatePhotoPermissionDatesParams {}
 
 void main() {
   late PhotoPermissionBloc bloc;
@@ -146,10 +194,11 @@ void main() {
 
   group('RequestPermissionRequested', () {
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PermissionActionSuccess] when requesting permission succeeds',
+      'should emit [PhotoPermissionRequestInProgress, PermissionActionSuccess] when requesting permission succeeds',
       build: () {
-        when(() => mockRequestPhotoPermission(any()))
-            .thenAnswer((_) async => Right(tPermission));
+        when(
+          () => mockRequestPhotoPermission(any()),
+        ).thenAnswer((_) async => Right(tPermission));
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -166,13 +215,12 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
+        PhotoPermissionRequestInProgress(),
         // TAS-856: no text from the bloc (no «marketing» line); the
         // screens show their own translated photoReqSent.
         PermissionActionSuccess(
           permission: tPermission,
-          message: '',
-          requested: true,
+          result: PhotoPermissionActionResult.requested,
         ),
       ],
     );
@@ -182,9 +230,9 @@ void main() {
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
       'an existing permission emits PhotoPermissionError with alreadyExists',
       build: () {
-        when(() => mockRequestPhotoPermission(any())).thenAnswer(
-          (_) async => const Left(PhotoPermissionExistsFailure()),
-        );
+        when(
+          () => mockRequestPhotoPermission(any()),
+        ).thenAnswer((_) async => const Left(PhotoPermissionExistsFailure()));
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -201,7 +249,7 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
+        PhotoPermissionRequestInProgress(),
         const PhotoPermissionError(
           message: kPhotoPermissionExistsCode,
           alreadyExists: true,
@@ -210,10 +258,13 @@ void main() {
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PhotoPermissionError] when requesting permission fails',
+      // TAS-978: a refused request is an action failure (a snackbar over
+      // the list), not a PhotoPermissionError (the full error view).
+      'should emit [PhotoPermissionRequestInProgress, PhotoPermissionActionFailure] when requesting permission fails',
       build: () {
-        when(() => mockRequestPhotoPermission(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('Server Error')));
+        when(
+          () => mockRequestPhotoPermission(any()),
+        ).thenAnswer((_) async => const Left(ServerFailure('Server Error')));
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -230,8 +281,85 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
-        const PhotoPermissionError(message: 'Server Error'),
+        PhotoPermissionRequestInProgress(),
+        const PhotoPermissionActionFailure(
+          message: 'Server Error',
+          action: PhotoPermissionActionResult.requested,
+        ),
+      ],
+    );
+
+    // TAS-978: offline, the failure carries the reason so the screens show
+    // the network line in the app language; the Arabic text is kept.
+    for (final reason in ServerUnreachableReason.values) {
+      blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+        'a request that did not reach the server (${reason.name}) is an '
+        'action failure with the reason',
+        build: () {
+          when(() => mockRequestPhotoPermission(any())).thenAnswer(
+            (_) async => Left(ServerUnreachableFailure('نص', reason: reason)),
+          );
+          return bloc;
+        },
+        act: (bloc) => bloc.add(
+          RequestPermissionRequested(
+            organizationUID: 'org123',
+            companyUID: 'comp123',
+            companyName: 'Test Company',
+            branchIds: const ['b1'],
+            branchNames: const ['Branch 1'],
+            startDate: DateTime(2026, 1, 1),
+            endDate: DateTime(2026, 12, 31),
+            requestedBy: 'user1',
+          ),
+        ),
+        expect: () => [
+          PhotoPermissionRequestInProgress(),
+          PhotoPermissionActionFailure(
+            message: 'نص',
+            action: PhotoPermissionActionResult.requested,
+            unreachable: reason,
+          ),
+        ],
+      );
+    }
+
+    // TAS-978: two failures in a row with the same text both reach the
+    // listener (the in-progress state sits between them).
+    blocTest<PhotoPermissionBloc, PhotoPermissionState>(
+      'two offline failures in a row emit the failure twice',
+      build: () {
+        when(() => mockRequestPhotoPermission(any())).thenAnswer(
+          (_) async => const Left(
+            ServerUnreachableFailure(
+              'نص',
+              reason: ServerUnreachableReason.network,
+            ),
+          ),
+        );
+        return bloc;
+      },
+      act: (bloc) async {
+        final event = RequestPermissionRequested(
+          organizationUID: 'org123',
+          companyUID: 'comp123',
+          companyName: 'Test Company',
+          branchIds: const ['b1'],
+          branchNames: const ['Branch 1'],
+          startDate: DateTime(2026, 1, 1),
+          endDate: DateTime(2026, 12, 31),
+          requestedBy: 'user1',
+        );
+        bloc.add(event);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        bloc.add(event);
+      },
+      wait: const Duration(milliseconds: 60),
+      expect: () => [
+        PhotoPermissionRequestInProgress(),
+        isA<PhotoPermissionActionFailure>(),
+        PhotoPermissionRequestInProgress(),
+        isA<PhotoPermissionActionFailure>(),
       ],
     );
 
@@ -269,10 +397,11 @@ void main() {
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PhotoPermissionActionSuccess] when deleting photo permission succeeds',
+      'deleting a photo permission succeeds: only the action success (TAS-1065)',
       build: () {
-        when(() => mockDeletePhotoPermission(any()))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => mockDeletePhotoPermission(any()),
+        ).thenAnswer((_) async => const Right(null));
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -282,17 +411,20 @@ void main() {
           permissionId: 'perm123',
         ),
       ),
+      // TAS-1065: no PhotoPermissionLoading: the list stays on screen.
       expect: () => [
-        PhotoPermissionLoading(),
-        const PhotoPermissionActionSuccess(message: 'تم حذف إذن التصوير بنجاح.'),
+        const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.permissionDeleted,
+        ),
       ],
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
-      'should emit [PhotoPermissionLoading, PhotoPermissionError] when deleting photo permission fails',
+      'deleting a photo permission fails: only an action failure that names it (TAS-1065)',
       build: () {
-        when(() => mockDeletePhotoPermission(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('Failed to delete')));
+        when(() => mockDeletePhotoPermission(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('Failed to delete')),
+        );
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -303,16 +435,19 @@ void main() {
         ),
       ),
       expect: () => [
-        PhotoPermissionLoading(),
-        const PhotoPermissionError(message: 'Failed to delete'),
+        const PhotoPermissionActionFailure(
+          message: 'Failed to delete',
+          action: PhotoPermissionActionResult.permissionDeleted,
+        ),
       ],
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
       'should emit [PhotoPermissionLoading, PhotoPermissionActionSuccess] when updating permission dates succeeds',
       build: () {
-        when(() => mockUpdatePhotoPermissionDates(any()))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => mockUpdatePhotoPermissionDates(any()),
+        ).thenAnswer((_) async => const Right(null));
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -326,15 +461,18 @@ void main() {
       ),
       expect: () => [
         PhotoPermissionLoading(),
-        const PhotoPermissionActionSuccess(message: 'تم تعديل تاريخ صلاحية إذن التصوير بنجاح'),
+        const PhotoPermissionActionSuccess(
+          result: PhotoPermissionActionResult.datesUpdated,
+        ),
       ],
     );
 
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
       'should emit [PhotoPermissionLoading, PhotoPermissionActionFailure] when updating permission dates fails',
       build: () {
-        when(() => mockUpdatePhotoPermissionDates(any()))
-            .thenAnswer((_) async => const Left(ServerFailure('Failed to update dates')));
+        when(() => mockUpdatePhotoPermissionDates(any())).thenAnswer(
+          (_) async => const Left(ServerFailure('Failed to update dates')),
+        );
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -355,8 +493,9 @@ void main() {
     blocTest<PhotoPermissionBloc, PhotoPermissionState>(
       'should emit [PhotoPermissionLoading, CapturedPhotosLoaded] when LoadCompanyCapturedPhotosRequested succeeds with branchName and limit',
       build: () {
-        when(() => mockGetCompanyCapturedPhotos(any()))
-            .thenAnswer((_) async => const Right([]));
+        when(
+          () => mockGetCompanyCapturedPhotos(any()),
+        ).thenAnswer((_) async => const Right([]));
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -371,13 +510,15 @@ void main() {
         const CapturedPhotosLoaded(photos: []),
       ],
       verify: (_) {
-        verify(() => mockGetCompanyCapturedPhotos(
-          const GetCompanyCapturedPhotosParams(
-            companyUID: 'comp123',
-            branchName: 'Gardenia',
-            limit: 20,
+        verify(
+          () => mockGetCompanyCapturedPhotos(
+            const GetCompanyCapturedPhotosParams(
+              companyUID: 'comp123',
+              branchName: 'Gardenia',
+              limit: 20,
+            ),
           ),
-        )).called(1);
+        ).called(1);
       },
     );
 
@@ -387,8 +528,9 @@ void main() {
         SharedPreferences.setMockInitialValues({});
       },
       build: () {
-        when(() => mockGetPhotoPermissions(any()))
-            .thenAnswer((_) async => Right([tPermission, tPermission]));
+        when(
+          () => mockGetPhotoPermissions(any()),
+        ).thenAnswer((_) async => Right([tPermission, tPermission]));
         return bloc;
       },
       act: (bloc) => bloc.add(
@@ -506,8 +648,9 @@ void main() {
             ),
           ]);
         });
-        when(() => mockUpdatePhotoPermissionDates(any()))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => mockUpdatePhotoPermissionDates(any()),
+        ).thenAnswer((_) async => const Right(null));
         return bloc;
       },
       act: (bloc) async {
@@ -551,10 +694,12 @@ void main() {
         SharedPreferences.setMockInitialValues({});
       },
       build: () {
-        when(() => mockGetPhotoPermissions(any()))
-            .thenAnswer((_) async => Right([tPermission]));
-        when(() => mockUpdatePhotoPermissionBranches(any()))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => mockGetPhotoPermissions(any()),
+        ).thenAnswer((_) async => Right([tPermission]));
+        when(
+          () => mockUpdatePhotoPermissionBranches(any()),
+        ).thenAnswer((_) async => const Right(null));
         return bloc;
       },
       act: (bloc) async {
@@ -581,7 +726,7 @@ void main() {
         PhotoPermissionsLoaded(permissions: [tPermission]),
         PhotoPermissionLoading(),
         const PhotoPermissionActionSuccess(
-          message: 'تم تعديل الفروع بنجاح',
+          result: PhotoPermissionActionResult.branchesUpdated,
         ),
       ],
     );
@@ -594,32 +739,41 @@ void main() {
       if (GetIt.I.isRegistered<PhotoOfflineDataSource>()) {
         GetIt.I.unregister<PhotoOfflineDataSource>();
       }
-      GetIt.I.registerSingleton<PhotoOfflineDataSource>(_FailingOfflineSource());
+      GetIt.I.registerSingleton<PhotoOfflineDataSource>(
+        _FailingOfflineSource(),
+      );
     });
     tearDown(() => GetIt.I.unregister<PhotoOfflineDataSource>());
 
-    UploadBatchPhotosRequested batch(List<File> files) => UploadBatchPhotosRequested(
-      organizationUID: 'org',
-      companyUID: 'co',
-      companyName: 'Co',
-      permissionId: 'p',
-      branchId: 'b',
-      branchName: 'B',
-      delegateUID: 'd',
-      delegateName: 'D',
-      shots: [
-        for (final f in files) PhotoShot(file: f, capturedAt: DateTime.utc(2026, 11, 29), timeTrusted: true),
-      ],
-      comment: '',
-      latitude: 0,
-      longitude: 0,
-    );
+    UploadBatchPhotosRequested batch(List<File> files) =>
+        UploadBatchPhotosRequested(
+          organizationUID: 'org',
+          companyUID: 'co',
+          companyName: 'Co',
+          permissionId: 'p',
+          branchId: 'b',
+          branchName: 'B',
+          delegateUID: 'd',
+          delegateName: 'D',
+          shots: [
+            for (final f in files)
+              PhotoShot(
+                file: f,
+                capturedAt: DateTime.utc(2026, 11, 29),
+                timeTrusted: true,
+              ),
+          ],
+          comment: '',
+          latitude: 0,
+          longitude: 0,
+        );
 
     test('one uploaded, one failed -> success with the failed file', () async {
       final ok = File('ok.jpg');
       final bad = File('bad.jpg');
       when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
-        final params = inv.positionalArguments.first as UploadCapturedPhotoParams;
+        final params =
+            inv.positionalArguments.first as UploadCapturedPhotoParams;
         if (params.imageFile.path == bad.path) throw Exception('upload down');
         return Right(_FakePhoto());
       });
@@ -660,27 +814,27 @@ void main() {
     tearDown(() => GetIt.I.unregister<PhotoOfflineDataSource>());
 
     UploadBatchPhotosRequested batch() => UploadBatchPhotosRequested(
-          organizationUID: 'org',
-          companyUID: 'co',
-          permissionId: 'p',
-          branchId: 'b',
-          branchName: 'B',
-          delegateUID: 'd',
-          delegateName: 'D',
-          shots: [
-            // TAS-556: one trusted capture time and one not.
-            PhotoShot(file: File('a.jpg'), capturedAt: t1, timeTrusted: true),
-            PhotoShot(
-              file: File('b.jpg'),
-              capturedAt: t2,
-              timeTrusted: false,
-              watermarkFailed: true,
-            ),
-          ],
-          comment: '',
-          latitude: 0,
-          longitude: 0,
-        );
+      organizationUID: 'org',
+      companyUID: 'co',
+      permissionId: 'p',
+      branchId: 'b',
+      branchName: 'B',
+      delegateUID: 'd',
+      delegateName: 'D',
+      shots: [
+        // TAS-556: one trusted capture time and one not.
+        PhotoShot(file: File('a.jpg'), capturedAt: t1, timeTrusted: true),
+        PhotoShot(
+          file: File('b.jpg'),
+          capturedAt: t2,
+          timeTrusted: false,
+          watermarkFailed: true,
+        ),
+      ],
+      comment: '',
+      latitude: 0,
+      longitude: 0,
+    );
 
     test('online: each upload gets its own capture time and flag', () async {
       final sent = <UploadCapturedPhotoParams>[];
@@ -697,56 +851,41 @@ void main() {
       expect(queue.rows, isEmpty);
     });
 
-    test('offline: each queued row keeps capturedAtMs and watermarkFailed', () async {
-      when(() => mockUploadCapturedPhoto(any())).thenThrow(const SocketException('offline'));
-      final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
-      bloc.add(batch());
-      final s = await done as PhotoBatchUploadSuccess;
-      expect(s.isOffline, isTrue);
-      expect(queue.rows.map((r) => r['capturedAtMs']),
-          [t1.millisecondsSinceEpoch, t2.millisecondsSinceEpoch]);
-      expect(queue.rows.map((r) => r['watermarkFailed']), [0, 1]);
-      expect(queue.rows.map((r) => r['timeTrusted']), [1, 0], reason: 'TAS-556');
-      expect(queue.rows.every((r) => r['timestamp'] is int), isTrue,
-          reason: 'queue time is still kept for ordering');
-    });
+    test(
+      'offline: each queued row keeps capturedAtMs and watermarkFailed',
+      () async {
+        when(
+          () => mockUploadCapturedPhoto(any()),
+        ).thenThrow(const SocketException('offline'));
+        final done = bloc.stream.firstWhere(
+          (s) => s is PhotoBatchUploadSuccess,
+        );
+        bloc.add(batch());
+        final s = await done as PhotoBatchUploadSuccess;
+        expect(s.isOffline, isTrue);
+        expect(queue.rows.map((r) => r['capturedAtMs']), [
+          t1.millisecondsSinceEpoch,
+          t2.millisecondsSinceEpoch,
+        ]);
+        expect(queue.rows.map((r) => r['watermarkFailed']), [0, 1]);
+        expect(queue.rows.map((r) => r['timeTrusted']), [
+          1,
+          0,
+        ], reason: 'TAS-556');
+        expect(
+          queue.rows.every((r) => r['timestamp'] is int),
+          isTrue,
+          reason: 'queue time is still kept for ordering',
+        );
+      },
+    );
 
     // TAS-554: the online try and the queue use the same fixed id per photo.
-    test('online Left: the queued row keeps the id the upload was sent with', () async {
-      var made = 0;
-      final idBloc = PhotoPermissionBloc(
-        requestPhotoPermission: mockRequestPhotoPermission,
-        approvePhotoPermission: mockApprovePhotoPermission,
-        togglePhotoPermission: mockTogglePhotoPermission,
-        getPhotoPermissions: mockGetPhotoPermissions,
-        getOngoingPhotoPermissions: mockGetOngoingPhotoPermissions,
-        uploadCapturedPhoto: mockUploadCapturedPhoto,
-        getCapturedPhotos: mockGetCapturedPhotos,
-        getDelegateCapturedPhotos: mockGetDelegateCapturedPhotos,
-        getCompanyCapturedPhotos: mockGetCompanyCapturedPhotos,
-        deleteCapturedPhoto: mockDeleteCapturedPhoto,
-        deletePhotoPermission: mockDeletePhotoPermission,
-        updatePhotoPermissionBranches: mockUpdatePhotoPermissionBranches,
-        updatePhotoPermissionDates: mockUpdatePhotoPermissionDates,
-        newPhotoId: () => 'uuid-${++made}',
-      );
-      addTearDown(idBloc.close);
-      final sent = <UploadCapturedPhotoParams>[];
-      when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
-        sent.add(inv.positionalArguments.first as UploadCapturedPhotoParams);
-        return const Left(ServerFailure('permission-denied'));
-      });
-      final done = idBloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
-      idBloc.add(batch());
-      await done;
-      expect(sent.map((p) => p.photoId), ['uuid-1', 'uuid-2'], reason: 'one id per photo');
-      expect(queue.rows.map((r) => r['photoId']), ['uuid-1', 'uuid-2'],
-          reason: 'the queue retries with the same id, no second file or doc');
-    });
-
-    // TAS-629: the row is in the queue before the online try, and the try
-    // never blocks the screen for ever.
-    PhotoPermissionBloc timedBloc(Duration timeout) => PhotoPermissionBloc(
+    test(
+      'online Left: the queued row keeps the id the upload was sent with',
+      () async {
+        var made = 0;
+        final idBloc = PhotoPermissionBloc(
           requestPhotoPermission: mockRequestPhotoPermission,
           approvePhotoPermission: mockApprovePhotoPermission,
           togglePhotoPermission: mockTogglePhotoPermission,
@@ -760,107 +899,213 @@ void main() {
           deletePhotoPermission: mockDeletePhotoPermission,
           updatePhotoPermissionBranches: mockUpdatePhotoPermissionBranches,
           updatePhotoPermissionDates: mockUpdatePhotoPermissionDates,
-          onlineTryTimeout: timeout,
+          newPhotoId: () => 'uuid-${++made}',
         );
+        addTearDown(idBloc.close);
+        final sent = <UploadCapturedPhotoParams>[];
+        when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
+          sent.add(inv.positionalArguments.first as UploadCapturedPhotoParams);
+          return const Left(ServerFailure('permission-denied'));
+        });
+        final done = idBloc.stream.firstWhere(
+          (s) => s is PhotoBatchUploadSuccess,
+        );
+        idBloc.add(batch());
+        await done;
+        expect(sent.map((p) => p.photoId), [
+          'uuid-1',
+          'uuid-2',
+        ], reason: 'one id per photo');
+        expect(queue.rows.map((r) => r['photoId']), [
+          'uuid-1',
+          'uuid-2',
+        ], reason: 'the queue retries with the same id, no second file or doc');
+      },
+    );
 
-    test('TAS-629: the row is queued (and claimed) before the online try; success removes it', () async {
-      final queuedAtCall = <String?>[];
-      when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
-        final p = inv.positionalArguments.first as UploadCapturedPhotoParams;
-        queuedAtCall.add(queue.rows.where((r) => r['photoId'] == p.photoId).isEmpty
-            ? null
-            : p.photoId);
-        expect(queue.rows.last['claimedUntilMs'], isA<int>());
-        expect(queue.rows.last['claimedBy'], 'fg', reason: 'TAS-643: held by the open app');
-        return Right(_FakePhoto());
-      });
-      final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
-      bloc.add(batch());
-      final s = await done as PhotoBatchUploadSuccess;
-      expect(queuedAtCall.every((id) => id != null), isTrue, reason: 'saved before the try');
-      expect(s.isOffline, isFalse);
-      expect(queue.rows, isEmpty, reason: 'each success removed its own row');
-    });
+    // TAS-629: the row is in the queue before the online try, and the try
+    // never blocks the screen for ever.
+    PhotoPermissionBloc timedBloc(Duration timeout) => PhotoPermissionBloc(
+      requestPhotoPermission: mockRequestPhotoPermission,
+      approvePhotoPermission: mockApprovePhotoPermission,
+      togglePhotoPermission: mockTogglePhotoPermission,
+      getPhotoPermissions: mockGetPhotoPermissions,
+      getOngoingPhotoPermissions: mockGetOngoingPhotoPermissions,
+      uploadCapturedPhoto: mockUploadCapturedPhoto,
+      getCapturedPhotos: mockGetCapturedPhotos,
+      getDelegateCapturedPhotos: mockGetDelegateCapturedPhotos,
+      getCompanyCapturedPhotos: mockGetCompanyCapturedPhotos,
+      deleteCapturedPhoto: mockDeleteCapturedPhoto,
+      deletePhotoPermission: mockDeletePhotoPermission,
+      updatePhotoPermissionBranches: mockUpdatePhotoPermissionBranches,
+      updatePhotoPermissionDates: mockUpdatePhotoPermissionDates,
+      onlineTryTimeout: timeout,
+    );
 
-    test('TAS-629: an online try that never returns ends after the timeout, photo stays queued', () async {
-      final b = timedBloc(const Duration(milliseconds: 50));
-      addTearDown(b.close);
-      when(() => mockUploadCapturedPhoto(any()))
-          .thenAnswer((_) => Completer<Either<Failure, CapturedPhoto>>().future);
-      final done = b.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
-      b.add(batch());
-      final s = await done.timeout(const Duration(seconds: 5)) as PhotoBatchUploadSuccess;
-      expect(s.isOffline, isTrue, reason: 'the screen says saved, will upload later');
-      expect(queue.rows, hasLength(2));
-    });
-
-    test('TAS-629: reports show a written photo once even if its row is still queued', () async {
-      CapturedPhotoModel photo(String uid, String path) => CapturedPhotoModel(
-            uid: uid,
-            permissionId: 'p',
-            organizationUID: 'org',
-            companyUID: 'co',
-            branchId: 'b',
-            branchName: 'B',
-            delegateUID: 'd',
-            delegateName: 'D',
-            photoUrl: path,
-            comment: '',
-            latitude: 0,
-            longitude: 0,
-            capturedAt: t1,
+    test(
+      'TAS-629: the row is queued (and claimed) before the online try; success removes it',
+      () async {
+        final queuedAtCall = <String?>[];
+        when(() => mockUploadCapturedPhoto(any())).thenAnswer((inv) async {
+          final p = inv.positionalArguments.first as UploadCapturedPhotoParams;
+          queuedAtCall.add(
+            queue.rows.where((r) => r['photoId'] == p.photoId).isEmpty
+                ? null
+                : p.photoId,
           );
-      queue.rows.addAll([
-        {
-          'id': 7, 'delegateUID': 'd', 'permissionId': 'p', 'organizationUID': 'org',
-          'companyUID': 'co', 'branchId': 'b', 'branchName': 'B', 'delegateName': 'D',
-          'imagePath': '/q/written.jpg', 'timestamp': 1, 'photoId': 'uuid-written',
-        },
-        {
-          'id': 8, 'delegateUID': 'd', 'permissionId': 'p', 'organizationUID': 'org',
-          'companyUID': 'co', 'branchId': 'b', 'branchName': 'B', 'delegateName': 'D',
-          'imagePath': '/q/waiting.jpg', 'timestamp': 2, 'photoId': 'uuid-waiting',
-        },
-      ]);
-      when(() => mockGetDelegateCapturedPhotos(any())).thenAnswer(
-          (_) async => Right([photo('uuid-written', 'organizations/o/x.jpg')]));
-      final done = bloc.stream.firstWhere((s) => s is CapturedPhotosLoaded);
-      bloc.add(const LoadDelegateCapturedPhotosRequested(delegateUID: 'd'));
-      final s = await done as CapturedPhotosLoaded;
-      expect(s.photos.map((p) => p.uid), unorderedEquals(['uuid-written', 'pending_8']));
-    });
+          expect(queue.rows.last['claimedUntilMs'], isA<int>());
+          expect(
+            queue.rows.last['claimedBy'],
+            'fg',
+            reason: 'TAS-643: held by the open app',
+          );
+          return Right(_FakePhoto());
+        });
+        final done = bloc.stream.firstWhere(
+          (s) => s is PhotoBatchUploadSuccess,
+        );
+        bloc.add(batch());
+        final s = await done as PhotoBatchUploadSuccess;
+        expect(
+          queuedAtCall.every((id) => id != null),
+          isTrue,
+          reason: 'saved before the try',
+        );
+        expect(s.isOffline, isFalse);
+        expect(queue.rows, isEmpty, reason: 'each success removed its own row');
+      },
+    );
 
-    test('TAS-641: after one timeout, the rest of the batch goes straight to the queue', () async {
-      final b = timedBloc(const Duration(milliseconds: 50));
-      addTearDown(b.close);
-      var tries = 0;
-      when(() => mockUploadCapturedPhoto(any())).thenAnswer((_) {
-        tries++;
-        return Completer<Either<Failure, CapturedPhoto>>().future;
-      });
-      final done = b.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
-      b.add(batch());
-      final s = await done.timeout(const Duration(seconds: 5)) as PhotoBatchUploadSuccess;
-      expect(tries, 1, reason: 'the second photo did not start another upload');
-      expect(s.isOffline, isTrue);
-      expect(queue.rows, hasLength(2));
-      expect(queue.rows.first['claimedUntilMs'], isA<int>());
-      expect(queue.rows.last['claimedUntilMs'], isA<int>(),
-          reason: 'TAS-641 review: claimed too, the background stays off it');
-    });
+    test(
+      'TAS-629: an online try that never returns ends after the timeout, photo stays queued',
+      () async {
+        final b = timedBloc(const Duration(milliseconds: 50));
+        addTearDown(b.close);
+        when(
+          () => mockUploadCapturedPhoto(any()),
+        ).thenAnswer((_) => Completer<Either<Failure, CapturedPhoto>>().future);
+        final done = b.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+        b.add(batch());
+        final s =
+            await done.timeout(const Duration(seconds: 5))
+                as PhotoBatchUploadSuccess;
+        expect(
+          s.isOffline,
+          isTrue,
+          reason: 'the screen says saved, will upload later',
+        );
+        expect(queue.rows, hasLength(2));
+      },
+    );
+
+    test(
+      'TAS-629: reports show a written photo once even if its row is still queued',
+      () async {
+        CapturedPhotoModel photo(String uid, String path) => CapturedPhotoModel(
+          uid: uid,
+          permissionId: 'p',
+          organizationUID: 'org',
+          companyUID: 'co',
+          branchId: 'b',
+          branchName: 'B',
+          delegateUID: 'd',
+          delegateName: 'D',
+          photoUrl: path,
+          comment: '',
+          latitude: 0,
+          longitude: 0,
+          capturedAt: t1,
+        );
+        queue.rows.addAll([
+          {
+            'id': 7,
+            'delegateUID': 'd',
+            'permissionId': 'p',
+            'organizationUID': 'org',
+            'companyUID': 'co',
+            'branchId': 'b',
+            'branchName': 'B',
+            'delegateName': 'D',
+            'imagePath': '/q/written.jpg',
+            'timestamp': 1,
+            'photoId': 'uuid-written',
+          },
+          {
+            'id': 8,
+            'delegateUID': 'd',
+            'permissionId': 'p',
+            'organizationUID': 'org',
+            'companyUID': 'co',
+            'branchId': 'b',
+            'branchName': 'B',
+            'delegateName': 'D',
+            'imagePath': '/q/waiting.jpg',
+            'timestamp': 2,
+            'photoId': 'uuid-waiting',
+          },
+        ]);
+        when(() => mockGetDelegateCapturedPhotos(any())).thenAnswer(
+          (_) async => Right([photo('uuid-written', 'organizations/o/x.jpg')]),
+        );
+        final done = bloc.stream.firstWhere((s) => s is CapturedPhotosLoaded);
+        bloc.add(const LoadDelegateCapturedPhotosRequested(delegateUID: 'd'));
+        final s = await done as CapturedPhotosLoaded;
+        expect(
+          s.photos.map((p) => p.uid),
+          unorderedEquals(['uuid-written', 'pending_8']),
+        );
+      },
+    );
+
+    test(
+      'TAS-641: after one timeout, the rest of the batch goes straight to the queue',
+      () async {
+        final b = timedBloc(const Duration(milliseconds: 50));
+        addTearDown(b.close);
+        var tries = 0;
+        when(() => mockUploadCapturedPhoto(any())).thenAnswer((_) {
+          tries++;
+          return Completer<Either<Failure, CapturedPhoto>>().future;
+        });
+        final done = b.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+        b.add(batch());
+        final s =
+            await done.timeout(const Duration(seconds: 5))
+                as PhotoBatchUploadSuccess;
+        expect(
+          tries,
+          1,
+          reason: 'the second photo did not start another upload',
+        );
+        expect(s.isOffline, isTrue);
+        expect(queue.rows, hasLength(2));
+        expect(queue.rows.first['claimedUntilMs'], isA<int>());
+        expect(
+          queue.rows.last['claimedUntilMs'],
+          isA<int>(),
+          reason: 'TAS-641 review: claimed too, the background stays off it',
+        );
+      },
+    );
 
     test('TAS-641: the claim outlives the longest put', () {
-      expect(kPhotoOnlineClaim > kPhotoPutMaxDuration + kPhotoMetadataCap, isTrue);
+      expect(
+        kPhotoOnlineClaim > kPhotoPutMaxDuration + kPhotoMetadataCap,
+        isTrue,
+      );
     });
 
     // TAS-645: the sync after a batch is requested, so it is not lost when
     // a sync is already running.
     test('TAS-645: the batch asks for a sync (not a direct run)', () async {
       final sync = _CountingSync(queue);
-      if (GetIt.I.isRegistered<SyncManager>()) GetIt.I.unregister<SyncManager>();
+      if (GetIt.I.isRegistered<SyncManager>())
+        GetIt.I.unregister<SyncManager>();
       GetIt.I.registerSingleton<SyncManager>(sync);
       addTearDown(() => GetIt.I.unregister<SyncManager>());
-      when(() => mockUploadCapturedPhoto(any())).thenThrow(const SocketException('offline'));
+      when(
+        () => mockUploadCapturedPhoto(any()),
+      ).thenThrow(const SocketException('offline'));
       final done = bloc.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
       bloc.add(batch());
       await done;
@@ -868,21 +1113,26 @@ void main() {
       expect(sync.directRuns, 0);
     });
 
-    test('TAS-629: a try that succeeds after the timeout removes its row', () async {
-      final b = timedBloc(const Duration(milliseconds: 50));
-      addTearDown(b.close);
-      final late = Completer<Either<Failure, CapturedPhoto>>();
-      when(() => mockUploadCapturedPhoto(any())).thenAnswer((_) => late.future);
-      final done = b.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
-      b.add(batch());
-      await done.timeout(const Duration(seconds: 5));
-      expect(queue.rows, hasLength(2));
-      late.complete(Right(_FakePhoto()));
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      // TAS-641: only the first photo tried online (the second went straight
-      // to the queue); the late success removes the first row only.
-      expect(queue.rows, hasLength(1));
-    });
+    test(
+      'TAS-629: a try that succeeds after the timeout removes its row',
+      () async {
+        final b = timedBloc(const Duration(milliseconds: 50));
+        addTearDown(b.close);
+        final late = Completer<Either<Failure, CapturedPhoto>>();
+        when(
+          () => mockUploadCapturedPhoto(any()),
+        ).thenAnswer((_) => late.future);
+        final done = b.stream.firstWhere((s) => s is PhotoBatchUploadSuccess);
+        b.add(batch());
+        await done.timeout(const Duration(seconds: 5));
+        expect(queue.rows, hasLength(2));
+        late.complete(Right(_FakePhoto()));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        // TAS-641: only the first photo tried online (the second went straight
+        // to the queue); the late success removes the first row only.
+        expect(queue.rows, hasLength(1));
+      },
+    );
   });
 }
 
@@ -890,7 +1140,8 @@ class _RecordingOfflineSource implements PhotoOfflineDataSource {
   final rows = <Map<String, dynamic>>[];
 
   @override
-  Future<String> saveImageToPersistentDirectory(File imageFile) async => imageFile.path;
+  Future<String> saveImageToPersistentDirectory(File imageFile) async =>
+      imageFile.path;
 
   var _nextId = 0;
 
@@ -902,7 +1153,8 @@ class _RecordingOfflineSource implements PhotoOfflineDataSource {
   }
 
   @override
-  Future<void> deletePendingPhoto(int id) async => rows.removeWhere((r) => r['id'] == id);
+  Future<void> deletePendingPhoto(int id) async =>
+      rows.removeWhere((r) => r['id'] == id);
 
   @override
   Future<List<Map<String, dynamic>>> getPendingPhotos() async => rows;
@@ -925,12 +1177,12 @@ class _FakePhoto extends Fake implements CapturedPhoto {}
 /// TAS-645: records how the bloc asks for a sync.
 class _CountingSync extends SyncManager {
   _CountingSync(PhotoOfflineDataSource queue)
-      : super(
-          offlineDataSource: queue,
-          remoteDataSource: _NoRemote(),
-          isBackground: true,
-          selfIds: () => <String>{},
-        );
+    : super(
+        offlineDataSource: queue,
+        remoteDataSource: _NoRemote(),
+        isBackground: true,
+        selfIds: () => <String>{},
+      );
 
   int requests = 0;
   int directRuns = 0;

@@ -21,7 +21,7 @@
  * approval (approveNewDelegateOnServer, company_deduction.ts), which bills the
  * company in the approval transaction instead of a Paymob payment.
  */
-import * as admin from "firebase-admin";
+import {DocumentData, Firestore, Transaction} from "firebase-admin/firestore";
 import {FieldValue} from "firebase-admin/firestore";
 import {checkRequestState, planActivation, requestChains, requestUrlMap} from "./approve_delegate_documents_logic";
 import {ApprovalActor, ApprovalError, ApprovalExtras, ApprovalResult, approveRequestTx} from "./delegate_approval_tx";
@@ -45,7 +45,7 @@ import {
 } from "./paymob_auto_approve_logic";
 import {requestTypeOf} from "./request_type";
 
-type Db = admin.firestore.Firestore;
+type Db = Firestore;
 
 export const PAYMOB_REVIEWER = "Paymob";
 
@@ -346,7 +346,7 @@ export async function approveNewDelegateOnServer(
   opts: {
     actor: ApprovalActor;
     reviewerName: string;
-    beforeWrites?: (tx: admin.firestore.Transaction, req: admin.firestore.DocumentData) => Promise<ApprovalExtras>;
+    beforeWrites?: (tx: Transaction, req: DocumentData) => Promise<ApprovalExtras>;
   },
 ): Promise<ApprovalResult> {
   const companyUID = str(r.companyUID);

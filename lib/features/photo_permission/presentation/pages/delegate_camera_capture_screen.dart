@@ -138,6 +138,7 @@ class _DelegateCameraCaptureScreenState
       _ownRoutesOpen--;
     }
   }
+
   Map<String, String>? _orgBranchesMap;
 
   /// TAS-387 (user review 27 Nov 2026): the chain is picked first, then a
@@ -244,13 +245,15 @@ class _DelegateCameraCaptureScreenState
     final l10n = AppLocalizations.of(context)!;
     try {
       // إجبار المستخدم على الكاميرا فقط لضمان مصداقية التوثيق الميداني
-      final XFile? photo = await (widget.pickPhoto?.call() ??
-          ImagePicker().pickImage(
-            source: ImageSource.camera,
-            imageQuality: 50, // ضغط الصورة للأداء العالي وتوفير استهلاك البيانات
-            maxWidth: 1080,
-            maxHeight: 1080,
-          ));
+      final XFile? photo =
+          await (widget.pickPhoto?.call() ??
+              ImagePicker().pickImage(
+                source: ImageSource.camera,
+                imageQuality:
+                    50, // ضغط الصورة للأداء العالي وتوفير استهلاك البيانات
+                maxWidth: 1080,
+                maxHeight: 1080,
+              ));
 
       if (photo != null) {
         // Trusted (server-calibrated) clock. TAS-537: the instant is what is
@@ -278,7 +281,9 @@ class _DelegateCameraCaptureScreenState
       }
     } catch (e, st) {
       if (mounted) setState(() => _isStamping = false);
-      _showErrorSnackBar(l10n.cameraOpenFailed(reportProblemCode(e, st, 'cameraOpen')));
+      _showErrorSnackBar(
+        l10n.cameraOpenFailed(reportProblemCode(e, st, 'cameraOpen')),
+      );
     }
   }
 
@@ -561,9 +566,7 @@ class _DelegateCameraCaptureScreenState
     // chain; one whose ids were all filtered out (another chain's) shows
     // none, not every branch of this chain (TAS-758).
     final listsIds = perm.branchIds.any((id) => id.trim().isNotEmpty);
-    if (unique.isEmpty &&
-        !listsIds &&
-        (_orgBranchesMap?.isNotEmpty ?? false)) {
+    if (unique.isEmpty && !listsIds && (_orgBranchesMap?.isNotEmpty ?? false)) {
       unique.addAll(_orgBranchesMap!);
     }
     return unique.entries.toList()..sort((a, b) => a.value.compareTo(b.value));

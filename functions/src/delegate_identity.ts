@@ -42,6 +42,17 @@ export function isDeletedDelegateStatus(status: unknown): boolean {
   return DELETED_DELEGATE_STATUSES.has(String(status).trim().toLowerCase());
 }
 
+/**
+ * TAS-914: a delegate copy that still counts as a live link: it looks like a
+ * real delegate (name, national ID or phone) and its status is not deleted.
+ * Shared by onDelegateLinkDeleted (countRemainingLiveLinks) and the orphan
+ * requests script.
+ */
+export function isLiveDelegateCopy(data: unknown): boolean {
+  if (!hasDelegateIdentity(data)) return false;
+  return !isDeletedDelegateStatus((data as Record<string, unknown>).status);
+}
+
 /** Roles on users/{uid} that belong to a delegate, not to a staff account. */
 const DELEGATE_USER_ROLES = new Set(["", "delegate", "promoter"]);
 

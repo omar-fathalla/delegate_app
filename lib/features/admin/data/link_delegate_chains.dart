@@ -48,14 +48,16 @@ Future<List<LinkableChain>> fetchLinkableChains({
 
   final currentOrgUID = delegate.organizationUID.trim().toLowerCase();
   final currentOrgName = delegate.organizationName.trim().toLowerCase();
-  final allKnownOrgNames =
-      delegate.allOrganizationNames.map((n) => n.trim().toLowerCase()).toSet();
+  final allKnownOrgNames = delegate.allOrganizationNames
+      .map((n) => n.trim().toLowerCase())
+      .toSet();
   final alreadyUids = {currentOrgUID}..removeWhere((id) => id.isEmpty);
 
-  final companyUID = (supervisor.companyUID.isNotEmpty
-          ? supervisor.companyUID
-          : delegate.companyUID)
-      .trim();
+  final companyUID =
+      (supervisor.companyUID.isNotEmpty
+              ? supervisor.companyUID
+              : delegate.companyUID)
+          .trim();
   final role = supervisor.role;
   final isGlobal = role == UserRole.superAdmin;
   if (companyUID.isEmpty && !isGlobal) return const [];
@@ -67,27 +69,30 @@ Future<List<LinkableChain>> fetchLinkableChains({
     final name = (data['name'] ?? data['title'] ?? doc.id).toString();
     if (isHiddenChain(uid: uid, name: name)) continue;
     final nameKey = name.trim().toLowerCase();
-    final linked = alreadyUids.contains(uid.trim().toLowerCase()) ||
+    final linked =
+        alreadyUids.contains(uid.trim().toLowerCase()) ||
         nameKey == currentOrgName ||
         allKnownOrgNames.contains(nameKey);
     if (linked && !includeLinked) continue;
     candidates.add((uid, name, linked));
   }
 
-  final registered = await Future.wait(candidates.map((c) async {
-    if (companyUID.isEmpty) return true;
-    try {
-      final cDoc = await firestore
-          .collection('organizations')
-          .doc(c.$1)
-          .collection('companies')
-          .doc(companyUID)
-          .get();
-      return cDoc.exists;
-    } catch (_) {
-      return false;
-    }
-  }));
+  final registered = await Future.wait(
+    candidates.map((c) async {
+      if (companyUID.isEmpty) return true;
+      try {
+        final cDoc = await firestore
+            .collection('organizations')
+            .doc(c.$1)
+            .collection('companies')
+            .doc(companyUID)
+            .get();
+        return cDoc.exists;
+      } catch (_) {
+        return false;
+      }
+    }),
+  );
 
   final orgs = <LinkableChain>[
     for (var i = 0; i < candidates.length; i++)

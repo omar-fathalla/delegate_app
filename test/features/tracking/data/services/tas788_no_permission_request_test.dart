@@ -7,6 +7,8 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'engine_start_wait.dart';
+
 class _FakeGeolocator extends GeolocatorPlatform {
   LocationPermission permission = LocationPermission.denied;
   int checks = 0;
@@ -69,8 +71,11 @@ void main() {
   );
 
   Future<void> start(DelegateTrackingEngine e) async {
-    unawaited(e.startTrackingSession(delegateId: 'd1'));
-    await pumpEventQueue();
+    final positionsBefore = geo.positions;
+    await pumpStart(
+      e.startTrackingSession(delegateId: 'd1'),
+      reachedPing: () => geo.positions > positionsBefore,
+    );
   }
 
   test('denied: no request, the session stops (not stuck on)', () async {

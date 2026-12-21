@@ -23,12 +23,12 @@ class SupervisorCard {
   static String _s(Object? v) => v is String ? v.trim() : '';
 
   factory SupervisorCard.fromMap(Map<Object?, Object?> m) => SupervisorCard(
-        uid: _s(m['uid']),
-        displayName: _s(m['displayName']),
-        phoneNumber: _s(m['phoneNumber']),
-        email: _s(m['email']),
-        photoUrl: _s(m['photoUrl']),
-      );
+    uid: _s(m['uid']),
+    displayName: _s(m['displayName']),
+    phoneNumber: _s(m['phoneNumber']),
+    email: _s(m['email']),
+    photoUrl: _s(m['photoUrl']),
+  );
 }
 
 class SupervisorCardsApi {
@@ -39,9 +39,9 @@ class SupervisorCardsApi {
   final Future<Object?> Function(Map<String, dynamic> request) _call;
 
   static Future<Object?> _defaultCall(Map<String, dynamic> request) async {
-    final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
-        .httpsCallable('getMySupervisorCards')
-        .call<Object?>(request);
+    final result = await FirebaseFunctions.instanceFor(
+      region: 'us-central1',
+    ).httpsCallable('getMySupervisorCards').call<Object?>(request);
     return result.data;
   }
 

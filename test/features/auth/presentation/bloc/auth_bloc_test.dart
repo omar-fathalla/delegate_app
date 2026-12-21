@@ -641,9 +641,7 @@ void main() {
       },
       act: (bloc) => bloc.add(const LogoutRequested(userId: 'uid-1')),
       wait: logoutWait,
-      expect: () => [
-        const AuthUnauthenticated(fromLogout: true),
-      ],
+      expect: () => [const AuthUnauthenticated(fromLogout: true)],
       verify: (_) {
         final params =
             verify(() => mockLogout(captureAny())).captured.single
@@ -660,9 +658,7 @@ void main() {
       },
       act: (bloc) => bloc.add(const LogoutRequested(userId: 'uid-1')),
       wait: logoutWait,
-      expect: () => [
-        const AuthUnauthenticated(fromLogout: true),
-      ],
+      expect: () => [const AuthUnauthenticated(fromLogout: true)],
     );
 
     blocTest<AuthBloc, AuthState>(
@@ -685,9 +681,7 @@ void main() {
         bloc.add(const AnonymousSessionDetected());
       },
       wait: logoutWait,
-      expect: () => [
-        const AuthUnauthenticated(fromLogout: true),
-      ],
+      expect: () => [const AuthUnauthenticated(fromLogout: true)],
       verify: (_) {
         verify(() => mockLogout(any())).called(1);
         verifyNever(() => mockCheckAutoLogin(any()));

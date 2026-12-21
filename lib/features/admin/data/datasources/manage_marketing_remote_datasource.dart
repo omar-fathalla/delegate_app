@@ -5,7 +5,10 @@ import 'package:delegate_app/features/admin/data/models/admin_user_model.dart';
 abstract class ManageMarketingRemoteDataSource {
   /// TAS-73: company staff see their company, org-scoped staff their
   /// organization; only global staff (both empty) read every user.
-  Future<List<AdminUserModel>> getMarketingEmployees({String companyUID = '', String organizationUID = ''});
+  Future<List<AdminUserModel>> getMarketingEmployees({
+    String companyUID = '',
+    String organizationUID = '',
+  });
   Future<void> updateMarketingEmployee(AdminUserModel employee);
   Future<void> deleteMarketingEmployee(String employeeId);
   Future<void> suspendMarketingEmployee(String employeeId, bool suspend);
@@ -18,7 +21,10 @@ class ManageMarketingRemoteDataSourceImpl
   ManageMarketingRemoteDataSourceImpl({required this.firestore});
 
   @override
-  Future<List<AdminUserModel>> getMarketingEmployees({String companyUID = '', String organizationUID = ''}) async {
+  Future<List<AdminUserModel>> getMarketingEmployees({
+    String companyUID = '',
+    String organizationUID = '',
+  }) async {
     try {
       // 1. Fetch organizations to resolve organization names dynamically
       final orgMap = <String, String>{};
@@ -45,10 +51,15 @@ class ManageMarketingRemoteDataSourceImpl
 
       Query<Map<String, dynamic>> usersQuery = firestore.collection('users');
       if (companyUID.trim().isNotEmpty) {
-        usersQuery = usersQuery.where('companyUID', isEqualTo: companyUID.trim());
+        usersQuery = usersQuery.where(
+          'companyUID',
+          isEqualTo: companyUID.trim(),
+        );
       } else if (organizationUID.trim().isNotEmpty) {
-        usersQuery =
-            usersQuery.where('organizationUID', isEqualTo: organizationUID.trim());
+        usersQuery = usersQuery.where(
+          'organizationUID',
+          isEqualTo: organizationUID.trim(),
+        );
       }
       final snapshot = await usersQuery.get();
       final list = <AdminUserModel>[];
@@ -88,10 +99,7 @@ class ManageMarketingRemoteDataSourceImpl
   }
 
   @override
-  Future<void> suspendMarketingEmployee(
-    String employeeId,
-    bool suspend,
-  ) async {
+  Future<void> suspendMarketingEmployee(String employeeId, bool suspend) async {
     try {
       await firestore.collection('users').doc(employeeId).update({
         'isActive': !suspend,

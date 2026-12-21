@@ -11,7 +11,6 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
-import 'package:delegate_app/features/admin/data/chain_duplicate_lookup.dart';
 import 'package:delegate_app/features/admin/data/link_delegate_chains.dart';
 import 'package:delegate_app/features/admin/data/company_chains.dart';
 import 'package:delegate_app/web/hr_system/company_chain_requests_panel.dart';
@@ -465,7 +464,10 @@ void main() {
       find.byKey(const Key('hr_delegate_add_chains_fake-d0')),
       findsNothing,
     );
-    expect(find.byKey(const Key('hr_delegate_actions_fake-d0')), findsOneWidget);
+    expect(
+      find.byKey(const Key('hr_delegate_actions_fake-d0')),
+      findsOneWidget,
+    );
     // «إضافة سلسلة» moved to the home chains card (TAS-117).
     expect(find.byKey(const Key('hr_add_company_chains')), findsNothing);
     expect(
@@ -629,7 +631,10 @@ void main() {
     expect(t.getSize(card).height, lessThan(140));
     // The weekly chip shows its full label inside the card.
     final leave = find.byKey(const Key('hr_delegate_leave_fake-d0'));
-    final label = find.descendant(of: leave, matching: find.text('أسبوعية فقط'));
+    final label = find.descendant(
+      of: leave,
+      matching: find.text('أسبوعية فقط'),
+    );
     expect(label, findsOneWidget);
     final para = t.renderObject<RenderParagraph>(label);
     expect(para.didExceedMaxLines, isFalse);
@@ -852,9 +857,7 @@ void main() {
 
   // TAS-881: known chain names in the panel follow the app language;
   // unknown names stay as they are.
-  testWidgets('approval panel: chain names follow the app language', (
-    t,
-  ) async {
+  testWidgets('approval panel: chain names follow the app language', (t) async {
     t.view.physicalSize = const Size(700, 600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
@@ -890,36 +893,6 @@ void main() {
     expect(find.text('مترو'), findsOneWidget);
     expect(find.text('كارفور'), findsNothing);
   });
-
-  test(
-    'link pre-check (mobile sheet / add-delegate): own doc / same ID = linked, request = pending',
-    () async {
-      final d = _delegates().first;
-      await fs
-          .collection('organizations')
-          .doc('o-metro')
-          .collection('companies')
-          .doc(_co)
-          .collection('delegates')
-          .doc('other-doc')
-          .set({'nationalityID': d.nationalityID});
-      final r = await lookupLinkChainStates(
-        firestore: fs,
-        companyUID: _co,
-        delegateUid: d.uid,
-        nationalId: d.nationalityID,
-        phoneNumber: d.phoneNumber,
-        organizationUIDs: const [
-          'o-jomla',
-          'o-metro',
-          'o-spinneys',
-          'o-zahran',
-        ],
-      );
-      expect(r.delegateOrgUids, {'o-jomla', 'o-metro'});
-      expect(r.pendingOrgUids, {'o-spinneys'});
-    },
-  );
 
   test(
     'mobile sheet still hides linked chains (shared fetch default)',

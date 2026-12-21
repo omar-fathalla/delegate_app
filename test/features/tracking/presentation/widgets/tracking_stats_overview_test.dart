@@ -48,7 +48,13 @@ void main() {
   testWidgets('360dp RTL: no overflow and no cut title', (t) async {
     await pump(t);
     expect(t.takeException(), isNull);
-    for (final title in ['الإجمالي', 'التتبع', 'داخل', 'خارج النطاق', 'غير متصل']) {
+    for (final title in [
+      'الإجمالي',
+      'التتبع',
+      'داخل',
+      'خارج النطاق',
+      'غير متصل',
+    ]) {
       final text = find.text(title);
       expect(text, findsOneWidget, reason: title);
       final paragraph = t.renderObject<RenderParagraph>(

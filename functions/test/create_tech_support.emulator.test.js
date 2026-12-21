@@ -6,14 +6,16 @@
  */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const admin = require("firebase-admin");
+const {deleteApp, getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore} = require("firebase-admin/firestore");
 const {runCreateTechSupport, parseArgs, normalizeLookupEmail} = require("../create_tech_support");
 
 const live = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const ORPHAN_EMAIL = "orphan-admin@example.test";
 const PHONE = "01111111111";
 
-/** @param {FirebaseFirestore.Firestore} db @param {import("firebase-admin").auth.Auth} auth */
+/** @param {FirebaseFirestore.Firestore} db @param {import("firebase-admin/auth").Auth} auth */
 async function countAuthForEmail(auth, email) {
   try {
     await auth.getUserByEmail(email);
@@ -25,9 +27,9 @@ async function countAuthForEmail(auth, email) {
 }
 
 test("apply refuses orphan company-admin (no Auth)", {skip: !live}, async () => {
-  admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-create-tech-support"});
-  const db = admin.firestore();
-  const auth = admin.auth();
+  initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-create-tech-support"});
+  const db = getFirestore();
+  const auth = getAuth();
 
   await db.doc("users/orphan-admin").set({
     role: "company-admin",
@@ -60,13 +62,13 @@ test("apply refuses orphan company-admin (no Auth)", {skip: !live}, async () => 
   assert.equal((await db.collection("mail").get()).size, mailBefore);
   assert.equal(await countAuthForEmail(auth, ORPHAN_EMAIL), 0);
 
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(getApps().map((a) => deleteApp(a)));
 });
 
 test("apply refuses orphan when Firestore email casing differs from CLI", {skip: !live}, async () => {
-  admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-create-tech-support"});
-  const db = admin.firestore();
-  const auth = admin.auth();
+  initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-create-tech-support"});
+  const db = getFirestore();
+  const auth = getAuth();
 
   const storedEmail = " User@X.COM ";
   await db.doc("users/orphan-admin").set({
@@ -94,13 +96,13 @@ test("apply refuses orphan when Firestore email casing differs from CLI", {skip:
   assert.equal((await db.collection("users").get()).size, usersBefore);
   assert.equal((await db.collection("mail").get()).size, mailBefore);
 
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(getApps().map((a) => deleteApp(a)));
 });
 
 test("apply refuses messy stored email with different phone (full scan)", {skip: !live}, async () => {
-  admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-create-tech-support"});
-  const db = admin.firestore();
-  const auth = admin.auth();
+  initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-create-tech-support"});
+  const db = getFirestore();
+  const auth = getAuth();
 
   const storedEmail = `\u00A0User\u200B@X.COM.\u00A0`;
   const storedPhone = "02222222222";
@@ -140,5 +142,5 @@ test("apply refuses messy stored email with different phone (full scan)", {skip:
   assert.equal(snap.get("role"), "company-admin");
   assert.equal(snap.get("phoneNumber"), storedPhone);
 
-  await Promise.all(admin.apps.map((a) => a && a.delete()));
+  await Promise.all(getApps().map((a) => deleteApp(a)));
 });

@@ -17,7 +17,8 @@ class GetOrganizationPrivateLabelDaysParams {
 }
 
 class GetOrganizationPrivateLabelDays
-    implements UseCase<List<PrivateLabelDay>, GetOrganizationPrivateLabelDaysParams> {
+    implements
+        UseCase<List<PrivateLabelDay>, GetOrganizationPrivateLabelDaysParams> {
   final PrivateLabelRepository repository;
 
   GetOrganizationPrivateLabelDays(this.repository);

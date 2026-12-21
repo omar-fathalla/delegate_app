@@ -7,7 +7,8 @@
  * Allow-list: tashil-dev and demo-* only; prod needs --allow-prod-project=<id>
  * and written approval (not given).
  */
-const admin = require("firebase-admin");
+const {initializeApp} = require("firebase-admin/app");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {parseArgs, assertTarget, secretKeysPresent, SECRET_KEYS} = require("./p0-common");
 
 async function purge(db, apply) {
@@ -23,7 +24,7 @@ async function purge(db, apply) {
     for (const k of keys) counts[k]++;
     if (!apply) continue;
     const del = {};
-    for (const k of keys) del[k] = admin.firestore.FieldValue.delete();
+    for (const k of keys) del[k] = FieldValue.delete();
     batch.update(doc.ref, del); pending++; counts.updated++;
     if (pending === 400) { await batch.commit(); batch = db.batch(); pending = 0; }
   }
@@ -34,8 +35,8 @@ async function purge(db, apply) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const project = assertTarget(args);
-  admin.initializeApp({projectId: project});
-  const c = await purge(admin.firestore(), args.apply);
+  initializeApp({projectId: project});
+  const c = await purge(getFirestore(), args.apply);
   console.log(JSON.stringify({mode: args.apply ? "apply" : "dry-run", project, ...c}));
 }
 

@@ -13,11 +13,9 @@ class ReviewService {
   static const int _minDaysBetweenPrompts = 30;
   static const int _actionsBeforePrompt = 3;
 
-  ReviewService({
-    InAppReview? inAppReview,
-    required SharedPreferences prefs,
-  })  : _inAppReview = inAppReview ?? InAppReview.instance,
-        _prefs = prefs;
+  ReviewService({InAppReview? inAppReview, required SharedPreferences prefs})
+    : _inAppReview = inAppReview ?? InAppReview.instance,
+      _prefs = prefs;
 
   /// طلب التقييم يدويًا عند ضغط المستخدم على زر (توجيه مباشر لصفحة المتجر)
   Future<void> requestManualReview() async {
@@ -28,13 +26,15 @@ class ReviewService {
   /// فتح صفحة التطبيق على متجر Google Play أو App Store مباشرة
   Future<void> openStoreListing() async {
     try {
-      await _inAppReview.openStoreListing(
-        appStoreId: 'com.tashil.delegate',
-      );
+      await _inAppReview.openStoreListing(appStoreId: 'com.tashil.delegate');
     } catch (e) {
-      debugPrint('ReviewService: Error opening store listing via in_app_review: $e');
+      debugPrint(
+        'ReviewService: Error opening store listing via in_app_review: $e',
+      );
       try {
-        final url = Uri.parse('https://play.google.com/store/apps/details?id=com.tashil.delegate');
+        final url = Uri.parse(
+          'https://play.google.com/store/apps/details?id=com.tashil.delegate',
+        );
         if (await canLaunchUrl(url)) {
           await launchUrl(url, mode: LaunchMode.externalApplication);
         }

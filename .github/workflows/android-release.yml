@@ -97,7 +97,7 @@ jobs:
 
       # 3. جلب المكتبات
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       # 4. تشغيل الاختبارات (بشكل تسلسلي لتجنب تنافس الموارد)
       - name: Run tests

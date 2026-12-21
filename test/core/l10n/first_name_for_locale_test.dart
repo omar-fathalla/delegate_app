@@ -8,7 +8,10 @@ void main() {
     expect(firstNameForLocale('محمد أحمد علي', 'x', isArabic: true), 'محمد');
   });
   test('compound first names keep both words', () {
-    expect(firstNameForLocale('عبد الرحمن محمد', 'x', isArabic: true), 'عبد الرحمن');
+    expect(
+      firstNameForLocale('عبد الرحمن محمد', 'x', isArabic: true),
+      'عبد الرحمن',
+    );
     expect(firstNameForLocale('أبو بكر سالم', 'x', isArabic: true), 'أبو بكر');
   });
   test('falls back when the full name is empty', () {

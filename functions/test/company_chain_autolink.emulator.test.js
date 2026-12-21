@@ -8,15 +8,16 @@
  *
  *   npm run test:functions:tas489-autolink
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("new copies and their siblings get Promoter; a fully linked delegate is left", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas489"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas489"});
   const {reconcileCompanyChainLinks} = require("../lib/company_chain_autolink");
-  const db = admin.firestore();
+  const db = getFirestore();
   const co = "tas489-co";
   await db.doc("config/subscriptions").set({freePromotionLastDay: "2099-12-31"});
   for (const org of ["tas489-a", "tas489-b"]) {

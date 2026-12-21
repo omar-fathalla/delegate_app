@@ -1,3 +1,4 @@
+import 'package:delegate_app/core/l10n/app_language.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,10 +23,21 @@ class LocaleProvider extends ChangeNotifier {
   /// Set when the user picks a language via [toggleLocale] / [setLocale].
   static const _kLocaleExplicitKey = 'app_locale_explicit';
 
-  Locale _locale = const Locale('ar');
+  Locale _current = const Locale('ar');
+
+  Locale get _locale => _current;
+
+  /// TAS-1093: every change also updates [appLanguageCode], so texts built
+  /// without a BuildContext (the «server not reached» failure) follow it.
+  set _locale(Locale value) {
+    _current = value;
+    appLanguageCode = value.languageCode;
+  }
+
   final SharedPreferences _prefs;
 
   LocaleProvider(this._prefs) {
+    appLanguageCode = _current.languageCode;
     final explicit = _prefs.getBool(_kLocaleExplicitKey) ?? false;
     final savedLocale = _prefs.getString(_kLocaleKey);
     final arDefaultApplied = _prefs.getBool(_kDefaultArAppliedKey) ?? false;

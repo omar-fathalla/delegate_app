@@ -16,12 +16,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// a delegate, whatever its position). A field delegate only sees their own
 /// photos, so both are hidden for them [UI only]. Grouping is a connected
 /// ButtonGroup. Fake data only.
-class _MockPhotoBloc extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
+class _MockPhotoBloc
+    extends MockBloc<PhotoPermissionEvent, PhotoPermissionState>
     implements PhotoPermissionBloc {}
 
 class _FakePhotoEvent extends Fake implements PhotoPermissionEvent {}
 
-Delegate _user({UserRole role = UserRole.delegate, DelegatePosition position = DelegatePosition.promoter}) => Delegate(
+Delegate _user({
+  UserRole role = UserRole.delegate,
+  DelegatePosition position = DelegatePosition.promoter,
+}) => Delegate(
   uid: 'seed-fake-u',
   firstName: 'مستخدم',
   middleName: '',
@@ -95,7 +99,9 @@ void main() {
 
   // TAS-434 (user decision 2026-11-28): there is no "supervisor delegate".
   // A delegate whose position is Supervisor gets the field delegate view.
-  testWidgets('delegate with position Supervisor: field delegate view', (t) async {
+  testWidgets('delegate with position Supervisor: field delegate view', (
+    t,
+  ) async {
     final l10n = await pump(t, _user(position: DelegatePosition.supervisor));
     expect(find.text(l10n.byDelegate), findsNothing);
     expect(find.text(l10n.activeDelegates), findsNothing);
@@ -104,8 +110,14 @@ void main() {
   for (final (name, who) in [
     // Staff models carry position supervisor (auth_remote_data_source); the
     // role decides, so they keep the manager view.
-    ('company supervisor (staff)', _user(role: UserRole.admin, position: DelegatePosition.supervisor)),
-    ('accountant (staff)', _user(role: UserRole.accountant, position: DelegatePosition.supervisor)),
+    (
+      'company supervisor (staff)',
+      _user(role: UserRole.admin, position: DelegatePosition.supervisor),
+    ),
+    (
+      'accountant (staff)',
+      _user(role: UserRole.accountant, position: DelegatePosition.supervisor),
+    ),
     ('hr', _user(role: UserRole.hr)),
     ('admin', _user(role: UserRole.admin)),
     ('marketing', _user(role: UserRole.marketing)),

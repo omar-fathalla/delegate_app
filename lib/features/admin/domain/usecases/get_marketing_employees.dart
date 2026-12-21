@@ -12,7 +12,9 @@ class GetMarketingEmployees
   GetMarketingEmployees(this.repository);
 
   @override
-  Future<Either<Failure, List<AdminUser>>> call(MarketingEmployeesScope params) {
+  Future<Either<Failure, List<AdminUser>>> call(
+    MarketingEmployeesScope params,
+  ) {
     return repository.getMarketingEmployees(
       companyUID: params.companyUID,
       organizationUID: params.organizationUID,

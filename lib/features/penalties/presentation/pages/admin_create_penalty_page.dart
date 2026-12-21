@@ -19,6 +19,7 @@ import 'package:delegate_app/features/penalties/presentation/widgets/penalty_evi
 import 'package:delegate_app/features/hr/data/company_currency_cache.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class AdminCreatePenaltyPage extends StatefulWidget {
   final Delegate adminDelegate;
   final PenaltyEntity? penaltyToEdit;
@@ -71,7 +72,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   ViolationCategory _selectedCategory = ViolationCategory.protocolBreach;
 
-  List<StandardViolation> _availableViolations = List.from(officialViolationsSchedule);
+  List<StandardViolation> _availableViolations = List.from(
+    officialViolationsSchedule,
+  );
   StandardViolation? _selectedOfficialViolation;
   bool _isConfidential = false;
   String? _selectedDelegateId;
@@ -95,33 +98,33 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   String? get _effectiveCompanyId =>
       (widget.penaltyToEdit?.companyId.isNotEmpty == true)
-          ? widget.penaltyToEdit!.companyId
-          : widget.initialCompanyId;
+      ? widget.penaltyToEdit!.companyId
+      : widget.initialCompanyId;
 
   String? get _effectiveCompanyName =>
       (widget.penaltyToEdit?.companyName.isNotEmpty == true)
-          ? widget.penaltyToEdit!.companyName
-          : widget.initialCompanyName;
+      ? widget.penaltyToEdit!.companyName
+      : widget.initialCompanyName;
 
   String? get _effectiveBranchId =>
       (widget.penaltyToEdit?.branchId?.isNotEmpty == true)
-          ? widget.penaltyToEdit!.branchId
-          : widget.initialBranchId;
+      ? widget.penaltyToEdit!.branchId
+      : widget.initialBranchId;
 
   String? get _effectiveBranchName =>
       (widget.penaltyToEdit?.branchName?.isNotEmpty == true)
-          ? widget.penaltyToEdit!.branchName
-          : widget.initialBranchName;
+      ? widget.penaltyToEdit!.branchName
+      : widget.initialBranchName;
 
   String? get _effectiveDelegateId =>
       (widget.penaltyToEdit?.targetDelegateId?.isNotEmpty == true)
-          ? widget.penaltyToEdit!.targetDelegateId
-          : widget.initialDelegateId;
+      ? widget.penaltyToEdit!.targetDelegateId
+      : widget.initialDelegateId;
 
   String? get _effectiveDelegateName =>
       (widget.penaltyToEdit?.targetDelegateName?.isNotEmpty == true)
-          ? widget.penaltyToEdit!.targetDelegateName
-          : widget.initialDelegateName;
+      ? widget.penaltyToEdit!.targetDelegateName
+      : widget.initialDelegateName;
 
   @override
   void initState() {
@@ -132,9 +135,15 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       _selectedCompanyId = p.companyId.isNotEmpty ? p.companyId : null;
       _selectedCompanyName = p.companyName.isNotEmpty ? p.companyName : null;
       _selectedBranchId = (p.branchId?.isNotEmpty == true) ? p.branchId : null;
-      _selectedBranchName = (p.branchName?.isNotEmpty == true) ? p.branchName : null;
-      _selectedDelegateId = (p.targetDelegateId?.isNotEmpty == true) ? p.targetDelegateId : null;
-      _selectedDelegateName = (p.targetDelegateName?.isNotEmpty == true) ? p.targetDelegateName : null;
+      _selectedBranchName = (p.branchName?.isNotEmpty == true)
+          ? p.branchName
+          : null;
+      _selectedDelegateId = (p.targetDelegateId?.isNotEmpty == true)
+          ? p.targetDelegateId
+          : null;
+      _selectedDelegateName = (p.targetDelegateName?.isNotEmpty == true)
+          ? p.targetDelegateName
+          : null;
       _selectedCategory = p.category;
       _titleController.text = p.title;
       _descriptionController.text = p.incidentDescription;
@@ -148,9 +157,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       // loose `contains` match stays only as a fallback for old titles.
       _selectedOfficialViolation = officialViolationForTitle(p.title);
       final cleanTitle = p.title.replaceAll('(مخالفة مكررة)', '').trim();
-      for (var v in _selectedOfficialViolation != null
-          ? const <StandardViolation>[]
-          : officialViolationsSchedule) {
+      for (var v
+          in _selectedOfficialViolation != null
+              ? const <StandardViolation>[]
+              : officialViolationsSchedule) {
         if (v.title.trim().toLowerCase() == cleanTitle.toLowerCase() ||
             p.title.trim().toLowerCase() == v.title.trim().toLowerCase() ||
             cleanTitle.toLowerCase().contains(v.title.trim().toLowerCase()) ||
@@ -170,18 +180,22 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         );
         _applyViolationSelection(violation, false);
       }
-      if (widget.initialIncidentDetails != null && widget.initialIncidentDetails!.isNotEmpty) {
+      if (widget.initialIncidentDetails != null &&
+          widget.initialIncidentDetails!.isNotEmpty) {
         _descriptionController.text = widget.initialIncidentDetails!;
       }
-      if (widget.initialCompanyId != null && widget.initialCompanyId!.isNotEmpty) {
+      if (widget.initialCompanyId != null &&
+          widget.initialCompanyId!.isNotEmpty) {
         _selectedCompanyId = widget.initialCompanyId;
         _selectedCompanyName = widget.initialCompanyName;
       }
-      if (widget.initialBranchId != null && widget.initialBranchId!.isNotEmpty) {
+      if (widget.initialBranchId != null &&
+          widget.initialBranchId!.isNotEmpty) {
         _selectedBranchId = widget.initialBranchId;
         _selectedBranchName = widget.initialBranchName;
       }
-      if (widget.initialDelegateId != null && widget.initialDelegateId!.isNotEmpty) {
+      if (widget.initialDelegateId != null &&
+          widget.initialDelegateId!.isNotEmpty) {
         _selectedDelegateId = widget.initialDelegateId;
         _selectedDelegateName = widget.initialDelegateName;
       }
@@ -193,10 +207,13 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   Future<void> _loadDynamicRules() async {
     try {
-      final snapshot = await FirebaseFirestore.instance.collection('penalty_rules').get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection('penalty_rules')
+          .get();
       if (!mounted) return;
 
-      final canCreateConfidential = widget.adminDelegate.role == UserRole.superAdmin ||
+      final canCreateConfidential =
+          widget.adminDelegate.role == UserRole.superAdmin ||
           widget.adminDelegate.role == UserRole.technicalSupport;
 
       if (snapshot.docs.isNotEmpty) {
@@ -219,12 +236,16 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         if (mappedList.isNotEmpty && mounted) {
           setState(() {
             _availableViolations = mappedList;
-            if (widget.penaltyToEdit == null && _selectedOfficialViolation != null) {
-              final cleanSelected = _selectedOfficialViolation!.title.trim().toLowerCase();
+            if (widget.penaltyToEdit == null &&
+                _selectedOfficialViolation != null) {
+              final cleanSelected = _selectedOfficialViolation!.title
+                  .trim()
+                  .toLowerCase();
               final matchIndex = mappedList.indexWhere(
                 (v) =>
                     v.title.trim().toLowerCase() == cleanSelected ||
-                    (v.ruleId != null && v.ruleId == _selectedOfficialViolation!.ruleId) ||
+                    (v.ruleId != null &&
+                        v.ruleId == _selectedOfficialViolation!.ruleId) ||
                     v.id == _selectedOfficialViolation!.id,
               );
               if (matchIndex != -1) {
@@ -251,25 +272,25 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
   Future<void> _fetchBranches() async {
     try {
-      final snapshot = await FirebaseFirestore.instance.collection('branches').get();
+      final snapshot = await FirebaseFirestore.instance
+          .collection('branches')
+          .get();
       if (!mounted) return;
       // TAS-267: non-global staff only see their own organization's branches.
       final orgScope = orgScopeFor(widget.adminDelegate);
       final scopedDocs = orgScope == null
           ? snapshot.docs
           : snapshot.docs
-              .where((d) => branchBelongsToOrg(d.data(), orgScope))
-              .toList();
+                .where((d) => branchBelongsToOrg(d.data(), orgScope))
+                .toList();
       final list = scopedDocs.map((doc) {
         final data = doc.data();
-        final name = (data['branchName'] as String?) ??
+        final name =
+            (data['branchName'] as String?) ??
             (data['name'] as String?) ??
             (data['title'] as String?) ??
             doc.id;
-        return {
-          'id': doc.id,
-          'name': name,
-        };
+        return {'id': doc.id, 'name': name};
       }).toList();
       list.sort((a, b) => (a['name'] ?? '').compareTo(b['name'] ?? ''));
 
@@ -305,8 +326,13 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         final match = list.firstWhere(
           (b) => b['id'] == targetBranchId,
           orElse: () => list.firstWhere(
-            (b) => (b['name'] ?? '').trim().toLowerCase() == (targetBranchName ?? '').trim().toLowerCase() ||
-                   (targetBranchName != null && (b['name'] ?? '').trim().toLowerCase().contains(targetBranchName.trim().toLowerCase())),
+            (b) =>
+                (b['name'] ?? '').trim().toLowerCase() ==
+                    (targetBranchName ?? '').trim().toLowerCase() ||
+                (targetBranchName != null &&
+                    (b['name'] ?? '').trim().toLowerCase().contains(
+                      targetBranchName.trim().toLowerCase(),
+                    )),
             orElse: () => {
               'id': targetBranchId,
               'name': targetBranchName ?? targetBranchId,
@@ -320,8 +346,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         initialSelectedName = match['name'];
       } else if (targetBranchName != null && targetBranchName.isNotEmpty) {
         final match = list.firstWhere(
-          (b) => (b['name'] ?? '').trim().toLowerCase() == targetBranchName.trim().toLowerCase() ||
-                 (b['name'] ?? '').trim().toLowerCase().contains(targetBranchName.trim().toLowerCase()),
+          (b) =>
+              (b['name'] ?? '').trim().toLowerCase() ==
+                  targetBranchName.trim().toLowerCase() ||
+              (b['name'] ?? '').trim().toLowerCase().contains(
+                targetBranchName.trim().toLowerCase(),
+              ),
           orElse: () => {
             'id': 'branch_$targetBranchName',
             'name': targetBranchName,
@@ -417,11 +447,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
       for (var doc in snapshot.docs) {
         final data = doc.data();
-        final name = data['name']?.toString() ?? data['companyName']?.toString() ?? doc.id;
-        compMap[doc.id] = {
-          'id': doc.id,
-          'name': name,
-        };
+        final name =
+            data['name']?.toString() ??
+            data['companyName']?.toString() ??
+            doc.id;
+        compMap[doc.id] = {'id': doc.id, 'name': name};
       }
 
       // Also check root /companies in Firestore
@@ -429,12 +459,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         final rootCompSnap = await firestore.collection('companies').get();
         for (var doc in rootCompSnap.docs) {
           final data = doc.data();
-          final name = data['name']?.toString() ?? data['companyName']?.toString() ?? doc.id;
+          final name =
+              data['name']?.toString() ??
+              data['companyName']?.toString() ??
+              doc.id;
           if (!compMap.containsKey(doc.id)) {
-            compMap[doc.id] = {
-              'id': doc.id,
-              'name': name,
-            };
+            compMap[doc.id] = {'id': doc.id, 'name': name};
           }
         }
       } catch (_) {}
@@ -452,12 +482,22 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         final match = list.firstWhere(
           (c) => c['id'] == initCompId,
           orElse: () => list.firstWhere(
-            (c) => (c['name'] ?? '').trim().toLowerCase() == (initCompName ?? '').trim().toLowerCase() ||
-                   (initCompName != null && (c['name'] ?? '').trim().toLowerCase().contains(initCompName.trim().toLowerCase())) ||
-                   (initCompName != null && initCompName.trim().toLowerCase().contains((c['name'] ?? '').trim().toLowerCase())),
+            (c) =>
+                (c['name'] ?? '').trim().toLowerCase() ==
+                    (initCompName ?? '').trim().toLowerCase() ||
+                (initCompName != null &&
+                    (c['name'] ?? '').trim().toLowerCase().contains(
+                      initCompName.trim().toLowerCase(),
+                    )) ||
+                (initCompName != null &&
+                    initCompName.trim().toLowerCase().contains(
+                      (c['name'] ?? '').trim().toLowerCase(),
+                    )),
             orElse: () => {
               'id': initCompId,
-              'name': initCompName?.isNotEmpty == true ? initCompName! : initCompId,
+              'name': initCompName?.isNotEmpty == true
+                  ? initCompName!
+                  : initCompId,
             },
           ),
         );
@@ -468,13 +508,16 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         targetCompName = match['name'];
       } else if (initCompName != null && initCompName.isNotEmpty) {
         final match = list.firstWhere(
-          (c) => (c['name'] ?? '').trim().toLowerCase() == initCompName.trim().toLowerCase() ||
-                 (c['name'] ?? '').trim().toLowerCase().contains(initCompName.trim().toLowerCase()) ||
-                 initCompName.trim().toLowerCase().contains((c['name'] ?? '').trim().toLowerCase()),
-          orElse: () => {
-            'id': 'comp_$initCompName',
-            'name': initCompName,
-          },
+          (c) =>
+              (c['name'] ?? '').trim().toLowerCase() ==
+                  initCompName.trim().toLowerCase() ||
+              (c['name'] ?? '').trim().toLowerCase().contains(
+                initCompName.trim().toLowerCase(),
+              ) ||
+              initCompName.trim().toLowerCase().contains(
+                (c['name'] ?? '').trim().toLowerCase(),
+              ),
+          orElse: () => {'id': 'comp_$initCompName', 'name': initCompName},
         );
         if (!list.any((c) => c['id'] == match['id'])) {
           list.add(match);
@@ -504,7 +547,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     }
   }
 
-  Future<void> _fetchCompanyDelegates(String companyId, {bool resetSelection = false}) async {
+  Future<void> _fetchCompanyDelegates(
+    String companyId, {
+    bool resetSelection = false,
+  }) async {
     setState(() {
       _isLoadingDelegates = true;
       _companyDelegates = [];
@@ -532,16 +578,16 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
 
           for (var doc in subSnapshot.docs) {
             final data = doc.data();
-            final name = data['displayName']?.toString() ??
+            final name =
+                data['displayName']?.toString() ??
                 data['fullName']?.toString() ??
                 data['name']?.toString() ??
                 doc.id;
-            final phone = data['phoneNumber']?.toString() ?? data['phone']?.toString() ?? '';
-            delegatesMap[doc.id] = {
-              'id': doc.id,
-              'name': name,
-              'phone': phone,
-            };
+            final phone =
+                data['phoneNumber']?.toString() ??
+                data['phone']?.toString() ??
+                '';
+            delegatesMap[doc.id] = {'id': doc.id, 'name': name, 'phone': phone};
           }
         } catch (_) {}
       }
@@ -556,21 +602,23 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         for (var doc in userSnapshot.docs) {
           final data = doc.data();
           final role = data['role']?.toString().toLowerCase() ?? '';
-          if (role.contains('admin') || role.contains('supervisor') || role.contains('manager')) {
+          if (role.contains('admin') ||
+              role.contains('supervisor') ||
+              role.contains('manager')) {
             continue;
           }
 
-          final name = data['displayName']?.toString() ??
+          final name =
+              data['displayName']?.toString() ??
               data['fullName']?.toString() ??
               data['name']?.toString() ??
               doc.id;
-          final phone = data['phoneNumber']?.toString() ?? data['phone']?.toString() ?? '';
+          final phone =
+              data['phoneNumber']?.toString() ??
+              data['phone']?.toString() ??
+              '';
 
-          delegatesMap[doc.id] = {
-            'id': doc.id,
-            'name': name,
-            'phone': phone,
-          };
+          delegatesMap[doc.id] = {'id': doc.id, 'name': name, 'phone': phone};
         }
       } catch (_) {}
 
@@ -580,20 +628,27 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       final list = delegatesMap.values.toList();
       list.sort((a, b) => (a['name'] ?? '').compareTo(b['name'] ?? ''));
 
-      String? targetDelId = resetSelection ? null : (_selectedDelegateId ?? _effectiveDelegateId);
-      String? targetDelName = resetSelection ? null : (_selectedDelegateName ?? _effectiveDelegateName);
+      String? targetDelId = resetSelection
+          ? null
+          : (_selectedDelegateId ?? _effectiveDelegateId);
+      String? targetDelName = resetSelection
+          ? null
+          : (_selectedDelegateName ?? _effectiveDelegateName);
 
       if (targetDelId != null && targetDelId.isNotEmpty) {
         final nonNullId = targetDelId;
         final match = list.firstWhere(
           (d) => d['id'] == nonNullId,
           orElse: () => list.firstWhere(
-            (d) => (targetDelName != null && (d['name'] ?? '').trim().toLowerCase() == targetDelName.trim().toLowerCase()) ||
-                   (targetDelName != null && (d['name'] ?? '').trim().toLowerCase().contains(targetDelName.trim().toLowerCase())),
-            orElse: () => {
-              'id': nonNullId,
-              'name': targetDelName ?? nonNullId,
-            },
+            (d) =>
+                (targetDelName != null &&
+                    (d['name'] ?? '').trim().toLowerCase() ==
+                        targetDelName.trim().toLowerCase()) ||
+                (targetDelName != null &&
+                    (d['name'] ?? '').trim().toLowerCase().contains(
+                      targetDelName.trim().toLowerCase(),
+                    )),
+            orElse: () => {'id': nonNullId, 'name': targetDelName ?? nonNullId},
           ),
         );
         if (!list.any((d) => d['id'] == match['id'])) {
@@ -604,13 +659,16 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       } else if (targetDelName != null && targetDelName.isNotEmpty) {
         final nonNullName = targetDelName;
         final match = list.firstWhere(
-          (d) => (d['name'] ?? '').trim().toLowerCase() == nonNullName.trim().toLowerCase() ||
-                 (d['name'] ?? '').trim().toLowerCase().contains(nonNullName.trim().toLowerCase()) ||
-                 nonNullName.trim().toLowerCase().contains((d['name'] ?? '').trim().toLowerCase()),
-          orElse: () => {
-            'id': 'del_$nonNullName',
-            'name': nonNullName,
-          },
+          (d) =>
+              (d['name'] ?? '').trim().toLowerCase() ==
+                  nonNullName.trim().toLowerCase() ||
+              (d['name'] ?? '').trim().toLowerCase().contains(
+                nonNullName.trim().toLowerCase(),
+              ) ||
+              nonNullName.trim().toLowerCase().contains(
+                (d['name'] ?? '').trim().toLowerCase(),
+              ),
+          orElse: () => {'id': 'del_$nonNullName', 'name': nonNullName},
         );
         if (!list.any((d) => d['id'] == match['id'])) {
           list.add(match);
@@ -638,7 +696,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     StandardViolation effectiveViolation = violation;
     final matchIndex = _availableViolations.indexWhere(
       (v) =>
-          v.title.trim().toLowerCase() == violation.title.trim().toLowerCase() ||
+          v.title.trim().toLowerCase() ==
+              violation.title.trim().toLowerCase() ||
           v.id == violation.id,
     );
     if (matchIndex != -1) {
@@ -658,7 +717,6 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       } else {
         _fineAmountController.text = '0';
       }
-
     } else {
       _fineAmountController.text = violation.defaultFine > 0
           ? violation.defaultFine.toStringAsFixed(0)
@@ -690,20 +748,29 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                 Text(
                   AppLocalizations.of(context)!.penAttachReceipt,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                    child: Icon(Icons.camera_alt_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer,
+                    child: Icon(
+                      Icons.camera_alt_rounded,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
                   ),
                   title: Text(AppLocalizations.of(context)!.penTakePhoto),
-                  subtitle: Text(AppLocalizations.of(context)!.penTakePhotoSubtitle),
+                  subtitle: Text(
+                    AppLocalizations.of(context)!.penTakePhotoSubtitle,
+                  ),
                   onTap: () async {
                     Navigator.pop(ctx);
-                    final photo = await _picker.pickImage(source: ImageSource.camera);
+                    final photo = await _picker.pickImage(
+                      source: ImageSource.camera,
+                    );
                     if (photo != null && mounted) {
                       setState(() {
                         _attachedFiles.add(File(photo.path));
@@ -714,11 +781,20 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                 const Divider(),
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                    child: Icon(Icons.photo_library_rounded, color: Theme.of(context).colorScheme.onSecondaryContainer),
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.secondaryContainer,
+                    child: Icon(
+                      Icons.photo_library_rounded,
+                      color: Theme.of(context).colorScheme.onSecondaryContainer,
+                    ),
                   ),
-                  title: Text(AppLocalizations.of(context)!.taskImageFromGallery),
-                  subtitle: Text(AppLocalizations.of(context)!.penGallerySubtitle),
+                  title: Text(
+                    AppLocalizations.of(context)!.taskImageFromGallery,
+                  ),
+                  subtitle: Text(
+                    AppLocalizations.of(context)!.penGallerySubtitle,
+                  ),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final images = await _picker.pickMultiImage();
@@ -766,12 +842,18 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
   Future<void> _submitForm() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCompanyId == null || _selectedCompanyId!.isEmpty) {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectCompanyError);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penSelectCompanyError,
+      );
       return;
     }
 
     if (_selectedBranchId == null || _selectedBranchId!.isEmpty) {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectBranchError);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penSelectBranchError,
+      );
       return;
     }
 
@@ -780,7 +862,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         : _titleController.text.trim();
 
     if (rawTitle.isEmpty) {
-      showTashilSnackBar(context, AppLocalizations.of(context)!.penSelectViolationError);
+      showTashilSnackBar(
+        context,
+        AppLocalizations.of(context)!.penSelectViolationError,
+      );
       return;
     }
 
@@ -798,8 +883,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
         branchName: _selectedBranchName,
         createdById: old.createdById,
         createdByName: old.createdByName,
-        createdByPhone: old.createdByPhone ??
-            (widget.adminDelegate.phoneNumber.isNotEmpty ? widget.adminDelegate.phoneNumber : null),
+        createdByPhone:
+            old.createdByPhone ??
+            (widget.adminDelegate.phoneNumber.isNotEmpty
+                ? widget.adminDelegate.phoneNumber
+                : null),
         title: finalTitle,
         category: _selectedCategory,
         categoryRaw: old.categoryRaw,
@@ -822,11 +910,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       );
 
       context.read<PenaltyBloc>().add(
-            UpdatePenaltyRequestedEvent(
-              penalty: updatedPenalty,
-              newEvidenceFilesToUpload: _attachedFiles,
-            ),
-          );
+        UpdatePenaltyRequestedEvent(
+          penalty: updatedPenalty,
+          newEvidenceFilesToUpload: _attachedFiles,
+        ),
+      );
     } else {
       // TAS-767: the selected company's currency, read before the write
       // (EGP when it has no config or cannot be read).
@@ -861,11 +949,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
       );
 
       context.read<PenaltyBloc>().add(
-            CreatePenaltyRequestedEvent(
-              penalty: penalty,
-              evidenceFilesToUpload: _attachedFiles,
-            ),
-          );
+        CreatePenaltyRequestedEvent(
+          penalty: penalty,
+          evidenceFilesToUpload: _attachedFiles,
+        ),
+      );
     }
   }
 
@@ -889,7 +977,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isEditMode ? AppLocalizations.of(context)!.penEditPenalty : AppLocalizations.of(context)!.penNewPenaltyTitle,
+          _isEditMode
+              ? AppLocalizations.of(context)!.penEditPenalty
+              : AppLocalizations.of(context)!.penNewPenaltyTitle,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
@@ -938,7 +1028,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                   .withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: colorScheme.outline.withValues(alpha: 0.5),
+                                color: colorScheme.outline.withValues(
+                                  alpha: 0.5,
+                                ),
                               ),
                             ),
                             child: Row(
@@ -951,7 +1043,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    _selectedCompanyName ?? AppLocalizations.of(context)!.penChooseCompanyHint,
+                                    _selectedCompanyName ??
+                                        AppLocalizations.of(
+                                          context,
+                                        )!.penChooseCompanyHint,
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       fontWeight: FontWeight.w600,
                                       color: _selectedCompanyName != null
@@ -1014,13 +1109,20 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             ),
                           )
                         : DropdownButtonFormField<String?>(
-                            key: ValueKey('delegate_${_selectedDelegateId}_${_companyDelegates.length}'),
-                            initialValue: _companyDelegates.any((d) => d['id'] == _selectedDelegateId)
+                            key: ValueKey(
+                              'delegate_${_selectedDelegateId}_${_companyDelegates.length}',
+                            ),
+                            initialValue:
+                                _companyDelegates.any(
+                                  (d) => d['id'] == _selectedDelegateId,
+                                )
                                 ? _selectedDelegateId
                                 : null,
                             isExpanded: true,
                             decoration: InputDecoration(
-                              hintText: AppLocalizations.of(context)!.penNoDelegateHint,
+                              hintText: AppLocalizations.of(
+                                context,
+                              )!.penNoDelegateHint,
                               prefixIcon: const Icon(Icons.person_pin_rounded),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -1034,8 +1136,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                               DropdownMenuItem<String?>(
                                 value: null,
                                 child: Text(
-                                  AppLocalizations.of(context)!.penNoDelegateOption,
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penNoDelegateOption,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                               ..._companyDelegates.map((d) {
@@ -1075,9 +1181,14 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       if (_pinnedBranchIds.isNotEmpty) ...[
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
+                            color: colorScheme.secondaryContainer.withValues(
+                              alpha: 0.5,
+                            ),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1110,7 +1221,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 branchObj['name'] ?? bId,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                 ),
                               ),
                               selected: isSelected,
@@ -1142,12 +1255,15 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                           // TAS-401: show the hint until the user picks a
                           // branch; showing the first one looked selected
                           // while _selectedBranchId stayed null (TAS-267).
-                          initialValue: _branches.any((b) => b['id'] == _selectedBranchId)
+                          initialValue:
+                              _branches.any((b) => b['id'] == _selectedBranchId)
                               ? _selectedBranchId
                               : null,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            hintText: AppLocalizations.of(context)!.penChooseBranchHint,
+                            hintText: AppLocalizations.of(
+                              context,
+                            )!.penChooseBranchHint,
                             prefixIcon: const Icon(Icons.storefront_rounded),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -1166,14 +1282,13 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                   Expanded(
                                     child: Text(
                                       b['name'] ?? '',
-                                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                   if (isPinned)
-                                    Text(
-                                      '📌',
-                                      style: TextStyle(fontSize: 12),
-                                    ),
+                                    Text('📌', style: TextStyle(fontSize: 12)),
                                 ],
                               ),
                             );
@@ -1190,8 +1305,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                               }
                             });
                           },
-                          validator: (val) =>
-                              (val == null || val.isEmpty) ? AppLocalizations.of(context)!.penChooseBranchError : null,
+                          validator: (val) => (val == null || val.isEmpty)
+                              ? AppLocalizations.of(
+                                  context,
+                                )!.penChooseBranchError
+                              : null,
                         ),
                   const SizedBox(height: 20),
 
@@ -1199,7 +1317,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer.withValues(alpha: 0.2),
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.2,
+                      ),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: colorScheme.primary.withValues(alpha: 0.3),
@@ -1210,8 +1330,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.gavel_rounded,
-                                color: colorScheme.primary, size: 20),
+                            Icon(
+                              Icons.gavel_rounded,
+                              color: colorScheme.primary,
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               AppLocalizations.of(context)!.penChooseViolation,
@@ -1224,17 +1347,24 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                         ),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<StandardViolation>(
-                          key: ValueKey('violation_${_selectedOfficialViolation?.id}_${_availableViolations.length}'),
+                          key: ValueKey(
+                            'violation_${_selectedOfficialViolation?.id}_${_availableViolations.length}',
+                          ),
                           initialValue: _selectedOfficialViolation != null
                               ? _availableViolations.firstWhere(
-                                  (v) => v.id == _selectedOfficialViolation!.id || v.title == _selectedOfficialViolation!.title,
+                                  (v) =>
+                                      v.id == _selectedOfficialViolation!.id ||
+                                      v.title ==
+                                          _selectedOfficialViolation!.title,
                                   orElse: () => _selectedOfficialViolation!,
                                 )
                               : null,
                           isExpanded: true,
                           decoration: InputDecoration(
-                            hintText:
-                                AppLocalizations.of(context)!.penChooseViolationHint(_availableViolations.length),
+                            hintText: AppLocalizations.of(context)!
+                                .penChooseViolationHint(
+                                  _availableViolations.length,
+                                ),
                             fillColor: colorScheme.surface,
                             filled: true,
                             contentPadding: const EdgeInsets.symmetric(
@@ -1251,7 +1381,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                               child: Row(
                                 children: [
                                   if (v.isConfidential) ...[
-                                    Icon(Icons.lock_rounded, size: 16, color: colorScheme.tertiary),
+                                    Icon(
+                                      Icons.lock_rounded,
+                                      size: 16,
+                                      color: colorScheme.tertiary,
+                                    ),
                                     const SizedBox(width: 6),
                                   ],
                                   Expanded(
@@ -1260,8 +1394,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: v.isConfidential ? colorScheme.onTertiaryContainer : null,
-                                        fontWeight: v.isConfidential ? FontWeight.bold : FontWeight.normal,
+                                        color: v.isConfidential
+                                            ? colorScheme.onTertiaryContainer
+                                            : null,
+                                        fontWeight: v.isConfidential
+                                            ? FontWeight.bold
+                                            : FontWeight.normal,
                                       ),
                                     ),
                                   ),
@@ -1280,19 +1418,34 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                         if (_isConfidential) ...[
                           const SizedBox(height: 10),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
-                              color: colorScheme.tertiaryContainer.withValues(alpha: 0.3),
+                              color: colorScheme.tertiaryContainer.withValues(
+                                alpha: 0.3,
+                              ),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.4)),
+                              border: Border.all(
+                                color: colorScheme.tertiary.withValues(
+                                  alpha: 0.4,
+                                ),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.lock_rounded, size: 18, color: colorScheme.tertiary),
+                                Icon(
+                                  Icons.lock_rounded,
+                                  size: 18,
+                                  color: colorScheme.tertiary,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    AppLocalizations.of(context)!.penConfidentialNotice,
+                                    AppLocalizations.of(
+                                      context,
+                                    )!.penConfidentialNotice,
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
@@ -1305,17 +1458,27 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                           ),
                         ],
                         if (widget.adminDelegate.role == UserRole.superAdmin ||
-                            widget.adminDelegate.role == UserRole.technicalSupport) ...[
+                            widget.adminDelegate.role ==
+                                UserRole.technicalSupport) ...[
                           const SizedBox(height: 6),
                           SwitchListTile.adaptive(
                             contentPadding: EdgeInsets.zero,
                             title: Row(
                               children: [
-                                Icon(Icons.lock_rounded, size: 18, color: colorScheme.tertiary),
+                                Icon(
+                                  Icons.lock_rounded,
+                                  size: 18,
+                                  color: colorScheme.tertiary,
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  AppLocalizations.of(context)!.penRestrictConfidential,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                  AppLocalizations.of(
+                                    context,
+                                  )!.penRestrictConfidential,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1350,8 +1513,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Text(
-                                AppLocalizations.of(context)!.penFirstOccurrence,
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                AppLocalizations.of(
+                                  context,
+                                )!.penFirstOccurrence,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
@@ -1362,7 +1529,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 _isRepeated = false;
                                 if (_selectedOfficialViolation != null) {
                                   _applyViolationSelection(
-                                      _selectedOfficialViolation!, false);
+                                    _selectedOfficialViolation!,
+                                    false,
+                                  );
                                 }
                               });
                             }
@@ -1376,8 +1545,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Text(
-                                AppLocalizations.of(context)!.penRepeatOccurrence,
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                AppLocalizations.of(
+                                  context,
+                                )!.penRepeatOccurrence,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
@@ -1389,7 +1562,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                 _isRepeated = true;
                                 if (_selectedOfficialViolation != null) {
                                   _applyViolationSelection(
-                                      _selectedOfficialViolation!, true);
+                                    _selectedOfficialViolation!,
+                                    true,
+                                  );
                                 }
                               });
                             }
@@ -1399,8 +1574,10 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     ],
                   ),
                   if (_selectedOfficialViolation != null &&
-                      scheduleActionFor(_selectedOfficialViolation!,
-                              repeated: _isRepeated) !=
+                      scheduleActionFor(
+                            _selectedOfficialViolation!,
+                            repeated: _isRepeated,
+                          ) !=
                           null) ...[
                     const SizedBox(height: 12),
                     // TAS-404: the schedule action (e.g. «block all») is shown
@@ -1409,8 +1586,11 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       key: const Key('penalty_prescribed_action'),
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.gavel_rounded,
-                            size: 20, color: colorScheme.primary),
+                        Icon(
+                          Icons.gavel_rounded,
+                          size: 20,
+                          color: colorScheme.primary,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1437,18 +1617,22 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   TextFormField(
                     controller: _fineAmountController,
                     readOnly: true,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(
                       hintText: '0.00',
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixText: AppLocalizations.of(context)!.penCurrencyBySchedule(
-                        _currencies
-                            .of(_selectedCompanyId ?? '')
-                            .label(AppLocalizations.of(context)!),
-                      ),
+                      suffixText: AppLocalizations.of(context)!
+                          .penCurrencyBySchedule(
+                            _currencies
+                                .of(_selectedCompanyId ?? '')
+                                .label(AppLocalizations.of(context)!),
+                          ),
                       filled: true,
-                      fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      fillColor: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.35,
+                      ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 14,
@@ -1459,9 +1643,12 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return AppLocalizations.of(context)!.penChooseViolationForAmount;
+                        return AppLocalizations.of(
+                          context,
+                        )!.penChooseViolationForAmount;
                       }
-                      if (double.tryParse(val) == null) return AppLocalizations.of(context)!.penInvalidAmount;
+                      if (double.tryParse(val) == null)
+                        return AppLocalizations.of(context)!.penInvalidAmount;
                       return null;
                     },
                   ),
@@ -1479,7 +1666,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                     controller: _descriptionController,
                     maxLines: 4,
                     decoration: InputDecoration(
-                      hintText: AppLocalizations.of(context)!.incidentDetailsHint,
+                      hintText: AppLocalizations.of(
+                        context,
+                      )!.incidentDetailsHint,
                       alignLabelWithHint: true,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -1522,7 +1711,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   // Existing Files (In Edit Mode)
                   if (_existingEvidenceFiles.isNotEmpty) ...[
                     Text(
-                      AppLocalizations.of(context)!.penExistingDocs(_existingEvidenceFiles.length),
+                      AppLocalizations.of(
+                        context,
+                      )!.penExistingDocs(_existingEvidenceFiles.length),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -1534,7 +1725,8 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                       spacing: 10,
                       runSpacing: 10,
                       children: _existingEvidenceFiles.map((ev) {
-                        final isImg = ev.fileType.toUpperCase() == 'IMAGE' ||
+                        final isImg =
+                            ev.fileType.toUpperCase() == 'IMAGE' ||
                             ev.fileType.toUpperCase() == 'IMG' ||
                             ev.fileName.toLowerCase().endsWith('.jpg') ||
                             ev.fileName.toLowerCase().endsWith('.jpeg') ||
@@ -1542,9 +1734,13 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                             ev.fileName.toLowerCase().endsWith('.webp');
 
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                            color: colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: colorScheme.primary.withValues(alpha: 0.4),
@@ -1561,7 +1757,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                       imageUrl: ev.fileUrl,
                                       title: _titleController.text.isNotEmpty
                                           ? _titleController.text
-                                          : AppLocalizations.of(context)!.penDocPreview,
+                                          : AppLocalizations.of(
+                                              context,
+                                            )!.penDocPreview,
                                       fileName: ev.fileName,
                                     );
                                   }
@@ -1573,13 +1771,26 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     if (isImg)
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(6),
-                                        child: StorageResolvedImage(pathOrUrl: ev.fileUrl, builder: (_, resolved) => CachedNetworkImage(
-                                          imageUrl: resolved,
-                                          width: 28,
-                                          height: 28,
-                                          fit: BoxFit.cover,
-                                          errorWidget: (context, url, error) => const Icon(Icons.broken_image_rounded, size: 20),
-                                        ),),
+                                        child: StorageResolvedImage(
+                                          pathOrUrl: ev.fileUrl,
+                                          builder: (_, resolved) =>
+                                              CachedNetworkImage(
+                                                imageUrl: resolved,
+                                                width: 28,
+                                                height: 28,
+                                                fit: BoxFit.cover,
+                                                errorWidget:
+                                                    (
+                                                      context,
+                                                      url,
+                                                      error,
+                                                    ) => const Icon(
+                                                      Icons
+                                                          .broken_image_rounded,
+                                                      size: 20,
+                                                    ),
+                                              ),
+                                        ),
                                       )
                                     else
                                       Icon(
@@ -1591,10 +1802,15 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                       ),
                                     const SizedBox(width: 8),
                                     ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 130),
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 130,
+                                      ),
                                       child: Text(
                                         ev.fileName,
-                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -1631,37 +1847,47 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                   if (_attachedFiles.isNotEmpty) ...[
                     if (_existingEvidenceFiles.isNotEmpty)
                       Text(
-                        AppLocalizations.of(context)!.penNewFiles(_attachedFiles.length),
+                        AppLocalizations.of(
+                          context,
+                        )!.penNewFiles(_attachedFiles.length),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
                         ),
                       ),
-                    if (_existingEvidenceFiles.isNotEmpty) const SizedBox(height: 6),
+                    if (_existingEvidenceFiles.isNotEmpty)
+                      const SizedBox(height: 6),
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
                       children: _attachedFiles.map((f) {
                         final name = f.path.split('/').last.split('\\').last;
-                        final isImg = name.toLowerCase().endsWith('.jpg') ||
+                        final isImg =
+                            name.toLowerCase().endsWith('.jpg') ||
                             name.toLowerCase().endsWith('.jpeg') ||
                             name.toLowerCase().endsWith('.png') ||
                             name.toLowerCase().endsWith('.webp');
 
                         return InkWell(
-                          onTap: () => PenaltyEvidenceViewer.showLocalImageLightbox(
-                            context,
-                            file: f,
-                          ),
+                          onTap: () =>
+                              PenaltyEvidenceViewer.showLocalImageLightbox(
+                                context,
+                                file: f,
+                              ),
                           borderRadius: BorderRadius.circular(14),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: colorScheme.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                                color: colorScheme.outlineVariant.withValues(
+                                  alpha: 0.6,
+                                ),
                               ),
                             ),
                             child: Row(
@@ -1678,14 +1904,22 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     ),
                                   )
                                 else
-                                  Icon(Icons.insert_drive_file_rounded,
-                                      size: 20, color: colorScheme.primary),
+                                  Icon(
+                                    Icons.insert_drive_file_rounded,
+                                    size: 20,
+                                    color: colorScheme.primary,
+                                  ),
                                 const SizedBox(width: 8),
                                 ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 140),
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 140,
+                                  ),
                                   child: Text(
                                     name,
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -1737,7 +1971,9 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                         child: FilledButton(
                           onPressed: isLoading ? null : _submitForm,
                           style: FilledButton.styleFrom(
-                            backgroundColor: _isEditMode ? colorScheme.primary : null,
+                            backgroundColor: _isEditMode
+                                ? colorScheme.primary
+                                : null,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -1758,12 +1994,17 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                     const SizedBox(width: 12),
                                     Text(
                                       _isEditMode
-                                          ? AppLocalizations.of(context)!.penSavingChanges
-                                          : AppLocalizations.of(context)!.penRecording,
-                                      style: theme.textTheme.titleMedium?.copyWith(
-                                        color: colorScheme.onPrimary,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                          ? AppLocalizations.of(
+                                              context,
+                                            )!.penSavingChanges
+                                          : AppLocalizations.of(
+                                              context,
+                                            )!.penRecording,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            color: colorScheme.onPrimary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                     ),
                                   ],
                                 )
@@ -1781,13 +2022,17 @@ class _AdminCreatePenaltyPageState extends State<AdminCreatePenaltyPage> {
                                       const SizedBox(width: 10),
                                       Text(
                                         _isEditMode
-                                            ? AppLocalizations.of(context)!.penSaveChanges
-                                            : AppLocalizations.of(context)!.penRecordAndIssue,
+                                            ? AppLocalizations.of(
+                                                context,
+                                              )!.penSaveChanges
+                                            : AppLocalizations.of(
+                                                context,
+                                              )!.penRecordAndIssue,
                                         style: theme.textTheme.titleMedium
                                             ?.copyWith(
-                                          color: colorScheme.onPrimary,
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                              color: colorScheme.onPrimary,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -1822,8 +2067,7 @@ class _CompanySearchBottomSheet extends StatefulWidget {
       _CompanySearchBottomSheetState();
 }
 
-class _CompanySearchBottomSheetState
-    extends State<_CompanySearchBottomSheet> {
+class _CompanySearchBottomSheetState extends State<_CompanySearchBottomSheet> {
   final _searchController = TextEditingController();
   List<Map<String, String>> _filtered = [];
 
@@ -1868,109 +2112,123 @@ class _CompanySearchBottomSheetState
         // TAS-625: the drag handle comes from the sheet theme.
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Column(
-        children: [
-          Row(
-            children: [
-              Text(
-                AppLocalizations.of(context)!.penChooseCompanyCount(widget.companies.length),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+          children: [
+            Row(
+              children: [
+                Text(
+                  AppLocalizations.of(
+                    context,
+                  )!.penChooseCompanyCount(widget.companies.length),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _searchController,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: AppLocalizations.of(context)!.penSearchCompanyHint,
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () => _searchController.clear(),
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _searchController,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: AppLocalizations.of(context)!.penSearchCompanyHint,
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded),
-                      onPressed: () => _searchController.clear(),
-                    )
-                  : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: _filtered.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: 48,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          AppLocalizations.of(context)!.penNoCompanyFound,
-                          style: TextStyle(color: colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.separated(
-                    itemCount: _filtered.length,
-                    separatorBuilder: (context, index) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final company = _filtered[index];
-                      final isSelected = company['id'] == widget.selectedCompanyId;
+            const SizedBox(height: 12),
+            Expanded(
+              child: _filtered.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 48,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            AppLocalizations.of(context)!.penNoCompanyFound,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: _filtered.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final company = _filtered[index];
+                        final isSelected =
+                            company['id'] == widget.selectedCompanyId;
 
-                      return ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.primaryContainer.withValues(alpha: 0.5),
-                          child: Icon(
-                            Icons.business_rounded,
-                            color: isSelected
-                                ? colorScheme.onPrimary
-                                : colorScheme.onPrimaryContainer,
-                            size: 20,
-                          ),
-                        ),
-                        title: Text(
-                          company['name']!,
-                          style: TextStyle(
-                            fontWeight:
-                                isSelected ? FontWeight.bold : FontWeight.normal,
-                            color: isSelected
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: isSelected
                                 ? colorScheme.primary
-                                : colorScheme.onSurface,
+                                : colorScheme.primaryContainer.withValues(
+                                    alpha: 0.5,
+                                  ),
+                            child: Icon(
+                              Icons.business_rounded,
+                              color: isSelected
+                                  ? colorScheme.onPrimary
+                                  : colorScheme.onPrimaryContainer,
+                              size: 20,
+                            ),
                           ),
-                        ),
-                        trailing: isSelected
-                            ? Icon(Icons.check_circle_rounded,
-                                color: colorScheme.primary)
-                            : null,
-                        onTap: () {
-                          widget.onCompanySelected(
-                            company['id']!,
+                          title: Text(
                             company['name']!,
-                          );
-                          Navigator.of(context).pop();
-                        },
-                      );
-                    },
-                  ),
-          ),
-        ],
+                            style: TextStyle(
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: isSelected
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurface,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? Icon(
+                                  Icons.check_circle_rounded,
+                                  color: colorScheme.primary,
+                                )
+                              : null,
+                          onTap: () {
+                            widget.onCompanySelected(
+                              company['id']!,
+                              company['name']!,
+                            );
+                            Navigator.of(context).pop();
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 }

@@ -18,6 +18,7 @@ import 'package:delegate_app/core/widgets/device_lock_dialog.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// Dedicated Web HR Portal Login Screen.
 /// Designed specifically for desktop web browsers and HR administration.
 class HrLoginScreen extends StatefulWidget {
@@ -49,7 +50,11 @@ class _HrLoginScreenState extends State<HrLoginScreen>
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _animationController,
-        curve: const Interval(0.0, 0.6, curve: AppMotionCurves.standardDecelerate),
+        curve: const Interval(
+          0.0,
+          0.6,
+          curve: AppMotionCurves.standardDecelerate,
+        ),
       ),
     );
 
@@ -57,7 +62,11 @@ class _HrLoginScreenState extends State<HrLoginScreen>
         Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(
           CurvedAnimation(
             parent: _animationController,
-            curve: const Interval(0.2, 1.0, curve: AppMotionCurves.emphasizedDecelerate),
+            curve: const Interval(
+              0.2,
+              1.0,
+              curve: AppMotionCurves.emphasizedDecelerate,
+            ),
           ),
         );
 
@@ -98,11 +107,14 @@ class _HrLoginScreenState extends State<HrLoginScreen>
                 mismatch: state.deviceMismatch,
               );
             } else {
-              showTashilSnackBar(context, localizedAuthError(
-                      l10n,
-                      message: state.message,
-                      code: state.code,
-                    ));
+              showTashilSnackBar(
+                context,
+                localizedAuthError(
+                  l10n,
+                  message: state.message,
+                  code: state.code,
+                ),
+              );
             }
           } else if (state is AuthOrganizationSelectionRequired) {
             _showOrganizationSelector(
@@ -124,11 +136,11 @@ class _HrLoginScreenState extends State<HrLoginScreen>
             }
 
             Future.delayed(const Duration(milliseconds: 1500), () {
-              sl<PushNotificationService>()
-                  .initialize(delegate.uid)
-                  .catchError((e) {
-                    debugPrint('FCM Init Error: $e');
-                  });
+              sl<PushNotificationService>().initialize(delegate.uid).catchError(
+                (e) {
+                  debugPrint('FCM Init Error: $e');
+                },
+              );
             });
           }
         },
@@ -222,10 +234,7 @@ class _HrLoginScreenState extends State<HrLoginScreen>
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A),
         borderRadius: BorderRadius.circular(HrRadius.pill),
-        border: Border.all(
-          color: const Color(0xFF1E293B),
-          width: 1.5,
-        ),
+        border: Border.all(color: const Color(0xFF1E293B), width: 1.5),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -335,7 +344,10 @@ class _HrLoginScreenState extends State<HrLoginScreen>
                 autofillHints: const [AutofillHints.telephoneNumber],
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.end,
-                style: const TextStyle(fontSize: HrFont.titleMedium, color: Colors.white),
+                style: const TextStyle(
+                  fontSize: HrFont.titleMedium,
+                  color: Colors.white,
+                ),
                 decoration: _darkInputDecoration(
                   hintText: l10n.mobileNumber,
                   prefixIcon: Icons.phone_android_rounded,
@@ -361,7 +373,10 @@ class _HrLoginScreenState extends State<HrLoginScreen>
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.end,
                 obscureText: _obscurePassword,
-                style: const TextStyle(fontSize: HrFont.titleMedium, color: Colors.white),
+                style: const TextStyle(
+                  fontSize: HrFont.titleMedium,
+                  color: Colors.white,
+                ),
                 decoration: _darkInputDecoration(
                   hintText: l10n.password,
                   prefixIcon: Icons.lock_outline_rounded,
@@ -509,7 +524,10 @@ class _HrLoginScreenState extends State<HrLoginScreen>
   }) {
     return InputDecoration(
       hintText: hintText,
-      hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: HrFont.body),
+      hintStyle: const TextStyle(
+        color: Color(0xFF64748B),
+        fontSize: HrFont.body,
+      ),
       filled: true,
       fillColor: const Color(0xFF131B26),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -529,11 +547,17 @@ class _HrLoginScreenState extends State<HrLoginScreen>
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        borderSide: BorderSide(color: HrStatusColors.of(context).danger, width: 1.2),
+        borderSide: BorderSide(
+          color: HrStatusColors.of(context).danger,
+          width: 1.2,
+        ),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(HrRadius.card),
-        borderSide: BorderSide(color: HrStatusColors.of(context).danger, width: 1.8),
+        borderSide: BorderSide(
+          color: HrStatusColors.of(context).danger,
+          width: 1.8,
+        ),
       ),
     );
   }

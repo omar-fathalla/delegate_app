@@ -6,6 +6,8 @@
  *
  *   npm run test:rules:tas363-offline-attendance
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -15,10 +17,9 @@ const CO = "seed-fake-tas363-co";
 const HOUR = 3600 * 1000;
 
 test("offline records: idempotent, captured time limits, HR flag", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas363"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas363"});
   const {delegateCheckIn, delegateCheckOut} = require("../lib/attendance_callables");
-  const db = admin.firestore();
+  const db = getFirestore();
 
   await db.doc(`organizations/${ORG}/branches/b1`)
     .set({name: "Fake Alpha", location: {latitude: 30.0444, longitude: 31.2357}, geofenceRadius: 100});

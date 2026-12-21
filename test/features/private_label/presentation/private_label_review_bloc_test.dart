@@ -47,19 +47,23 @@ void main() {
   setUpAll(() {
     registerFallbackValue(PrivateLabelStockStatus.available);
     registerFallbackValue(sampleAudit);
-    registerFallbackValue(const DeleteAuditParams(
-      auditId: 'a1',
-      organizationUID: 'org1',
-      delegateUid: 'u1',
-      date: '2026-10-07',
-    ));
-    registerFallbackValue(const UpdateAuditParams(
-      organizationUID: 'org1',
-      auditId: 'a1',
-      productName: 'Rice 1kg',
-      shelfPrice: 30.0,
-      stockStatus: PrivateLabelStockStatus.available,
-    ));
+    registerFallbackValue(
+      const DeleteAuditParams(
+        auditId: 'a1',
+        organizationUID: 'org1',
+        delegateUid: 'u1',
+        date: '2026-10-07',
+      ),
+    );
+    registerFallbackValue(
+      const UpdateAuditParams(
+        organizationUID: 'org1',
+        auditId: 'a1',
+        productName: 'Rice 1kg',
+        shelfPrice: 30.0,
+        stockStatus: PrivateLabelStockStatus.available,
+      ),
+    );
   });
 
   setUp(() {
@@ -72,10 +76,12 @@ void main() {
     updateAudit = UpdatePrivateLabelAudit(repo);
     getBranches = GetPrivateLabelBranches(repo);
 
-    when(() => repo.getProducts(any()))
-        .thenAnswer((_) async => const Right([]));
-    when(() => repo.getBranches(any()))
-        .thenAnswer((_) async => const Right(['Branch 1', 'Branch 2']));
+    when(
+      () => repo.getProducts(any()),
+    ).thenAnswer((_) async => const Right([]));
+    when(
+      () => repo.getBranches(any()),
+    ).thenAnswer((_) async => const Right(['Branch 1', 'Branch 2']));
   });
 
   PrivateLabelReviewBloc buildBloc({List<PrivateLabelAudit>? initialAudits}) {
@@ -89,10 +95,12 @@ void main() {
       getBranches: getBranches,
     );
     if (initialAudits != null) {
-      bloc.emit(bloc.state.copyWith(
-        status: PrivateLabelReviewStatusView.ready,
-        audits: initialAudits,
-      ));
+      bloc.emit(
+        bloc.state.copyWith(
+          status: PrivateLabelReviewStatusView.ready,
+          audits: initialAudits,
+        ),
+      );
     }
     return bloc;
   }
@@ -101,64 +109,80 @@ void main() {
     blocTest<PrivateLabelReviewBloc, PrivateLabelReviewState>(
       'removes audit and sets success feedback when delete succeeds',
       build: () {
-        when(() => repo.deleteAudit(
-              auditId: any(named: 'auditId'),
-              organizationUID: any(named: 'organizationUID'),
-              delegateUid: any(named: 'delegateUid'),
-              date: any(named: 'date'),
-            )).thenAnswer((_) async => const Right(unit));
+        when(
+          () => repo.deleteAudit(
+            auditId: any(named: 'auditId'),
+            organizationUID: any(named: 'organizationUID'),
+            delegateUid: any(named: 'delegateUid'),
+            date: any(named: 'date'),
+          ),
+        ).thenAnswer((_) async => const Right(unit));
         return buildBloc(initialAudits: [sampleAudit]);
       },
       act: (bloc) => bloc.add(PrivateLabelReviewAuditDeleted(sampleAudit)),
       expect: () => [
-        predicate<PrivateLabelReviewState>((s) => s.savingAuditId == sampleAudit.id),
-        predicate<PrivateLabelReviewState>((s) =>
-            s.savingAuditId == null &&
-            s.audits.isEmpty &&
-            s.feedback?.isError == false &&
-            s.feedback?.message.contains('تم حذف التوثيق') == true),
+        predicate<PrivateLabelReviewState>(
+          (s) => s.savingAuditId == sampleAudit.id,
+        ),
+        predicate<PrivateLabelReviewState>(
+          (s) =>
+              s.savingAuditId == null &&
+              s.audits.isEmpty &&
+              s.feedback?.isError == false &&
+              s.feedback?.message.contains('تم حذف التوثيق') == true,
+        ),
       ],
     );
 
     blocTest<PrivateLabelReviewBloc, PrivateLabelReviewState>(
       'shows error feedback when delete fails',
       build: () {
-        when(() => repo.deleteAudit(
-              auditId: any(named: 'auditId'),
-              organizationUID: any(named: 'organizationUID'),
-              delegateUid: any(named: 'delegateUid'),
-              date: any(named: 'date'),
-            )).thenAnswer((_) async => const Left(ServerFailure('فشل الحذف')));
+        when(
+          () => repo.deleteAudit(
+            auditId: any(named: 'auditId'),
+            organizationUID: any(named: 'organizationUID'),
+            delegateUid: any(named: 'delegateUid'),
+            date: any(named: 'date'),
+          ),
+        ).thenAnswer((_) async => const Left(ServerFailure('فشل الحذف')));
         return buildBloc(initialAudits: [sampleAudit]);
       },
       act: (bloc) => bloc.add(PrivateLabelReviewAuditDeleted(sampleAudit)),
       expect: () => [
-        predicate<PrivateLabelReviewState>((s) => s.savingAuditId == sampleAudit.id),
-        predicate<PrivateLabelReviewState>((s) =>
-            s.savingAuditId == null &&
-            s.audits.length == 1 &&
-            s.feedback?.isError == true),
+        predicate<PrivateLabelReviewState>(
+          (s) => s.savingAuditId == sampleAudit.id,
+        ),
+        predicate<PrivateLabelReviewState>(
+          (s) =>
+              s.savingAuditId == null &&
+              s.audits.length == 1 &&
+              s.feedback?.isError == true,
+        ),
       ],
     );
 
     blocTest<PrivateLabelReviewBloc, PrivateLabelReviewState>(
       'updates audit in state and sets success feedback when update succeeds',
       build: () {
-        when(() => repo.updateAudit(
-              organizationUID: any(named: 'organizationUID'),
-              auditId: any(named: 'auditId'),
-              productName: any(named: 'productName'),
-              productId: any(named: 'productId'),
-              referencePrice: any(named: 'referencePrice'),
-              shelfPrice: any(named: 'shelfPrice'),
-              stockStatus: any(named: 'stockStatus'),
-              barcode: any(named: 'barcode'),
-              notes: any(named: 'notes'),
-            )).thenAnswer((invocation) async {
-          return Right(sampleAudit.copyWith(
-            productName: invocation.namedArguments[#productName] as String?,
-            shelfPrice: invocation.namedArguments[#shelfPrice] as double?,
-          ));
+        when(
+          () => repo.updateAudit(
+            organizationUID: any(named: 'organizationUID'),
+            auditId: any(named: 'auditId'),
+            productName: any(named: 'productName'),
+            productId: any(named: 'productId'),
+            referencePrice: any(named: 'referencePrice'),
+            shelfPrice: any(named: 'shelfPrice'),
+            stockStatus: any(named: 'stockStatus'),
+            barcode: any(named: 'barcode'),
+            notes: any(named: 'notes'),
+          ),
+        ).thenAnswer((invocation) async {
+          return Right(
+            sampleAudit.copyWith(
+              productName: invocation.namedArguments[#productName] as String?,
+              shelfPrice: invocation.namedArguments[#shelfPrice] as double?,
+            ),
+          );
         });
         return buildBloc(initialAudits: [sampleAudit]);
       },
@@ -170,22 +194,29 @@ void main() {
         bloc.add(PrivateLabelReviewAuditUpdated(updated));
       },
       expect: () => [
-        predicate<PrivateLabelReviewState>((s) => s.savingAuditId == sampleAudit.id),
-        predicate<PrivateLabelReviewState>((s) =>
-            s.savingAuditId == null &&
-            s.audits.first.productName == 'Rice 1kg Updated' &&
-            s.audits.first.shelfPrice == 35.0 &&
-            s.feedback?.isError == false &&
-            s.feedback?.message.contains('تم تعديل بيانات التوثيق') == true),
+        predicate<PrivateLabelReviewState>(
+          (s) => s.savingAuditId == sampleAudit.id,
+        ),
+        predicate<PrivateLabelReviewState>(
+          (s) =>
+              s.savingAuditId == null &&
+              s.audits.first.productName == 'Rice 1kg Updated' &&
+              s.audits.first.shelfPrice == 35.0 &&
+              s.feedback?.isError == false &&
+              s.feedback?.message.contains('تم تعديل بيانات التوثيق') == true,
+        ),
       ],
     );
 
     blocTest<PrivateLabelReviewBloc, PrivateLabelReviewState>(
       'updates selected branch filter',
       build: () => buildBloc(),
-      act: (bloc) => bloc.add(const PrivateLabelReviewBranchSelected('Branch 1')),
+      act: (bloc) =>
+          bloc.add(const PrivateLabelReviewBranchSelected('Branch 1')),
       expect: () => [
-        predicate<PrivateLabelReviewState>((s) => s.selectedBranch == 'Branch 1'),
+        predicate<PrivateLabelReviewState>(
+          (s) => s.selectedBranch == 'Branch 1',
+        ),
       ],
     );
 
@@ -200,17 +231,19 @@ void main() {
       build: () => buildBloc(),
       seed: () => const PrivateLabelReviewState(date: '2026-10-07'),
       act: (bloc) => bloc.add(const PrivateLabelReviewDateChanged(null)),
-      expect: () => [
-        predicate<PrivateLabelReviewState>((s) => s.date == null),
-      ],
+      expect: () => [predicate<PrivateLabelReviewState>((s) => s.date == null)],
     );
 
     blocTest<PrivateLabelReviewBloc, PrivateLabelReviewState>(
       'filter changed updates filter state',
       build: () => buildBloc(),
-      act: (bloc) => bloc.add(const PrivateLabelReviewFilterChanged(PrivateLabelReviewFilter.all)),
+      act: (bloc) => bloc.add(
+        const PrivateLabelReviewFilterChanged(PrivateLabelReviewFilter.all),
+      ),
       expect: () => [
-        predicate<PrivateLabelReviewState>((s) => s.filter == PrivateLabelReviewFilter.all),
+        predicate<PrivateLabelReviewState>(
+          (s) => s.filter == PrivateLabelReviewFilter.all,
+        ),
       ],
     );
   });

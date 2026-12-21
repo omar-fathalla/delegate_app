@@ -4,7 +4,8 @@ import 'package:delegate_app/features/penalties/domain/entities/penalty_entity.d
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockDocumentSnapshot extends Mock implements DocumentSnapshot<Map<String, dynamic>> {}
+class MockDocumentSnapshot extends Mock
+    implements DocumentSnapshot<Map<String, dynamic>> {}
 
 void main() {
   final tDate = DateTime(2023, 1, 1);
@@ -56,7 +57,7 @@ void main() {
             'fileUrl': 'http://test.com/file.jpg',
             'fileType': 'IMAGE',
             'fileName': 'file.jpg',
-          }
+          },
         ],
         'createdAt': Timestamp.fromDate(tDate),
         'updatedAt': Timestamp.fromDate(tDate),
@@ -93,7 +94,7 @@ void main() {
             'fileUrl': 'http://test.com/file.jpg',
             'fileType': 'IMAGE',
             'fileName': 'file.jpg',
-          }
+          },
         ],
         'isRepeated': false,
         'isConfidential': false,

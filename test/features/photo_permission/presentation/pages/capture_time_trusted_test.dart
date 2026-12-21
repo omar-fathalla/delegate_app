@@ -135,10 +135,11 @@ void main() {
             ]),
             photoClock: () => readings[clockReads++],
             pickPhoto: () async => XFile('seed-fake-shot.jpg'),
-            stampPhoto: (original, {required branchName, required capturedAt}) async {
-              stamps.add((branchName, capturedAt));
-              return File('seed-fake-shot_${stamps.length}.jpg');
-            },
+            stampPhoto:
+                (original, {required branchName, required capturedAt}) async {
+                  stamps.add((branchName, capturedAt));
+                  return File('seed-fake-shot_${stamps.length}.jpg');
+                },
           ),
         ),
       ),
@@ -173,9 +174,9 @@ void main() {
 
     await t.tap(find.byKey(const Key('photo_submit_button')));
     await t.pumpAndSettle();
-    final sent = verify(() => bloc.add(captureAny())).captured
-        .whereType<UploadBatchPhotosRequested>()
-        .single;
+    final sent = verify(
+      () => bloc.add(captureAny()),
+    ).captured.whereType<UploadBatchPhotosRequested>().single;
     expect(sent.branchId, 'b2');
     expect(sent.shots.map((s) => s.capturedAt), [t1, t2]);
     expect(sent.shots.map((s) => s.timeTrusted), [false, true]);

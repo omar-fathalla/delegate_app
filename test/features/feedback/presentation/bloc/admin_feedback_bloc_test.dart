@@ -10,8 +10,12 @@ import 'package:delegate_app/features/feedback/presentation/bloc/admin_feedback_
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockGetAllFeedbacksUseCase extends Mock implements GetAllFeedbacksUseCase {}
-class MockUpdateFeedbackStatusUseCase extends Mock implements UpdateFeedbackStatusUseCase {}
+class MockGetAllFeedbacksUseCase extends Mock
+    implements GetAllFeedbacksUseCase {}
+
+class MockUpdateFeedbackStatusUseCase extends Mock
+    implements UpdateFeedbackStatusUseCase {}
+
 class MockDeleteFeedbackUseCase extends Mock implements DeleteFeedbackUseCase {}
 
 void main() {
@@ -21,17 +25,19 @@ void main() {
   late MockDeleteFeedbackUseCase mockDeleteFeedbackUseCase;
 
   setUpAll(() {
-    registerFallbackValue(UpdateFeedbackStatusParams(
-      feedbackId: 'test_id',
-      status: FeedbackStatus.resolved,
-    ));
+    registerFallbackValue(
+      UpdateFeedbackStatusParams(
+        feedbackId: 'test_id',
+        status: FeedbackStatus.resolved,
+      ),
+    );
   });
 
   setUp(() {
     mockGetAllFeedbacksUseCase = MockGetAllFeedbacksUseCase();
     mockUpdateFeedbackStatusUseCase = MockUpdateFeedbackStatusUseCase();
     mockDeleteFeedbackUseCase = MockDeleteFeedbackUseCase();
-    
+
     bloc = AdminFeedbackBloc(
       getAllFeedbacksUseCase: mockGetAllFeedbacksUseCase,
       updateFeedbackStatusUseCase: mockUpdateFeedbackStatusUseCase,
@@ -50,37 +56,51 @@ void main() {
   });
 
   group('LoadAllFeedbacksEvent', () {
-    test('should emit [AdminFeedbackLoading, AdminFeedbacksLoaded] on success', () async {
-      when(() => mockGetAllFeedbacksUseCase()).thenAnswer((_) async => Right(tFeedbackList));
+    test(
+      'should emit [AdminFeedbackLoading, AdminFeedbacksLoaded] on success',
+      () async {
+        when(
+          () => mockGetAllFeedbacksUseCase(),
+        ).thenAnswer((_) async => Right(tFeedbackList));
 
-      final expected = [
-        AdminFeedbackLoading(),
-        AdminFeedbacksLoaded(feedbacks: tFeedbackList),
-      ];
+        final expected = [
+          AdminFeedbackLoading(),
+          AdminFeedbacksLoaded(feedbacks: tFeedbackList),
+        ];
 
-      expectLater(bloc.stream, emitsInOrder(expected));
+        expectLater(bloc.stream, emitsInOrder(expected));
 
-      bloc.add(const LoadAllFeedbacksEvent());
-    });
+        bloc.add(const LoadAllFeedbacksEvent());
+      },
+    );
 
-    test('should emit [AdminFeedbackLoading, AdminFeedbackError] on failure', () async {
-      when(() => mockGetAllFeedbacksUseCase()).thenAnswer((_) async => const Left(ServerFailure('Error')));
+    test(
+      'should emit [AdminFeedbackLoading, AdminFeedbackError] on failure',
+      () async {
+        when(
+          () => mockGetAllFeedbacksUseCase(),
+        ).thenAnswer((_) async => const Left(ServerFailure('Error')));
 
-      final expected = [
-        AdminFeedbackLoading(),
-        const AdminFeedbackError(message: 'Error'),
-      ];
+        final expected = [
+          AdminFeedbackLoading(),
+          const AdminFeedbackError(message: 'Error'),
+        ];
 
-      expectLater(bloc.stream, emitsInOrder(expected));
+        expectLater(bloc.stream, emitsInOrder(expected));
 
-      bloc.add(const LoadAllFeedbacksEvent());
-    });
+        bloc.add(const LoadAllFeedbacksEvent());
+      },
+    );
   });
 
   group('UpdateFeedbackStatusEvent', () {
     test('should update status and trigger LoadAllFeedbacksEvent', () async {
-      when(() => mockUpdateFeedbackStatusUseCase(any())).thenAnswer((_) async => const Right(null));
-      when(() => mockGetAllFeedbacksUseCase()).thenAnswer((_) async => Right(tFeedbackList));
+      when(
+        () => mockUpdateFeedbackStatusUseCase(any()),
+      ).thenAnswer((_) async => const Right(null));
+      when(
+        () => mockGetAllFeedbacksUseCase(),
+      ).thenAnswer((_) async => Right(tFeedbackList));
 
       final expected = [
         AdminFeedbackLoading(),
@@ -89,32 +109,40 @@ void main() {
 
       expectLater(bloc.stream, emitsInOrder(expected));
 
-      bloc.add(const UpdateFeedbackStatusEvent(
-        feedbackId: 'test_id',
-        status: FeedbackStatus.resolved,
-      ));
+      bloc.add(
+        const UpdateFeedbackStatusEvent(
+          feedbackId: 'test_id',
+          status: FeedbackStatus.resolved,
+        ),
+      );
     });
 
     test('should emit [AdminFeedbackError] on failure', () async {
-      when(() => mockUpdateFeedbackStatusUseCase(any())).thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockUpdateFeedbackStatusUseCase(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
 
-      final expected = [
-        const AdminFeedbackError(message: 'Error'),
-      ];
+      final expected = [const AdminFeedbackError(message: 'Error')];
 
       expectLater(bloc.stream, emitsInOrder(expected));
 
-      bloc.add(const UpdateFeedbackStatusEvent(
-        feedbackId: 'test_id',
-        status: FeedbackStatus.resolved,
-      ));
+      bloc.add(
+        const UpdateFeedbackStatusEvent(
+          feedbackId: 'test_id',
+          status: FeedbackStatus.resolved,
+        ),
+      );
     });
   });
 
   group('DeleteFeedbackEvent', () {
     test('should delete feedback and trigger LoadAllFeedbacksEvent', () async {
-      when(() => mockDeleteFeedbackUseCase(any())).thenAnswer((_) async => const Right(null));
-      when(() => mockGetAllFeedbacksUseCase()).thenAnswer((_) async => Right(tFeedbackList));
+      when(
+        () => mockDeleteFeedbackUseCase(any()),
+      ).thenAnswer((_) async => const Right(null));
+      when(
+        () => mockGetAllFeedbacksUseCase(),
+      ).thenAnswer((_) async => Right(tFeedbackList));
 
       final expected = [
         AdminFeedbackLoading(),
@@ -127,11 +155,11 @@ void main() {
     });
 
     test('should emit [AdminFeedbackError] on failure', () async {
-      when(() => mockDeleteFeedbackUseCase(any())).thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockDeleteFeedbackUseCase(any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
 
-      final expected = [
-        const AdminFeedbackError(message: 'Error'),
-      ];
+      final expected = [const AdminFeedbackError(message: 'Error')];
 
       expectLater(bloc.stream, emitsInOrder(expected));
 

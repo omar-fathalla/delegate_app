@@ -25,9 +25,8 @@
  * Deploy (by name, before the web build that stops writing admins):
  * functions:tashil-mobile-notifications:onCompanyChainRequestApproved
  */
-import * as admin from "firebase-admin";
+import {FieldValue, Firestore, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
-import {FieldValue, Firestore} from "firebase-admin/firestore";
 import {supervisorAdminRecord, supervisorAdminSkip} from "./approve_delegate_documents_logic";
 
 type Data = Record<string, unknown>;
@@ -97,7 +96,7 @@ export const onCompanyChainRequestApproved = functions
     const after = change.after.exists ? (change.after.data() as Data) : null;
     if (!isApprovalTransition(before, after)) return null;
     const requestId = String(context.params.requestId);
-    const res = await applyChainRequestAdmin(admin.firestore(), requestId, after as Data);
+    const res = await applyChainRequestAdmin(getFirestore(), requestId, after as Data);
     functions.logger.info("onCompanyChainRequestApproved", {requestId, ...res});
     return null;
   });

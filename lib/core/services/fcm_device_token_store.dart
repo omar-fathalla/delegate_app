@@ -5,33 +5,36 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-/// TAS-258: one FCM token doc per app install, so a user on two devices gets
+/// TAS-258: one FCM doc per app install, so a user on two devices gets
 /// pushes on both, and logging out on one device keeps the other one.
 ///
-/// Layout:
-/// - `fcm_tokens/{uid}` `{token, updatedAt, platform}`: the legacy doc, still
-///   written exactly as before so live functions and old app versions keep
-///   working during the transition.
-/// - `fcm_tokens/{uid}/devices/{deviceId}` `{token, platform, updatedAt}`.
+/// TAS-1090 (firebase_messaging 17): the app registers with FCM by Firebase
+/// Installation ID (FID) instead of a registration token. Layout:
+/// - `fcm_tokens/{uid}/devices/{deviceId}` `{fid, platform, updatedAt}`: this
+///   install. Old app versions still write `{token, platform, updatedAt}`
+///   here; functions send to either.
+/// - `fcm_tokens/{uid}` `{token, updatedAt, platform}`: the legacy doc, written
+///   only by old app versions now. When this install upgrades, its old token
+///   is removed from the legacy doc so the push does not arrive twice.
 ///
 /// Every network step is best effort with a timeout, and a failure on one doc
-/// never blocks the other (the device rule may not be deployed yet).
+/// never blocks the other.
 class FcmDeviceTokenStore {
   FcmDeviceTokenStore({
     required FirebaseFirestore firestore,
     required Future<String> Function() deviceId,
     required String platform,
-  })  : _firestore = firestore,
-        _deviceId = deviceId,
-        _platform = platform;
+  }) : _firestore = firestore,
+       _deviceId = deviceId,
+       _platform = platform;
 
   final FirebaseFirestore _firestore;
   final Future<String> Function() _deviceId;
   final String _platform;
 
-  /// Last token this install saved, used on logout when the device doc
-  /// cannot be read.
-  String? _lastSavedToken;
+  /// This install saved a FID in this session, so its device doc is in the
+  /// new format even when it cannot be read on logout.
+  bool _savedFid = false;
 
   static const Duration writeTimeout = Duration(seconds: 4);
   static const Duration readTimeout = Duration(seconds: 3);
@@ -43,32 +46,38 @@ class FcmDeviceTokenStore {
   DocumentReference<Map<String, dynamic>> _deviceRef(String uid, String id) =>
       _legacyRef(uid).collection('devices').doc(id);
 
-  /// Writes the legacy doc and this device's doc. Also used on token refresh.
-  Future<void> save(String uid, String token) async {
-    if (uid.isEmpty || token.isEmpty) return;
-    _lastSavedToken = token;
-    final legacy = _guard('save legacy token', () {
-      return _legacyRef(uid).set({
-        'token': token,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'platform': _platform,
-      }).timeout(writeTimeout);
-    });
-    final device = _guard('save device token', () async {
+  /// Writes this device's doc with [fid] (on every registration). If the doc
+  /// still held a token from an older app version, the legacy doc is deleted
+  /// when it holds that same token.
+  Future<void> save(String uid, String fid) async {
+    if (uid.isEmpty || fid.isEmpty) return;
+    _savedFid = true;
+    await _guard('save device fid', () async {
       final id = await _deviceId();
       if (id.isEmpty) return;
-      await _deviceRef(uid, id).set({
-        'token': token,
-        'platform': _platform,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }).timeout(writeTimeout);
+      final ref = _deviceRef(uid, id);
+      String? oldToken;
+      await _guard('read device doc', () async {
+        oldToken = _stringOf(
+          (await ref.get().timeout(readTimeout)).data(),
+          'token',
+        );
+      });
+      await ref
+          .set({
+            'fid': fid,
+            'platform': _platform,
+            'updatedAt': FieldValue.serverTimestamp(),
+          })
+          .timeout(writeTimeout);
+      final old = oldToken;
+      if (old != null) await _deleteLegacyIfHolds(uid, old);
     });
-    await Future.wait([legacy, device]);
   }
 
   /// Logout: deletes only this device's doc. The legacy doc is deleted only
-  /// when it still holds this device's token (another device, or an old app
-  /// version, may have written its own token there since).
+  /// when it still holds this device's old token, or when this device's
+  /// state is unknown (so a logged-out install stops receiving pushes).
   Future<void> clear(String uid) async {
     if (uid.isEmpty) return;
     var id = '';
@@ -80,32 +89,32 @@ class FcmDeviceTokenStore {
     final deviceRef = id.isEmpty ? null : _deviceRef(uid, id);
 
     String? deviceToken;
+    String? deviceFid;
     String? legacyToken;
     var legacyKnown = false;
     await Future.wait([
       if (deviceRef != null)
-        _guard('read device token', () async {
-          final snap = await deviceRef.get().timeout(readTimeout);
-          deviceToken = _tokenOf(snap.data());
+        _guard('read device doc', () async {
+          final data = (await deviceRef.get().timeout(readTimeout)).data();
+          deviceToken = _stringOf(data, 'token');
+          deviceFid = _stringOf(data, 'fid');
         }),
       _guard('read legacy token', () async {
         final snap = await _legacyRef(uid).get().timeout(readTimeout);
-        legacyToken = _tokenOf(snap.data());
+        legacyToken = _stringOf(snap.data(), 'token');
         legacyKnown = true;
       }),
     ]);
 
-    final mine = deviceToken ?? _lastSavedToken;
-    _lastSavedToken = null;
-    // Unknown own token: keep the old behaviour (delete the legacy doc) so a
-    // logged-out install does not keep receiving this user's pushes.
-    final deleteLegacy = !legacyKnown ||
-        mine == null ||
-        (legacyToken != null && legacyToken == mine);
+    final migrated = deviceFid != null || _savedFid;
+    _savedFid = false;
+    final mine = deviceToken;
+    final deleteLegacy =
+        !legacyKnown || (mine != null ? legacyToken == mine : !migrated);
 
     await Future.wait([
       if (deviceRef != null)
-        _guard('delete device token', () {
+        _guard('delete device doc', () {
           return deviceRef.delete().timeout(deleteTimeout);
         }),
       if (deleteLegacy && (!legacyKnown || legacyToken != null))
@@ -113,11 +122,22 @@ class FcmDeviceTokenStore {
           return _legacyRef(uid).delete().timeout(deleteTimeout);
         }),
     ]);
-    debugPrint('FCM: Token cleared for $uid (legacy deleted: $deleteLegacy)');
+    debugPrint(
+      'FCM: Push target cleared for $uid (legacy deleted: $deleteLegacy)',
+    );
   }
 
-  static String? _tokenOf(Map<String, dynamic>? data) {
-    final t = data?['token'];
+  Future<void> _deleteLegacyIfHolds(String uid, String token) async {
+    await _guard('delete old legacy token', () async {
+      final ref = _legacyRef(uid);
+      final snap = await ref.get().timeout(readTimeout);
+      if (_stringOf(snap.data(), 'token') != token) return;
+      await ref.delete().timeout(deleteTimeout);
+    });
+  }
+
+  static String? _stringOf(Map<String, dynamic>? data, String key) {
+    final t = data?[key];
     return t is String && t.isNotEmpty ? t : null;
   }
 

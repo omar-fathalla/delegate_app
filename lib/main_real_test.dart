@@ -94,14 +94,18 @@ Future<void> main() async {
     DelegateProfileCache.clearSession();
     MarketingBloc.clearCache();
     MarketingBloc.resetColdFlagForTest();
-    print('[REAL_TEST] cold caches cleared (prefs profile + session + branch cache)');
+    print(
+      '[REAL_TEST] cold caches cleared (prefs profile + session + branch cache)',
+    );
   }
 
   print('[REAL_TEST] signing in with custom token…');
   final cred = await FirebaseAuth.instance.signInWithCustomToken(_token);
   print('[REAL_TEST] auth.uid=${cred.user?.uid}');
   RealTestMetrics.markLoginDone();
-  print('[REAL_TEST] startup_login_ms=${DateTime.now().millisecondsSinceEpoch - bootStart}');
+  print(
+    '[REAL_TEST] startup_login_ms=${DateTime.now().millisecondsSinceEpoch - bootStart}',
+  );
 
   // Seed on-device favorites for this uid (app storage, not Firestore).
   await prefs.setString(
@@ -173,6 +177,8 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSize = 100;
 
   RealTestMetrics.markRunApp();
-  print('[REAL_TEST] startup_to_runApp_ms=${DateTime.now().millisecondsSinceEpoch - bootStart}');
+  print(
+    '[REAL_TEST] startup_to_runApp_ms=${DateTime.now().millisecondsSinceEpoch - bootStart}',
+  );
   runApp(const MyApp());
 }

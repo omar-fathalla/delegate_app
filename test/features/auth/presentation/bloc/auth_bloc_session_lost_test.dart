@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
@@ -112,16 +111,16 @@ void main() {
     Future<bool> Function()? hasAuthUser,
     Stream<bool>? authUserPresent,
   }) => AuthBloc(
-        loginUseCase: MockLogin(),
-        checkAutoLoginUseCase: checkAutoLogin,
-        logoutUseCase: logout,
-        cacheDelegateUseCase: MockCacheDelegate(),
-        cacheAllDelegatesUseCase: MockCacheAllDelegates(),
-        hasAuthUser: hasAuthUser,
-        authUserPresent: authUserPresent,
-        sessionCheck: (_) async => const SessionVerificationResult.valid(),
-        deviceCheck: (_) async => _ok,
-      );
+    loginUseCase: MockLogin(),
+    checkAutoLoginUseCase: checkAutoLogin,
+    logoutUseCase: logout,
+    cacheDelegateUseCase: MockCacheDelegate(),
+    cacheAllDelegatesUseCase: MockCacheAllDelegates(),
+    hasAuthUser: hasAuthUser,
+    authUserPresent: authUserPresent,
+    sessionCheck: (_) async => const SessionVerificationResult.valid(),
+    deviceCheck: (_) async => _ok,
+  );
 
   Future<List<AuthState>> run(AuthBloc bloc) async {
     final states = <AuthState>[];
@@ -135,8 +134,9 @@ void main() {
 
   group('auto-login without a Firebase user (TAS-287)', () {
     test('cached delegate with no Firebase user goes back to login', () async {
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) async => Right(tDelegate));
       final states = await run(build(hasAuthUser: () async => false));
       expect(
         states.last,
@@ -146,8 +146,9 @@ void main() {
     });
 
     test('cached delegate with a Firebase user stays signed in', () async {
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) async => Right(tDelegate));
       final states = await run(build(hasAuthUser: () async => true));
       expect(states.last, AuthAuthenticated(delegate: tDelegate));
       verifyNever(() => logout(any()));
@@ -163,10 +164,7 @@ void main() {
         states.last,
         const AuthUnauthenticated(message: AuthBloc.staffSessionLostMessage),
       );
-      expect(
-        AuthBloc.staffSessionLostMessage,
-        isNot(contains('الرقم القومي')),
-      );
+      expect(AuthBloc.staffSessionLostMessage, isNot(contains('الرقم القومي')));
       expect(AuthBloc.staffSessionLostMessage, contains('كلمة المرور'));
       verify(() => logout(any())).called(1);
     });
@@ -180,8 +178,9 @@ void main() {
     });
 
     test('no check wired keeps the old behaviour', () async {
-      when(() => checkAutoLogin(any()))
-          .thenAnswer((_) async => Right(tDelegate));
+      when(
+        () => checkAutoLogin(any()),
+      ).thenAnswer((_) async => Right(tDelegate));
       final states = await run(build());
       expect(states.last, AuthAuthenticated(delegate: tDelegate));
     });
@@ -251,8 +250,7 @@ void main() {
       await bloc.close();
     });
 
-    test('a user that comes back before the check keeps the session',
-        () async {
+    test('a user that comes back before the check keeps the session', () async {
       final (bloc, states) = await signedIn(tStaff);
       present.add(false); // hasUser stays true: e.g. a re-sign-in
       await settle();
@@ -261,18 +259,20 @@ void main() {
       await bloc.close();
     });
 
-    test('explicit logout passing through null shows no session-lost text',
-        () async {
-      final (bloc, states) = await signedIn(tStaff);
-      bloc.add(const LogoutRequested());
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      hasUser = false;
-      present.add(false);
-      await settle();
-      final lost = states.whereType<AuthUnauthenticated>().toList();
-      expect(lost, [const AuthUnauthenticated(fromLogout: true)]);
-      await bloc.close();
-    });
+    test(
+      'explicit logout passing through null shows no session-lost text',
+      () async {
+        final (bloc, states) = await signedIn(tStaff);
+        bloc.add(const LogoutRequested());
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        hasUser = false;
+        present.add(false);
+        await settle();
+        final lost = states.whereType<AuthUnauthenticated>().toList();
+        expect(lost, [const AuthUnauthenticated(fromLogout: true)]);
+        await bloc.close();
+      },
+    );
 
     test('null before sign-in (startup, login, OTP) is ignored', () async {
       final bloc = build(

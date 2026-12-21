@@ -6,16 +6,15 @@ Map<String, dynamic> _build({
   String role = 'delegate',
   String? org = 'org_dev_test',
   String phone = '',
-}) =>
-    buildSendStaffNotificationPayload(
-      title: '  عنوان  ',
-      body: ' نص ',
-      type: 'announcement',
-      audience: audience,
-      role: role,
-      organizationUid: org,
-      phone: phone,
-    );
+}) => buildSendStaffNotificationPayload(
+  title: '  عنوان  ',
+  body: ' نص ',
+  type: 'announcement',
+  audience: audience,
+  role: role,
+  organizationUid: org,
+  phone: phone,
+);
 
 void main() {
   group('buildSendStaffNotificationPayload (TAS-216)', () {
@@ -29,10 +28,14 @@ void main() {
     });
 
     test('org audience sends the selected organization', () {
-      expect(_build(audience: 'org')['target'],
-          {'kind': 'org', 'organizationUID': 'org_dev_test'});
-      expect(_build(audience: 'org', org: null)['target'],
-          {'kind': 'org', 'organizationUID': ''});
+      expect(_build(audience: 'org')['target'], {
+        'kind': 'org',
+        'organizationUID': 'org_dev_test',
+      });
+      expect(_build(audience: 'org', org: null)['target'], {
+        'kind': 'org',
+        'organizationUID': '',
+      });
     });
 
     test('role audience sends only the role, no scope fields', () {
@@ -41,14 +44,22 @@ void main() {
     });
 
     test('user audience sends the trimmed phone', () {
-      expect(_build(audience: 'user', phone: ' 01001234567 ')['target'],
-          {'kind': 'user', 'phone': '01001234567'});
+      expect(_build(audience: 'user', phone: ' 01001234567 ')['target'], {
+        'kind': 'user',
+        'phone': '01001234567',
+      });
     });
 
     test('payload never carries sender scope or identity', () {
       for (final a in ['all', 'org', 'role', 'user']) {
         final p = _build(audience: a, phone: '01001234567');
-        for (final k in ['senderUid', 'senderRole', 'companyUID', 'organizationId', 'companyId']) {
+        for (final k in [
+          'senderUid',
+          'senderRole',
+          'companyUID',
+          'organizationId',
+          'companyId',
+        ]) {
           expect(p.containsKey(k), isFalse, reason: '$a/$k');
         }
       }
@@ -57,12 +68,24 @@ void main() {
 
   group('sendStaffNotificationErrorMessage', () {
     test('maps scope reasons to Arabic', () {
-      expect(sendStaffNotificationErrorMessage('permission-denied', 'broadcast_global_only'),
-          contains('البث العام'));
-      expect(sendStaffNotificationErrorMessage('permission-denied', 'out_of_scope'),
-          contains('نطاق'));
-      expect(sendStaffNotificationErrorMessage('permission-denied', 'type_not_allowed'),
-          contains('تحديث التطبيق'));
+      expect(
+        sendStaffNotificationErrorMessage(
+          'permission-denied',
+          'broadcast_global_only',
+        ),
+        contains('البث العام'),
+      );
+      expect(
+        sendStaffNotificationErrorMessage('permission-denied', 'out_of_scope'),
+        contains('نطاق'),
+      );
+      expect(
+        sendStaffNotificationErrorMessage(
+          'permission-denied',
+          'type_not_allowed',
+        ),
+        contains('تحديث التطبيق'),
+      );
       expect(sendStaffNotificationErrorMessage('internal', null), isNotEmpty);
     });
   });

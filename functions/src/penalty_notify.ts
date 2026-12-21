@@ -11,7 +11,8 @@
  * its delegate here (penalty_delegate_notify). A normal penalty starts
  * PENDING_BRANCHES_MARKETING, and the delegate hears when it is issued.
  */
-import * as admin from "firebase-admin";
+import {getApps, initializeApp} from "firebase-admin/app";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {penaltyCurrency} from "./company_currency";
 import {notifyPenaltyChange} from "./penalty_delegate_notify";
@@ -23,7 +24,7 @@ import {
   penaltyOrganizationId,
 } from "./penalty_notify_logic";
 
-if (admin.apps.length === 0) admin.initializeApp();
+if (getApps().length === 0) initializeApp();
 
 async function loadOrganizationUsers(
   db: FirebaseFirestore.Firestore,
@@ -42,7 +43,7 @@ export const onPenaltyCreated = functions.firestore
   .onCreate(async (snap, context) => {
     const penaltyId = context.params.penaltyId as string;
     const penalty = snap.data() || {};
-    const db = admin.firestore();
+    const db = getFirestore();
     // TAS-767: the company's currency, read once for every notification.
     const currency = await penaltyCurrency(db, penalty);
     const del = await notifyPenaltyChange(db, penaltyId, null, penalty,
@@ -60,7 +61,7 @@ export const onPenaltyCreated = functions.firestore
       try {
         await ref.create({
           ...penaltyManagerNotification(penaltyId, penalty, r, currency),
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
         written++;
       } catch (e) {

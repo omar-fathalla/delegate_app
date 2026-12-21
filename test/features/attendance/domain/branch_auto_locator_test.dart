@@ -13,13 +13,13 @@ double _flat(double lat1, double lng1, double lat2, double lng2) {
 }
 
 Branch _b(String id, String org, double lat, {double radius = 100}) => Branch(
-      id: id,
-      branchName: 'فرع $id',
-      latitude: lat,
-      longitude: 0.001, // non-zero so it counts as having coordinates
-      geofenceRadius: radius,
-      organizationUID: org,
-    );
+  id: id,
+  branchName: 'فرع $id',
+  latitude: lat,
+  longitude: 0.001, // non-zero so it counts as having coordinates
+  geofenceRadius: radius,
+  organizationUID: org,
+);
 
 AutoBranchResult<M> _locate({
   required double lat,
@@ -30,17 +30,16 @@ AutoBranchResult<M> _locate({
     (org: 'gomla', company: 'c1'),
   ],
   Set<String>? geofenceOrgIds,
-}) =>
-    locateBranchAcrossChains<M>(
-      latitude: lat,
-      longitude: 0.001,
-      branches: branches,
-      currentOrgId: current,
-      memberships: memberships,
-      orgIdOf: (m) => m.org,
-      geofenceOrgIds: geofenceOrgIds,
-      distance: _flat,
-    );
+}) => locateBranchAcrossChains<M>(
+  latitude: lat,
+  longitude: 0.001,
+  branches: branches,
+  currentOrgId: current,
+  memberships: memberships,
+  orgIdOf: (m) => m.org,
+  geofenceOrgIds: geofenceOrgIds,
+  distance: _flat,
+);
 
 void main() {
   group('allowedGeofenceRadius', () {
@@ -59,22 +58,27 @@ void main() {
       expect(r.distance, closeTo(50, 0.01));
     });
 
-    test('inside a branch of another chain → switchChain with that membership',
-        () {
-      final r = _locate(lat: 2.0, branches: [
-        _b('smouha', 'zahran', 1.0),
-        _b('miami', 'gomla', 2.1),
-      ]);
-      expect(r.outcome, AutoBranchOutcome.switchChain);
-      expect(r.branch!.id, 'miami');
-      expect(r.memberships, [(org: 'gomla', company: 'c1')]);
-    });
+    test(
+      'inside a branch of another chain → switchChain with that membership',
+      () {
+        final r = _locate(
+          lat: 2.0,
+          branches: [_b('smouha', 'zahran', 1.0), _b('miami', 'gomla', 2.1)],
+        );
+        expect(r.outcome, AutoBranchOutcome.switchChain);
+        expect(r.branch!.id, 'miami');
+        expect(r.memberships, [(org: 'gomla', company: 'c1')]);
+      },
+    );
 
     test('overlapping branches: the open chain wins even if farther', () {
-      final r = _locate(lat: 3.0, branches: [
-        _b('mall-gomla', 'gomla', 3.01),
-        _b('mall-zahran', 'zahran', 3.12),
-      ]);
+      final r = _locate(
+        lat: 3.0,
+        branches: [
+          _b('mall-gomla', 'gomla', 3.01),
+          _b('mall-zahran', 'zahran', 3.12),
+        ],
+      );
       expect(r.outcome, AutoBranchOutcome.currentChain);
       expect(r.branch!.id, 'mall-zahran');
     });
@@ -87,20 +91,17 @@ void main() {
           (org: 'gomla', company: 'c1'),
           (org: 'kazyon', company: 'c1'),
         ],
-        branches: [
-          _b('far', 'gomla', 4.12),
-          _b('near', 'kazyon', 4.03),
-        ],
+        branches: [_b('far', 'gomla', 4.12), _b('near', 'kazyon', 4.03)],
       );
       expect(r.outcome, AutoBranchOutcome.switchChain);
       expect(r.branch!.id, 'near');
     });
 
     test('not inside any branch → none', () {
-      final r = _locate(lat: 5.0, branches: [
-        _b('smouha', 'zahran', 5.5),
-        _b('miami', 'gomla', 6.0),
-      ]);
+      final r = _locate(
+        lat: 5.0,
+        branches: [_b('smouha', 'zahran', 5.5), _b('miami', 'gomla', 6.0)],
+      );
       expect(r.outcome, AutoBranchOutcome.none);
       expect(r.branch, isNull);
     });

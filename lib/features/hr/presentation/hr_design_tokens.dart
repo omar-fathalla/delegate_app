@@ -19,10 +19,9 @@ abstract final class HrFont {
   /// so HR web text never goes below 12 (TAS-141/163), and M3 `labelSmall`
   /// (11) on the app. Use it instead of `textTheme.labelSmall` in screens
   /// that HR web also shows.
-  static TextStyle? labelSmallOf(BuildContext context) =>
-      WebRuntimePolicy.isWeb
-          ? Theme.of(context).textTheme.labelMedium
-          : Theme.of(context).textTheme.labelSmall;
+  static TextStyle? labelSmallOf(BuildContext context) => WebRuntimePolicy.isWeb
+      ? Theme.of(context).textTheme.labelMedium
+      : Theme.of(context).textTheme.labelSmall;
 
   /// M3 labelMedium / bodySmall. Chips, secondary text.
   static const double labelMedium = 12;

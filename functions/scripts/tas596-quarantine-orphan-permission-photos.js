@@ -30,6 +30,9 @@
  * --expect=<count from the dry run> and the user's written approval.
  */
 "use strict";
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
+const {getStorage} = require("firebase-admin/storage");
 const common = require("./p0-common");
 const {flagValue} = require("./doc-backup");
 
@@ -388,10 +391,9 @@ async function main(argv) {
   const project = common.assertTarget(args);
   assertKnownFlags(args.rest);
   const isProd = project === "practice-firebase-72df1";
-  const admin = require("firebase-admin");
-  admin.initializeApp({projectId: project});
-  const db = admin.firestore();
-  const bucket = admin.storage().bucket(bucketName(project, args.rest));
+  initializeApp({projectId: project});
+  const db = getFirestore();
+  const bucket = getStorage().bucket(bucketName(project, args.rest));
   const expect = flagValue(args.rest, "expect");
   const rb = flagValue(args.rest, "rollback");
   const pg = flagValue(args.rest, "purge");

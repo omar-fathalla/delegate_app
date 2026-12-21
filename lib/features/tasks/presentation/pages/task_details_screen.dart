@@ -130,7 +130,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         if (mounted) setState(() => _completedCount = n);
         return;
       }
-      final self = _viewerId;
+      final self = _selfWriteId;
       if (self == null || _task.status == TaskStatus.cancelled) return;
       final mine = await comp.mine(
         organizationId: widget.organizationId,
@@ -168,6 +168,18 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       widget.currentUserId ??
       widget.authUidOverride ??
       DelegateIdentity.current();
+
+  /// The id the rules accept as the caller (`isSelfId`: the Auth uid or the
+  /// `delegateId` claim). Proof docs, proof paths and completions are keyed
+  /// by it. A delegate in more than one company has one profile id per
+  /// company (`delegateIds`), and [widget.currentUserId] is the profile of
+  /// the active company; using it here named the proof doc after an id the
+  /// rules refuse, while the photo itself was stored under the claim id
+  /// («تعذّر رفع الصورة» on save).
+  String? get _selfWriteId =>
+      widget.authUidOverride ??
+      DelegateIdentity.current() ??
+      widget.currentUserId;
 
   bool get _canViewAllProofs {
     if (_isSender) return true;
@@ -260,7 +272,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   }
 
   Future<void> _loadProofs() async {
-    final uid = _viewerId;
+    final uid = _selfWriteId;
     try {
       if (_canViewAllProofs) {
         final all = await _proofs.listTaskProofs(
@@ -310,7 +322,12 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
 
   Future<bool> _saveProofs() async {
     if (!_canEditOwnProofs || !_proofsChanged) return true;
-    final uid = _viewerId;
+    // Awaited like the upload (TaskImageStorage): a cold start has no
+    // cached claim yet, and the doc id must match the stored paths.
+    final uid =
+        widget.authUidOverride ??
+        await DelegateIdentity.resolve() ??
+        _selfWriteId;
     if (uid == null) return false;
     try {
       await _proofs.saveTaskProof(
@@ -463,70 +480,71 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           return BlocListener<DelegateTasksBloc, DelegateTasksState>(
             listener: _onDelegateSaveResult,
             child: Scaffold(
-            appBar: AppBar(
-              leading: widget.leading,
-              centerTitle: true,
-              title: Text(
-                _isEditing ? l10n.addTask : l10n.taskDetails,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              actions: [
-                if (_isSender && _isEditing)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                    child: IconButton.filledTonal(
-                      tooltip: AppLocalizations.of(context)!.saveChanges,
-                      icon: const Icon(Symbols.check_rounded),
-                      onPressed: _imageUploading
-                          ? null
-                          : () => _saveChanges(context),
+              appBar: AppBar(
+                leading: widget.leading,
+                centerTitle: true,
+                title: Text(
+                  _isEditing ? l10n.addTask : l10n.taskDetails,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                actions: [
+                  if (_isSender && _isEditing)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                      child: IconButton.filledTonal(
+                        tooltip: AppLocalizations.of(context)!.saveChanges,
+                        icon: const Icon(Symbols.check_rounded),
+                        onPressed: _imageUploading
+                            ? null
+                            : () => _saveChanges(context),
+                      ),
+                    )
+                  else if (_isSender)
+                    PopupMenuButton<String>(
+                      key: const Key('task-more-actions'),
+                      tooltip: l10n.taskMoreActions,
+                      icon: const Icon(Symbols.more_vert_rounded),
+                      onSelected: (value) {
+                        if (value == 'edit') {
+                          setState(_beginEditing);
+                        } else if (value == 'delete') {
+                          _confirmDelete(context);
+                        }
+                      },
+                      itemBuilder: (ctx) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Symbols.edit_rounded),
+                            title: Text(l10n.taskEditAction),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Symbols.delete_rounded,
+                              color: theme.colorScheme.error,
+                            ),
+                            title: Text(
+                              l10n.taskDeleteAction,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  )
-                else if (_isSender)
-                  PopupMenuButton<String>(
-                    key: const Key('task-more-actions'),
-                    tooltip: l10n.taskMoreActions,
-                    icon: const Icon(Symbols.more_vert_rounded),
-                    onSelected: (value) {
-                      if (value == 'edit') {
-                        setState(_beginEditing);
-                      } else if (value == 'delete') {
-                        _confirmDelete(context);
-                      }
-                    },
-                    itemBuilder: (ctx) => [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Symbols.edit_rounded),
-                          title: Text(l10n.taskEditAction),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Symbols.delete_rounded,
-                            color: theme.colorScheme.error,
-                          ),
-                          title: Text(
-                            l10n.taskDeleteAction,
-                            style: TextStyle(color: theme.colorScheme.error),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
+                ],
+              ),
+              // TAS-387: the sender's edit form is unchanged; everyone else
+              // reads the task as content, not as a form.
+              body: _isEditing
+                  ? _buildEditForm(context, l10n, theme)
+                  : _buildReadView(context, l10n, theme),
             ),
-            // TAS-387: the sender's edit form is unchanged; everyone else
-            // reads the task as content, not as a form.
-            body: _isEditing
-                ? _buildEditForm(context, l10n, theme)
-                : _buildReadView(context, l10n, theme),
-          ));
+          );
         },
       ),
     );
@@ -632,17 +650,11 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         key: const Key('task_due_fact'),
       ),
       if (_task.createdByName.trim().isNotEmpty)
-        fact(
-          Symbols.person_rounded,
-          l10n.taskFrom,
-          _task.createdByName.trim(),
-        ),
+        fact(Symbols.person_rounded, l10n.taskFrom, _task.createdByName.trim()),
       fact(
         Symbols.group_rounded,
         l10n.taskAssignedToLabel,
-        _task.assignedTo == 'all'
-            ? l10n.taskAssignedAll
-            : _task.assignedToName,
+        _task.assignedTo == 'all' ? l10n.taskAssignedAll : _task.assignedToName,
       ),
       fact(
         Symbols.schedule_send_rounded,
@@ -680,196 +692,209 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     ];
 
     final proofs = _buildProofSection(l10n, theme, ownLabel: false);
-    final notesEditable = !widget.isAdmin &&
-        _currentStatus != TaskStatus.cancelled;
+    final notesEditable =
+        !widget.isAdmin && _currentStatus != TaskStatus.cancelled;
     final hasNotes = (_task.notes ?? '').trim().isNotEmpty;
 
-    return ListView(
-      key: const Key('task_read_view'),
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        TashilSpacing.page,
-        TashilSpacing.sm,
-        TashilSpacing.page,
-        TashilSpacing.xxl,
-      ),
-      children: [
-        if (overdue > 0)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: TashilSpacing.md),
-            child: MaterialBanner(
-              key: const Key('task_overdue_banner'),
-              backgroundColor: cs.errorContainer,
-              leading: Icon(Symbols.alarm_rounded, color: cs.onErrorContainer),
-              content: Text(
-                l10n.taskOverdueBanner(overdue),
-                style: tt.bodyMedium?.copyWith(color: cs.onErrorContainer),
-              ),
-              actions: const [SizedBox.shrink()],
-            ),
-          ),
-        Text(
-          _task.title,
-          key: const Key('task_title'),
-          style: tt.titleLarge,
-          textDirection: Bidi.hasAnyRtl(_task.title)
-              ? TextDirection.rtl
-              : TextDirection.ltr,
+    // TAS-960: the next-step / save / delete buttons end the page, with no
+    // FAB or navigation bar under them; a snackbar that stays (TAS-593)
+    // would cover them without the clearance.
+    return SnackBarClearance(
+      builder: (context, clearance) => ListView(
+        key: const Key('task_read_view'),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          TashilSpacing.page,
+          TashilSpacing.sm,
+          TashilSpacing.page,
+          TashilSpacing.xxl + clearance,
         ),
-        const SizedBox(height: TashilSpacing.sm),
-        Wrap(
-          spacing: TashilSpacing.sm,
-          runSpacing: TashilSpacing.xs,
-          children: [
-            label(
-              _getStatusName(l10n, _currentStatus),
-              sBg,
-              sFg,
-              _getStatusIcon(_currentStatus).icon!,
-              key: const Key('task_status_label'),
-            ),
-            label(
-              _getPriorityName(l10n, _currentPriority),
-              _currentPriority == TaskPriority.high
-                  ? cs.tertiaryContainer
-                  : cs.surfaceContainerHighest,
-              _currentPriority == TaskPriority.high
-                  ? cs.onTertiaryContainer
-                  : cs.onSurfaceVariant,
-              _getPriorityIcon(_currentPriority).icon!,
-            ),
-            if (overdue > 0)
-              label(
-                l10n.taskOverdueLabel,
-                cs.errorContainer,
-                cs.onErrorContainer,
-                Symbols.alarm_rounded,
-                key: const Key('task_overdue_label'),
+        children: [
+          if (overdue > 0)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                bottom: TashilSpacing.md,
               ),
-            if (_task.isEdited) const TaskEditedLabel(),
-          ],
-        ),
-        if (_task.description.trim().isNotEmpty) ...[
-          const SizedBox(height: TashilSpacing.lg),
+              child: MaterialBanner(
+                key: const Key('task_overdue_banner'),
+                backgroundColor: cs.errorContainer,
+                leading: Icon(
+                  Symbols.alarm_rounded,
+                  color: cs.onErrorContainer,
+                ),
+                content: Text(
+                  l10n.taskOverdueBanner(overdue),
+                  style: tt.bodyMedium?.copyWith(color: cs.onErrorContainer),
+                ),
+                actions: const [SizedBox.shrink()],
+              ),
+            ),
           Text(
-            _task.description,
-            style: tt.bodyLarge,
-            textDirection: Bidi.hasAnyRtl(_task.description)
+            _task.title,
+            key: const Key('task_title'),
+            style: tt.titleLarge,
+            textDirection: Bidi.hasAnyRtl(_task.title)
                 ? TextDirection.rtl
                 : TextDirection.ltr,
           ),
-        ],
-        if (_task.hasImage) ...[
-          const SizedBox(height: TashilSpacing.lg),
-          TaskImageGallery(
-            key: ValueKey(
-              'view-$_imageViewEpoch-${_task.resolvedImagePaths.join(",")}',
-            ),
-            imagePaths: _task.resolvedImagePaths,
-            taskId: _task.uid,
-            organizationId: widget.organizationId,
-          ),
-        ],
-        const SizedBox(height: TashilSpacing.lg),
-        Card.filled(
-          key: const Key('task_facts'),
-          margin: EdgeInsets.zero,
-          child: Column(
+          const SizedBox(height: TashilSpacing.sm),
+          Wrap(
+            spacing: TashilSpacing.sm,
+            runSpacing: TashilSpacing.xs,
             children: [
-              for (var i = 0; i < facts.length; i++) ...[
-                if (i > 0)
-                  const Divider(height: 1, indent: TashilSpacing.xxl * 2),
-                facts[i],
-              ],
-            ],
-          ),
-        ),
-        if (proofs.isNotEmpty || notesEditable || hasNotes) ...[
-          const SizedBox(height: TashilSpacing.xl),
-          Row(
-            children: [
-              Icon(Symbols.fact_check_rounded, size: 20, color: cs.primary),
-              const SizedBox(width: TashilSpacing.sm),
-              Text(l10n.taskProofSection, style: tt.titleSmall),
-            ],
-          ),
-          ...proofs,
-          const SizedBox(height: TashilSpacing.md),
-          if (notesEditable)
-            TextFormField(
-              key: const Key('task_notes_field'),
-              controller: _notesController,
-              minLines: 2,
-              maxLines: null,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                labelText: l10n.notes,
-                hintText: l10n.notesHint,
+              label(
+                _getStatusName(l10n, _currentStatus),
+                sBg,
+                sFg,
+                _getStatusIcon(_currentStatus).icon!,
+                key: const Key('task_status_label'),
               ),
-              keyboardType: TextInputType.multiline,
-            )
-          else if (hasNotes)
-            Card.outlined(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                leading: Icon(Symbols.notes_rounded, color: cs.primary),
-                title: Text(_task.notes!.trim(), style: tt.bodyLarge),
-                subtitle: Text(
-                  l10n.notes,
-                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              label(
+                _getPriorityName(l10n, _currentPriority),
+                _currentPriority == TaskPriority.high
+                    ? cs.tertiaryContainer
+                    : cs.surfaceContainerHighest,
+                _currentPriority == TaskPriority.high
+                    ? cs.onTertiaryContainer
+                    : cs.onSurfaceVariant,
+                _getPriorityIcon(_currentPriority).icon!,
+              ),
+              if (overdue > 0)
+                label(
+                  l10n.taskOverdueLabel,
+                  cs.errorContainer,
+                  cs.onErrorContainer,
+                  Symbols.alarm_rounded,
+                  key: const Key('task_overdue_label'),
+                ),
+              if (_task.isEdited) const TaskEditedLabel(),
+            ],
+          ),
+          if (_task.description.trim().isNotEmpty) ...[
+            const SizedBox(height: TashilSpacing.lg),
+            Text(
+              _task.description,
+              style: tt.bodyLarge,
+              textDirection: Bidi.hasAnyRtl(_task.description)
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+            ),
+          ],
+          if (_task.hasImage) ...[
+            const SizedBox(height: TashilSpacing.lg),
+            TaskImageGallery(
+              key: ValueKey(
+                'view-$_imageViewEpoch-${_task.resolvedImagePaths.join(",")}',
+              ),
+              imagePaths: _task.resolvedImagePaths,
+              taskId: _task.uid,
+              organizationId: widget.organizationId,
+            ),
+          ],
+          const SizedBox(height: TashilSpacing.lg),
+          Card.filled(
+            key: const Key('task_facts'),
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var i = 0; i < facts.length; i++) ...[
+                  if (i > 0)
+                    const Divider(height: 1, indent: TashilSpacing.xxl * 2),
+                  facts[i],
+                ],
+              ],
+            ),
+          ),
+          if (proofs.isNotEmpty || notesEditable || hasNotes) ...[
+            const SizedBox(height: TashilSpacing.xl),
+            Row(
+              children: [
+                Icon(Symbols.fact_check_rounded, size: 20, color: cs.primary),
+                const SizedBox(width: TashilSpacing.sm),
+                Text(l10n.taskProofSection, style: tt.titleSmall),
+              ],
+            ),
+            ...proofs,
+            const SizedBox(height: TashilSpacing.md),
+            if (notesEditable)
+              TextFormField(
+                key: const Key('task_notes_field'),
+                controller: _notesController,
+                minLines: 2,
+                maxLines: null,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.notes,
+                  hintText: l10n.notesHint,
+                ),
+                keyboardType: TextInputType.multiline,
+              )
+            else if (hasNotes)
+              Card.outlined(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: Icon(Symbols.notes_rounded, color: cs.primary),
+                  title: Text(_task.notes!.trim(), style: tt.bodyLarge),
+                  subtitle: Text(
+                    l10n.notes,
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
                 ),
               ),
+          ],
+          const SizedBox(height: TashilSpacing.xl),
+          if (next != null)
+            FilledButton.icon(
+              key: Key(
+                next == TaskStatus.completed
+                    ? 'taskCompleteButton'
+                    : 'taskStartButton',
+              ),
+              onPressed: _proofUploading
+                  ? null
+                  : () {
+                      // TAS-368 (message 6.1): proof first when required.
+                      if (next == TaskStatus.completed &&
+                          _task.proofRequired &&
+                          _ownProofPaths.isEmpty) {
+                        showTashilSnackBar(
+                          context,
+                          l10n.taskProofRequiredMessage,
+                        );
+                        return;
+                      }
+                      setState(() => _currentStatus = next);
+                      _saveChanges(context);
+                    },
+              icon: Icon(
+                next == TaskStatus.completed
+                    ? Symbols.task_alt_rounded
+                    : Symbols.play_arrow_rounded,
+              ),
+              label: Text(
+                next == TaskStatus.completed ? l10n.taskFinish : l10n.taskStart,
+              ),
             ),
+          if ((_notesChanged && notesEditable) ||
+              (_canEditOwnProofs && _proofsChanged && !_proofUploading)) ...[
+            const SizedBox(height: TashilSpacing.sm),
+            FilledButton.tonalIcon(
+              key: const Key('task_save_button'),
+              onPressed: () => _saveChanges(context),
+              icon: const Icon(Symbols.save_rounded),
+              label: Text(l10n.saveChanges),
+            ),
+          ],
+          if (_isSender) ...[
+            const SizedBox(height: TashilSpacing.lg),
+            OutlinedButton.icon(
+              onPressed: () => _confirmDelete(context),
+              icon: const Icon(Symbols.delete_rounded),
+              label: Text(l10n.deleteTask),
+            ),
+          ],
         ],
-        const SizedBox(height: TashilSpacing.xl),
-        if (next != null)
-          FilledButton.icon(
-            key: Key(
-              next == TaskStatus.completed
-                  ? 'taskCompleteButton'
-                  : 'taskStartButton',
-            ),
-            onPressed: _proofUploading
-                ? null
-                : () {
-                    // TAS-368 (message 6.1): proof first when required.
-                    if (next == TaskStatus.completed &&
-                        _task.proofRequired &&
-                        _ownProofPaths.isEmpty) {
-                      showTashilSnackBar(context, l10n.taskProofRequiredMessage);
-                      return;
-                    }
-                    setState(() => _currentStatus = next);
-                    _saveChanges(context);
-                  },
-            icon: Icon(
-              next == TaskStatus.completed
-                  ? Symbols.task_alt_rounded
-                  : Symbols.play_arrow_rounded,
-            ),
-            label: Text(
-              next == TaskStatus.completed ? l10n.taskFinish : l10n.taskStart,
-            ),
-          ),
-        if ((_notesChanged && notesEditable) ||
-            (_canEditOwnProofs && _proofsChanged && !_proofUploading)) ...[
-          const SizedBox(height: TashilSpacing.sm),
-          FilledButton.tonalIcon(
-            key: const Key('task_save_button'),
-            onPressed: () => _saveChanges(context),
-            icon: const Icon(Symbols.save_rounded),
-            label: Text(l10n.saveChanges),
-          ),
-        ],
-        if (_isSender) ...[
-          const SizedBox(height: TashilSpacing.lg),
-          OutlinedButton.icon(
-            onPressed: () => _confirmDelete(context),
-            icon: const Icon(Symbols.delete_rounded),
-            label: Text(l10n.deleteTask),
-          ),
-        ],
-      ],
+      ),
     );
   }
 
@@ -879,302 +904,305 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     AppLocalizations l10n,
     ThemeData theme,
   ) {
-    return SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: TashilSpacing.page,
-                vertical: TashilSpacing.sm,
+    // TAS-960: same clearance for the sender's edit form (save / delete
+    // end it).
+    return SnackBarClearance(
+      builder: (context, clearance) => SingleChildScrollView(
+        key: const Key('task_edit_form'),
+        padding: EdgeInsetsDirectional.fromSTEB(
+          TashilSpacing.page,
+          TashilSpacing.sm,
+          TashilSpacing.page,
+          TashilSpacing.sm + clearance,
+        ),
+        // TAS-356: outlined fields, read-only values on Card.filled,
+        // priority and status as kit ButtonGroups (C-06), the main
+        // action a plain FilledButton (primary), delete a text-button
+        // kit dialog. Who can change what is unchanged.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildField(
+              label: l10n.taskTitle,
+              child: _isEditing
+                  ? TextFormField(
+                      controller: _titleController,
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.title_rounded),
+                        hintText: l10n.taskTitle,
+                      ),
+                      keyboardType: TextInputType.text,
+                    )
+                  : _readOnly(
+                      theme,
+                      Text(
+                        _task.title,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        textDirection: Bidi.hasAnyRtl(_task.title)
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                      ),
+                    ),
+            ),
+            const SizedBox(height: TashilSpacing.md),
+            _buildField(
+              label: l10n.taskDescription,
+              child: _isEditing
+                  ? TextFormField(
+                      controller: _descriptionController,
+                      minLines: 3,
+                      maxLines: null,
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        hintText: l10n.taskDescription,
+                      ),
+                      keyboardType: TextInputType.multiline,
+                    )
+                  : _readOnly(
+                      theme,
+                      Text(
+                        _task.description,
+                        style: theme.textTheme.bodyLarge,
+                        textDirection: Bidi.hasAnyRtl(_task.description)
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                      ),
+                    ),
+            ),
+            if (_isEditing && _isSender) ...[
+              const SizedBox(height: TashilSpacing.md),
+              TaskImagePickerList(
+                organizationId: widget.organizationId,
+                companyId: _task.companyId,
+                initialPaths: _editPaths,
+                initialTaskId: _task.uid,
+                deleteStorageImmediately: false,
+                onChanged: (paths) {
+                  final previous = _editPaths.toSet();
+                  setState(() => _editPaths = paths);
+                  for (final path in paths) {
+                    if (!previous.contains(path) &&
+                        !_task.resolvedImagePaths.contains(path)) {
+                      _sessionUploads.add(path);
+                    }
+                  }
+                  // Drop an uncommitted replacement that was swapped
+                  // out before Save. Never delete a saved original.
+                  final keep = paths.toSet().union(
+                    _task.resolvedImagePaths.toSet(),
+                  );
+                  final leftover = [
+                    for (final path in previous)
+                      if (!keep.contains(path) &&
+                          _sessionUploads.contains(path))
+                        path,
+                  ];
+                  for (final path in leftover) {
+                    TaskImageStorage().deleteQuietly(path);
+                    _sessionUploads.remove(path);
+                  }
+                },
+                onUploadingChanged: (v) => setState(() => _imageUploading = v),
               ),
-              // TAS-356: outlined fields, read-only values on Card.filled,
-              // priority and status as kit ButtonGroups (C-06), the main
-              // action a plain FilledButton (primary), delete a text-button
-              // kit dialog. Who can change what is unchanged.
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildField(
-                    label: l10n.taskTitle,
-                    child: _isEditing
-                        ? TextFormField(
-                            controller: _titleController,
-                            decoration: InputDecoration(
-                              border: const OutlineInputBorder(),
-                              prefixIcon: const Icon(Icons.title_rounded),
-                              hintText: l10n.taskTitle,
-                            ),
-                            keyboardType: TextInputType.text,
-                          )
-                        : _readOnly(
-                            theme,
-                            Text(
-                              _task.title,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: theme.colorScheme.onSurface,
-                              ),
-                              textDirection: Bidi.hasAnyRtl(_task.title)
-                                  ? TextDirection.rtl
-                                  : TextDirection.ltr,
-                            ),
+            ] else if (_task.hasImage) ...[
+              const SizedBox(height: TashilSpacing.md),
+              TaskImageGallery(
+                key: ValueKey(
+                  'view-$_imageViewEpoch-${_task.resolvedImagePaths.join(",")}',
+                ),
+                imagePaths: _task.resolvedImagePaths,
+                taskId: _task.uid,
+                organizationId: widget.organizationId,
+              ),
+            ],
+            if (_task.isEdited && !_isEditing) ...[
+              const SizedBox(height: TashilSpacing.sm),
+              const TaskEditedLabel(),
+            ],
+            ..._buildProofSection(l10n, theme),
+            const SizedBox(height: TashilSpacing.md),
+            _buildField(
+              label: l10n.taskPriority,
+              child: _isEditing
+                  ? ButtonGroup<TaskPriority>(
+                      key: const Key('taskPriorityGroup'),
+                      variant: ButtonGroupVariant.connected,
+                      expand: true,
+                      selected: {_currentPriority},
+                      onSelectionChanged: (v) =>
+                          setState(() => _currentPriority = v.first),
+                      items: [
+                        for (final p in TaskPriority.values)
+                          ButtonGroupItem(
+                            value: p,
+                            label: _getPriorityName(l10n, p),
                           ),
-                  ),
-                  const SizedBox(height: TashilSpacing.md),
-                  _buildField(
-                    label: l10n.taskDescription,
-                    child: _isEditing
-                        ? TextFormField(
-                            controller: _descriptionController,
-                            minLines: 3,
-                            maxLines: null,
-                            decoration: InputDecoration(
-                              border: const OutlineInputBorder(),
-                              hintText: l10n.taskDescription,
-                            ),
-                            keyboardType: TextInputType.multiline,
-                          )
-                        : _readOnly(
-                            theme,
-                            Text(
-                              _task.description,
-                              style: theme.textTheme.bodyLarge,
-                              textDirection: Bidi.hasAnyRtl(_task.description)
-                                  ? TextDirection.rtl
-                                  : TextDirection.ltr,
-                            ),
+                      ],
+                    )
+                  : _readOnly(
+                      theme,
+                      Row(
+                        children: [
+                          _getPriorityIcon(
+                            _currentPriority,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
-                  ),
-                  if (_isEditing && _isSender) ...[
-                    const SizedBox(height: TashilSpacing.md),
-                    TaskImagePickerList(
-                      organizationId: widget.organizationId,
-                      companyId: _task.companyId,
-                      initialPaths: _editPaths,
-                      initialTaskId: _task.uid,
-                      deleteStorageImmediately: false,
-                      onChanged: (paths) {
-                        final previous = _editPaths.toSet();
-                        setState(() => _editPaths = paths);
-                        for (final path in paths) {
-                          if (!previous.contains(path) &&
-                              !_task.resolvedImagePaths.contains(path)) {
-                            _sessionUploads.add(path);
-                          }
-                        }
-                        // Drop an uncommitted replacement that was swapped
-                        // out before Save. Never delete a saved original.
-                        final keep = paths.toSet().union(
-                          _task.resolvedImagePaths.toSet(),
-                        );
-                        final leftover = [
-                          for (final path in previous)
-                            if (!keep.contains(path) &&
-                                _sessionUploads.contains(path))
-                              path,
-                        ];
-                        for (final path in leftover) {
-                          TaskImageStorage().deleteQuietly(path);
-                          _sessionUploads.remove(path);
-                        }
+                          const SizedBox(width: TashilSpacing.md),
+                          Text(
+                            _getPriorityName(l10n, _currentPriority),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+            const SizedBox(height: TashilSpacing.md),
+            _buildField(
+              label: l10n.taskStatus,
+              child: _isEditing || !widget.isAdmin
+                  ? ButtonGroup<TaskStatus>(
+                      key: const Key('taskStatusGroup'),
+                      variant: ButtonGroupVariant.connected,
+                      expand: true,
+                      selected: {_currentStatus},
+                      onSelectionChanged: (v) =>
+                          setState(() => _currentStatus = v.first),
+                      items: [
+                        for (final st in TaskStatus.values)
+                          ButtonGroupItem(
+                            value: st,
+                            label: _getStatusName(l10n, st),
+                          ),
+                      ],
+                    )
+                  : _readOnly(
+                      theme,
+                      Row(
+                        children: [
+                          _getStatusIcon(
+                            _currentStatus,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: TashilSpacing.md),
+                          Text(
+                            _getStatusName(l10n, _currentStatus),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+            const SizedBox(height: TashilSpacing.md),
+            _buildField(
+              label: l10n.taskDueDate,
+              child: _isEditing
+                  ? DateField(
+                      key: const Key('taskDueDateField'),
+                      label: l10n.taskDueDate,
+                      value: _dueDate,
+                      firstDate: DateUtils.dateOnly(DateTime.now()),
+                      lastDate: DateTime(2101),
+                      onChanged: (d) {
+                        if (d != null) setState(() => _dueDate = d);
                       },
-                      onUploadingChanged: (v) =>
-                          setState(() => _imageUploading = v),
-                    ),
-                  ] else if (_task.hasImage) ...[
-                    const SizedBox(height: TashilSpacing.md),
-                    TaskImageGallery(
-                      key: ValueKey(
-                        'view-$_imageViewEpoch-${_task.resolvedImagePaths.join(",")}',
-                      ),
-                      imagePaths: _task.resolvedImagePaths,
-                      taskId: _task.uid,
-                      organizationId: widget.organizationId,
-                    ),
-                  ],
-                  if (_task.isEdited && !_isEditing) ...[
-                    const SizedBox(height: TashilSpacing.sm),
-                    const TaskEditedLabel(),
-                  ],
-                  ..._buildProofSection(l10n, theme),
-                  const SizedBox(height: TashilSpacing.md),
-                  _buildField(
-                    label: l10n.taskPriority,
-                    child: _isEditing
-                        ? ButtonGroup<TaskPriority>(
-                            key: const Key('taskPriorityGroup'),
-                            variant: ButtonGroupVariant.connected,
-                            expand: true,
-                            selected: {_currentPriority},
-                            onSelectionChanged: (v) =>
-                                setState(() => _currentPriority = v.first),
-                            items: [
-                              for (final p in TaskPriority.values)
-                                ButtonGroupItem(
-                                  value: p,
-                                  label: _getPriorityName(l10n, p),
-                                ),
-                            ],
-                          )
-                        : _readOnly(
-                            theme,
-                            Row(
-                              children: [
-                                _getPriorityIcon(
-                                  _currentPriority,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: TashilSpacing.md),
-                                Text(
-                                  _getPriorityName(l10n, _currentPriority),
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ],
-                            ),
+                    )
+                  : _readOnly(
+                      theme,
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_month_rounded,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
-                  ),
-                  const SizedBox(height: TashilSpacing.md),
-                  _buildField(
-                    label: l10n.taskStatus,
-                    child: _isEditing || !widget.isAdmin
-                        ? ButtonGroup<TaskStatus>(
-                            key: const Key('taskStatusGroup'),
-                            variant: ButtonGroupVariant.connected,
-                            expand: true,
-                            selected: {_currentStatus},
-                            onSelectionChanged: (v) =>
-                                setState(() => _currentStatus = v.first),
-                            items: [
-                              for (final st in TaskStatus.values)
-                                ButtonGroupItem(
-                                  value: st,
-                                  label: _getStatusName(l10n, st),
-                                ),
-                            ],
-                          )
-                        : _readOnly(
-                            theme,
-                            Row(
-                              children: [
-                                _getStatusIcon(
-                                  _currentStatus,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: TashilSpacing.md),
-                                Text(
-                                  _getStatusName(l10n, _currentStatus),
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                              ],
-                            ),
+                          const SizedBox(width: TashilSpacing.md),
+                          Text(
+                            DateFormat.yMMMMd(
+                              Localizations.localeOf(context).toLanguageTag(),
+                            ).format(_dueDate),
+                            style: theme.textTheme.bodyLarge,
                           ),
-                  ),
-                  const SizedBox(height: TashilSpacing.md),
-                  _buildField(
-                    label: l10n.taskDueDate,
-                    child: _isEditing
-                        ? DateField(
-                            key: const Key('taskDueDateField'),
-                            label: l10n.taskDueDate,
-                            value: _dueDate,
-                            firstDate: DateUtils.dateOnly(DateTime.now()),
-                            lastDate: DateTime(2101),
-                            onChanged: (d) {
-                              if (d != null) setState(() => _dueDate = d);
-                            },
-                          )
-                        : _readOnly(
-                            theme,
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.calendar_month_rounded,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: TashilSpacing.md),
-                                Text(
-                                  DateFormat.yMMMMd(
-                                    Localizations.localeOf(context)
-                                        .toLanguageTag(),
-                                  ).format(_dueDate),
-                                  style: theme.textTheme.bodyLarge,
-                                ),
-                              ],
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: TashilSpacing.md),
-                  _buildField(
-                    label: l10n.notes,
-                    child: _isEditing || !widget.isAdmin
-                        ? TextFormField(
-                            controller: _notesController,
-                            minLines: 2,
-                            maxLines: null,
-                            decoration: InputDecoration(
-                              border: const OutlineInputBorder(),
-                              hintText: l10n.notesHint,
-                            ),
-                            keyboardType: TextInputType.multiline,
-                          )
-                        : _task.notes != null && _task.notes!.isNotEmpty
-                        ? _readOnly(
-                            theme,
-                            Text(
-                              _task.notes!,
-                              textDirection: Bidi.hasAnyRtl(_task.notes!)
-                                  ? TextDirection.rtl
-                                  : TextDirection.ltr,
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  const SizedBox(height: TashilSpacing.lg),
-                  if (!widget.isAdmin)
-                    if (_currentStatus != _task.status)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: () => _saveChanges(context),
-                          child: Text(l10n.saveChanges),
-                        ),
-                      )
-                    else if (_currentStatus != TaskStatus.completed &&
-                        _currentStatus != TaskStatus.cancelled)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          key: const Key('taskCompleteButton'),
-                          onPressed: () {
-                            setState(() {
-                              _currentStatus = TaskStatus.completed;
-                            });
-                            _saveChanges(context);
-                          },
-                          icon: const Icon(Icons.check_circle_outline_rounded),
-                          label: Text(l10n.complete),
-                        ),
-                      ),
-                  if (_canEditOwnProofs &&
-                      _proofsChanged &&
-                      !_proofUploading) ...[
-                    const SizedBox(height: TashilSpacing.md),
-                    FilledButton.tonalIcon(
-                      onPressed: () => _saveChanges(context),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: Text(l10n.taskProofSave),
-                    ),
-                  ],
-                  if (_isSender && !_isEditing) ...[
-                    const SizedBox(height: TashilSpacing.lg),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _confirmDelete(context),
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        label: Text(l10n.deleteTask),
+                        ],
                       ),
                     ),
-                  ],
-                ],
+            ),
+            const SizedBox(height: TashilSpacing.md),
+            _buildField(
+              label: l10n.notes,
+              child: _isEditing || !widget.isAdmin
+                  ? TextFormField(
+                      controller: _notesController,
+                      minLines: 2,
+                      maxLines: null,
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        hintText: l10n.notesHint,
+                      ),
+                      keyboardType: TextInputType.multiline,
+                    )
+                  : _task.notes != null && _task.notes!.isNotEmpty
+                  ? _readOnly(
+                      theme,
+                      Text(
+                        _task.notes!,
+                        textDirection: Bidi.hasAnyRtl(_task.notes!)
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            const SizedBox(height: TashilSpacing.lg),
+            if (!widget.isAdmin)
+              if (_currentStatus != _task.status)
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => _saveChanges(context),
+                    child: Text(l10n.saveChanges),
+                  ),
+                )
+              else if (_currentStatus != TaskStatus.completed &&
+                  _currentStatus != TaskStatus.cancelled)
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('taskCompleteButton'),
+                    onPressed: () {
+                      setState(() {
+                        _currentStatus = TaskStatus.completed;
+                      });
+                      _saveChanges(context);
+                    },
+                    icon: const Icon(Icons.check_circle_outline_rounded),
+                    label: Text(l10n.complete),
+                  ),
+                ),
+            if (_canEditOwnProofs && _proofsChanged && !_proofUploading) ...[
+              const SizedBox(height: TashilSpacing.md),
+              FilledButton.tonalIcon(
+                onPressed: () => _saveChanges(context),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(l10n.taskProofSave),
               ),
-            );
+            ],
+            if (_isSender && !_isEditing) ...[
+              const SizedBox(height: TashilSpacing.lg),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _confirmDelete(context),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: Text(l10n.deleteTask),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   /// A read-only value on the screen's one card style (TAS-356).
@@ -1414,7 +1442,9 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
                           setModalState(() => isDeleting = false);
                           showTashilSnackBar(
                             context,
-                            l10n.taskDeleteFailed(reportProblemCode(e, st, 'taskDelete')),
+                            l10n.taskDeleteFailed(
+                              reportProblemCode(e, st, 'taskDelete'),
+                            ),
                           );
                         }
                       }

@@ -8,7 +8,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("crypto");
-const admin = require("../../functions/node_modules/firebase-admin");
+const {deleteApp, getApps} = require("../../functions/node_modules/firebase-admin/lib/app");
+const {getFirestore, Timestamp} = require("../../functions/node_modules/firebase-admin/lib/firestore");
 
 process.env.HOLDS_AUTHORITY_MODE = "authoritative";
 const SECRET = "test-hmac-secret-not-real";
@@ -41,8 +42,8 @@ test.before(async () => {
   paymob = require("../../functions/lib/paymob_subscription.js");
   hmac = require("../../functions/lib/paymob_hmac.js");
   jobs = require("../../functions/lib/subscription_jobs.js");
-  db = admin.firestore();
-  const T = admin.firestore.Timestamp;
+  db = getFirestore();
+  const T = Timestamp;
   await db.doc("users/sup590").set({role: "supervisor", organizationUID: "o590", companyUID: "c590"});
   await db.doc("organizations/o590").set({name: "O590"});
   await db.doc("organizations/o590/companies/c590").set({name: "C590"});
@@ -59,7 +60,7 @@ test.before(async () => {
     fee: 416.67, remainingMonths: 5, quotedAt: T.fromDate(AT), createdAt: T.fromDate(AT)});
   await jobs.quoteSubscriptionRequest(db, "ren590", AT);
 });
-test.after(async () => { await Promise.all(admin.apps.map((a) => a && a.delete())); });
+test.after(async () => { await Promise.all(getApps().map((a) => deleteApp(a))); });
 
 test("a wrong HMAC is refused with 401 and changes nothing", async () => {
   const r = await hook({id: 9001}, "0".repeat(128));

@@ -114,10 +114,7 @@ void main() {
         subscriptionDecisionFailureText(_en, f, fallback: 'X'),
         _en.dsrFailFollowUp,
       );
-      expect(
-        subscriptionDecisionFailureText(_ar, f, fallback: 'X'),
-        f.message,
-      );
+      expect(subscriptionDecisionFailureText(_ar, f, fallback: 'X'), f.message);
     });
   });
 
@@ -169,24 +166,27 @@ void main() {
       );
     });
 
-    test('reject of a missing request: rejectFailed, no exception text', () async {
-      final result = await repo.rejectSubscriptionRequest(
-        request: _req({}),
-        reason: 'Bad photo',
-        reviewerUid: 'seed-fake-tas838-sa',
-        reviewerName: 'Fake Admin',
-      );
-      final f = result.fold((f) => f as SubscriptionDecisionFailure, (_) {
-        throw StateError('expected a failure');
-      });
-      expect(f.reason, SubscriptionDecisionReason.rejectFailed);
-      expect(f.message, 'فشل رفض الطلب. حاول مرة أخرى.');
-    });
+    test(
+      'reject of a missing request: rejectFailed, no exception text',
+      () async {
+        final result = await repo.rejectSubscriptionRequest(
+          request: _req({}),
+          reason: 'Bad photo',
+          reviewerUid: 'seed-fake-tas838-sa',
+          reviewerName: 'Fake Admin',
+        );
+        final f = result.fold((f) => f as SubscriptionDecisionFailure, (_) {
+          throw StateError('expected a failure');
+        });
+        expect(f.reason, SubscriptionDecisionReason.rejectFailed);
+        expect(f.message, 'فشل رفض الطلب. حاول مرة أخرى.');
+      },
+    );
 
     test('delete callable crash: deleteFailed, no exception text', () async {
-      when(() => callable.call<dynamic>(any())).thenThrow(
-        StateError('socket closed: secret-path/abc'),
-      );
+      when(
+        () => callable.call<dynamic>(any()),
+      ).thenThrow(StateError('socket closed: secret-path/abc'));
       final f = await approve(_req({'requestType': 'delete_delegate'}));
       expect(f.reason, SubscriptionDecisionReason.deleteFailed);
       expect(f.message, isNot(contains('socket')));

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/messages/delegate_problem.dart';
 import 'package:delegate_app/core/messages/delegate_messages.dart';
 import 'package:delegate_app/core/attendance/attendance_branch_ref.dart';
@@ -931,7 +932,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     } on FirebaseException catch (e) {
       throwFirestoreFailure(e, 'فشل في البحث عن جلسة الحضور النشطة.');
     } on TimeoutException {
-      throwTimeoutFailure('انتهت مهلة الاتصال بالخادم.');
+      // TAS-1093: the default text, in the app language.
+      throwTimeoutFailure();
     } catch (_) {
       throwUnexpectedFailure();
     }
@@ -1206,6 +1208,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     double? lng,
     bool closedDocBlocks = false,
   }) async {
+    // TAS-850: no delegate_tracking write without GPS consent.
+    if (!EmployeeConsentGate.allowsTracking()) {
+      return _TrackingSessionWrite.skipped;
+    }
     final base = await _trackingSessionBase(
       userId: delegateId,
       companyId: companyId,
@@ -1276,6 +1282,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     required String delegateId,
     required String attendanceId,
   }) async {
+    // TAS-850: no delegate_tracking write without GPS consent.
+    if (!EmployeeConsentGate.allowsTracking()) return null;
     try {
       if (attendanceId.isEmpty) return null;
       final snap = await firestore
@@ -1801,6 +1809,8 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     required double long,
     required DateTime time,
   }) async {
+    // TAS-850: no delegate_tracking write without GPS consent.
+    if (!EmployeeConsentGate.allowsTracking()) return;
     try {
       final base = await _trackingSessionBase(
         userId: userId,

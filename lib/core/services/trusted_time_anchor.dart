@@ -165,7 +165,9 @@ TrustedNow decideTrustedNow({
 }) {
   DateTime utc(int ms) => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
   if (syncedThisRun) {
-    if (bootAtSyncMs != null && bootNowMs != null && bootNowMs >= bootAtSyncMs) {
+    if (bootAtSyncMs != null &&
+        bootNowMs != null &&
+        bootNowMs >= bootAtSyncMs) {
       return TrustedNow(
         at: utc(baseServerMs + (bootNowMs - bootAtSyncMs)),
         trusted: true,

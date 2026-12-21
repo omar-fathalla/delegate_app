@@ -7,6 +7,8 @@
  *     --project demo-tas743 "node --test functions/test/deleted_delegate_requests.emulator.test.js"
  *   (or: npm run test:e2e:tas860-deleted-requests)
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -19,11 +21,10 @@ const NID2 = "29001010107432";
 
 test("deleting the last copy frees the national ID; paid and approved requests keep their status",
   {skip: !live}, async () => {
-    const admin = require("firebase-admin");
-    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas743"});
+    if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas743"});
     const {checkDelegateDuplicate} = require("../lib/check_delegate_duplicate");
     const {onDelegateLinkDeleted} = require("../lib/delegate_link_deleted");
-    const db = admin.firestore();
+    const db = getFirestore();
 
     await db.doc("users/hr743").set({role: "hr", organizationUID: ORG, companyUID: CO});
     const call = (nationalId) => checkDelegateDuplicate.run({nationalId, companyUID: CO}, {
@@ -132,12 +133,10 @@ test("deleting the last copy frees the national ID; paid and approved requests k
 // the ones about this delegate or about nobody, made before the delete.
 test("TAS-860: requests found by national ID / phone are closed, never deleted; other people's are left alone",
   {skip: !live}, async () => {
-    const admin = require("firebase-admin");
-    if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas743"});
+    if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas743"});
     const {checkDelegateDuplicate} = require("../lib/check_delegate_duplicate");
     const {onDelegateLinkDeleted} = require("../lib/delegate_link_deleted");
-    const db = admin.firestore();
-    const {Timestamp} = admin.firestore;
+    const db = getFirestore();
 
     const CO860 = "seed-fake-tas860-co";
     const CO_OTHER = "seed-fake-tas860-co-other";

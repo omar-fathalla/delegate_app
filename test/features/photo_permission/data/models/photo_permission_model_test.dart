@@ -88,24 +88,30 @@ void main() {
   });
 
   group('toJson / fromJson / fromEntity', () {
-    test('should round-trip through toJson and fromJson for SharedPreferences cache', () {
-      final jsonMap = tModel.toJson();
-      final restored = PhotoPermissionModel.fromJson(jsonMap);
+    test(
+      'should round-trip through toJson and fromJson for SharedPreferences cache',
+      () {
+        final jsonMap = tModel.toJson();
+        final restored = PhotoPermissionModel.fromJson(jsonMap);
 
-      expect(restored.uid, equals(tModel.uid));
-      expect(restored.organizationUID, equals(tModel.organizationUID));
-      expect(restored.companyUID, equals(tModel.companyUID));
-      expect(restored.companyName, equals(tModel.companyName));
-      expect(restored.companyCode, equals(tModel.companyCode));
-      expect(restored.branchIds, equals(tModel.branchIds));
-      expect(restored.branchNames, equals(tModel.branchNames));
-      expect(restored.startDate, equals(tModel.startDate));
-      expect(restored.endDate, equals(tModel.endDate));
-      expect(restored.status, equals(tModel.status));
-      expect(restored.requestedBy, equals(tModel.requestedBy));
-      expect(restored.approvedBy, equals(tModel.approvedBy));
-      expect(restored.isSupervisorEnabled, equals(tModel.isSupervisorEnabled));
-    });
+        expect(restored.uid, equals(tModel.uid));
+        expect(restored.organizationUID, equals(tModel.organizationUID));
+        expect(restored.companyUID, equals(tModel.companyUID));
+        expect(restored.companyName, equals(tModel.companyName));
+        expect(restored.companyCode, equals(tModel.companyCode));
+        expect(restored.branchIds, equals(tModel.branchIds));
+        expect(restored.branchNames, equals(tModel.branchNames));
+        expect(restored.startDate, equals(tModel.startDate));
+        expect(restored.endDate, equals(tModel.endDate));
+        expect(restored.status, equals(tModel.status));
+        expect(restored.requestedBy, equals(tModel.requestedBy));
+        expect(restored.approvedBy, equals(tModel.approvedBy));
+        expect(
+          restored.isSupervisorEnabled,
+          equals(tModel.isSupervisorEnabled),
+        );
+      },
+    );
 
     test('fromEntity should preserve all entity fields', () {
       final entity = PhotoPermission(

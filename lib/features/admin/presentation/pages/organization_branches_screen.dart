@@ -77,10 +77,12 @@ class _OrganizationBranchesScreenState
             MaterialPageRoute(
               builder: (_) => AddBranchScreen(
                 showAppBar: true,
-                initialOrganizationUID:
-                    widget.isUnassigned ? null : widget.organizationUID,
-                initialOrganizationName:
-                    widget.isUnassigned ? null : widget.organizationName,
+                initialOrganizationUID: widget.isUnassigned
+                    ? null
+                    : widget.organizationUID,
+                initialOrganizationName: widget.isUnassigned
+                    ? null
+                    : widget.organizationName,
               ),
             ),
           );
@@ -105,7 +107,11 @@ class _OrganizationBranchesScreenState
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline_rounded, size: 48, color: colorScheme.error),
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 48,
+                    color: colorScheme.error,
+                  ),
                   const SizedBox(height: 16),
                   Text(state.message, textAlign: TextAlign.center),
                   const SizedBox(height: 16),
@@ -124,8 +130,7 @@ class _OrganizationBranchesScreenState
             final allBranches = state.branches.cast<BranchModel>();
             if (widget.isUnassigned) {
               orgBranches = allBranches.where((b) {
-                return b.organizationUID == null ||
-                    b.organizationUID!.isEmpty;
+                return b.organizationUID == null || b.organizationUID!.isEmpty;
               }).toList();
             } else {
               orgBranches = allBranches.where((b) {
@@ -140,8 +145,8 @@ class _OrganizationBranchesScreenState
           final filteredBranches = orgBranches.where((branch) {
             if (_searchQuery.isEmpty) return true;
             return branch.branchName.toLowerCase().contains(
-                  _searchQuery.toLowerCase(),
-                );
+              _searchQuery.toLowerCase(),
+            );
           }).toList();
 
           return RefreshIndicator(
@@ -252,22 +257,20 @@ class _OrganizationBranchesScreenState
                                       const SizedBox(height: 12),
                                       FilledButton.tonalIcon(
                                         onPressed: () async {
-                                          final bloc =
-                                              context.read<BranchBloc>();
+                                          final bloc = context
+                                              .read<BranchBloc>();
                                           await Navigator.of(context).push(
                                             MaterialPageRoute(
                                               builder: (_) => AddBranchScreen(
                                                 showAppBar: true,
                                                 initialOrganizationUID:
                                                     widget.isUnassigned
-                                                        ? null
-                                                        : widget
-                                                            .organizationUID,
+                                                    ? null
+                                                    : widget.organizationUID,
                                                 initialOrganizationName:
                                                     widget.isUnassigned
-                                                        ? null
-                                                        : widget
-                                                            .organizationName,
+                                                    ? null
+                                                    : widget.organizationName,
                                               ),
                                             ),
                                           );

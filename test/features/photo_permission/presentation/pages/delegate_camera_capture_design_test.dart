@@ -22,7 +22,10 @@ class _MockPhotoBloc
 
 class _FakePhotoEvent extends Fake implements PhotoPermissionEvent {}
 
-Delegate _user({UserRole role = UserRole.delegate, DelegatePosition position = DelegatePosition.promoter}) => Delegate(
+Delegate _user({
+  UserRole role = UserRole.delegate,
+  DelegatePosition position = DelegatePosition.promoter,
+}) => Delegate(
   uid: 'seed-fake-u',
   firstName: 'مستخدم',
   middleName: '',
@@ -77,7 +80,11 @@ void main() {
 
   Future<AppLocalizations> pump(WidgetTester t, PhotoPermissionState s) async {
     final bloc = _MockPhotoBloc();
-    whenListen(bloc, const Stream<PhotoPermissionState>.empty(), initialState: s);
+    whenListen(
+      bloc,
+      const Stream<PhotoPermissionState>.empty(),
+      initialState: s,
+    );
     t.view.physicalSize = const Size(420, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -97,20 +104,38 @@ void main() {
     return lookupAppLocalizations(const Locale('ar'));
   }
 
-  testWidgets('step 1: chain, then branch; step 2 waits for a branch', (t) async {
+  testWidgets('step 1: chain, then branch; step 2 waits for a branch', (
+    t,
+  ) async {
     final l10n = await pump(
       t,
-      OngoingPermissionsLoaded(permissions: [_perm(['فرع أ', 'فرع ب'])]),
+      OngoingPermissionsLoaded(
+        permissions: [
+          _perm(['فرع أ', 'فرع ب']),
+        ],
+      ),
     );
     expect(find.byKey(const Key('photo_chain_menu')), findsOneWidget);
     expect(find.text(l10n.captureStepPlace), findsOneWidget);
     expect(find.text(l10n.captureStepPhotos), findsOneWidget);
-    expect(find.byKey(const Key('capture_choose_branch_first')), findsOneWidget);
+    expect(
+      find.byKey(const Key('capture_choose_branch_first')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('capture_first_photo')), findsNothing);
   });
 
-  testWidgets('one branch is picked by itself and the camera tile shows', (t) async {
-    await pump(t, OngoingPermissionsLoaded(permissions: [_perm(['فرع أ'])]));
+  testWidgets('one branch is picked by itself and the camera tile shows', (
+    t,
+  ) async {
+    await pump(
+      t,
+      OngoingPermissionsLoaded(
+        permissions: [
+          _perm(['فرع أ']),
+        ],
+      ),
+    );
     expect(find.byKey(const Key('capture_first_photo')), findsOneWidget);
   });
 

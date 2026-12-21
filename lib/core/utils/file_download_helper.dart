@@ -21,13 +21,12 @@ abstract class FileDownloadHelper {
     required String fileName,
     String mimeType = 'text/csv;charset=utf-8',
     String? shareText,
-  }) =>
-      downloadFileImpl(
-        bytes: bytes,
-        fileName: fileName,
-        mimeType: mimeType,
-        shareText: shareText,
-      );
+  }) => downloadFileImpl(
+    bytes: bytes,
+    fileName: fileName,
+    mimeType: mimeType,
+    shareText: shareText,
+  );
 
   static Future<void> downloadString({
     required String content,

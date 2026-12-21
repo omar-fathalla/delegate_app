@@ -125,7 +125,9 @@ class BranchPreferencesLoaded extends MarketingState {
   }) {
     return BranchPreferencesLoaded(
       favoriteBranches: favoriteBranches ?? this.favoriteBranches,
-      activeBranch: clearActiveBranch ? null : (activeBranch ?? this.activeBranch),
+      activeBranch: clearActiveBranch
+          ? null
+          : (activeBranch ?? this.activeBranch),
     );
   }
 }
@@ -139,6 +141,7 @@ class AllBranchesAttendanceLoaded extends MarketingState {
   final Map<String, List<Map<String, dynamic>>> data;
   final List<String> favoriteBranches;
   final Set<String> loadingBranches;
+
   /// True while profile enrichment is still in flight after first paint.
   final bool isEnriching;
 
@@ -183,7 +186,12 @@ class AllBranchesAttendanceLoaded extends MarketingState {
       isEnriching.hashCode;
 
   @override
-  List<Object?> get props => [data, favoriteBranches, loadingBranches, isEnriching];
+  List<Object?> get props => [
+    data,
+    favoriteBranches,
+    loadingBranches,
+    isEnriching,
+  ];
 }
 
 class AllBranchesAttendanceError extends MarketingState {
@@ -192,4 +200,3 @@ class AllBranchesAttendanceError extends MarketingState {
   @override
   List<Object?> get props => [message];
 }
-

@@ -40,9 +40,9 @@ void initPrivateLabelDependencies() {
       getProducts: sl(),
       getBranches: sl(),
       // Auto-upload offline documentation once the device is back online.
-      connectivityStream: Connectivity()
-          .onConnectivityChanged
-          .map((results) => results.any((r) => r != ConnectivityResult.none)),
+      connectivityStream: Connectivity().onConnectivityChanged.map(
+        (results) => results.any((r) => r != ConnectivityResult.none),
+      ),
     ),
   );
   sl.registerFactory(
@@ -57,10 +57,7 @@ void initPrivateLabelDependencies() {
     ),
   );
   sl.registerFactory(
-    () => PrivateLabelReportBloc(
-      getOrgMonthDays: sl(),
-      getBranches: sl(),
-    ),
+    () => PrivateLabelReportBloc(getOrgMonthDays: sl(), getBranches: sl()),
   );
 
   // Use cases
@@ -82,7 +79,10 @@ void initPrivateLabelDependencies() {
 
   // Repository (singleton: shares the in-flight sync guard across blocs).
   sl.registerLazySingleton<PrivateLabelRepository>(
-    () => PrivateLabelRepositoryImpl(remoteDataSource: sl(), localDataSource: sl()),
+    () => PrivateLabelRepositoryImpl(
+      remoteDataSource: sl(),
+      localDataSource: sl(),
+    ),
   );
 
   // Data sources

@@ -32,37 +32,37 @@ DelegateSubscriptionRequest _req(Map<String, dynamic> files) =>
     }, 'r1');
 
 Delegate _admin() => Delegate(
-      uid: 'sa1',
-      firstName: 'سوبر',
-      middleName: '',
-      lastName: '',
-      fullName: 'سوبر أدمن',
-      nationalityID: '',
-      motherName: '',
-      city: '',
-      phoneNumber: '01000000000',
-      gender: DelegateGender.male,
-      position: DelegatePosition.supervisor,
-      birthDate: DateTime(1990),
-      organizationUID: '',
-      organizationName: '',
-      companyUID: '',
-      companyName: '',
-      status: DelegateStatus.active,
-      delegatePublicId: '',
-      allReceiptCodes: const [],
-      createdAt: DateTime(2026),
-      createdBy: '',
-      hasPendingUpdate: false,
-      isDeductedFromCompany: false,
-      isPrinted: false,
-      isProfileComplete: true,
-      numberOfDocuments: 0,
-      paymentAmount: 0,
-      version: 1,
-      documents: const [],
-      role: UserRole.superAdmin,
-    );
+  uid: 'sa1',
+  firstName: 'سوبر',
+  middleName: '',
+  lastName: '',
+  fullName: 'سوبر أدمن',
+  nationalityID: '',
+  motherName: '',
+  city: '',
+  phoneNumber: '01000000000',
+  gender: DelegateGender.male,
+  position: DelegatePosition.supervisor,
+  birthDate: DateTime(1990),
+  organizationUID: '',
+  organizationName: '',
+  companyUID: '',
+  companyName: '',
+  status: DelegateStatus.active,
+  delegatePublicId: '',
+  allReceiptCodes: const [],
+  createdAt: DateTime(2026),
+  createdBy: '',
+  hasPendingUpdate: false,
+  isDeductedFromCompany: false,
+  isPrinted: false,
+  isProfileComplete: true,
+  numberOfDocuments: 0,
+  paymentAmount: 0,
+  version: 1,
+  documents: const [],
+  role: UserRole.superAdmin,
+);
 
 Future<void> _pump(WidgetTester tester, DelegateSubscriptionRequest r) async {
   final theme = await promoTestTheme();
@@ -94,22 +94,30 @@ void main() {
   setUp(SubscriptionCycleHelper.resetConfigForTest);
   tearDown(SubscriptionCycleHelper.resetConfigForTest);
 
-  testWidgets('receipt only: the receipt button shows, no empty ID buttons, approve shows',
-      (tester) async {
-    await _pump(tester, _req({'receiptImageUrl': 'https://cdn.example/r.jpg'}));
-    expect(tester.takeException(), isNull);
-    expect(_doc('receipt'), findsOneWidget);
-    expect(_doc('front'), findsNothing);
-    expect(_doc('back'), findsNothing);
-    expect(find.byTooltip('وجه البطاقة'), findsNothing);
-    expect(find.text('اعتماد المستندات'), findsOneWidget);
-  });
+  testWidgets(
+    'receipt only: the receipt button shows, no empty ID buttons, approve shows',
+    (tester) async {
+      await _pump(
+        tester,
+        _req({'receiptImageUrl': 'https://cdn.example/r.jpg'}),
+      );
+      expect(tester.takeException(), isNull);
+      expect(_doc('receipt'), findsOneWidget);
+      expect(_doc('front'), findsNothing);
+      expect(_doc('back'), findsNothing);
+      expect(find.byTooltip('وجه البطاقة'), findsNothing);
+      expect(find.text('اعتماد المستندات'), findsOneWidget);
+    },
+  );
 
   testWidgets('photo only: no ID card buttons', (tester) async {
-    await _pump(tester, _req({
-      'docKeys': ['personalPhoto'],
-      'profileImageUrl': 'https://cdn.example/p.jpg',
-    }));
+    await _pump(
+      tester,
+      _req({
+        'docKeys': ['personalPhoto'],
+        'profileImageUrl': 'https://cdn.example/p.jpg',
+      }),
+    );
     expect(tester.takeException(), isNull);
     expect(_doc('photo'), findsOneWidget);
     expect(find.byTooltip('وجه البطاقة'), findsNothing);
@@ -118,11 +126,14 @@ void main() {
   });
 
   testWidgets('ID front and back both show', (tester) async {
-    await _pump(tester, _req({
-      'docKeys': ['nationalityId'],
-      'nationalIdFrontUrl': 'https://cdn.example/f.jpg',
-      'nationalIdBackUrl': 'https://cdn.example/b.jpg',
-    }));
+    await _pump(
+      tester,
+      _req({
+        'docKeys': ['nationalityId'],
+        'nationalIdFrontUrl': 'https://cdn.example/f.jpg',
+        'nationalIdBackUrl': 'https://cdn.example/b.jpg',
+      }),
+    );
     expect(_doc('front'), findsOneWidget);
     expect(_doc('back'), findsOneWidget);
   });

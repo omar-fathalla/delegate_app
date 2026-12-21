@@ -23,9 +23,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(AuthInitial());
-    registerFallbackValue(
-      const LoginRequested(phoneNumber: '', password: ''),
-    );
+    registerFallbackValue(const LoginRequested(phoneNumber: '', password: ''));
   });
 
   setUp(() async {

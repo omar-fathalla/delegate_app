@@ -74,8 +74,9 @@ class _HomeScreenState extends State<HomeScreen> {
             } else if (state is AttendanceCheckedIn) {
               AppSnackBar.showSuccess(context, l10n.checkedInSuccessfully);
               if (WebRuntimePolicy.liveTrackingEnabled) {
-                DelegateTrackingEngine()
-                    .startTrackingSession(delegateId: widget.delegate.uid);
+                DelegateTrackingEngine().startTrackingSession(
+                  delegateId: widget.delegate.uid,
+                );
               }
               context.read<AttendanceBloc>().add(
                 HistoryRequested(
@@ -107,8 +108,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 isTracking: () => DelegateTrackingEngine().isTracking,
                 liveTrackingEnabled: WebRuntimePolicy.liveTrackingEnabled,
               )) {
-                DelegateTrackingEngine()
-                    .startTrackingSession(delegateId: widget.delegate.uid);
+                DelegateTrackingEngine().startTrackingSession(
+                  delegateId: widget.delegate.uid,
+                );
               }
             }
 
@@ -126,64 +128,69 @@ class _HomeScreenState extends State<HomeScreen> {
                       isCheckedIn: isCheckedIn,
                       isLoading:
                           state is AttendanceLoading || _actionLock.isBusy,
-                      loadingLabel:
-                          _actionLock.isBusy ? l10n.attLocatingShort : null,
+                      loadingLabel: _actionLock.isBusy
+                          ? l10n.attLocatingShort
+                          : null,
                       onTap: () => _actionLock.run(
                         bloc: context.read<AttendanceBloc>(),
                         onChanged: () {
                           if (mounted) setState(() {});
                         },
                         action: () async {
-                        final position = await _getCurrentLocation(context);
-                        if (position == null || !context.mounted) return;
+                          final position = await _getCurrentLocation(context);
+                          if (position == null || !context.mounted) return;
 
-                        if (isCheckedIn) {
-                          final attendance = activeAttendance;
-                          if (attendance == null) return;
-                          if (!await confirmEarlyCheckOutIfNeeded(
-                            context,
-                            checkInTime: attendance.checkInTime,
-                            now: sl.isRegistered<TrustedTimeService>()
-                                ? sl<TrustedTimeService>().now
-                                : DateTime.now(),
-                          )) {
-                            return;
+                          if (isCheckedIn) {
+                            final attendance = activeAttendance;
+                            if (attendance == null) return;
+                            if (!await confirmEarlyCheckOutIfNeeded(
+                              context,
+                              checkInTime: attendance.checkInTime,
+                              now: sl.isRegistered<TrustedTimeService>()
+                                  ? sl<TrustedTimeService>().now
+                                  : DateTime.now(),
+                            )) {
+                              return;
+                            }
+                            if (!context.mounted) return;
+                            context.read<AttendanceBloc>().add(
+                              CheckOutRequested(
+                                attendanceId: attendance.id,
+                                userId: widget.delegate.uid,
+                                organizationId: widget.delegate.organizationUID,
+                                lat: position.latitude,
+                                long: position.longitude,
+                              ),
+                            );
+                          } else {
+                            final deviceInfoStr = await _getDeviceInfo();
+                            if (!context.mounted) return;
+                            context.read<AttendanceBloc>().add(
+                              CheckInRequested(
+                                userId: widget.delegate.uid,
+                                companyId: widget.delegate.companyUID,
+                                organizationId: widget.delegate.organizationUID,
+                                deviceInfo: deviceInfoStr,
+                                lat: position.latitude,
+                                long: position.longitude,
+                                branchName: 'الفرع الرئيسي',
+                                delegateName:
+                                    widget.delegate.fullName.isNotEmpty
+                                    ? widget.delegate.fullName
+                                    : null,
+                                phoneNumber:
+                                    widget.delegate.phoneNumber.isNotEmpty
+                                    ? widget.delegate.phoneNumber
+                                    : null,
+                                companyName:
+                                    widget.delegate.companyName.isNotEmpty
+                                    ? widget.delegate.companyName
+                                    : null,
+                                personalPhotoURL:
+                                    widget.delegate.personalPhotoForCopy,
+                              ),
+                            );
                           }
-                          if (!context.mounted) return;
-                          context.read<AttendanceBloc>().add(
-                            CheckOutRequested(
-                              attendanceId: attendance.id,
-                              userId: widget.delegate.uid,
-                              organizationId: widget.delegate.organizationUID,
-                              lat: position.latitude,
-                              long: position.longitude,
-                            ),
-                          );
-                        } else {
-                          final deviceInfoStr = await _getDeviceInfo();
-                          if (!context.mounted) return;
-                          context.read<AttendanceBloc>().add(
-                            CheckInRequested(
-                              userId: widget.delegate.uid,
-                              companyId: widget.delegate.companyUID,
-                              organizationId: widget.delegate.organizationUID,
-                              deviceInfo: deviceInfoStr,
-                              lat: position.latitude,
-                              long: position.longitude,
-                              branchName: 'الفرع الرئيسي',
-                              delegateName: widget.delegate.fullName.isNotEmpty
-                                  ? widget.delegate.fullName
-                                  : null,
-                              phoneNumber: widget.delegate.phoneNumber.isNotEmpty
-                                  ? widget.delegate.phoneNumber
-                                  : null,
-                              companyName: widget.delegate.companyName.isNotEmpty
-                                  ? widget.delegate.companyName
-                                  : null,
-                              personalPhotoURL: widget.delegate.personalPhotoForCopy,
-                            ),
-                          );
-                        }
                         },
                       ),
                     ),
@@ -301,10 +308,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (context.mounted) {
         // TAS-451 (3.5).
         await showDelegateMessage(
-            context,
-            DelegateMessage.fakeLocation,
-            canRetry: false,
-          );
+          context,
+          DelegateMessage.fakeLocation,
+          canRetry: false,
+        );
       }
       return null;
     }
@@ -348,9 +355,11 @@ class _DelegateTaskSummary extends StatelessWidget {
           return const TaskSummaryCard(tasks: []);
         }
 
-        final tasks = snapshot.data?.docs.map((doc) {
-          return TaskModel.fromFirestore(doc);
-        }).toList() ?? [];
+        final tasks =
+            snapshot.data?.docs.map((doc) {
+              return TaskModel.fromFirestore(doc);
+            }).toList() ??
+            [];
 
         return TaskSummaryCard(tasks: tasks);
       },

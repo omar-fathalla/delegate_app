@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 // names no chain and never shows the raw English exception text.
 void main() {
   FirebaseException fe(String code) => FirebaseException(
-        plugin: 'cloud_firestore',
-        code: code,
-        message: 'Missing or insufficient permissions.',
-      );
+    plugin: 'cloud_firestore',
+    code: code,
+    message: 'Missing or insufficient permissions.',
+  );
 
   test('permission-denied: support hint and code, no English text', () {
     final m = submitRequestBatchErrorMessage(fe('permission-denied'));

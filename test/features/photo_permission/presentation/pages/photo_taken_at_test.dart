@@ -40,7 +40,10 @@ void main() {
     final t = photoTakenAtNow();
     expect(t.trusted, isFalse);
     expect(t.at.isUtc, isTrue);
-    expect(t.at.difference(DateTime.now()).inSeconds.abs(), lessThanOrEqualTo(2));
+    expect(
+      t.at.difference(DateTime.now()).inSeconds.abs(),
+      lessThanOrEqualTo(2),
+    );
   });
 
   test('the stamp still reads Cairo wall time for the same instant', () {

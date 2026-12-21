@@ -27,11 +27,12 @@ part 'auth_state.dart';
 
 /// TAS-1040: starts the live status listener on a delegate's chain copy
 /// (test seam; the app uses [SessionManagementService.watchDelegateStatus]).
-typedef DelegateStatusWatch = void Function({
-  required Delegate delegate,
-  required void Function(String reason, DelegateMessage kind) onHeld,
-  void Function()? onMissing,
-});
+typedef DelegateStatusWatch =
+    void Function({
+      required Delegate delegate,
+      required void Function(String reason, DelegateMessage kind) onHeld,
+      void Function()? onMissing,
+    });
 
 void _watchDelegateStatus({
   required Delegate delegate,
@@ -106,14 +107,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   /// Test seams; default to the real services.
   final Future<SessionVerificationResult> Function(Delegate delegate)
-      sessionCheck;
+  sessionCheck;
   final Future<DeviceVerificationResult> Function(Delegate delegate)
-      deviceCheck;
+  deviceCheck;
 
   /// TAS-1040: saves the chain copy the session moved to, without creating
   /// a saved copy for a user who skipped «تذكرني» (`RefreshCachedDelegate`
   /// in DI). Null skips the save (older tests).
   final Future<void> Function(Delegate delegate)? refreshCachedDelegate;
+
+  /// TAS-946: on every [AuthUnauthenticated], drops the in-memory chain list
+  /// and a saved one no remembered user owns
+  /// (`AuthLocalDataSource.forgetUnsavedAllDelegates` in DI). Null skips it
+  /// (older tests).
+  final void Function()? forgetUnsavedAllDelegates;
 
   /// TAS-1040: the live status listener (test seam).
   final DelegateStatusWatch watchDelegate;
@@ -144,17 +151,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.hasAuthUser,
     this.authTokenRevoked,
     this.refreshCachedDelegate,
-    Future<SessionVerificationResult> Function(Delegate delegate)?
-        sessionCheck,
+    this.forgetUnsavedAllDelegates,
+    Future<SessionVerificationResult> Function(Delegate delegate)? sessionCheck,
     Future<DeviceVerificationResult> Function(Delegate delegate)? deviceCheck,
     DelegateStatusWatch? watchDelegate,
     Stream<Delegate>? sessionCopyChanges,
-  })  : watchDelegate = watchDelegate ?? _watchDelegateStatus,
-        sessionCheck = sessionCheck ??
-            ((d) => SessionManagementService.checkSessionStatus(delegate: d)),
-        deviceCheck = deviceCheck ??
-            ((d) => DeviceBindingService.verifyOrBindDevice(delegate: d)),
-        super(AuthInitial()) {
+  }) : watchDelegate = watchDelegate ?? _watchDelegateStatus,
+       sessionCheck =
+           sessionCheck ??
+           ((d) => SessionManagementService.checkSessionStatus(delegate: d)),
+       deviceCheck =
+           deviceCheck ??
+           ((d) => DeviceBindingService.verifyOrBindDevice(delegate: d)),
+       super(AuthInitial()) {
     on<LoginRequested>(_onLoginRequested);
     // restartable: a Retry while a check is in flight cancels the old
     // handler (its emits become no-ops) and runs a fresh one.
@@ -189,17 +198,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     // TAS-1040: a chain switch (by hand, by location, or its undo) moves
     // CurrentSession; the signed-in state and the live listener follow.
-    _sessionCopySub = (sessionCopyChanges ?? CurrentSession.changes).listen(
-      (copy) {
-        final current = state;
-        if (isClosed || _explicitLogout || current is! AuthAuthenticated) {
-          return;
-        }
-        if (_sameCopy(current.delegate, copy)) return;
-        add(AuthDelegateUpdated(copy));
-      },
-      onError: (_) {},
-    );
+    _sessionCopySub = (sessionCopyChanges ?? CurrentSession.changes).listen((
+      copy,
+    ) {
+      final current = state;
+      if (isClosed || _explicitLogout || current is! AuthAuthenticated) {
+        return;
+      }
+      if (_sameCopy(current.delegate, copy)) return;
+      add(AuthDelegateUpdated(copy));
+    }, onError: (_) {});
   }
 
   static bool _sameCopy(Delegate a, Delegate b) =>
@@ -387,6 +395,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       CurrentSession.set(next.delegate);
     } else if (next is AuthUnauthenticated) {
       CurrentSession.clear();
+      // TAS-946: also cleans a list an older build saved without «تذكرني»
+      // (auto-login found no saved user, so no logout ran).
+      try {
+        forgetUnsavedAllDelegates?.call();
+      } catch (_) {}
     }
   }
 
@@ -417,10 +430,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         if (failure is MfaRequiredFailure &&
             failure.pendingDelegates.isNotEmpty) {
           emit(
-            AuthMfaRequired(
-              challenge: failure,
-              rememberMe: event.rememberMe,
-            ),
+            AuthMfaRequired(challenge: failure, rememberMe: event.rememberMe),
           );
           return;
         }
@@ -586,7 +596,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ).ignore();
 
       emit(AuthAuthenticated(delegate: delegate));
-    _startHoldWatch(delegate);
+      _startHoldWatch(delegate);
       return;
     }
 
@@ -726,6 +736,23 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final result = await checkAutoLoginUseCase(NoParams());
     final delegate = result.fold((_) => null, (d) => d);
     if (delegate == null) {
+      // TAS-1073: nothing remembered («تذكرني» off) but Firebase still has a
+      // user from the last run: close it, so the next sign-in starts a new
+      // session and nothing keeps acting as the person who chose not to be
+      // remembered. Not on a cache read failure (Left): that proves nothing.
+      final check = hasAuthUser;
+      final cacheReadOk = result.isRight();
+      if (cacheReadOk && check != null) {
+        bool signedIn;
+        try {
+          signedIn = await check();
+        } catch (_) {
+          signedIn = false;
+        }
+        if (signedIn) {
+          return const _AutoLoginDecision(AuthUnauthenticated(), logout: true);
+        }
+      }
       return const _AutoLoginDecision(AuthUnauthenticated());
     }
     // A cached delegate session must not land on /home in the web build.

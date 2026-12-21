@@ -8,16 +8,14 @@ void main() {
   Widget createWidgetUnderTest(Company company) {
     return MaterialApp(
       home: Scaffold(
-        body: SingleChildScrollView(
-          child: CompanyResultCard(company: company),
-        ),
+        body: SingleChildScrollView(child: CompanyResultCard(company: company)),
       ),
     );
   }
 
   testWidgets('renders company details correctly', (tester) async {
     await initializeDateFormatting('en', null);
-    
+
     final company = Company(
       uid: 'comp1',
       name: 'Test Company',

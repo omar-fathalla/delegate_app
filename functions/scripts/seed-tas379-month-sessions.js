@@ -13,6 +13,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const PROJECT = "tashil-dev";
 const ORG = "org_dev_test";
 const CO = "co_dev_test";
@@ -41,10 +43,9 @@ async function main() {
     console.log(`dry run: would write ${plan.length} closed sessions for ${DEL} in November 2026`);
     return;
   }
-  const admin = require("firebase-admin");
-  admin.initializeApp({ projectId: PROJECT });
-  const db = admin.firestore();
-  const T = admin.firestore.Timestamp;
+  initializeApp({ projectId: PROJECT });
+  const db = getFirestore();
+  const T = Timestamp;
   const branch = (await db.doc(`organizations/${ORG}/branches/${BRANCH}`).get()).data() || {};
   const batch = db.batch();
   for (const [id, inAt, outAt] of plan) {

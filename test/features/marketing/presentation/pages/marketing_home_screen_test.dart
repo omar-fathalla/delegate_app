@@ -16,9 +16,14 @@ import 'package:delegate_app/features/marketing/data/datasources/marketing_remot
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 
-class MockFloorVerificationService extends Mock implements FloorVerificationService {}
-class MockBranchPreferenceService extends Mock implements BranchPreferenceService {}
-class MockMarketingRemoteDataSource extends Mock implements MarketingRemoteDataSource {}
+class MockFloorVerificationService extends Mock
+    implements FloorVerificationService {}
+
+class MockBranchPreferenceService extends Mock
+    implements BranchPreferenceService {}
+
+class MockMarketingRemoteDataSource extends Mock
+    implements MarketingRemoteDataSource {}
 
 DelegateModel _createDelegate({
   required UserRole role,
@@ -61,7 +66,7 @@ DelegateModel _createDelegate({
 
 Widget _buildTestApp(Widget child) {
   return MaterialApp(
-      theme: AppTheme.lightTheme(),
+    theme: AppTheme.lightTheme(),
     localizationsDelegates: const [
       AppLocalizations.delegate,
       GlobalMaterialLocalizations.delegate,
@@ -128,52 +133,65 @@ void main() {
     }
   });
 
-  testWidgets('MarketingHomeScreen renders Private Label shortcut card pointing to tab 3', (tester) async {
-    int? navigatedTab;
-    final delegate = _createDelegate(role: UserRole.marketing);
+  testWidgets(
+    'MarketingHomeScreen renders Private Label shortcut card pointing to tab 3',
+    (tester) async {
+      int? navigatedTab;
+      final delegate = _createDelegate(role: UserRole.marketing);
 
-    await tester.pumpWidget(_buildTestApp(MarketingHomeScreen(
-      delegate: delegate,
-      onNavigateTab: (tab) => navigatedTab = tab,
-    )));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _buildTestApp(
+          MarketingHomeScreen(
+            delegate: delegate,
+            onNavigateTab: (tab) => navigatedTab = tab,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    // Verify Welcome banner
-    expect(find.textContaining('أهلاً بك، رانيا'), findsOneWidget);
+      // Verify Welcome banner
+      expect(find.textContaining('أهلاً بك، رانيا'), findsOneWidget);
 
-    // Verify Private Label shortcut banner is rendered
-    // TAS-392: Private Label is one of the quick-access cards.
-    expect(find.text('Private Label'), findsOneWidget);
-    expect(
-      find.text('توثيق وتدقيق وتقارير'),
-      findsOneWidget,
-    );
+      // Verify Private Label shortcut banner is rendered
+      // TAS-392: Private Label is one of the quick-access cards.
+      expect(find.text('Private Label'), findsOneWidget);
+      expect(find.text('توثيق وتدقيق وتقارير'), findsOneWidget);
 
-    // Tap shortcut banner and verify navigation to tab 3 (PrivateLabelHubScreen)
-    await tester.ensureVisible(find.byKey(const Key('marketing_quick_private_label')));
-    await tester.tap(find.byKey(const Key('marketing_quick_private_label')));
-    await tester.pumpAndSettle();
-    expect(navigatedTab, equals(3));
+      // Tap shortcut banner and verify navigation to tab 3 (PrivateLabelHubScreen)
+      await tester.ensureVisible(
+        find.byKey(const Key('marketing_quick_private_label')),
+      );
+      await tester.tap(find.byKey(const Key('marketing_quick_private_label')));
+      await tester.pumpAndSettle();
+      expect(navigatedTab, equals(3));
 
-    // Verify old view-only card is NOT rendered directly on home
-    expect(find.text('كتالوج منتجات البرايفت ليبل'), findsNothing);
-  });
+      // Verify old view-only card is NOT rendered directly on home
+      expect(find.text('كتالوج منتجات البرايفت ليبل'), findsNothing);
+    },
+  );
 
-  testWidgets('MarketingHomeScreen quick action card "تسجيل مخالفة" exists and does not route to tab 3', (tester) async {
-    int? navigatedTab;
-    final delegate = _createDelegate(role: UserRole.marketing);
+  testWidgets(
+    'MarketingHomeScreen quick action card "تسجيل مخالفة" exists and does not route to tab 3',
+    (tester) async {
+      int? navigatedTab;
+      final delegate = _createDelegate(role: UserRole.marketing);
 
-    await tester.pumpWidget(_buildTestApp(MarketingHomeScreen(
-      delegate: delegate,
-      onNavigateTab: (tab) => navigatedTab = tab,
-    )));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _buildTestApp(
+          MarketingHomeScreen(
+            delegate: delegate,
+            onNavigateTab: (tab) => navigatedTab = tab,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('المخالفات'), findsOneWidget);
-    expect(find.text('تسجيل ومتابعة'), findsOneWidget);
+      expect(find.text('المخالفات'), findsOneWidget);
+      expect(find.text('تسجيل ومتابعة'), findsOneWidget);
 
-    // Navigated tab should remain null when tapping the penalties card
-    // (since it pushes CompanyPenaltiesSettingsPage rather than tab switching)
-    expect(navigatedTab, isNull);
-  });
+      // Navigated tab should remain null when tapping the penalties card
+      // (since it pushes CompanyPenaltiesSettingsPage rather than tab switching)
+      expect(navigatedTab, isNull);
+    },
+  );
 }

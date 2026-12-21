@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import {getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {cardsFrom, companySupervisorDocs, isDenial, parseScope} from "./supervisor_cards_logic";
 import {COMPANY_SUPERVISOR_ROLES} from "./branch_location_report_notify_logic";
@@ -27,7 +27,7 @@ export const getMySupervisorCards = functions
     }
     // Role filter in the query (Grok review 2): a company's users include its
     // delegates, so a limit before the role filter could drop the supervisor.
-    const users = admin.firestore().collection("users");
+    const users = getFirestore().collection("users");
     const [byUid, byId] = await Promise.all([
       users.where("companyUID", "==", scope.companyUID)
         .where("role", "in", COMPANY_SUPERVISOR_ROLES).limit(50).get(),

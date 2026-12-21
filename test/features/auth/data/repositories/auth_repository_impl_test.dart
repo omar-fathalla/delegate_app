@@ -19,12 +19,13 @@ class MockAuthRemoteDataSource implements AuthRemoteDataSource {
   Set<String>? refreshAllowedIds;
 
   @override
-  Future<DelegateProfilesRead> refreshDelegateProfiles(String phoneNumber) async =>
-      DelegateProfilesRead(
-        delegates: refreshResult,
-        fromServer: refreshFromServer,
-        allowedIds: refreshAllowedIds,
-      );
+  Future<DelegateProfilesRead> refreshDelegateProfiles(
+    String phoneNumber,
+  ) async => DelegateProfilesRead(
+    delegates: refreshResult,
+    fromServer: refreshFromServer,
+    allowedIds: refreshAllowedIds,
+  );
 
   @override
   Future<List<DelegateModel>> getDelegatesByPhone(String phoneNumber) {
@@ -111,6 +112,15 @@ class MockAuthLocalDataSource implements AuthLocalDataSource {
   List<DelegateModel> getCachedAllDelegatesData() {
     return cachedAllDelegates;
   }
+
+  // TAS-946: not used by the repository.
+  @override
+  Future<void> refreshCachedAllDelegatesData(
+    List<DelegateModel> delegates,
+  ) async {}
+
+  @override
+  void forgetUnsavedAllDelegates() {}
 }
 
 void main() {
@@ -162,14 +172,36 @@ void main() {
 
   // TAS-272: a delegate refreshes its own chains (staff lookup returned none).
   group('refreshDelegateProfiles', () {
-    test('returns the delegate copies, without suspended / rejected ones', () async {
-      final suspended = tDelegateModel.copyWith(uid: '2', organizationUID: 'org2', status: DelegateStatus.suspended);
-      final rejected = tDelegateModel.copyWith(uid: '3', organizationUID: 'org3', status: DelegateStatus.rejected);
-      final other = tDelegateModel.copyWith(uid: '4', organizationUID: 'org4');
-      mockRemoteDataSource.refreshResult = [tDelegateModel, suspended, rejected, other];
-      final result = await repository.refreshDelegateProfiles(tPhoneNumber);
-      result.fold((l) => fail('Should be right'), (r) => expect(r.delegates.map((d) => d.uid), ['1', '4']));
-    });
+    test(
+      'returns the delegate copies, without suspended / rejected ones',
+      () async {
+        final suspended = tDelegateModel.copyWith(
+          uid: '2',
+          organizationUID: 'org2',
+          status: DelegateStatus.suspended,
+        );
+        final rejected = tDelegateModel.copyWith(
+          uid: '3',
+          organizationUID: 'org3',
+          status: DelegateStatus.rejected,
+        );
+        final other = tDelegateModel.copyWith(
+          uid: '4',
+          organizationUID: 'org4',
+        );
+        mockRemoteDataSource.refreshResult = [
+          tDelegateModel,
+          suspended,
+          rejected,
+          other,
+        ];
+        final result = await repository.refreshDelegateProfiles(tPhoneNumber);
+        result.fold(
+          (l) => fail('Should be right'),
+          (r) => expect(r.delegates.map((d) => d.uid), ['1', '4']),
+        );
+      },
+    );
 
     // TAS-681: where the copies came from reaches the screen.
     test('passes on fromServer and the ids sign-in allowed', () async {
@@ -290,26 +322,29 @@ void main() {
   });
 
   group('logout', () {
-    test('signs out, clears push registration, and drops the cached delegate', () async {
-      mockLocalDataSource.cachedDelegate = tDelegateModel;
-      final clearedUsers = <String>[];
-      final loggingOut = AuthRepositoryImpl(
-        remoteDataSource: mockRemoteDataSource,
-        localDataSource: mockLocalDataSource,
-        clearPushRegistration: (userId) async {
-          clearedUsers.add(userId);
-        },
-      );
+    test(
+      'signs out, clears push registration, and drops the cached delegate',
+      () async {
+        mockLocalDataSource.cachedDelegate = tDelegateModel;
+        final clearedUsers = <String>[];
+        final loggingOut = AuthRepositoryImpl(
+          remoteDataSource: mockRemoteDataSource,
+          localDataSource: mockLocalDataSource,
+          clearPushRegistration: (userId) async {
+            clearedUsers.add(userId);
+          },
+        );
 
-      final result = await loggingOut.logout(userId: 'delegate-1');
+        final result = await loggingOut.logout(userId: 'delegate-1');
 
-      expect(result, const Right(null));
-      expect(mockRemoteDataSource.signOutCount, 1);
-      expect(clearedUsers, ['delegate-1']);
-      expect(mockLocalDataSource.clearCallCount, 1);
-      expect(mockLocalDataSource.cachedDelegate, isNull);
-      expect(mockLocalDataSource.cachedAllDelegates, isEmpty);
-    });
+        expect(result, const Right(null));
+        expect(mockRemoteDataSource.signOutCount, 1);
+        expect(clearedUsers, ['delegate-1']);
+        expect(mockLocalDataSource.clearCallCount, 1);
+        expect(mockLocalDataSource.cachedDelegate, isNull);
+        expect(mockLocalDataSource.cachedAllDelegates, isEmpty);
+      },
+    );
 
     test('still clears local state when Firebase sign-out throws', () async {
       mockLocalDataSource.cachedDelegate = tDelegateModel;
@@ -333,53 +368,69 @@ void main() {
       expect(mockLocalDataSource.cachedDelegate, isNull);
     });
 
-    test('marks the cache reset first and runs it last (TAS-240, TAS-241)', () async {
-      final order = <String>[];
-      final loggingOut = AuthRepositoryImpl(
-        remoteDataSource: mockRemoteDataSource,
-        localDataSource: mockLocalDataSource,
-        clearPushRegistration: (_) async => order.add('push'),
-        markFirestoreCacheReset: () async => order.add(
-          'mark:signOut=${mockRemoteDataSource.signOutCount}'
-          ',clear=${mockLocalDataSource.clearCallCount}',
-        ),
-        runFirestoreCacheReset: () async => order.add(
-          'run:signOut=${mockRemoteDataSource.signOutCount}'
-          ',clear=${mockLocalDataSource.clearCallCount}',
-        ),
-      );
+    test(
+      'marks the cache reset first and runs it last (TAS-240, TAS-241)',
+      () async {
+        final order = <String>[];
+        final loggingOut = AuthRepositoryImpl(
+          remoteDataSource: mockRemoteDataSource,
+          localDataSource: mockLocalDataSource,
+          clearPushRegistration: (_) async => order.add('push'),
+          markFirestoreCacheReset: () async => order.add(
+            'mark:signOut=${mockRemoteDataSource.signOutCount}'
+            ',clear=${mockLocalDataSource.clearCallCount}',
+          ),
+          runFirestoreCacheReset: () async => order.add(
+            'run:signOut=${mockRemoteDataSource.signOutCount}'
+            ',clear=${mockLocalDataSource.clearCallCount}',
+          ),
+        );
 
-      await loggingOut.logout(userId: 'delegate-1');
+        await loggingOut.logout(userId: 'delegate-1');
 
-      // Mark before the slow offline steps, so closing the app mid-logout
-      // keeps it; run after sign-out, when the login screen is already up.
-      expect(order, ['mark:signOut=0,clear=0', 'push', 'run:signOut=1,clear=1']);
-    });
+        // Mark before the slow offline steps, so closing the app mid-logout
+        // keeps it; run after sign-out, when the login screen is already up.
+        expect(order, [
+          'mark:signOut=0,clear=0',
+          'push',
+          'run:signOut=1,clear=1',
+        ]);
+      },
+    );
 
-    test('marks the reset even when push cleanup never finishes (TAS-241)', () async {
-      var marked = false;
-      final loggingOut = AuthRepositoryImpl(
-        remoteDataSource: mockRemoteDataSource,
-        localDataSource: mockLocalDataSource,
-        clearPushRegistration: (_) => Completer<void>().future,
-        markFirestoreCacheReset: () async => marked = true,
-      );
+    test(
+      'marks the reset even when push cleanup never finishes (TAS-241)',
+      () async {
+        var marked = false;
+        final loggingOut = AuthRepositoryImpl(
+          remoteDataSource: mockRemoteDataSource,
+          localDataSource: mockLocalDataSource,
+          clearPushRegistration: (_) => Completer<void>().future,
+          markFirestoreCacheReset: () async => marked = true,
+        );
 
-      unawaited(loggingOut.logout(userId: 'delegate-1'));
-      await Future<void>.delayed(Duration.zero);
+        unawaited(loggingOut.logout(userId: 'delegate-1'));
+        await Future<void>.delayed(Duration.zero);
 
-      expect(marked, isTrue);
-    });
+        expect(marked, isTrue);
+      },
+    );
 
-    test('a failing cache reset run does not fail the logout (TAS-240)', () async {
-      final loggingOut = AuthRepositoryImpl(
-        remoteDataSource: mockRemoteDataSource,
-        localDataSource: mockLocalDataSource,
-        runFirestoreCacheReset: () async => throw Exception('terminate'),
-      );
+    test(
+      'a failing cache reset run does not fail the logout (TAS-240)',
+      () async {
+        final loggingOut = AuthRepositoryImpl(
+          remoteDataSource: mockRemoteDataSource,
+          localDataSource: mockLocalDataSource,
+          runFirestoreCacheReset: () async => throw Exception('terminate'),
+        );
 
-      expect(await loggingOut.logout(userId: 'delegate-1'), const Right(null));
-    });
+        expect(
+          await loggingOut.logout(userId: 'delegate-1'),
+          const Right(null),
+        );
+      },
+    );
 
     test('a failing reset mark does not fail the logout (TAS-76)', () async {
       final loggingOut = AuthRepositoryImpl(
@@ -392,4 +443,3 @@ void main() {
     });
   });
 }
-

@@ -19,6 +19,7 @@ const {
   initializeTestEnvironment,
   assertFails,
   assertSucceeds,
+  assertDeniedByRule,
 } = require("./_rules_testing");
 
 const PROJECT_ID = "demo-tashil-rules";
@@ -1147,7 +1148,9 @@ describe("firestore tightened rules", () => {
   // delegate as one supervisor_<company> broadcast with createdBy.
   test("delegate can broadcast attendance and geofence alerts to its company's supervisors", async () => {
     const delegate = dbFor("del-1", DELEGATE);
-    for (const type of ["attendance_check_in", "mock_location_alert", "geofence_breach"]) {
+    // TAS-885: mock_location_alert is server-only (TAS-713), see the test below.
+    for (const type of ["attendance_check_in", "geofence_breach", "geofence_return",
+      "geofence_breach_offline_sync", "leave_request_submitted"]) {
       await assertSucceeds(delegate.collection("notifications").add({
         delegateUid: "supervisor_c1",
         createdBy: "del-1",
@@ -1166,6 +1169,24 @@ describe("firestore tightened rules", () => {
     // exists), the old no-createdBy shape and the delegateId-only audit log
     // are all denied today, but by the 1000-expression budget rather than a
     // cheap condition (TAS-105 / TAS-61), so a strict assertion would flake.
+  });
+
+  // TAS-885: the old app's fake-GPS alert shape is refused by the rule.
+  test("delegate cannot create a mock_location_alert (server-only, TAS-885)", async () => {
+    const delegate = dbFor("del-1", DELEGATE);
+    await assertDeniedByRule(delegate.collection("notifications").add({
+      delegateUid: "supervisor_c1",
+      createdBy: "del-1",
+      companyUID: "c1",
+      companyId: "c1",
+      organizationUID: "o1",
+      organizationId: "o1",
+      type: "mock_location_alert",
+      title: "t",
+      body: "b",
+      targetDelegateId: "del-1",
+      isRead: false,
+    }));
   });
 
   test("tracking audit log with delegateUid, companyUID and organizationUID is allowed", async () => {

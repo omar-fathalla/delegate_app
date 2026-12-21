@@ -39,10 +39,8 @@ Future<void> showPrivateLabelProductDetailsSheet({
   return showPrivateLabelSheet<void>(
     context: context,
     heightFactor: 0.72,
-    builder: (ctx, layout) => _ProductDetailsSheet(
-      layout: layout,
-      product: product,
-    ),
+    builder: (ctx, layout) =>
+        _ProductDetailsSheet(layout: layout, product: product),
   );
 }
 
@@ -118,17 +116,20 @@ class _CatalogSheetState extends State<_CatalogSheet> {
     final cs = theme.colorScheme;
 
     return BlocBuilder<PrivateLabelReviewBloc, PrivateLabelReviewState>(
-      buildWhen: (p, c) => p.products != c.products || p.isSavingProduct != c.isSavingProduct,
+      buildWhen: (p, c) =>
+          p.products != c.products || p.isSavingProduct != c.isSavingProduct,
       builder: (context, state) {
         final q = _searchCtrl.text.trim().toLowerCase();
         final products = q.isEmpty
             ? state.products
             : state.products
-                .where((p) =>
-                    p.name.toLowerCase().contains(q) ||
-                    (p.barcode ?? '').toLowerCase().contains(q) ||
-                    (p.category ?? '').toLowerCase().contains(q))
-                .toList();
+                  .where(
+                    (p) =>
+                        p.name.toLowerCase().contains(q) ||
+                        (p.barcode ?? '').toLowerCase().contains(q) ||
+                        (p.category ?? '').toLowerCase().contains(q),
+                  )
+                  .toList();
 
         return PrivateLabelSheetFrame(
           layout: widget.layout,
@@ -171,7 +172,9 @@ class _CatalogSheetState extends State<_CatalogSheet> {
                 leading: const Icon(Icons.search_rounded),
                 elevation: const WidgetStatePropertyAll(0),
                 backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerLow),
-                side: WidgetStatePropertyAll(BorderSide(color: cs.outlineVariant)),
+                side: WidgetStatePropertyAll(
+                  BorderSide(color: cs.outlineVariant),
+                ),
                 constraints: const BoxConstraints(minHeight: 44, maxHeight: 44),
               ),
               const SizedBox(height: 12),
@@ -180,11 +183,19 @@ class _CatalogSheetState extends State<_CatalogSheet> {
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Column(
                     children: [
-                      Icon(Icons.inventory_2_outlined, size: 44, color: cs.outline),
+                      Icon(
+                        Icons.inventory_2_outlined,
+                        size: 44,
+                        color: cs.outline,
+                      ),
                       const SizedBox(height: 8),
                       Text(
-                        state.products.isEmpty ? 'لسه مفيش منتجات في الكتالوج' : 'مفيش نتائج',
-                        style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                        state.products.isEmpty
+                            ? 'لسه مفيش منتجات في الكتالوج'
+                            : 'مفيش نتائج',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -223,7 +234,8 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final hasImage = product.imageUrl != null && product.imageUrl!.trim().isNotEmpty;
+    final hasImage =
+        product.imageUrl != null && product.imageUrl!.trim().isNotEmpty;
 
     return Material(
       color: cs.surfaceContainerLow,
@@ -243,11 +255,11 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
               GestureDetector(
                 onTap: hasImage
                     ? () => PrivateLabelZoomViewer.open(
-                          context,
-                          product.imageUrl!,
-                          'catalog_img_${product.id}_${product.name}',
-                          product.name,
-                        )
+                        context,
+                        product.imageUrl!,
+                        'catalog_img_${product.id}_${product.name}',
+                        product.name,
+                      )
                     : onTap,
                 child: Container(
                   width: 60,
@@ -255,7 +267,9 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: cs.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.5),
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: hasImage
@@ -266,11 +280,7 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                             isThumbnail: true,
                           ),
                         )
-                      : Icon(
-                          Icons.sell_rounded,
-                          size: 24,
-                          color: cs.primary,
-                        ),
+                      : Icon(Icons.sell_rounded, size: 24, color: cs.primary),
                 ),
               ),
               const SizedBox(width: 12),
@@ -287,7 +297,9 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: product.isActive ? cs.onSurface : cs.onSurfaceVariant,
+                              color: product.isActive
+                                  ? cs.onSurface
+                                  : cs.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -299,9 +311,13 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (product.barcode != null && product.barcode!.isNotEmpty)
+                        if (product.barcode != null &&
+                            product.barcode!.isNotEmpty)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: cs.surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(8),
@@ -309,7 +325,11 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.qr_code_rounded, size: 13, color: cs.onSurfaceVariant),
+                                Icon(
+                                  Icons.qr_code_rounded,
+                                  size: 13,
+                                  color: cs.onSurfaceVariant,
+                                ),
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
@@ -325,11 +345,17 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                               ],
                             ),
                           ),
-                        if (product.category != null && product.category!.isNotEmpty)
+                        if (product.category != null &&
+                            product.category!.isNotEmpty)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: cs.primaryContainer.withValues(alpha: 0.45),
+                              color: cs.primaryContainer.withValues(
+                                alpha: 0.45,
+                              ),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -357,11 +383,16 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                     )
                   else
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: cs.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
+                        border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.25),
+                        ),
                       ),
                       child: Text(
                         product.referencePrice == null
@@ -378,7 +409,9 @@ class PrivateLabelCatalogProductTile extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        readOnly ? Icons.visibility_rounded : Icons.edit_rounded,
+                        readOnly
+                            ? Icons.visibility_rounded
+                            : Icons.edit_rounded,
                         size: 13,
                         color: readOnly ? cs.onSurfaceVariant : cs.primary,
                       ),
@@ -406,18 +439,21 @@ class _ProductDetailsSheet extends StatelessWidget {
   final PrivateLabelSheetLayout layout;
   final PrivateLabelProduct product;
 
-  const _ProductDetailsSheet({
-    required this.layout,
-    required this.product,
-  });
+  const _ProductDetailsSheet({required this.layout, required this.product});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final hasImage = product.imageUrl != null && product.imageUrl!.trim().isNotEmpty;
+    final hasImage =
+        product.imageUrl != null && product.imageUrl!.trim().isNotEmpty;
 
-    Widget infoRow(IconData icon, String label, String value, {Color? valueColor}) {
+    Widget infoRow(
+      IconData icon,
+      String label,
+      String value, {
+      Color? valueColor,
+    }) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
@@ -500,7 +536,10 @@ class _ProductDetailsSheet extends StatelessWidget {
                       bottom: 10,
                       left: 10,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.65),
                           borderRadius: BorderRadius.circular(10),
@@ -508,7 +547,11 @@ class _ProductDetailsSheet extends StatelessWidget {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.zoom_in_rounded, size: 15, color: Colors.white),
+                            Icon(
+                              Icons.zoom_in_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
                             SizedBox(width: 4),
                             Text(
                               'تكبير الصورة',
@@ -528,11 +571,7 @@ class _ProductDetailsSheet extends StatelessWidget {
             ),
             const SizedBox(height: 14),
           ],
-          infoRow(
-            Icons.label_rounded,
-            'اسم المنتج',
-            product.name,
-          ),
+          infoRow(Icons.label_rounded, 'اسم المنتج', product.name),
           const SizedBox(height: 8),
           infoRow(
             Icons.payments_rounded,
@@ -560,7 +599,9 @@ class _ProductDetailsSheet extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           infoRow(
-            product.isActive ? Icons.check_circle_rounded : Icons.pause_circle_rounded,
+            product.isActive
+                ? Icons.check_circle_rounded
+                : Icons.pause_circle_rounded,
             'الحالة في القائمة المنسدلة',
             product.isActive ? 'نشط ومتاح للتصوير' : 'موقوف حالياً',
             valueColor: product.isActive ? cs.primary : cs.outline,
@@ -577,7 +618,11 @@ class _ProductSheet extends StatefulWidget {
   final String organizationUID;
   final PrivateLabelProduct? product;
 
-  const _ProductSheet({required this.layout, required this.organizationUID, this.product});
+  const _ProductSheet({
+    required this.layout,
+    required this.organizationUID,
+    this.product,
+  });
 
   @override
   State<_ProductSheet> createState() => _ProductSheetState();
@@ -586,11 +631,19 @@ class _ProductSheet extends StatefulWidget {
 class _ProductSheetState extends State<_ProductSheet> {
   static final ImagePicker _picker = ImagePicker();
 
-  late final _nameCtrl = TextEditingController(text: widget.product?.name ?? '');
-  late final _barcodeCtrl = TextEditingController(text: widget.product?.barcode ?? '');
-  late final _categoryCtrl = TextEditingController(text: widget.product?.category ?? '');
+  late final _nameCtrl = TextEditingController(
+    text: widget.product?.name ?? '',
+  );
+  late final _barcodeCtrl = TextEditingController(
+    text: widget.product?.barcode ?? '',
+  );
+  late final _categoryCtrl = TextEditingController(
+    text: widget.product?.category ?? '',
+  );
   late final _priceCtrl = TextEditingController(
-    text: widget.product?.referencePrice == null ? '' : _formatPrice(widget.product!.referencePrice!),
+    text: widget.product?.referencePrice == null
+        ? ''
+        : _formatPrice(widget.product!.referencePrice!),
   );
   late String? _imageUrl = widget.product?.imageUrl;
   late bool _isActive = widget.product?.isActive ?? true;
@@ -617,12 +670,12 @@ class _ProductSheetState extends State<_ProductSheet> {
     super.dispose();
   }
 
-  double? get _price => _priceCtrl.text.trim().isEmpty ? null : parsePrivateLabelPrice(_priceCtrl.text);
+  double? get _price => _priceCtrl.text.trim().isEmpty
+      ? null
+      : parsePrivateLabelPrice(_priceCtrl.text);
 
   bool get _isValid =>
-      _nameCtrl.text.trim().isNotEmpty &&
-      _price != null &&
-      _price! > 0;
+      _nameCtrl.text.trim().isNotEmpty && _price != null && _price! > 0;
 
   Future<void> _pickImage(ImageSource source) async {
     try {
@@ -651,17 +704,22 @@ class _ProductSheetState extends State<_ProductSheet> {
 
   void _save() {
     if (!_isValid) return;
-    String? clean(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
-    Navigator.of(context).pop(PrivateLabelProduct(
-      id: widget.product?.id ?? '',
-      organizationUID: widget.organizationUID,
-      name: _nameCtrl.text.trim(),
-      barcode: clean(_barcodeCtrl),
-      category: clean(_categoryCtrl),
-      referencePrice: _price,
-      imageUrl: (_imageUrl == null || _imageUrl!.trim().isEmpty) ? null : _imageUrl!.trim(),
-      isActive: _isActive,
-    ));
+    String? clean(TextEditingController c) =>
+        c.text.trim().isEmpty ? null : c.text.trim();
+    Navigator.of(context).pop(
+      PrivateLabelProduct(
+        id: widget.product?.id ?? '',
+        organizationUID: widget.organizationUID,
+        name: _nameCtrl.text.trim(),
+        barcode: clean(_barcodeCtrl),
+        category: clean(_categoryCtrl),
+        referencePrice: _price,
+        imageUrl: (_imageUrl == null || _imageUrl!.trim().isEmpty)
+            ? null
+            : _imageUrl!.trim(),
+        isActive: _isActive,
+      ),
+    );
   }
 
   InputDecoration _decoration(
@@ -734,7 +792,9 @@ class _ProductSheetState extends State<_ProductSheet> {
                   decoration: BoxDecoration(
                     color: cs.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.6),
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: hasImage
@@ -742,11 +802,17 @@ class _ProductSheetState extends State<_ProductSheet> {
                       : Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add_photo_alternate_rounded, size: 28, color: cs.primary),
+                            Icon(
+                              Icons.add_photo_alternate_rounded,
+                              size: 28,
+                              color: cs.primary,
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               'صورة المنتج',
-                              style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -840,11 +906,15 @@ class _ProductSheetState extends State<_ProductSheet> {
             value: _isActive,
             onChanged: (v) => setState(() => _isActive = v),
             secondary: Icon(
-              _isActive ? Icons.check_circle_rounded : Icons.pause_circle_rounded,
+              _isActive
+                  ? Icons.check_circle_rounded
+                  : Icons.pause_circle_rounded,
               color: _isActive ? cs.primary : cs.outline,
             ),
             title: const Text('إظهار المنتج في القائمة المنسدلة (نشط)'),
-            subtitle: const Text('المنتج النشط يظهر للمسوقين عند تصوير وتوثيق الفروع'),
+            subtitle: const Text(
+              'المنتج النشط يظهر للمسوقين عند تصوير وتوثيق الفروع',
+            ),
           ),
           const SizedBox(height: 8),
         ],
@@ -859,10 +929,12 @@ class _CatalogBarcodeScannerSheet extends StatefulWidget {
   const _CatalogBarcodeScannerSheet({required this.layout});
 
   @override
-  State<_CatalogBarcodeScannerSheet> createState() => _CatalogBarcodeScannerSheetState();
+  State<_CatalogBarcodeScannerSheet> createState() =>
+      _CatalogBarcodeScannerSheetState();
 }
 
-class _CatalogBarcodeScannerSheetState extends State<_CatalogBarcodeScannerSheet> {
+class _CatalogBarcodeScannerSheetState
+    extends State<_CatalogBarcodeScannerSheet> {
   final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
     returnImage: false,

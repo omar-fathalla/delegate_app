@@ -7,10 +7,14 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class SuperAdminPaymentReceiptsReportScreen extends StatefulWidget {
   final Delegate delegate;
 
-  const SuperAdminPaymentReceiptsReportScreen({super.key, required this.delegate});
+  const SuperAdminPaymentReceiptsReportScreen({
+    super.key,
+    required this.delegate,
+  });
 
   @override
   State<SuperAdminPaymentReceiptsReportScreen> createState() =>
@@ -42,14 +46,15 @@ class _SuperAdminPaymentReceiptsReportScreenState
       final firestore = FirebaseFirestore.instance;
 
       // 1. Fetch all delegates using collectionGroup
-      final delegatesSnapshot =
-          await firestore.collectionGroup('delegates').get();
+      final delegatesSnapshot = await firestore
+          .collectionGroup('delegates')
+          .get();
 
       // 2. Filter delegates by organization if the Super Admin belongs to a specific one
       final filteredDelegates = delegatesSnapshot.docs.where((doc) {
         final pathParts = doc.reference.path.split('/');
         final orgUid = pathParts.length > 1 ? pathParts[1] : '';
-        
+
         if (widget.delegate.organizationUID.isNotEmpty &&
             orgUid != widget.delegate.organizationUID) {
           return false;
@@ -65,10 +70,10 @@ class _SuperAdminPaymentReceiptsReportScreenState
       for (var doc in filteredDelegates) {
         final pathParts = doc.reference.path.split('/');
         if (pathParts.length < 4) continue;
-        
+
         final orgUID = pathParts[1];
         final companyUID = pathParts[3];
-        
+
         final data = doc.data();
         final companyName = data['companyName']?.toString() ?? 'بدون اسم';
 
@@ -82,12 +87,13 @@ class _SuperAdminPaymentReceiptsReportScreenState
           if (docItem is Map<String, dynamic>) {
             final key = docItem['documentKey']?.toString().toLowerCase() ?? '';
             final url = docItem['documentURL']?.toString() ?? '';
-            
+
             // Matches 'electronicPaymentReceipt', 'electronic_payment_receipt', etc.
-            if ((key == 'electronicpaymentreceipt' || 
-                 key == 'electronic_payment_receipt' || 
-                 key == 'electronic_receipt' || 
-                 key == 'electronicreceipt') && url.isNotEmpty) {
+            if ((key == 'electronicpaymentreceipt' ||
+                    key == 'electronic_payment_receipt' ||
+                    key == 'electronic_receipt' ||
+                    key == 'electronicreceipt') &&
+                url.isNotEmpty) {
               delegateReceiptsCount++;
             }
           }
@@ -97,7 +103,8 @@ class _SuperAdminPaymentReceiptsReportScreenState
           totalCount += delegateReceiptsCount;
           if (aggregation.containsKey(companyUID)) {
             aggregation[companyUID]!['count'] =
-                (aggregation[companyUID]!['count'] as int) + delegateReceiptsCount;
+                (aggregation[companyUID]!['count'] as int) +
+                delegateReceiptsCount;
           } else {
             aggregation[companyUID] = {
               'companyUID': companyUID,
@@ -147,7 +154,7 @@ class _SuperAdminPaymentReceiptsReportScreenState
               .collection('companies')
               .doc(companyUID)
               .get();
-          
+
           final data = compDoc.data();
           if (data != null && data['code'] != null) {
             _companyCodes[companyUID] = int.tryParse(data['code'].toString());
@@ -171,14 +178,17 @@ class _SuperAdminPaymentReceiptsReportScreenState
 
     try {
       // UTF-8 BOM to make Arabic characters load correctly in Excel
-      final csvHeader = '\uFEFFاسم الشركة,كود الشركة,عدد الإيصالات الإلكترونية المرفوعة\n';
-      final csvRows = _companyReceipts.map((item) {
-        final name = (item['companyName'] as String).replaceAll(',', ' ');
-        final companyUID = item['companyUID'] as String;
-        final code = _companyCodes[companyUID]?.toString() ?? '-';
-        final count = item['count'].toString();
-        return '$name,$code,$count';
-      }).join('\n');
+      final csvHeader =
+          '\uFEFFاسم الشركة,كود الشركة,عدد الإيصالات الإلكترونية المرفوعة\n';
+      final csvRows = _companyReceipts
+          .map((item) {
+            final name = (item['companyName'] as String).replaceAll(',', ' ');
+            final companyUID = item['companyUID'] as String;
+            final code = _companyCodes[companyUID]?.toString() ?? '-';
+            final count = item['count'].toString();
+            return '$name,$code,$count';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
 
@@ -188,19 +198,19 @@ class _SuperAdminPaymentReceiptsReportScreenState
 
       if (mounted) {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'تقرير فواتير وعدد إيصالات الدفع المرفوعة للشركات',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'تقرير فواتير وعدد إيصالات الدفع المرفوعة للشركات');
       }
     } catch (e) {
       if (mounted) {
-        showTashilSnackBar(context, 'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.');
+        showTashilSnackBar(
+          context,
+          'فشل في تصدير التقرير، يرجى المحاولة لاحقاً.',
+        );
       }
     }
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +244,11 @@ class _SuperAdminPaymentReceiptsReportScreenState
     );
   }
 
-  Widget _buildBody(ColorScheme colorScheme, ThemeData theme, AppLocalizations l10n) {
+  Widget _buildBody(
+    ColorScheme colorScheme,
+    ThemeData theme,
+    AppLocalizations l10n,
+  ) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -246,7 +260,11 @@ class _SuperAdminPaymentReceiptsReportScreenState
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.error_outline_rounded, size: 64, color: colorScheme.error),
+              Icon(
+                Icons.error_outline_rounded,
+                size: 64,
+                color: colorScheme.error,
+              ),
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
@@ -270,15 +288,14 @@ class _SuperAdminPaymentReceiptsReportScreenState
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.analytics_rounded,
-              size: 64,
-              color: colorScheme.outline,
-            ),
+            Icon(Icons.analytics_rounded, size: 64, color: colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               'لا توجد إيصالات دفع مرفوعة حالياً.',
-              style: TextStyle(fontSize: 16, color: colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 16,
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -331,7 +348,10 @@ class _SuperAdminPaymentReceiptsReportScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
                       Expanded(

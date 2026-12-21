@@ -90,8 +90,7 @@ class MockAdminRemoteDataSource implements AdminRemoteDataSource {
     String organizationUID,
     String companyUID, {
     String preferOrganizationUID = '',
-  }) async =>
-      delegates;
+  }) async => delegates;
 
   @override
   String? get lastDelegatesWarning => null;
@@ -104,15 +103,13 @@ class MockAdminRemoteDataSource implements AdminRemoteDataSource {
   Future<Set<String>> getTodayCheckedInDelegateIds(
     String organizationId,
     String companyId,
-  ) async =>
-      checkedInIds;
+  ) async => checkedInIds;
 
   @override
   Future<Set<String>> getTodayOnLeaveDelegateIds(
     String organizationId,
     String companyId,
-  ) async =>
-      onLeaveIds;
+  ) async => onLeaveIds;
 
   @override
   Future<List<Map<String, dynamic>>> getOrganizations() {
@@ -289,11 +286,11 @@ void main() {
   // one on an approved leave. The card showed «Absent Today = 2».
   group('getDashboardSummary (TAS-739)', () {
     DelegateModel del(String uid) => DelegateModel.fromJson({
-          'uid': uid,
-          'fullName': 'fake $uid',
-          'phoneNumber': '01000000007',
-          'role': 'delegate',
-        }, uid);
+      'uid': uid,
+      'fullName': 'fake $uid',
+      'phoneNumber': '01000000007',
+      'role': 'delegate',
+    }, uid);
 
     final uids = [for (var i = 1; i <= 12; i++) 'd$i'];
 
@@ -315,8 +312,10 @@ void main() {
         ..delegates = [for (final u in uids) del(u)]
         ..checkedInIds = uids.take(10).toSet()
         ..onLeaveIds = {'d1'};
-      final summary = (await repository.getDashboardSummary('', 'co1'))
-          .getOrElse(() => throw StateError('left'));
+      final summary = (await repository.getDashboardSummary(
+        '',
+        'co1',
+      )).getOrElse(() => throw StateError('left'));
       expect(summary.absentToday, 2);
       expect(summary.onLeaveToday, 0);
     });
@@ -326,8 +325,10 @@ void main() {
         ..delegates = [for (final u in uids) del(u)]
         ..checkedInIds = uids.take(10).toSet()
         ..onLeaveIds = {'other-company-delegate'};
-      final summary = (await repository.getDashboardSummary('', 'co1'))
-          .getOrElse(() => throw StateError('left'));
+      final summary = (await repository.getDashboardSummary(
+        '',
+        'co1',
+      )).getOrElse(() => throw StateError('left'));
       expect(summary.absentToday, 2);
       expect(summary.onLeaveToday, 0);
     });

@@ -4,13 +4,16 @@ import 'package:delegate_app/core/error/failures.dart';
 import 'package:delegate_app/core/usecases/usecase.dart';
 import '../repositories/photo_permission_repository.dart';
 
-class UpdatePhotoPermissionDates implements UseCase<void, UpdatePhotoPermissionDatesParams> {
+class UpdatePhotoPermissionDates
+    implements UseCase<void, UpdatePhotoPermissionDatesParams> {
   final PhotoPermissionRepository repository;
 
   UpdatePhotoPermissionDates(this.repository);
 
   @override
-  Future<Either<Failure, void>> call(UpdatePhotoPermissionDatesParams params) async {
+  Future<Either<Failure, void>> call(
+    UpdatePhotoPermissionDatesParams params,
+  ) async {
     return await repository.updatePermissionDates(
       organizationUID: params.organizationUID,
       companyUID: params.companyUID,
@@ -38,10 +41,10 @@ class UpdatePhotoPermissionDatesParams extends Equatable {
 
   @override
   List<Object?> get props => [
-        organizationUID,
-        companyUID,
-        permissionId,
-        startDate,
-        endDate,
-      ];
+    organizationUID,
+    companyUID,
+    permissionId,
+    startDate,
+    endDate,
+  ];
 }

@@ -13,31 +13,53 @@ void main() {
   setUp(() async {
     db = FakeFirebaseFirestore();
     service = DelegateTrackingService(firestore: db);
-    final col = db.collection('delegate_tracking').doc('del_1').collection('breadcrumbs');
+    final col = db
+        .collection('delegate_tracking')
+        .doc('del_1')
+        .collection('breadcrumbs');
     for (var i = 0; i < 10; i++) {
-      await col.doc('p$i').set(TrackingBreadcrumbModel(
-        id: 'p$i',
-        latitude: 30.0 + i / 1000,
-        longitude: 31.0,
-        timestamp: start.add(Duration(minutes: i)),
-      ).toJson());
+      await col
+          .doc('p$i')
+          .set(
+            TrackingBreadcrumbModel(
+              id: 'p$i',
+              latitude: 30.0 + i / 1000,
+              longitude: 31.0,
+              timestamp: start.add(Duration(minutes: i)),
+            ).toJson(),
+          );
     }
   });
 
   test('getTodayBreadcrumbs returns the newest points, oldest first', () async {
-    final points = await service.getTodayBreadcrumbs(delegateId: 'del_1', limit: 3);
+    final points = await service.getTodayBreadcrumbs(
+      delegateId: 'del_1',
+      limit: 3,
+    );
     expect(points.map((p) => p.id), ['p7', 'p8', 'p9']);
   });
 
   test('streamBreadcrumbs returns the newest points, oldest first', () async {
-    final points = await service.streamBreadcrumbs(delegateId: 'del_1', limit: 4).first;
+    final points = await service
+        .streamBreadcrumbs(delegateId: 'del_1', limit: 4)
+        .first;
     expect(points.map((p) => p.id), ['p6', 'p7', 'p8', 'p9']);
   });
 
   test('latestBreadcrumbsInOrder flips a newest-first page', () {
     final page = [
-      TrackingBreadcrumbModel(id: 'b', latitude: 0, longitude: 0, timestamp: start.add(const Duration(minutes: 1))),
-      TrackingBreadcrumbModel(id: 'a', latitude: 0, longitude: 0, timestamp: start),
+      TrackingBreadcrumbModel(
+        id: 'b',
+        latitude: 0,
+        longitude: 0,
+        timestamp: start.add(const Duration(minutes: 1)),
+      ),
+      TrackingBreadcrumbModel(
+        id: 'a',
+        latitude: 0,
+        longitude: 0,
+        timestamp: start,
+      ),
     ];
     expect(latestBreadcrumbsInOrder(page).map((p) => p.id), ['a', 'b']);
   });

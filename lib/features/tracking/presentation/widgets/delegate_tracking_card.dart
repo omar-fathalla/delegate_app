@@ -13,6 +13,7 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 class DelegateTrackingCard extends StatefulWidget {
   final DelegateTrackingSession session;
   final ValueChanged<bool> onToggleTracking;
@@ -49,8 +50,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     final when = at == null
         ? ''
         : ' (${DateFormat('d/M hh:mm a', _locale).format(at.toLocal())})';
-    final action =
-        widget.onClearMockFlag == null ? '' : '\n${_l10n.ltMockClearHint}';
+    final action = widget.onClearMockFlag == null
+        ? ''
+        : '\n${_l10n.ltMockClearHint}';
     return '${_l10n.ltMockDetected}$when$action';
   }
 
@@ -115,7 +117,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
   }
 
   Future<void> _openWhatsApp(BuildContext context) async {
-    var clean = _cleanPhoneNumber(widget.session.delegatePhone).replaceAll('+', '');
+    var clean = _cleanPhoneNumber(
+      widget.session.delegatePhone,
+    ).replaceAll('+', '');
     final uri = Uri.parse('https://wa.me/$clean');
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -127,8 +131,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
   Future<void> _openMap(BuildContext context) async {
     final lat = widget.session.lastLatitude ?? widget.session.branchLat;
     final lng = widget.session.lastLongitude ?? widget.session.branchLng;
-    final googleMapsUrl =
-        Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    final googleMapsUrl = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+    );
 
     if (await canLaunchUrl(googleMapsUrl)) {
       await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
@@ -144,8 +149,11 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
     final textTheme = theme.textTheme;
 
     final session = widget.session;
-    final geofenceStatus =
-        TrackingGeofenceStatus.resolve(session, colorScheme, _l10n);
+    final geofenceStatus = TrackingGeofenceStatus.resolve(
+      session,
+      colorScheme,
+      _l10n,
+    );
     final statusColor = geofenceStatus.color;
     final statusBgColor = geofenceStatus.backgroundColor;
     final statusTitle = geofenceStatus.title;
@@ -165,7 +173,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
         // No side margin: the map already insets the card 16dp
         // (tracking_live_map_view.dart), so a second 16 here cost 32dp on
         // phones (TAS-776).
-        margin: const EdgeInsetsDirectional.symmetric(vertical: TashilSpacing.xs),
+        margin: const EdgeInsetsDirectional.symmetric(
+          vertical: TashilSpacing.xs,
+        ),
         decoration: BoxDecoration(
           color: _isHovered
               ? colorScheme.primary.withValues(alpha: 0.035)
@@ -191,13 +201,13 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: BorderDirectional(
-              start: BorderSide(
-                color: statusColor,
-                width: 3.5,
-              ),
+              start: BorderSide(color: statusColor, width: 3.5),
             ),
           ),
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 14.0, vertical: 9.0),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 14.0,
+            vertical: 9.0,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 960;
@@ -299,7 +309,10 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                     // Row 3: Actions (Call, WhatsApp, Map, Ping, Close)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: _buildActions(context: context, colorScheme: colorScheme),
+                      child: _buildActions(
+                        context: context,
+                        colorScheme: colorScheme,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     // Row 4: Telemetry bar spanning cleanly across the card
@@ -343,7 +356,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(child: _buildTelemetryBar(colorScheme: colorScheme)),
+                      Expanded(
+                        child: _buildTelemetryBar(colorScheme: colorScheme),
+                      ),
                       const SizedBox(width: 8),
                       _buildActions(context: context, colorScheme: colorScheme),
                     ],
@@ -368,7 +383,9 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
       children: [
         AppAvatar(
           imageUrl: session.avatarUrl,
-          fallbackText: session.delegateName.isNotEmpty ? session.delegateName : _l10n.ltAvatarFallback,
+          fallbackText: session.delegateName.isNotEmpty
+              ? session.delegateName
+              : _l10n.ltAvatarFallback,
           radius: 19,
           backgroundColor: colorScheme.primaryContainer,
           foregroundColor: colorScheme.onPrimaryContainer,
@@ -558,112 +575,128 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-          // Battery
-          Tooltip(
-            message: _l10n.ltBatteryTooltip(
-              batteryLvl != null ? '$batteryLvl%' : _l10n.ltNotAvailable,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  (batteryLvl != null && batteryLvl <= 20)
-                      ? Icons.battery_alert_rounded
-                      : Icons.battery_charging_full_rounded,
-                  size: 13,
-                  color: _getBatteryColor(batteryLvl),
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  batteryLvl != null ? '$batteryLvl%' : '—',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
+            // Battery
+            Tooltip(
+              message: _l10n.ltBatteryTooltip(
+                batteryLvl != null ? '$batteryLvl%' : _l10n.ltNotAvailable,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    (batteryLvl != null && batteryLvl <= 20)
+                        ? Icons.battery_alert_rounded
+                        : Icons.battery_charging_full_rounded,
+                    size: 13,
                     color: _getBatteryColor(batteryLvl),
                   ),
-                ),
-              ],
-            ),
-          ),
-          // Speed
-          Tooltip(
-            message: _l10n.ltSpeedTooltip,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.speed_rounded, size: 13, color: colorScheme.primary),
-                const SizedBox(width: 3),
-                Text(
-                  speed != null
-                      ? _l10n.ltSpeedKm(speed.toStringAsFixed(0))
-                      : '0',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                  const SizedBox(width: 3),
+                  Text(
+                    batteryLvl != null ? '$batteryLvl%' : '—',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: _getBatteryColor(batteryLvl),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          // Motion
-          Tooltip(
-            message: isMoving ? _l10n.ltMotionMoving : _l10n.ltMotionStopped,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isMoving ? Icons.directions_run_rounded : Icons.pan_tool_rounded,
-                  size: 13,
-                  color: isMoving ? const Color(0xFFC65102) : colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  isMoving ? _l10n.ltMoving : _l10n.ltStopped,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: isMoving ? const Color(0xFFC65102) : colorScheme.onSurfaceVariant,
+            // Speed
+            Tooltip(
+              message: _l10n.ltSpeedTooltip,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.speed_rounded,
+                    size: 13,
+                    color: colorScheme.primary,
                   ),
-                ),
-              ],
-            ),
-          ),
-          // Last update. TAS-364: «التتبع واقف» after 15 min without a signal
-          // while the delegate is still checked in.
-          Tooltip(
-            // TAS-707: a phone in the background starts tracking again
-            // when the delegate opens the app.
-            message: session.isTrackingStale
-                ? _l10n.ltTrackingStaleTooltip(timeStr)
-                : _l10n.ltLastSignalTooltip(timeStr),
-            child: Row(
-              key: Key('tracking_last_signal_${session.delegateId}'),
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  session.isTrackingStale ? Icons.location_off_rounded : Icons.access_time_rounded,
-                  size: 13,
-                  color: session.isTrackingStale ? colorScheme.error : colorScheme.primary,
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  session.isTrackingStale
-                      ? _l10n.ltTrackingStale(timeStr)
-                      : timeStr,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: session.isTrackingStale ? colorScheme.error : colorScheme.primary,
+                  const SizedBox(width: 3),
+                  Text(
+                    speed != null
+                        ? _l10n.ltSpeedKm(speed.toStringAsFixed(0))
+                        : '0',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.onSurface,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            // Motion
+            Tooltip(
+              message: isMoving ? _l10n.ltMotionMoving : _l10n.ltMotionStopped,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isMoving
+                        ? Icons.directions_run_rounded
+                        : Icons.pan_tool_rounded,
+                    size: 13,
+                    color: isMoving
+                        ? const Color(0xFFC65102)
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    isMoving ? _l10n.ltMoving : _l10n.ltStopped,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: isMoving
+                          ? const Color(0xFFC65102)
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Last update. TAS-364: «التتبع واقف» after 15 min without a signal
+            // while the delegate is still checked in.
+            Tooltip(
+              // TAS-707: a phone in the background starts tracking again
+              // when the delegate opens the app.
+              message: session.isTrackingStale
+                  ? _l10n.ltTrackingStaleTooltip(timeStr)
+                  : _l10n.ltLastSignalTooltip(timeStr),
+              child: Row(
+                key: Key('tracking_last_signal_${session.delegateId}'),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    session.isTrackingStale
+                        ? Icons.location_off_rounded
+                        : Icons.access_time_rounded,
+                    size: 13,
+                    color: session.isTrackingStale
+                        ? colorScheme.error
+                        : colorScheme.primary,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    session.isTrackingStale
+                        ? _l10n.ltTrackingStale(timeStr)
+                        : timeStr,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: session.isTrackingStale
+                          ? colorScheme.error
+                          : colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
   }
 
   Widget _buildTrackingSwitch({
@@ -672,7 +705,12 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
   }) {
     final session = widget.session;
     return Container(
-      padding: const EdgeInsetsDirectional.only(start: 6, end: 10, top: 3, bottom: 3),
+      padding: const EdgeInsetsDirectional.only(
+        start: 6,
+        end: 10,
+        top: 3,
+        bottom: 3,
+      ),
       decoration: BoxDecoration(
         color: session.isTrackingEnabled
             ? colorScheme.primary.withValues(alpha: 0.08)
@@ -731,76 +769,76 @@ class _DelegateTrackingCardState extends State<DelegateTrackingCard> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-        if (session.delegatePhone.isNotEmpty) ...[
+          if (session.delegatePhone.isNotEmpty) ...[
+            IconButton.filled(
+              onPressed: () => _makeCall(context),
+              icon: const Icon(Icons.call_rounded, size: 15),
+              tooltip: _l10n.ltCall,
+              style: IconButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(6),
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton.filled(
+              onPressed: () => _openWhatsApp(context),
+              icon: const Icon(Icons.chat_rounded, size: 15),
+              tooltip: _l10n.ltWhatsApp,
+              style: IconButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(6),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
           IconButton.filled(
-            onPressed: () => _makeCall(context),
-            icon: const Icon(Icons.call_rounded, size: 15),
-            tooltip: _l10n.ltCall,
+            onPressed: () {
+              if (widget.onFocusOnMap != null) {
+                widget.onFocusOnMap!();
+              } else {
+                _openMap(context);
+              }
+            },
+            icon: Icon(
+              widget.onFocusOnMap != null
+                  ? Icons.my_location_rounded
+                  : Icons.map_rounded,
+              size: 15,
+            ),
+            tooltip: widget.onFocusOnMap != null
+                ? _l10n.ltCenterRoute
+                : _l10n.ltShowOnMap,
             style: IconButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.all(6),
             ),
           ),
-          const SizedBox(width: 4),
-          IconButton.filled(
-            onPressed: () => _openWhatsApp(context),
-            icon: const Icon(Icons.chat_rounded, size: 15),
-            tooltip: _l10n.ltWhatsApp,
-            style: IconButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.all(6),
+          if (widget.onRefreshPing != null) ...[
+            const SizedBox(width: 4),
+            IconButton.filled(
+              onPressed: widget.onRefreshPing,
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              tooltip: _l10n.ltRefreshSignal,
+              style: IconButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(6),
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
-        ],
-        IconButton.filled(
-          onPressed: () {
-            if (widget.onFocusOnMap != null) {
-              widget.onFocusOnMap!();
-            } else {
-              _openMap(context);
-            }
-          },
-          icon: Icon(
-            widget.onFocusOnMap != null
-                ? Icons.my_location_rounded
-                : Icons.map_rounded,
-            size: 15,
-          ),
-          tooltip: widget.onFocusOnMap != null
-              ? _l10n.ltCenterRoute
-              : _l10n.ltShowOnMap,
-          style: IconButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.all(6),
-          ),
-        ),
-        if (widget.onRefreshPing != null) ...[
-          const SizedBox(width: 4),
-          IconButton.filled(
-            onPressed: widget.onRefreshPing,
-            icon: const Icon(Icons.refresh_rounded, size: 15),
-            tooltip: _l10n.ltRefreshSignal,
-            style: IconButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.all(6),
+          ],
+          if (widget.onClose != null) ...[
+            const SizedBox(width: 4),
+            IconButton(
+              onPressed: widget.onClose,
+              icon: const Icon(Icons.close_rounded, size: 16),
+              tooltip: _l10n.closeAction,
+              style: IconButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(4),
+              ),
             ),
-          ),
+          ],
         ],
-        if (widget.onClose != null) ...[
-          const SizedBox(width: 4),
-          IconButton(
-            onPressed: widget.onClose,
-            icon: const Icon(Icons.close_rounded, size: 16),
-            tooltip: _l10n.closeAction,
-            style: IconButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.all(4),
-            ),
-          ),
-        ],
-      ],
-    ),
-  );
+      ),
+    );
   }
 }

@@ -7,18 +7,19 @@
  *
  *   npm run test:rules:tas362-forgotten-job
  */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore, Timestamp} = require("firebase-admin/firestore");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const live = !!process.env.FIRESTORE_EMULATOR_HOST;
 
 test("marks forgotten sessions once, both paths", {skip: !live}, async () => {
-  const admin = require("firebase-admin");
-  if (!admin.apps.length) admin.initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas362-job"});
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas362-job"});
   const {markForgottenAttendanceRun} = require("../lib/attendance_forgotten");
-  const db = admin.firestore();
+  const db = getFirestore();
   const H = 3600 * 1000;
   const now = Date.now();
-  const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
+  const ts = (ms) => Timestamp.fromMillis(ms);
   const base = {type: "check_in", delegateId: "d1", organizationId: "o1", companyId: "c1", branchName: "Fake Alpha"};
 
   const cfg = db.doc("system_config/attendance_rules");

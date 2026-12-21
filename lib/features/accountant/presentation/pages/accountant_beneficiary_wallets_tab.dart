@@ -10,6 +10,7 @@ import 'package:delegate_app/features/wallet/data/models/user_wallet_model.dart'
 import 'package:delegate_app/features/wallet/domain/entities/user_wallet_entity.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
+
 /// تاب محافظ المستحقات والحسابات الداخلية الخاصة بإدارة الحسابات
 class AccountantBeneficiaryWalletsTab extends StatefulWidget {
   final Delegate accountantDelegate;
@@ -61,7 +62,11 @@ class _AccountantBeneficiaryWalletsTabState
         appBar: AppBar(
           title: const Text(
             'المحفظة',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, letterSpacing: -0.2),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+              letterSpacing: -0.2,
+            ),
           ),
           actions: [
             IconButton(
@@ -85,8 +90,11 @@ class _AccountantBeneficiaryWalletsTabState
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.error_outline_rounded,
-                          size: 48, color: colorScheme.error),
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 48,
+                        color: colorScheme.error,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         'حدث خطأ في تحميل بيانات المحافظ:\n${snapshot.error}',
@@ -102,20 +110,24 @@ class _AccountantBeneficiaryWalletsTabState
             final allWallets = snapshot.data ?? [];
 
             // Identify the accountant's personal wallet (Fayez Atter)
-            final accountantWallet = allWallets.cast<UserWalletModel?>().firstWhere(
-              (w) => w != null && (
-                     w.userPhone == '01001989360' ||
-                     w.userId == 'oO6aifjJKXcAtNYj8EZV7BX7Sav1' ||
-                     w.userId == widget.accountantDelegate.uid ||
-                     w.userRole.toLowerCase().contains('accountant') ||
-                     w.userName.toLowerCase().contains('fayez')),
-              orElse: () => null,
-            );
+            final accountantWallet = allWallets
+                .cast<UserWalletModel?>()
+                .firstWhere(
+                  (w) =>
+                      w != null &&
+                      (w.userPhone == '01001989360' ||
+                          w.userId == 'oO6aifjJKXcAtNYj8EZV7BX7Sav1' ||
+                          w.userId == widget.accountantDelegate.uid ||
+                          w.userRole.toLowerCase().contains('accountant') ||
+                          w.userName.toLowerCase().contains('fayez')),
+                  orElse: () => null,
+                );
 
             // Beneficiary wallets: Exclude the accountant (Fayez Atter) from the list below
             // to eliminate duplication with the top financial position card
             final beneficiaryWallets = allWallets.where((w) {
-              final isFayezAtter = w.userPhone == '01001989360' ||
+              final isFayezAtter =
+                  w.userPhone == '01001989360' ||
                   w.userId == 'oO6aifjJKXcAtNYj8EZV7BX7Sav1' ||
                   w.userId == widget.accountantDelegate.uid ||
                   w.userRole.toLowerCase().contains('accountant') ||
@@ -127,7 +139,10 @@ class _AccountantBeneficiaryWalletsTabState
             // 1. المحفظة المخصصة:
             final dedicatedWalletBalance = accountantWallet != null
                 ? accountantWallet.currentBalance
-                : allWallets.fold<double>(0.0, (sum, w) => sum + w.currentBalance);
+                : allWallets.fold<double>(
+                    0.0,
+                    (sum, w) => sum + w.currentBalance,
+                  );
 
             // 4. إجمالي المصروف:
             final dedicatedWalletPaid = accountantWallet != null
@@ -163,7 +178,8 @@ class _AccountantBeneficiaryWalletsTabState
             return StreamBuilder<CollectionsRemainingMetrics>(
               stream: _dataSource.streamCollectionsRemainingMetrics(),
               builder: (context, collectionsSnapshot) {
-                final collectionsMetrics = collectionsSnapshot.data ??
+                final collectionsMetrics =
+                    collectionsSnapshot.data ??
                     const CollectionsRemainingMetrics();
 
                 return CustomScrollView(
@@ -184,164 +200,210 @@ class _AccountantBeneficiaryWalletsTabState
                       ),
                     ),
 
-                // 2. Search & Filter Bar
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: _searchController,
-                          decoration: InputDecoration(
-                            hintText: 'بحث باسم المستفيد، الشركة، أو الهاتف...',
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                            suffixIcon: _searchQuery.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear_rounded, size: 18),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      setState(() => _searchQuery = '');
-                                    },
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                              ),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
-                          ),
-                          onChanged: (val) {
-                            setState(() => _searchQuery = val.trim());
-                          },
+                    // 2. Search & Filter Bar
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                        const SizedBox(height: 10),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-                            ),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _selectedFilter,
-                              isExpanded: true,
-                              dropdownColor: colorScheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(14),
-                              icon: Icon(Icons.arrow_drop_down_rounded, color: colorScheme.primary, size: 26),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: colorScheme.onSurface,
+                        child: Column(
+                          children: [
+                            TextField(
+                              controller: _searchController,
+                              decoration: InputDecoration(
+                                hintText:
+                                    'بحث باسم المستفيد، الشركة، أو الهاتف...',
+                                prefixIcon: const Icon(
+                                  Icons.search_rounded,
+                                  size: 20,
+                                ),
+                                suffixIcon: _searchQuery.isNotEmpty
+                                    ? IconButton(
+                                        icon: const Icon(
+                                          Icons.clear_rounded,
+                                          size: 18,
+                                        ),
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          setState(() => _searchQuery = '');
+                                        },
+                                      )
+                                    : null,
+                                filled: true,
+                                fillColor: colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.35),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: colorScheme.outlineVariant
+                                        .withValues(alpha: 0.4),
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: colorScheme.outlineVariant
+                                        .withValues(alpha: 0.4),
+                                  ),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
                               ),
-                              items: [
-                                DropdownMenuItem(
-                                  value: 'all',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.format_list_bulleted_rounded, size: 18, color: colorScheme.primary),
-                                      const SizedBox(width: 10),
-                                      Text('جميع المحافظ (${beneficiaryWallets.length})'),
-                                    ],
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'has_balance',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.account_balance_wallet_outlined, size: 18, color: colorScheme.tertiary),
-                                      const SizedBox(width: 10),
-                                      Text('مستحق للصرف (${beneficiaryWallets.where((w) => w.currentBalance > 0).length})'),
-                                    ],
-                                  ),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'settled',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.check_circle_outline_rounded, size: 18, color: colorScheme.outline),
-                                      const SizedBox(width: 10),
-                                      Text('مسدد بالكامل (${beneficiaryWallets.where((w) => w.currentBalance <= 0).length})'),
-                                    ],
-                                  ),
-                                ),
-                              ],
                               onChanged: (val) {
-                                if (val != null) {
-                                  setState(() => _selectedFilter = val);
-                                }
+                                setState(() => _searchQuery = val.trim());
                               },
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 3. Beneficiary Cards List
-                if (filteredWallets.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32.0),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.account_balance_wallet_outlined,
-                              size: 56,
-                              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              allWallets.isEmpty
-                                  ? 'لا توجد محافظ مستحقات منشأة حتى الآن.'
-                                  : 'لم يتم العثور على محافظ تطابق معايير البحث.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: colorScheme.onSurfaceVariant,
-                                fontSize: 14,
-                                height: 1.5,
+                            const SizedBox(height: 10),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: colorScheme.outlineVariant.withValues(
+                                    alpha: 0.6,
+                                  ),
+                                ),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 2,
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: _selectedFilter,
+                                  isExpanded: true,
+                                  dropdownColor:
+                                      colorScheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(14),
+                                  icon: Icon(
+                                    Icons.arrow_drop_down_rounded,
+                                    color: colorScheme.primary,
+                                    size: 26,
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  items: [
+                                    DropdownMenuItem(
+                                      value: 'all',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.format_list_bulleted_rounded,
+                                            size: 18,
+                                            color: colorScheme.primary,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            'جميع المحافظ (${beneficiaryWallets.length})',
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'has_balance',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons
+                                                .account_balance_wallet_outlined,
+                                            size: 18,
+                                            color: colorScheme.tertiary,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            'مستحق للصرف (${beneficiaryWallets.where((w) => w.currentBalance > 0).length})',
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'settled',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.check_circle_outline_rounded,
+                                            size: 18,
+                                            color: colorScheme.outline,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            'مسدد بالكامل (${beneficiaryWallets.where((w) => w.currentBalance <= 0).length})',
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setState(() => _selectedFilter = val);
+                                    }
+                                  },
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final wallet = filteredWallets[index];
-                          return _buildBeneficiaryCard(
-                            wallet: wallet,
-                            collectionsMetrics: collectionsMetrics,
-                            theme: theme,
-                            colorScheme: colorScheme,
-                          );
-                        },
-                        childCount: filteredWallets.length,
+
+                    // 3. Beneficiary Cards List
+                    if (filteredWallets.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32.0),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.account_balance_wallet_outlined,
+                                  size: 56,
+                                  color: colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.5),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  allWallets.isEmpty
+                                      ? 'لا توجد محافظ مستحقات منشأة حتى الآن.'
+                                      : 'لم يتم العثور على محافظ تطابق معايير البحث.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontSize: 14,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
+                            final wallet = filteredWallets[index];
+                            return _buildBeneficiaryCard(
+                              wallet: wallet,
+                              collectionsMetrics: collectionsMetrics,
+                              theme: theme,
+                              colorScheme: colorScheme,
+                            );
+                          }, childCount: filteredWallets.length),
+                        ),
                       ),
-                    ),
-                  ),
                   ],
                 );
               },
@@ -351,8 +413,6 @@ class _AccountantBeneficiaryWalletsTabState
       ),
     );
   }
-
-
 
   /// كرت الموقف المالي للمحفظة الخاص بالمحاسب (4 مؤشرات واضحة وبسيطة)
   Widget _buildFinancialSummaryCard({
@@ -365,7 +425,8 @@ class _AccountantBeneficiaryWalletsTabState
   }) {
     final collectionsShare = collectionsMetrics.accountantRemainingShare;
     final grandTotalCombined = dedicatedWalletBalance + collectionsShare;
-    final percentageText = '${collectionsMetrics.accountantPercentage.toStringAsFixed(0)}%';
+    final percentageText =
+        '${collectionsMetrics.accountantPercentage.toStringAsFixed(0)}%';
 
     return Container(
       decoration: BoxDecoration(
@@ -415,7 +476,8 @@ class _AccountantBeneficiaryWalletsTabState
                 ),
               ),
               // أزرار سريعة ومبسطة (أيقونات) لسجل الحركات وكشف الحساب
-              if (accountantWallet != null && accountantWallet.userId.isNotEmpty) ...[
+              if (accountantWallet != null &&
+                  accountantWallet.userId.isNotEmpty) ...[
                 IconButton.filled(
                   icon: const Icon(Icons.receipt_long_rounded, size: 18),
                   tooltip: 'سجل الحركات والتدقيق',
@@ -431,7 +493,8 @@ class _AccountantBeneficiaryWalletsTabState
                   icon: const Icon(Icons.download_rounded, size: 18),
                   tooltip: 'تصدير كشف الحساب',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => _exportSingleWalletTransactionsCsv(accountantWallet),
+                  onPressed: () =>
+                      _exportSingleWalletTransactionsCsv(accountantWallet),
                 ),
               ],
             ],
@@ -481,7 +544,9 @@ class _AccountantBeneficiaryWalletsTabState
                 value: _formatCurrency(dedicatedWalletBalance),
                 icon: Icons.wallet_rounded,
                 iconColor: colorScheme.primary,
-                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                backgroundColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 borderColor: colorScheme.outlineVariant.withValues(alpha: 0.35),
                 colorScheme: colorScheme,
               ),
@@ -493,7 +558,9 @@ class _AccountantBeneficiaryWalletsTabState
                 value: _formatCurrency(collectionsShare),
                 icon: Icons.pie_chart_rounded,
                 iconColor: colorScheme.secondary,
-                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                backgroundColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 borderColor: colorScheme.outlineVariant.withValues(alpha: 0.35),
                 colorScheme: colorScheme,
               ),
@@ -512,7 +579,9 @@ class _AccountantBeneficiaryWalletsTabState
                 icon: Icons.account_balance_wallet_rounded,
                 iconColor: colorScheme.primary,
                 valueColor: colorScheme.primary,
-                backgroundColor: colorScheme.primaryContainer.withValues(alpha: 0.38),
+                backgroundColor: colorScheme.primaryContainer.withValues(
+                  alpha: 0.38,
+                ),
                 borderColor: colorScheme.primary.withValues(alpha: 0.45),
                 colorScheme: colorScheme,
               ),
@@ -524,7 +593,9 @@ class _AccountantBeneficiaryWalletsTabState
                 value: _formatCurrency(dedicatedWalletPaid),
                 icon: Icons.check_circle_outline_rounded,
                 iconColor: colorScheme.tertiary,
-                backgroundColor: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                backgroundColor: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.35,
+                ),
                 borderColor: colorScheme.outlineVariant.withValues(alpha: 0.35),
                 colorScheme: colorScheme,
               ),
@@ -622,12 +693,15 @@ class _AccountantBeneficiaryWalletsTabState
     required ThemeData theme,
     required ColorScheme colorScheme,
   }) {
-    final isFayezAtter = wallet.userPhone == '01001989360' ||
+    final isFayezAtter =
+        wallet.userPhone == '01001989360' ||
         wallet.userId == 'oO6aifjJKXcAtNYj8EZV7BX7Sav1' ||
         wallet.userRole.toLowerCase().contains('accountant') ||
         wallet.userName.toLowerCase().contains('fayez');
 
-    final collectionsShare = isFayezAtter ? collectionsMetrics.accountantRemainingShare : 0.0;
+    final collectionsShare = isFayezAtter
+        ? collectionsMetrics.accountantRemainingShare
+        : 0.0;
     final totalDueCombined = wallet.currentBalance + collectionsShare;
     final hasBalance = totalDueCombined > 0;
 
@@ -717,7 +791,10 @@ class _AccountantBeneficiaryWalletsTabState
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.amber.shade900.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
@@ -728,8 +805,11 @@ class _AccountantBeneficiaryWalletsTabState
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.shield_outlined,
-                          size: 11, color: Colors.amber.shade900),
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 11,
+                        color: Colors.amber.shade900,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'حسابات داخلية',
@@ -757,7 +837,9 @@ class _AccountantBeneficiaryWalletsTabState
                   gradient: LinearGradient(
                     colors: [
                       colorScheme.primaryContainer.withValues(alpha: 0.35),
-                      colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                      colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.35,
+                      ),
                     ],
                     begin: AlignmentDirectional.topStart,
                     end: AlignmentDirectional.bottomEnd,
@@ -773,7 +855,11 @@ class _AccountantBeneficiaryWalletsTabState
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.alt_route_rounded, size: 15, color: colorScheme.primary),
+                        Icon(
+                          Icons.alt_route_rounded,
+                          size: 15,
+                          color: colorScheme.primary,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -786,7 +872,10 @@ class _AccountantBeneficiaryWalletsTabState
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
                           decoration: BoxDecoration(
                             color: colorScheme.primary,
                             borderRadius: BorderRadius.circular(6),
@@ -812,20 +901,32 @@ class _AccountantBeneficiaryWalletsTabState
                             children: [
                               Text(
                                 'رصيد المحفظة',
-                                style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
                                   _formatCurrency(wallet.currentBalance),
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        Text('+', style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.outline)),
+                        Text(
+                          '+',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.outline,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         // حصة التحصيلات
                         Expanded(
@@ -834,20 +935,35 @@ class _AccountantBeneficiaryWalletsTabState
                             children: [
                               Text(
                                 'نسبة التحصيلات (${collectionsMetrics.accountantPercentage.toStringAsFixed(0)}%)',
-                                style: TextStyle(fontSize: 10, color: colorScheme.onSurfaceVariant),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  _formatCurrency(collectionsMetrics.accountantRemainingShare),
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colorScheme.primary),
+                                  _formatCurrency(
+                                    collectionsMetrics.accountantRemainingShare,
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.primary,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        Text('=', style: TextStyle(fontWeight: FontWeight.bold, color: colorScheme.outline)),
+                        Text(
+                          '=',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.outline,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         // الإجمالي المستحق
                         Expanded(
@@ -856,14 +972,22 @@ class _AccountantBeneficiaryWalletsTabState
                             children: [
                               Text(
                                 'الإجمالي المستحق',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: colorScheme.primary),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.primary,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
                                   _formatCurrency(totalDueCombined),
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: colorScheme.primary),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.primary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -882,18 +1006,25 @@ class _AccountantBeneficiaryWalletsTabState
                 // 1. الرصيد القائم للصرف
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: hasBalance
                           ? colorScheme.primaryContainer.withValues(alpha: 0.4)
-                          : colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                          : colorScheme.surfaceContainerHighest.withValues(
+                              alpha: 0.3,
+                            ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isFayezAtter ? 'الرصيد المتبقي (الإجمالي)' : 'الرصيد المستحق للصرف',
+                          isFayezAtter
+                              ? 'الرصيد المتبقي (الإجمالي)'
+                              : 'الرصيد المستحق للصرف',
                           style: TextStyle(
                             fontSize: 11,
                             color: colorScheme.onSurfaceVariant,
@@ -904,7 +1035,11 @@ class _AccountantBeneficiaryWalletsTabState
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            _formatCurrency(isFayezAtter ? totalDueCombined : wallet.currentBalance),
+                            _formatCurrency(
+                              isFayezAtter
+                                  ? totalDueCombined
+                                  : wallet.currentBalance,
+                            ),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -923,9 +1058,14 @@ class _AccountantBeneficiaryWalletsTabState
                 // 2. المنصرف
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.3,
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -964,7 +1104,9 @@ class _AccountantBeneficiaryWalletsTabState
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.25,
+                  ),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -988,14 +1130,24 @@ class _AccountantBeneficiaryWalletsTabState
                 // زر سجل الحركات والتدقيق
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => _showTransactionsHistorySheet(context, wallet, collectionsMetrics),
+                    onPressed: () => _showTransactionsHistorySheet(
+                      context,
+                      wallet,
+                      collectionsMetrics,
+                    ),
                     icon: const Icon(Icons.receipt_long_rounded, size: 17),
                     label: const Text(
                       'سجل الحركات والتدقيق',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 9,
+                        horizontal: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -1013,7 +1165,10 @@ class _AccountantBeneficiaryWalletsTabState
                     style: TextStyle(fontSize: 12),
                   ),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -1027,14 +1182,14 @@ class _AccountantBeneficiaryWalletsTabState
     );
   }
 
-
   // --- Modal: Transactions History for Single Wallet ---
   void _showTransactionsHistorySheet(
     BuildContext context,
     UserWalletModel wallet,
     CollectionsRemainingMetrics collectionsMetrics,
   ) {
-    final isFayezAtter = wallet.userPhone == '01001989360' ||
+    final isFayezAtter =
+        wallet.userPhone == '01001989360' ||
         wallet.userId == 'oO6aifjJKXcAtNYj8EZV7BX7Sav1' ||
         wallet.userRole.toLowerCase().contains('accountant') ||
         wallet.userName.toLowerCase().contains('fayez');
@@ -1064,11 +1219,18 @@ class _AccountantBeneficiaryWalletsTabState
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.history_rounded, color: colorScheme.primary, size: 22),
+                        Icon(
+                          Icons.history_rounded,
+                          color: colorScheme.primary,
+                          size: 22,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'سجل حركات - ${wallet.userName}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
                         ),
                       ],
                     ),
@@ -1078,25 +1240,37 @@ class _AccountantBeneficiaryWalletsTabState
                     ),
                   ],
                 ),
-                if (isFayezAtter && collectionsMetrics.accountantRemainingShare > 0) ...[
+                if (isFayezAtter &&
+                    collectionsMetrics.accountantRemainingShare > 0) ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+                      color: colorScheme.primaryContainer.withValues(
+                        alpha: 0.35,
+                      ),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: colorScheme.primary.withValues(alpha: 0.3)),
+                      border: Border.all(
+                        color: colorScheme.primary.withValues(alpha: 0.3),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.info_outline_rounded, size: 14, color: colorScheme.primary),
+                            Icon(
+                              Icons.info_outline_rounded,
+                              size: 14,
+                              color: colorScheme.primary,
+                            ),
                             const SizedBox(width: 6),
                             const Text(
                               'تفصيل المستحقات الحالية (المحفظة + التحصيلات):',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
@@ -1117,7 +1291,9 @@ class _AccountantBeneficiaryWalletsTabState
                     stream: _dataSource.streamUserTransactions(wallet.userId),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator.adaptive());
+                        return const Center(
+                          child: CircularProgressIndicator.adaptive(),
+                        );
                       }
 
                       final transList = snapshot.data ?? [];
@@ -1126,12 +1302,17 @@ class _AccountantBeneficiaryWalletsTabState
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.receipt_long_outlined,
-                                  size: 40, color: colorScheme.onSurfaceVariant),
+                              Icon(
+                                Icons.receipt_long_outlined,
+                                size: 40,
+                                color: colorScheme.onSurfaceVariant,
+                              ),
                               const SizedBox(height: 8),
                               Text(
                                 'لا توجد حركات مسجلة لهذه المحفظة بعد.',
-                                style: TextStyle(color: colorScheme.onSurfaceVariant),
+                                style: TextStyle(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -1140,15 +1321,24 @@ class _AccountantBeneficiaryWalletsTabState
 
                       return ListView.separated(
                         itemCount: transList.length,
-                        separatorBuilder: (context, index) =>
-                            Divider(height: 1, color: colorScheme.outlineVariant.withValues(alpha: 0.3)),
+                        separatorBuilder: (context, index) => Divider(
+                          height: 1,
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.3,
+                          ),
+                        ),
                         itemBuilder: (context, index) {
                           final item = transList[index];
-                          final isCredit = item.type.isAllocation ||
+                          final isCredit =
+                              item.type.isAllocation ||
                               item.type.isMonthlyRenewal ||
                               (item.type.isAdjustment && item.amount >= 0);
-                          final amountColor = isCredit ? colorScheme.primary : colorScheme.error;
-                          final dateStr = DateFormat('yyyy/MM/dd - hh:mm a').format(item.createdAt);
+                          final amountColor = isCredit
+                              ? colorScheme.primary
+                              : colorScheme.error;
+                          final dateStr = DateFormat(
+                            'yyyy/MM/dd - hh:mm a',
+                          ).format(item.createdAt);
 
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1156,9 +1346,13 @@ class _AccountantBeneficiaryWalletsTabState
                               children: [
                                 CircleAvatar(
                                   radius: 16,
-                                  backgroundColor: amountColor.withValues(alpha: 0.12),
+                                  backgroundColor: amountColor.withValues(
+                                    alpha: 0.12,
+                                  ),
                                   child: Icon(
-                                    isCredit ? Icons.add_rounded : Icons.remove_rounded,
+                                    isCredit
+                                        ? Icons.add_rounded
+                                        : Icons.remove_rounded,
                                     size: 16,
                                     color: amountColor,
                                   ),
@@ -1166,11 +1360,15 @@ class _AccountantBeneficiaryWalletsTabState
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         item.type.displayName,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
                                       ),
                                       if (item.notes.isNotEmpty)
                                         Text(
@@ -1203,7 +1401,10 @@ class _AccountantBeneficiaryWalletsTabState
                                     ),
                                     Text(
                                       'الرصيد: ${_formatAmountOnly(item.balanceAfter)}',
-                                      style: TextStyle(fontSize: 10, color: colorScheme.outline),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: colorScheme.outline,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1233,31 +1434,34 @@ class _AccountantBeneficiaryWalletsTabState
     try {
       final csvHeader =
           '\uFEFFاسم المستفيد,المسمى الوظيفي,الشركة,رقم الهاتف,الرصيد المتبقي للصرف,إجمالي المستحق,إجمالي المنصرف,حالة المحفظة,ملاحظات\n';
-      final csvRows = wallets.map((w) {
-        final name = w.userName.replaceAll(',', ' ');
-        final role = w.userRole.replaceAll(',', ' ');
-        final company = w.companyName.replaceAll(',', ' ');
-        final phone = w.userPhone;
-        final currentBal = w.currentBalance.toStringAsFixed(2);
-        final totalAlloc = w.totalAllocated.toStringAsFixed(2);
-        final totalPaid = w.totalPaid.toStringAsFixed(2);
-        final status = w.isWalletEnabled ? 'مفعلة' : 'معطلة';
-        final notes = w.notes.replaceAll(',', ' ').replaceAll('\n', ' ');
-        return '$name,$role,$company,$phone,$currentBal,$totalAlloc,$totalPaid,$status,$notes';
-      }).join('\n');
+      final csvRows = wallets
+          .map((w) {
+            final name = w.userName.replaceAll(',', ' ');
+            final role = w.userRole.replaceAll(',', ' ');
+            final company = w.companyName.replaceAll(',', ' ');
+            final phone = w.userPhone;
+            final currentBal = w.currentBalance.toStringAsFixed(2);
+            final totalAlloc = w.totalAllocated.toStringAsFixed(2);
+            final totalPaid = w.totalPaid.toStringAsFixed(2);
+            final status = w.isWalletEnabled ? 'مفعلة' : 'معطلة';
+            final notes = w.notes.replaceAll(',', ' ').replaceAll('\n', ' ');
+            return '$name,$role,$company,$phone,$currentBal,$totalAlloc,$totalPaid,$status,$notes';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
       final directory = await getTemporaryDirectory();
       final nowStr = DateFormat('yyyy_MM_dd_HHmm').format(DateTime.now());
-      final file = File('${directory.path}/accountant_beneficiary_wallets_$nowStr.csv');
+      final file = File(
+        '${directory.path}/accountant_beneficiary_wallets_$nowStr.csv',
+      );
       await file.writeAsString(csvContent);
 
       if (mounted) {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'كشف حسابات ومحافظ المستحقات المالية الداخلية',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'كشف حسابات ومحافظ المستحقات المالية الداخلية');
       }
     } catch (e) {
       if (mounted) {
@@ -1267,28 +1471,37 @@ class _AccountantBeneficiaryWalletsTabState
   }
 
   // --- Export Single Beneficiary Transactions to CSV ---
-  Future<void> _exportSingleWalletTransactionsCsv(UserWalletModel wallet) async {
+  Future<void> _exportSingleWalletTransactionsCsv(
+    UserWalletModel wallet,
+  ) async {
     try {
-      final transSnap = await _dataSource.streamUserTransactions(wallet.userId).first;
+      final transSnap = await _dataSource
+          .streamUserTransactions(wallet.userId)
+          .first;
       if (transSnap.isEmpty) {
         if (mounted) {
-          showTashilSnackBar(context, 'لا توجد حركات مسجلة لمحفظة ${wallet.userName}');
+          showTashilSnackBar(
+            context,
+            'لا توجد حركات مسجلة لمحفظة ${wallet.userName}',
+          );
         }
         return;
       }
 
       final csvHeader =
           '\uFEFFنوع الحركة,المبلغ,الرصيد قبل,الرصيد بعد,البيان,التاريخ والوقت,المسؤول\n';
-      final csvRows = transSnap.map((t) {
-        final type = t.type.displayName;
-        final amt = t.amount.toStringAsFixed(2);
-        final before = t.balanceBefore.toStringAsFixed(2);
-        final after = t.balanceAfter.toStringAsFixed(2);
-        final note = t.notes.replaceAll(',', ' ').replaceAll('\n', ' ');
-        final date = DateFormat('yyyy-MM-dd HH:mm').format(t.createdAt);
-        final by = t.createdByName.replaceAll(',', ' ');
-        return '$type,$amt,$before,$after,$note,$date,$by';
-      }).join('\n');
+      final csvRows = transSnap
+          .map((t) {
+            final type = t.type.displayName;
+            final amt = t.amount.toStringAsFixed(2);
+            final before = t.balanceBefore.toStringAsFixed(2);
+            final after = t.balanceAfter.toStringAsFixed(2);
+            final note = t.notes.replaceAll(',', ' ').replaceAll('\n', ' ');
+            final date = DateFormat('yyyy-MM-dd HH:mm').format(t.createdAt);
+            final by = t.createdByName.replaceAll(',', ' ');
+            return '$type,$amt,$before,$after,$note,$date,$by';
+          })
+          .join('\n');
 
       final csvContent = '$csvHeader$csvRows';
       final directory = await getTemporaryDirectory();
@@ -1297,10 +1510,9 @@ class _AccountantBeneficiaryWalletsTabState
 
       if (mounted) {
         // ignore: deprecated_member_use
-        await Share.shareXFiles(
-          [XFile(file.path)],
-          text: 'كشف حركات محفظة المستفيد: ${wallet.userName}',
-        );
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'كشف حركات محفظة المستفيد: ${wallet.userName}');
       }
     } catch (e) {
       if (mounted) {

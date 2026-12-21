@@ -1,4 +1,5 @@
-import * as admin from "firebase-admin";
+import {getAuth, UserRecord} from "firebase-admin/auth";
+import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as functions from "firebase-functions/v1";
 import {decideConfirmDelegateOtp} from "./delegate_login_logic";
 import {DELEGATE_OTP_SESSIONS, decideOtpSession, parseOtpSession} from "./delegate_otp_session_logic";
@@ -47,9 +48,9 @@ async function handleConfirmDelegateOtp(
   }
 
   const uid = context.auth.uid;
-  let user: admin.auth.UserRecord;
+  let user: UserRecord;
   try {
-    user = await admin.auth().getUser(uid);
+    user = await getAuth().getUser(uid);
   } catch (error) {
     console.error("confirmDelegateOtp getUser failed", uid);
     throw new functions.https.HttpsError(
@@ -95,7 +96,7 @@ async function handleConfirmDelegateOtp(
   // "try again" (they map failed-precondition / permission-denied to
   // phone messages by code).
   const token = (context.auth.token || {}) as {auth_time?: unknown; firebase?: {sign_in_provider?: unknown}};
-  const sessionRef = admin.firestore().collection(DELEGATE_OTP_SESSIONS).doc(uid);
+  const sessionRef = getFirestore().collection(DELEGATE_OTP_SESSIONS).doc(uid);
   let sessionData: Record<string, unknown> | undefined;
   try {
     sessionData = (await sessionRef.get()).data();
@@ -123,7 +124,7 @@ async function handleConfirmDelegateOtp(
   }
 
   try {
-    await admin.auth().setCustomUserClaims(uid, decision.nextClaims);
+    await getAuth().setCustomUserClaims(uid, decision.nextClaims);
   } catch (error) {
     console.error("confirmDelegateOtp claims update failed", uid);
     throw new functions.https.HttpsError(
@@ -139,7 +140,7 @@ async function handleConfirmDelegateOtp(
     try {
       await sessionRef.update({
         consumedAuthTime: session.authTime,
-        consumedAt: admin.firestore.FieldValue.serverTimestamp(),
+        consumedAt: FieldValue.serverTimestamp(),
       });
     } catch (error) {
       console.error("confirmDelegateOtp session close failed", uid);

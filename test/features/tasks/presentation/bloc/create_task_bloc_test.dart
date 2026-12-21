@@ -13,9 +13,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockCreateTask extends Mock implements CreateTask {}
+
 class MockGetCompanyDelegates extends Mock implements GetCompanyDelegates {}
+
 class FakeTaskEntity extends Fake implements TaskEntity {}
-class FakeGetCompanyDelegatesParams extends Fake implements GetCompanyDelegatesParams {}
+
+class FakeGetCompanyDelegatesParams extends Fake
+    implements GetCompanyDelegatesParams {}
 
 void main() {
   late CreateTaskBloc bloc;
@@ -80,11 +84,14 @@ void main() {
   blocTest<CreateTaskBloc, CreateTaskState>(
     'should emit [LoadingDelegates, CreateTaskInitial] when LoadDelegatesRequested is successful',
     build: () {
-      when(() => mockGetCompanyDelegates(any()))
-          .thenAnswer((_) async => Right(CompanyDelegatesResult(delegates: tDelegates)));
+      when(() => mockGetCompanyDelegates(any())).thenAnswer(
+        (_) async => Right(CompanyDelegatesResult(delegates: tDelegates)),
+      );
       return bloc;
     },
-    act: (bloc) => bloc.add(const LoadDelegatesRequested(organizationId: 'org1', companyId: 'comp1')),
+    act: (bloc) => bloc.add(
+      const LoadDelegatesRequested(organizationId: 'org1', companyId: 'comp1'),
+    ),
     expect: () => [
       LoadingDelegates(),
       CreateTaskInitial(delegates: tDelegates),
@@ -94,22 +101,25 @@ void main() {
   blocTest<CreateTaskBloc, CreateTaskState>(
     'should emit [CreateTaskLoading, CreateTaskSuccess] when CreateTaskSubmitted is successful',
     build: () {
-      when(() => mockCreateTask(any(), any()))
-          .thenAnswer((_) async => Right(FakeTaskEntity())); // We just need a Right
+      when(() => mockCreateTask(any(), any())).thenAnswer(
+        (_) async => Right(FakeTaskEntity()),
+      ); // We just need a Right
       return bloc;
     },
-    act: (bloc) => bloc.add(CreateTaskSubmitted(
-      organizationId: 'org1',
-      title: 'Task Title',
-      description: 'Desc',
-      priority: TaskPriority.high,
-      dueDate: DateTime.now(),
-      assignedTo: 'del1',
-      assignedToName: 'Del 1',
-      companyId: 'comp1',
-      createdBy: 'admin',
-      createdByName: 'Admin Name',
-    )),
+    act: (bloc) => bloc.add(
+      CreateTaskSubmitted(
+        organizationId: 'org1',
+        title: 'Task Title',
+        description: 'Desc',
+        priority: TaskPriority.high,
+        dueDate: DateTime.now(),
+        assignedTo: 'del1',
+        assignedToName: 'Del 1',
+        companyId: 'comp1',
+        createdBy: 'admin',
+        createdByName: 'Admin Name',
+      ),
+    ),
     expect: () => [
       const CreateTaskLoading(delegates: null),
       const CreateTaskSuccess(delegates: null),
@@ -119,22 +129,25 @@ void main() {
   blocTest<CreateTaskBloc, CreateTaskState>(
     'should emit [CreateTaskLoading, CreateTaskError] when CreateTaskSubmitted fails',
     build: () {
-      when(() => mockCreateTask(any(), any()))
-          .thenAnswer((_) async => const Left(ServerFailure('Error')));
+      when(
+        () => mockCreateTask(any(), any()),
+      ).thenAnswer((_) async => const Left(ServerFailure('Error')));
       return bloc;
     },
-    act: (bloc) => bloc.add(CreateTaskSubmitted(
-      organizationId: 'org1',
-      title: 'Task Title',
-      description: 'Desc',
-      priority: TaskPriority.high,
-      dueDate: DateTime.now(),
-      assignedTo: 'del1',
-      assignedToName: 'Del 1',
-      companyId: 'comp1',
-      createdBy: 'admin',
-      createdByName: 'Admin Name',
-    )),
+    act: (bloc) => bloc.add(
+      CreateTaskSubmitted(
+        organizationId: 'org1',
+        title: 'Task Title',
+        description: 'Desc',
+        priority: TaskPriority.high,
+        dueDate: DateTime.now(),
+        assignedTo: 'del1',
+        assignedToName: 'Del 1',
+        companyId: 'comp1',
+        createdBy: 'admin',
+        createdByName: 'Admin Name',
+      ),
+    ),
     expect: () => [
       const CreateTaskLoading(delegates: null),
       const CreateTaskError(message: 'Error', delegates: null),

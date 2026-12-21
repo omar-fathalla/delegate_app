@@ -9,6 +9,8 @@
  */
 "use strict";
 
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 function argValue(name) {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : undefined;
@@ -17,9 +19,8 @@ function argValue(name) {
 async function main() {
   if (argValue("--project") !== "tashil-dev") throw new Error("refusing: --project must be tashil-dev");
   const id = argValue("--delegate") || "seed-fake-del-beta-1";
-  const admin = require("firebase-admin");
-  admin.initializeApp({ projectId: "tashil-dev" });
-  const db = admin.firestore();
+  initializeApp({ projectId: "tashil-dev" });
+  const db = getFirestore();
   const since = Date.now() - 2 * 3600e3;
   const snap = await db.collection("attendance_logs").where("delegateId", "==", id).get();
   const ins = snap.docs

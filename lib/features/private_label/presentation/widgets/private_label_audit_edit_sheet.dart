@@ -15,11 +15,8 @@ Future<PrivateLabelAudit?> showPrivateLabelAuditEditSheet({
   return showPrivateLabelSheet<PrivateLabelAudit>(
     context: context,
     heightFactor: 0.85,
-    builder: (ctx, layout) => _AuditEditSheet(
-      layout: layout,
-      audit: audit,
-      products: products,
-    ),
+    builder: (ctx, layout) =>
+        _AuditEditSheet(layout: layout, audit: audit, products: products),
   );
 }
 
@@ -41,12 +38,16 @@ class _AuditEditSheet extends StatefulWidget {
 class _AuditEditSheetState extends State<_AuditEditSheet> {
   late String _productName = widget.audit.productName;
   late final TextEditingController _priceCtrl = TextEditingController(
-    text: widget.audit.shelfPrice > 0 ? widget.audit.shelfPrice.toStringAsFixed(2) : '',
+    text: widget.audit.shelfPrice > 0
+        ? widget.audit.shelfPrice.toStringAsFixed(2)
+        : '',
   );
-  late final TextEditingController _barcodeCtrl =
-      TextEditingController(text: widget.audit.barcode ?? '');
-  late final TextEditingController _notesCtrl =
-      TextEditingController(text: widget.audit.notes ?? '');
+  late final TextEditingController _barcodeCtrl = TextEditingController(
+    text: widget.audit.barcode ?? '',
+  );
+  late final TextEditingController _notesCtrl = TextEditingController(
+    text: widget.audit.notes ?? '',
+  );
 
   late PrivateLabelStockStatus _stock = widget.audit.stockStatus;
   String? _productId;
@@ -92,7 +93,9 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
       referencePrice: _referencePrice,
       shelfPrice: _parsedPrice!,
       stockStatus: _stock,
-      barcode: _barcodeCtrl.text.trim().isEmpty ? null : _barcodeCtrl.text.trim(),
+      barcode: _barcodeCtrl.text.trim().isEmpty
+          ? null
+          : _barcodeCtrl.text.trim(),
       notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
     );
     Navigator.of(context).pop(updated);
@@ -103,11 +106,19 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final parsed = _parsedPrice;
-    final baseCatalog = (widget.products.isNotEmpty
-            ? widget.products
-            : PrivateLabelProduct.defaultCatalog(widget.audit.organizationUID))
-        .where((p) => p.isActive || p.id == _productId || p.name.trim() == _productName.trim())
-        .toList();
+    final baseCatalog =
+        (widget.products.isNotEmpty
+                ? widget.products
+                : PrivateLabelProduct.defaultCatalog(
+                    widget.audit.organizationUID,
+                  ))
+            .where(
+              (p) =>
+                  p.isActive ||
+                  p.id == _productId ||
+                  p.name.trim() == _productName.trim(),
+            )
+            .toList();
     final hasCurrent = baseCatalog.any(
       (p) => p.id == _productId || p.name.trim() == _productName.trim(),
     );
@@ -123,7 +134,9 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
       ...baseCatalog,
     ];
     final selectedProduct = catalogProducts
-        .where((p) => p.id == _productId || p.name.trim() == _productName.trim())
+        .where(
+          (p) => p.id == _productId || p.name.trim() == _productName.trim(),
+        )
         .firstOrNull;
 
     return PrivateLabelSheetFrame(
@@ -169,7 +182,9 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
               suffixText: 'ج.م',
               filled: true,
               fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: cs.outlineVariant),
@@ -182,7 +197,9 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: (parsed - _referencePrice!).abs() > PrivateLabelAudit.priceTolerance
+                color:
+                    (parsed - _referencePrice!).abs() >
+                        PrivateLabelAudit.priceTolerance
                     ? cs.tertiaryContainer.withValues(alpha: 0.4)
                     : const Color(0xFF2E7D32).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
@@ -190,11 +207,14 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
               child: Row(
                 children: [
                   Icon(
-                    (parsed - _referencePrice!).abs() > PrivateLabelAudit.priceTolerance
+                    (parsed - _referencePrice!).abs() >
+                            PrivateLabelAudit.priceTolerance
                         ? Icons.price_change_rounded
                         : Icons.check_circle_rounded,
                     size: 16,
-                    color: (parsed - _referencePrice!).abs() > PrivateLabelAudit.priceTolerance
+                    color:
+                        (parsed - _referencePrice!).abs() >
+                            PrivateLabelAudit.priceTolerance
                         ? cs.onTertiaryContainer
                         : const Color(0xFF2E7D32),
                   ),
@@ -204,7 +224,9 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
                       'السعر المعتمد بالكتالوج: ${PrivateLabelLabels.price(_referencePrice!)}',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: (parsed - _referencePrice!).abs() > PrivateLabelAudit.priceTolerance
+                        color:
+                            (parsed - _referencePrice!).abs() >
+                                PrivateLabelAudit.priceTolerance
                             ? cs.onTertiaryContainer
                             : const Color(0xFF2E7D32),
                       ),
@@ -232,11 +254,13 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
             selectedValue: _stock,
             onSelected: (s) => setState(() => _stock = s),
             items: PrivateLabelStockStatus.values
-                .map((s) => TashilConnectedButtonItem<PrivateLabelStockStatus>(
-                      value: s,
-                      label: PrivateLabelLabels.stock(s),
-                      icon: PrivateLabelLabels.stockIcon(s),
-                    ))
+                .map(
+                  (s) => TashilConnectedButtonItem<PrivateLabelStockStatus>(
+                    value: s,
+                    label: PrivateLabelLabels.stock(s),
+                    icon: PrivateLabelLabels.stockIcon(s),
+                  ),
+                )
                 .toList(),
           ),
           const SizedBox(height: 16),
@@ -251,7 +275,9 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
               prefixIcon: const Icon(Icons.qr_code_rounded),
               filled: true,
               fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: cs.outlineVariant),
@@ -271,7 +297,9 @@ class _AuditEditSheetState extends State<_AuditEditSheet> {
               prefixIcon: const Icon(Icons.notes_rounded),
               filled: true,
               fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.3),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: cs.outlineVariant),

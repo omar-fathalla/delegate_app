@@ -22,6 +22,9 @@
 
 const fs = require("fs");
 const path = require("path");
+const {applicationDefault, getApp, getApps, initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const lib = require("./hr-web-fake-accounts-lib");
 
 const PASSWORD_FILE = path.join(__dirname, lib.PASSWORD_FILE_NAME);
@@ -42,12 +45,9 @@ async function lookupCredentialProject(env) {
   });
 }
 
-/**
- * @param {import("firebase-admin")} admin
- */
-function adapters(admin) {
-  const db = admin.firestore();
-  const auth = admin.auth();
+function adapters() {
+  const db = getFirestore();
+  const auth = getAuth();
   return {
     db: {
       get: async (docPath) => {
@@ -86,7 +86,7 @@ function adapters(admin) {
         await auth.deleteUser(uid);
       },
     },
-    serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+    serverTimestamp: () => FieldValue.serverTimestamp(),
   };
 }
 
@@ -120,18 +120,17 @@ async function main(argv, env = process.env, deps = {}) {
     throw new Error("credentials project does not match --project.");
   }
 
-  const admin = deps.admin || require("firebase-admin");
-  if (admin.apps.length === 0) {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault(),
+  if (getApps().length === 0) {
+    (deps.initializeApp || initializeApp)({
+      credential: applicationDefault(),
       projectId: project,
     });
   }
-  const appProject = admin.app().options.projectId;
+  const appProject = getApp().options.projectId;
   lib.assertDevProject(appProject);
   lib.assertCredentialProject(appProject);
 
-  const io = adapters(admin);
+  const io = adapters();
   if (args.resetDeviceBindings) {
     const report = await lib.resetDeviceBindings({
       plan, db: io.db, apply: true, onlyUids: args.onlyUids, onlyPhones: args.onlyPhones,

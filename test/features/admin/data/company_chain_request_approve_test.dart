@@ -51,7 +51,10 @@ void main() {
       await db.doc('organizations/o1').set({'name': 'A'});
       await db.doc('organizations/o2').set({'name': 'B'});
       await db.doc('organizations/o1/companies/c1').set({'name': 'C'});
-      await db.doc('users/sup').set({'phoneNumber': '01500000999', 'companyUID': 'c1'});
+      await db.doc('users/sup').set({
+        'phoneNumber': '01500000999',
+        'companyUID': 'c1',
+      });
       await db.doc('company_chain_requests/r1').set({
         'status': 'pending',
         'companyUID': 'c1',
@@ -69,12 +72,17 @@ void main() {
         request: req,
         reviewer: _reviewer(role),
       );
-      expect((await db.doc('organizations/o2/companies/c1').get()).exists, isTrue);
+      expect(
+        (await db.doc('organizations/o2/companies/c1').get()).exists,
+        isTrue,
+      );
       expect(
         (await db.doc('company_chain_requests/r1').get()).data()!['status'],
         'approved',
       );
-      final admins = await db.collection('organizations/o2/companies/c1/admins').get();
+      final admins = await db
+          .collection('organizations/o2/companies/c1/admins')
+          .get();
       expect(admins.docs, isEmpty);
     });
   }

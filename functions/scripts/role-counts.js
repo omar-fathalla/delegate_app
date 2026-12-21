@@ -4,7 +4,8 @@
  * Reads only the `role` field. Allow-list: tashil-dev and demo-* only; prod needs
  * --allow-prod-project=<id> and written approval (not given).
  */
-const admin = require("firebase-admin");
+const {initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
 const {parseArgs, assertTarget} = require("./p0-common");
 
 async function counts(db) {
@@ -22,8 +23,8 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.apply) throw new Error("role-counts is read-only; --apply is not supported.");
   const project = assertTarget(args);
-  admin.initializeApp({projectId: project});
-  console.log(JSON.stringify({project, ...(await counts(admin.firestore()))}));
+  initializeApp({projectId: project});
+  console.log(JSON.stringify({project, ...(await counts(getFirestore()))}));
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });
