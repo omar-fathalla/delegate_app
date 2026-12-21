@@ -61,6 +61,12 @@ class _FakeApi implements AttendanceRegularizationApi {
   }) async => reviews.add('$id:${approve ? 'approve' : 'reject'}:$note');
 }
 
+class _ErrorApi extends _FakeApi {
+  @override
+  Stream<List<AttendanceRegularizationRequest>> watchOwn(String c, String d) =>
+      Stream.error(Exception('permission-denied'));
+}
+
 AttendanceRegularizationRequest _req(
   String id,
   RegularizationStatus status, {
@@ -374,6 +380,22 @@ void main() {
         expect(api.cancelled, ['p']);
       });
     }
+  });
+
+  testWidgets('delegate tab shows a load error instead of a blank page', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      _app(
+        DelegateRegularizationSection(
+          delegate: fakePayrollDelegate(),
+          api: _ErrorApi(),
+          showHeader: false,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('reg_load_failed')), findsOneWidget);
   });
 
   group('HR panel', () {

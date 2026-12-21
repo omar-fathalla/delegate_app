@@ -676,6 +676,18 @@ class _DelegateRegularizationSectionState
                 ],
               ),
             if (widget.showHeader) const SizedBox(height: TashilSpacing.sm),
+            if (snap.hasError)
+              Padding(
+                padding: const EdgeInsets.all(TashilSpacing.xl),
+                child: Text(
+                  l10n.regLoadFailed,
+                  key: const Key('reg_load_failed'),
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
             if (!widget.showHeader && snap.hasData && items.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(TashilSpacing.xl),
