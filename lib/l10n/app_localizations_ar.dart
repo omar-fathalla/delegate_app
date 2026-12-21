@@ -12557,4 +12557,95 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get mpHomeGuidanceTasks =>
       'أرسل مهام واضحة لمسؤولي تسويق الفروع مع تحديد الفرع وتفاصيل العرض الترويجي المطلوب تصويره ومتابعته.';
+
+  @override
+  String get needsReviewTab => 'محتاج مراجعة';
+
+  @override
+  String get needsReviewEmpty => 'مفيش طلبات مدفوعة محتاجة مراجعة.';
+
+  @override
+  String get needsReviewLoadError => 'تعذر تحميل الطلبات اللي محتاجة مراجعة.';
+
+  @override
+  String get needsReviewRefunded => 'تم الاسترداد';
+
+  @override
+  String get needsReviewCredit => 'تحويل الرصيد';
+
+  @override
+  String get needsReviewCancel => 'إلغاء';
+
+  @override
+  String get needsReviewDone => 'اتسجّل القرار.';
+
+  @override
+  String get needsReviewFailed => 'تعذر تسجيل القرار.';
+
+  @override
+  String get needsReviewNoAction =>
+      'مفيش استرداد هنا، الطلب ده بيتعالج من شاشة الطلبات.';
+
+  @override
+  String get needsReviewConfirmRefundTitle => 'تسجّل إن المبلغ اترجع؟';
+
+  @override
+  String needsReviewConfirmRefundBody(String amount) {
+    return '$amount رجع للي دفع برّه التطبيق. مفيش فلوس بتتحوّل من هنا، القرار بس اللي بيتسجّل.';
+  }
+
+  @override
+  String get needsReviewConfirmCreditTitle => 'تحوّل المبلغ رصيد للشركة؟';
+
+  @override
+  String needsReviewConfirmCreditBody(String amount, String company) {
+    return '$amount هيتضاف لرصيد $company. مفيش فلوس بتتحوّل من هنا.';
+  }
+
+  @override
+  String needsReviewDelegates(int count) {
+    return '$count مندوب';
+  }
+
+  @override
+  String get needsReviewMethodPaymob => 'Paymob';
+
+  @override
+  String get needsReviewMethodInstaPay => 'InstaPay';
+
+  @override
+  String get needsReviewMethodCompanyDeduction => 'خصم من الشركة';
+
+  @override
+  String get needsReviewReasonAfterReversal => 'اتدفع تاني بعد استرداد';
+
+  @override
+  String get needsReviewReasonReversed => 'اترجع من Paymob';
+
+  @override
+  String get needsReviewReasonDuplicate => 'اتدفع مرتين';
+
+  @override
+  String get needsReviewReasonRejected => 'اترفض بعد الدفع';
+
+  @override
+  String get needsReviewReasonCoverage => 'المندوب مشترك بطلب تاني';
+
+  @override
+  String get needsReviewReasonDelegateDeleted => 'المندوب اتمسح بعد الدفع';
+
+  @override
+  String get needsReviewReasonLateEvent => 'حدث متأخر من Paymob على طلب مدفوع';
+
+  @override
+  String get needsReviewReasonApplyFailed => 'الاشتراك ماتطبّقش';
+
+  @override
+  String get needsReviewReasonAutoApprove => 'الموافقة التلقائية وقفت';
+
+  @override
+  String get needsReviewReasonSuperseded => 'دفع على محاولة قديمة';
+
+  @override
+  String get needsReviewReasonUnknown => 'محتاج مراجعة';
 }

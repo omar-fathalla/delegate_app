@@ -21136,6 +21136,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Assign precise tasks to branch marketing specialists with store locations & requirements.'**
   String get mpHomeGuidanceTasks;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewTab).
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review'**
+  String get needsReviewTab;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewEmpty).
+  ///
+  /// In en, this message translates to:
+  /// **'No paid requests need review.'**
+  String get needsReviewEmpty;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewLoadError).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the requests that need review.'**
+  String get needsReviewLoadError;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewRefunded).
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get needsReviewRefunded;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewCredit).
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer to balance'**
+  String get needsReviewCredit;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewCancel).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get needsReviewCancel;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewDone).
+  ///
+  /// In en, this message translates to:
+  /// **'Decision recorded.'**
+  String get needsReviewDone;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewFailed).
+  ///
+  /// In en, this message translates to:
+  /// **'Could not record the decision.'**
+  String get needsReviewFailed;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewNoAction).
+  ///
+  /// In en, this message translates to:
+  /// **'No refund here: this request is handled from the requests screen.'**
+  String get needsReviewNoAction;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewConfirmRefundTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Record the refund?'**
+  String get needsReviewConfirmRefundTitle;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewConfirmRefundBody).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} went back to the payer outside the app. Nothing is paid from here: only the decision is recorded.'**
+  String needsReviewConfirmRefundBody(String amount);
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewConfirmCreditTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it as company credit?'**
+  String get needsReviewConfirmCreditTitle;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewConfirmCreditBody).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} is added to the credit of {company}. Nothing is paid from here.'**
+  String needsReviewConfirmCreditBody(String amount, String company);
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewDelegates).
+  ///
+  /// In en, this message translates to:
+  /// **'{count} delegates'**
+  String needsReviewDelegates(int count);
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewMethodPaymob).
+  ///
+  /// In en, this message translates to:
+  /// **'Paymob'**
+  String get needsReviewMethodPaymob;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewMethodInstaPay).
+  ///
+  /// In en, this message translates to:
+  /// **'InstaPay'**
+  String get needsReviewMethodInstaPay;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewMethodCompanyDeduction).
+  ///
+  /// In en, this message translates to:
+  /// **'Company deduction'**
+  String get needsReviewMethodCompanyDeduction;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonAfterReversal).
+  ///
+  /// In en, this message translates to:
+  /// **'Paid again after a refund'**
+  String get needsReviewReasonAfterReversal;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonReversed).
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded by Paymob'**
+  String get needsReviewReasonReversed;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonDuplicate).
+  ///
+  /// In en, this message translates to:
+  /// **'Paid twice'**
+  String get needsReviewReasonDuplicate;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonRejected).
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected after payment'**
+  String get needsReviewReasonRejected;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonCoverage).
+  ///
+  /// In en, this message translates to:
+  /// **'Already covered by another request'**
+  String get needsReviewReasonCoverage;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonDelegateDeleted).
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate deleted after payment'**
+  String get needsReviewReasonDelegateDeleted;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonLateEvent).
+  ///
+  /// In en, this message translates to:
+  /// **'Late Paymob event on a paid request'**
+  String get needsReviewReasonLateEvent;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonApplyFailed).
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription not applied'**
+  String get needsReviewReasonApplyFailed;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonAutoApprove).
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-approval stopped'**
+  String get needsReviewReasonAutoApprove;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonSuperseded).
+  ///
+  /// In en, this message translates to:
+  /// **'Payment on an old checkout'**
+  String get needsReviewReasonSuperseded;
+
+  /// TAS-984: needs-review tab in the super admin subscription report (needsReviewReasonUnknown).
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review'**
+  String get needsReviewReasonUnknown;
 }
 
 class _AppLocalizationsDelegate
