@@ -907,6 +907,9 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
           a,
           adoptTime: i == items.length - 1,
         );
+        // TAS-983: keep what reached the server in the phone's history before
+        // it leaves the queue, so an offline reload still shows it (as sent).
+        await _rememberSent(uid, a);
         await offlineQueue.remove(uid, a.id);
         sent++;
       } on ServerFailure catch (f) {
@@ -941,6 +944,58 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       );
     }
     return Right(AttendanceSyncOutcome(sent: sent));
+  }
+
+  /// TAS-983: writes an offline record that the server just accepted into
+  /// the local history ([AttendanceLocalDataSource]), like an online
+  /// check-in / check-out does. Without it a reload while the network is
+  /// down again reads the old cached history, and the record is neither
+  /// there nor in the queue: it vanishes until the next online read.
+  ///
+  /// Written under the key the attendance tab reads (organizationId '') and
+  /// under the record's own organization (home screen), by id, so a second
+  /// send or the later online `overwriteHistory` never duplicates it.
+  Future<void> _rememberSent(String uid, OfflineAttendanceAction a) async {
+    try {
+      if (a.isCheckIn) {
+        final model = _queuedCheckInModel(a).copyWith(isSynced: true);
+        for (final org in {'', model.organizationId}) {
+          await _upsertLocal(model, org, uid);
+        }
+        return;
+      }
+      final orgs = <String>{''};
+      final inTab = (await localDataSource.getLastAttendanceHistory(
+        '',
+        uid,
+      )).where((c) => c.id == a.attendanceId).firstOrNull;
+      if (inTab != null) orgs.add(inTab.organizationId);
+      for (final org in orgs) {
+        final cached = (await localDataSource.getLastAttendanceHistory(
+          org,
+          uid,
+        )).where((c) => c.id == a.attendanceId).firstOrNull;
+        if (cached == null) continue;
+        await localDataSource.updateAttendance(
+          cached.copyWith(checkOutTime: a.capturedAt, isSynced: true),
+          org,
+          uid,
+        );
+      }
+    } catch (_) {
+      // The server has the record; the next online read shows it anyway.
+    }
+  }
+
+  /// Adds or replaces [m] by id, newest first like the server's history.
+  Future<void> _upsertLocal(AttendanceModel m, String org, String uid) async {
+    final cached = await localDataSource.getLastAttendanceHistory(org, uid);
+    final list = [
+      for (final c in cached)
+        if (c.id != m.id) c,
+      m,
+    ]..sort((a, b) => b.checkInTime.compareTo(a.checkInTime));
+    await localDataSource.overwriteHistory(list, org, uid);
   }
 
   @override
