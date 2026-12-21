@@ -860,6 +860,61 @@ class _TimeText extends StatelessWidget {
   );
 }
 
+/// TAS-1098: the check-in cell of the «حضور اليوم» table and list. A
+/// check-in from another day than [day] is two lines, «من الأمس» over the
+/// time, so the time is never cut in a narrow column (one line was wrapped
+/// and hidden by `maxLines: 1`). Each line scales down instead of clipping in
+/// the narrowest cell. Same-day text stays one [_TimeText], as before.
+class _CheckInText extends StatelessWidget {
+  final DateTime checkIn;
+  final DateTime day;
+  final DateTime? checkOut;
+  final CrossAxisAlignment crossAxisAlignment;
+
+  const _CheckInText({
+    required this.checkIn,
+    required this.day,
+    this.checkOut,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final out = checkOut == null ? null : hrFormatTime(checkOut!, l10n);
+    final inLabel = hrCheckInLabel(checkIn, day, l10n);
+    if (sameDay(checkIn, day)) {
+      return _TimeText(out == null ? inLabel : '$inLabel – $out');
+    }
+    final time = Bidi.ltr(hrFormatTime(checkIn, l10n));
+    final align = crossAxisAlignment == CrossAxisAlignment.end
+        ? AlignmentDirectional.centerEnd
+        : AlignmentDirectional.centerStart;
+    Widget line(Widget child) =>
+        FittedBox(fit: BoxFit.scaleDown, alignment: align, child: child);
+    return Semantics(
+      label: out == null ? inLabel : '$inLabel – $out',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: crossAxisAlignment,
+        children: [
+          line(
+            Text(
+              l10n.hrAttFromYesterdayLine,
+              maxLines: 1,
+              style: HrFont.labelSmallOf(context)?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          line(_TimeText(out == null ? time : '$time – ${Bidi.ltr(out)}')),
+        ],
+      ),
+    );
+  }
+}
+
 class _StillHere extends StatelessWidget {
   const _StillHere();
 
@@ -1085,9 +1140,7 @@ class _AttendanceTable extends StatelessWidget {
                     chain: hrRecordChain(rows[i], branches),
                     branch: hrBranchLabel(rows[i].branchName),
                   ),
-                  _TimeText(
-                    hrCheckInLabel(rows[i].checkInTime!, recordsDay, l10n),
-                  ),
+                  _CheckInText(checkIn: rows[i].checkInTime!, day: recordsDay),
                   rows[i].isPresent
                       ? const Align(
                           alignment: AlignmentDirectional.centerStart,
@@ -1294,7 +1347,6 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
     final duration = _rowDuration(record, now);
     return InkWell(
       key: ValueKey('hr_home_row_${record.delegate.uid}'),
@@ -1302,27 +1354,44 @@ class _ListRow extends StatelessWidget {
       overlayColor: hrStateLayer(cs.onSurface),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(child: _DelegateCell(record)),
-            const SizedBox(width: 8),
-            if (chain.isNotEmpty) ...[
-              HrChainAvatar(chain: chain, size: 28),
-              const SizedBox(width: 12),
-            ],
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _TimeText(
-                  record.isPresent || record.checkOutTime == null
-                      ? hrCheckInLabel(record.checkInTime!, recordsDay, l10n)
-                      : '${hrCheckInLabel(record.checkInTime!, recordsDay, l10n)} – '
-                            '${hrFormatTime(record.checkOutTime!, l10n)}',
-                ),
-                const SizedBox(height: 2),
-                if (record.isPresent)
-                  Row(
+        child: LayoutBuilder(
+          builder: (context, box) => _row(context, box.maxWidth, duration),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, double rowWidth, Duration? duration) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Expanded(child: _DelegateCell(record)),
+        const SizedBox(width: 8),
+        if (chain.isNotEmpty) ...[
+          HrChainAvatar(chain: chain, size: 28),
+          const SizedBox(width: 12),
+        ],
+        // TAS-1098: never wider than half the row, so a long time range
+        // (English, or a big text size on 360dp) scales down instead of
+        // pushing the row past the screen edge.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: rowWidth / 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _CheckInText(
+                checkIn: record.checkInTime!,
+                day: recordsDay,
+                checkOut: record.isPresent ? null : record.checkOutTime,
+                crossAxisAlignment: CrossAxisAlignment.end,
+              ),
+              const SizedBox(height: 2),
+              if (record.isPresent)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const _StillHere(),
@@ -1333,17 +1402,17 @@ class _ListRow extends StatelessWidget {
                         weight: FontWeight.w700,
                       ),
                     ],
-                  )
-                else
-                  _TimeText(
-                    duration == null ? '—' : hrFormatDuration(duration),
-                    color: cs.onSurfaceVariant,
                   ),
-              ],
-            ),
-          ],
+                )
+              else
+                _TimeText(
+                  duration == null ? '—' : hrFormatDuration(duration),
+                  color: cs.onSurfaceVariant,
+                ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

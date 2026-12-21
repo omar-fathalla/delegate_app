@@ -4642,6 +4642,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attCliOtherBranch => 'another location';
 
   @override
+  String get hrAttFromYesterdayLine => 'Yesterday';
+
+  @override
   String hrAttFromYesterday(String time) {
     return 'Yesterday $time';
   }

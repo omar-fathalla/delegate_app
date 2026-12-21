@@ -2153,15 +2153,19 @@ service cloud.firestore {
                   'marketingPromotion', 'marketing_promotion',
                   'marketing-promotion', 'marketingpromotion']
                 && proofSectorCoOk(taskCo, ud))
-              : assigned == request.auth.uid && role in [
+              // Field delegate of the task's chain and company, or an
+              // assignee by users doc. Either is enough: a delegate whose
+              // users doc names another chain was refused when the users-doc
+              // check shadowed the delegate one (prod 2026-12-21).
+              : proofDelegateIn(taskCo) && ownsDelegateId(assigned)
+                || assigned == request.auth.uid && role in [
                   'delegate', 'promoter', 'field_delegate', 'field-delegate',
                   'marketing', 'marketingPromotion', 'marketing_promotion',
                   'marketing-promotion', 'marketingpromotion',
                   'branches_marketing_manager', 'branches-marketing-manager',
                   'branches_marketing', 'branchesMarketingManager',
                   'branches-marketing', 'branchesmarketingmanager']
-                ? proofStaffCoOk(taskCo, ud)
-              : proofDelegateIn(taskCo) && ownsDelegateId(assigned);
+                && proofStaffCoOk(taskCo, ud);
           }
           // Own doc, not held, path shape, at most 3, and (B1) the caller
           // is an assignee/recipient in the task's org and company, the task
@@ -2171,18 +2175,17 @@ service cloud.firestore {
             let taskCo = task.get('companyId', '');
             let data = request.resource.data;
             // TAS-28: the match already checked isSelfId(uploaderUid).
-            let uid = uploaderUid;
             let ud = taskUserData();
             return task.get('status', '') != 'cancelled'
               && taskCo is string && taskCo != ''
               && data.keys().hasOnly(
                 ['uploadedBy', 'uploadedByName', 'companyUID', 'taskId', 'imagePaths'])
-              && data.get('uploadedBy', '') == uid
+              && data.get('uploadedBy', '') == uploaderUid
               && data.get('companyUID', '') == taskCo
               && data.get('taskId', taskId) == taskId
               && proofNameOk(data)
               && proofPathsOk(data.get('imagePaths', null),
-                '^task_proof/' + taskCo + '/' + uid + '/proof_' + uid + '_[^_]+$')
+                '^task_proof/' + taskCo + '/' + uploaderUid + '/proof_' + uploaderUid + '_[^_]+$')
               && proofAssignedOk(task.get('assignedTo', ''), taskCo, ud)
               && !proofCallerBlocked(taskCo, ud);
           }

@@ -162,7 +162,8 @@
     "test:rules:tas909": "bash scripts/emulators_exec.sh --only firestore --project demo-tas909 \"node --test test/rules/tas909-photo-permission-create-pending.test.js\"",
     "test:rules:tas910": "bash scripts/emulators_exec.sh --only firestore --project demo-tas910 \"node --test test/rules/tas910-photo-permission-requested-by.test.js\"",
     "test:rules:tas972-photo-permission-cancel": "bash scripts/emulators_exec.sh --only firestore --project demo-tas972 \"node --test test/rules/tas972-photo-permission-cancel.test.js\"",
-    "test:rules:tas719": "bash scripts/emulators_exec.sh --only firestore --project demo-tas719 \"node --test test/rules/tas719-truncated-claims-helpers.test.js\""
+    "test:rules:tas719": "bash scripts/emulators_exec.sh --only firestore --project demo-tas719 \"node --test test/rules/tas719-truncated-claims-helpers.test.js\"",
+    "test:rules:task-proof-chain": "bash scripts/emulators_exec.sh --only firestore --project demo-task-proof-chain \"node --test test/rules/task-proof-other-chain.test.js\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

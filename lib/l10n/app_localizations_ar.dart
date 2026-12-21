@@ -4630,6 +4630,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get attCliOtherBranch => 'آخر';
 
   @override
+  String get hrAttFromYesterdayLine => 'من الأمس';
+
+  @override
   String hrAttFromYesterday(String time) {
     return 'من الأمس $time';
   }
