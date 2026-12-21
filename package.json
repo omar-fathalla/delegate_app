@@ -113,6 +113,7 @@
     "test:e2e:tas905-photo-request": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas905 \"node --test functions/test/photo_permission_request.emulator.test.js\"",
     "test:rules:tas666-delete-request": "bash scripts/emulators_exec.sh --only firestore --project demo-tas666-rules \"node --test test/rules/tas666-delete-request.test.js\"",
     "test:rules:tas968-969-notif-read-guards": "bash scripts/emulators_exec.sh --only firestore --project demo-tas968-rules \"node --test test/rules/tas968-969-notif-read-guards.test.js\"",
+    "test:rules:tas995-company-broadcast-read": "bash scripts/emulators_exec.sh --only firestore --project demo-tas995-rules \"node --test test/rules/tas995-company-broadcast-read.test.js\"",
     "test:rules:tas667": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas667 \"node --test test/rules/tas667-profile-delete-steps.test.js\"",
     "test:e2e:tas1081-same-delegate": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas1081 \"node --test functions/test/tas1081_same_delegate_request_owner.emulator.test.js\"",
     "test:e2e:tas1074-request-owner": "npm --prefix functions run build && bash scripts/emulators_exec.sh --only firestore --project demo-tas1074 \"node --test functions/test/tas1074_request_owner.emulator.test.js\"",
