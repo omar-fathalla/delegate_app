@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:delegate_app/config/routes/app_router.dart';
+import 'package:delegate_app/config/routes/route_not_found_screen.dart';
 import 'package:delegate_app/core/cubit/theme_cubit.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/providers/locale_provider.dart';
@@ -319,6 +320,7 @@ void main() {
         initialLocation: initial,
         initialExtra: extra,
         routes: routes ?? appRouter.configuration.routes,
+        errorBuilder: (_, _) => const RouteNotFoundScreen(),
       );
       addTearDown(router.dispose);
       await t.pumpWidget(
@@ -390,6 +392,45 @@ void main() {
       );
       expect(location(r), '/hr/home');
     });
+
+    // TAS-1100: the three routes nobody navigated to are gone. A bookmark
+    // or typed URL must not throw (`/delegate/leaves-and-requests` used to
+    // cast a null `extra`).
+    test('the removed routes are not registered', () {
+      final paths = appRouter.configuration.routes
+          .whereType<GoRoute>()
+          .map((r) => r.path)
+          .toSet();
+      for (final p in [
+        '/settings',
+        '/delegate/leaves-and-requests',
+        '/hr/delegate-attendance',
+      ]) {
+        expect(paths, isNot(contains(p)), reason: p);
+      }
+    });
+
+    testWidgets('web HR at /hr/delegate-attendance lands on /hr/home', (
+      t,
+    ) async {
+      WebRuntimePolicy.debugIsWebOverride = true;
+      final r = await pumpRouter(
+        t,
+        initial: '/hr/delegate-attendance',
+        extra: _delegate(UserRole.hr),
+      );
+      expect(location(r), '/hr/home');
+      expect(t.takeException(), isNull);
+    });
+
+    for (final path in ['/settings', '/delegate/leaves-and-requests']) {
+      testWidgets('$path opened by URL shows «not found», no crash', (t) async {
+        WebRuntimePolicy.debugIsWebOverride = true;
+        await pumpRouter(t, initial: path);
+        expect(t.takeException(), isNull);
+        expect(find.byType(RouteNotFoundScreen), findsOneWidget);
+      });
+    }
 
     List<RouteBase> loginWithStubHomes() => [
       ...appRouter.configuration.routes.where(

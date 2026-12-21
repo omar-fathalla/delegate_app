@@ -7,7 +7,6 @@ import 'package:delegate_app/features/auth/domain/role_home.dart';
 import 'package:delegate_app/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:delegate_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:delegate_app/features/hr/presentation/hr_shell_nav.dart';
-import 'package:delegate_app/features/hr/presentation/pages/hr_delegate_attendance_detail_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_main_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/web/hr_system/web_hr_system_redirect_web.dart';
@@ -86,23 +85,6 @@ String? hrShellRedirect(BuildContext context, GoRouterState state) {
   final actor = hrShellRouteActor(context, state.extra);
   if (actor == null || !canOpenHrShell(actor.role)) return null;
   return hrShellTabAllowed(actor, tab, isWeb: true) ? null : kWebHrSystemPath;
-}
-
-/// `/hr/delegate-attendance`. [subject] is the field delegate on the screen.
-/// The guard uses the signed-in user. No session yet → splash, same as a
-/// reload of any other signed-in route.
-Widget hrAttendanceDetailRouteChild(BuildContext context, Delegate? subject) {
-  if (subject == null) return const SplashScreen();
-  final session = hrShellSessionUser(context);
-  if (session == null) return const SplashScreen();
-  if (hrShellDeniedLocation(session.role, isWeb: WebRuntimePolicy.isWeb) !=
-      null) {
-    return HrShellAccessGate(actor: session);
-  }
-  return HRDelegateAttendanceDetailScreen(
-    delegate: subject,
-    hrDelegate: session,
-  );
 }
 
 /// Sends [actor] to [hrShellDeniedLocation] after the first frame.
