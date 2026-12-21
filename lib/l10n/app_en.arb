@@ -331,6 +331,18 @@
   "@errorNetwork": {
     "description": "Network error"
   },
+  "serverUnreachableNetwork": "No internet connection, or the server is temporarily unavailable. Check your network.",
+  "@serverUnreachableNetwork": {
+    "description": "TAS-978: Firestore/callable not reached (unavailable, network-request-failed)"
+  },
+  "serverUnreachableDeadline": "The server took longer than usual to respond. Check your network and try again.",
+  "@serverUnreachableDeadline": {
+    "description": "TAS-978: Firestore/callable deadline-exceeded"
+  },
+  "serverUnreachableTimeout": "The connection to the server timed out. Check your internet.",
+  "@serverUnreachableTimeout": {
+    "description": "TAS-978: client timeout (throwTimeoutFailure)"
+  },
   "errorLocation": "Could not determine your location.",
   "@errorLocation": {
     "description": "Location error"

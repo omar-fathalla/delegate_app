@@ -120,6 +120,31 @@ class BranchUnreachableFailure extends ServerFailure {
   const BranchUnreachableFailure(super.message);
 }
 
+/// Why [ServerUnreachableFailure] did not reach the server (TAS-978).
+enum ServerUnreachableReason {
+  /// `unavailable` / `network-request-failed`: no network or server down.
+  network,
+
+  /// `deadline-exceeded`: the server answered too late.
+  deadline,
+
+  /// A client-side `TimeoutException` (`throwTimeoutFailure`).
+  timeout,
+}
+
+/// TAS-978: Firestore / a callable was not reached. Still a [ServerFailure]
+/// with the same Arabic [message], so callers that read the message (and
+/// attendance, which treats `NetworkFailure` apart) are unchanged; screens
+/// that want the app language translate [reason].
+class ServerUnreachableFailure extends ServerFailure {
+  const ServerUnreachableFailure(super.message, {required this.reason});
+
+  final ServerUnreachableReason reason;
+
+  @override
+  List<Object> get props => [message, reason];
+}
+
 class CacheFailure extends Failure {
   const CacheFailure([super.message]);
 }
