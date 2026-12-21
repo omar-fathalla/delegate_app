@@ -41,11 +41,11 @@ appId: com.tashil.delegate.dev
     notVisible: "تسجيل الدخول"
     timeout: 120000
 
-# A delegate in several chains gets «اختر المؤسسة» first (TAS-410); the
-# caller picks one (pick-org-delegate.yaml), then the menu is there.
-- runFlow:
-    when:
-      notVisible: "اختر المؤسسة"
-    commands:
-      - assertVisible:
-          id: "tashil_main_menu_button"
+# A delegate in several chains gets «اختر المؤسسة» first (TAS-410), and a
+# delegate without a current GPS consent gets «خصوصيتك في العمل» (TAS-850,
+# TAS-1086); the caller (pick-org-delegate.yaml) handles both and waits for
+# the home. Here: wait until one of the three screens is up (not the
+# loading indicator in between).
+- extendedWaitUntil:
+    visible: "اختر المؤسسة|خصوصيتك في العمل|الرئيسية(\\n.*)?"
+    timeout: 60000

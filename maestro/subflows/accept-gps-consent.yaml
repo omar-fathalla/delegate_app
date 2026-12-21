@@ -1,0 +1,30 @@
+appId: com.tashil.delegate.dev
+---
+# TAS-1086: «خصوصيتك في العمل» (TAS-850) opens before the delegate home
+# when the account has no current consent in employee_consents. Tick the
+# three boxes and tap «موافقة ومتابعة». The callers run this only when the
+# screen is shown (pick-org-delegate.yaml waits for it or the home first).
+# Each tile is one accessibility element (title + «إلزامي…» note), so match
+# a fixed part of the title without the Arabic diacritics anywhere in it.
+# The third box can sit below the fold on a small phone: scroll first.
+- scrollUntilVisible:
+    element:
+      text: "[\\s\\S]*سياسة الخصوصية وأفهم[\\s\\S]*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "[\\s\\S]*سياسة الخصوصية وأفهم[\\s\\S]*"
+- scrollUntilVisible:
+    element:
+      text: "[\\s\\S]*أثناء جلسات عملي فقط[\\s\\S]*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "[\\s\\S]*أثناء جلسات عملي فقط[\\s\\S]*"
+- scrollUntilVisible:
+    element:
+      text: "[\\s\\S]*تخزين بياناتي ومعالجتها[\\s\\S]*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "[\\s\\S]*تخزين بياناتي ومعالجتها[\\s\\S]*"
+# The button stays at the bottom (OverflowBar), enabled once box 1 and 3
+# are ticked.
+- tapOn: "موافقة ومتابعة"
