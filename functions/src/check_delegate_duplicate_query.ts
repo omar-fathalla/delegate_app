@@ -119,7 +119,7 @@ export async function findDuplicateDecision(
     ).then((results) => () => {
       for (const snap of results) {
         for (const doc of snap.docs) {
-          if (isExcludableDelegateRecord(doc.data(), doc.id, opts.excludeDelegateUid, opts.companyUID)) continue;
+          if (isExcludableDelegateRecord(doc.data(), doc.id, opts.excludeDelegateUid, opts.companyUID, "request")) continue;
           if (!requestHoldsIdentity(doc.data())) continue;
           addHit(doc.data(), kind);
         }
@@ -129,7 +129,7 @@ export async function findDuplicateDecision(
   const scanDelegates = (field: RequestIdentityField, value: string, kind: DuplicateField): Scan =>
     db.collectionGroup("delegates").where(field, "==", value).get().then((snap) => () => {
       for (const doc of snap.docs) {
-        if (isExcludableDelegateRecord(doc.data(), doc.id, opts.excludeDelegateUid, opts.companyUID)) continue;
+        if (isExcludableDelegateRecord(doc.data(), doc.id, opts.excludeDelegateUid, opts.companyUID, "delegate")) continue;
         if (!isExistingDelegateStatus(doc.data().status)) continue;
         addHit(doc.data(), kind);
       }

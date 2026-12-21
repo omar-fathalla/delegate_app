@@ -474,7 +474,7 @@ Material Color Utilities (`ColorScheme.fromSeed`، خوارزمية tonal spot) 
 | الانتظار المتوقع | اعرض |
 | --- | --- |
 | أقل من 200ms | ولا حاجة (`DelayedLoadingIndicator`) |
-| 200ms لـ 5 ثواني، مدة مش معروفة | `TashilLoadingIndicator` (أشكال بتتحول، Expressive) |
+| 200ms لـ 5 ثواني، مدة مش معروفة | `TashilLoadingIndicator` (غلاف رفيع فوق `LoadingIndicator` الرسمي، أشكال بتتحول، Expressive) |
 | أكتر من 5 ثواني، أو التقدم معروف | `LinearProgressIndicator` / `CircularProgressIndicator` |
 
 **التلميحات** (C-33):
