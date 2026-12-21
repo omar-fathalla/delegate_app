@@ -39,7 +39,13 @@ function listFrom(src, name) {
   return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
 }
 const LOGIN_KEYS = [...listFrom(LOGIN_SRC, "PHONE_FIELDS"), ...listFrom(LOGIN_SRC, "NATIONAL_ID_FIELDS")];
-const BINDING_KEYS = ["boundDeviceId", "boundDeviceModel", "isDeviceLocked", "deviceResetAt"];
+// Read from deviceBindingKeys() in firestore.rules so a key added there is tested too (Grok on PR c).
+function bindingKeysFromRules(src) {
+  const m = /function deviceBindingKeys\(\)\s*\{\s*return\s*\[([^\]]+)\]/.exec(src);
+  if (!m) throw new Error("deviceBindingKeys() not found in firestore.rules");
+  return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+}
+const BINDING_KEYS = bindingKeysFromRules(FS_RULES);
 
 const NESTED = "organizations/o1/companies/c1/delegates/d1";
 const STAFF = {
@@ -108,6 +114,10 @@ describe("TAS-541 phase 2: delegate login keys and own-id helpers", () => {
     if (LOGIN_KEYS.length !== 10) throw new Error(`expected 10 login keys, got ${LOGIN_KEYS.join(",")}`);
   });
 
+  test("the device binding key list matches deviceBindingKeys() in firestore.rules (9 keys)", () => {
+    if (BINDING_KEYS.length !== 9) throw new Error(`expected 9 binding keys, got ${BINDING_KEYS.join(",")}`);
+  });
+
   for (const key of LOGIN_KEYS) {
     test(`${key}: delegate itself, another delegate and scoped staff (in and out of scope) are denied`, async () => {
       const value = `x-${key}`;
@@ -126,14 +136,14 @@ describe("TAS-541 phase 2: delegate login keys and own-id helpers", () => {
     }
   });
 
-  test("device binding keys are denied for every client, global staff included", async () => {
-    for (const key of BINDING_KEYS) {
+  for (const key of BINDING_KEYS) {
+    test(`device binding key ${key} is denied for every client, global staff included`, async () => {
       for (const id of [...GLOBAL, ...IN_SCOPE]) {
         await assertFails(updateDoc(doc(staff(id), NESTED), {[key]: "x"}));
       }
       await assertFails(updateDoc(doc(del("DLG").firestore(), NESTED), {[key]: "x"}));
-    }
-  });
+    });
+  }
 
   test("scoped staff still update a non-login field (the lock is not a blanket deny)", async () => {
     await assertSucceeds(updateDoc(doc(staff("sup"), NESTED), {updatedAt: "t1"}));

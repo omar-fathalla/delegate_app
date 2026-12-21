@@ -66,6 +66,17 @@ test("TAS-541 (Grok 4): a staff grant drops delegate id claims; backfill normali
   assert.equal(plan.action, "set");
 });
 
+test("TAS-541 (Grok, PR c): the sync trigger re-grants a staff token that still carries delegate id claims", () => {
+  const want = {role: "hr", orgId: "o1", organizationId: "o1", companyId: "c1"};
+  const before = {role: "delegate", organizationUID: "o1", companyUID: "c1"};
+  const after = {role: "hr", organizationUID: "o1", companyUID: "c1"};
+  assert.equal(L.planStaffClaimSync(before, after, {...want}).action, "noop");
+  const stale = L.planStaffClaimSync(before, after, {...want, delegateId: "d1"});
+  assert.equal(stale.action, "grant");
+  assert.deepEqual(stale.want, want);
+  assert.equal(L.planStaffClaimSync(before, after, {...want, delegateIds: ["d1"]}).action, "grant");
+});
+
 test("membership paths and confirmation", () => {
   const co = {role: "hr", orgId: "o1", organizationId: "o1", companyId: "c1"};
   assert.deepEqual(L.membershipPaths("u", co), ["organizations/o1/companies/c1/members/u"]);

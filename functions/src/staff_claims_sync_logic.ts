@@ -205,7 +205,7 @@ export function planStaffClaimSync(before: Data, after: Data, claims: Data): Syn
   if (curRole === "delegate") return {action: "noop", reason: "delegate claims are never touched"};
   if (cur && TRIGGER_UNTOUCHED.has(cur.role)) return {action: "noop", reason: `${cur.role} claims are managed by the admin web`};
   const want = desiredFromDoc(after);
-  if (want.claims && sameStaffClaims(cur, want.claims)) return {action: "noop", reason: "claims already match"};
+  if (want.claims && claimsWritten(claims, want.claims)) return {action: "noop", reason: "claims already match"};
   if (!want.claims || roleScope(want.claims.role) === "global") {
     if (!cur) return {action: "noop", reason: want.claims ? "global role is never granted from a users doc" : want.reason};
     return {action: "revoke", reason: want.claims ? "global role is never granted from a users doc" : want.reason};
