@@ -105,8 +105,20 @@ void main() {
       expect(sent, {'renewSession': true});
       expect(done.phoneNumber, '01000000002');
       expect(done.sessionToken, 'tok');
+      expect(done.revoked, isFalse);
     },
   );
+
+  test('confirmChange reads revoked (TAS-1036)', () async {
+    final api = DelegatePhoneChangeApi(
+      call: (n, d) async => {
+        'phoneNumber': '01000000002',
+        'sessionToken': 'tok',
+        'revoked': true,
+      },
+    );
+    expect((await api.confirmChange(renewSession: true)).revoked, isTrue);
+  });
 
   test(
     'confirm without renewSession sends no flag and an empty token is null',

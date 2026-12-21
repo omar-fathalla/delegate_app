@@ -901,6 +901,48 @@ void main() {
     }
   });
 
+  testWidgets(
+    'TAS-1036: revoked and the new session failed: tells the delegate '
+    'to sign in again; revoked with a new session: no message',
+    (tester) async {
+      for (final renewFails in [true, false]) {
+        final api = DelegatePhoneChangeApi(
+          call: (name, data) async {
+            if (name == 'requestDelegatePhoneChange')
+              return {'e164': '+201000000002'};
+            return {
+              'phoneNumber': '01000000002',
+              'sessionToken': 'tok',
+              'revoked': true,
+            };
+          },
+        );
+        await confirmFlow(
+          tester,
+          DelegatePhoneChangeSheet(
+            key: ValueKey(renewFails),
+            api: api,
+            otp: _FakeOtp(),
+            refreshToken: () async {},
+            renewSession: (_) async {
+              if (renewFails) throw Exception('sign-in failed');
+            },
+          ),
+          (_) {},
+        );
+        expect(
+          find.textContaining('هتخرج دلوقتي، ادخل تاني بالرقم الجديد'),
+          renewFails ? findsOneWidget : findsNothing,
+          reason: 'renewFails=$renewFails',
+        );
+        ScaffoldMessenger.of(
+          tester.element(find.text('open')),
+        ).removeCurrentSnackBar();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets('no_profile shows the sign-in-again message', (tester) async {
     final api = DelegatePhoneChangeApi(
       call: (name, data) async {
