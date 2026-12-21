@@ -2,6 +2,8 @@
  * TAS-258: per-device FCM tokens at fcm_tokens/{uid}/devices/{deviceId}.
  * Only the owner creates, updates, reads or deletes them; nobody reads another
  * user's devices (not even staff). The legacy fcm_tokens/{uid} rule is unchanged.
+ * TAS-1090: new app versions write `fid` (Firebase Installation ID) instead of
+ * `token`; old versions keep writing `token`. Exactly one of the two.
  * Fake data only.
  *
  * npm run test:rules:tas258
@@ -25,6 +27,7 @@ const users = {
 };
 
 const device = (token, platform = "android") => ({token, platform, updatedAt: serverTimestamp()});
+const fidDevice = (fid, platform = "android") => ({fid, platform, updatedAt: serverTimestamp()});
 
 let env;
 
@@ -105,4 +108,31 @@ describe("device doc shape", () => {
     assertDeniedByRule(setDoc(doc(as("staff-1"), `fcm_tokens/staff-1/devices/${"x".repeat(129)}`), device("fake-s"))));
   test("token only (no platform) is accepted", () =>
     assertSucceeds(setDoc(ref(), {token: "fake-s"})));
+});
+
+describe("TAS-1090: FID device docs", () => {
+  const ref = () => doc(as("staff-1"), "fcm_tokens/staff-1/devices/dev-fid");
+  test("owner saves a FID, a new FID, reads and deletes it", async () => {
+    await assertSucceeds(setDoc(ref(), fidDevice("fake-fid-1")));
+    await assertSucceeds(setDoc(ref(), fidDevice("fake-fid-2", "ios")));
+    await assertSucceeds(getDoc(ref()));
+    await assertSucceeds(deleteDoc(ref()));
+  });
+  test("upgrade: an old token doc is replaced by a FID doc", async () => {
+    await assertSucceeds(setDoc(ref(), device("fake-old-token")));
+    await assertSucceeds(setDoc(ref(), fidDevice("fake-fid-up")));
+  });
+  test("delegate saves a FID under its delegate id", () =>
+    assertSucceeds(setDoc(doc(as("del-1", DELEGATE), "fcm_tokens/del-1/devices/dev-f"), fidDevice("fake-fid-d"))));
+  test("token and fid together are rejected", () =>
+    assertDeniedByRule(setDoc(ref(), {token: "fake-t", fid: "fake-f", platform: "android"})));
+  test("neither token nor fid is rejected", () =>
+    assertDeniedByRule(setDoc(ref(), {platform: "android", updatedAt: serverTimestamp()})));
+  test("empty, non-string or over-long fid is rejected", async () => {
+    await assertDeniedByRule(setDoc(ref(), fidDevice("")));
+    await assertDeniedByRule(setDoc(ref(), {fid: 42, platform: "android"}));
+    await assertDeniedByRule(setDoc(ref(), fidDevice("f".repeat(257))));
+  });
+  test("cannot write a FID under another uid", () =>
+    assertDeniedByRule(setDoc(doc(as("staff-1"), "fcm_tokens/staff-2/devices/dev-evil"), fidDevice("fake-evil"))));
 });
