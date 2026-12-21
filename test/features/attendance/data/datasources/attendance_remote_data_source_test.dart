@@ -9,6 +9,8 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/fake_attendance_server.dart';
+
 class _BootClock implements BootClock {
   _BootClock(this.ms);
   int? ms;
@@ -19,10 +21,16 @@ class _BootClock implements BootClock {
 void main() {
   late AttendanceRemoteDataSourceImpl dataSource;
   late FakeFirebaseFirestore fakeFirestore;
+  // TAS-361: check-in / check-out are written by the server callables only.
+  late FakeAttendanceServer server;
 
   setUp(() {
     fakeFirestore = FakeFirebaseFirestore();
-    dataSource = AttendanceRemoteDataSourceImpl(firestore: fakeFirestore);
+    server = FakeAttendanceServer(fakeFirestore);
+    dataSource = AttendanceRemoteDataSourceImpl(
+      firestore: fakeFirestore,
+      serverApi: server,
+    );
   });
 
   group('supervisor attendance alerts (TAS-71)', () {
@@ -35,6 +43,7 @@ void main() {
             signedIn: true,
             mockUser: MockUser(uid: 'auth_user1'),
           ),
+          serverApi: server,
         );
         await dataSource.checkIn(
           'user1',
@@ -43,6 +52,7 @@ void main() {
           companyId: 'company1',
           organizationId: 'org1',
           deviceInfo: 'device1',
+          branchId: 'b1',
           branchName: 'branchA',
         );
         // The alert is fire-and-forget; let it finish.
@@ -105,6 +115,7 @@ void main() {
             companyId: 'company1',
             organizationId: 'org1',
             deviceInfo: 'device1',
+            branchId: 'b1',
             branchName: 'branchA',
           );
           if (type == 'check_out') {
@@ -134,6 +145,7 @@ void main() {
         companyId: 'company1',
         organizationId: 'org1',
         deviceInfo: 'device1',
+        branchId: 'b1',
         branchName: 'branchA',
       );
       await Future<void>.delayed(Duration.zero);
@@ -154,6 +166,7 @@ void main() {
         companyId: '',
         organizationId: 'org1',
         deviceInfo: 'device1',
+        branchId: 'b1',
         branchName: 'branchA',
       );
       await Future<void>.delayed(Duration.zero);
@@ -174,6 +187,7 @@ void main() {
       companyId: 'company1',
       organizationId: 'org1',
       deviceInfo: 'device1',
+      branchId: 'b1',
       branchName: 'branchA',
     );
 
@@ -205,6 +219,7 @@ void main() {
   test(
     'checkIn denormalizes delegateName phone companyName personalPhotoURL',
     () async {
+      server.uid = 'user_denorm';
       final result = await dataSource.checkIn(
         'user_denorm',
         10.0,
@@ -212,6 +227,7 @@ void main() {
         companyId: 'company1',
         organizationId: 'org1',
         deviceInfo: 'device1',
+        branchId: 'b1',
         branchName: 'branchA',
         delegateName: 'أحمد محمد',
         phoneNumber: '01012345678',
@@ -241,6 +257,7 @@ void main() {
         companyId: 'company1',
         organizationId: 'org1',
         deviceInfo: 'device1',
+        branchId: 'b1',
         branchName: 'branchA',
       );
 
@@ -294,6 +311,7 @@ void main() {
       companyId: 'company1',
       organizationId: 'org1',
       deviceInfo: 'device1',
+      branchId: 'b1',
     );
     await dataSource.checkOut(checkIn.id, 'org1', 11.0, 21.0);
 
@@ -316,6 +334,7 @@ void main() {
         companyId: 'company1',
         organizationId: 'org1',
         deviceInfo: 'device1',
+        branchId: 'b1',
       );
 
       // Act
@@ -338,6 +357,7 @@ void main() {
         companyId: 'company1',
         organizationId: 'org1',
         deviceInfo: 'device1',
+        branchId: 'b1',
       );
       // Small delay to ensure check-out timestamp is strictly after check-in
       await Future.delayed(const Duration(milliseconds: 10));
@@ -361,6 +381,7 @@ void main() {
         companyId: 'company1',
         organizationId: 'org1',
         deviceInfo: 'device1',
+        branchId: 'b1',
       );
       // Simulate stamp-only close (no newer check_out log as latest).
       await fakeFirestore
