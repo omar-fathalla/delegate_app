@@ -3641,7 +3641,12 @@ class _HRAttendanceTabState extends State<HRAttendanceTab> {
         // Approved 21 Nov 2026: a normal check-out is calm (info), not a
         // warning. Auto check-out stays a warning.
         statusColor = HrStatusColors.of(context).info;
-        statusText = _l10n.hrAttCheckedOutToday;
+        // TAS-1078: «انصرف اليوم» only when the open day is today.
+        statusText = hrAttendanceStatus(
+          record,
+          _l10n,
+          _isSameDay(_selectedDate, DateTime.now()),
+        ).label;
         statusIcon = Icons.timelapse_rounded;
       }
     } else if (record.isOnLeave) {
@@ -4076,9 +4081,12 @@ List<HrTableColumn> hrAttendanceTableColumnsOf(AppLocalizations l10n) => [
 /// Status chip label, tone and icon for an attendance record.
 ///
 /// [l10n] gives the language (TAS-731); without it the label stays Arabic.
+/// [isToday] is false when the open day is not today: a normal check-out then
+/// reads «انصرف» instead of «انصرف اليوم» (TAS-1078).
 ({String label, HrStatusTone tone, IconData icon}) hrAttendanceStatus(
   HRAttendanceRecord record, [
   AppLocalizations? l10n,
+  bool isToday = true,
 ]) {
   if (record.isPresent) {
     return (
@@ -4095,7 +4103,9 @@ List<HrTableColumn> hrAttendanceTableColumnsOf(AppLocalizations l10n) => [
             icon: Icons.auto_mode_rounded,
           )
         : (
-            label: l10n?.hrAttCheckedOutToday ?? 'انصرف اليوم',
+            label: isToday
+                ? (l10n?.hrAttCheckedOutToday ?? 'انصرف اليوم')
+                : (l10n?.hrAttDeparted ?? 'انصرف'),
             tone: HrStatusTone.info,
             icon: Icons.timelapse_rounded,
           );
@@ -4160,7 +4170,13 @@ class _HRAttendanceTableRowItemState extends State<_HRAttendanceTableRowItem> {
     final colorScheme = widget.colorScheme;
     final statusColors = HrStatusColors.of(context);
     final isPresent = record.isPresent;
-    final status = hrAttendanceStatus(record, l10n);
+    final now = DateTime.now();
+    final sel = widget.selectedDate;
+    final status = hrAttendanceStatus(
+      record,
+      l10n,
+      sel.year == now.year && sel.month == now.month && sel.day == now.day,
+    );
     final hasLocation = record.latitude != null && record.longitude != null;
 
     final checkInStr = record.checkInTime != null
