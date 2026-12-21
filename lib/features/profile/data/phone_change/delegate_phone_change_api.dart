@@ -128,12 +128,17 @@ class DelegatePhoneChangeApi {
     return PhoneChangeConfirmed(
       phoneNumber: phone,
       sessionToken: token is String && token.isNotEmpty ? token : null,
+      revoked: data is Map && data['revoked'] == true,
     );
   }
 }
 
 class PhoneChangeConfirmed {
-  const PhoneChangeConfirmed({required this.phoneNumber, this.sessionToken});
+  const PhoneChangeConfirmed({
+    required this.phoneNumber,
+    this.sessionToken,
+    this.revoked = false,
+  });
 
   /// The stored number (01xxxxxxxxx).
   final String phoneNumber;
@@ -141,4 +146,8 @@ class PhoneChangeConfirmed {
   /// A custom token for the same user with the new phones claim, or null
   /// when the server did not send one.
   final String? sessionToken;
+
+  /// TAS-1036: the server ended this user's other sessions; without the
+  /// session token this one ends too at its next refresh.
+  final bool revoked;
 }
