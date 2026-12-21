@@ -12482,4 +12482,67 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hrShellNavAttendance => 'الحضور';
+
+  @override
+  String get mpHomePulseTitle => 'المؤشرات والنبض اللحظي';
+
+  @override
+  String get mpHomePrivateLabelHub => 'مركز العلامة الخاصة';
+
+  @override
+  String get mpHomePrivateLabelHubSubtitle =>
+      'كافة أدوات التوثيق الميداني والتدقيق والتقارير في مكان واحد';
+
+  @override
+  String get mpHomeOpen => 'فتح';
+
+  @override
+  String mpHomeWelcome(String name) {
+    return 'مرحباً بك، $name';
+  }
+
+  @override
+  String get mpHomeRoleTitle => 'مسؤول تسويق العروض الترويجية';
+
+  @override
+  String get mpHomeResponsibilities => 'المهام والمسؤوليات التشغيلية:';
+
+  @override
+  String get mpHomeDutyApproveTitle => 'مراجعة واعتماد أذونات التصوير';
+
+  @override
+  String get mpHomeDutyApproveSubtitle =>
+      'فحص واعتماد طلبات تصوير العروض المقدمة من الشركات مع تحديد الأقسام والمدد الزمنية.';
+
+  @override
+  String get mpHomeDutyTasksSubtitle =>
+      'إرسال وتوجيه المهام الميدانية لمسؤولي الفروع لمتابعة تجهيز العروض والالتزام بالمعايير.';
+
+  @override
+  String get mpHomeDutyAuditTitle => 'متابعة تقارير الصور الميدانية';
+
+  @override
+  String get mpHomeDutyAuditSubtitle =>
+      'الاطلاع على الصور المرفوعة ميدانياً من المناديب داخل الفروع المعتمدة والتأكد من صحتها.';
+
+  @override
+  String get mpHomePendingRequests => 'طلبات بانتظار الاعتماد';
+
+  @override
+  String get mpHomeActivePermissions => 'أذونات نشطة وسارية';
+
+  @override
+  String get mpHomeGuidanceTitle => 'إرشادات تشغيلية للمسؤول';
+
+  @override
+  String get mpHomeGuidancePin =>
+      'تأكد من اختيار وتثبيت الأقسام التي تتابعها من شريط الفلترة لظهور الإشعارات والطلبات الخاصة بك فوراً.';
+
+  @override
+  String get mpHomeGuidanceContact =>
+      'استخدم أيقونة الاتصال أو الواتساب بجانب زر الحذف للتواصل السريع مع مشرف الشركة عند الحاجة لتعديل الفروع أو المدة.';
+
+  @override
+  String get mpHomeGuidanceTasks =>
+      'أرسل مهام واضحة لمسؤولي تسويق الفروع مع تحديد الفرع وتفاصيل العرض الترويجي المطلوب تصويره ومتابعته.';
 }

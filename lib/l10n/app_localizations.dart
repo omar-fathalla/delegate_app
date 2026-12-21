@@ -21010,6 +21010,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check-ins'**
   String get hrShellNavAttendance;
+
+  /// TAS-1059: promotion home (mpHomePulseTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Live Operations Pulse'**
+  String get mpHomePulseTitle;
+
+  /// TAS-1059: promotion home (mpHomePrivateLabelHub).
+  ///
+  /// In en, this message translates to:
+  /// **'Private Label Hub'**
+  String get mpHomePrivateLabelHub;
+
+  /// TAS-1059: promotion home (mpHomePrivateLabelHubSubtitle).
+  ///
+  /// In en, this message translates to:
+  /// **'All capture, audit, and report tools unified in one tab'**
+  String get mpHomePrivateLabelHubSubtitle;
+
+  /// TAS-1059: promotion home (mpHomeOpen).
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get mpHomeOpen;
+
+  /// TAS-1059: promotion home (mpHomeWelcome).
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome, {name}'**
+  String mpHomeWelcome(String name);
+
+  /// TAS-1059: promotion home (mpHomeRoleTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Marketing Promotion Manager'**
+  String get mpHomeRoleTitle;
+
+  /// TAS-1059: promotion home (mpHomeResponsibilities).
+  ///
+  /// In en, this message translates to:
+  /// **'Core Responsibilities:'**
+  String get mpHomeResponsibilities;
+
+  /// TAS-1059: promotion home (mpHomeDutyApproveTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Approve Photo Permissions'**
+  String get mpHomeDutyApproveTitle;
+
+  /// TAS-1059: promotion home (mpHomeDutyApproveSubtitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Review & approve company photo permission requests with departments & dates.'**
+  String get mpHomeDutyApproveSubtitle;
+
+  /// TAS-1059: promotion home (mpHomeDutyTasksSubtitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Send & monitor operational tasks to branch marketing specialists for display readiness.'**
+  String get mpHomeDutyTasksSubtitle;
+
+  /// TAS-1059: promotion home (mpHomeDutyAuditTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Audit Field Captured Photos'**
+  String get mpHomeDutyAuditTitle;
+
+  /// TAS-1059: promotion home (mpHomeDutyAuditSubtitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Review uploaded store photos from delegates across approved branches.'**
+  String get mpHomeDutyAuditSubtitle;
+
+  /// TAS-1059: promotion home (mpHomePendingRequests).
+  ///
+  /// In en, this message translates to:
+  /// **'Pending Requests'**
+  String get mpHomePendingRequests;
+
+  /// TAS-1059: promotion home (mpHomeActivePermissions).
+  ///
+  /// In en, this message translates to:
+  /// **'Active Permissions'**
+  String get mpHomeActivePermissions;
+
+  /// TAS-1059: promotion home (mpHomeGuidanceTitle).
+  ///
+  /// In en, this message translates to:
+  /// **'Operational Best Practices'**
+  String get mpHomeGuidanceTitle;
+
+  /// TAS-1059: promotion home (mpHomeGuidancePin).
+  ///
+  /// In en, this message translates to:
+  /// **'Pin your assigned departments to filter relevant photo requests instantly.'**
+  String get mpHomeGuidancePin;
+
+  /// TAS-1059: promotion home (mpHomeGuidanceContact).
+  ///
+  /// In en, this message translates to:
+  /// **'Use the supervisor contact icon next to delete for fast phone & WhatsApp adjustments.'**
+  String get mpHomeGuidanceContact;
+
+  /// TAS-1059: promotion home (mpHomeGuidanceTasks).
+  ///
+  /// In en, this message translates to:
+  /// **'Assign precise tasks to branch marketing specialists with store locations & requirements.'**
+  String get mpHomeGuidanceTasks;
 }
 
 class _AppLocalizationsDelegate
