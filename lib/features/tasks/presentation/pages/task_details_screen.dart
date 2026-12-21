@@ -130,7 +130,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
         if (mounted) setState(() => _completedCount = n);
         return;
       }
-      final self = _viewerId;
+      final self = _selfWriteId;
       if (self == null || _task.status == TaskStatus.cancelled) return;
       final mine = await comp.mine(
         organizationId: widget.organizationId,
@@ -168,6 +168,18 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       widget.currentUserId ??
       widget.authUidOverride ??
       DelegateIdentity.current();
+
+  /// The id the rules accept as the caller (`isSelfId`: the Auth uid or the
+  /// `delegateId` claim). Proof docs, proof paths and completions are keyed
+  /// by it. A delegate in more than one company has one profile id per
+  /// company (`delegateIds`), and [widget.currentUserId] is the profile of
+  /// the active company; using it here named the proof doc after an id the
+  /// rules refuse, while the photo itself was stored under the claim id
+  /// («تعذّر رفع الصورة» on save).
+  String? get _selfWriteId =>
+      widget.authUidOverride ??
+      DelegateIdentity.current() ??
+      widget.currentUserId;
 
   bool get _canViewAllProofs {
     if (_isSender) return true;
@@ -260,7 +272,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   }
 
   Future<void> _loadProofs() async {
-    final uid = _viewerId;
+    final uid = _selfWriteId;
     try {
       if (_canViewAllProofs) {
         final all = await _proofs.listTaskProofs(
@@ -310,7 +322,12 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
 
   Future<bool> _saveProofs() async {
     if (!_canEditOwnProofs || !_proofsChanged) return true;
-    final uid = _viewerId;
+    // Awaited like the upload (TaskImageStorage): a cold start has no
+    // cached claim yet, and the doc id must match the stored paths.
+    final uid =
+        widget.authUidOverride ??
+        await DelegateIdentity.resolve() ??
+        _selfWriteId;
     if (uid == null) return false;
     try {
       await _proofs.saveTaskProof(
