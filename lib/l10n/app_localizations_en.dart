@@ -12748,4 +12748,163 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get needsReviewReasonUnknown => 'Needs review';
+
+  @override
+  String get regTitle => 'Attendance correction';
+
+  @override
+  String get regSend => 'Send request';
+
+  @override
+  String get regDay => 'Day';
+
+  @override
+  String get regDayHelper => 'Within the last 7 days';
+
+  @override
+  String get regSession => 'Session';
+
+  @override
+  String get regNoSession => 'No attendance recorded on this day';
+
+  @override
+  String get regNoCheckOut => 'no check-out';
+
+  @override
+  String regRecordedNow(String times) {
+    return 'Recorded: $times';
+  }
+
+  @override
+  String get regCheckIn => 'Check-in time';
+
+  @override
+  String get regCheckOut => 'Check-out time';
+
+  @override
+  String get regPickTime => 'Pick a time';
+
+  @override
+  String get regReason => 'Reason';
+
+  @override
+  String get regAttach => 'Attach a photo (optional)';
+
+  @override
+  String get regAttachChange => 'Change photo';
+
+  @override
+  String get regRecorded => 'Recorded';
+
+  @override
+  String get regRequested => 'Requested';
+
+  @override
+  String get regNothing => 'No attendance';
+
+  @override
+  String get regStatusPending => 'Pending';
+
+  @override
+  String get regStatusApproved => 'Approved';
+
+  @override
+  String get regStatusRejected => 'Rejected';
+
+  @override
+  String get regStatusCancelled => 'Cancelled';
+
+  @override
+  String get regSent => 'Correction request sent';
+
+  @override
+  String get regFailed => 'Could not complete the request. Try again.';
+
+  @override
+  String get regNeedTimes => 'Pick the check-in and check-out times';
+
+  @override
+  String get regOutBeforeIn => 'Check-out must be after check-in';
+
+  @override
+  String get regFuture => 'You cannot request a time that has not come yet';
+
+  @override
+  String get regNeedReason => 'Write the reason';
+
+  @override
+  String get regNoChange => 'The requested times are the recorded ones';
+
+  @override
+  String get regSection => 'Attendance corrections';
+
+  @override
+  String get regCancel => 'Cancel request';
+
+  @override
+  String get regCancelConfirm => 'Cancel this correction request?';
+
+  @override
+  String get regCancelBody =>
+      'You can send a new request for the same day after cancelling.';
+
+  @override
+  String get regCancelled => 'Request cancelled';
+
+  @override
+  String regReviewedBy(String name) {
+    return 'Reviewed by $name';
+  }
+
+  @override
+  String regRejectNote(String note) {
+    return 'Rejection reason: $note';
+  }
+
+  @override
+  String get regApprove => 'Approve';
+
+  @override
+  String get regReject => 'Reject';
+
+  @override
+  String get regRejectTitle => 'Reject attendance correction';
+
+  @override
+  String get regRejectField => 'Rejection reason';
+
+  @override
+  String get regRejectConfirm => 'Reject request';
+
+  @override
+  String get regApproveTitle => 'Approve this attendance correction?';
+
+  @override
+  String regApproveBody(String name, String day) {
+    return '$name\'s attendance on $day will be set to the requested times and recorded in the adjustments log.';
+  }
+
+  @override
+  String get regApproveConfirm => 'Approve and correct';
+
+  @override
+  String get regApproved => 'Request approved and attendance corrected';
+
+  @override
+  String get regRejected => 'Request rejected';
+
+  @override
+  String get regHrEmpty => 'No requests in this filter';
+
+  @override
+  String get regViewAttachment => 'View attachment';
+
+  @override
+  String get regAttachmentFailed => 'Could not open the attachment';
+
+  @override
+  String get regLoadFailed => 'Could not load attendance correction requests';
+
+  @override
+  String get regNewRequest => 'Correct attendance';
 }

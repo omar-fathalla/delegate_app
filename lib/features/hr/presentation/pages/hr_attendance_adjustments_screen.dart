@@ -16,6 +16,8 @@ import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/widgets/hr_empty_state.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/hr_regularization_panel.dart';
+import 'package:delegate_app/features/hr/data/attendance_regularization.dart';
 
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -269,6 +271,10 @@ class HRAttendanceAdjustmentsScreen extends StatefulWidget {
   /// Tests swap in a fake Firestore for the reads.
   @visibleForTesting
   static FirebaseFirestore Function()? debugFirestore;
+
+  /// Tests swap in a fake for the correction requests (TAS-1104).
+  @visibleForTesting
+  static AttendanceRegularizationApi? debugRegularizationApi;
 
   @override
   State<HRAttendanceAdjustmentsScreen> createState() =>
@@ -553,6 +559,30 @@ class _HRAttendanceAdjustmentsScreenState
 
           return CustomScrollView(
             slivers: [
+              // TAS-1104: the delegates' correction requests, on top.
+              if (widget.hrDelegate.companyUID.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    isWide ? 24 : 16,
+                    16,
+                    isWide ? 24 : 16,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: HrRegularizationPanel(
+                      hrDelegate: widget.hrDelegate,
+                      api:
+                          HRAttendanceAdjustmentsScreen
+                              .debugRegularizationApi ??
+                          (HRAttendanceAdjustmentsScreen.debugFirestore == null
+                              ? null
+                              : FirebaseAttendanceRegularizationApi(
+                                  firestore: HRAttendanceAdjustmentsScreen
+                                      .debugFirestore!(),
+                                )),
+                    ),
+                  ),
+                ),
               SliverPadding(
                 padding: EdgeInsets.symmetric(
                   horizontal: isWide ? 24 : 16,

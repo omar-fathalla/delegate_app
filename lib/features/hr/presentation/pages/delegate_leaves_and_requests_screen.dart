@@ -31,6 +31,7 @@ import 'package:delegate_app/features/hr/domain/services/leave_notification_targ
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
 import 'package:delegate_app/features/hr/presentation/request_duration.dart';
+import 'package:delegate_app/features/hr/presentation/widgets/attendance_regularization_widgets.dart';
 
 class DelegateLeavesAndRequestsScreen extends StatefulWidget {
   final Delegate delegate;
@@ -47,14 +48,57 @@ class DelegateLeavesAndRequestsScreen extends StatefulWidget {
       _DelegateLeavesAndRequestsScreenState();
 }
 
-/// Live count of the delegate's pending requests (the «طلباتي» tab badge).
-Stream<int> pendingRequestsCount(Delegate d) => FirebaseFirestore.instance
-    .collection('leave_requests')
-    .where('companyUID', isEqualTo: d.companyUID)
-    .where('delegateUid', isEqualTo: d.uid)
-    .where('status', isEqualTo: 'pending')
-    .snapshots()
-    .map((s) => s.size);
+/// Live count of the delegate's pending requests (the «طلباتي» tab badge):
+/// leaves and excuses plus attendance corrections (TAS-1104).
+Stream<int> pendingRequestsCount(Delegate d) => sumPendingCounts(
+  FirebaseFirestore.instance
+      .collection('leave_requests')
+      .where('companyUID', isEqualTo: d.companyUID)
+      .where('delegateUid', isEqualTo: d.uid)
+      .where('status', isEqualTo: 'pending')
+      .snapshots()
+      .map((s) => s.size),
+  pendingRegularizationCount(d),
+);
+
+/// TAS-1104: the sum of two live counts. An error on [corrections] counts
+/// as 0 (the leaves badge keeps working); an error on [leaves] is passed on.
+Stream<int> sumPendingCounts(Stream<int> leaves, Stream<int> corrections) {
+  late StreamController<int> c;
+  StreamSubscription<int>? a;
+  StreamSubscription<int>? b;
+  var x = 0;
+  var y = 0;
+  var gotLeaves = false;
+  void emit() {
+    if (gotLeaves) c.add(x + y);
+  }
+
+  c = StreamController<int>(
+    onListen: () {
+      a = leaves.listen((v) {
+        x = v;
+        gotLeaves = true;
+        emit();
+      }, onError: (Object e, StackTrace st) => c.addError(e, st));
+      b = corrections.listen(
+        (v) {
+          y = v;
+          emit();
+        },
+        onError: (Object _) {
+          y = 0;
+          emit();
+        },
+      );
+    },
+    onCancel: () async {
+      await a?.cancel();
+      await b?.cancel();
+    },
+  );
+  return c.stream;
+}
 
 class _DelegateLeavesAndRequestsScreenState
     extends State<DelegateLeavesAndRequestsScreen>
@@ -297,6 +341,11 @@ class _DelegateLeavesAndRequestsScreenState
                                 theme: theme,
                                 isArabic: isArabic,
                               ),
+                            // TAS-1104: attendance correction requests.
+                            const SizedBox(height: TashilSpacing.lg),
+                            DelegateRegularizationSection(
+                              delegate: widget.delegate,
+                            ),
                           ],
                         ),
                       ),

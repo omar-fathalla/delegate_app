@@ -12640,4 +12640,162 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get needsReviewReasonUnknown => 'محتاج مراجعة';
+
+  @override
+  String get regTitle => 'طلب تعديل حضور';
+
+  @override
+  String get regSend => 'إرسال الطلب';
+
+  @override
+  String get regDay => 'اليوم';
+
+  @override
+  String get regDayHelper => 'خلال آخر 7 أيام';
+
+  @override
+  String get regSession => 'الجلسة';
+
+  @override
+  String get regNoSession => 'لا يوجد حضور مسجّل في هذا اليوم';
+
+  @override
+  String get regNoCheckOut => 'بدون انصراف';
+
+  @override
+  String regRecordedNow(String times) {
+    return 'المسجّل: $times';
+  }
+
+  @override
+  String get regCheckIn => 'وقت الحضور';
+
+  @override
+  String get regCheckOut => 'وقت الانصراف';
+
+  @override
+  String get regPickTime => 'اختر الوقت';
+
+  @override
+  String get regReason => 'السبب';
+
+  @override
+  String get regAttach => 'إرفاق صورة (اختياري)';
+
+  @override
+  String get regAttachChange => 'تغيير الصورة';
+
+  @override
+  String get regRecorded => 'المسجّل';
+
+  @override
+  String get regRequested => 'المطلوب';
+
+  @override
+  String get regNothing => 'لا يوجد حضور';
+
+  @override
+  String get regStatusPending => 'قيد المراجعة';
+
+  @override
+  String get regStatusApproved => 'تمت الموافقة';
+
+  @override
+  String get regStatusRejected => 'مرفوض';
+
+  @override
+  String get regStatusCancelled => 'ملغي';
+
+  @override
+  String get regSent => 'تم إرسال طلب تعديل الحضور';
+
+  @override
+  String get regFailed => 'تعذّر تنفيذ الطلب. حاول مرة أخرى.';
+
+  @override
+  String get regNeedTimes => 'اختر وقت الحضور ووقت الانصراف';
+
+  @override
+  String get regOutBeforeIn => 'يجب أن يكون وقت الانصراف بعد وقت الحضور';
+
+  @override
+  String get regFuture => 'لا يمكن طلب تعديل لوقت لم يأتِ بعد';
+
+  @override
+  String get regNeedReason => 'اكتب سبب الطلب';
+
+  @override
+  String get regNoChange => 'الأوقات المطلوبة هي نفس المسجّلة';
+
+  @override
+  String get regSection => 'طلبات تعديل الحضور';
+
+  @override
+  String get regCancel => 'إلغاء الطلب';
+
+  @override
+  String get regCancelConfirm => 'إلغاء طلب تعديل الحضور؟';
+
+  @override
+  String get regCancelBody => 'يمكنك إرسال طلب جديد لنفس اليوم بعد الإلغاء.';
+
+  @override
+  String get regCancelled => 'تم إلغاء الطلب';
+
+  @override
+  String regReviewedBy(String name) {
+    return 'راجعه: $name';
+  }
+
+  @override
+  String regRejectNote(String note) {
+    return 'سبب الرفض: $note';
+  }
+
+  @override
+  String get regApprove => 'قبول';
+
+  @override
+  String get regReject => 'رفض';
+
+  @override
+  String get regRejectTitle => 'رفض طلب تعديل الحضور';
+
+  @override
+  String get regRejectField => 'سبب الرفض';
+
+  @override
+  String get regRejectConfirm => 'رفض الطلب';
+
+  @override
+  String get regApproveTitle => 'قبول طلب تعديل الحضور؟';
+
+  @override
+  String regApproveBody(String name, String day) {
+    return 'سيتم تعديل حضور $name يوم $day إلى المطلوب، ويُسجّل في سجل التعديلات.';
+  }
+
+  @override
+  String get regApproveConfirm => 'قبول وتعديل الحضور';
+
+  @override
+  String get regApproved => 'تم قبول الطلب وتعديل الحضور';
+
+  @override
+  String get regRejected => 'تم رفض الطلب';
+
+  @override
+  String get regHrEmpty => 'لا توجد طلبات في هذا التصنيف';
+
+  @override
+  String get regViewAttachment => 'عرض المرفق';
+
+  @override
+  String get regAttachmentFailed => 'تعذّر فتح المرفق';
+
+  @override
+  String get regLoadFailed => 'تعذّر تحميل طلبات تعديل الحضور';
+
+  @override
+  String get regNewRequest => 'طلب تعديل حضور';
 }
