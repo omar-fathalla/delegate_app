@@ -414,5 +414,10 @@ export {onBranchLocationReportWritten} from "./branch_location_report_notify";
 export {delegateCheckIn, delegateCheckOut, branchAttendanceQr} from "./attendance_callables";
 export {requestPhotoPermission} from "./photo_permission_request";
 export {hrAddManualAttendance} from "./hr_manual_attendance";
+export {
+  cancelAttendanceRegularization,
+  reviewAttendanceRegularization,
+  submitAttendanceRegularization,
+} from "./attendance_regularization";
 export {requestDelegatePhoneChange, confirmDelegatePhoneChange} from "./delegate_phone_change";
 export {onDelegateStatsWrite} from "./delegate_stats";
