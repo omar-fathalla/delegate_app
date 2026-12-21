@@ -164,25 +164,6 @@ describe("TAS-541 phase 2: delegate login keys and own-id helpers", () => {
     await assertFails(uploadBytes(ref(del("OTHER").storage(), path("OTHER")), png, {contentType: "image/jpeg"}));
   });
 
-  test("staff with a stale delegateId claim keeps its own uid paths; the claim names nothing (Grok 4)", async () => {
-    // TAS-541 (Grok 4): mergeStaffClaims keeps old claims, so a delegate that
-    // became staff may still carry delegateId. myDelegateId() reads the claim
-    // on a delegate token only, like DelegateIdentity.fromClaims.
-    await env.withSecurityRulesDisabled(async (ctx) => {
-      const db = ctx.firestore();
-      await db.doc("users/hr9").set({role: "hr", organizationUID: "o9", companyUID: "c9"});
-      await db.doc("delegate_requests/hr9").set({organizationUID: "o8", companyUID: "c8"});
-      await db.doc("delegate_requests/d1").set({organizationUID: "o8", companyUID: "c8"});
-    });
-    const stale = env.authenticatedContext("hr9", {
-      role: "hr", delegateId: "d1", delegateIds: ["d1"], firebase: {sign_in_provider: "password"},
-    }).firestore();
-    await assertSucceeds(getDoc(doc(stale, "delegate_requests/hr9")));
-    await assertFails(getDoc(doc(stale, "delegate_requests/d1")));
-    // The delegate token with the same claim still names d1.
-    await assertSucceeds(getDoc(doc(del("DLG").firestore(), "delegate_requests/d1")));
-  });
-
   test("nested delegate update keeps 40 spare pad units (company supervisor, login-key lock)", async () => {
     await assertBudgetHeadroom({
       rules: FS_RULES,

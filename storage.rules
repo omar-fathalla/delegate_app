@@ -77,11 +77,8 @@ service firebase.storage {
     // TAS-28 phase 0: the caller's own delegate id is the delegateId claim
     // (delegateLoginV2), else the Auth uid (old tokens, staff). Today both
     // are the same id. The old uid equality stays accepted until phase 2.
-    // TAS-541 (Grok 4): the claim counts only on a delegate token.
     function storageMyDelegateId() {
-      return request.auth.token.get('role', '') == 'delegate'
-          ? request.auth.token.get('delegateId', request.auth.uid)
-          : request.auth.uid;
+      return request.auth.token.get('delegateId', request.auth.uid);
     }
     // TAS-541 phase 2: the own id is storageMyDelegateId() only (claim,
     // else uid for staff and old tokens), never a dlg_ uid by itself.

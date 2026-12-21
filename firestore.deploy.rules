@@ -196,9 +196,7 @@ rawClaimListHas('delegateIds', id) ||
 );
 }
 function myDelegateId() {
-return rawClaim('role') == 'delegate'
-? request.auth.token.get('delegateId', request.auth.uid)
-: request.auth.uid;
+return request.auth.token.get('delegateId', request.auth.uid);
 }
 function isSelfId(id) {
 return id == myDelegateId();
