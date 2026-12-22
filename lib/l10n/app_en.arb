@@ -5500,6 +5500,11 @@
   "hrPayDelegateBaseSalary": "Delegate base salary",
   "hrPayCustomHourlyRate": "Custom hourly rate",
   "hrPayDelegateModeLabel": "Calculation method for this delegate:",
+  "hrPayWeeklyDayOff": "Weekly day off:",
+  "hrPayDayOffFixed": "Fixed day",
+  "hrPayDayOffFlexible": "Any day",
+  "hrPayDayOffWeekday": "Day off",
+  "hrPayDayOffFlexibleHint": "The first day missed each week is the day off. Any other missed day that week is an absence. The week runs from Saturday to Friday.",
   "hrPayResultingHourlyRate": "Resulting hourly rate:",
   "hrPayRatePerHourCompact": "{rate} EGP/hour",
   "@hrPayRatePerHourCompact": {

@@ -65,6 +65,21 @@ describe("payroll wallet writes (HR / supervisor)", () => {
       await assertSucceeds(save(uid, `del-a-new-${uid}`, salary(CO_A)));
     });
 
+    test(`${uid} saves the weekly day off (TAS-1116)`, async () => {
+      await assertSucceeds(save(uid, "del-a-old", {...salary(CO_A), weeklyOffMode: "fixed", weeklyOffDay: 7}));
+      await assertSucceeds(save(uid, "del-a-old", {...salary(CO_A), weeklyOffMode: "flexible", weeklyOffDay: 5}));
+      // An older app saves without the fields and keeps them.
+      await assertSucceeds(save(uid, "del-a-old", salary(CO_A)));
+      await assertSucceeds(save(uid, `del-a-off-${uid}`, {...salary(CO_A), weeklyOffMode: "flexible", weeklyOffDay: 5}));
+    });
+
+    test(`${uid} cannot save a wrong weekly day off`, async () => {
+      for (const bad of [{weeklyOffMode: "none"}, {weeklyOffDay: 0}, {weeklyOffDay: 8}, {weeklyOffDay: "5"}, {weeklyOffMode: null}]) {
+        await assertFails(save(uid, "del-a-old", {...salary(CO_A), weeklyOffMode: "fixed", weeklyOffDay: 5, ...bad}));
+      }
+      await assertFails(save(uid, "del-b-old", {...salary(CO_B), weeklyOffMode: "flexible", weeklyOffDay: 5}));
+    });
+
     test(`${uid} cannot change the balance`, async () => {
       await assertFails(save(uid, "del-a-old", {...salary(CO_A), balance: 999999}));
     });

@@ -52,7 +52,10 @@ class DelegatePayrollSource {
           .where('delegateId', isEqualTo: delegate.uid)
           .where(
             'timestamp',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(previousMonth),
+            // TAS-1116: six days earlier, for the week that month starts in.
+            isGreaterThanOrEqualTo: Timestamp.fromDate(
+              DateTime(previousMonth.year, previousMonth.month, -5),
+            ),
           )
           .get(),
       _db

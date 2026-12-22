@@ -82,6 +82,7 @@ describe("«مرتبي» screen reads (TAS-366)", () => {
     await assertSucceeds(getDoc(doc(db("d1", D1), "user_wallets/d1")));
     await assertDeniedByRule(getDoc(doc(db("d1", D1), "user_wallets/d2")));
     await assertDeniedByRule(updateDoc(doc(db("d1", D1), "user_wallets/d1"), {baseSalary: 99999}));
+    await assertDeniedByRule(updateDoc(doc(db("d1", D1), "user_wallets/d1"), {weeklyOffMode: "flexible"}));
   });
   test("delegate's own attendance query (delegateId + timestamp)", async () => {
     const d = db("d1", D1);

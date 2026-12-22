@@ -6591,6 +6591,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hrPayDelegateModeLabel => 'Calculation method for this delegate:';
 
   @override
+  String get hrPayWeeklyDayOff => 'Weekly day off:';
+
+  @override
+  String get hrPayDayOffFixed => 'Fixed day';
+
+  @override
+  String get hrPayDayOffFlexible => 'Any day';
+
+  @override
+  String get hrPayDayOffWeekday => 'Day off';
+
+  @override
+  String get hrPayDayOffFlexibleHint =>
+      'The first day missed each week is the day off. Any other missed day that week is an absence. The week runs from Saturday to Friday.';
+
+  @override
   String get hrPayResultingHourlyRate => 'Resulting hourly rate:';
 
   @override

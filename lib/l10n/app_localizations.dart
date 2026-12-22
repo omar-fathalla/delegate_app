@@ -11269,6 +11269,36 @@ abstract class AppLocalizations {
   /// **'Calculation method for this delegate:'**
   String get hrPayDelegateModeLabel;
 
+  /// No description provided for @hrPayWeeklyDayOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly day off:'**
+  String get hrPayWeeklyDayOff;
+
+  /// No description provided for @hrPayDayOffFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed day'**
+  String get hrPayDayOffFixed;
+
+  /// No description provided for @hrPayDayOffFlexible.
+  ///
+  /// In en, this message translates to:
+  /// **'Any day'**
+  String get hrPayDayOffFlexible;
+
+  /// No description provided for @hrPayDayOffWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Day off'**
+  String get hrPayDayOffWeekday;
+
+  /// No description provided for @hrPayDayOffFlexibleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The first day missed each week is the day off. Any other missed day that week is an absence. The week runs from Saturday to Friday.'**
+  String get hrPayDayOffFlexibleHint;
+
   /// No description provided for @hrPayResultingHourlyRate.
   ///
   /// In en, this message translates to:

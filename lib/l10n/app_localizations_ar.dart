@@ -6568,6 +6568,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hrPayDelegateModeLabel => 'نمط الاحتساب الخاص بهذا المندوب:';
 
   @override
+  String get hrPayWeeklyDayOff => 'يوم الإجازة الأسبوعية:';
+
+  @override
+  String get hrPayDayOffFixed => 'يوم ثابت';
+
+  @override
+  String get hrPayDayOffFlexible => 'يوم مفتوح';
+
+  @override
+  String get hrPayDayOffWeekday => 'يوم الإجازة';
+
+  @override
+  String get hrPayDayOffFlexibleHint =>
+      'أول يوم المندوب مايحضرش فيه كل أسبوع يتحسب إجازة، وأي يوم زيادة في نفس الأسبوع يتحسب غياب. الأسبوع من السبت للجمعة.';
+
+  @override
   String get hrPayResultingHourlyRate => 'أجر الساعة الناتج:';
 
   @override
