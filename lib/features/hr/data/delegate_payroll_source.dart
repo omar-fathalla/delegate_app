@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/constants.dart';
-import 'package:delegate_app/core/time/company_clock.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/data/models/company_payroll_config_model.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:flutter/foundation.dart';
@@ -66,7 +66,7 @@ class DelegatePayrollSource {
           .get(),
     ]);
 
-    final (config, zone) = results[0] as (CompanyPayrollConfig, String);
+    final (config, zone) = results[0] as (CompanyPayrollConfig, String?);
     final wallet = results[1] as Map<String, dynamic>;
     final attendance = [
       for (final d in (results[2] as QuerySnapshot<Map<String, dynamic>>).docs)
@@ -102,11 +102,8 @@ class DelegatePayrollSource {
 
   /// Company policy and zone; the default policy when it is missing (as on the HR
   /// screen). A read error is not hidden: the estimate would be wrong.
-  Future<(CompanyPayrollConfig, String)> _config(String company) async {
-    final fallback = (
-      DelegatePayrollCalculator.defaultConfig(company),
-      CompanyClock.zoneFor(),
-    );
+  Future<(CompanyPayrollConfig, String?)> _config(String company) async {
+    final fallback = (DelegatePayrollCalculator.defaultConfig(company), null);
     if (company.isEmpty) return fallback;
     final doc = await _db
         .collection('company_payroll_configs')
@@ -116,10 +113,7 @@ class DelegatePayrollSource {
     if (!doc.exists || data == null) return fallback;
     return (
       CompanyPayrollConfigModel.fromFirestore(doc),
-      CompanyClock.zoneFor(
-        timeZone: data['timeZone'],
-        currency: data['currency'],
-      ),
+      LeaveDays.zoneOf(data),
     );
   }
 

@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:delegate_app/core/time/company_clock.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,10 +125,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
             .collection('company_payroll_configs')
             .doc(widget.hrDelegate.companyUID)
             .get();
-        zone = CompanyClock.zoneFor(
-          timeZone: configDoc.data()?['timeZone'],
-          currency: configDoc.data()?['currency'],
-        );
+        zone = LeaveDays.zoneOf(configDoc.data());
 
         if (configDoc.exists && configDoc.data() != null) {
           _companyPayrollConfig = CompanyPayrollConfigModel.fromFirestore(

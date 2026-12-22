@@ -75,6 +75,14 @@ void main() {
     expect(inMonth(l, month: DateTime(2027, 1)), 0);
   });
 
+  test('the zone comes from the config only when it names one', () {
+    expect(LeaveDays.zoneOf(null), isNull);
+    expect(LeaveDays.zoneOf({'defaultMonthlyWorkingDays': 26}), isNull);
+    expect(LeaveDays.zoneOf({'currency': 'AED'}), 'Asia/Dubai');
+    expect(LeaveDays.zoneOf({'currency': 'EGP'}), 'Africa/Cairo');
+    expect(LeaveDays.zoneOf({'timeZone': 'Asia/Dubai'}), 'Asia/Dubai');
+  });
+
   test('dates are read in the company zone when it is given', () {
     // Dubai midnight of 8 December is still the 7th in Cairo.
     final l = _leave(DateTime.utc(2026, 12, 7, 20));

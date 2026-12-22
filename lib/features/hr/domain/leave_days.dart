@@ -79,6 +79,16 @@ abstract final class LeaveDays {
     return days;
   }
 
+  /// The zone for leave dates from a company's payroll config. Null (the
+  /// device's zone) when the config names neither a zone nor a currency:
+  /// guessing Cairo would move a Dubai leave to the day before.
+  static String? zoneOf(Map<String, dynamic>? config) {
+    final timeZone = config?['timeZone'];
+    final currency = config?['currency'];
+    if (timeZone == null && currency == null) return null;
+    return CompanyClock.zoneFor(timeZone: timeZone, currency: currency);
+  }
+
   static DateTime? _day(Object? v, String? zone) {
     final DateTime? t = v is Timestamp
         ? v.toDate()
