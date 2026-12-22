@@ -56,6 +56,7 @@
     "test:rules:storage": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tashil-storage \"node --test test/rules/storage.rules.test.js\"",
     "test:rules:storage-upload-ok-scope": "node --test test/rules/storage-upload-ok-scope.test.js",
     "test:rules:tas455-storage": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas455 \"node --test test/rules/tas455-storage-read-after-upload.test.js\"",
+    "test:rules:tas1111-storage": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas1111 \"node --test test/rules/tas1111-help-videos-storage.test.js\"",
     "test:rules:tas28": "bash scripts/emulators_exec.sh --only storage,firestore --project demo-tas28 \"node --test test/rules/tas28-delegate-id-claim.test.js\"",
     "test:rules:tas446": "bash scripts/emulators_exec.sh --only firestore --project demo-tas446 \"node --test test/rules/tas446-tech-placeholder-create.test.js\"",
     "test:rules:tas887": "bash scripts/emulators_exec.sh --only firestore --project demo-tas887 \"node --test test/rules/tas887-reject-missing-delegate-doc.test.js\"",
