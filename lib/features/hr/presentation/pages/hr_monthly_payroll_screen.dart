@@ -3159,11 +3159,16 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
           variant: ButtonGroupVariant.connected,
           expand: true,
           selected: {_dayOff.mode},
-          onSelectionChanged: (sel) => setState(
-            () => _dayOff = sel.first == WeeklyDayOffMode.flexible
-                ? WeeklyDayOff.flexible(_dayOff.weekday)
-                : WeeklyDayOff.fixed(_dayOff.weekday),
-          ),
+          onSelectionChanged: (sel) {
+            // The weekday menu leaves the tree: without this its focus goes
+            // back to the salary field and the keyboard covers the section.
+            FocusManager.instance.primaryFocus?.unfocus();
+            setState(
+              () => _dayOff = sel.first == WeeklyDayOffMode.flexible
+                  ? WeeklyDayOff.flexible(_dayOff.weekday)
+                  : WeeklyDayOff.fixed(_dayOff.weekday),
+            );
+          },
           items: [
             ButtonGroupItem(
               value: WeeklyDayOffMode.fixed,

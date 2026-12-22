@@ -397,6 +397,34 @@ void main() {
       expect(shownDay(), DateTime.sunday);
     });
 
+    testWidgets('changing the day off mode closes the keyboard (TAS-1116)', (
+      t,
+    ) async {
+      await _pump(t);
+      await t.tap(find.byKey(const Key('payroll_actions_fake-d1')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('تعديل الراتب'));
+      await t.pumpAndSettle();
+      await t.showKeyboard(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(EditableText),
+            )
+            .first,
+      );
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isTrue);
+
+      await t.tap(find.byKey(const Key('salary_day_off_weekday')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('الأحد').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('يوم مفتوح'));
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isFalse);
+    });
+
     testWidgets('tapping a row opens the delegate details', (t) async {
       await _pump(t);
       await t.tap(find.text('منى خالد إبراهيم'));
