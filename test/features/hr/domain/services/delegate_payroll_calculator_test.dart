@@ -326,6 +326,129 @@ void main() {
     });
   });
 
+  // Tuesday 22 December 2026: 19 working days so far (3 Fridays), 18 attended,
+  // Wednesday the 9th missed with no leave.
+  group('TAS-1114: approved leaves count up to today only', () {
+    final december = DateTime(2026, 12);
+    final today = DateTime(2026, 12, 22, 20);
+    final d = fakePayrollDelegate(annualLeaveQuota: 21);
+
+    Map<String, dynamic> leave(String type, DateTime start, DateTime end) => {
+      'delegateUid': d.uid,
+      'status': 'approved',
+      'type': type,
+      'startDate': Timestamp.fromDate(start),
+      'endDate': Timestamp.fromDate(end),
+      'daysCount': end.difference(start).inDays + 1,
+    };
+
+    List<Map<String, dynamic>> attended({Set<int> missed = const {9}}) => [
+      for (var day = 1; day <= 22; day++)
+        if (DateTime(2026, 12, day).weekday != DateTime.friday &&
+            !missed.contains(day)) ...[
+          checkIn(d.uid, DateTime(2026, 12, day, 8)),
+          checkOut(d.uid, DateTime(2026, 12, day, 16)),
+        ],
+    ];
+
+    DelegatePayrollItem december22(
+      List<Map<String, dynamic>> leaves, {
+      Set<int> missed = const {9},
+      DateTime? month,
+      bool hourly = false,
+    }) => _compute(
+      d: d,
+      wallet: {
+        'baseSalary': 2600,
+        'dailyShiftHours': 8,
+        if (hourly) 'payrollCalculationMode': 'hourly_rate',
+      },
+      attendance: attended(missed: missed),
+      leaves: leaves,
+      penalties: const [],
+      month: month ?? december,
+      now: today,
+    );
+
+    for (final type in ['unpaid', 'annual']) {
+      for (final hourly in [false, true]) {
+        test('coming $type leave hides no absence (hourly: $hourly)', () {
+          final coming = leave(
+            type,
+            DateTime(2026, 12, 27),
+            DateTime(2026, 12, 29),
+          );
+          final item = december22([coming], hourly: hourly);
+          expect(item.elapsedWorkingDays, 19);
+          expect(item.attendedDays, 18);
+          expect(item.approvedLeaveDays, 0);
+          expect(item.unpaidLeaveDays, 0);
+          expect(item.absentDays, 1);
+          expect(item.netSalary, 1800);
+        });
+      }
+    }
+
+    test('a running leave counts its days up to today', () {
+      final running = leave(
+        'annual',
+        DateTime(2026, 12, 20),
+        DateTime(2026, 12, 25),
+      );
+      final item = december22([running], missed: {9, 20, 21, 22});
+      expect(item.approvedLeaveDays, 3);
+      expect(item.absentDays, 1);
+      expect(item.netSalary, 1800);
+    });
+
+    test('a leave across two months: each month pays its own days', () {
+      final crossing = leave(
+        'annual',
+        DateTime(2026, 11, 29),
+        DateTime(2026, 12, 3),
+      );
+      final item = december22([crossing], missed: {1, 2, 3});
+      expect(item.approvedLeaveDays, 3);
+      expect(item.absentDays, 0);
+      final november = december22([crossing], month: DateTime(2026, 11));
+      expect(november.approvedLeaveDays, 2);
+    });
+
+    test('days before the month use the balance once', () {
+      final crossing = leave(
+        'annual',
+        DateTime(2026, 11, 29),
+        DateTime(2026, 12, 3),
+      );
+      final item = _compute(
+        d: fakePayrollDelegate(annualLeaveQuota: 4),
+        attendance: const [],
+        leaves: [crossing],
+        penalties: const [],
+        month: december,
+        now: today,
+      );
+      expect(item.approvedLeaveDays, 2, reason: '4 days, 2 used in November');
+    });
+
+    test('a future month pays nothing in either mode', () {
+      final january = leave(
+        'annual',
+        DateTime(2027, 1, 3),
+        DateTime(2027, 1, 7),
+      );
+      for (final hourly in [false, true]) {
+        final item = december22(
+          [january],
+          month: DateTime(2027, 1),
+          hourly: hourly,
+        );
+        expect(item.approvedLeaveDays, 0);
+        expect(item.netSalary, 0);
+      }
+    });
+  });
+
   group('golden: same numbers as the old HR loop', () {
     final scenarios = <String, Map<String, dynamic>>{
       'monthly + base': {'baseSalary': 2600, 'dailyShiftHours': 8},

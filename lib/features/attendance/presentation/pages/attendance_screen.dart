@@ -54,6 +54,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/services/firestore_resilience_helper.dart';
 import 'package:delegate_app/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:delegate_app/injection_container.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/widgets/app_snack_bar.dart';
@@ -425,20 +426,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           .where('status', isEqualTo: 'approved')
           .getResilient(forceServer: false);
 
-      int count = 0;
-      for (final doc in snap.docs) {
-        final data = doc.data();
-        if (data['isHourly'] == true) continue;
-        final start = data['startDate'];
-        if (start is Timestamp) {
-          final date = start.toDate();
-          if (date.year == _selectedMonth.year &&
-              date.month == _selectedMonth.month) {
-            final days = (data['daysCount'] as num?)?.toInt() ?? 1;
-            count += days;
-          }
-        }
-      }
+      // TAS-1114: a leave counts only its days up to today.
+      final count = LeaveDays.approvedInMonth(
+        snap.docs.map((d) => d.data()),
+        month: _selectedMonth,
+        now: _getTrustedNow(),
+      );
       if (mounted) {
         setState(() {
           _approvedLeavesThisMonth = count;

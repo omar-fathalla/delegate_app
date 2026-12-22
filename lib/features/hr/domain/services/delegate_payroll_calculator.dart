@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/attendance/domain/attendance_session_pairing.dart';
 import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
+import 'package:delegate_app/features/hr/domain/leave_days.dart';
 import 'package:delegate_app/features/hr/domain/payroll_penalty_policy.dart';
 import 'package:delegate_app/features/hr/domain/services/payroll_day_rules.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
@@ -232,7 +233,8 @@ abstract final class DelegatePayrollCalculator {
   ///
   /// [wallet]: the delegate's `user_wallets` doc data, or `{}`. [attendance],
   /// [leaves], [penalties]: this delegate's docs (any month; filtered here).
-  /// Only `approved` leaves count.
+  /// Only `approved` leaves count. [zone]: the company's zone, for the leave
+  /// dates; the device's when null.
   static DelegatePayrollItem compute({
     required Delegate delegate,
     required CompanyPayrollConfig config,
@@ -242,6 +244,7 @@ abstract final class DelegatePayrollCalculator {
     required Iterable<Map<String, dynamic>> penalties,
     required DateTime month,
     required DateTime now,
+    String? zone,
   }) {
     final start = monthStart(month);
     final end = monthEnd(month);
@@ -345,29 +348,29 @@ abstract final class DelegatePayrollCalculator {
 
     // Leaves: annual is paid within the yearly balance; sick / emergency /
     // unpaid are unpaid; late / early leave and hourly requests do not count.
+    // TAS-1114: only the days of this month that have come, as [elapsed] does.
     var unpaidThisMonth = 0;
     var annualThisMonth = 0;
     var annualEarlierThisYear = 0;
     final yearStart = DateTime(start.year);
+    final dayBeforeMonth = DateTime(start.year, start.month, 0);
+    final lastDay = LeaveDays.lastElapsedDay(month, now);
     for (final leave in leaves) {
       if (leave['status'] != 'approved') continue;
-      final days = (leave['daysCount'] as num?)?.toInt() ?? 1;
-      final sTs = leave['startDate'];
-      final sDate = sTs is Timestamp ? sTs.toDate() : null;
-      final inMonth =
-          sDate == null || !(sDate.isBefore(start) || sDate.isAfter(end));
       final category = PayrollDayRules.categorize(leave);
       if (category == PayrollLeaveCategory.notALeaveDay) continue;
+      final days = LeaveDays.between(leave, start, lastDay, zone: zone);
       if (category == PayrollLeaveCategory.annual) {
-        if (inMonth) {
-          annualThisMonth += days;
-        } else if (!sDate.isBefore(yearStart) && sDate.isBefore(start)) {
-          annualEarlierThisYear += days;
-        }
-        continue;
+        annualThisMonth += days;
+        annualEarlierThisYear += LeaveDays.between(
+          leave,
+          yearStart,
+          dayBeforeMonth,
+          zone: zone,
+        );
+      } else {
+        unpaidThisMonth += days;
       }
-      if (!inMonth) continue;
-      unpaidThisMonth += days;
     }
 
     final paidAnnualDays = PayrollDayRules.paidAnnualLeaveDays(
@@ -375,7 +378,7 @@ abstract final class DelegatePayrollCalculator {
       annualQuota: delegate.annualLeaveQuota,
       usedEarlierThisYear: annualEarlierThisYear,
       requestedThisMonth: annualThisMonth,
-    );
+    ).clamp(0, elapsed);
     final unpaidLeaveDays = unpaidThisMonth.clamp(
       0,
       (elapsed - attendedDays - paidAnnualDays).clamp(0, elapsed),
