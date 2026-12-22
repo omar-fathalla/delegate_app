@@ -5,6 +5,7 @@ import 'package:delegate_app/features/attendance/domain/missing_check_out_rule.d
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/core/design/widgets/button_group.dart';
 import 'package:delegate_app/core/design/money.dart';
+import 'package:delegate_app/core/design/tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
@@ -21,6 +22,7 @@ import 'package:delegate_app/features/hr/data/models/company_payroll_config_mode
 import 'package:delegate_app/features/hr/domain/services/delegate_payroll_calculator.dart';
 import 'package:delegate_app/features/hr/domain/entities/company_payroll_config.dart';
 import 'package:delegate_app/features/hr/domain/entities/payroll_currency.dart';
+import 'package:delegate_app/features/hr/domain/weekly_day_off.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/features/hr/presentation/hr_design_tokens.dart';
@@ -417,13 +419,14 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
           item: item,
           hrDelegate: widget.hrDelegate,
           isBottomSheet: true,
-          onSave: (baseSal, shiftH, customRate, selectedMode) =>
+          onSave: (baseSal, shiftH, customRate, selectedMode, dayOff) =>
               _saveDelegateSalary(
                 item,
                 baseSal,
                 shiftH,
                 customRate,
                 selectedMode,
+                dayOff,
               ),
         ),
       );
@@ -442,13 +445,14 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
               item: item,
               hrDelegate: widget.hrDelegate,
               isBottomSheet: false,
-              onSave: (baseSal, shiftH, customRate, selectedMode) =>
+              onSave: (baseSal, shiftH, customRate, selectedMode, dayOff) =>
                   _saveDelegateSalary(
                     item,
                     baseSal,
                     shiftH,
                     customRate,
                     selectedMode,
+                    dayOff,
                   ),
             ),
           ),
@@ -463,6 +467,7 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
     double shiftH,
     double? customRate,
     PayrollCalculationMode selectedMode,
+    WeeklyDayOff dayOff,
   ) async {
     try {
       await HRMonthlyPayrollScreen._firestore
@@ -476,6 +481,8 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
                 ? customRate
                 : null,
             'payrollCalculationMode': selectedMode.code,
+            // Only when changed: rules without these keys refuse the write.
+            if (dayOff != item.weeklyDayOff) ...dayOff.toWallet(),
             'companyUID': widget.hrDelegate.companyUID,
             'companyName': widget.hrDelegate.companyName,
             'userName': item.delegate.fullName,
@@ -493,6 +500,8 @@ class _HRMonthlyPayrollScreenState extends State<HRMonthlyPayrollScreen> {
               : null;
           item.calculationMode = selectedMode;
         });
+        // TAS-1116: the working and absence days need the attendance again.
+        if (dayOff != item.weeklyDayOff) _loadPayrollData();
 
         showTashilSnackBar(
           context,
@@ -2725,6 +2734,7 @@ class _DelegateSalarySheet extends StatefulWidget {
     double shiftH,
     double? customRate,
     PayrollCalculationMode selectedMode,
+    WeeklyDayOff dayOff,
   )
   onSave;
 
@@ -2750,11 +2760,13 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
   late TextEditingController _shiftHoursCtrl;
   late TextEditingController _customRateCtrl;
   late PayrollCalculationMode _selectedMode;
+  late WeeklyDayOff _dayOff;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
+    _dayOff = widget.item.weeklyDayOff;
     _baseSalaryCtrl = TextEditingController(
       text: widget.item.baseSalary.toStringAsFixed(0),
     );
@@ -2788,7 +2800,7 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
         widget.item.dailyShiftHours;
     final double? customRate = double.tryParse(_customRateCtrl.text.trim());
 
-    await widget.onSave(baseSal, shiftH, customRate, _selectedMode);
+    await widget.onSave(baseSal, shiftH, customRate, _selectedMode, _dayOff);
     if (mounted) {
       Navigator.pop(context);
     }
@@ -2974,6 +2986,8 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
                   ],
                 ),
                 const SizedBox(height: 14),
+                _weeklyDayOffSection(context),
+                const SizedBox(height: 14),
 
                 // معاينة
                 Container(
@@ -3128,7 +3142,71 @@ class _DelegateSalarySheetState extends State<_DelegateSalarySheet> {
 
     return content;
   }
+
+  /// TAS-1116: a fixed weekday, or any one day a week.
+  Widget _weeklyDayOffSection(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.hrPayWeeklyDayOff,
+          style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: TashilSpacing.sm),
+        ButtonGroup<WeeklyDayOffMode>(
+          key: const Key('salary_day_off_mode'),
+          variant: ButtonGroupVariant.connected,
+          expand: true,
+          selected: {_dayOff.mode},
+          onSelectionChanged: (sel) => setState(
+            () => _dayOff = sel.first == WeeklyDayOffMode.flexible
+                ? WeeklyDayOff.flexible(_dayOff.weekday)
+                : WeeklyDayOff.fixed(_dayOff.weekday),
+          ),
+          items: [
+            ButtonGroupItem(
+              value: WeeklyDayOffMode.fixed,
+              label: l10n.hrPayDayOffFixed,
+            ),
+            ButtonGroupItem(
+              value: WeeklyDayOffMode.flexible,
+              label: l10n.hrPayDayOffFlexible,
+            ),
+          ],
+        ),
+        const SizedBox(height: TashilSpacing.md),
+        if (_dayOff.isFlexible)
+          Text(
+            l10n.hrPayDayOffFlexibleHint,
+            style: textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          DropdownMenu<int>(
+            key: const Key('salary_day_off_weekday'),
+            initialSelection: _dayOff.weekday,
+            expandedInsets: EdgeInsets.zero,
+            requestFocusOnTap: false,
+            label: Text(l10n.hrPayDayOffWeekday),
+            dropdownMenuEntries: [
+              for (final d in WeeklyDayOff.weekdays)
+                DropdownMenuEntry(value: d, label: _weekdayName(context, d)),
+            ],
+            onSelected: (d) {
+              if (d != null) setState(() => _dayOff = WeeklyDayOff.fixed(d));
+            },
+          ),
+      ],
+    );
+  }
 }
+
+/// Name of a `DateTime.weekday` in the app language (1 Jan 2024 is a Monday).
+String _weekdayName(BuildContext context, int weekday) => DateFormat.EEEE(
+  Localizations.localeOf(context).languageCode,
+).format(DateTime(2024, 1, weekday));
 
 /// ورقة تفاصيل مسير راتب المندوب بنمط M3 فخم ومنسق بالكامل مع بطاقات وأيقونات جوجل
 class _EmployeePayrollDetailSheet extends StatelessWidget {
@@ -3399,6 +3477,14 @@ class _EmployeePayrollDetailSheet extends StatelessWidget {
                       icon: Icons.calendar_month_rounded,
                       label: l10n.hrPayElapsedWorkingDays,
                       value: l10n.hrPayDaysCount(item.elapsedWorkingDays),
+                    ),
+                    _buildDetailRow(
+                      context: context,
+                      icon: Icons.event_repeat_rounded,
+                      label: l10n.hrPayWeeklyDayOff,
+                      value: item.weeklyDayOff.isFlexible
+                          ? l10n.hrPayDayOffFlexible
+                          : _weekdayName(context, item.weeklyDayOff.weekday),
                     ),
                     _buildDetailRow(
                       context: context,
