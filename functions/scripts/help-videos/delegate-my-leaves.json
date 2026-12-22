@@ -6,7 +6,7 @@
   "topic": "الإجازات",
   "icon": "leaves",
   "targetScreen": "requests",
-  "durationSec": 30,
+  "durationSec": 34,
   "ratio": 0.5625,
   "steps": [
     "افتح «طلباتي» من تحت",
