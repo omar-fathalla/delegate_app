@@ -92,6 +92,29 @@ void main() {
     }
   });
 
+  test('a tapped push opens once, not again for the next user', () async {
+    final opened = <String?>[];
+    PushNotificationService.onNotificationTap = (d) => opened.add(d['n']);
+    addTearDown(() => PushNotificationService.onNotificationTap = null);
+    RemoteMessage push(String id) =>
+        RemoteMessage(messageId: id, data: {'n': id});
+    final s = service();
+    when(
+      () => messaging.getInitialMessage(),
+    ).thenAnswer((_) async => push('a'));
+    await s.initialize('u1');
+    await s.clearToken('u1');
+    await s.initialize('u2');
+    expect(opened, ['a']);
+
+    when(
+      () => messaging.getInitialMessage(),
+    ).thenAnswer((_) async => push('b'));
+    await s.clearToken('u2');
+    await s.initialize('u1');
+    expect(opened, ['a', 'b']);
+  });
+
   test('listens before register() and saves the FID', () async {
     await service().initialize('u1');
     await pumpEventQueue();
