@@ -48,6 +48,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/admin/presentation/pages/manage_organizations_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
+import 'package:delegate_app/features/wallet/presentation/pages/delegate_my_salary_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/core/widgets/header_notifications_button.dart';
 import 'package:delegate_app/core/widgets/universal_app_header.dart';
@@ -96,6 +97,88 @@ Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
     return null;
   }
   return null;
+}
+
+/// The menu of this shell after the four tabs: (value, icon, selected icon,
+/// label), in the AGENTS.md order.
+@visibleForTesting
+List<(String, IconData, IconData, String)> delegateMenuEntries({
+  required UserRole role,
+  required AppLocalizations l10n,
+  required bool hasManyChains,
+}) {
+  return <(String, IconData, IconData, String)>[
+    (
+      'profile',
+      Icons.person_outline_rounded,
+      Icons.person_rounded,
+      l10n.profile,
+    ),
+    // TAS-1115: «مرتبي», delegate tokens only (TAS-366).
+    if (role == UserRole.delegate)
+      (
+        'salary',
+        Icons.payments_outlined,
+        Icons.payments_rounded,
+        l10n.mySalary,
+      ),
+    (
+      'help_videos',
+      Icons.smart_display_outlined,
+      Icons.smart_display_rounded,
+      l10n.helpVideosTitle,
+    ),
+    ('tasks', Icons.task_alt_outlined, Icons.task_alt_rounded, l10n.tasks),
+    (
+      'penalty_rules_catalog',
+      Icons.menu_book_outlined,
+      Icons.menu_book_rounded,
+      l10n.violationsPolicy,
+    ),
+    ('penalties', Icons.gavel_outlined, Icons.gavel_rounded, l10n.myViolations),
+    if (role == UserRole.superAdmin)
+      (
+        'manage_organizations',
+        Icons.corporate_fare_outlined,
+        Icons.corporate_fare_rounded,
+        l10n.manageOrganizationsChains,
+      ),
+    if (role == UserRole.superAdmin ||
+        role == UserRole.technicalSupport ||
+        role == UserRole.organizationAdmin)
+      (
+        'delegate_subscriptions',
+        Icons.how_to_reg_outlined,
+        Icons.how_to_reg_rounded,
+        l10n.delegateSubscriptionsMenu,
+      ),
+    if (hasManyChains)
+      (
+        'org_switch',
+        Icons.swap_horiz_rounded,
+        Icons.swap_horiz_rounded,
+        l10n.switchOrganization,
+      ),
+    (
+      'settings',
+      Icons.settings_outlined,
+      Icons.settings_rounded,
+      l10n.settings,
+    ),
+    ('logout', Icons.logout_rounded, Icons.logout_rounded, l10n.logout),
+  ];
+}
+
+/// TAS-1115: «مرتبي» from the menu, or from its guide video, so the role is
+/// checked here too (delegate tokens only, TAS-366).
+@visibleForTesting
+void openMySalary(BuildContext context, Delegate delegate) {
+  if (delegate.role != UserRole.delegate) return;
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => DelegateMySalaryScreen(delegate: delegate),
+    ),
+  );
 }
 
 class MainScreen extends StatefulWidget {
@@ -371,6 +454,8 @@ class _MainScreenState extends State<MainScreen> with HelpVideosShell {
     final delegate = _fresh ?? widget.delegate;
     if (value == 'profile') {
       context.push('/user-profile', extra: delegate);
+    } else if (value == 'salary') {
+      openMySalary(context, delegate);
     } else if (value == 'help_videos') {
       context.push(helpVideosLocation(), extra: delegate);
     } else if (value == 'penalties') {
@@ -768,64 +853,11 @@ class _MainScreenState extends State<MainScreen> with HelpVideosShell {
     AppLocalizations l10n,
     void Function(String) onMenu,
   ) {
-    final role = delegate.role;
-    final entries = <(String, IconData, IconData, String)>[
-      (
-        'profile',
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
-        l10n.profile,
-      ),
-      (
-        'help_videos',
-        Icons.smart_display_outlined,
-        Icons.smart_display_rounded,
-        l10n.helpVideosTitle,
-      ),
-      ('tasks', Icons.task_alt_outlined, Icons.task_alt_rounded, l10n.tasks),
-      (
-        'penalty_rules_catalog',
-        Icons.menu_book_outlined,
-        Icons.menu_book_rounded,
-        l10n.violationsPolicy,
-      ),
-      (
-        'penalties',
-        Icons.gavel_outlined,
-        Icons.gavel_rounded,
-        l10n.myViolations,
-      ),
-      if (role == UserRole.superAdmin)
-        (
-          'manage_organizations',
-          Icons.corporate_fare_outlined,
-          Icons.corporate_fare_rounded,
-          l10n.manageOrganizationsChains,
-        ),
-      if (role == UserRole.superAdmin ||
-          role == UserRole.technicalSupport ||
-          role == UserRole.organizationAdmin)
-        (
-          'delegate_subscriptions',
-          Icons.how_to_reg_outlined,
-          Icons.how_to_reg_rounded,
-          l10n.delegateSubscriptionsMenu,
-        ),
-      if (_allDelegates.length > 1)
-        (
-          'org_switch',
-          Icons.swap_horiz_rounded,
-          Icons.swap_horiz_rounded,
-          l10n.switchOrganization,
-        ),
-      (
-        'settings',
-        Icons.settings_outlined,
-        Icons.settings_rounded,
-        l10n.settings,
-      ),
-      ('logout', Icons.logout_rounded, Icons.logout_rounded, l10n.logout),
-    ];
+    final entries = delegateMenuEntries(
+      role: delegate.role,
+      l10n: l10n,
+      hasManyChains: _allDelegates.length > 1,
+    );
     final tabs = _tabs(l10n);
     return ModalNavigationRail(
       primary: tabs,

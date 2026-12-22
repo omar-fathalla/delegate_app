@@ -127,6 +127,16 @@ void main() {
         helpTargetFor(video('tasks'), HelpAudience.delegate)?.menu,
         'tasks',
       );
+      expect(
+        helpTargetFor(video('salary'), HelpAudience.delegate)?.menu,
+        'salary',
+      );
+    });
+    test('«مرتبي» is a delegate screen only (TAS-1115)', () {
+      expect(
+        helpTargetFor(video('salary', 'supervisor'), HelpAudience.supervisor),
+        isNull,
+      );
     });
     test('hidden: unknown, missing, or a video of the other role', () {
       expect(helpTargetFor(video('new'), HelpAudience.delegate), isNull);
