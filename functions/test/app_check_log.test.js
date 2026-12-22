@@ -17,6 +17,15 @@ test("appCheckLogLine: verified / missing / authed, nothing else", () => {
   assert.doesNotMatch(JSON.stringify(line), /secret|010|198\.51|"u"/);
 });
 
+test("TAS-1120: a rejected token is invalid, no token is missing, the token is never logged", () => {
+  const withHeader = (extra) => ({rawRequest: {headers: {"x-firebase-appcheck": "secret-token"}}, ...extra});
+  assert.deepEqual(appCheckLogLine("f", withHeader({})), {fn: "f", appCheck: "invalid", authed: false});
+  assert.equal(appCheckLogLine("f", withHeader({app: {appId: "x"}})).appCheck, "verified");
+  assert.equal(appCheckLogLine("f", {rawRequest: {headers: {}}}).appCheck, "missing");
+  assert.equal(appCheckLogLine("f", {rawRequest: {headers: {"x-firebase-appcheck": ""}}}).appCheck, "missing");
+  assert.doesNotMatch(JSON.stringify(appCheckLogLine("f", withHeader({}))), /secret/);
+});
+
 test("the four public callables log App Check first thing", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "../src", f), "utf8");
   for (const [file, fn] of [["staff_phone_lookup.ts", "staffPhoneLookup"], ["delegate_login.ts", "delegateLoginV2"],
