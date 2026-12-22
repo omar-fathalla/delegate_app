@@ -118,7 +118,22 @@ class _HelpVideosPageState extends State<HelpVideosPage> {
               ),
               const SizedBox(height: TashilSpacing.lg),
             ],
-            ..._content(context, l10n, state),
+            SkeletonSwitcher(
+              loading:
+                  state.status == HelpVideosStatus.loading &&
+                  state.forAudience(_audience).isEmpty,
+              skeleton: const Column(
+                children: [
+                  HelpVideoTileSkeleton(),
+                  HelpVideoTileSkeleton(),
+                  HelpVideoTileSkeleton(),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _content(context, l10n, state),
+              ),
+            ),
           ],
         ),
       ),
@@ -133,13 +148,8 @@ class _HelpVideosPageState extends State<HelpVideosPage> {
     final videos = state.forAudience(_audience);
     if (videos.isEmpty) {
       return switch (state.status) {
-        HelpVideosStatus.loading => [
-          for (var i = 0; i < 4; i++)
-            const Padding(
-              padding: EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
-              child: Skeleton(height: 80, radius: TashilRadius.medium),
-            ),
-        ],
+        // The skeleton covers it.
+        HelpVideosStatus.loading => const [],
         HelpVideosStatus.failed => [
           EmptyState(
             icon: Icons.wifi_off_rounded,

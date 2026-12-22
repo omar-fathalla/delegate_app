@@ -1,5 +1,6 @@
 import 'package:delegate_app/core/design/bidi.dart';
 import 'package:delegate_app/core/design/tokens.dart';
+import 'package:delegate_app/core/design/widgets/skeleton.dart';
 import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/features/help_videos/presentation/widgets/help_video_icons.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
@@ -91,6 +92,39 @@ class HelpVideoTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A [HelpVideoTile] while the list loads.
+class HelpVideoTileSkeleton extends StatelessWidget {
+  const HelpVideoTileSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Card.outlined(
+    margin: EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
+    child: Padding(
+      padding: EdgeInsets.all(TashilSpacing.md),
+      child: Row(
+        children: [
+          Skeleton(
+            width: TashilSizes.thumbnail,
+            height: TashilSizes.thumbnail,
+            radius: TashilRadius.medium,
+          ),
+          SizedBox(width: TashilSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Skeleton(width: 160, height: 14),
+                SizedBox(height: TashilSpacing.sm),
+                Skeleton(width: 90, height: 12),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The larger card of «الجديد في التطبيق».

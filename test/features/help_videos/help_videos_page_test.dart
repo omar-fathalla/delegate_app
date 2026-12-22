@@ -87,6 +87,14 @@ class _FailingRepository extends HelpVideosRepository {
   }
 }
 
+class _SlowRepository extends HelpVideosRepository {
+  _SlowRepository({required super.firestore, required super.prefs});
+  final answer = StreamController<List<HelpVideo>>();
+
+  @override
+  Stream<List<HelpVideo>> watch() => answer.stream;
+}
+
 class _Shell extends StatefulWidget {
   const _Shell(this.user);
   final Delegate user;
@@ -288,6 +296,42 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    'while the list loads: the tiles\' skeleton, then it fades to the '
+    'answer',
+    (t) async {
+      final slow = _SlowRepository(firestore: db, prefs: prefs);
+      addTearDown(slow.answer.close);
+      t.view.physicalSize = const Size(360, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme(),
+          locale: const Locale('ar'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          home: HelpVideosPage(
+            viewer: _user(UserRole.delegate),
+            cubit: HelpVideosCubit(slow),
+          ),
+        ),
+      );
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.byType(HelpVideoTileSkeleton), findsNWidgets(3));
+      expect(find.text(l10n.helpVideosEmpty), findsNothing);
+
+      slow.answer.add(const []);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
+      // Both are on screen during the fade.
+      expect(find.byType(HelpVideoTileSkeleton), findsNWidgets(3));
+      expect(find.text(l10n.helpVideosEmpty), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(find.byType(HelpVideoTileSkeleton), findsNothing);
+    },
+  );
 
   testWidgets('nothing published: the empty state', (t) async {
     await publish([]);
