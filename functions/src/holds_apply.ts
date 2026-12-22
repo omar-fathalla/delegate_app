@@ -126,7 +126,15 @@ export async function applyHoldChange(db: Db, args: ApplyHoldArgs): Promise<Hold
         try {
           await revoke(authUid);
         } catch (e) {
-          logger.warn("revokeRefreshTokens failed after hold", {message: String(e)});
+          // TAS-1119: code only; the error text can hold the uid, and a
+          // `message` key is overwritten by the log text.
+          const line = {
+            scheme: authUid.startsWith("dlg_") ? "dlg" : "legacy",
+            code: String((e as {code?: unknown} | null)?.code ?? "unknown"),
+          };
+          // The account was never created: no session to close, not a failure.
+          if (line.code === "auth/user-not-found") logger.debug("revokeRefreshTokens skipped: no account", line);
+          else logger.warn("revokeRefreshTokens failed after hold", line);
         }
       }
     }
