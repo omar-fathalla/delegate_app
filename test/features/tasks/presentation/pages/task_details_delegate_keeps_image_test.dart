@@ -167,4 +167,20 @@ void main() {
       reason: 'changed: ${changedKeys(t, sent)}',
     );
   });
+
+  // TAS-1108: the finish shows at once; no name goes with it (the rules
+  // refuse one from a delegate).
+  testWidgets('«تم» shows the finish time and sends no completedBy', (
+    tester,
+  ) async {
+    await pump(tester, task(status: TaskStatus.inProgress));
+    expect(find.text('Done'), findsNothing);
+    await tapAndSettle(tester, find.byKey(const Key('taskCompleteButton')));
+
+    final sent =
+        verify(() => update('o1', captureAny())).captured.single as TaskEntity;
+    expect(sent.completedAt, isNotNull);
+    expect(sent.completedBy, isNull);
+    expect(find.text('Done'), findsOneWidget);
+  });
 }
