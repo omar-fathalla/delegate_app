@@ -65,12 +65,8 @@ void main() {
     },
   );
 
-  test('TAS-366: «مرتبي» list item for delegate tokens only', () {
-    expect(src, contains("Key('profileMySalaryTile')"));
-    expect(
-      src,
-      contains('if (effectiveDelegate?.role == UserRole.delegate) ...['),
-    );
-    expect(src, contains('DelegateMySalaryScreen(delegate: delegate)'));
+  test('TAS-1115: «مرتبي» moved to the menu, not repeated here', () {
+    expect(src, isNot(contains('profileMySalaryTile')));
+    expect(src, isNot(contains('DelegateMySalaryScreen')));
   });
 }

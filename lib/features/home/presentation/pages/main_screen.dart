@@ -49,6 +49,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:delegate_app/features/admin/presentation/pages/manage_organizations_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/delegate_leaves_and_requests_screen.dart';
+import 'package:delegate_app/features/wallet/presentation/pages/delegate_my_salary_screen.dart';
 import 'package:delegate_app/injection_container.dart' as di;
 import 'package:delegate_app/core/widgets/header_notifications_button.dart';
 import 'package:delegate_app/core/widgets/universal_app_header.dart';
@@ -99,13 +100,13 @@ Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
   return null;
 }
 
-/// Secondary entries of the delegate shell's menu, in order (AGENTS.md menu
-/// ordering): (value, icon, selected icon, label). Top level so tests can
-/// check who sees what.
+/// The menu of this shell after the four tabs: (value, icon, selected icon,
+/// label), in the AGENTS.md order.
+@visibleForTesting
 List<(String, IconData, IconData, String)> delegateMenuEntries({
   required UserRole role,
   required AppLocalizations l10n,
-  bool canSwitchOrganization = false,
+  required bool hasManyChains,
 }) {
   return <(String, IconData, IconData, String)>[
     (
@@ -114,6 +115,14 @@ List<(String, IconData, IconData, String)> delegateMenuEntries({
       Icons.person_rounded,
       l10n.profile,
     ),
+    // TAS-1115: «مرتبي», delegate tokens only (TAS-366).
+    if (role == UserRole.delegate)
+      (
+        'salary',
+        Icons.payments_outlined,
+        Icons.payments_rounded,
+        l10n.mySalary,
+      ),
     (
       'help_videos',
       Icons.smart_display_outlined,
@@ -145,7 +154,7 @@ List<(String, IconData, IconData, String)> delegateMenuEntries({
         Icons.how_to_reg_rounded,
         l10n.delegateSubscriptionsMenu,
       ),
-    if (canSwitchOrganization)
+    if (hasManyChains)
       (
         'org_switch',
         Icons.swap_horiz_rounded,
@@ -160,6 +169,18 @@ List<(String, IconData, IconData, String)> delegateMenuEntries({
     ),
     ('logout', Icons.logout_rounded, Icons.logout_rounded, l10n.logout),
   ];
+}
+
+/// TAS-1115: «مرتبي» from the menu, or from its guide video, so the role is
+/// checked here too (delegate tokens only, TAS-366).
+@visibleForTesting
+void openMySalary(BuildContext context, Delegate delegate) {
+  if (delegate.role != UserRole.delegate) return;
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => DelegateMySalaryScreen(delegate: delegate),
+    ),
+  );
 }
 
 class MainScreen extends StatefulWidget {
@@ -435,6 +456,8 @@ class _MainScreenState extends State<MainScreen> with HelpVideosShell {
     final delegate = _fresh ?? widget.delegate;
     if (value == 'profile') {
       context.push('/user-profile', extra: delegate);
+    } else if (value == 'salary') {
+      openMySalary(context, delegate);
     } else if (value == 'help_videos') {
       context.push(helpVideosLocation(), extra: delegate);
     } else if (value == 'penalties') {
@@ -835,7 +858,7 @@ class _MainScreenState extends State<MainScreen> with HelpVideosShell {
     final entries = delegateMenuEntries(
       role: delegate.role,
       l10n: l10n,
-      canSwitchOrganization: _allDelegates.length > 1,
+      hasManyChains: _allDelegates.length > 1,
     );
     final tabs = _tabs(l10n);
     return ModalNavigationRail(
