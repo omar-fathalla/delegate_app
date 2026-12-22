@@ -167,3 +167,31 @@ describe("ticks belong to the delegate, and freeze when the task ends (TAS-1109)
     await assertFails(updateDoc(doc(asDel("del-1"), task("s5")), {checklistLastItem: "sa"}));
   });
 });
+
+// TAS-1108: finishing from the details screen now sends the server time.
+describe("the finish time from the assigned delegate (TAS-1108)", () => {
+  const all = Object.fromEntries(IDS.map((id) => [id, {at: Timestamp.fromDate(new Date(2026, 11, 22)), by: "del-1"}]));
+  const finish = {status: "completed", completedAt: serverTimestamp()};
+  test("completes a plain task and a task with every step ticked", async () => {
+    await seed("f1", {status: "inProgress", completedAt: null, completedBy: null});
+    await assertSucceeds(updateDoc(doc(asDel("del-1"), task("f1")), {...finish, notes: "تمام"}));
+    await seed("f2", withSteps({status: "inProgress", checklistDone: all}));
+    await assertSucceeds(updateDoc(doc(asDel("del-1"), task("f2")), finish));
+    // A note after the finish leaves the time alone.
+    await assertSucceeds(updateDoc(doc(asDel("del-1"), task("f2")), {notes: "بعدها"}));
+  });
+  test("the time does not get past a missing step", async () => {
+    await seed("f3", withSteps({status: "inProgress"}));
+    await assertFails(updateDoc(doc(asDel("del-1"), task("f3")), finish));
+  });
+  test("a delegate never writes a name in completedBy, even its own", async () => {
+    await seed("f4", {status: "inProgress"});
+    await assertFails(updateDoc(doc(asDel("del-1"), task("f4")), {...finish, completedBy: "del-1"}));
+  });
+  test("the sender finishes and reopens the task", async () => {
+    await seed("f5", {status: "inProgress"});
+    await assertSucceeds(updateDoc(doc(asStaff("sup"), task("f5")), finish));
+    await assertSucceeds(updateDoc(doc(asStaff("sup"), task("f5")),
+      {status: "pending", completedAt: null, completedBy: null}));
+  });
+});

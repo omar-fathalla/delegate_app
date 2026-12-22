@@ -284,13 +284,30 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
   Future<void> updateTask(String organizationId, TaskModel task) async {
     final ref = _taskCollection(organizationId).doc(task.uid);
     final data = task.toFirestore();
+    Map<String, dynamic>? beforeData;
+    if (task.editedAt != null || task.status == TaskStatus.completed) {
+      beforeData = (await ref.get()).data() as Map<String, dynamic>?;
+    }
+    // TAS-1108: the finish time is the server's, written once, when the
+    // saved task was not done yet. A later save (notes, a proof) leaves the
+    // stored time alone, also when an old task has none. A delegate never
+    // names completedBy (the rules only take null).
+    if (task.status == TaskStatus.completed) {
+      data.remove('completedAt');
+      data.remove('completedBy');
+      if (beforeData?['status'] != TaskStatus.completed.name) {
+        data['completedAt'] = FieldValue.serverTimestamp();
+      }
+    } else if (task.status != TaskStatus.cancelled) {
+      // Reopened by the sender: no finish time any more.
+      data['completedAt'] = null;
+      data['completedBy'] = null;
+    }
     List<String> oldPaths = const [];
     if (task.editedAt != null) {
       // Phase 2 leaves imageUrl empty on purpose (no public URL). Never
       // treat a missing imageUrl as "remove the image". Only clear
       // image fields when the sender explicitly saved a removal.
-      final before = await ref.get();
-      final beforeData = before.data() as Map<String, dynamic>?;
       oldPaths = _pathsFromDoc(beforeData);
       final newPaths = resolveTaskImagePaths(
         imagePath: task.imagePath,
@@ -310,8 +327,6 @@ class TaskRemoteDataSourceImpl implements TaskRemoteDataSource {
       // and a task left with no steps drops the checklist fields (the rules
       // only let a delegate tick ids that are still in `checklistIds`).
       final keep = {for (final item in task.checklist) item.id};
-      final before = await ref.get();
-      final beforeData = before.data() as Map<String, dynamic>?;
       final done = beforeData?['checklistDone'];
       if (task.checklist.isEmpty) {
         if (beforeData?.containsKey('checklist') ?? false) {

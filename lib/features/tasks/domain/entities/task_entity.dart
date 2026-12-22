@@ -116,6 +116,7 @@ class TaskEntity extends Equatable {
     bool? requireAllChecklistItems,
     bool clearImage = false,
     bool clearImageUrl = false,
+    bool clearCompletion = false,
   }) {
     return TaskEntity(
       uid: uid ?? this.uid,
@@ -130,8 +131,8 @@ class TaskEntity extends Equatable {
       createdByName: createdByName ?? this.createdByName,
       dueDate: dueDate ?? this.dueDate,
       createdAt: createdAt ?? this.createdAt,
-      completedAt: completedAt ?? this.completedAt,
-      completedBy: completedBy ?? this.completedBy,
+      completedAt: clearCompletion ? null : (completedAt ?? this.completedAt),
+      completedBy: clearCompletion ? null : (completedBy ?? this.completedBy),
       notes: notes ?? this.notes,
       imageUrl: clearImage || clearImageUrl
           ? null

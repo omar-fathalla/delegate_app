@@ -234,6 +234,89 @@ void main() {
       expect(doc.data()!['title'], equals('Updated Title'));
       expect(doc.data()!['status'], equals('inProgress'));
     });
+
+    // TAS-1108: finishing from the details screen goes through updateTask.
+    group('finish time (TAS-1108)', () {
+      DocumentReference<Map<String, dynamic>> ref() => fakeFirestore
+          .collection('organizations')
+          .doc('org123')
+          .collection('tasks')
+          .doc('t');
+
+      Future<Map<String, dynamic>> saveOver(
+        Map<String, dynamic> stored,
+        TaskEntity sent,
+      ) async {
+        await ref().set({...tTaskModel.toFirestore(), ...stored});
+        await dataSource.updateTask(
+          'org123',
+          TaskModel.fromEntity(sent.copyWith(uid: 't')),
+        );
+        return (await ref().get()).data()!;
+      }
+
+      final storedAt = Timestamp.fromDate(DateTime(2023, 1, 1, 9));
+
+      test('moving to completed writes the server time, no name', () async {
+        final start = DateTime.now().subtract(const Duration(seconds: 5));
+        // The phone's own clock (wrong here) is never what is stored.
+        final data = await saveOver(
+          {'status': 'inProgress'},
+          tTaskModel.copyWith(
+            status: TaskStatus.completed,
+            completedAt: DateTime(2001),
+          ),
+        );
+        expect(data['status'], 'completed');
+        final at = (data['completedAt'] as Timestamp).toDate();
+        expect(at.isAfter(start), isTrue, reason: '$at');
+        expect(data['completedBy'], isNull);
+      });
+
+      test('notes saved after the finish keep the stored time', () async {
+        final data = await saveOver(
+          {
+            'status': 'completed',
+            'completedAt': storedAt,
+            'completedBy': 'someone',
+          },
+          tTaskModel.copyWith(
+            status: TaskStatus.completed,
+            completedAt: DateTime(2023, 1, 5),
+            notes: 'late note',
+          ),
+        );
+        expect(data['notes'], 'late note');
+        expect(data['completedAt'], storedAt);
+        expect(data['completedBy'], 'someone');
+      });
+
+      test('an old finished task without a time gets none on a note', () async {
+        final data = await saveOver({
+          'status': 'completed',
+          'completedAt': null,
+        }, tTaskModel.copyWith(status: TaskStatus.completed, notes: 'n'));
+        expect(data['notes'], 'n');
+        expect(data['completedAt'], isNull);
+      });
+
+      test('a task the sender reopens loses its finish time', () async {
+        final data = await saveOver(
+          {
+            'status': 'completed',
+            'completedAt': storedAt,
+            'completedBy': 'someone',
+          },
+          tTaskModel.copyWith(
+            completedAt: storedAt.toDate(),
+            completedBy: 'someone',
+          ),
+        );
+        expect(data['status'], 'pending');
+        expect(data['completedAt'], isNull);
+        expect(data['completedBy'], isNull);
+      });
+    });
   });
 
   group('deleteTask', () {
