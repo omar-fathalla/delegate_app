@@ -83,6 +83,7 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
   required Delegate delegate,
   required AppLocalizations l10n,
   int pendingUnbinds = 0,
+  int newHelpVideos = 0,
 }) {
   final canRenew = canCreateSubscriptionRenewal(
     role: delegate.role,
@@ -94,6 +95,13 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       icon: Icons.person_outline_rounded,
       selectedIcon: Icons.person_rounded,
       label: l10n.profile,
+    ),
+    SupervisorMenuEntry(
+      value: 'help_videos',
+      icon: Icons.smart_display_outlined,
+      selectedIcon: Icons.smart_display_rounded,
+      label: l10n.helpVideosTitle,
+      badge: _badge(newHelpVideos),
     ),
     SupervisorMenuEntry(
       value: 'delegate_subscriptions',

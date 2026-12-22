@@ -60,6 +60,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/admin/presentation/pages/super_admin_session_control_screen.dart';
 import 'package:delegate_app/features/tracking/presentation/pages/delegate_tracking_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_adjustments_screen.dart';
+import 'package:delegate_app/features/help_videos/domain/help_target.dart';
+import 'package:delegate_app/features/help_videos/presentation/help_videos_shell.dart';
+import 'package:delegate_app/features/help_videos/presentation/pages/help_videos_page.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_attendance_screen.dart';
 import 'package:delegate_app/features/hr/presentation/pages/hr_device_unbind_requests_screen.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
@@ -88,7 +91,8 @@ class AdminMainScreen extends StatefulWidget {
   State<AdminMainScreen> createState() => _AdminMainScreenState();
 }
 
-class _AdminMainScreenState extends State<AdminMainScreen> {
+class _AdminMainScreenState extends State<AdminMainScreen>
+    with HelpVideosShell {
   int _currentIndex = const bool.fromEnvironment('REAL_TEST_START_BRANCH_TAB')
       ? 2
       : 0;
@@ -111,6 +115,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
   void initState() {
     super.initState();
     _listenSupervisorBadges();
+    if (usesSupervisorDrawer(widget.delegate)) startHelpVideos(widget.delegate);
     final delegate = widget.delegate;
     final debugScreens = AdminMainScreen.debugScreens;
     if (debugScreens != null) {
@@ -230,8 +235,20 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
     _fabSlots = List.generate(_screens.length, (_) => ShellFabSlot());
   }
 
+  /// TAS-1106: «افتح الشاشة» of a guide video.
+  @override
+  void openHelpTarget(HelpTarget target) {
+    final tab = target.tab;
+    if (tab != null) {
+      setState(() => _currentIndex = tab);
+    } else {
+      _onMenuSelected(target.menu!);
+    }
+  }
+
   @override
   void dispose() {
+    stopHelpVideos();
     for (final sub in _badgeSubs) {
       sub.cancel();
     }
@@ -297,6 +314,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
       delegate: delegate,
       l10n: l10n,
       pendingUnbinds: _pendingUnbinds,
+      newHelpVideos: newHelpVideos,
     );
     void selectTab(int index) => setState(() => _currentIndex = index);
     return Scaffold(
@@ -305,6 +323,7 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
         delegate: delegate,
         showActiveOrganization: false,
         useDrawer: true,
+        menuHasNews: newHelpVideos > 0,
         menuItems: const [],
         onMenuSelected: _onMenuSelected,
         extraActions: [HeaderNotificationsButton(delegate: delegate)],
@@ -753,6 +772,9 @@ class _AdminMainScreenState extends State<AdminMainScreen> {
                 SettingsScreen(delegate: widget.delegate, showAppBar: true),
           ),
         );
+        break;
+      case 'help_videos':
+        context.push(helpVideosLocation(), extra: widget.delegate);
         break;
       case 'profile':
         context.push('/user-profile', extra: widget.delegate);

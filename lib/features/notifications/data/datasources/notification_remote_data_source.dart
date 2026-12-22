@@ -129,6 +129,10 @@ Future<void> awaitAcceptedWrite(
   }
 }
 
+/// TAS-1106: one per guide video, unordered (by doc id), so the limit must
+/// stay above the number of videos or a new one could be cut off.
+const helpVideoQueryLimit = 200;
+
 class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
   final FirebaseFirestore firestore;
 
@@ -223,6 +227,13 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           _collection
               .where('delegateUid', isEqualTo: delegateUid)
               .limit(50)
+              .get(),
+          // TAS-1106: «new guide video» for every delegate. By type, so the
+          // other delegate broadcasts stay out of this list as before.
+          _collection
+              .where('delegateUid', isEqualTo: 'delegates')
+              .where('type', isEqualTo: 'help_video')
+              .limit(helpVideoQueryLimit)
               .get(),
         ];
         final snaps = await queryAllSettled(queries);
@@ -412,6 +423,25 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
                   .get(),
             );
           }
+        }
+
+        // TAS-1106: «new guide video» for every company supervisor.
+        // Company admins only, never org / super admin.
+        if (const {
+          'admin',
+          'supervisor',
+          'company_admin',
+          'company-admin',
+          'company_supervisor',
+          'companyadmin',
+        }.contains(normalizedRole)) {
+          roleQueries.add(
+            _collection
+                .where('delegateUid', isEqualTo: 'supervisor')
+                .where('type', isEqualTo: 'help_video')
+                .limit(helpVideoQueryLimit)
+                .get(),
+          );
         }
 
         if (isDelegate) {

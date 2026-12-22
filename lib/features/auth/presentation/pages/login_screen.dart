@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/core/widgets/organization_selector_sheet.dart';
 import 'package:delegate_app/core/services/firestore_cache_reset.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -1052,9 +1053,14 @@ class _LoginScreenState extends State<LoginScreen>
 
       // تهيئة الإشعارات في الخلفية بعد اكتمال الانتقال لتجنب تجميد الواجهة أو قفل حوار الأذونات
       Future.delayed(const Duration(milliseconds: 1500), () {
-        sl<PushNotificationService>().initialize(delegate.uid).catchError((e) {
-          debugPrint('FCM Init Error: $e');
-        });
+        sl<PushNotificationService>()
+            .initialize(
+              delegate.uid,
+              helpAudience: HelpAudience.of(delegate.role),
+            )
+            .catchError((e) {
+              debugPrint('FCM Init Error: $e');
+            });
       });
     }
   }

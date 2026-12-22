@@ -10,6 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:delegate_app/config/theme/app_motion.dart';
+import 'package:delegate_app/features/help_videos/domain/help_target.dart';
+import 'package:delegate_app/features/help_videos/presentation/help_videos_shell.dart';
+import 'package:delegate_app/features/help_videos/presentation/pages/help_videos_page.dart';
 import 'package:delegate_app/features/home/presentation/pages/delegate_home_screen.dart';
 import 'package:delegate_app/features/home/presentation/chain_auto_switch_session.dart';
 import 'package:delegate_app/features/home/presentation/switch_delegate_chain.dart';
@@ -104,7 +107,7 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends State<MainScreen> with HelpVideosShell {
   int _currentIndex = 0;
 
   /// Scroll direction for the hiding navigation bar (TAS-350).
@@ -147,6 +150,7 @@ class _MainScreenState extends State<MainScreen> {
     _watchPendingRequests();
     _keepShiftTracking();
     _sendOfflineQueue();
+    startHelpVideos(widget.delegate);
     _supervisorTurnedOn =
         DelegateTrackingEngine.uiState.value.supervisorTurnedOn;
     DelegateTrackingEngine.uiState.addListener(_onTrackingUi);
@@ -260,11 +264,13 @@ class _MainScreenState extends State<MainScreen> {
       _watchPendingRequests();
       _keepShiftTracking();
       _sendOfflineQueue();
+      startHelpVideos(widget.delegate);
     }
   }
 
   @override
   void dispose() {
+    stopHelpVideos();
     DelegateTrackingEngine.uiState.removeListener(_onTrackingUi);
     _keeper?.dispose();
     _queueSender?.dispose();
@@ -361,75 +367,87 @@ class _MainScreenState extends State<MainScreen> {
     AppLogoutModal.show(context, delegate: widget.delegate);
   }
 
+  void _onMenu(String value) {
+    final delegate = _fresh ?? widget.delegate;
+    if (value == 'profile') {
+      context.push('/user-profile', extra: delegate);
+    } else if (value == 'help_videos') {
+      context.push(helpVideosLocation(), extra: delegate);
+    } else if (value == 'penalties') {
+      AnalyticsService.logEvent(AnalyticsEvents.penaltyViewed); // TAS-683
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (_) =>
+                di.sl<PenaltyBloc>()..add(LoadDelegatePenaltiesEvent(delegate)),
+            child: CompanyPenaltiesSettingsPage(
+              delegate: delegate,
+              showAppBar: true,
+            ),
+          ),
+        ),
+      );
+    } else if (value == 'penalty_rules_catalog') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PenaltyRulesCatalogPage(currentDelegate: delegate),
+        ),
+      );
+    } else if (value == 'delegate_subscriptions') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              DelegateSubscriptionRequestsPage(currentAdmin: delegate),
+        ),
+      );
+    } else if (value == 'manage_organizations') {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const ManageOrganizationsPage()),
+      );
+    } else if (value == 'org_switch') {
+      _showOrgSwitcher(context, Theme.of(context).colorScheme);
+    } else if (value == 'tasks') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BlocProvider(
+            create: (context) => di.sl<DelegateTasksBloc>(),
+            child: DelegateTasksScreen(delegate: delegate),
+          ),
+        ),
+      );
+    } else if (value == 'leaves_and_requests') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => DelegateLeavesAndRequestsScreen(delegate: delegate),
+        ),
+      );
+    } else if (value == 'logout') {
+      _showLogoutDialog(context);
+    } else if (value == 'settings') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SettingsScreen(delegate: delegate, showAppBar: true),
+        ),
+      );
+    }
+  }
+
+  /// TAS-1106: «افتح الشاشة» of a guide video.
+  @override
+  void openHelpTarget(HelpTarget target) {
+    final tab = target.tab;
+    if (tab != null) {
+      _selectTab(tab);
+    } else {
+      _onMenu(target.menu!);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final delegate = _fresh ?? widget.delegate;
     final colorScheme = Theme.of(context).colorScheme;
-
-    void onMenu(String value) {
-      if (value == 'profile') {
-        context.push('/user-profile', extra: delegate);
-      } else if (value == 'penalties') {
-        AnalyticsService.logEvent(AnalyticsEvents.penaltyViewed); // TAS-683
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => BlocProvider(
-              create: (_) =>
-                  di.sl<PenaltyBloc>()
-                    ..add(LoadDelegatePenaltiesEvent(delegate)),
-              child: CompanyPenaltiesSettingsPage(
-                delegate: delegate,
-                showAppBar: true,
-              ),
-            ),
-          ),
-        );
-      } else if (value == 'penalty_rules_catalog') {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => PenaltyRulesCatalogPage(currentDelegate: delegate),
-          ),
-        );
-      } else if (value == 'delegate_subscriptions') {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) =>
-                DelegateSubscriptionRequestsPage(currentAdmin: delegate),
-          ),
-        );
-      } else if (value == 'manage_organizations') {
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const ManageOrganizationsPage()),
-        );
-      } else if (value == 'org_switch') {
-        _showOrgSwitcher(context, colorScheme);
-      } else if (value == 'tasks') {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => BlocProvider(
-              create: (context) => di.sl<DelegateTasksBloc>(),
-              child: DelegateTasksScreen(delegate: delegate),
-            ),
-          ),
-        );
-      } else if (value == 'leaves_and_requests') {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => DelegateLeavesAndRequestsScreen(delegate: delegate),
-          ),
-        );
-      } else if (value == 'logout') {
-        _showLogoutDialog(context);
-      } else if (value == 'settings') {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) =>
-                SettingsScreen(delegate: delegate, showAppBar: true),
-          ),
-        );
-      }
-    }
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -440,10 +458,11 @@ class _MainScreenState extends State<MainScreen> {
           HeaderNotificationsButton(delegate: delegate),
         ],
         useDrawer: true,
-        onMenuSelected: onMenu,
+        menuHasNews: newHelpVideos > 0,
+        onMenuSelected: _onMenu,
         menuItems: const [],
       ),
-      drawer: _buildDrawer(context, delegate, l10n, onMenu),
+      drawer: _buildDrawer(context, delegate, l10n, _onMenu),
       body: _bar.listener(
         child: Column(
           children: [
@@ -757,6 +776,12 @@ class _MainScreenState extends State<MainScreen> {
         Icons.person_rounded,
         l10n.profile,
       ),
+      (
+        'help_videos',
+        Icons.smart_display_outlined,
+        Icons.smart_display_rounded,
+        l10n.helpVideosTitle,
+      ),
       ('tasks', Icons.task_alt_outlined, Icons.task_alt_rounded, l10n.tasks),
       (
         'penalty_rules_catalog',
@@ -806,7 +831,14 @@ class _MainScreenState extends State<MainScreen> {
       primary: tabs,
       secondary: [
         for (final e in entries)
-          TashilDestination(icon: e.$2, selectedIcon: e.$3, label: e.$4),
+          TashilDestination(
+            icon: e.$2,
+            selectedIcon: e.$3,
+            label: e.$4,
+            badge: e.$1 == 'help_videos' && newHelpVideos > 0
+                ? newHelpVideos
+                : null,
+          ),
       ],
       selectedIndex: _currentIndex,
       onDestinationSelected: (i) {

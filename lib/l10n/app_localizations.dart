@@ -21706,6 +21706,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{done} of {total} steps done'**
   String taskChecklistProgressLabel(int done, int total);
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'App guide'**
+  String get helpVideosTitle;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'New in the app'**
+  String get helpVideosNewSection;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get helpVideosNewLabel;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'For supervisors'**
+  String get helpVideosForSupervisor;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'For delegates'**
+  String get helpVideosForDelegate;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
+  String helpVideosStepsCount(int count);
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get helpVideosSteps;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'More on this topic'**
+  String get helpVideosRelated;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the screen'**
+  String get helpVideosOpenScreen;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Other topics'**
+  String get helpVideosOther;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'No guide videos yet'**
+  String get helpVideosEmpty;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'A new video shows here as soon as it is out.'**
+  String get helpVideosEmptyBody;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'The videos did not load'**
+  String get helpVideosLoadFailed;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'The video did not play'**
+  String get helpVideosPlaybackFailed;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the connection and try again.'**
+  String get helpVideosCheckConnection;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'The video plays in the mobile app.'**
+  String get helpVideosNotOnWeb;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the video'**
+  String get helpVideosWatch;
+
+  /// TAS-1106: app guide videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide'**
+  String get notifKindGuide;
 }
 
 class _AppLocalizationsDelegate

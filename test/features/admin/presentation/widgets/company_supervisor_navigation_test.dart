@@ -83,6 +83,17 @@ void main() {
       ]);
     });
 
+    test('«شرح التطبيق» under the profile, with its new count (TAS-1106)', () {
+      expect(values[1], 'help_videos');
+      SupervisorMenuEntry help(int n) => companySupervisorMenuEntries(
+        delegate: supervisor,
+        l10n: l10n,
+        newHelpVideos: n,
+      ).firstWhere((e) => e.value == 'help_videos');
+      expect(help(0).badge, isNull);
+      expect(help(2).badge, 2);
+    });
+
     test('no entry repeats a bottom tab (Grok TAS-657 note 4)', () {
       expect(values, isNot(contains('hr_attendance')));
       expect(values, isNot(contains('leaves_and_excuses')));

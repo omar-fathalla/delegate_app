@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/fcm_device_token_store.dart';
 import 'package:delegate_app/core/services/push_notification_service.dart';
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -69,6 +70,26 @@ void main() {
   tearDown(() {
     WebRuntimePolicy.debugReset();
     registered.close();
+  });
+
+  test('«شرح التطبيق» topic: own audience only, dropped at logout', () async {
+    final s = service();
+    await s.initialize('u1', helpAudience: HelpAudience.supervisor);
+    verify(
+      () => messaging.subscribeToTopic('help_videos_supervisor'),
+    ).called(1);
+    verify(
+      () => messaging.unsubscribeFromTopic('help_videos_delegate'),
+    ).called(1);
+    verifyNever(() => messaging.subscribeToTopic('help_videos_delegate'));
+    await s.clearToken('u1');
+    for (final topic in [
+      'app_updates',
+      'help_videos_delegate',
+      'help_videos_supervisor',
+    ]) {
+      verify(() => messaging.unsubscribeFromTopic(topic)).called(1);
+    }
   });
 
   test('listens before register() and saves the FID', () async {

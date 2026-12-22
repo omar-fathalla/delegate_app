@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/features/notifications/data/datasources/notification_remote_data_source.dart';
 import 'package:delegate_app/features/notifications/data/models/notification_model.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -42,6 +43,43 @@ void main() {
     dataSource = NotificationRemoteDataSourceImpl(firestore: mockFirestore);
 
     when(() => mockFirestore.collection(any())).thenReturn(mockCollection);
+    // TAS-1106: the «new guide video» broadcast query.
+    when(
+      () => mockQuery.where('type', isEqualTo: 'help_video'),
+    ).thenReturn(mockQuery);
+  });
+
+  group('new guide video (TAS-1106)', () {
+    Future<List<String>> listFor(String role) async {
+      final db = FakeFirebaseFirestore();
+      Future<void> put(String id, String to, String type) =>
+          db.doc('notifications/$id').set({
+            'delegateUid': to,
+            'type': type,
+            'title': 't',
+            'body': 'b',
+            'isRead': false,
+            'createdAt': Timestamp.fromDate(DateTime(2026, 12, 22)),
+          });
+      await put('hv_d', 'delegates', 'help_video');
+      await put('hv_s', 'supervisor', 'help_video');
+      await put('old_d', 'delegates', 'general');
+      final list = await NotificationRemoteDataSourceImpl(
+        firestore: db,
+        currentAuthUid: () => 'u1',
+      ).getNotifications('u1', 'o1', userRole: role);
+      return list.map((n) => n.id).toList();
+    }
+
+    test('a delegate sees the delegates\' one, no other broadcast', () async {
+      expect(await listFor('delegate'), ['hv_d']);
+    });
+    test('a company supervisor sees the supervisors\' one', () async {
+      expect(await listFor('admin'), ['hv_s']);
+    });
+    test('HR sees neither', () async {
+      expect(await listFor('hr'), isEmpty);
+    });
   });
 
   group('getNotifications', () {

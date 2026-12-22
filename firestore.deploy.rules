@@ -2868,13 +2868,9 @@ allow read, write: if isGlobalStaff()
 match /deviceBindings/{bindingId} {
 allow read, write: if false;
 }
-match /system_config/session_control {
-allow read: if knownIdentity();
-allow write: if isSuperAdmin();
-}
-match /system_config/attendance_rules {
-allow read: if knownIdentity();
-allow write: if isSuperAdmin();
+match /system_config/{docId} {
+allow read: if docId in ['session_control', 'attendance_rules', 'help_videos'] && knownIdentity();
+allow write: if docId in ['session_control', 'attendance_rules', 'help_videos'] && isSuperAdmin();
 }
 match /config/subscriptions {
 allow read: if knownIdentity();

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -87,11 +88,14 @@ class _SplashScreenState extends State<SplashScreen>
 
           // تهيئة الإشعارات في الخلفية بعد اكتمال الانتقال
           Future.delayed(const Duration(milliseconds: 1500), () {
-            sl<PushNotificationService>().initialize(delegate.uid).catchError((
-              e,
-            ) {
-              debugPrint('FCM Init Error: $e');
-            });
+            sl<PushNotificationService>()
+                .initialize(
+                  delegate.uid,
+                  helpAudience: HelpAudience.of(delegate.role),
+                )
+                .catchError((e) {
+                  debugPrint('FCM Init Error: $e');
+                });
           });
         } else if (state is AuthDeviceMismatchState) {
           context.go('/login');
