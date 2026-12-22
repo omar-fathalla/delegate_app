@@ -1,7 +1,8 @@
 /**
  * TAS-28 phase 0: firestore.rules and storage.rules name the delegate by the
- * delegateId claim (set by delegateLoginV2) and still accept the old
- * `request.auth.uid == delegate doc id` equality.
+ * delegateId claim (set by delegateLoginV2). TAS-541 phase 2: a token without
+ * the claim falls back to its uid (old tokens, uid = doc id); the raw uid of a
+ * token whose claim names another id (dlg_) is no longer accepted.
  *
  * Three delegate tokens for the same delegate doc d1:
  *   OLD    uid d1, no delegateId claim   (old token shape)
@@ -139,8 +140,8 @@ describe("TAS-28 phase 0: delegate id from the claim, old uid equality kept", ()
       for (const who of OWNERS) {
         await assertSucceeds(setDoc(doc(fs(who), `notifications/n_${who}`), note("d1")));
       }
-      // The old equality (uid) is still accepted for a phase-1 token.
-      await assertSucceeds(setDoc(doc(fs("PHASE1"), "notifications/n_uid"), note("dlg_x")));
+      // TAS-541 phase 2: the dlg_ uid alone no longer names the caller.
+      await assertDeniedByRule(setDoc(doc(fs("PHASE1"), "notifications/n_uid"), note("dlg_x")));
       await assertDeniedByRule(setDoc(doc(fs("ATTACKER"), "notifications/n_att"), note("d1")));
       await assertDeniedByRule(setDoc(doc(fs("OLD"), "notifications/n_old_other"), note("d2")));
     });
@@ -151,8 +152,8 @@ describe("TAS-28 phase 0: delegate id from the claim, old uid equality kept", ()
       await assertSucceeds(uploadBytes(ref(st("TODAY"), "task_images/c1/d1/task_d1_1.jpg"), png, IMG));
       await assertSucceeds(uploadBytes(ref(st("OLD"), "task_images/c1/d1/task_d1_1.jpg"), png, IMG));
       await assertSucceeds(uploadBytes(ref(st("PHASE1"), "task_images/c1/d1/task_d1_1.jpg"), png, IMG));
-      // Old equality still accepted for the phase-1 uid itself.
-      await assertSucceeds(uploadBytes(ref(st("PHASE1"), "task_images/c1/dlg_x/task_dlg_x_1.jpg"), png, IMG));
+      // TAS-541 phase 2: the phase-1 uid itself is no own folder any more.
+      await assertFails(uploadBytes(ref(st("PHASE1"), "task_images/c1/dlg_x/task_dlg_x_1.jpg"), png, IMG));
     });
 
     test("task_images: someone else's folder or a mismatched name is refused", async () => {
@@ -188,7 +189,8 @@ describe("TAS-28 phase 0: delegate id from the claim, old uid equality kept", ()
     test("feedback and permission photo names: own uid or own claim", async () => {
       await assertSucceeds(uploadBytes(ref(st("TODAY"), "feedback_screenshots/feedback_d1_1.jpg"), png, IMG));
       await assertSucceeds(uploadBytes(ref(st("PHASE1"), "feedback_screenshots/feedback_d1_2.jpg"), png, IMG));
-      await assertSucceeds(uploadBytes(ref(st("PHASE1"), "feedback_screenshots/feedback_dlg_x_2.jpg"), png, IMG));
+      // TAS-541 phase 2: a name with the dlg_ uid is no own name any more.
+      await assertFails(uploadBytes(ref(st("PHASE1"), "feedback_screenshots/feedback_dlg_x_2.jpg"), png, IMG));
       await assertFails(uploadBytes(ref(st("PHASE1"), "feedback_screenshots/feedback_d3_2.jpg"), png, IMG));
       await assertSucceeds(uploadBytes(
         ref(st("PHASE1"), "organizations/o1/companies/c1/permissions/p1/photo_d1_1.jpg"), png, IMG));

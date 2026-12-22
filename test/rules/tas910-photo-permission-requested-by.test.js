@@ -98,10 +98,13 @@ describe("TAS-910 photo permission requestedBy is the creator", () => {
     });
   }
 
-  test("multi-chain delegate: any of its own profile ids works, others not", async () => {
+  test("multi-chain delegate: any of its own profile ids works, others (and its bare Auth uid) not", async () => {
     await assertSucceeds(setDoc(permRef(multi()), shape("d-m1")));
     await assertSucceeds(setDoc(permRef(multi()), shape("d-m2")));
-    await assertSucceeds(setDoc(permRef(multi()), shape("auth-m")));
+    // TAS-541 phase 2: the Auth uid by itself (dlg_<hash> on new builds) no
+    // longer names the delegate. The app writes the profile id
+    // (hr_photos_tab.dart: requestedBy = hrDelegate.uid), never the Auth uid.
+    await assertDeniedByRule(setDoc(permRef(multi()), shape("auth-m")));
     await assertDeniedByRule(setDoc(permRef(multi()), shape("d1")));
     await assertDeniedByRule(setDoc(permRef(multi()), shape("all")));
   });

@@ -49,6 +49,34 @@ test("merge keeps other claim keys; strip removes only staff keys", () => {
   assert.deepEqual(L.stripStaffClaims({mfaGraceUntil: 5, ...want}), {mfaGraceUntil: 5});
 });
 
+test("TAS-541 (Grok 4): a staff grant drops delegate id claims; backfill normalises a token that still has them", () => {
+  const want = {role: "hr", orgId: "o1", organizationId: "o1", companyId: "c1"};
+  const stale = {mfaGraceUntil: 5, role: "x", delegateId: "d1", delegateIds: ["d1"], phones: ["01000000001"]};
+  const merged = L.mergeStaffClaims(stale, want);
+  assert.deepEqual(merged, {mfaGraceUntil: 5, phones: ["01000000001"], ...want});
+  assert.equal("delegateId" in merged, false);
+  assert.equal("delegateIds" in merged, false);
+  assert.equal(L.claimsWritten({...want}, want), true);
+  assert.equal(L.claimsWritten({...want, delegateId: "d1"}, want), false);
+  assert.equal(L.claimsWritten({...want, delegateIds: []}, want), false);
+  const plan = L.planBackfill({
+    doc: {role: "hr", organizationUID: "o1", companyUID: "c1"},
+    claims: {...want, delegateId: "d1"}, authExists: true, authDisabled: false, members: [], allowListed: false,
+  });
+  assert.equal(plan.action, "set");
+});
+
+test("TAS-541 (Grok, PR c): the sync trigger re-grants a staff token that still carries delegate id claims", () => {
+  const want = {role: "hr", orgId: "o1", organizationId: "o1", companyId: "c1"};
+  const before = {role: "delegate", organizationUID: "o1", companyUID: "c1"};
+  const after = {role: "hr", organizationUID: "o1", companyUID: "c1"};
+  assert.equal(L.planStaffClaimSync(before, after, {...want}).action, "noop");
+  const stale = L.planStaffClaimSync(before, after, {...want, delegateId: "d1"});
+  assert.equal(stale.action, "grant");
+  assert.deepEqual(stale.want, want);
+  assert.equal(L.planStaffClaimSync(before, after, {...want, delegateIds: ["d1"]}).action, "grant");
+});
+
 test("membership paths and confirmation", () => {
   const co = {role: "hr", orgId: "o1", organizationId: "o1", companyId: "c1"};
   assert.deepEqual(L.membershipPaths("u", co), ["organizations/o1/companies/c1/members/u"]);
