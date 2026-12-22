@@ -59,9 +59,12 @@ class HelpVideosCubit extends Cubit<HelpVideosState> {
   StreamSubscription<List<HelpVideo>>? _sub;
   String? _uid;
 
+  Object? _owner;
+
   /// Called by each shell; again for the same user does nothing while the
-  /// listener is alive.
-  void start(Delegate user) {
+  /// listener is alive. The latest [owner] ends it with [stop].
+  void start(Delegate user, {Object? owner}) {
+    if (owner != null) _owner = owner;
     if (_uid == user.uid && _sub != null) return;
     final sameUser = _uid == user.uid;
     _uid = user.uid;
@@ -74,6 +77,17 @@ class HelpVideosCubit extends Cubit<HelpVideosState> {
       ),
     );
     _listen();
+  }
+
+  /// The shell is gone (logout). No listener may outlive the session:
+  /// `FirestoreCacheReset` terminates Firestore at the login screen, which
+  /// would leave this one silently dead for the next login. A shell already
+  /// replaced by a newer one (chain switch) stops nothing.
+  void stop(Object owner) {
+    if (!identical(_owner, owner)) return;
+    _owner = null;
+    _sub?.cancel();
+    _sub = null;
   }
 
   /// After a failure («إعادة المحاولة»).

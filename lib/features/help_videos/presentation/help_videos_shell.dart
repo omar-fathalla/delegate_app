@@ -26,7 +26,7 @@ mixin HelpVideosShell<T extends StatefulWidget> on State<T> {
       ..removeListener(_onTarget)
       ..addListener(_onTarget);
     if (!di.sl.isRegistered<HelpVideosCubit>()) return;
-    final cubit = di.sl<HelpVideosCubit>()..start(user);
+    final cubit = di.sl<HelpVideosCubit>()..start(user, owner: this);
     _newHelpVideos = cubit.state.newCount(DateTime.now());
     _helpSub = cubit.stream.listen((state) {
       final count = state.newCount(DateTime.now());
@@ -39,6 +39,9 @@ mixin HelpVideosShell<T extends StatefulWidget> on State<T> {
   void stopHelpVideos() {
     _helpSub?.cancel();
     helpTargetRequest.removeListener(_onTarget);
+    if (di.sl.isRegistered<HelpVideosCubit>()) {
+      di.sl<HelpVideosCubit>().stop(this);
+    }
   }
 
   void _onTarget() {

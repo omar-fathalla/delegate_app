@@ -37,7 +37,7 @@ after(async () => env && env.cleanup());
 const DELEGATE = {role: "delegate", delegateId: "d1", orgId: "o1"};
 const db = (uid, token) => env.authenticatedContext(uid, token).firestore();
 const list = (d, target) => getDocs(query(collection(d, "notifications"),
-  where("delegateUid", "==", target), where("type", "==", "help_video"), limit(30)));
+  where("delegateUid", "==", target), where("type", "==", "help_video"), limit(200)));
 
 describe("system_config/help_videos", () => {
   test("a delegate, a supervisor and HR read it", async () => {
@@ -74,5 +74,6 @@ describe("new guide video notifications", () => {
     const d = db("sup");
     await assertSucceeds(list(d, "supervisor"));
     await assertSucceeds(updateDoc(doc(d, "notifications/hv_s"), {readBy: arrayUnion("sup")}));
+    await assertFails(updateDoc(doc(d, "notifications/hv_s"), {isRead: true}));
   });
 });

@@ -62,7 +62,18 @@ class _HelpVideoPlayerState extends State<HelpVideoPlayer>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Another screen over this one (a tapped notification) stops the video;
+    // its own fullscreen route does not.
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (!current && _fullscreen == null) _pause();
+  }
+
+  @override
   void dispose() {
+    // The WebView outlives the widget until it is collected.
+    _pause();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller?._pause = null;
     super.dispose();
@@ -96,14 +107,17 @@ class _HelpVideoPlayerState extends State<HelpVideoPlayer>
           onNavigationRequest: (request) {
             final uri = Uri.tryParse(request.url);
             if (!request.isMainFrame ||
-                uri == null ||
-                uri.scheme != 'https' ||
-                '$uri'.startsWith(origin)) {
+                uri != null &&
+                    (uri.scheme == 'about' ||
+                        uri.scheme == 'data' ||
+                        uri.host == Uri.parse(origin).host)) {
               return NavigationDecision.navigate;
             }
             // A link inside YouTube's player leaves the app, it never takes
             // over the player.
-            launchUrl(uri, mode: LaunchMode.externalApplication).ignore();
+            if (uri != null && uri.scheme == 'https') {
+              launchUrl(uri, mode: LaunchMode.externalApplication).ignore();
+            }
             return NavigationDecision.prevent;
           },
           onWebResourceError: (error) {
@@ -120,11 +134,16 @@ class _HelpVideoPlayerState extends State<HelpVideoPlayer>
           onHideCustomWidget: _exitFullscreen,
         );
       }
+      if (!mounted) return;
       await web.loadHtmlString(
         helpPlayerHtml(widget.video, origin),
         baseUrl: origin,
       );
-      if (mounted) setState(() => _web = web);
+      if (!mounted) {
+        web.runJavaScript(helpPlayerPauseJs).ignore();
+        return;
+      }
+      setState(() => _web = web);
     } catch (e) {
       debugPrint('help video player: ${e.runtimeType}');
       _fail();
@@ -145,7 +164,10 @@ class _HelpVideoPlayerState extends State<HelpVideoPlayer>
     _fullscreen = route;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky).ignore();
     Navigator.of(context, rootNavigator: true).push(route).then((_) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge).ignore();
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: SystemUiOverlay.values,
+      ).ignore();
       // Closed with the back button: tell the page.
       if (_fullscreen == route) {
         _fullscreen = null;

@@ -319,6 +319,29 @@ void main() {
     expect(failing.calls, 2);
   });
 
+  testWidgets('the listener ends with its shell, not with a replaced one, and '
+      'the same user gets a live one at the next login', (t) async {
+    await publish([]);
+    final cubit = HelpVideosCubit(repo);
+    addTearDown(cubit.close);
+    final user = _user(UserRole.delegate);
+    final oldShell = Object(), newShell = Object();
+    cubit.start(user, owner: oldShell);
+    cubit.start(user, owner: newShell);
+    cubit.stop(oldShell);
+    await publish([_entry('a')]);
+    await t.pumpAndSettle();
+    expect(cubit.state.videos, hasLength(1));
+
+    cubit.stop(newShell);
+    await publish([_entry('a'), _entry('b')]);
+    await t.pumpAndSettle();
+    expect(cubit.state.videos, hasLength(1));
+    cubit.start(user, owner: Object());
+    await t.pumpAndSettle();
+    expect(cubit.state.videos, hasLength(2));
+  });
+
   testWidgets('shell mark: counts own new videos, drops when watched, stays '
       'dropped after a restart, and «افتح الشاشة» reaches the shell', (
     t,

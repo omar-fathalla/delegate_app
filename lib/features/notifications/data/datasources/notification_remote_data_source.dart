@@ -129,6 +129,10 @@ Future<void> awaitAcceptedWrite(
   }
 }
 
+/// TAS-1106: one per guide video, unordered (by doc id), so the limit must
+/// stay above the number of videos or a new one could be cut off.
+const helpVideoQueryLimit = 200;
+
 class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
   final FirebaseFirestore firestore;
 
@@ -229,7 +233,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
           _collection
               .where('delegateUid', isEqualTo: 'delegates')
               .where('type', isEqualTo: 'help_video')
-              .limit(30)
+              .limit(helpVideoQueryLimit)
               .get(),
         ];
         final snaps = await queryAllSettled(queries);
@@ -435,7 +439,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
             _collection
                 .where('delegateUid', isEqualTo: 'supervisor')
                 .where('type', isEqualTo: 'help_video')
-                .limit(30)
+                .limit(helpVideoQueryLimit)
                 .get(),
           );
         }
