@@ -508,6 +508,16 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       priority: _currentPriority,
       dueDate: _dueDate,
       notes: _notesController.text,
+      // TAS-1108: shown at once; the stored time is the server's
+      // (TaskRemoteDataSource.updateTask).
+      completedAt:
+          _currentStatus == TaskStatus.completed &&
+              _task.status != TaskStatus.completed
+          ? DateTime.now()
+          : null,
+      clearCompletion:
+          _currentStatus == TaskStatus.pending ||
+          _currentStatus == TaskStatus.inProgress,
     );
 
     if (widget.isAdmin) {
