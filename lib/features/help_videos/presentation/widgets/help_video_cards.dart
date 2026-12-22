@@ -99,7 +99,7 @@ class HelpVideoTileSkeleton extends StatelessWidget {
   const HelpVideoTileSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const Card.filled(
+  Widget build(BuildContext context) => const Card.outlined(
     margin: EdgeInsetsDirectional.only(bottom: TashilSpacing.sm),
     child: Padding(
       padding: EdgeInsets.all(TashilSpacing.md),

@@ -2,6 +2,7 @@ import 'package:delegate_app/config/theme/app_theme.dart';
 import 'package:delegate_app/core/design/widgets/loading_indicator.dart';
 import 'package:delegate_app/core/design/widgets/pull_to_refresh.dart';
 import 'package:delegate_app/core/design/widgets/skeleton.dart';
+import 'package:delegate_app/features/help_videos/presentation/widgets/help_video_cards.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +25,28 @@ void main() {
     final cs = AppTheme.lightTheme().colorScheme;
     expect((box.decoration as BoxDecoration).color, cs.surfaceContainerHighest);
   });
+
+  // A filled card has the colour of the shapes: they would not show.
+  for (final (name, skeleton) in [
+    ('SummaryCardSkeleton', const SummaryCardSkeleton()),
+    ('HelpVideoTileSkeleton', const HelpVideoTileSkeleton()),
+  ]) {
+    testWidgets('$name: the shapes stand out from the card', (t) async {
+      await t.pumpWidget(app(skeleton));
+      final card = t.widget<Material>(
+        find.descendant(of: find.byType(Card), matching: find.byType(Material)),
+      );
+      final shape = t.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(Skeleton),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(card.color, isNot((shape.decoration as BoxDecoration).color));
+    });
+  }
 
   testWidgets('SkeletonSwitcher fades from skeleton to content', (t) async {
     Widget sw(bool loading) => app(
