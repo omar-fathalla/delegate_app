@@ -98,3 +98,11 @@ test("an error without a code still warns", async (t) => {
 test("both accounts exist: no log", async (t) => {
   assert.deepEqual(await logsOf(t, async () => {}), []);
 });
+
+test("a doc id that starts with dlg_ is still the legacy account", async (t) => {
+  const schemes = [];
+  t.mock.method(UNPATCHED_CONSOLE, "debug", (json) => { schemes.push(JSON.parse(json).scheme); });
+  await applyHoldChange(fakeDb({status: "active", holds: {}}),
+    {...args(async () => { throw authError("auth/user-not-found"); }), uid: "dlg_dev_test_1"});
+  assert.deepEqual(schemes.sort(), ["dlg", "legacy"]);
+});

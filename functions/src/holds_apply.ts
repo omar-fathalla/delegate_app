@@ -17,7 +17,7 @@ import {
   type HoldOp,
   type HoldChangePlan,
 } from "./holds";
-import {delegateAuthUids} from "./delegate_login_logic";
+import {delegateAuthUids, stableDelegateAuthUid} from "./delegate_login_logic";
 
 type Db = FirebaseFirestore.Firestore;
 
@@ -129,7 +129,7 @@ export async function applyHoldChange(db: Db, args: ApplyHoldArgs): Promise<Hold
           // TAS-1119: code only; the error text can hold the uid, and a
           // `message` key is overwritten by the log text.
           const line = {
-            scheme: authUid.startsWith("dlg_") ? "dlg" : "legacy",
+            scheme: authUid === stableDelegateAuthUid(args.uid) ? "legacy" : "dlg",
             code: String((e as {code?: unknown} | null)?.code ?? "unknown"),
           };
           // The account was never created: no session to close, not a failure.
