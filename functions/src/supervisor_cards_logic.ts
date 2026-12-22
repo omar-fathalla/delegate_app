@@ -65,10 +65,15 @@ function strList(v: unknown): string[] {
  * The company is the one in the request when the token covers it (orgId /
  * orgIds and companyId / companyIds claims), otherwise the token's own
  * orgId / companyId. Only delegate tokens may call this.
+ *
+ * TAS-1118: `membership` is the caller's `delegate_memberships` doc. When
+ * given, its orgIds / companyIds count next to the claims, the same way
+ * `delegateInOrg` / `delegateInCompany` do in firestore.rules.
  */
 export function parseScope(
   data: unknown,
   token: Record<string, unknown> | undefined,
+  membership?: Record<string, unknown> | null,
 ): Scope | Denial {
   if (!token) {
     return {code: "unauthenticated", reason: "unauthenticated", message: "Sign in required."};
@@ -77,8 +82,8 @@ export function parseScope(
     return {code: "permission-denied", reason: "not_delegate", message: "Delegates only."};
   }
   const req = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-  const orgs = [str(token.orgId), ...strList(token.orgIds)].filter(Boolean);
-  const cos = [str(token.companyId), ...strList(token.companyIds)].filter(Boolean);
+  const orgs = [str(token.orgId), ...strList(token.orgIds), ...strList(membership?.orgIds)].filter(Boolean);
+  const cos = [str(token.companyId), ...strList(token.companyIds), ...strList(membership?.companyIds)].filter(Boolean);
   const org = str(req.organizationUID) || str(token.orgId);
   const co = str(req.companyUID) || str(token.companyId);
   if (!org || !co) {
@@ -88,6 +93,58 @@ export function parseScope(
     return {code: "permission-denied", reason: "other_company", message: "Not your company."};
   }
   return {organizationUID: org, companyUID: co};
+}
+
+export type MembershipCheck = "not_read" | "covered" | "not_covered" | "no_doc" | "read_failed";
+
+/**
+ * parseScope with the TAS-674 fallback: fitDelegateClaims drops orgIds /
+ * companyIds from the token of a delegate in many chains, so a company the
+ * claims do not cover is looked up once in `delegate_memberships`. The read
+ * happens only after an `other_company` answer; a failed read keeps the
+ * refusal.
+ */
+export async function resolveScope(
+  data: unknown,
+  token: Record<string, unknown> | undefined,
+  readMembership: () => Promise<Record<string, unknown> | null>,
+): Promise<{scope: Scope | Denial; membership: MembershipCheck}> {
+  const scope = parseScope(data, token);
+  if (!isDenial(scope) || scope.reason !== "other_company") return {scope, membership: "not_read"};
+  let doc: Record<string, unknown> | null;
+  try {
+    doc = await readMembership();
+  } catch {
+    return {scope, membership: "read_failed"};
+  }
+  if (!doc) return {scope, membership: "no_doc"};
+  const wider = parseScope(data, token, doc);
+  return {scope: wider, membership: isDenial(wider) ? "not_covered" : "covered"};
+}
+
+/** One log line per refusal: counts and flags only, never an id or a phone. */
+export function refusalLogLine(
+  denial: Denial,
+  data: unknown,
+  token: Record<string, unknown> | undefined,
+  membership: MembershipCheck,
+): Record<string, unknown> {
+  const req = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+  const org = str(req.organizationUID);
+  const co = str(req.companyUID);
+  return {
+    reason: denial.reason,
+    delegateToken: token?.role === "delegate",
+    claimOrgs: strList(token?.orgIds).length,
+    claimCompanies: strList(token?.companyIds).length,
+    hasOrgClaim: str(token?.orgId) !== "",
+    hasCompanyClaim: str(token?.companyId) !== "",
+    requestHasOrg: org !== "",
+    requestHasCompany: co !== "",
+    orgInClaims: org !== "" && [str(token?.orgId), ...strList(token?.orgIds)].includes(org),
+    companyInClaims: co !== "" && [str(token?.companyId), ...strList(token?.companyIds)].includes(co),
+    membership,
+  };
 }
 
 /** Same order as the app's _extractPersonName. */

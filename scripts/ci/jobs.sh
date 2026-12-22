@@ -121,6 +121,7 @@ job_ios-guards() {
   bash patrol_test/manifest/test_xctestrun_resolve.sh
   bash scripts/holds_authority_mode_trap_test.sh
   python3 scripts/holds_authority_mode_payload_test.py
+  python3 scripts/app_check_report_test.py
   bash test/scripts/ci_tooling_test.sh
 }
 

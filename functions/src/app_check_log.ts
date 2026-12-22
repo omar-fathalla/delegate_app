@@ -3,9 +3,12 @@
  * callables, so the enforce decision can be read from the logs. Never a
  * phone, IP, uid or token: only the callable name, the App Check result and
  * whether the caller was signed in. A present but invalid token reaches v1
- * callables as `context.app === undefined`, so it counts as "missing".
+ * callables as `context.app === undefined`; TAS-1120 tells it apart from no
+ * token by the request header ("invalid" / "missing"), never by its value.
  */
-export type AppCheckStatus = "verified" | "missing";
+export type AppCheckStatus = "verified" | "invalid" | "missing";
+
+type AppCheckContext = {app?: unknown; auth?: unknown; rawRequest?: {headers?: Record<string, unknown>}};
 
 export interface AppCheckLogLine {
   fn: string;
@@ -13,15 +16,20 @@ export interface AppCheckLogLine {
   authed: boolean;
 }
 
-export function appCheckLogLine(fn: string, context: {app?: unknown; auth?: unknown} | undefined): AppCheckLogLine {
+function appCheckStatus(context: AppCheckContext | undefined): AppCheckStatus {
+  if (context?.app) return "verified";
+  return context?.rawRequest?.headers?.["x-firebase-appcheck"] ? "invalid" : "missing";
+}
+
+export function appCheckLogLine(fn: string, context: AppCheckContext | undefined): AppCheckLogLine {
   return {
     fn,
-    appCheck: context && context.app ? "verified" : "missing",
+    appCheck: appCheckStatus(context),
     authed: Boolean(context && context.auth),
   };
 }
 
-export function logAppCheck(fn: string, context: {app?: unknown; auth?: unknown} | undefined): void {
+export function logAppCheck(fn: string, context: AppCheckContext | undefined): void {
   console.log("appCheck", appCheckLogLine(fn, context));
 }
 
