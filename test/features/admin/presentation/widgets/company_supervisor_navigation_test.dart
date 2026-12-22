@@ -110,11 +110,15 @@ void main() {
         'attendance_adjustments',
         'tasks',
         'supervisor_photo_permissions',
-        'penalty_rules_catalog',
       ]) {
         expect(values, contains(v), reason: v);
       }
       expect(values.toSet().length, values.length, reason: 'no duplicates');
+    });
+
+    test('no fines catalog for the company supervisor (TAS-1117)', () {
+      expect(values, isNot(contains('penalty_rules_catalog')));
+      expect(values, contains('penalties_management'));
     });
 
     test('pending counts: badge only when above 0', () {

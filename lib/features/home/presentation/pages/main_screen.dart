@@ -3,6 +3,7 @@ import 'package:delegate_app/features/consent/employee_consent_service.dart';
 import 'package:delegate_app/core/services/analytics_events.dart';
 import 'package:delegate_app/core/services/analytics_service.dart';
 import 'package:delegate_app/features/attendance/data/datasources/attendance_remote_data_source.dart';
+import 'package:delegate_app/features/penalties/domain/policies/penalty_catalog_policy.dart';
 import 'package:delegate_app/features/tracking/data/services/delegate_tracking_engine.dart';
 import 'package:delegate_app/core/widgets/offline_banner.dart';
 import 'package:delegate_app/core/widgets/shell_fab.dart';
@@ -96,6 +97,69 @@ Delegate? freshProfileFor(Delegate current, List<Delegate> latest) {
     return null;
   }
   return null;
+}
+
+/// Secondary entries of the delegate shell's menu, in order (AGENTS.md menu
+/// ordering): (value, icon, selected icon, label). Top level so tests can
+/// check who sees what.
+List<(String, IconData, IconData, String)> delegateMenuEntries({
+  required UserRole role,
+  required AppLocalizations l10n,
+  bool canSwitchOrganization = false,
+}) {
+  return <(String, IconData, IconData, String)>[
+    (
+      'profile',
+      Icons.person_outline_rounded,
+      Icons.person_rounded,
+      l10n.profile,
+    ),
+    (
+      'help_videos',
+      Icons.smart_display_outlined,
+      Icons.smart_display_rounded,
+      l10n.helpVideosTitle,
+    ),
+    ('tasks', Icons.task_alt_outlined, Icons.task_alt_rounded, l10n.tasks),
+    if (canViewPenaltyCatalog(role))
+      (
+        'penalty_rules_catalog',
+        Icons.menu_book_outlined,
+        Icons.menu_book_rounded,
+        l10n.violationsPolicy,
+      ),
+    ('penalties', Icons.gavel_outlined, Icons.gavel_rounded, l10n.myViolations),
+    if (role == UserRole.superAdmin)
+      (
+        'manage_organizations',
+        Icons.corporate_fare_outlined,
+        Icons.corporate_fare_rounded,
+        l10n.manageOrganizationsChains,
+      ),
+    if (role == UserRole.superAdmin ||
+        role == UserRole.technicalSupport ||
+        role == UserRole.organizationAdmin)
+      (
+        'delegate_subscriptions',
+        Icons.how_to_reg_outlined,
+        Icons.how_to_reg_rounded,
+        l10n.delegateSubscriptionsMenu,
+      ),
+    if (canSwitchOrganization)
+      (
+        'org_switch',
+        Icons.swap_horiz_rounded,
+        Icons.swap_horiz_rounded,
+        l10n.switchOrganization,
+      ),
+    (
+      'settings',
+      Icons.settings_outlined,
+      Icons.settings_rounded,
+      l10n.settings,
+    ),
+    ('logout', Icons.logout_rounded, Icons.logout_rounded, l10n.logout),
+  ];
 }
 
 class MainScreen extends StatefulWidget {
@@ -768,64 +832,11 @@ class _MainScreenState extends State<MainScreen> with HelpVideosShell {
     AppLocalizations l10n,
     void Function(String) onMenu,
   ) {
-    final role = delegate.role;
-    final entries = <(String, IconData, IconData, String)>[
-      (
-        'profile',
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
-        l10n.profile,
-      ),
-      (
-        'help_videos',
-        Icons.smart_display_outlined,
-        Icons.smart_display_rounded,
-        l10n.helpVideosTitle,
-      ),
-      ('tasks', Icons.task_alt_outlined, Icons.task_alt_rounded, l10n.tasks),
-      (
-        'penalty_rules_catalog',
-        Icons.menu_book_outlined,
-        Icons.menu_book_rounded,
-        l10n.violationsPolicy,
-      ),
-      (
-        'penalties',
-        Icons.gavel_outlined,
-        Icons.gavel_rounded,
-        l10n.myViolations,
-      ),
-      if (role == UserRole.superAdmin)
-        (
-          'manage_organizations',
-          Icons.corporate_fare_outlined,
-          Icons.corporate_fare_rounded,
-          l10n.manageOrganizationsChains,
-        ),
-      if (role == UserRole.superAdmin ||
-          role == UserRole.technicalSupport ||
-          role == UserRole.organizationAdmin)
-        (
-          'delegate_subscriptions',
-          Icons.how_to_reg_outlined,
-          Icons.how_to_reg_rounded,
-          l10n.delegateSubscriptionsMenu,
-        ),
-      if (_allDelegates.length > 1)
-        (
-          'org_switch',
-          Icons.swap_horiz_rounded,
-          Icons.swap_horiz_rounded,
-          l10n.switchOrganization,
-        ),
-      (
-        'settings',
-        Icons.settings_outlined,
-        Icons.settings_rounded,
-        l10n.settings,
-      ),
-      ('logout', Icons.logout_rounded, Icons.logout_rounded, l10n.logout),
-    ];
+    final entries = delegateMenuEntries(
+      role: delegate.role,
+      l10n: l10n,
+      canSwitchOrganization: _allDelegates.length > 1,
+    );
     final tabs = _tabs(l10n);
     return ModalNavigationRail(
       primary: tabs,

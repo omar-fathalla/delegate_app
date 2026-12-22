@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:delegate_app/features/home/presentation/pages/main_screen.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
+import 'package:delegate_app/l10n/app_localizations_ar.dart';
 
 void main() {
   late Delegate tDelegate;
@@ -46,6 +47,36 @@ void main() {
     // We only test constructor to avoid full DI container setup for UI tests
     final widget = MainScreen(delegate: tDelegate);
     expect(widget.delegate, equals(tDelegate));
+  });
+
+  group('menu entries (TAS-1117)', () {
+    final l10n = AppLocalizationsAr();
+    List<String> values(UserRole role, {bool canSwitch = false}) => [
+      for (final e in delegateMenuEntries(
+        role: role,
+        l10n: l10n,
+        canSwitchOrganization: canSwitch,
+      ))
+        e.$1,
+    ];
+
+    test('a delegate gets no fines catalog, keeps «مخالفاتي»', () {
+      expect(values(UserRole.delegate), [
+        'profile',
+        'help_videos',
+        'tasks',
+        'penalties',
+        'settings',
+        'logout',
+      ]);
+    });
+
+    test('the organization switch shows only with more than one', () {
+      expect(
+        values(UserRole.delegate, canSwitch: true),
+        contains('org_switch'),
+      );
+    });
   });
 
   group('freshProfileFor (TAS-384)', () {
