@@ -108,7 +108,15 @@ appId: com.tashil.delegate.dev
 - tapOn:
     text: "طلب إذن تصوير"
     index: 0
-- waitForAnimationToEnd
-- tapOn: "رجوع|Back|إلغاء"
+- extendedWaitUntil:
+    visible: "إرسال طلب إذن تصوير جديد"
+    timeout: 15000
+# The form is a bottom sheet now; its close button is «إغلاق»,
+# and the permissions page under it needs its own back.
+- tapOn: "إغلاق"
+- extendedWaitUntil:
+    notVisible: "إرسال طلب إذن تصوير جديد"
+    timeout: 15000
+- tapOn: "رجوع|Back"
 - runFlow:
     file: ../subflows/wait-for-main-menu-button.yaml
