@@ -131,6 +131,13 @@ void main() {
         helpTargetFor(video('salary'), HelpAudience.delegate)?.menu,
         'salary',
       );
+      expect(
+        helpTargetFor(
+          video('payroll', 'supervisor'),
+          HelpAudience.supervisor,
+        )?.menu,
+        'monthly_payroll',
+      );
     });
     test('«مرتبي» is a delegate screen only (TAS-1115)', () {
       expect(

@@ -28,6 +28,7 @@ const _supervisorTargets = <String, HelpTarget>{
   'tasks': HelpTarget.menu('tasks'),
   'penalties': HelpTarget.menu('penalties_management'),
   'subscriptions': HelpTarget.menu('delegate_subscriptions'),
+  'payroll': HelpTarget.menu('monthly_payroll'),
   'profile': HelpTarget.menu('profile'),
   'settings': HelpTarget.menu('settings'),
 };
