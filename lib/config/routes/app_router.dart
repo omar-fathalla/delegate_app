@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/help_videos/presentation/help_videos_cubit.dart';
+import 'package:delegate_app/features/help_videos/presentation/pages/help_videos_page.dart';
 import 'package:delegate_app/core/services/push_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:delegate_app/config/routes/route_not_found_screen.dart';
@@ -349,6 +351,19 @@ final appRouter = GoRouter(
     // with Navigator.push, so the route only served a typed address, which
     // reached delegate search and the profile delete for any role. An old
     // link now shows RouteNotFoundScreen (TAS-359).
+    GoRoute(
+      path: '/help-videos',
+      // TAS-1106: opened from the menu or a push, always with its viewer.
+      redirect: (context, state) => state.extra is Delegate ? null : '/',
+      pageBuilder: (context, state) => AppMotionPage.sharedAxis(
+        state: state,
+        child: HelpVideosPage(
+          viewer: state.extra as Delegate,
+          cubit: di.sl<HelpVideosCubit>(),
+          initialVideoId: state.uri.queryParameters['video'],
+        ),
+      ),
+    ),
     GoRoute(
       path: '/user-profile',
       pageBuilder: (context, state) {

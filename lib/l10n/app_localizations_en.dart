@@ -12982,4 +12982,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String taskChecklistProgressLabel(int done, int total) {
     return '$done of $total steps done';
   }
+
+  @override
+  String get helpVideosTitle => 'App guide';
+
+  @override
+  String get helpVideosNewSection => 'New in the app';
+
+  @override
+  String get helpVideosNewLabel => 'New';
+
+  @override
+  String get helpVideosForSupervisor => 'For supervisors';
+
+  @override
+  String get helpVideosForDelegate => 'For delegates';
+
+  @override
+  String helpVideosStepsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps',
+      one: '1 step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get helpVideosSteps => 'Steps';
+
+  @override
+  String get helpVideosRelated => 'More on this topic';
+
+  @override
+  String get helpVideosOpenScreen => 'Open the screen';
+
+  @override
+  String get helpVideosOther => 'Other topics';
+
+  @override
+  String get helpVideosEmpty => 'No guide videos yet';
+
+  @override
+  String get helpVideosEmptyBody =>
+      'A new video shows here as soon as it is out.';
+
+  @override
+  String get helpVideosLoadFailed => 'The videos did not load';
+
+  @override
+  String get helpVideosPlaybackFailed => 'The video did not play';
+
+  @override
+  String get helpVideosCheckConnection => 'Check the connection and try again.';
+
+  @override
+  String get helpVideosNotOnWeb => 'The video plays in the mobile app.';
+
+  @override
+  String get helpVideosWatch => 'Watch the video';
+
+  @override
+  String get notifKindGuide => 'Guide';
 }

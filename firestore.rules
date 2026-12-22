@@ -4624,20 +4624,15 @@ service cloud.firestore {
     // Public subscription flags (advance renewal, etc.). Clients may read
     // only this doc; every other config/* stays deny-all. Do not put secrets
     // or bypass lists here.
-    // TAS-75: emergency session reset (session_management_service). Every
-    // signed-in app reads it at start; only a super admin writes it from
-    // «إدارة جلسات المناديب».
-    match /system_config/session_control {
-      allow read: if knownIdentity();
-      allow write: if isSuperAdmin();
-    }
-
-    // TAS-362: start date of the «forgotten session = zero hours» rule
-    // (missingCheckOutRuleFrom). Payroll and attendance screens read it;
-    // only a super admin sets it (no date = the old full-shift rule).
-    match /system_config/attendance_rules {
-      allow read: if knownIdentity();
-      allow write: if isSuperAdmin();
+    // Public settings every signed-in app reads; only a super admin writes.
+    // - session_control (TAS-75): emergency session reset, read at start.
+    // - attendance_rules (TAS-362): start date of the «forgotten session =
+    //   zero hours» rule (no date = the old full-shift rule).
+    // - help_videos (TAS-1106): list of «شرح التطبيق». Drafts are hidden by
+    //   the app only, so nothing secret goes in it.
+    match /system_config/{docId} {
+      allow read: if docId in ['session_control', 'attendance_rules', 'help_videos'] && knownIdentity();
+      allow write: if docId in ['session_control', 'attendance_rules', 'help_videos'] && isSuperAdmin();
     }
 
     match /config/subscriptions {

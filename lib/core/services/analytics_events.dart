@@ -144,6 +144,7 @@ abstract final class AnalyticsParams {
     'delegate_national_id_review',
     'delegate_national_id_request',
     'branch_location_report',
+    'help_video',
   };
 
   static Set<String>? _allowedReasons;

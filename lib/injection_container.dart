@@ -145,6 +145,8 @@ import 'package:delegate_app/features/photo_permission/domain/usecases/update_ph
 import 'package:delegate_app/features/photo_permission/domain/usecases/get_delegate_captured_photos.dart';
 import 'package:delegate_app/features/photo_permission/presentation/bloc/photo_permission_bloc.dart';
 import 'package:delegate_app/core/services/review_service.dart';
+import 'package:delegate_app/features/help_videos/data/help_videos_repository.dart';
+import 'package:delegate_app/features/help_videos/presentation/help_videos_cubit.dart';
 
 final sl = GetIt.instance;
 
@@ -162,6 +164,11 @@ Future<void> init({required SharedPreferences sharedPreferences}) async {
       messaging: FirebaseMessaging.instance,
       localNotifications: FlutterLocalNotificationsPlugin(),
     ),
+  );
+
+  // ! Features - Help videos (TAS-1106): one listener for the session.
+  sl.registerLazySingleton(
+    () => HelpVideosCubit(HelpVideosRepository(firestore: sl(), prefs: sl())),
   );
 
   // ! Features - Auth

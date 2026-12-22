@@ -50,8 +50,9 @@ void main() {
   Future<List<String>> headerTexts(
     WidgetTester t,
     String lang,
-    Delegate delegate,
-  ) async {
+    Delegate delegate, {
+    bool menuHasNews = false,
+  }) async {
     t.view.physicalSize = const Size(400, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
@@ -66,6 +67,7 @@ void main() {
               menuItems: const [],
               onMenuSelected: (_) {},
               useDrawer: true,
+              menuHasNews: menuHasNews,
               firestore: FakeFirebaseFirestore(),
             ),
             drawer: const Drawer(),
@@ -113,6 +115,18 @@ void main() {
     final texts = await headerTexts(t, 'en', noName(fullName: 'Mona Adel'));
     expect(texts, contains('Mona Adel'));
     expect(texts, isNot(contains('User')));
+  });
+
+  testWidgets('red dot on the menu button only when it has news (TAS-1106)', (
+    t,
+  ) async {
+    for (final news in [false, true]) {
+      await headerTexts(t, 'ar', noName(), menuHasNews: news);
+      final badge = t.widget<Badge>(
+        find.byKey(const ValueKey('menuNewsBadge')),
+      );
+      expect(badge.isLabelVisible, news);
+    }
   });
 
   test('resolveDisplayName keeps «مستخدم» as its default fallback', () {

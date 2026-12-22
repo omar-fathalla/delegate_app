@@ -410,6 +410,7 @@ export {onAttendanceLogWritten, onOrgAttendanceLogWritten} from "./attendance_ve
 export {markForgottenAttendance} from "./attendance_forgotten";
 export {remindPendingLeaves} from "./leave_reminders";
 export {onLeaveRequestDecided, onUnbindRequestDecided} from "./request_decision_notify";
+export {onHelpVideosWritten} from "./help_videos_notify";
 export {onBranchLocationReportWritten} from "./branch_location_report_notify";
 export {delegateCheckIn, delegateCheckOut, branchAttendanceQr} from "./attendance_callables";
 export {requestPhotoPermission} from "./photo_permission_request";

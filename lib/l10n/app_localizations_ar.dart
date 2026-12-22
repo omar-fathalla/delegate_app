@@ -12874,4 +12874,68 @@ class AppLocalizationsAr extends AppLocalizations {
   String taskChecklistProgressLabel(int done, int total) {
     return '$done من $total خطوات خلصت';
   }
+
+  @override
+  String get helpVideosTitle => 'شرح التطبيق';
+
+  @override
+  String get helpVideosNewSection => 'الجديد في التطبيق';
+
+  @override
+  String get helpVideosNewLabel => 'جديد';
+
+  @override
+  String get helpVideosForSupervisor => 'شرح المشرف';
+
+  @override
+  String get helpVideosForDelegate => 'شرح المندوب';
+
+  @override
+  String helpVideosStepsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count خطوة',
+      few: '$count خطوات',
+      two: 'خطوتين',
+      one: 'خطوة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get helpVideosSteps => 'الخطوات';
+
+  @override
+  String get helpVideosRelated => 'كمّل في نفس الموضوع';
+
+  @override
+  String get helpVideosOpenScreen => 'افتح الشاشة';
+
+  @override
+  String get helpVideosOther => 'مواضيع تانية';
+
+  @override
+  String get helpVideosEmpty => 'لسه مفيش فيديوهات شرح';
+
+  @override
+  String get helpVideosEmptyBody => 'أول ما ينزل فيديو جديد هيظهر هنا.';
+
+  @override
+  String get helpVideosLoadFailed => 'الفيديوهات ماظهرتش';
+
+  @override
+  String get helpVideosPlaybackFailed => 'الفيديو ماشتغلش';
+
+  @override
+  String get helpVideosCheckConnection => 'اتأكد من النت وجرّب تاني.';
+
+  @override
+  String get helpVideosNotOnWeb => 'الفيديو بيشتغل من تطبيق الموبايل.';
+
+  @override
+  String get helpVideosWatch => 'شوف الفيديو';
+
+  @override
+  String get notifKindGuide => 'شرح';
 }

@@ -1,3 +1,4 @@
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:delegate_app/features/photo_permission/domain/entities/photo_permission.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 
@@ -105,6 +106,7 @@ bool isPermissionRunningToday(PhotoPermission p, DateTime now) {
 ///
 /// * `taskId` → `/tasks/<id>?org=<organizationId>` ([taskLocation]; no
 ///   `org` when the push has none, TAS-532).
+/// * `help_video` → «شرح التطبيق» for a delegate or a company supervisor.
 /// * `photo_permission` with a `permissionId`, by the signed-in [viewer]'s
 ///   role: company admin → supervisor list; chain admin, marketing roles and
 ///   technical support → marketing list; a delegate → the capture screen on
@@ -121,6 +123,20 @@ PushTarget? pushTargetFor(
   if (taskId != null) {
     return PushTarget(
       taskLocation(taskId, org: pushValue(data, 'organizationId')),
+    );
+  }
+
+  // TAS-1106: «شرح التطبيق» and, when the push names one, its video.
+  if (pushValue(data, 'type') == 'help_video') {
+    if (viewer == null || HelpAudience.of(viewer.role) == null) return null;
+    final videoId = pushValue(data, 'videoId');
+    return PushTarget(
+      Uri(
+        path: '/help-videos',
+        queryParameters: videoId == null ? null : {'video': videoId},
+      ).toString(),
+      extra: viewer,
+      push: true,
     );
   }
 

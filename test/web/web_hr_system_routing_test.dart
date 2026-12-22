@@ -192,7 +192,9 @@ void main() {
       sl.registerLazySingleton(() => ThemeCubit(sl<SharedPreferences>()));
     }
     final push = _MockPush();
-    when(() => push.initialize(any())).thenAnswer((_) async {});
+    when(
+      () => push.initialize(any(), helpAudience: any(named: 'helpAudience')),
+    ).thenAnswer((_) async {});
     sl.registerSingleton<PushNotificationService>(push);
     WebHrSystemRedirect.debugHrSystemBuilder = _hrSystemStub;
   });

@@ -1,3 +1,5 @@
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
+import 'package:delegate_app/features/help_videos/presentation/pages/help_videos_page.dart';
 import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/design/widgets/dialogs.dart';
 import 'package:delegate_app/core/design/widgets/snackbars.dart';
@@ -123,10 +125,14 @@ class _NotificationListItemState extends State<NotificationListItem> {
         permissionId.isNotEmpty &&
         permissionId != 'null' &&
         roleOpensPhotoRequest(widget.delegate.role);
+    final isHelpVideo =
+        widget.notification.type == 'help_video' &&
+        HelpAudience.of(widget.delegate.role) != null;
     final isUpdate =
-        widget.notification.type == 'update' ||
-        widget.notification.title.contains('تحديث') ||
-        widget.notification.body.contains('تحديث التطبيق');
+        widget.notification.type != 'help_video' &&
+        (widget.notification.type == 'update' ||
+            widget.notification.title.contains('تحديث') ||
+            widget.notification.body.contains('تحديث التطبيق'));
 
     final kind = _kindOf(context, widget.notification.type, l10n);
     // TAS-356: one Card.filled per notification, the type icon on primary +
@@ -353,6 +359,21 @@ class _NotificationListItemState extends State<NotificationListItem> {
                           icon: const Icon(Icons.arrow_forward_rounded),
                           label: Text(l10n.viewPhotoRequest),
                         ),
+                      if (isHelpVideo)
+                        FilledButton.tonalIcon(
+                          key: const ValueKey('notification_view_help_video'),
+                          onPressed: () {
+                            _markAsRead();
+                            context.push(
+                              helpVideosLocation(
+                                videoId: widget.notification.videoId,
+                              ),
+                              extra: widget.delegate,
+                            );
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: Text(l10n.helpVideosWatch),
+                        ),
                       if (isUpdate)
                         FilledButton.icon(
                           onPressed: () async {
@@ -449,6 +470,8 @@ class _NotificationListItemState extends State<NotificationListItem> {
         return Icons.account_balance_wallet_rounded;
       case 'wallet_payout':
         return Icons.payments_rounded;
+      case 'help_video':
+        return Icons.smart_display_rounded;
       case 'update':
         return Icons.system_update_rounded;
       case 'announcement':
@@ -551,6 +574,15 @@ _Kind _kindOf(BuildContext context, String type, AppLocalizations l10n) {
         cs.primaryContainer,
         cs.onPrimaryContainer,
         l10n.notifKindWork,
+      );
+    // TAS-1106: a new guide video.
+    case 'help_video':
+      return _Kind(
+        cs.tertiary,
+        cs.onTertiary,
+        cs.tertiaryContainer,
+        cs.onTertiaryContainer,
+        l10n.notifKindGuide,
       );
     case 'attendance_check_in':
     case 'attendance_check_out':

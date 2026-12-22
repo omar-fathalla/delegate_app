@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:delegate_app/core/platform/web_runtime_policy.dart';
 import 'package:delegate_app/core/services/crashlytics_service.dart';
 import 'package:delegate_app/core/services/fcm_device_token_store.dart';
+import 'package:delegate_app/features/help_videos/domain/help_video.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -57,7 +58,13 @@ class PushNotificationService {
 
   /// Initializes FCM: requests permissions, saves token, subscribes to topics,
   /// and sets up foreground/tap handlers.
-  Future<void> initialize(String delegateUid) async {
+  ///
+  /// [helpAudience]: whose «new guide video» push this user gets (TAS-1106);
+  /// null for roles without «شرح التطبيق».
+  Future<void> initialize(
+    String delegateUid, {
+    HelpAudience? helpAudience,
+  }) async {
     if (!WebRuntimePolicy.pushNotificationsEnabled) return;
     if (_initializedUid == delegateUid) {
       debugPrint('FCM: Already initialized for delegate $delegateUid');
@@ -140,6 +147,18 @@ class PushNotificationService {
     } catch (e) {
       debugPrint('FCM: subscribeToTopic error: $e');
     }
+    // The other audience's topic is dropped too: a logout without network
+    // leaves the previous user's subscription behind.
+    for (final audience in HelpAudience.values) {
+      try {
+        await (audience == helpAudience
+                ? _messaging.subscribeToTopic(audience.topic)
+                : _messaging.unsubscribeFromTopic(audience.topic))
+            .timeout(const Duration(seconds: 4));
+      } catch (e) {
+        debugPrint('FCM: help videos topic error: $e');
+      }
+    }
 
     debugPrint('FCM: Initialized for delegate $delegateUid');
   }
@@ -160,9 +179,13 @@ class PushNotificationService {
     // when it still holds this device's token.
     await _tokens.clear(delegateUid);
     try {
-      await _messaging
-          .unsubscribeFromTopic('app_updates')
-          .timeout(const Duration(seconds: 3));
+      await Future.wait([
+        for (final topic in [
+          'app_updates',
+          for (final audience in HelpAudience.values) audience.topic,
+        ])
+          _messaging.unsubscribeFromTopic(topic),
+      ]).timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('FCM: unsubscribeFromTopic error: $e');
     }

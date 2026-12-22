@@ -1,0 +1,32 @@
+/**
+ * Emulator test (TAS-1106): a published guide video writes one notification
+ * and pushes once; the same event again does neither.
+ *
+ *   npm run test:rules:tas1106-help-videos
+ */
+const {getApps, initializeApp} = require("firebase-admin/app");
+const {getFirestore} = require("firebase-admin/firestore");
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const live = !!process.env.FIRESTORE_EMULATOR_HOST;
+
+test("announced once; a failed push keeps the notification", {skip: !live}, async () => {
+  if (!getApps().length) initializeApp({projectId: process.env.GCLOUD_PROJECT || "demo-tas1106"});
+  const {announceHelpVideos} = require("../lib/help_videos_notify");
+  const db = getFirestore();
+  const after = {videos: [{id: "tas1106-a", title: "فيديو", audience: "delegate", status: "published"}]};
+  const sent = [];
+  const send = async (m) => sent.push(m);
+
+  assert.deepEqual(await announceHelpVideos(db, send, undefined, after), ["help_video_tas1106-a"]);
+  assert.deepEqual(await announceHelpVideos(db, send, undefined, after), [], "retry");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].topic, "help_videos_delegate");
+  const doc = (await db.doc("notifications/help_video_tas1106-a").get()).data();
+  assert.equal(doc.delegateUid, "delegates");
+  assert.ok(doc.createdAt);
+
+  const b = {videos: [{id: "tas1106-b", title: "فيديو", audience: "supervisor", status: "published"}]};
+  const fail = async () => { throw new Error("offline"); };
+  assert.deepEqual(await announceHelpVideos(db, fail, undefined, b), ["help_video_tas1106-b"]);
+});
