@@ -67,6 +67,15 @@ class _ErrorApi extends _FakeApi {
       Stream.error(Exception('permission-denied'));
 }
 
+class _FlakyApi extends _FakeApi {
+  int calls = 0;
+  @override
+  Stream<List<AttendanceRegularizationRequest>> watchOwn(String c, String d) =>
+      calls++ == 0
+      ? Stream.error(Exception('index building'))
+      : Stream.value([_req('p', RegularizationStatus.pending)]);
+}
+
 AttendanceRegularizationRequest _req(
   String id,
   RegularizationStatus status, {
@@ -396,6 +405,31 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.byKey(const Key('reg_load_failed')), findsOneWidget);
+  });
+
+  test('TAS-1110: only the digits are isolated, «9:00 ص» keeps its order', () {
+    expect(regularizationIsolateDigits('9:00 ص'), '\u20669:00\u2069 ص');
+    expect(regularizationIsolateDigits('5:00 PM'), '\u20665:00\u2069 PM');
+    expect(regularizationIsolateDigits('17:30'), '\u206617:30\u2069');
+  });
+
+  testWidgets('TAS-1110: retry listens again after a failed load', (t) async {
+    final api = _FlakyApi();
+    await t.pumpWidget(
+      _app(
+        DelegateRegularizationSection(
+          delegate: fakePayrollDelegate(),
+          api: api,
+          showHeader: false,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('reg_load_failed')), findsOneWidget);
+    await t.tap(find.byKey(const Key('reg_retry')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('reg_load_failed')), findsNothing);
+    expect(find.byKey(const Key('reg_card_p')), findsOneWidget);
   });
 
   group('HR panel', () {

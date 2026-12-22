@@ -35,8 +35,16 @@ String regularizationDayKey(DateTime d) =>
 /// Clock time of [t] in [zone], e.g. «09:02 ص», with the digits isolated.
 String regularizationTime(BuildContext context, DateTime t, String zone) {
   final z = CompanyClock.toZone(t, zone);
-  return Bidi.ltr(TimeOfDay(hour: z.hour, minute: z.minute).format(context));
+  return regularizationIsolateDigits(
+    TimeOfDay(hour: z.hour, minute: z.minute).format(context),
+  );
 }
+
+/// TAS-1110: only the clock digits go in the LTR isolate, so «9:00 ص»
+/// keeps ص after the time in Arabic (the whole string isolated showed
+/// «ص 9:00»).
+String regularizationIsolateDigits(String time) =>
+    time.replaceAllMapped(RegExp(r'\d{1,2}:\d{2}'), (m) => Bidi.ltr(m[0]!));
 
 /// «in - out» of a session, or a dash for a missing end.
 String regularizationSpan(
@@ -316,7 +324,7 @@ class _RegularizationFormDialogState extends State<RegularizationFormDialog> {
       label: Text(
         v == null
             ? '$label: ${l10n.regPickTime}'
-            : '$label: ${Bidi.ltr(v.format(context))}',
+            : '$label: ${regularizationIsolateDigits(v.format(context))}',
       ),
     );
   }
@@ -602,8 +610,11 @@ class _DelegateRegularizationSectionState
     extends State<DelegateRegularizationSection> {
   late final AttendanceRegularizationApi _api =
       widget.api ?? FirebaseAttendanceRegularizationApi();
-  late final Stream<List<AttendanceRegularizationRequest>> _stream = _api
-      .watchOwn(widget.delegate.companyUID, widget.delegate.uid);
+  // Not final: «إعادة المحاولة» listens again (a failed listener stops).
+  late Stream<List<AttendanceRegularizationRequest>> _stream = _open();
+
+  Stream<List<AttendanceRegularizationRequest>> _open() =>
+      _api.watchOwn(widget.delegate.companyUID, widget.delegate.uid);
 
   Future<void> _new() async {
     final l10n = AppLocalizations.of(context)!;
@@ -679,13 +690,23 @@ class _DelegateRegularizationSectionState
             if (snap.hasError)
               Padding(
                 padding: const EdgeInsets.all(TashilSpacing.xl),
-                child: Text(
-                  l10n.regLoadFailed,
-                  key: const Key('reg_load_failed'),
-                  textAlign: TextAlign.center,
-                  style: text.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                child: Column(
+                  children: [
+                    Text(
+                      l10n.regLoadFailed,
+                      key: const Key('reg_load_failed'),
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: TashilSpacing.md),
+                    FilledButton.tonal(
+                      key: const Key('reg_retry'),
+                      onPressed: () => setState(() => _stream = _open()),
+                      child: Text(l10n.retry),
+                    ),
+                  ],
                 ),
               ),
             if (!widget.showHeader && snap.hasData && items.isEmpty)

@@ -42,8 +42,11 @@ class HrRegularizationPanel extends StatefulWidget {
 class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
   late final AttendanceRegularizationApi _api =
       widget.api ?? FirebaseAttendanceRegularizationApi();
-  late final Stream<List<AttendanceRegularizationRequest>> _stream = _api
-      .watchCompany(widget.hrDelegate.companyUID);
+  // Not final: «إعادة المحاولة» listens again (TAS-1110).
+  late Stream<List<AttendanceRegularizationRequest>> _stream = _open();
+
+  Stream<List<AttendanceRegularizationRequest>> _open() =>
+      _api.watchCompany(widget.hrDelegate.companyUID);
   RegularizationStatus _filter = RegularizationStatus.pending;
   final Set<String> _busy = {};
 
@@ -173,9 +176,20 @@ class _HrRegularizationPanelState extends State<HrRegularizationPanel> {
             ),
             const SizedBox(height: TashilSpacing.md),
             if (snap.hasError)
-              Text(
-                l10n.regLoadFailed,
-                style: text.bodyMedium?.copyWith(color: cs.error),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.regLoadFailed,
+                      style: text.bodyMedium?.copyWith(color: cs.error),
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    key: const Key('hr_reg_retry'),
+                    onPressed: () => setState(() => _stream = _open()),
+                    child: Text(l10n.retry),
+                  ),
+                ],
               )
             else if (shown.isEmpty)
               Text(
