@@ -6,7 +6,7 @@
   "topic": "المرتب",
   "icon": "payments",
   "targetScreen": "salary",
-  "durationSec": 33,
+  "durationSec": 28,
   "ratio": 0.5625,
   "steps": [
     "دوس على القايمة من فوق وافتح «مرتبي»",
