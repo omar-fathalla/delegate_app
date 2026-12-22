@@ -417,7 +417,14 @@ void main() {
 
     for (final entry in _slugs.entries) {
       testWidgets('${entry.value} opens tab ${entry.key}', (t) async {
-        final r = await pumpShell(t, initial: entry.value);
+        final r = await pumpShell(
+          t,
+          initial: entry.value,
+          // TAS-1117: the fines catalog is hidden from the supervisor.
+          actor: entry.key == kHrTabPenaltyCatalog
+              ? _delegate(UserRole.hr)
+              : null,
+        );
         expect(location(r), entry.value);
         expect(shownTab(t), entry.key);
       });
@@ -474,6 +481,16 @@ void main() {
       expect(location(r), '/hr/home');
       expect(shownTab(t), kHrTabOverview);
     });
+
+    testWidgets(
+      'TAS-1117: the supervisor opening the fines catalog URL goes to '
+      '/hr/home',
+      (t) async {
+        final r = await pumpShell(t, initial: '/hr/penalties/rules');
+        expect(location(r), '/hr/home');
+        expect(shownTab(t), kHrTabOverview);
+      },
+    );
 
     testWidgets(
       'browser back (URL without extra) keeps one shell and its tab state',

@@ -17,17 +17,8 @@ appId: com.tashil.delegate.dev
     timeout: 60000
 - assertVisible: ".*عدد المخالفات.*|عدد المخالفات"
 - assertNotVisible: ".*إضافة جزاء.*"
-- tapOn: "رجوع|Back"
-
-- runFlow:
-    file: ../subflows/wait-for-main-menu-button.yaml
-- runFlow:
-    file: ../subflows/open-main-menu.yaml
-- tapOn: "لائحة المخالفات(\\n.*)?"
-- extendedWaitUntil:
-    visible: ".*لائحة.*"
-    timeout: 60000
-- assertNotVisible: ".*إضافة جزاء.*"
+# TAS-1117: no link to the fines catalog for the delegate.
+- assertNotVisible: "لائحة المخالفات.*"
 - tapOn: "رجوع|Back"
 
 - runFlow:

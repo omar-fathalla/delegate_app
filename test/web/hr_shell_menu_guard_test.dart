@@ -42,7 +42,7 @@ import 'package:delegate_app/l10n/app_localizations_delegates.dart';
 
 class _MockAuthBloc extends Mock implements AuthBloc {}
 
-const _supervisorMenu = [
+const _allMenu = [
   'الرئيسية',
   'الملف الشخصي',
   'طلبات الاشتراك',
@@ -65,10 +65,12 @@ const _supervisorMenu = [
 ];
 
 /// The menu [role] sees: HR does not get «أماكن الفروع» (TAS-397, user
-/// decision 28 Nov: only the company supervisor reviews branch reports).
-List<String> _menuFor(UserRole role) => role == UserRole.admin
-    ? _supervisorMenu
-    : _supervisorMenu.where((t) => t != 'أماكن الفروع').toList();
+/// decision 28 Nov: only the company supervisor reviews branch reports), and
+/// the company supervisor does not get «لائحة الغرامات» (TAS-1117).
+List<String> _menuFor(UserRole role) {
+  final hidden = role == UserRole.admin ? 'لائحة الغرامات' : 'أماكن الفروع';
+  return _allMenu.where((t) => t != hidden).toList();
+}
 
 const _webOnlyTitles = [
   'الرئيسية',
@@ -273,9 +275,9 @@ void main() {
         web: true,
         onSelect: (index) => selected = index,
       );
-      for (final title in _supervisorMenu.where(
-        (t) => t != 'الإعدادات' && t != 'الملف الشخصي',
-      )) {
+      for (final title in _menuFor(
+        UserRole.admin,
+      ).where((t) => t != 'الإعدادات' && t != 'الملف الشخصي')) {
         expect(find.text(title), findsWidgets, reason: title);
       }
       expect(find.text('الملف الشخصي'), findsNothing);

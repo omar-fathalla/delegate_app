@@ -10,6 +10,7 @@ import 'package:delegate_app/core/design/tokens.dart';
 import 'package:delegate_app/core/widgets/storage_resolved_image.dart';
 import 'package:delegate_app/core/widgets/tashil_maestro_dev_semantics.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:delegate_app/features/penalties/domain/policies/penalty_catalog_policy.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -733,19 +734,20 @@ class _CompanyPenaltiesSettingsPageState
                     )
                   : null,
               actions: [
-                IconButton(
-                  icon: const Icon(Icons.menu_book_rounded),
-                  tooltip: AppLocalizations.of(context)!.violationsPolicy,
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PenaltyRulesCatalogPage(
-                          currentDelegate: widget.delegate,
+                if (canViewPenaltyCatalog(widget.delegate.role))
+                  IconButton(
+                    icon: const Icon(Icons.menu_book_rounded),
+                    tooltip: AppLocalizations.of(context)!.violationsPolicy,
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => PenaltyRulesCatalogPage(
+                            currentDelegate: widget.delegate,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                      );
+                    },
+                  ),
                 // TAS-50: only a super-admin edits the shared catalog.
                 if (widget.delegate.role == UserRole.superAdmin)
                   IconButton(
@@ -928,34 +930,35 @@ class _CompanyPenaltiesSettingsPageState
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   // Official rules catalog link (TAS-392: kit SummaryCard).
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        TashilSpacing.lg,
-                        TashilSpacing.md,
-                        TashilSpacing.lg,
-                        TashilSpacing.xs,
-                      ),
-                      child: SummaryCard(
-                        key: const Key('penalties_rules_link'),
-                        icon: Icons.menu_book_rounded,
-                        title: AppLocalizations.of(context)!.violationsPolicy,
-                        subtitle: AppLocalizations.of(
-                          context,
-                        )!.finesPolicyCardSubtitle,
-                        margin: EdgeInsets.zero,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => PenaltyRulesCatalogPage(
-                                currentDelegate: widget.delegate,
+                  if (canViewPenaltyCatalog(widget.delegate.role))
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          TashilSpacing.lg,
+                          TashilSpacing.md,
+                          TashilSpacing.lg,
+                          TashilSpacing.xs,
+                        ),
+                        child: SummaryCard(
+                          key: const Key('penalties_rules_link'),
+                          icon: Icons.menu_book_rounded,
+                          title: AppLocalizations.of(context)!.violationsPolicy,
+                          subtitle: AppLocalizations.of(
+                            context,
+                          )!.finesPolicyCardSubtitle,
+                          margin: EdgeInsets.zero,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => PenaltyRulesCatalogPage(
+                                  currentDelegate: widget.delegate,
+                                ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ),
                   // 0. Multi-Branch Selector & Pin Bar (Reserved for Supervisors & Admins)
                   if (!isDelegate)
                     SliverToBoxAdapter(

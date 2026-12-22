@@ -1,6 +1,7 @@
 import 'package:delegate_app/core/design/widgets/navigation.dart';
 import 'package:delegate_app/features/admin/domain/entities/subscription_renewal.dart';
 import 'package:delegate_app/features/branch_reports/data/branch_location_report_repository.dart';
+import 'package:delegate_app/features/penalties/domain/policies/penalty_catalog_policy.dart';
 import 'package:delegate_app/features/profile/domain/entities/delegate.dart';
 import 'package:delegate_app/l10n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -179,12 +180,13 @@ List<SupervisorMenuEntry> companySupervisorMenuEntries({
       selectedIcon: Icons.collections_rounded,
       label: l10n.photoPermissions2,
     ),
-    SupervisorMenuEntry(
-      value: 'penalty_rules_catalog',
-      icon: Icons.menu_book_outlined,
-      selectedIcon: Icons.menu_book_rounded,
-      label: l10n.hrShellPenaltyCatalogTitle,
-    ),
+    if (canViewPenaltyCatalog(delegate.role))
+      SupervisorMenuEntry(
+        value: 'penalty_rules_catalog',
+        icon: Icons.menu_book_outlined,
+        selectedIcon: Icons.menu_book_rounded,
+        label: l10n.hrShellPenaltyCatalogTitle,
+      ),
     // TAS-600 / TAS-387: plain destinations, not errors.
     SupervisorMenuEntry(
       value: 'penalties_management',
